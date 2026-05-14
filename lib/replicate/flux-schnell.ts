@@ -1,0 +1,159 @@
+/**
+ * Replicate Flux Schnell client.
+ *
+ * Why Flux Schnell:
+ * - ~$0.003/image (cheapest fast model at quality parity with SDXL)
+ * - 1–3s inference on Replicate's hosted endpoint
+ * - Native short-form aspect ratios (9:16, 16:9, 1:1, etc.)
+ *
+ * We call the REST API directly to avoid pulling in the `replicate` SDK; the
+ * inference flow is just a POST + optional poll. Official-model endpoint
+ * doesn't require a version hash.
+ * @see https://replicate.com/black-forest-labs/flux-schnell/api
+ */
+
+const FLUX_SCHNELL_ENDPOINT =
+  "https://api.replicate.com/v1/models/black-forest-labs/flux-schnell/predictions";
+
+/** Aspect ratios Flux Schnell accepts. The form currently uses a 3-value subset. */
+export type FluxAspectRatio =
+  | "1:1"
+  | "16:9"
+  | "9:16"
+  | "4:5"
+  | "5:4"
+  | "3:4"
+  | "4:3"
+  | "3:2"
+  | "2:3"
+  | "21:9"
+  | "9:21";
+
+export type FluxOutputFormat = "webp" | "jpg" | "png";
+
+type ReplicatePrediction = {
+  id: string;
+  status: "starting" | "processing" | "succeeded" | "failed" | "canceled";
+  output: string | string[] | null;
+  error: string | null;
+  urls: { get: string; cancel: string };
+};
+
+function isReplicatePrediction(value: unknown): value is ReplicatePrediction {
+  if (typeof value !== "object" || value === null) return false;
+  const v = value as Record<string, unknown>;
+  return (
+    typeof v.id === "string" &&
+    typeof v.status === "string" &&
+    typeof v.urls === "object" &&
+    v.urls !== null
+  );
+}
+
+function getApiToken(): string {
+  const token = process.env.REPLICATE_API_TOKEN?.trim();
+  if (!token) {
+    throw new Error("Missing REPLICATE_API_TOKEN for image generation.");
+  }
+  return token;
+}
+
+const POLL_INTERVAL_MS = 800;
+const MAX_TOTAL_WAIT_MS = 90_000;
+
+/**
+ * Generate a single image and return Replicate's hosted URL (valid ~1h).
+ * Caller is responsible for downloading the bytes promptly and persisting them.
+ */
+export async function generateFluxSchnellImageUrl(params: {
+  prompt: string;
+  aspectRatio: FluxAspectRatio;
+  outputFormat?: FluxOutputFormat;
+  /** Optional deterministic seed for reproducibility. */
+  seed?: number;
+  signal?: AbortSignal;
+}): Promise<{ imageUrl: string; predictionId: string }> {
+  const token = getApiToken();
+  const outputFormat: FluxOutputFormat = params.outputFormat ?? "webp";
+
+  const createRes = await fetch(FLUX_SCHNELL_ENDPOINT, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+      // Wait inline up to 55s; we still poll afterwards as a safety net.
+      Prefer: "wait=55",
+    },
+    body: JSON.stringify({
+      input: {
+        prompt: params.prompt,
+        aspect_ratio: params.aspectRatio,
+        num_outputs: 1,
+        num_inference_steps: 4,
+        output_format: outputFormat,
+        output_quality: 90,
+        go_fast: true,
+        megapixels: "1",
+        ...(typeof params.seed === "number" ? { seed: params.seed } : {}),
+      },
+    }),
+    signal: params.signal,
+  });
+
+  if (!createRes.ok) {
+    const body = await createRes.text().catch(() => "");
+    throw new Error(`Replicate request failed: ${createRes.status} ${body}`);
+  }
+
+  const initialBody = (await createRes.json()) as unknown;
+  if (!isReplicatePrediction(initialBody)) {
+    throw new Error("Replicate returned an unexpected response shape.");
+  }
+  let prediction: ReplicatePrediction = initialBody;
+
+  const startedAt = Date.now();
+  while (prediction.status === "starting" || prediction.status === "processing") {
+    if (Date.now() - startedAt > MAX_TOTAL_WAIT_MS) {
+      throw new Error("Replicate prediction timed out after 90s.");
+    }
+    await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
+    const pollRes = await fetch(prediction.urls.get, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: params.signal,
+    });
+    if (!pollRes.ok) {
+      const body = await pollRes.text().catch(() => "");
+      throw new Error(`Replicate poll failed: ${pollRes.status} ${body}`);
+    }
+    const nextBody = (await pollRes.json()) as unknown;
+    if (!isReplicatePrediction(nextBody)) {
+      throw new Error("Replicate returned an unexpected response shape on poll.");
+    }
+    prediction = nextBody;
+  }
+
+  if (prediction.status !== "succeeded") {
+    const detail = prediction.error ?? "unknown error";
+    throw new Error(`Replicate prediction ${prediction.status}: ${detail}`);
+  }
+
+  const output = prediction.output;
+  const imageUrl = Array.isArray(output) ? output[0] : output;
+  if (typeof imageUrl !== "string" || !imageUrl.trim()) {
+    throw new Error("Replicate returned no image URL.");
+  }
+
+  return { imageUrl, predictionId: prediction.id };
+}
+
+/** Content type for a given Flux output format — used when persisting to R2. */
+export function fluxOutputContentType(format: FluxOutputFormat): "image/webp" | "image/jpeg" | "image/png" {
+  switch (format) {
+    case "webp":
+      return "image/webp";
+    case "jpg":
+      return "image/jpeg";
+    case "png":
+      return "image/png";
+  }
+}

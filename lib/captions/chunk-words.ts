@@ -1,0 +1,95 @@
+import type { VideoGenerationTranscriptWord } from "@/lib/types/database";
+
+export type CaptionWord = {
+  text: string;
+  startSec: number;
+  endSec: number;
+};
+
+export type CaptionChunk = {
+  /** Plain text joined, e.g. "this is huge" */
+  text: string;
+  /** Chunk visibility window. */
+  startSec: number;
+  endSec: number;
+  /** The individual words inside, kept for karaoke-style per-word highlighting. */
+  words: CaptionWord[];
+};
+
+const SENTENCE_BREAKS = /[.!?…—]$/;
+const PHRASE_BREAKS = /[,;:]$/;
+
+/**
+ * Group transcript words into chunks for on-screen display. Optimised for
+ * short-form video: 2–3 words per chunk, breaks on punctuation or audible
+ * pauses so the visible chunk lines up with how the narrator phrases things.
+ *
+ * We extend each chunk's `endSec` to just before the next chunk starts so
+ * captions never go blank between chunks (no gaps).
+ */
+export function chunkTranscriptWords(
+  words: VideoGenerationTranscriptWord[],
+  options: { maxWordsPerChunk: number; pauseSecBreakThreshold?: number } = {
+    maxWordsPerChunk: 3,
+  },
+): CaptionChunk[] {
+  const onlyWords: CaptionWord[] = words
+    .filter((w) => w.type === "word" && w.text.trim().length > 0)
+    .map((w) => ({ text: w.text.trim(), startSec: w.start, endSec: w.end }));
+
+  if (onlyWords.length === 0 || options.maxWordsPerChunk <= 0) {
+    return [];
+  }
+
+  const maxWords = Math.max(1, Math.min(5, options.maxWordsPerChunk));
+  const pauseThreshold = options.pauseSecBreakThreshold ?? 0.45;
+
+  const chunks: CaptionChunk[] = [];
+  let buffer: CaptionWord[] = [];
+
+  const flush = () => {
+    if (buffer.length === 0) return;
+    chunks.push({
+      text: buffer.map((w) => w.text).join(" "),
+      startSec: buffer[0].startSec,
+      endSec: buffer[buffer.length - 1].endSec,
+      words: buffer,
+    });
+    buffer = [];
+  };
+
+  for (let i = 0; i < onlyWords.length; i++) {
+    const current = onlyWords[i];
+    const previous = buffer[buffer.length - 1];
+    buffer.push(current);
+
+    const reachedMax = buffer.length >= maxWords;
+    const endsSentence = SENTENCE_BREAKS.test(current.text);
+    const endsPhrase = PHRASE_BREAKS.test(current.text);
+    const nextWord = onlyWords[i + 1];
+    const gapToNext = nextWord ? nextWord.startSec - current.endSec : 0;
+    const longPause = nextWord !== undefined && gapToNext >= pauseThreshold;
+
+    const minWords = endsSentence || endsPhrase ? 1 : 2;
+    if (
+      reachedMax ||
+      (buffer.length >= minWords && (endsSentence || longPause)) ||
+      (buffer.length >= 2 && endsPhrase) ||
+      previous === undefined && false /* placeholder */
+    ) {
+      flush();
+    }
+  }
+  flush();
+
+  // Stretch each chunk to right before the next one starts so captions never
+  // disappear between chunks during continuous speech.
+  for (let i = 0; i < chunks.length - 1; i++) {
+    const nextStart = chunks[i + 1].startSec;
+    if (nextStart > chunks[i].endSec) {
+      chunks[i].endSec = Math.max(chunks[i].endSec, nextStart - 0.02);
+    }
+  }
+
+  return chunks;
+}

@@ -6,7 +6,10 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "remotion:studio": "remotion studio remotion/index.tsx",
+    "remotion:render": "remotion render remotion/index.tsx",
+    "remotion:lambda:deploy-site": "remotion lambda sites create remotion/index.tsx --site-name creat-vid"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1032.0",
@@ -14,6 +17,10 @@
     "@radix-ui/react-avatar": "^1.1.11",
     "@radix-ui/react-dropdown-menu": "^2.1.16",
     "@radix-ui/react-separator": "^1.1.8",
+    "@remotion/cli": "^4.0.448",
+    "@remotion/google-fonts": "^4.0.448",
+    "@remotion/lambda": "^4.0.448",
+    "@remotion/media-utils": "^4.0.448",
     "@supabase/ssr": "^0.9.0",
     "@supabase/supabase-js": "^2.99.1",
     "clsx": "^2.1.1",
@@ -23,6 +30,7 @@
     "openai": "^6.34.0",
     "react": "19.2.3",
     "react-dom": "19.2.3",
+    "remotion": "^4.0.448",
     "tailwind-merge": "^3.5.0"
   },
   "devDependencies": {
