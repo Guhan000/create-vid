@@ -1,0 +1,237 @@
+/**
+ * Caption style catalog. Each style is consumed by:
+ *   1. The picker UI (`preview` block renders a mini caption sample).
+ *   2. The Remotion <Caption /> component, which reads `render` to know what
+ *      to draw on the frame.
+ *
+ * Keep this file framework-free (no React imports) so it can be shared between
+ * the Next.js app and the Remotion bundle.
+ */
+
+export type CaptionStyleId =
+  | "off"
+  | "tiktok"
+  | "hormozi"
+  | "karaoke"
+  | "neon"
+  | "minimal";
+
+export type CaptionAnimation =
+  /** Each chunk pops in with a small scale + opacity ramp. */
+  | "pop"
+  /** Each chunk fades in. */
+  | "fade"
+  /** Within a visible chunk, the spoken word is highlighted. */
+  | "karaoke"
+  /** Plain instant swap, no animation. */
+  | "none";
+
+export type CaptionRender = {
+  /** Vertical position as fraction of video height (0=top, 1=bottom). */
+  positionY: number;
+  /** Tailwind-free, raw CSS bag — used in both the Remotion bundle and the picker preview. */
+  fontFamily: string;
+  fontWeight: number;
+  fontSizeFactor: number; // multiplier of base size (base = video height / 18)
+  letterSpacing: number; // em
+  textTransform: "uppercase" | "none";
+  color: string;
+  /** Stroke (text outline) — colour + width in px. */
+  strokeColor: string | null;
+  strokeWidth: number; // px
+  /** Per-word highlight tint when animation is "karaoke". */
+  highlightColor: string | null;
+  /** Drop shadow CSS (or null). */
+  textShadow: string | null;
+  /** Background pill behind the chunk (or null). */
+  background: string | null;
+  backgroundPaddingX: number; // px
+  backgroundPaddingY: number; // px
+  backgroundRadius: number; // px
+  animation: CaptionAnimation;
+  /** Max words shown at once. */
+  maxWordsPerChunk: number;
+};
+
+export type CaptionStyle = {
+  id: CaptionStyleId;
+  label: string;
+  description: string;
+  /** Credit cost shown next to the choice in the picker. */
+  credits: number;
+  /** Quick visual fingerprint used by the picker preview block. */
+  preview: {
+    sample: string;
+    background: string;
+  };
+  render: CaptionRender;
+};
+
+const tiktokRender: CaptionRender = {
+  positionY: 0.7,
+  fontFamily: "Inter, system-ui, sans-serif",
+  fontWeight: 800,
+  fontSizeFactor: 1,
+  letterSpacing: -0.01,
+  textTransform: "none",
+  color: "#FFFFFF",
+  strokeColor: "#000000",
+  strokeWidth: 8,
+  highlightColor: null,
+  textShadow: "0 4px 18px rgba(0,0,0,0.55)",
+  background: null,
+  backgroundPaddingX: 0,
+  backgroundPaddingY: 0,
+  backgroundRadius: 0,
+  animation: "pop",
+  maxWordsPerChunk: 3,
+};
+
+const hormoziRender: CaptionRender = {
+  positionY: 0.62,
+  fontFamily: "Inter, system-ui, sans-serif",
+  fontWeight: 900,
+  fontSizeFactor: 1.05,
+  letterSpacing: 0.02,
+  textTransform: "uppercase",
+  color: "#FDE047",
+  strokeColor: "#000000",
+  strokeWidth: 10,
+  highlightColor: "#22C55E",
+  textShadow: "0 6px 20px rgba(0,0,0,0.7)",
+  background: null,
+  backgroundPaddingX: 0,
+  backgroundPaddingY: 0,
+  backgroundRadius: 0,
+  animation: "pop",
+  maxWordsPerChunk: 3,
+};
+
+const karaokeRender: CaptionRender = {
+  positionY: 0.78,
+  fontFamily: "Inter, system-ui, sans-serif",
+  fontWeight: 700,
+  fontSizeFactor: 0.95,
+  letterSpacing: 0,
+  textTransform: "none",
+  color: "#FFFFFF",
+  strokeColor: "#000000",
+  strokeWidth: 5,
+  highlightColor: "#BEF264",
+  textShadow: "0 2px 10px rgba(0,0,0,0.5)",
+  background: null,
+  backgroundPaddingX: 0,
+  backgroundPaddingY: 0,
+  backgroundRadius: 0,
+  animation: "karaoke",
+  maxWordsPerChunk: 3,
+};
+
+const neonRender: CaptionRender = {
+  positionY: 0.5,
+  fontFamily: "Inter, system-ui, sans-serif",
+  fontWeight: 700,
+  fontSizeFactor: 0.9,
+  letterSpacing: 0.04,
+  textTransform: "uppercase",
+  color: "#BEF264",
+  strokeColor: null,
+  strokeWidth: 0,
+  highlightColor: null,
+  textShadow:
+    "0 0 8px #BEF264, 0 0 18px rgba(190,242,100,0.7), 0 0 32px rgba(190,242,100,0.5)",
+  background: null,
+  backgroundPaddingX: 0,
+  backgroundPaddingY: 0,
+  backgroundRadius: 0,
+  animation: "fade",
+  maxWordsPerChunk: 2,
+};
+
+const minimalRender: CaptionRender = {
+  positionY: 0.82,
+  fontFamily: "Inter, system-ui, sans-serif",
+  fontWeight: 600,
+  fontSizeFactor: 0.75,
+  letterSpacing: 0,
+  textTransform: "none",
+  color: "#FFFFFF",
+  strokeColor: null,
+  strokeWidth: 0,
+  highlightColor: null,
+  textShadow: "0 2px 10px rgba(0,0,0,0.55)",
+  background: "rgba(0,0,0,0.45)",
+  backgroundPaddingX: 18,
+  backgroundPaddingY: 8,
+  backgroundRadius: 10,
+  animation: "fade",
+  maxWordsPerChunk: 3,
+};
+
+export const CAPTION_OFF_ID: CaptionStyleId = "off";
+
+export const CAPTION_STYLES: CaptionStyle[] = [
+  {
+    id: "off",
+    label: "Off",
+    description: "No on-screen captions.",
+    credits: 0,
+    preview: { sample: "—", background: "transparent" },
+    render: {
+      ...minimalRender,
+      animation: "none",
+      maxWordsPerChunk: 0,
+    },
+  },
+  {
+    id: "tiktok",
+    label: "TikTok bold",
+    description: "Big bold white text, thick black stroke. The default short-form look.",
+    credits: 2,
+    preview: { sample: "BIG IDEA", background: "linear-gradient(140deg,#1f2937,#0f172a)" },
+    render: tiktokRender,
+  },
+  {
+    id: "hormozi",
+    label: "Hormozi punch",
+    description: "Bold yellow ALL CAPS with green word punches. Maximum dwell-time.",
+    credits: 3,
+    preview: { sample: "YOU NEED", background: "linear-gradient(140deg,#1c1917,#0c0a09)" },
+    render: hormoziRender,
+  },
+  {
+    id: "karaoke",
+    label: "Karaoke highlight",
+    description: "Two-three words at a time, the spoken word lights up.",
+    credits: 3,
+    preview: { sample: "follow along", background: "linear-gradient(140deg,#052e16,#022c22)" },
+    render: karaokeRender,
+  },
+  {
+    id: "neon",
+    label: "Neon glow",
+    description: "Lime-green neon glow, centered. Premium and quiet.",
+    credits: 2,
+    preview: { sample: "GLOW UP", background: "linear-gradient(140deg,#0c0a09,#020617)" },
+    render: neonRender,
+  },
+  {
+    id: "minimal",
+    label: "Minimal pill",
+    description: "Subtle white text on a soft dark pill. Best for premium / luxury voiceovers.",
+    credits: 1,
+    preview: { sample: "less is more", background: "linear-gradient(140deg,#1f1f1f,#0a0a0a)" },
+    render: minimalRender,
+  },
+];
+
+const STYLE_BY_ID = new Map(CAPTION_STYLES.map((s) => [s.id, s] as const));
+
+export function getCaptionStyleById(id: string): CaptionStyle | undefined {
+  return STYLE_BY_ID.get(id as CaptionStyleId);
+}
+
+export function isValidCaptionStyleId(id: string | null | undefined): boolean {
+  if (!id) return false;
+  return STYLE_BY_ID.has(id as CaptionStyleId);
+}

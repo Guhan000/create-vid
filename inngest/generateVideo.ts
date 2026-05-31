@@ -1,17 +1,46 @@
+import type { TranscriptionStepResult } from "@/lib/captions/types";
 import { persistVoiceMp3 } from "@/lib/elevenlabs/persist-voice-audio";
+import { transcribeAudioFromUrl } from "@/lib/elevenlabs/speech-to-text";
 import { ELEVEN_TTS_MODEL, synthesizeSpeechToMp3 } from "@/lib/elevenlabs/synthesize";
 import type { VoiceoverStepResult } from "@/lib/elevenlabs/voice-step-result";
+import { buildMainVideoInputProps } from "@/lib/remotion/build-input-props";
+import { VIDEO_FPS } from "@/lib/remotion/composition-config";
+import {
+  triggerRemotionRender,
+  waitForRemotionRender,
+  type LambdaRenderHandle,
+  type LambdaRenderResult,
+} from "@/lib/remotion/render-lambda";
+import {
+  composeStyledImagePrompt,
+  generateAndPersistSceneImage,
+  type SceneImageResult,
+} from "@/lib/scene-images/persist-scene-image";
 import { generateVideoScriptPack } from "@/lib/video-script/generate-script-pack";
 import type { VideoScriptPack } from "@/lib/video-script/types";
+import {
+  markGenerationFailed,
+  persistImagesAndStartRendering,
+  persistRenderHandle,
+  persistScriptResult,
+  persistTranscriptResult,
+  persistVideoAndComplete,
+  persistVoiceResult,
+} from "@/lib/video-generations/persist";
 import { NonRetriableError } from "inngest";
 import { inngest } from "./client";
 
-/** `moving_ai` → image asset; `full_ai` → video asset (placeholders only). */
+/** `moving_ai` → still-image scenes; `full_ai` → full video scenes (still rendered from images today). */
 export type VideoGenerationMode = "moving_ai" | "full_ai";
+
+/** Output aspect ratio — forwarded to Flux Schnell for every scene image. */
+export type VideoGenerationAspect = "9:16" | "16:9" | "1:1";
 
 export type VideoGenerationRequestedEvent = {
   name: "app/video.generation.requested";
   data: {
+    /** Pre-inserted DB row id. Also used as the R2 folder for every asset. */
+    generationId: string;
     userId: string;
     prompt: string;
     generationMode: VideoGenerationMode;
@@ -19,6 +48,15 @@ export type VideoGenerationRequestedEvent = {
     scriptMode: boolean;
     videoStyle: string | null;
     elevenLabsVoiceId: string;
+    /**
+     * Catalog id from `lib/music/catalog.ts`, or `"none"` / null. Kept in the
+     * payload so the form keeps working — the music step is currently
+     * disabled in the pipeline.
+     */
+    musicTrackId: string | null;
+    /** Catalog id from `lib/captions/styles.ts`. */
+    captionStyleId: string | null;
+    aspect: VideoGenerationAspect;
   };
 };
 
@@ -45,32 +83,112 @@ function toNonRetriableVoiceError(error: unknown): NonRetriableError | null {
   return null;
 }
 
+function toNonRetriableImageError(error: unknown): NonRetriableError | null {
+  if (!(error instanceof Error)) {
+    return null;
+  }
+  const message = error.message;
+  if (
+    message.includes("Missing REPLICATE_API_TOKEN") ||
+    message.includes("Missing R2_BUCKET_NAME") ||
+    message.includes("Missing R2_PUBLIC_BASE_URL") ||
+    message.includes("R2 is not configured")
+  ) {
+    return new NonRetriableError(message, { cause: error });
+  }
+  if (
+    message.includes("Replicate request failed: 401") ||
+    message.includes("Replicate request failed: 402") ||
+    message.includes("Replicate request failed: 403") ||
+    message.includes("Replicate request failed: 422")
+  ) {
+    return new NonRetriableError(message, { cause: error });
+  }
+  return null;
+}
+
+function toNonRetriableRenderError(error: unknown): NonRetriableError | null {
+  if (!(error instanceof Error)) return null;
+  const message = error.message;
+  if (
+    message.includes("Missing REMOTION_AWS_REGION") ||
+    message.includes("Missing REMOTION_FUNCTION_NAME") ||
+    message.includes("Missing REMOTION_SERVE_URL")
+  ) {
+    return new NonRetriableError(message, { cause: error });
+  }
+  return null;
+}
+
 export default inngest.createFunction(
   {
     id: "generate-video",
     name: "Generate Video",
     triggers: [{ event: "app/video.generation.requested" }],
+    /**
+     * Cap how many video generations may run at once. Each Lambda render
+     * uses several parallel worker invocations, so two simultaneous renders
+     * compete for the same AWS Lambda concurrency pool and produce
+     * "Rate Exceeded" errors. Override via INNGEST_GENERATE_VIDEO_CONCURRENCY
+     * if your account quota is comfortably high.
+     */
+    concurrency:
+      Number(process.env.INNGEST_GENERATE_VIDEO_CONCURRENCY ?? 1) || 1,
+    /**
+     * Up to 4 retries with exponential backoff for the WHOLE function. The
+     * non-rendering steps (script / TTS / STT / images) are wrapped in
+     * `NonRetriableError`s for permanent failures, so retries here only
+     * fire on transient issues — most importantly AWS Lambda throttling
+     * surfaced as `LambdaRateLimitError`.
+     */
+    retries: 4,
+    /**
+     * Terminal failure handler — marks the DB row as failed after Inngest has
+     * exhausted retries. The original event payload is on `event.data.event`.
+     */
+    onFailure: async ({ event, error }) => {
+      const generationId =
+        (event.data.event?.data as { generationId?: string } | undefined)
+          ?.generationId ?? null;
+      if (!generationId) {
+        return;
+      }
+      const message =
+        error instanceof Error ? error.message : "Generation failed.";
+      await markGenerationFailed(generationId, message);
+    },
   },
   async ({ event, step }) => {
     const {
+      generationId,
       userId,
       prompt,
-      generationMode,
       durationSeconds,
       scriptMode,
       videoStyle,
       elevenLabsVoiceId,
+      captionStyleId,
+      aspect,
     } = event.data;
 
-    const scriptResult = await step.run("generate-video-script", async (): Promise<VideoScriptPack> => {
-      return await generateVideoScriptPack({
-        prompt,
-        scriptMode,
-        durationSeconds,
-        videoStyle,
-      });
+    // ─── 1. Script ────────────────────────────────────────────────────────
+    const scriptResult = await step.run(
+      "generate-video-script",
+      async (): Promise<VideoScriptPack> => {
+        return await generateVideoScriptPack({
+          prompt,
+          scriptMode,
+          durationSeconds,
+          videoStyle,
+        });
+      },
+    );
+
+    await step.run("persist-script", async () => {
+      await persistScriptResult(generationId, scriptResult);
     });
 
+    // ─── 2. Voice (TTS) ───────────────────────────────────────────────────
     const voiceResult = await step.run(
       "generate-voice-elevenlabs-tts",
       async (): Promise<VoiceoverStepResult> => {
@@ -80,10 +198,15 @@ export default inngest.createFunction(
             text,
             elevenLabsVoiceId,
           });
-          const persisted = await persistVoiceMp3({ userId, buffer });
+          const persisted = await persistVoiceMp3({
+            userId,
+            generationId,
+            buffer,
+          });
           return {
             format: "audio/mpeg",
             audioUrl: persisted.audioUrl,
+            audioObjectKey: persisted.audioObjectKey,
             audioMp3Base64: persisted.audioMp3Base64,
             elevenLabsVoiceId,
             modelId: ELEVEN_TTS_MODEL,
@@ -99,44 +222,141 @@ export default inngest.createFunction(
       },
     );
 
-    const captionResult = await step.run("generate-captions", async () => {
-      void voiceResult;
-      return { captions: [] as string[] };
+    await step.run("persist-voice", async () => {
+      await persistVoiceResult(generationId, voiceResult);
     });
 
-    const visualResult = await step.run(
-      "generate-image-or-video-from-script",
-      async () => {
-        void captionResult;
-        void scriptResult;
-        if (generationMode === "moving_ai") {
-          return { assetType: "image" as const, url: null as string | null };
+    // ─── 3. Transcript / Captions (STT) ───────────────────────────────────
+    const transcriptResult = await step.run(
+      "transcribe-voice-with-elevenlabs-stt",
+      async (): Promise<TranscriptionStepResult> => {
+        if (!voiceResult.audioUrl) {
+          throw new NonRetriableError(
+            "STT requires the voice MP3 to be hosted at a public URL; R2 is not configured.",
+          );
         }
-        return { assetType: "video" as const, url: null as string | null };
+        try {
+          return await transcribeAudioFromUrl({ audioUrl: voiceResult.audioUrl });
+        } catch (error) {
+          const nonRetriable = toNonRetriableVoiceError(error);
+          if (nonRetriable) {
+            throw nonRetriable;
+          }
+          throw error;
+        }
       },
     );
 
-    const persistResult = await step.run(
-      "save-generation-to-user-profile",
+    await step.run("persist-transcript", async () => {
+      await persistTranscriptResult(generationId, transcriptResult);
+    });
+
+    // ─── 4. Scene images (Flux Schnell, parallel per scene) ───────────────
+    const imageResults: SceneImageResult[] = await Promise.all(
+      scriptResult.scenes.map((scene) => {
+        const sceneIdPadded = String(scene.index).padStart(2, "0");
+        return step.run(
+          `generate-image-scene-${sceneIdPadded}`,
+          async (): Promise<SceneImageResult> => {
+            try {
+              return await generateAndPersistSceneImage({
+                userId,
+                generationId,
+                sceneIndex: scene.index,
+                prompt: composeStyledImagePrompt(scene.imagePrompt, videoStyle),
+                aspectRatio: aspect,
+              });
+            } catch (error) {
+              const nonRetriable = toNonRetriableImageError(error);
+              if (nonRetriable) {
+                throw nonRetriable;
+              }
+              throw error;
+            }
+          },
+        );
+      }),
+    );
+
+    // ─── 5. Persist scenes + transition to 'rendering' ────────────────────
+    const persistedScenes = await step.run(
+      "persist-scenes-and-mark-rendering",
       async () => {
-        void userId;
-        void prompt;
-        void durationSeconds;
-        void scriptResult;
-        void voiceResult;
-        void captionResult;
-        void visualResult;
-        return { recordId: null as string | null };
+        return await persistImagesAndStartRendering(
+          generationId,
+          scriptResult,
+          imageResults,
+        );
       },
     );
+
+    // ─── 6. Build Remotion input props ────────────────────────────────────
+    const inputProps = await step.run("build-remotion-input-props", async () => {
+      if (!voiceResult.audioUrl) {
+        throw new NonRetriableError(
+          "Cannot compose video without a voice MP3 URL.",
+        );
+      }
+      return buildMainVideoInputProps({
+        aspect,
+        title: scriptResult.title,
+        voiceAudioUrl: voiceResult.audioUrl,
+        scenes: persistedScenes,
+        transcript: {
+          text: transcriptResult.text,
+          languageCode: transcriptResult.languageCode,
+          modelId: transcriptResult.modelId,
+          audioDurationSecs: transcriptResult.audioDurationSecs,
+          words: transcriptResult.words.map((w) => ({
+            text: w.text,
+            start: w.start,
+            end: w.end,
+            type: w.type,
+          })),
+        },
+        captionStyleId,
+      });
+    });
+
+    // ─── 7. Trigger Remotion + Lambda render ──────────────────────────────
+    const renderHandle = await step.run(
+      "trigger-remotion-render",
+      async (): Promise<LambdaRenderHandle> => {
+        try {
+          return await triggerRemotionRender({
+            inputProps,
+            outName: `${generationId}.mp4`,
+          });
+        } catch (error) {
+          const nonRetriable = toNonRetriableRenderError(error);
+          if (nonRetriable) throw nonRetriable;
+          throw error;
+        }
+      },
+    );
+
+    await step.run("persist-render-handle", async () => {
+      await persistRenderHandle(generationId, renderHandle);
+    });
+
+    // ─── 8. Wait for Lambda render to finish ──────────────────────────────
+    const renderResult = await step.run(
+      "wait-for-remotion-render",
+      async (): Promise<LambdaRenderResult> => {
+        return await waitForRemotionRender(renderHandle);
+      },
+    );
+
+    // ─── 9. Persist final MP4 + mark completed ────────────────────────────
+    await step.run("persist-video-and-complete", async () => {
+      const durationSecs = inputProps.durationInFrames / VIDEO_FPS;
+      await persistVideoAndComplete(generationId, renderResult, durationSecs);
+    });
 
     return {
       ok: true as const,
-      scriptResult,
-      voiceResult,
-      captionResult,
-      visualResult,
-      persistResult,
+      generationId,
+      videoUrl: renderResult.outputUrl,
     };
   },
 );

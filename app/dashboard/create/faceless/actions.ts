@@ -1,6 +1,7 @@
 "use server";
 
 import {
+  type AspectRatioId,
   type DurationSecondsId,
   getVoiceOptionByFormId,
   isAllowedElevenLabsVoiceId,
@@ -8,12 +9,18 @@ import {
   type VideoTypeId,
 } from "@/app/dashboard/components/faceless/constants";
 import { inngest } from "@/inngest";
+import { CAPTION_OFF_ID, isValidCaptionStyleId } from "@/lib/captions/styles";
 import { isElevenLabsVoiceIdAvailable } from "@/lib/elevenlabs/voices";
-import type { VideoGenerationMode } from "@/inngest/generateVideo";
+import type {
+  VideoGenerationAspect,
+  VideoGenerationMode,
+} from "@/inngest/generateVideo";
+import { isValidMusicSelection, MUSIC_NONE_ID } from "@/lib/music/catalog";
 import { createClient } from "@/lib/supabase/server";
 
 const VIDEO_TYPE_IDS = new Set<VideoTypeId>(["moving", "full_ai", "stock"]);
 const DURATION_IDS = new Set<DurationSecondsId>([30, 60, 90]);
+const ASPECT_IDS = new Set<AspectRatioId>(["9:16", "16:9", "1:1"]);
 
 /** Stock + full AI use the full video pipeline; moving image uses the image path. */
 function toGenerationMode(videoType: VideoTypeId): VideoGenerationMode {
@@ -24,11 +31,14 @@ export async function requestFacelessVideoGeneration(input: {
   prompt: string;
   videoType: VideoTypeId;
   durationSeconds: DurationSecondsId;
+  aspect: AspectRatioId;
   scriptMode: boolean;
   videoStyle: string | null;
   voiceFormId?: string;
   elevenLabsVoiceId?: string;
-}): Promise<{ ok: true } | { ok: false; error: string }> {
+  musicTrackId?: string | null;
+  captionStyleId?: string | null;
+}): Promise<{ ok: true; generationId: string } | { ok: false; error: string }> {
   const trimmed = input.prompt.trim();
   if (trimmed.length < 8) {
     return { ok: false, error: "Add at least 8 characters to continue." };
@@ -38,6 +48,9 @@ export async function requestFacelessVideoGeneration(input: {
   }
   if (!DURATION_IDS.has(input.durationSeconds)) {
     return { ok: false, error: "Invalid duration." };
+  }
+  if (!ASPECT_IDS.has(input.aspect)) {
+    return { ok: false, error: "Invalid aspect ratio." };
   }
   const explicitVoiceId = input.elevenLabsVoiceId?.trim();
   let elevenLabsVoiceId = explicitVoiceId ?? "";
@@ -59,6 +72,17 @@ export async function requestFacelessVideoGeneration(input: {
     }
   }
 
+  const rawMusicId = input.musicTrackId?.trim() ?? null;
+  const musicTrackId = rawMusicId && rawMusicId !== MUSIC_NONE_ID ? rawMusicId : null;
+  if (!isValidMusicSelection(musicTrackId)) {
+    return { ok: false, error: "Unknown background music track." };
+  }
+
+  const captionStyleId =
+    input.captionStyleId?.trim() && isValidCaptionStyleId(input.captionStyleId)
+      ? input.captionStyleId.trim()
+      : CAPTION_OFF_ID;
+
   const supabase = await createClient();
   const {
     data: { user },
@@ -74,21 +98,65 @@ export async function requestFacelessVideoGeneration(input: {
         ? input.videoStyle.trim().slice(0, 200)
         : null;
 
+  // Pre-insert the row using the user's session (RLS check `auth.uid() = user_id`).
+  // The same id becomes the R2 folder for every asset.
+  const generationId = crypto.randomUUID();
+  const { error: insertError } = await supabase
+    .from("video_generations")
+    .insert({
+      id: generationId,
+      user_id: user.id,
+      status: "running",
+      current_step: "scripting",
+      prompt: trimmed,
+      script_mode: Boolean(input.scriptMode),
+      duration_seconds: input.durationSeconds,
+      aspect: input.aspect,
+      video_type: input.videoType,
+      video_style: videoStyle,
+      voice_id: elevenLabsVoiceId,
+      music_track_id: musicTrackId,
+      caption_style_id: captionStyleId,
+    });
+  if (insertError) {
+    return {
+      ok: false,
+      error: `Could not record this generation: ${insertError.message}`,
+    };
+  }
+
   try {
     await inngest.send({
       name: "app/video.generation.requested",
       data: {
+        generationId,
         userId: user.id,
         prompt: trimmed,
         generationMode: toGenerationMode(input.videoType),
         durationSeconds: input.durationSeconds,
+        aspect: input.aspect satisfies VideoGenerationAspect,
         scriptMode: Boolean(input.scriptMode),
         videoStyle,
         elevenLabsVoiceId,
+        musicTrackId,
+        captionStyleId,
       },
     });
-    return { ok: true };
+    return { ok: true, generationId };
   } catch (err) {
+    // Inngest dispatch failed — mark the row so the user isn't stuck on "running" forever.
+    await supabase
+      .from("video_generations")
+      .update({
+        status: "failed",
+        current_step: null,
+        error_message:
+          err instanceof Error
+            ? `Could not start pipeline: ${err.message}`
+            : "Could not start pipeline.",
+      })
+      .eq("id", generationId);
+
     const message =
       err instanceof Error ? err.message : "Could not start video generation.";
     return { ok: false, error: message };

@@ -225,57 +225,16 @@ export function isAllowedElevenLabsVoiceId(voiceId: string): boolean {
   return VOICE_OPTIONS.some((v) => v.elevenLabsVoiceId === voiceId);
 }
 
-export type MusicOption = { id: string; label: string; mood: string; credits: number };
+export { MUSIC_LIBRARY, MUSIC_MOODS, MUSIC_NONE_ID, getMusicTrackById } from "@/lib/music/catalog";
+export type { MusicTrack, MusicMood, MusicIntensity } from "@/lib/music/catalog";
 
-export const MUSIC_OPTIONS: MusicOption[] = [
-  { id: "m0", label: "None", mood: "Silent", credits: 0 },
-  { id: "m1", label: "Ambient Rise", mood: "Cinematic", credits: 1 },
-  { id: "m2", label: "Lo-fi Study", mood: "Chill", credits: 1 },
-  { id: "m3", label: "Corporate Pulse", mood: "Uplifting", credits: 1 },
-  { id: "m4", label: "Epic Trail", mood: "Dramatic", credits: 2 },
-  { id: "m5", label: "Synth Drive", mood: "Energetic", credits: 2 },
-  { id: "m6", label: "Acoustic Dawn", mood: "Warm", credits: 1 },
-];
-
-export type CaptionOption = {
-  id: string;
-  label: string;
-  description: string;
-  credits: number;
-};
-
-export const CAPTION_OPTIONS: CaptionOption[] = [
-  {
-    id: "c0",
-    label: "Off",
-    description: "No on-screen captions.",
-    credits: 0,
-  },
-  {
-    id: "c1",
-    label: "Clean lower-third",
-    description: "Readable single-line captions.",
-    credits: 1,
-  },
-  {
-    id: "c2",
-    label: "Word highlight",
-    description: "Karaoke-style word emphasis.",
-    credits: 2,
-  },
-  {
-    id: "c3",
-    label: "SRT export only",
-    description: "Sidecar file for editors—no burn-in.",
-    credits: 1,
-  },
-  {
-    id: "c4",
-    label: "Bold social",
-    description: "Large type tuned for vertical.",
-    credits: 2,
-  },
-];
+export {
+  CAPTION_STYLES as CAPTION_OPTIONS,
+  CAPTION_OFF_ID,
+  getCaptionStyleById,
+  isValidCaptionStyleId,
+} from "@/lib/captions/styles";
+export type { CaptionStyle as CaptionOption, CaptionStyleId } from "@/lib/captions/styles";
 
 export function estimateCredits(params: {
   videoType: VideoTypeId;

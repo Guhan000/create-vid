@@ -1,0 +1,214 @@
+import type { TranscriptionStepResult } from "@/lib/captions/types";
+import type { VoiceoverStepResult } from "@/lib/elevenlabs/voice-step-result";
+import type {
+  LambdaRenderHandle,
+  LambdaRenderResult,
+} from "@/lib/remotion/render-lambda";
+import type { SceneImageResult } from "@/lib/scene-images/persist-scene-image";
+import { createAdminClient } from "@/lib/supabase/admin";
+import type {
+  VideoGenerationScene,
+  VideoGenerationTranscript,
+} from "@/lib/types/database";
+import type { VideoScriptPack } from "@/lib/video-script/types";
+
+/** Convert the OpenAI script pack into the JSONB scene array we store. */
+function scenesFromScript(script: VideoScriptPack): VideoGenerationScene[] {
+  return script.scenes.map((scene) => ({
+    index: scene.index,
+    voiceover: scene.voiceover,
+    imagePrompt: scene.imagePrompt,
+    image: null,
+  }));
+}
+
+/** Convert the STT step result into our typed transcript JSONB shape. */
+function transcriptFromStepResult(
+  result: TranscriptionStepResult,
+): VideoGenerationTranscript {
+  return {
+    text: result.text,
+    languageCode: result.languageCode,
+    modelId: result.modelId,
+    audioDurationSecs: result.audioDurationSecs,
+    words: result.words.map((w) => ({
+      text: w.text,
+      start: w.start,
+      end: w.end,
+      type: w.type,
+    })),
+  };
+}
+
+export async function persistScriptResult(
+  generationId: string,
+  script: VideoScriptPack,
+): Promise<void> {
+  const supabase = createAdminClient();
+  const { error } = await supabase
+    .from("video_generations")
+    .update({
+      title: script.title,
+      full_voiceover_script: script.fullVoiceoverScript,
+      scenes: scenesFromScript(script),
+      current_step: "voicing",
+    })
+    .eq("id", generationId);
+  if (error) {
+    throw new Error(`Failed to persist script for ${generationId}: ${error.message}`);
+  }
+}
+
+export async function persistVoiceResult(
+  generationId: string,
+  voice: VoiceoverStepResult,
+): Promise<void> {
+  const supabase = createAdminClient();
+  const { error } = await supabase
+    .from("video_generations")
+    .update({
+      voice_id: voice.elevenLabsVoiceId,
+      voice_tts_model: voice.modelId,
+      voice_audio_url: voice.audioUrl,
+      voice_audio_object_key: voice.audioObjectKey,
+      voice_character_count: voice.characterCount,
+      current_step: "transcribing",
+    })
+    .eq("id", generationId);
+  if (error) {
+    throw new Error(`Failed to persist voice for ${generationId}: ${error.message}`);
+  }
+}
+
+export async function persistTranscriptResult(
+  generationId: string,
+  transcript: TranscriptionStepResult,
+): Promise<void> {
+  const supabase = createAdminClient();
+  const { error } = await supabase
+    .from("video_generations")
+    .update({
+      transcript: transcriptFromStepResult(transcript),
+      current_step: "imaging",
+    })
+    .eq("id", generationId);
+  if (error) {
+    throw new Error(
+      `Failed to persist transcript for ${generationId}: ${error.message}`,
+    );
+  }
+}
+
+/**
+ * Merge per-scene image data into the `scenes` jsonb and transition the row
+ * into the rendering step. Rebuilds the scene array from script + image
+ * results so the write is one UPDATE with no read-modify-write race.
+ */
+export async function persistImagesAndStartRendering(
+  generationId: string,
+  script: VideoScriptPack,
+  images: SceneImageResult[],
+): Promise<VideoGenerationScene[]> {
+  const imageBySceneIndex = new Map(images.map((img) => [img.sceneIndex, img]));
+
+  const scenes: VideoGenerationScene[] = script.scenes.map((scene) => {
+    const image = imageBySceneIndex.get(scene.index);
+    return {
+      index: scene.index,
+      voiceover: scene.voiceover,
+      imagePrompt: scene.imagePrompt,
+      image: image
+        ? {
+            url: image.imageUrl,
+            objectKey: image.objectKey,
+            predictionId: image.predictionId,
+            contentType: image.contentType,
+          }
+        : null,
+    };
+  });
+
+  const supabase = createAdminClient();
+  const { error } = await supabase
+    .from("video_generations")
+    .update({
+      scenes,
+      current_step: "rendering",
+    })
+    .eq("id", generationId);
+  if (error) {
+    throw new Error(
+      `Failed to persist images for ${generationId}: ${error.message}`,
+    );
+  }
+  return scenes;
+}
+
+export async function persistRenderHandle(
+  generationId: string,
+  handle: LambdaRenderHandle,
+): Promise<void> {
+  const supabase = createAdminClient();
+  const { error } = await supabase
+    .from("video_generations")
+    .update({
+      lambda_render_id: handle.renderId,
+      lambda_bucket_name: handle.bucketName,
+      lambda_function_name: handle.functionName,
+      lambda_region: handle.region,
+    })
+    .eq("id", generationId);
+  if (error) {
+    throw new Error(
+      `Failed to persist Lambda render handle for ${generationId}: ${error.message}`,
+    );
+  }
+}
+
+export async function persistVideoAndComplete(
+  generationId: string,
+  result: LambdaRenderResult,
+  videoDurationSecs: number,
+): Promise<void> {
+  const supabase = createAdminClient();
+  const { error } = await supabase
+    .from("video_generations")
+    .update({
+      video_url: result.outputUrl,
+      video_object_key: result.outKey,
+      video_size_bytes: result.outputSizeInBytes,
+      video_duration_secs: Number.isFinite(videoDurationSecs)
+        ? videoDurationSecs
+        : null,
+      status: "completed",
+      current_step: null,
+      completed_at: new Date().toISOString(),
+    })
+    .eq("id", generationId);
+  if (error) {
+    throw new Error(
+      `Failed to persist final video for ${generationId}: ${error.message}`,
+    );
+  }
+}
+
+export async function markGenerationFailed(
+  generationId: string,
+  errorMessage: string,
+): Promise<void> {
+  const supabase = createAdminClient();
+  const { error } = await supabase
+    .from("video_generations")
+    .update({
+      status: "failed",
+      current_step: null,
+      error_message: errorMessage.slice(0, 2000),
+    })
+    .eq("id", generationId);
+  if (error) {
+    // Swallow — this is the failure path; we don't want to mask the real error.
+    console.error(
+      `Failed to mark generation ${generationId} as failed: ${error.message}`,
+    );
+  }
+}

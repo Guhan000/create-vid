@@ -1,0 +1,259 @@
+import {
+  getRenderProgress,
+  renderMediaOnLambda,
+  type RenderMediaOnLambdaOutput,
+} from "@remotion/lambda/client";
+import { MAIN_COMPOSITION_ID } from "@/lib/remotion/composition-config";
+import type { MainVideoInputProps } from "@/lib/remotion/types";
+
+const DEFAULT_POLL_INTERVAL_MS = 2_000;
+const DEFAULT_MAX_WAIT_MS = 45 * 60 * 1000;
+
+/**
+ * How many frames each Lambda worker handles. Bigger value = fewer concurrent
+ * workers per render (less AWS concurrency pressure, less likely to hit
+ * "Rate Exceeded"), but each worker is busy longer and must fit inside the
+ * function's timeout.
+ *
+ * Your deployed function is `mem2048mb-disk2048mb-120sec` → 120s worker
+ * timeout. At 30fps, 240 frames = 8s of video; well under the 120s timeout.
+ */
+const DEFAULT_FRAMES_PER_LAMBDA = 240;
+
+// Note: Remotion enforces that you set EITHER `framesPerLambda` OR
+// `concurrency` (not both). We picked `framesPerLambda` because it produces
+// deterministic chunk sizes and pairs directly with the worker timeout.
+// The effective parallel-worker count is roughly `durationInFrames / framesPerLambda`
+// (e.g. 1800-frame video / 240 = ~8 parallel workers).
+
+export type LambdaRenderHandle = {
+  renderId: string;
+  bucketName: string;
+  functionName: string;
+  region: string;
+};
+
+export type LambdaRenderResult = {
+  outputUrl: string;
+  bucketName: string;
+  outKey: string | null;
+  outputSizeInBytes: number | null;
+};
+
+/** Thrown when AWS responds with a transient throttling / rate-limit error. */
+export class LambdaRateLimitError extends Error {
+  constructor(message: string, options?: { cause?: unknown }) {
+    super(message, options);
+    this.name = "LambdaRateLimitError";
+  }
+}
+
+/** Heuristic — true if the error message looks like an AWS throttling error. */
+function isRateLimitError(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  const message = `${error.message ?? ""}`.toLowerCase();
+  return (
+    message.includes("rate exceeded") ||
+    message.includes("rateexceeded") ||
+    message.includes("toomanyrequests") ||
+    message.includes("too many requests") ||
+    message.includes("aws concurrency limit reached") ||
+    message.includes("throttlingexception") ||
+    message.includes("provisionedconcurrencyconfignotfoundexception")
+  );
+}
+
+function readLambdaEnv(): {
+  region: string;
+  functionName: string;
+  serveUrl: string;
+  pollIntervalMs: number;
+  maxWaitMs: number;
+  framesPerLambda: number;
+  accessKeyId: string | undefined;
+  secretAccessKey: string | undefined;
+} {
+  const region = process.env.REMOTION_AWS_REGION ?? process.env.AWS_REGION;
+  const functionName = process.env.REMOTION_FUNCTION_NAME;
+  const serveUrl = process.env.REMOTION_SERVE_URL;
+
+  if (!region) {
+    throw new Error("Missing REMOTION_AWS_REGION (or AWS_REGION).");
+  }
+  if (!functionName) {
+    throw new Error("Missing REMOTION_FUNCTION_NAME.");
+  }
+  if (!serveUrl) {
+    throw new Error("Missing REMOTION_SERVE_URL.");
+  }
+
+  const pollIntervalMs = Number(process.env.REMOTION_POLL_INTERVAL_MS ?? DEFAULT_POLL_INTERVAL_MS);
+  const maxWaitMs = Number(process.env.REMOTION_RENDER_MAX_WAIT_MS ?? DEFAULT_MAX_WAIT_MS);
+  const framesPerLambda = Number(
+    process.env.REMOTION_FRAMES_PER_LAMBDA ?? DEFAULT_FRAMES_PER_LAMBDA,
+  );
+
+  return {
+    region,
+    functionName,
+    serveUrl,
+    pollIntervalMs: Number.isFinite(pollIntervalMs) ? pollIntervalMs : DEFAULT_POLL_INTERVAL_MS,
+    maxWaitMs: Number.isFinite(maxWaitMs) ? maxWaitMs : DEFAULT_MAX_WAIT_MS,
+    framesPerLambda: Number.isFinite(framesPerLambda) && framesPerLambda > 0
+      ? Math.floor(framesPerLambda)
+      : DEFAULT_FRAMES_PER_LAMBDA,
+    accessKeyId: process.env.AWS_ACCESS_KEY_ID,
+    // Support either AWS_SECRET_ACCESS_KEY or the Remotion-prefixed variant
+    // that the user has in their .env.local.
+    secretAccessKey:
+      process.env.AWS_SECRET_ACCESS_KEY ??
+      process.env.REMOTION_AWS_SECRET_ACCESS_KEY,
+  };
+}
+
+/** Apply AWS creds into env before calling the Lambda client (it reads process.env). */
+function ensureAwsCredsInEnv(env: ReturnType<typeof readLambdaEnv>): void {
+  if (env.accessKeyId && !process.env.REMOTION_AWS_ACCESS_KEY_ID) {
+    process.env.REMOTION_AWS_ACCESS_KEY_ID = env.accessKeyId;
+  }
+  if (env.secretAccessKey) {
+    if (!process.env.REMOTION_AWS_SECRET_ACCESS_KEY) {
+      process.env.REMOTION_AWS_SECRET_ACCESS_KEY = env.secretAccessKey;
+    }
+    if (!process.env.AWS_SECRET_ACCESS_KEY) {
+      process.env.AWS_SECRET_ACCESS_KEY = env.secretAccessKey;
+    }
+  }
+  if (env.region && !process.env.AWS_REGION) {
+    process.env.AWS_REGION = env.region;
+  }
+}
+
+export async function triggerRemotionRender(params: {
+  inputProps: MainVideoInputProps;
+  outName: string;
+}): Promise<LambdaRenderHandle> {
+  const env = readLambdaEnv();
+  ensureAwsCredsInEnv(env);
+
+  try {
+    const out: RenderMediaOnLambdaOutput = await renderMediaOnLambda({
+      region: env.region as Parameters<typeof renderMediaOnLambda>[0]["region"],
+      functionName: env.functionName,
+      serveUrl: env.serveUrl,
+      composition: MAIN_COMPOSITION_ID,
+      inputProps: params.inputProps as unknown as Record<string, unknown>,
+      codec: "h264",
+      imageFormat: "jpeg",
+      privacy: "public",
+      downloadBehavior: { type: "download", fileName: params.outName },
+      // AWS / Remotion-side retries on throttled chunk invocations.
+      maxRetries: 3,
+      // Bigger chunks → fewer parallel workers (less AWS concurrency
+      // pressure). Remotion forbids passing `concurrency` together with this,
+      // so this single value is the lever for "Rate Exceeded" mitigation.
+      framesPerLambda: env.framesPerLambda,
+    });
+
+    return {
+      renderId: out.renderId,
+      bucketName: out.bucketName,
+      functionName: env.functionName,
+      region: env.region,
+    };
+  } catch (error) {
+    // Make rate-limit failures retriable instead of treating them as fatal.
+    if (isRateLimitError(error)) {
+      throw new LambdaRateLimitError(
+        `AWS Lambda throttled the render request: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+        { cause: error },
+      );
+    }
+    throw error;
+  }
+}
+
+/**
+ * Poll the Lambda render until it succeeds, fails, or exceeds the max wait
+ * window. Inngest gives this step a long timeout so the loop can run to
+ * completion without checkpointing.
+ *
+ * Two layers of resilience:
+ *   1. `getRenderProgress` itself can be throttled — we swallow + backoff
+ *      and try again (it's just a status read).
+ *   2. The render can finish with a fatal error caused by AWS throttling
+ *      mid-render — we surface that as `LambdaRateLimitError` so the caller
+ *      can decide to retry the whole render.
+ */
+export async function waitForRemotionRender(
+  handle: LambdaRenderHandle,
+): Promise<LambdaRenderResult> {
+  const env = readLambdaEnv();
+  ensureAwsCredsInEnv(env);
+
+  const deadline = Date.now() + env.maxWaitMs;
+  let consecutivePollErrors = 0;
+
+  while (Date.now() < deadline) {
+    try {
+      const progress = await getRenderProgress({
+        renderId: handle.renderId,
+        bucketName: handle.bucketName,
+        functionName: handle.functionName,
+        region: handle.region as Parameters<typeof getRenderProgress>[0]["region"],
+      });
+      consecutivePollErrors = 0;
+
+      if (progress.fatalErrorEncountered) {
+        const detail =
+          progress.errors?.[0]?.message ?? "Render failed without details.";
+        if (isRateLimitError(new Error(detail))) {
+          throw new LambdaRateLimitError(
+            `Lambda render hit AWS throttling: ${detail}`,
+          );
+        }
+        throw new Error(`Lambda render failed: ${detail}`);
+      }
+
+      if (progress.done && progress.outputFile) {
+        return {
+          outputUrl: progress.outputFile,
+          bucketName: progress.bucket ?? handle.bucketName,
+          outKey: progress.outKey ?? null,
+          outputSizeInBytes: progress.outputSizeInBytes ?? null,
+        };
+      }
+    } catch (error) {
+      // Already wrapped — propagate up so the Inngest step can retry the
+      // whole render with backoff.
+      if (error instanceof LambdaRateLimitError) {
+        throw error;
+      }
+      if (isRateLimitError(error)) {
+        // The progress call itself was throttled. Swallow + backoff a few
+        // times before giving up — this is a non-fatal condition.
+        consecutivePollErrors += 1;
+        if (consecutivePollErrors >= 8) {
+          throw new LambdaRateLimitError(
+            "AWS keeps throttling getRenderProgress; giving up after 8 attempts.",
+            { cause: error },
+          );
+        }
+        await sleep(Math.min(15_000, env.pollIntervalMs * 2 ** consecutivePollErrors));
+        continue;
+      }
+      throw error;
+    }
+
+    await sleep(env.pollIntervalMs);
+  }
+  throw new Error(
+    `Lambda render did not complete within ${env.maxWaitMs}ms (renderId=${handle.renderId}).`,
+  );
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}

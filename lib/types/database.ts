@@ -6,22 +6,153 @@ export type Json =
   | { [key: string]: Json | undefined }
   | Json[];
 
-export interface Profile {
+// NOTE: these are `type` aliases (not interfaces) on purpose. Supabase v2's
+// generic schema check requires Row/Insert/Update to satisfy
+// `Record<string, unknown>`, which interfaces do not because they are
+// considered "open" (could be augmented elsewhere). Using `type` makes the
+// shape closed and assignable.
+
+export type Profile = {
   id: string;
   email: string | null;
   full_name: string | null;
   avatar_url: string | null;
   updated_at: string;
-}
+};
 
-export interface Database {
+export type VideoGenerationStatus = "running" | "completed" | "failed";
+export type VideoGenerationStep =
+  | "scripting"
+  | "voicing"
+  | "transcribing"
+  | "imaging"
+  | "rendering";
+export type VideoGenerationAspectId = "9:16" | "16:9" | "1:1";
+export type VideoGenerationVideoTypeId = "moving" | "full_ai" | "stock";
+export type VideoGenerationDuration = 30 | 60 | 90;
+
+export type ImageContentType = "image/webp" | "image/jpeg" | "image/png";
+
+/** Persisted scene image — mirrors `SceneImageResult`. */
+export type VideoGenerationSceneImage = {
+  url: string;
+  objectKey: string;
+  predictionId: string;
+  contentType: ImageContentType;
+};
+
+/** A single beat of the video: script + (eventually) image. Persisted inside `scenes` jsonb. */
+export type VideoGenerationScene = {
+  index: number;
+  voiceover: string;
+  imagePrompt: string;
+  image: VideoGenerationSceneImage | null;
+};
+
+export type TranscriptWordType = "word" | "spacing" | "audio_event";
+
+export type VideoGenerationTranscriptWord = {
+  text: string;
+  start: number;
+  end: number;
+  type: TranscriptWordType;
+};
+
+/** ElevenLabs scribe_v2 output — caption data lives here. Persisted in `transcript` jsonb. */
+export type VideoGenerationTranscript = {
+  text: string;
+  languageCode: string;
+  modelId: string;
+  words: VideoGenerationTranscriptWord[];
+  audioDurationSecs: number | null;
+};
+
+export type VideoGenerationRow = {
+  id: string;
+  user_id: string;
+
+  status: VideoGenerationStatus;
+  current_step: VideoGenerationStep | null;
+  error_message: string | null;
+
+  prompt: string;
+  script_mode: boolean;
+  duration_seconds: VideoGenerationDuration;
+  aspect: VideoGenerationAspectId;
+  video_type: VideoGenerationVideoTypeId;
+  video_style: string | null;
+
+  title: string | null;
+  full_voiceover_script: string | null;
+  scenes: VideoGenerationScene[] | null;
+
+  voice_id: string | null;
+  voice_tts_model: string | null;
+  voice_audio_url: string | null;
+  voice_audio_object_key: string | null;
+  voice_character_count: number | null;
+
+  transcript: VideoGenerationTranscript | null;
+
+  music_track_id: string | null;
+  caption_style_id: string | null;
+
+  // Remotion / Lambda render handle + output
+  lambda_render_id: string | null;
+  lambda_bucket_name: string | null;
+  lambda_function_name: string | null;
+  lambda_region: string | null;
+  video_url: string | null;
+  video_object_key: string | null;
+  video_size_bytes: number | null;
+  video_duration_secs: number | null;
+
+  created_at: string;
+  updated_at: string;
+  completed_at: string | null;
+};
+
+/** Required fields for the initial insert from the server action. */
+export type VideoGenerationInsert = Pick<
+  VideoGenerationRow,
+  | "id"
+  | "user_id"
+  | "prompt"
+  | "script_mode"
+  | "duration_seconds"
+  | "aspect"
+  | "video_type"
+  | "video_style"
+  | "music_track_id"
+  | "caption_style_id"
+> &
+  Partial<
+    Pick<VideoGenerationRow, "status" | "current_step" | "voice_id">
+  >;
+
+export type VideoGenerationUpdate = Partial<
+  Omit<VideoGenerationRow, "id" | "user_id" | "created_at">
+>;
+
+export type Database = {
   public: {
     Tables: {
       profiles: {
         Row: Profile;
         Insert: Omit<Profile, "updated_at"> & { updated_at?: string };
         Update: Partial<Omit<Profile, "id">>;
+        Relationships: [];
+      };
+      video_generations: {
+        Row: VideoGenerationRow;
+        Insert: VideoGenerationInsert;
+        Update: VideoGenerationUpdate;
+        Relationships: [];
       };
     };
+    Views: Record<never, never>;
+    Functions: Record<never, never>;
+    Enums: Record<never, never>;
+    CompositeTypes: Record<never, never>;
   };
-}
+};
