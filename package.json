@@ -9,6 +9,7 @@
     "lint": "eslint",
     "remotion:studio": "remotion studio remotion/index.tsx",
     "remotion:render": "remotion render remotion/index.tsx",
+    "remotion:lambda:deploy-function": "remotion lambda functions deploy --timeout=240 --memory=3008 --disk=2048",
     "remotion:lambda:deploy-site": "remotion lambda sites create remotion/index.tsx --site-name creat-vid"
   },
   "dependencies": {

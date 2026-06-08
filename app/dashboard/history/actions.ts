@@ -6,8 +6,15 @@ import type {
   VideoGenerationStatus,
   VideoGenerationStep,
   VideoGenerationAspectId,
+  VideoGenerationFamilyId,
+  VideoGenerationImageQualityId,
   VideoGenerationVideoTypeId,
 } from "@/lib/types/database";
+import { inngest } from "@/inngest";
+import type {
+  VideoGenerationAspect,
+  VideoGenerationMode,
+} from "@/inngest/generateVideo";
 import type { VideoHistoryItem } from "./types";
 
 /** Fields we need to render the history card. Keep in sync with VideoHistoryItem. */
@@ -22,7 +29,14 @@ const HISTORY_SELECT = [
   "video_url",
   "video_duration_secs",
   "aspect",
+  "generator_family",
   "video_type",
+  "video_style",
+  "image_quality",
+  "script_mode",
+  "voice_id",
+  "music_track_id",
+  "caption_style_id",
   "duration_seconds",
   "created_at",
   "completed_at",
@@ -39,7 +53,14 @@ type HistoryRow = {
   video_url: string | null;
   video_duration_secs: number | null;
   aspect: VideoGenerationAspectId;
+  generator_family: VideoGenerationFamilyId;
   video_type: VideoGenerationVideoTypeId;
+  video_style: string | null;
+  image_quality: VideoGenerationImageQualityId | null;
+  script_mode: boolean;
+  voice_id: string | null;
+  music_track_id: string | null;
+  caption_style_id: string | null;
   duration_seconds: 30 | 60 | 90;
   created_at: string;
   completed_at: string | null;
@@ -71,11 +92,22 @@ function rowToItem(row: HistoryRow): VideoHistoryItem {
     videoUrl: row.video_url,
     videoDurationSecs: row.video_duration_secs,
     aspect: row.aspect,
+    generatorFamily: row.generator_family,
     videoType: row.video_type,
+    videoStyle: row.video_style,
+    imageQuality: row.image_quality,
+    scriptMode: row.script_mode,
+    voiceId: row.voice_id,
+    musicTrackId: row.music_track_id,
+    captionStyleId: row.caption_style_id,
     durationSeconds: row.duration_seconds,
     createdAt: row.created_at,
     completedAt: row.completed_at,
   };
+}
+
+function toGenerationMode(videoType: VideoGenerationVideoTypeId): VideoGenerationMode {
+  return videoType === "moving" ? "moving_ai" : "full_ai";
 }
 
 export async function listMyVideoHistory(): Promise<VideoHistoryItem[]> {
@@ -120,4 +152,140 @@ export async function deleteVideoGeneration(
     return { ok: false, error: error.message };
   }
   return { ok: true };
+}
+
+export async function retryVideoGeneration(
+  id: string,
+): Promise<{ ok: true; generationId: string } | { ok: false; error: string }> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return { ok: false, error: "You must be signed in." };
+  }
+
+  const { data, error } = await supabase
+    .from("video_generations")
+    .select(
+      [
+        "id",
+        "user_id",
+        "status",
+        "prompt",
+        "script_mode",
+        "duration_seconds",
+        "aspect",
+        "generator_family",
+        "video_type",
+        "video_style",
+        "image_quality",
+        "voice_id",
+        "music_track_id",
+        "caption_style_id",
+      ].join(", "),
+    )
+    .eq("id", id)
+    .eq("user_id", user.id)
+    .single();
+
+  if (error || !data) {
+    return { ok: false, error: "Could not find that generation." };
+  }
+
+  const source = data as unknown as Pick<
+    HistoryRow,
+    | "id"
+    | "status"
+    | "prompt"
+    | "script_mode"
+    | "duration_seconds"
+    | "aspect"
+    | "generator_family"
+    | "video_type"
+    | "video_style"
+    | "image_quality"
+    | "voice_id"
+    | "music_track_id"
+    | "caption_style_id"
+  >;
+
+  if (source.status !== "failed") {
+    return { ok: false, error: "Only failed generations can be retried." };
+  }
+  if (source.generator_family !== "faceless") {
+    return { ok: false, error: "Retry is only available for faceless videos right now." };
+  }
+  if (!source.voice_id) {
+    return { ok: false, error: "This generation has no saved voice to retry." };
+  }
+
+  const generationId = crypto.randomUUID();
+  const imageQuality =
+    source.video_type === "moving" ? source.image_quality ?? "low" : null;
+
+  const { error: insertError } = await supabase
+    .from("video_generations")
+    .insert({
+      id: generationId,
+      user_id: user.id,
+      status: "running",
+      current_step: "scripting",
+      prompt: source.prompt,
+      script_mode: source.script_mode,
+      duration_seconds: source.duration_seconds,
+      aspect: source.aspect,
+      generator_family: source.generator_family,
+      video_type: source.video_type,
+      video_style: source.video_style,
+      image_quality: imageQuality,
+      voice_id: source.voice_id,
+      music_track_id: source.music_track_id,
+      caption_style_id: source.caption_style_id,
+    });
+
+  if (insertError) {
+    return {
+      ok: false,
+      error: `Could not create retry generation: ${insertError.message}`,
+    };
+  }
+
+  try {
+    await inngest.send({
+      name: "app/video.generation.requested",
+      data: {
+        generationId,
+        userId: user.id,
+        prompt: source.prompt,
+        generationMode: toGenerationMode(source.video_type),
+        durationSeconds: source.duration_seconds,
+        aspect: source.aspect satisfies VideoGenerationAspect,
+        scriptMode: source.script_mode,
+        videoStyle: source.video_style,
+        imageQuality,
+        elevenLabsVoiceId: source.voice_id,
+        musicTrackId: source.music_track_id,
+        captionStyleId: source.caption_style_id,
+      },
+    });
+    return { ok: true, generationId };
+  } catch (err) {
+    await supabase
+      .from("video_generations")
+      .update({
+        status: "failed",
+        current_step: null,
+        error_message:
+          err instanceof Error
+            ? `Could not restart pipeline: ${err.message}`
+            : "Could not restart pipeline.",
+      })
+      .eq("id", generationId);
+
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : "Could not retry generation.",
+    };
+  }
 }

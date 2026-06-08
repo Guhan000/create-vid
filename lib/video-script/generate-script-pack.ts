@@ -24,7 +24,7 @@ function buildSystemPrompt(sceneCount: number, durationSeconds: number): string 
     `- scenes: exactly ${sceneCount} objects, with index 1 through ${sceneCount} in order.`,
     `- fullVoiceoverScript: one continuous narration suitable for voiceover/TTS (~${durationSeconds}s when read aloud at a natural short-form pace: clear, conversational, contractions where natural).`,
     `- Each scene voiceover is one beat of that narration; read in order they must flow naturally.`,
-    `- imagePrompt: rich English prompt for an image model for that beat; describe subject, lighting, composition; no on-image text or captions unless the user explicitly asked for text in frame.`,
+    `- imagePrompt: write a rich English prompt for one cinematic video frame that supports that beat; describe subject, action, environment, lighting, lens/composition, depth, and mood; make it motion-friendly for a moving-image edit; no on-image text, captions, UI, or watermarks unless the user explicitly asked for text in frame.`,
     `- Title: short, scroll-stopping, no clickbait lies.`,
     `- Keep language natural for spoken voiceover; avoid bullet symbols and meta stage directions unless essential.`,
   ].join("\n");

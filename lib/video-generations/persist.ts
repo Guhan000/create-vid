@@ -122,6 +122,7 @@ export async function persistImagesAndStartRendering(
             url: image.imageUrl,
             objectKey: image.objectKey,
             predictionId: image.predictionId,
+            modelId: image.modelId,
             contentType: image.contentType,
           }
         : null,

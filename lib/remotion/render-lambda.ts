@@ -18,7 +18,7 @@ const DEFAULT_MAX_WAIT_MS = 45 * 60 * 1000;
  * Your deployed function is `mem2048mb-disk2048mb-120sec` → 120s worker
  * timeout. At 30fps, 240 frames = 8s of video; well under the 120s timeout.
  */
-const DEFAULT_FRAMES_PER_LAMBDA = 240;
+const DEFAULT_FRAMES_PER_LAMBDA = 120;
 
 // Note: Remotion enforces that you set EITHER `framesPerLambda` OR
 // `concurrency` (not both). We picked `framesPerLambda` because it produces

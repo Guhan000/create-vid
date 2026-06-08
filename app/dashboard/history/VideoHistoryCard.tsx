@@ -8,13 +8,15 @@ import {
   ImageIcon,
   Loader2,
   Mic,
+  RotateCcw,
   Smartphone,
   Square,
   RectangleHorizontal,
   Sparkles,
   Wand2,
 } from "lucide-react";
-import { useMemo } from "react";
+import { useState, useTransition } from "react";
+import { retryVideoGeneration } from "./actions";
 import type { VideoHistoryItem } from "./types";
 
 type Variant = "running" | "completed" | "failed";
@@ -36,7 +38,7 @@ const aspectIcons = {
 
 /** Builds a friendly relative-time label without bringing in a date library. */
 function useRelativeTime(iso: string): string {
-  return useMemo(() => formatRelative(iso), [iso]);
+  return formatRelative(iso);
 }
 
 function formatRelative(iso: string): string {
@@ -73,9 +75,11 @@ function deriveTitle(item: VideoHistoryItem): string {
 export function VideoHistoryCard({
   item,
   highlight = false,
+  onRetryStarted,
 }: {
   item: VideoHistoryItem;
   highlight?: boolean;
+  onRetryStarted?: (generationId: string) => void;
 }): React.ReactElement {
   const variant = deriveVariant(item);
   const title = deriveTitle(item);
@@ -83,9 +87,26 @@ export function VideoHistoryCard({
     variant === "completed" && item.completedAt ? item.completedAt : item.createdAt,
   );
   const AspectIcon = aspectIcons[item.aspect];
+  const [retryMessage, setRetryMessage] = useState<string | null>(null);
+  const [isRetryPending, startRetryTransition] = useTransition();
 
   const canExport = variant === "completed" && Boolean(item.videoUrl);
   const downloadName = `${(item.title ?? "creatvid").replace(/[^a-z0-9-_]/gi, "-").toLowerCase() || "creatvid"}-${item.id.slice(0, 8)}.mp4`;
+
+  function onRetryClick(): void {
+    if (isRetryPending) return;
+    setRetryMessage(null);
+    startRetryTransition(() => {
+      void (async () => {
+        const result = await retryVideoGeneration(item.id);
+        if (result.ok) {
+          onRetryStarted?.(result.generationId);
+        } else {
+          setRetryMessage(result.error);
+        }
+      })();
+    });
+  }
 
   return (
     <article
@@ -120,8 +141,29 @@ export function VideoHistoryCard({
         </div>
 
         <StatusRow item={item} variant={variant} />
+        {retryMessage ? (
+          <p className="text-[11px] leading-snug text-rose-300/80" role="alert">
+            {retryMessage}
+          </p>
+        ) : null}
 
         <div className="mt-auto flex items-center justify-end gap-2 pt-1">
+          {variant === "failed" ? (
+            <button
+              type="button"
+              disabled={isRetryPending}
+              onClick={onRetryClick}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-cv-border-strong bg-cv-bg-elevated px-3 py-1.5 text-xs font-semibold text-cv-text-primary transition hover:bg-cv-bg-card disabled:pointer-events-none disabled:opacity-50"
+              title="Start a fresh generation with the same settings"
+            >
+              {isRetryPending ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+              ) : (
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden />
+              )}
+              Retry
+            </button>
+          ) : null}
           {canExport ? (
             <a
               href={item.videoUrl!}

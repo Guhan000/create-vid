@@ -7,6 +7,8 @@ import {
   DURATION_OPTIONS,
   estimateCredits,
   getMusicTrackById,
+  IMAGE_QUALITY_OPTIONS,
+  type ImageQualityId,
   MUSIC_LIBRARY,
   MUSIC_MOODS,
   MUSIC_NONE_ID,
@@ -247,6 +249,7 @@ export function FacelessVideoForm(): React.ReactElement {
   const [scriptMode, setScriptMode] = useState(false);
   const [brief, setBrief] = useState("");
   const [videoType, setVideoType] = useState<VideoTypeId>("moving");
+  const [imageQuality, setImageQuality] = useState<ImageQualityId>("low");
   const [styleId, setStyleId] = useState<string | null>(VIDEO_STYLES[0] ?? null);
   const [aspect, setAspect] = useState<AspectRatioId>("9:16");
   const [durationSeconds, setDurationSeconds] = useState<DurationSecondsId>(60);
@@ -289,13 +292,16 @@ export function FacelessVideoForm(): React.ReactElement {
   }, []);
 
   useEffect(() => {
+    const previewCache = voicePreviewCacheRef.current;
+    const previewAudio = voicePreviewAudioRef.current;
+
     return () => {
       voiceFetchAbortRef.current?.abort();
-      for (const url of voicePreviewCacheRef.current.values()) {
+      for (const url of previewCache.values()) {
         URL.revokeObjectURL(url);
       }
-      voicePreviewCacheRef.current.clear();
-      voicePreviewAudioRef.current?.pause();
+      previewCache.clear();
+      previewAudio?.pause();
       const current = musicPreviewRef.current;
       if (current) {
         if (current.intervalId !== null) {
@@ -345,7 +351,6 @@ export function FacelessVideoForm(): React.ReactElement {
       audio.removeEventListener("error", onError);
     };
   }, []);
-  console.log("working")
   useEffect(() => {
     voiceFetchAbortRef.current?.abort();
     const controller = new AbortController();
@@ -376,7 +381,7 @@ export function FacelessVideoForm(): React.ReactElement {
           setSelectedVoiceId(nextVoices[0].voiceId);
           setSelectedVoiceName(nextVoices[0].name);
         }
-      } catch (error) {
+      } catch {
         if (controller.signal.aborted) {
           return;
         }
@@ -710,6 +715,9 @@ export function FacelessVideoForm(): React.ReactElement {
   }, [musicMoodFilter, musicSearch]);
   const selectedMusicTrack = getMusicTrackById(musicId) ?? null;
   const caption = CAPTION_OPTIONS.find((c) => c.id === captionId) ?? CAPTION_OPTIONS[0];
+  const selectedImageQuality =
+    IMAGE_QUALITY_OPTIONS.find((option) => option.id === imageQuality) ??
+    IMAGE_QUALITY_OPTIONS[0];
 
   const { total, lines } = useMemo(
     () =>
@@ -721,9 +729,20 @@ export function FacelessVideoForm(): React.ReactElement {
         voiceCredits: 2,
         musicCredits: selectedMusicTrack?.creditCost ?? 0,
         captionCredits: caption?.credits ?? 0,
+        imageQualityCredits:
+          videoType === "moving" ? selectedImageQuality?.credits ?? 0 : 0,
         scriptMode,
       }),
-    [videoType, styleId, aspect, durationSeconds, selectedMusicTrack, caption, scriptMode],
+    [
+      videoType,
+      styleId,
+      aspect,
+      durationSeconds,
+      selectedMusicTrack,
+      caption,
+      selectedImageQuality,
+      scriptMode,
+    ],
   );
 
   function onVideoTypeChange(next: VideoTypeId): void {
@@ -751,6 +770,7 @@ export function FacelessVideoForm(): React.ReactElement {
           aspect,
           scriptMode,
           videoStyle: videoType === "stock" ? null : styleId,
+          imageQuality: videoType === "moving" ? imageQuality : null,
           elevenLabsVoiceId: selectedVoiceId,
           musicTrackId: musicId ?? MUSIC_NONE_ID,
           captionStyleId: captionId,
@@ -874,6 +894,73 @@ export function FacelessVideoForm(): React.ReactElement {
               })}
             </fieldset>
             </FormSection>
+
+            {videoType === "moving" ? (
+              <FormSection
+                title="Video quality"
+                description="Choose the image generation model for Moving Image scenes."
+              >
+                <fieldset className="grid gap-2 sm:grid-cols-3">
+                  <legend className="sr-only">Video quality</legend>
+                  {IMAGE_QUALITY_OPTIONS.map((option) => {
+                    const selected = imageQuality === option.id;
+                    return (
+                      <label
+                        key={option.id}
+                        className={cn(
+                          "flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition sm:p-4",
+                          selected
+                            ? "border-cv-border-strong bg-cv-gold-subtle ring-1 ring-cv-gold-muted"
+                            : "border-cv-border bg-cv-bg-elevated/40 hover:border-cv-border-strong hover:bg-cv-bg-elevated/70",
+                        )}
+                      >
+                        <input
+                          type="radio"
+                          name="image-quality"
+                          value={option.id}
+                          checked={selected}
+                          onChange={() => setImageQuality(option.id)}
+                          className="sr-only"
+                        />
+                        <span
+                          className={cn(
+                            "pointer-events-none mt-0.5 flex h-[1.125rem] w-[1.125rem] shrink-0 items-center justify-center rounded border-2 transition sm:mt-1",
+                            selected
+                              ? "border-cv-gold-bright bg-cv-gold shadow-[0_0_14px_var(--cv-gold-glow)]"
+                              : "border-cv-border-strong bg-cv-bg-deep",
+                          )}
+                          aria-hidden
+                        >
+                          <Check
+                            strokeWidth={3.5}
+                            className={cn(
+                              "h-2.5 w-2.5 text-cv-bg-deep transition",
+                              selected ? "opacity-100" : "opacity-0",
+                            )}
+                          />
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block text-sm font-semibold text-cv-text-primary">
+                            {option.label}
+                          </span>
+                          <span className="mt-1 block text-[11px] font-medium uppercase tracking-wide text-cv-text-tertiary">
+                            {option.modelLabel}
+                          </span>
+                          <span className="mt-1.5 block text-xs leading-relaxed text-cv-text-tertiary">
+                            {option.description}
+                          </span>
+                          {option.credits > 0 ? (
+                            <span className="mt-2 inline-flex rounded-md border border-cv-border bg-cv-bg-deep/60 px-2 py-0.5 text-[10px] font-semibold tabular-nums text-cv-text-secondary">
+                              +{option.credits}
+                            </span>
+                          ) : null}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </fieldset>
+              </FormSection>
+            ) : null}
 
             <FormSection
               title="Aspect ratio"

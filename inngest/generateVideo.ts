@@ -16,6 +16,7 @@ import {
   generateAndPersistSceneImage,
   type SceneImageResult,
 } from "@/lib/scene-images/persist-scene-image";
+import type { VideoGenerationImageQualityId } from "@/lib/types/database";
 import { generateVideoScriptPack } from "@/lib/video-script/generate-script-pack";
 import type { VideoScriptPack } from "@/lib/video-script/types";
 import {
@@ -47,6 +48,7 @@ export type VideoGenerationRequestedEvent = {
     durationSeconds: 30 | 60 | 90;
     scriptMode: boolean;
     videoStyle: string | null;
+    imageQuality?: VideoGenerationImageQualityId | null;
     elevenLabsVoiceId: string;
     /**
      * Catalog id from `lib/music/catalog.ts`, or `"none"` / null. Kept in the
@@ -166,6 +168,7 @@ export default inngest.createFunction(
       durationSeconds,
       scriptMode,
       videoStyle,
+      imageQuality = null,
       elevenLabsVoiceId,
       captionStyleId,
       aspect,
@@ -265,6 +268,7 @@ export default inngest.createFunction(
                 sceneIndex: scene.index,
                 prompt: composeStyledImagePrompt(scene.imagePrompt, videoStyle),
                 aspectRatio: aspect,
+                imageQuality,
               });
             } catch (error) {
               const nonRetriable = toNonRetriableImageError(error);

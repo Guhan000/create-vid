@@ -22,6 +22,38 @@ export const VIDEO_TYPES: {
   },
 ];
 
+export type ImageQualityId = "low" | "high" | "ultra_high";
+
+export const IMAGE_QUALITY_OPTIONS: {
+  id: ImageQualityId;
+  label: string;
+  description: string;
+  modelLabel: string;
+  credits: number;
+}[] = [
+  {
+    id: "low",
+    label: "Low",
+    description: "Fast drafts with the current lightweight image model.",
+    modelLabel: "Flux Schnell",
+    credits: 0,
+  },
+  {
+    id: "high",
+    label: "High",
+    description: "Sharper images for polished moving-image videos.",
+    modelLabel: "Flux 2 Pro",
+    credits: 6,
+  },
+  {
+    id: "ultra_high",
+    label: "Ultra High",
+    description: "Maximum image quality for premium visual scenes.",
+    modelLabel: "Flux 2 Max",
+    credits: 12,
+  },
+];
+
 export const VIDEO_STYLES: string[] = [
   "Cinematic",
   "Minimal clean",
@@ -244,6 +276,7 @@ export function estimateCredits(params: {
   voiceCredits: number;
   musicCredits: number;
   captionCredits: number;
+  imageQualityCredits?: number;
   scriptMode: boolean;
 }): { total: number; lines: { label: string; value: number }[] } {
   const lines: { label: string; value: number }[] = [];
@@ -289,6 +322,9 @@ export function estimateCredits(params: {
   }
   if (params.captionCredits > 0) {
     lines.push({ label: "Captions", value: params.captionCredits });
+  }
+  if ((params.imageQualityCredits ?? 0) > 0) {
+    lines.push({ label: "Image quality", value: params.imageQualityCredits ?? 0 });
   }
 
   const total = lines.reduce((sum, row) => sum + row.value, 0);

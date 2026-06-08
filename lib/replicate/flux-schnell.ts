@@ -12,8 +12,19 @@
  * @see https://replicate.com/black-forest-labs/flux-schnell/api
  */
 
-const FLUX_SCHNELL_ENDPOINT =
-  "https://api.replicate.com/v1/models/black-forest-labs/flux-schnell/predictions";
+export type FluxImageModelId =
+  | "black-forest-labs/flux-schnell"
+  | "black-forest-labs/flux-2-pro"
+  | "black-forest-labs/flux-2-max";
+
+const FLUX_MODEL_ENDPOINTS: Record<FluxImageModelId, string> = {
+  "black-forest-labs/flux-schnell":
+    "https://api.replicate.com/v1/models/black-forest-labs/flux-schnell/predictions",
+  "black-forest-labs/flux-2-pro":
+    "https://api.replicate.com/v1/models/black-forest-labs/flux-2-pro/predictions",
+  "black-forest-labs/flux-2-max":
+    "https://api.replicate.com/v1/models/black-forest-labs/flux-2-max/predictions",
+};
 
 /** Aspect ratios Flux Schnell accepts. The form currently uses a 3-value subset. */
 export type FluxAspectRatio =
@@ -73,10 +84,26 @@ export async function generateFluxSchnellImageUrl(params: {
   seed?: number;
   signal?: AbortSignal;
 }): Promise<{ imageUrl: string; predictionId: string }> {
+  return generateFluxImageUrl({
+    ...params,
+    modelId: "black-forest-labs/flux-schnell",
+  });
+}
+
+export async function generateFluxImageUrl(params: {
+  modelId: FluxImageModelId;
+  prompt: string;
+  aspectRatio: FluxAspectRatio;
+  outputFormat?: FluxOutputFormat;
+  /** Optional deterministic seed for reproducibility. */
+  seed?: number;
+  signal?: AbortSignal;
+}): Promise<{ imageUrl: string; predictionId: string; modelId: FluxImageModelId }> {
   const token = getApiToken();
   const outputFormat: FluxOutputFormat = params.outputFormat ?? "webp";
+  const endpoint = FLUX_MODEL_ENDPOINTS[params.modelId];
 
-  const createRes = await fetch(FLUX_SCHNELL_ENDPOINT, {
+  const createRes = await fetch(endpoint, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${token}`,
@@ -85,17 +112,13 @@ export async function generateFluxSchnellImageUrl(params: {
       Prefer: "wait=55",
     },
     body: JSON.stringify({
-      input: {
+      input: buildFluxInput({
+        modelId: params.modelId,
         prompt: params.prompt,
-        aspect_ratio: params.aspectRatio,
-        num_outputs: 1,
-        num_inference_steps: 4,
-        output_format: outputFormat,
-        output_quality: 90,
-        go_fast: true,
-        megapixels: "1",
-        ...(typeof params.seed === "number" ? { seed: params.seed } : {}),
-      },
+        aspectRatio: params.aspectRatio,
+        outputFormat,
+        seed: params.seed,
+      }),
     }),
     signal: params.signal,
   });
@@ -143,7 +166,35 @@ export async function generateFluxSchnellImageUrl(params: {
     throw new Error("Replicate returned no image URL.");
   }
 
-  return { imageUrl, predictionId: prediction.id };
+  return { imageUrl, predictionId: prediction.id, modelId: params.modelId };
+}
+
+function buildFluxInput(params: {
+  modelId: FluxImageModelId;
+  prompt: string;
+  aspectRatio: FluxAspectRatio;
+  outputFormat: FluxOutputFormat;
+  seed?: number;
+}): Record<string, unknown> {
+  const base = {
+    prompt: params.prompt,
+    aspect_ratio: params.aspectRatio,
+    output_format: params.outputFormat,
+    ...(typeof params.seed === "number" ? { seed: params.seed } : {}),
+  };
+
+  if (params.modelId !== "black-forest-labs/flux-schnell") {
+    return base;
+  }
+
+  return {
+    ...base,
+    num_outputs: 1,
+    num_inference_steps: 4,
+    output_quality: 90,
+    go_fast: true,
+    megapixels: "1",
+  };
 }
 
 /** Content type for a given Flux output format — used when persisting to R2. */

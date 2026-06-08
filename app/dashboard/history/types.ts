@@ -1,5 +1,7 @@
 import type {
   VideoGenerationAspectId,
+  VideoGenerationFamilyId,
+  VideoGenerationImageQualityId,
   VideoGenerationStatus,
   VideoGenerationStep,
   VideoGenerationVideoTypeId,
@@ -22,7 +24,14 @@ export type VideoHistoryItem = {
   videoUrl: string | null;
   videoDurationSecs: number | null;
   aspect: VideoGenerationAspectId;
+  generatorFamily: VideoGenerationFamilyId;
   videoType: VideoGenerationVideoTypeId;
+  videoStyle: string | null;
+  imageQuality: VideoGenerationImageQualityId | null;
+  scriptMode: boolean;
+  voiceId: string | null;
+  musicTrackId: string | null;
+  captionStyleId: string | null;
   durationSeconds: 30 | 60 | 90;
   createdAt: string;
   completedAt: string | null;

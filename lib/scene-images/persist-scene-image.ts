@@ -1,11 +1,13 @@
 import { buildGenerationAssetKey } from "@/lib/r2/object-keys";
 import {
   fluxOutputContentType,
-  generateFluxSchnellImageUrl,
+  generateFluxImageUrl,
   type FluxAspectRatio,
+  type FluxImageModelId,
   type FluxOutputFormat,
 } from "@/lib/replicate/flux-schnell";
 import { uploadPublicImage } from "@/lib/r2/upload-public-image";
+import type { VideoGenerationImageQualityId } from "@/lib/types/database";
 
 export type SceneImageResult = {
   sceneIndex: number;
@@ -17,6 +19,8 @@ export type SceneImageResult = {
   prompt: string;
   /** Replicate prediction id for traceability. */
   predictionId: string;
+  /** Replicate model used for this scene image. */
+  modelId: FluxImageModelId;
   /** Mime type written to R2. */
   contentType: "image/webp" | "image/jpeg" | "image/png";
 };
@@ -34,10 +38,26 @@ export function composeStyledImagePrompt(
 ): string {
   const trimmed = basePrompt.trim();
   const style = videoStyle?.trim();
+  const videoFrameDirection =
+    "Create a cinematic video frame for an AI-generated short-form video: strong subject readability, clear foreground/midground/background separation, dynamic composition, natural lighting, detailed environment, motion-friendly framing, no captions, no subtitles, no UI, no watermark.";
   if (!style) {
-    return trimmed;
+    return `${trimmed}. ${videoFrameDirection}`;
   }
-  return `${trimmed}. Visual style: ${style}.`;
+  return `${trimmed}. Visual style: ${style}. ${videoFrameDirection}`;
+}
+
+export function imageQualityToFluxModel(
+  quality: VideoGenerationImageQualityId | null,
+): FluxImageModelId {
+  switch (quality) {
+    case "high":
+      return "black-forest-labs/flux-2-pro";
+    case "ultra_high":
+      return "black-forest-labs/flux-2-max";
+    case "low":
+    case null:
+      return "black-forest-labs/flux-schnell";
+  }
 }
 
 /**
@@ -54,11 +74,14 @@ export async function generateAndPersistSceneImage(params: {
   sceneIndex: number;
   prompt: string;
   aspectRatio: FluxAspectRatio;
+  imageQuality?: VideoGenerationImageQualityId | null;
   outputFormat?: FluxOutputFormat;
 }): Promise<SceneImageResult> {
   const outputFormat = params.outputFormat ?? DEFAULT_OUTPUT_FORMAT;
+  const modelId = imageQualityToFluxModel(params.imageQuality ?? "low");
 
-  const { imageUrl: replicateUrl, predictionId } = await generateFluxSchnellImageUrl({
+  const { imageUrl: replicateUrl, predictionId } = await generateFluxImageUrl({
+    modelId,
     prompt: params.prompt,
     aspectRatio: params.aspectRatio,
     outputFormat,
@@ -96,6 +119,7 @@ export async function generateAndPersistSceneImage(params: {
     objectKey,
     prompt: params.prompt,
     predictionId,
+    modelId,
     contentType,
   };
 }

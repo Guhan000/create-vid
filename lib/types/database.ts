@@ -20,6 +20,12 @@ export type Profile = {
   updated_at: string;
 };
 
+export type VideoGenerationFamilyId =
+  | "faceless"
+  | "gameplay"
+  | "fake_text"
+  | "reddit_text"
+  | "avatar";
 export type VideoGenerationStatus = "running" | "completed" | "failed";
 export type VideoGenerationStep =
   | "scripting"
@@ -29,6 +35,7 @@ export type VideoGenerationStep =
   | "rendering";
 export type VideoGenerationAspectId = "9:16" | "16:9" | "1:1";
 export type VideoGenerationVideoTypeId = "moving" | "full_ai" | "stock";
+export type VideoGenerationImageQualityId = "low" | "high" | "ultra_high";
 export type VideoGenerationDuration = 30 | 60 | 90;
 
 export type ImageContentType = "image/webp" | "image/jpeg" | "image/png";
@@ -38,6 +45,7 @@ export type VideoGenerationSceneImage = {
   url: string;
   objectKey: string;
   predictionId: string;
+  modelId?: string;
   contentType: ImageContentType;
 };
 
@@ -79,8 +87,10 @@ export type VideoGenerationRow = {
   script_mode: boolean;
   duration_seconds: VideoGenerationDuration;
   aspect: VideoGenerationAspectId;
+  generator_family: VideoGenerationFamilyId;
   video_type: VideoGenerationVideoTypeId;
   video_style: string | null;
+  image_quality: VideoGenerationImageQualityId | null;
 
   title: string | null;
   full_voiceover_script: string | null;
@@ -121,13 +131,17 @@ export type VideoGenerationInsert = Pick<
   | "script_mode"
   | "duration_seconds"
   | "aspect"
+  | "generator_family"
   | "video_type"
   | "video_style"
   | "music_track_id"
   | "caption_style_id"
 > &
   Partial<
-    Pick<VideoGenerationRow, "status" | "current_step" | "voice_id">
+    Pick<
+      VideoGenerationRow,
+      "status" | "current_step" | "voice_id" | "image_quality"
+    >
   >;
 
 export type VideoGenerationUpdate = Partial<

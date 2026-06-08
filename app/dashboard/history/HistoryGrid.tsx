@@ -24,6 +24,7 @@ export function HistoryGrid({
   const searchParams = useSearchParams();
   const highlightId = searchParams.get("new");
   const [highlightActive, setHighlightActive] = useState(Boolean(highlightId));
+  const [retryHighlightId, setRetryHighlightId] = useState<string | null>(null);
 
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const inFlight = useRef(false);
@@ -76,6 +77,12 @@ export function HistoryGrid({
     return () => clearTimeout(t);
   }, [highlightActive]);
 
+  useEffect(() => {
+    if (!retryHighlightId) return;
+    const t = setTimeout(() => setRetryHighlightId(null), 6_000);
+    return () => clearTimeout(t);
+  }, [retryHighlightId]);
+
   if (items.length === 0) {
     return <EmptyState />;
   }
@@ -86,7 +93,14 @@ export function HistoryGrid({
         <VideoHistoryCard
           key={item.id}
           item={item}
-          highlight={highlightActive && item.id === highlightId}
+          highlight={
+            (highlightActive && item.id === highlightId) ||
+            item.id === retryHighlightId
+          }
+          onRetryStarted={(generationId) => {
+            setRetryHighlightId(generationId);
+            void refresh();
+          }}
         />
       ))}
     </div>

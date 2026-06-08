@@ -4,6 +4,7 @@ import {
   type AspectRatioId,
   type DurationSecondsId,
   getVoiceOptionByFormId,
+  type ImageQualityId,
   isAllowedElevenLabsVoiceId,
   isValidVoiceFormId,
   type VideoTypeId,
@@ -21,6 +22,8 @@ import { createClient } from "@/lib/supabase/server";
 const VIDEO_TYPE_IDS = new Set<VideoTypeId>(["moving", "full_ai", "stock"]);
 const DURATION_IDS = new Set<DurationSecondsId>([30, 60, 90]);
 const ASPECT_IDS = new Set<AspectRatioId>(["9:16", "16:9", "1:1"]);
+const IMAGE_QUALITY_IDS = new Set<ImageQualityId>(["low", "high", "ultra_high"]);
+const MAX_PROMPT_LENGTH = 5000;
 
 /** Stock + full AI use the full video pipeline; moving image uses the image path. */
 function toGenerationMode(videoType: VideoTypeId): VideoGenerationMode {
@@ -34,6 +37,7 @@ export async function requestFacelessVideoGeneration(input: {
   aspect: AspectRatioId;
   scriptMode: boolean;
   videoStyle: string | null;
+  imageQuality?: ImageQualityId | null;
   voiceFormId?: string;
   elevenLabsVoiceId?: string;
   musicTrackId?: string | null;
@@ -43,6 +47,12 @@ export async function requestFacelessVideoGeneration(input: {
   if (trimmed.length < 8) {
     return { ok: false, error: "Add at least 8 characters to continue." };
   }
+  if (trimmed.length > MAX_PROMPT_LENGTH) {
+    return {
+      ok: false,
+      error: `Keep your prompt under ${MAX_PROMPT_LENGTH} characters.`,
+    };
+  }
   if (!VIDEO_TYPE_IDS.has(input.videoType)) {
     return { ok: false, error: "Invalid video type." };
   }
@@ -51,6 +61,11 @@ export async function requestFacelessVideoGeneration(input: {
   }
   if (!ASPECT_IDS.has(input.aspect)) {
     return { ok: false, error: "Invalid aspect ratio." };
+  }
+  const imageQuality =
+    input.videoType === "moving" ? input.imageQuality ?? "low" : null;
+  if (imageQuality !== null && !IMAGE_QUALITY_IDS.has(imageQuality)) {
+    return { ok: false, error: "Invalid image quality." };
   }
   const explicitVoiceId = input.elevenLabsVoiceId?.trim();
   let elevenLabsVoiceId = explicitVoiceId ?? "";
@@ -97,6 +112,9 @@ export async function requestFacelessVideoGeneration(input: {
       : typeof input.videoStyle === "string" && input.videoStyle.trim()
         ? input.videoStyle.trim().slice(0, 200)
         : null;
+  if (input.videoType !== "stock" && !videoStyle) {
+    return { ok: false, error: "Pick a visual style to continue." };
+  }
 
   // Pre-insert the row using the user's session (RLS check `auth.uid() = user_id`).
   // The same id becomes the R2 folder for every asset.
@@ -112,8 +130,10 @@ export async function requestFacelessVideoGeneration(input: {
       script_mode: Boolean(input.scriptMode),
       duration_seconds: input.durationSeconds,
       aspect: input.aspect,
+      generator_family: "faceless",
       video_type: input.videoType,
       video_style: videoStyle,
+      image_quality: imageQuality,
       voice_id: elevenLabsVoiceId,
       music_track_id: musicTrackId,
       caption_style_id: captionStyleId,
@@ -137,6 +157,7 @@ export async function requestFacelessVideoGeneration(input: {
         aspect: input.aspect satisfies VideoGenerationAspect,
         scriptMode: Boolean(input.scriptMode),
         videoStyle,
+        imageQuality,
         elevenLabsVoiceId,
         musicTrackId,
         captionStyleId,

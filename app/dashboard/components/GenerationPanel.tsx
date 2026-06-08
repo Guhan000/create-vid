@@ -12,9 +12,9 @@ const copy: Record<
     eyebrow: "Faceless Video",
     title: "Describe your faceless video",
     description:
-      "Script, voice, and visuals without an on-camera host—built for channels that scale with narration and B-roll.",
+      "Script, voice, and visuals without an on-camera host, built for channels that scale with narration and B-roll.",
     placeholder:
-      "e.g. 60-second stoic philosophy short, deep male voice, dark abstract backgrounds…",
+      "e.g. 60-second stoic philosophy short, deep male voice, dark abstract backgrounds...",
   },
   avatar: {
     eyebrow: "Avatar Video",
@@ -22,23 +22,23 @@ const copy: Record<
     description:
       "Use a digital presenter for explainers, ads, and updates while keeping production lightweight.",
     placeholder:
-      "e.g. friendly female avatar, product launch recap, upbeat tone, 45 seconds…",
+      "e.g. friendly female avatar, product launch recap, upbeat tone, 45 seconds...",
   },
   "fake-text": {
     eyebrow: "FakeText Video",
     title: "Describe your chat-style story",
     description:
-      "Stories told through messaging UI—great for drama, humor, and viral text threads.",
+      "Stories told through messaging UI, great for drama, humor, and viral text threads.",
     placeholder:
-      "e.g. two friends arguing about a rent hike, comedic pacing, iMessage style…",
+      "e.g. two friends arguing about a rent hike, comedic pacing, iMessage style...",
   },
   gameplay: {
     eyebrow: "Gameplay Video",
     title: "Describe your gameplay edit",
     description:
-      "Hook, commentary, and pacing for screen-capture content—outline the game and the angle.",
+      "Hook, commentary, and pacing for screen-capture content; outline the game and the angle.",
     placeholder:
-      "e.g. cozy sim build montage, whisper commentary, lo-fi overlay, 2 minutes…",
+      "e.g. cozy sim build montage, whisper commentary, lo-fi overlay, 2 minutes...",
   },
 };
 
