@@ -39,6 +39,16 @@ export type VideoGenerationVideoTypeId = "moving" | "full_ai" | "stock";
 export type VideoGenerationImageQualityId = "low" | "high" | "ultra_high";
 export type VideoGenerationDuration = 30 | 60 | 90;
 
+export type VideoGenerationMusicSettings = {
+  volume: number;
+};
+
+export type VideoGenerationCaptionSettings = {
+  placement: "top" | "center" | "bottom";
+  textColor: string;
+  backgroundColor: string;
+};
+
 export type ImageContentType = "image/webp" | "image/jpeg" | "image/png";
 
 /** Persisted scene image — mirrors `SceneImageResult`. */
@@ -110,7 +120,9 @@ export type VideoGenerationRow = {
   music_audio_object_key: string | null;
   music_audio_content_type: string | null;
   music_duration_secs: number | null;
+  music_settings: VideoGenerationMusicSettings;
   caption_style_id: string | null;
+  caption_settings: VideoGenerationCaptionSettings;
 
   // Remotion / Lambda render handle + output
   lambda_render_id: string | null;
@@ -140,7 +152,9 @@ export type VideoGenerationInsert = Pick<
   | "video_type"
   | "video_style"
   | "music_track_id"
+  | "music_settings"
   | "caption_style_id"
+  | "caption_settings"
 > &
   Partial<
     Pick<

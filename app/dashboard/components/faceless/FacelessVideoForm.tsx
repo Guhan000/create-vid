@@ -4,8 +4,11 @@ import { cn } from "@/lib/utils";
 import {
   ASPECT_RATIOS,
   CAPTION_OPTIONS,
+  applyCaptionSettings,
+  DEFAULT_CAPTION_SETTINGS,
+  DEFAULT_MUSIC_SETTINGS,
+  buildMusicPreviewPath,
   DURATION_OPTIONS,
-  estimateCredits,
   getMusicTrackById,
   IMAGE_QUALITY_OPTIONS,
   type ImageQualityId,
@@ -13,9 +16,12 @@ import {
   MUSIC_MOODS,
   MUSIC_NONE_ID,
   type AspectRatioId,
+  type CaptionPlacement,
+  type CaptionSettings,
   type DurationSecondsId,
   type MusicIntensity,
   type MusicMood,
+  type MusicSettings,
   type MusicTrack,
   type VideoTypeId,
   VIDEO_STYLES,
@@ -104,39 +110,26 @@ function persistRecentVoiceIds(ids: string[]): void {
   }
 }
 
-type MusicPreviewState = {
-  context: AudioContext;
-  gain: GainNode;
-  oscillators: OscillatorNode[];
-  intervalId: number | null;
-  timeoutId: number;
-};
-
-const MOOD_FREQUENCIES: Record<MusicMood, number[]> = {
-  Cinematic: [220, 329.63, 440],
-  Lofi: [196, 246.94, 293.66],
-  Hype: [293.66, 369.99, 440, 523.25],
-  Inspirational: [261.63, 329.63, 392],
-  Dramatic: [164.81, 246.94, 329.63],
-  Corporate: [261.63, 311.13, 392],
-  Trending: [277.18, 349.23, 415.3],
-  Cozy: [174.61, 220, 261.63],
-  Action: [196, 261.63, 329.63, 392],
-  Quirky: [261.63, 392, 523.25],
-  Suspense: [146.83, 174.61, 220],
-};
-
-const INTENSITY_GAIN: Record<MusicIntensity, number> = {
-  low: 0.04,
-  mid: 0.07,
-  high: 0.1,
-};
-
 const INTENSITY_LABEL: Record<MusicIntensity, string> = {
   low: "Soft",
   mid: "Steady",
   high: "Driving",
 };
+
+const CAPTION_PLACEMENTS: { id: CaptionPlacement; label: string }[] = [
+  { id: "top", label: "Top" },
+  { id: "center", label: "Center" },
+  { id: "bottom", label: "Bottom" },
+];
+
+const CAPTION_TEXT_COLORS = ["#FFFFFF", "#FDE047", "#BEF264", "#DFF7FF", "#FFEDD5"];
+const CAPTION_BACKGROUND_COLORS = [
+  "transparent",
+  "#000000",
+  "#111827",
+  "#7C2D12",
+  "#052E16",
+];
 
 function voiceRowClass(selected: boolean): string {
   return cn(
@@ -253,13 +246,19 @@ export function FacelessVideoForm(): React.ReactElement {
   const [styleId, setStyleId] = useState<string | null>(VIDEO_STYLES[0] ?? null);
   const [aspect, setAspect] = useState<AspectRatioId>("9:16");
   const [durationSeconds, setDurationSeconds] = useState<DurationSecondsId>(60);
-  const [selectedVoiceId, setSelectedVoiceId] = useState(
+  const [selectedVoiceId, setSelectedVoiceId] = useState<string | null>(
     VOICE_OPTIONS[0]?.elevenLabsVoiceId ?? "",
   );
   const [selectedVoiceName, setSelectedVoiceName] = useState(VOICE_OPTIONS[0]?.label ?? "Voice");
   const [musicId, setMusicId] = useState<string | null>(null);
+  const [musicSettings, setMusicSettings] = useState<MusicSettings>(
+    DEFAULT_MUSIC_SETTINGS,
+  );
   const [captionId, setCaptionId] = useState<string>(
     CAPTION_OPTIONS.find((c) => c.id === "tiktok")?.id ?? CAPTION_OPTIONS[0].id,
+  );
+  const [captionSettings, setCaptionSettings] = useState<CaptionSettings>(
+    DEFAULT_CAPTION_SETTINGS,
   );
   const [picker, setPicker] = useState<PickerKind | null>(null);
   const router = useRouter();
@@ -281,11 +280,12 @@ export function FacelessVideoForm(): React.ReactElement {
   const [musicMoodFilter, setMusicMoodFilter] = useState<"all" | MusicMood>("all");
   const [musicSearch, setMusicSearch] = useState("");
   const [activeMusicId, setActiveMusicId] = useState<string | null>(null);
+  const [musicPreviewError, setMusicPreviewError] = useState<string | null>(null);
   const voicePreviewAudioRef = useRef<HTMLAudioElement | null>(null);
+  const musicPreviewAudioRef = useRef<HTMLAudioElement | null>(null);
   /** Cached preview blob URLs keyed by ElevenLabs voice id (do not revoke until unmount or replace). */
   const voicePreviewCacheRef = useRef<Map<string, string>>(new Map());
   const voiceFetchAbortRef = useRef<AbortController | null>(null);
-  const musicPreviewRef = useRef<MusicPreviewState | null>(null);
 
   useEffect(() => {
     setRecentVoiceIds(loadRecentVoiceIds());
@@ -294,6 +294,7 @@ export function FacelessVideoForm(): React.ReactElement {
   useEffect(() => {
     const previewCache = voicePreviewCacheRef.current;
     const previewAudio = voicePreviewAudioRef.current;
+    const musicPreviewAudio = musicPreviewAudioRef.current;
 
     return () => {
       voiceFetchAbortRef.current?.abort();
@@ -302,18 +303,7 @@ export function FacelessVideoForm(): React.ReactElement {
       }
       previewCache.clear();
       previewAudio?.pause();
-      const current = musicPreviewRef.current;
-      if (current) {
-        if (current.intervalId !== null) {
-          window.clearInterval(current.intervalId);
-        }
-        for (const osc of current.oscillators) {
-          try {
-            osc.stop();
-          } catch {}
-        }
-        current.context.close().catch(() => undefined);
-      }
+      musicPreviewAudio?.pause();
     };
   }, []);
 
@@ -351,6 +341,40 @@ export function FacelessVideoForm(): React.ReactElement {
       audio.removeEventListener("error", onError);
     };
   }, []);
+
+  useEffect(() => {
+    const audio = musicPreviewAudioRef.current;
+    if (!audio) {
+      return;
+    }
+    const onPlay = () => setMusicPreviewError(null);
+    const onPause = () => setActiveMusicId(null);
+    const onEnded = () => setActiveMusicId(null);
+    const onError = () => {
+      setActiveMusicId(null);
+      setMusicPreviewError(
+        "Music preview is unavailable. Check the track exists in R2 and is served as audio/mpeg.",
+      );
+    };
+    audio.addEventListener("play", onPlay);
+    audio.addEventListener("pause", onPause);
+    audio.addEventListener("ended", onEnded);
+    audio.addEventListener("error", onError);
+    return () => {
+      audio.removeEventListener("play", onPlay);
+      audio.removeEventListener("pause", onPause);
+      audio.removeEventListener("ended", onEnded);
+      audio.removeEventListener("error", onError);
+    };
+  }, []);
+
+  useEffect(() => {
+    const audio = musicPreviewAudioRef.current;
+    if (audio) {
+      audio.volume = Math.max(0, Math.min(1, musicSettings.volume));
+    }
+  }, [musicSettings.volume]);
+
   useEffect(() => {
     voiceFetchAbortRef.current?.abort();
     const controller = new AbortController();
@@ -377,7 +401,7 @@ export function FacelessVideoForm(): React.ReactElement {
         }
         const nextVoices = Array.from(deduped.values());
         setVoiceOptions(nextVoices);
-        if (!selectedVoiceId && nextVoices[0]) {
+        if (selectedVoiceId === "" && nextVoices[0]) {
           setSelectedVoiceId(nextVoices[0].voiceId);
           setSelectedVoiceName(nextVoices[0].name);
         }
@@ -400,95 +424,45 @@ export function FacelessVideoForm(): React.ReactElement {
   ]);
 
   function stopMusicPreview(): void {
-    const current = musicPreviewRef.current;
-    if (!current) {
-      setActiveMusicId(null);
-      return;
+    const audio = musicPreviewAudioRef.current;
+    if (audio) {
+      audio.pause();
+      audio.removeAttribute("src");
+      audio.load();
     }
-    window.clearTimeout(current.timeoutId);
-    if (current.intervalId !== null) {
-      window.clearInterval(current.intervalId);
-    }
-    try {
-      current.gain.gain.cancelScheduledValues(current.context.currentTime);
-      current.gain.gain.linearRampToValueAtTime(
-        0,
-        current.context.currentTime + 0.12,
-      );
-    } catch {}
-    for (const osc of current.oscillators) {
-      try {
-        osc.stop(current.context.currentTime + 0.15);
-      } catch {}
-    }
-    const ctx = current.context;
-    window.setTimeout(() => {
-      ctx.close().catch(() => undefined);
-    }, 200);
-    musicPreviewRef.current = null;
     setActiveMusicId(null);
   }
 
   /**
-   * Synthesizes a small mood- and BPM-aware preview tone for the picker. When a
-   * real track is uploaded later, replace this with an HTMLAudioElement that
-   * streams the resolved R2 URL — the picker UX stays identical.
+   * Streams the real catalog MP3 through the same-origin music preview route.
+   * This keeps the picker aligned with the assets used by generated videos.
    */
   async function toggleMusicPreview(track: MusicTrack | null): Promise<void> {
+    setMusicPreviewError(null);
+    const audio = musicPreviewAudioRef.current;
     if (!track) {
       stopMusicPreview();
       return;
     }
-    if (activeMusicId === track.id) {
-      stopMusicPreview();
-      return;
-    }
-    stopMusicPreview();
-    const AudioCtor =
-      window.AudioContext ||
-      (window as typeof window & { webkitAudioContext?: typeof AudioContext })
-        .webkitAudioContext;
-    if (!AudioCtor) {
+
+    if (!audio) {
       return;
     }
 
-    const context = new AudioCtor();
-    const targetGain = INTENSITY_GAIN[track.intensity] ?? 0.06;
-    const gain = context.createGain();
-    gain.gain.value = 0;
-    gain.gain.linearRampToValueAtTime(targetGain, context.currentTime + 0.18);
-    gain.connect(context.destination);
+    if (activeMusicId === track.id && !audio.paused) {
+      audio.pause();
+      return;
+    }
 
-    const freqs = MOOD_FREQUENCIES[track.mood];
-    const oscillators = freqs.map((frequency, index) => {
-      const osc = context.createOscillator();
-      osc.type =
-        index === 0 ? "sine" : index === 1 ? "triangle" : index === 2 ? "sawtooth" : "square";
-      osc.frequency.value = frequency;
-      osc.connect(gain);
-      osc.start();
-      return osc;
-    });
-
-    // Pulse the gain at the track's BPM so previews feel rhythmic.
-    const beatMs = Math.max(180, Math.round(60000 / Math.max(40, track.bpm)));
-    let downbeat = true;
-    const intervalId = window.setInterval(() => {
-      const now = context.currentTime;
-      const peak = downbeat ? targetGain : targetGain * 0.55;
-      gain.gain.cancelScheduledValues(now);
-      gain.gain.setValueAtTime(gain.gain.value, now);
-      gain.gain.linearRampToValueAtTime(peak, now + 0.04);
-      gain.gain.linearRampToValueAtTime(targetGain * 0.18, now + beatMs / 1000 - 0.04);
-      downbeat = !downbeat;
-    }, beatMs);
-
-    const timeoutId = window.setTimeout(() => {
-      stopMusicPreview();
-    }, 7000);
-
-    musicPreviewRef.current = { context, gain, oscillators, intervalId, timeoutId };
+    voicePreviewAudioRef.current?.pause();
+    audio.pause();
+    audio.src = buildMusicPreviewPath(track.id);
+    audio.volume = Math.max(0, Math.min(1, musicSettings.volume));
     setActiveMusicId(track.id);
+    await audio.play().catch(() => {
+      setActiveMusicId(null);
+      setMusicPreviewError("Preview loaded. Tap Play once more to hear it.");
+    });
   }
 
   function playCachedPreview(elevenLabsVoiceId: string): void {
@@ -508,6 +482,7 @@ export function FacelessVideoForm(): React.ReactElement {
 
   async function toggleVoicePreview(v: FacelessVoiceOption): Promise<void> {
     setVoicePreviewError(null);
+    stopMusicPreview();
     const audio = voicePreviewAudioRef.current;
     if (!audio) {
       return;
@@ -576,20 +551,25 @@ export function FacelessVideoForm(): React.ReactElement {
       setVoicePreviewLoadingId(null);
     }
   }
-  const fallbackVoice = VOICE_OPTIONS.find((v) => v.elevenLabsVoiceId === selectedVoiceId) ?? VOICE_OPTIONS[0];
+  const fallbackVoice =
+    selectedVoiceId === null
+      ? null
+      : VOICE_OPTIONS.find((v) => v.elevenLabsVoiceId === selectedVoiceId) ?? VOICE_OPTIONS[0];
   const voice =
-    voiceOptions.find((v) => v.voiceId === selectedVoiceId) ??
-    (fallbackVoice
-      ? ({
-          voiceId: fallbackVoice.elevenLabsVoiceId,
-          name: fallbackVoice.label,
-          category: null,
-          description: fallbackVoice.description,
-          previewUrl: null,
-          labels: { gender: fallbackVoice.tag },
-          isOwner: false,
-        } satisfies FacelessVoiceOption)
-      : null);
+    selectedVoiceId === null
+      ? null
+      : (voiceOptions.find((v) => v.voiceId === selectedVoiceId) ??
+        (fallbackVoice
+          ? ({
+              voiceId: fallbackVoice.elevenLabsVoiceId,
+              name: fallbackVoice.label,
+              category: null,
+              description: fallbackVoice.description,
+              previewUrl: null,
+              labels: { gender: fallbackVoice.tag },
+              isOwner: false,
+            } satisfies FacelessVoiceOption)
+          : null));
   const availableCategories = useMemo(
     () =>
       Array.from(
@@ -715,36 +695,6 @@ export function FacelessVideoForm(): React.ReactElement {
   }, [musicMoodFilter, musicSearch]);
   const selectedMusicTrack = getMusicTrackById(musicId) ?? null;
   const caption = CAPTION_OPTIONS.find((c) => c.id === captionId) ?? CAPTION_OPTIONS[0];
-  const selectedImageQuality =
-    IMAGE_QUALITY_OPTIONS.find((option) => option.id === imageQuality) ??
-    IMAGE_QUALITY_OPTIONS[0];
-
-  const { total, lines } = useMemo(
-    () =>
-      estimateCredits({
-        videoType,
-        styleId: videoType === "stock" ? null : styleId,
-        aspect,
-        durationSeconds,
-        voiceCredits: 2,
-        musicCredits: selectedMusicTrack?.creditCost ?? 0,
-        captionCredits: caption?.credits ?? 0,
-        imageQualityCredits:
-          videoType === "moving" ? selectedImageQuality?.credits ?? 0 : 0,
-        scriptMode,
-      }),
-    [
-      videoType,
-      styleId,
-      aspect,
-      durationSeconds,
-      selectedMusicTrack,
-      caption,
-      selectedImageQuality,
-      scriptMode,
-    ],
-  );
-
   function onVideoTypeChange(next: VideoTypeId): void {
     setVideoType(next);
     if (next === "stock") {
@@ -773,7 +723,9 @@ export function FacelessVideoForm(): React.ReactElement {
           imageQuality: videoType === "moving" ? imageQuality : null,
           elevenLabsVoiceId: selectedVoiceId,
           musicTrackId: musicId ?? MUSIC_NONE_ID,
+          musicSettings,
           captionStyleId: captionId,
+          captionSettings,
         });
         if (result.ok) {
           // Land the user on the History page so they can watch the new card
@@ -789,6 +741,7 @@ export function FacelessVideoForm(): React.ReactElement {
   return (
     <>
       <audio ref={voicePreviewAudioRef} className="hidden" playsInline preload="none" />
+      <audio ref={musicPreviewAudioRef} className="hidden" playsInline preload="none" />
       <div className="flex min-h-0 flex-1 flex-col gap-5 lg:grid lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_minmax(200px,280px)] lg:items-stretch lg:gap-x-8 lg:gap-y-0 xl:grid-cols-[minmax(0,1fr)_minmax(220px,300px)] xl:gap-x-10">
         <div className="flex min-h-0 min-w-0 flex-col overflow-hidden max-lg:flex-1 max-lg:min-h-0 lg:h-full lg:min-h-0">
           <div className="cv-scrollbar-dashboard min-h-0 flex-1 basis-0 space-y-6 overflow-y-auto overflow-x-hidden pr-1 sm:space-y-7">
@@ -949,11 +902,6 @@ export function FacelessVideoForm(): React.ReactElement {
                           <span className="mt-1.5 block text-xs leading-relaxed text-cv-text-tertiary">
                             {option.description}
                           </span>
-                          {option.credits > 0 ? (
-                            <span className="mt-2 inline-flex rounded-md border border-cv-border bg-cv-bg-deep/60 px-2 py-0.5 text-[10px] font-semibold tabular-nums text-cv-text-secondary">
-                              +{option.credits}
-                            </span>
-                          ) : null}
                         </span>
                       </label>
                     );
@@ -1001,7 +949,7 @@ export function FacelessVideoForm(): React.ReactElement {
 
             <FormSection
               title="Duration"
-              description="Target runtime for export. Credit estimate scales with length."
+              description="Target runtime for export. The render pacing adapts to this length."
             >
               <fieldset className="grid grid-cols-3 gap-2 sm:gap-3">
                 <legend className="sr-only">Target duration</legend>
@@ -1087,7 +1035,9 @@ export function FacelessVideoForm(): React.ReactElement {
                       Voice
                     </span>
                     <span className="mt-0.5 block truncate text-sm font-medium text-cv-text-primary">
-                      {voice?.name ?? selectedVoiceName}
+                      {selectedVoiceId === null
+                        ? "No voiceover"
+                        : voice?.name ?? selectedVoiceName}
                     </span>
                   </span>
                 </span>
@@ -1150,10 +1100,10 @@ export function FacelessVideoForm(): React.ReactElement {
               <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
                 <div className="min-w-0">
                   <p className="text-[10px] font-medium uppercase tracking-wide text-cv-text-tertiary sm:text-xs">
-                    Estimated credits
+                    Ready when your brief is set
                   </p>
-                  <p className="mt-0.5 text-xl font-bold tabular-nums text-cv-gold-bright sm:mt-1 sm:text-2xl">
-                    {total}
+                  <p className="mt-0.5 text-sm font-semibold text-cv-text-primary sm:mt-1">
+                    {durationSeconds}s {aspect} video
                   </p>
                 </div>
                 <button
@@ -1187,8 +1137,6 @@ export function FacelessVideoForm(): React.ReactElement {
             <VideoPreviewPanel
               aspect={aspect}
               durationSeconds={durationSeconds}
-              totalCredits={total}
-              creditLines={lines}
             />
           </div>
         </aside>
@@ -1340,6 +1288,40 @@ export function FacelessVideoForm(): React.ReactElement {
           </div>
 
           <div className="cv-scrollbar-dashboard min-h-0 flex-1 overflow-y-auto pr-1 pt-3">
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedVoiceId(null);
+                setSelectedVoiceName("No voiceover");
+                setVoicePreviewError(null);
+                voicePreviewAudioRef.current?.pause();
+                setActiveVoiceId(null);
+              }}
+              className={cn(
+                "mb-3 flex w-full items-center justify-between gap-3 rounded-xl border p-3 text-left transition sm:p-3.5",
+                selectedVoiceId === null
+                  ? "border-cv-border-strong bg-cv-gold-subtle ring-1 ring-cv-gold-muted"
+                  : "border-cv-border bg-cv-bg-elevated/50 hover:border-cv-border-strong hover:bg-cv-bg-elevated",
+              )}
+            >
+              <span className="flex min-w-0 items-center gap-3">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-cv-border bg-cv-bg-deep/60 text-cv-text-tertiary">
+                  <Mic className="h-4 w-4" aria-hidden />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold text-cv-text-primary">
+                    No voiceover
+                  </span>
+                  <span className="text-xs text-cv-text-tertiary">
+                    Render visuals, music, and captions without narration.
+                  </span>
+                </span>
+              </span>
+              {selectedVoiceId === null ? (
+                <span className="text-[11px] font-medium text-cv-gold-bright">Selected</span>
+              ) : null}
+            </button>
+
             {recentVoices.length > 0 ? (
               <div className="mb-4 space-y-2">
                 <div className="flex items-center gap-2">
@@ -1467,7 +1449,9 @@ export function FacelessVideoForm(): React.ReactElement {
                 Selected voice
               </p>
               <p className="truncate text-sm font-semibold text-cv-text-primary">
-                {voice?.name ?? selectedVoiceName}
+                {selectedVoiceId === null
+                  ? "No voiceover"
+                  : voice?.name ?? selectedVoiceName}
               </p>
             </div>
             <button
@@ -1480,7 +1464,7 @@ export function FacelessVideoForm(): React.ReactElement {
               }}
               className="inline-flex h-10 shrink-0 items-center justify-center rounded-xl bg-cv-gold px-4 text-sm font-semibold text-cv-bg-deep shadow-[0_0_16px_var(--cv-gold-glow)] transition hover:bg-cv-gold-hover"
             >
-              Use this voice
+              Use selection
             </button>
           </div>
         </div>
@@ -1494,7 +1478,7 @@ export function FacelessVideoForm(): React.ReactElement {
         }}
         size="wide"
         title="Background music"
-        description="Tracks tuned for short-form. Preview adapts to each track's BPM and intensity."
+        description="Tracks tuned for short-form. Preview the real MP3 before adding it to the render."
       >
         <div className="flex h-full min-h-0 flex-col">
           <div className="space-y-2.5 border-b border-cv-border/70 bg-cv-bg-surface/40 pb-3">
@@ -1536,6 +1520,39 @@ export function FacelessVideoForm(): React.ReactElement {
                 </button>
               ))}
             </div>
+            <div className="rounded-xl border border-cv-border/70 bg-cv-bg-deep/45 p-3">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-xs font-semibold text-cv-text-primary">
+                    Music volume
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-cv-text-tertiary">
+                    Mixed under voiceover and looped through the full render.
+                  </p>
+                </div>
+                <span className="text-xs font-semibold tabular-nums text-cv-gold-bright">
+                  {Math.round(musicSettings.volume * 100)}%
+                </span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={60}
+                step={5}
+                value={Math.round(musicSettings.volume * 100)}
+                onChange={(e) =>
+                  setMusicSettings({
+                    volume: Number(e.target.value) / 100,
+                  })
+                }
+                className="mt-3 w-full accent-cv-gold"
+              />
+            </div>
+            {musicPreviewError ? (
+              <p className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-100">
+                {musicPreviewError}
+              </p>
+            ) : null}
           </div>
 
           <div className="cv-scrollbar-dashboard min-h-0 flex-1 overflow-y-auto pr-1 pt-3">
@@ -1643,9 +1660,11 @@ export function FacelessVideoForm(): React.ReactElement {
                           <Play className="h-4 w-4 translate-x-px" aria-hidden fill="currentColor" />
                         )}
                       </button>
-                      <span className="shrink-0 tabular-nums text-[11px] font-semibold text-cv-text-secondary">
-                        +{track.creditCost}
-                      </span>
+                      {selected ? (
+                        <span className="shrink-0 text-[11px] font-medium text-cv-gold-bright">
+                          Selected
+                        </span>
+                      ) : null}
                     </div>
                   </li>
                 );
@@ -1681,53 +1700,190 @@ export function FacelessVideoForm(): React.ReactElement {
       <PickerModal
         open={picker === "caption"}
         onClose={() => setPicker(null)}
+        size="wide"
         title="Captions"
-        description="Choose how text appears on export."
+        description="Choose a caption preset, then tune placement and colors for the final render."
       >
-        <ul className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-          {CAPTION_OPTIONS.map((c) => {
-            const selected = captionId === c.id;
-            return (
-              <li key={c.id}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCaptionId(c.id);
-                    setPicker(null);
-                  }}
-                  className={cn(
-                    "flex w-full flex-col gap-2.5 overflow-hidden rounded-xl border bg-cv-bg-elevated/40 p-2.5 text-left transition",
-                    selected
-                      ? "border-cv-border-strong ring-1 ring-cv-gold-bright/50"
-                      : "border-cv-border hover:border-cv-border-strong",
-                  )}
-                >
-                  <CaptionPreview style={c} />
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-cv-text-primary">
-                        {c.label}
-                      </p>
-                      <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-cv-text-tertiary">
-                        {c.description}
-                      </p>
-                    </div>
-                    <span
+        <div className="flex h-full min-h-0 flex-col gap-4">
+          <div className="grid gap-3 rounded-2xl border border-cv-border/70 bg-cv-bg-surface/45 p-3 sm:grid-cols-3">
+            <div>
+              <p className="mb-2 text-xs font-semibold text-cv-text-primary">
+                Placement
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {CAPTION_PLACEMENTS.map((placement) => (
+                  <button
+                    key={placement.id}
+                    type="button"
+                    onClick={() =>
+                      setCaptionSettings((prev) => ({
+                        ...prev,
+                        placement: placement.id,
+                      }))
+                    }
+                    className={cn(
+                      "rounded-full border px-3 py-1.5 text-xs font-medium transition",
+                      captionSettings.placement === placement.id
+                        ? "border-cv-border-strong bg-cv-gold-subtle text-cv-gold-bright"
+                        : "border-cv-border bg-cv-bg-elevated/50 text-cv-text-secondary hover:border-cv-border-strong",
+                    )}
+                  >
+                    {placement.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <p className="mb-2 text-xs font-semibold text-cv-text-primary">
+                Caption color
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {CAPTION_TEXT_COLORS.map((color) => (
+                  <button
+                    key={color}
+                    type="button"
+                    aria-label={`Use caption color ${color}`}
+                    onClick={() =>
+                      setCaptionSettings((prev) => ({
+                        ...prev,
+                        textColor: color,
+                      }))
+                    }
+                    className={cn(
+                      "h-8 w-8 rounded-full border-2 transition",
+                      captionSettings.textColor === color
+                        ? "border-cv-gold-bright ring-2 ring-cv-gold/30"
+                        : "border-cv-border hover:border-cv-border-strong",
+                    )}
+                    style={{ backgroundColor: color }}
+                  />
+                ))}
+                <input
+                  type="color"
+                  value={captionSettings.textColor}
+                  onChange={(e) =>
+                    setCaptionSettings((prev) => ({
+                      ...prev,
+                      textColor: e.target.value,
+                    }))
+                  }
+                  className="h-8 w-10 cursor-pointer rounded border border-cv-border bg-cv-bg-deep"
+                  aria-label="Pick custom caption color"
+                />
+              </div>
+            </div>
+
+            <div>
+              <p className="mb-2 text-xs font-semibold text-cv-text-primary">
+                Background
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {CAPTION_BACKGROUND_COLORS.map((color) => {
+                  const transparent = color === "transparent";
+                  return (
+                    <button
+                      key={color}
+                      type="button"
+                      aria-label={
+                        transparent ? "Use transparent caption background" : `Use ${color} background`
+                      }
+                      onClick={() =>
+                        setCaptionSettings((prev) => ({
+                          ...prev,
+                          backgroundColor: color,
+                        }))
+                      }
                       className={cn(
-                        "shrink-0 rounded-md border px-2 py-0.5 text-[10px] font-semibold tabular-nums",
+                        "h-8 min-w-8 rounded-full border-2 px-2 text-[10px] font-semibold transition",
+                        captionSettings.backgroundColor === color
+                          ? "border-cv-gold-bright ring-2 ring-cv-gold/30"
+                          : "border-cv-border hover:border-cv-border-strong",
+                        transparent ? "bg-cv-bg-deep text-cv-text-tertiary" : "",
+                      )}
+                      style={transparent ? undefined : { backgroundColor: color }}
+                    >
+                      {transparent ? "None" : ""}
+                    </button>
+                  );
+                })}
+                <input
+                  type="color"
+                  value={
+                    captionSettings.backgroundColor === "transparent"
+                      ? "#000000"
+                      : captionSettings.backgroundColor
+                  }
+                  onChange={(e) =>
+                    setCaptionSettings((prev) => ({
+                      ...prev,
+                      backgroundColor: e.target.value,
+                    }))
+                  }
+                  className="h-8 w-10 cursor-pointer rounded border border-cv-border bg-cv-bg-deep"
+                  aria-label="Pick custom caption background"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="cv-scrollbar-dashboard min-h-0 flex-1 overflow-y-auto pr-1">
+            <ul className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              {CAPTION_OPTIONS.map((c) => {
+                const selected = captionId === c.id;
+                return (
+                  <li key={c.id}>
+                    <button
+                      type="button"
+                      onClick={() => setCaptionId(c.id)}
+                      className={cn(
+                        "flex w-full flex-col gap-2.5 overflow-hidden rounded-xl border bg-cv-bg-elevated/40 p-2.5 text-left transition",
                         selected
-                          ? "border-cv-gold-bright/50 bg-cv-gold-subtle text-cv-gold-bright"
-                          : "border-cv-border bg-cv-bg-deep/40 text-cv-text-secondary",
+                          ? "border-cv-border-strong ring-1 ring-cv-gold-bright/50"
+                          : "border-cv-border hover:border-cv-border-strong",
                       )}
                     >
-                      +{c.credits}
-                    </span>
-                  </div>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+                      <CaptionPreview style={c} settings={captionSettings} />
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold text-cv-text-primary">
+                            {c.label}
+                          </p>
+                          <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-cv-text-tertiary">
+                            {c.description}
+                          </p>
+                        </div>
+                        {selected ? (
+                          <span className="shrink-0 rounded-md border border-cv-gold-bright/50 bg-cv-gold-subtle px-2 py-0.5 text-[10px] font-semibold text-cv-gold-bright">
+                            Selected
+                          </span>
+                        ) : null}
+                      </div>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+
+          <div className="sticky bottom-0 -mx-3 flex items-center justify-between gap-3 border-t border-cv-border/70 bg-cv-bg-surface/95 px-3 pb-1 pt-3 backdrop-blur sm:-mx-4 sm:px-4">
+            <div className="min-w-0">
+              <p className="text-[11px] uppercase tracking-wider text-cv-text-tertiary">
+                Selected captions
+              </p>
+              <p className="truncate text-sm font-semibold text-cv-text-primary">
+                {caption?.label} · {captionSettings.placement}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setPicker(null)}
+              className="inline-flex h-10 shrink-0 items-center justify-center rounded-xl bg-cv-gold px-4 text-sm font-semibold text-cv-bg-deep shadow-[0_0_16px_var(--cv-gold-glow)] transition hover:bg-cv-gold-hover"
+            >
+              Use captions
+            </button>
+          </div>
+        </div>
       </PickerModal>
     </>
   );
@@ -1738,8 +1894,14 @@ export function FacelessVideoForm(): React.ReactElement {
  * the Remotion <Caption /> reads. Gives the picker an accurate "this is what
  * you'll get" feel.
  */
-function CaptionPreview({ style }: { style: import("@/lib/captions/styles").CaptionStyle }): React.ReactElement {
-  const r = style.render;
+function CaptionPreview({
+  style,
+  settings,
+}: {
+  style: import("@/lib/captions/styles").CaptionStyle;
+  settings?: CaptionSettings;
+}): React.ReactElement {
+  const r = applyCaptionSettings(style.render, settings ?? DEFAULT_CAPTION_SETTINGS);
   const stroke =
     r.strokeColor && r.strokeWidth > 0
       ? {

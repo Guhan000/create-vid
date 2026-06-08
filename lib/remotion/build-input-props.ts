@@ -1,9 +1,15 @@
 import { chunkTranscriptWords } from "@/lib/captions/chunk-words";
 import {
+  applyCaptionSettings,
   CAPTION_OFF_ID,
   getCaptionStyleById,
+  type CaptionSettings,
 } from "@/lib/captions/styles";
-import { getMusicTrackById } from "@/lib/music/catalog";
+import {
+  getMusicTrackById,
+  normalizeMusicSettings,
+  type MusicSettings,
+} from "@/lib/music/catalog";
 import { secondsToFrames, VIDEO_FPS } from "@/lib/remotion/composition-config";
 import { alignScenesToTranscript } from "@/lib/remotion/scene-alignment";
 import type {
@@ -39,21 +45,25 @@ export type BuildInputPropsInput = {
   captionStyleId: string | null;
   musicTrackId: string | null;
   musicAudioUrl: string | null;
+  musicSettings?: Partial<MusicSettings> | null;
+  captionSettings?: Partial<CaptionSettings> | null;
 };
 
 function resolveBackgroundMusic(
   musicTrackId: string | null,
   musicAudioUrl: string | null,
+  musicSettings?: Partial<MusicSettings> | null,
 ): RenderBackgroundMusic | null {
   const track = getMusicTrackById(musicTrackId);
   if (!track || !musicAudioUrl) {
     return null;
   }
+  const settings = normalizeMusicSettings(musicSettings);
 
   return {
     trackId: track.id,
     url: musicAudioUrl,
-    volume: track.intensity === "high" ? 0.16 : track.intensity === "mid" ? 0.2 : 0.24,
+    volume: settings.volume,
   };
 }
 
@@ -90,6 +100,11 @@ export function buildMainVideoInputProps(
   const backgroundMusic = resolveBackgroundMusic(
     input.musicTrackId,
     input.musicAudioUrl,
+    input.musicSettings,
+  );
+  const renderCaptionStyle = applyCaptionSettings(
+    resolvedStyle.render,
+    input.captionSettings,
   );
 
   const chunks: RenderCaptionChunk[] =
@@ -118,7 +133,7 @@ export function buildMainVideoInputProps(
     scenes: renderScenes,
     captions: {
       styleId: resolvedStyle.id,
-      render: resolvedStyle.render,
+      render: renderCaptionStyle,
       chunks,
     },
   };

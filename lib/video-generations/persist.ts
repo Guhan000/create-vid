@@ -44,6 +44,7 @@ function transcriptFromStepResult(
 export async function persistScriptResult(
   generationId: string,
   script: VideoScriptPack,
+  nextStep: "voicing" | "transcribing" = "voicing",
 ): Promise<void> {
   const supabase = createAdminClient();
   const { error } = await supabase
@@ -52,7 +53,7 @@ export async function persistScriptResult(
       title: script.title,
       full_voiceover_script: script.fullVoiceoverScript,
       scenes: scenesFromScript(script),
-      current_step: "voicing",
+      current_step: nextStep,
     })
     .eq("id", generationId);
   if (error) {

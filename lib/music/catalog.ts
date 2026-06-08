@@ -3,8 +3,7 @@
  *
  * Metadata-only. Selected tracks guide ElevenLabs Music generation, then the
  * generated MP3 is persisted to R2 per generation before Remotion render. The
- * picker UI still uses synthesized previews so the catalog is usable without
- * pre-uploaded mastered music assets.
+ * picker UI resolves real MP3 previews through a same-origin route.
  */
 
 export type MusicMood =
@@ -21,6 +20,23 @@ export type MusicMood =
   | "Suspense";
 
 export type MusicIntensity = "low" | "mid" | "high";
+
+export type MusicSettings = {
+  volume: number;
+};
+
+export const DEFAULT_MUSIC_SETTINGS: MusicSettings = {
+  volume: 0.2,
+};
+
+export function normalizeMusicSettings(
+  settings: Partial<MusicSettings> | null | undefined,
+): MusicSettings {
+  const volume = Number(settings?.volume ?? DEFAULT_MUSIC_SETTINGS.volume);
+  return {
+    volume: Number.isFinite(volume) ? Math.max(0, Math.min(1, volume)) : 0.2,
+  };
+}
 
 export type MusicTrack = {
   id: string;
@@ -70,7 +86,7 @@ export const MUSIC_LIBRARY: MusicTrack[] = [
     intensity: "mid",
     description: "Slow-build orchestral swell — strong cold-open for serious hooks.",
     tags: ["build", "orchestral", "trailer", "epic"],
-    creditCost: 1,
+    creditCost: 0,
     assetKey: "music/cinematic-rise.mp3",
   },
   {
@@ -82,7 +98,7 @@ export const MUSIC_LIBRARY: MusicTrack[] = [
     intensity: "low",
     description: "Held strings under a single piano line; thoughtful and weighty.",
     tags: ["piano", "strings", "reflective"],
-    creditCost: 1,
+    creditCost: 0,
     assetKey: "music/quiet-impact.mp3",
   },
   {
@@ -94,7 +110,7 @@ export const MUSIC_LIBRARY: MusicTrack[] = [
     intensity: "high",
     description: "Punchy 808s with a clean drop — perfect for product reveals.",
     tags: ["edm", "drop", "808", "reveal"],
-    creditCost: 2,
+    creditCost: 0,
     assetKey: "music/hype-drop.mp3",
   },
   {
@@ -106,7 +122,7 @@ export const MUSIC_LIBRARY: MusicTrack[] = [
     intensity: "high",
     description: "Trap kit with hi-hat rolls; dense, modern, viral-leaning.",
     tags: ["trap", "hi-hat", "modern"],
-    creditCost: 2,
+    creditCost: 0,
     assetKey: "music/trap-energy.mp3",
   },
   {
@@ -118,7 +134,7 @@ export const MUSIC_LIBRARY: MusicTrack[] = [
     intensity: "mid",
     description: "Bright synth pluck on a four-on-the-floor — feels like the FYP.",
     tags: ["fyp", "tiktok", "synth", "pop"],
-    creditCost: 1,
+    creditCost: 0,
     assetKey: "music/pop-pulse.mp3",
   },
   {
@@ -130,7 +146,7 @@ export const MUSIC_LIBRARY: MusicTrack[] = [
     intensity: "mid",
     description: "Short repeating motif tailored for a 3-second hook.",
     tags: ["hook", "loop", "reels"],
-    creditCost: 1,
+    creditCost: 0,
     assetKey: "music/hook-loop.mp3",
   },
   {
@@ -142,7 +158,7 @@ export const MUSIC_LIBRARY: MusicTrack[] = [
     intensity: "low",
     description: "Soft piano arpeggios with warm pads — wellness, finance, story.",
     tags: ["piano", "warm", "wellness"],
-    creditCost: 1,
+    creditCost: 0,
     assetKey: "music/soft-horizon.mp3",
   },
   {
@@ -154,7 +170,7 @@ export const MUSIC_LIBRARY: MusicTrack[] = [
     intensity: "mid",
     description: "Uplifting synth lead with claps — motivational montage.",
     tags: ["uplifting", "claps", "motivation"],
-    creditCost: 1,
+    creditCost: 0,
     assetKey: "music/bright-future.mp3",
   },
   {
@@ -166,7 +182,7 @@ export const MUSIC_LIBRARY: MusicTrack[] = [
     intensity: "mid",
     description: "Clean pluck pattern, polished low end — explainers and SaaS.",
     tags: ["explainer", "saas", "clean"],
-    creditCost: 1,
+    creditCost: 0,
     assetKey: "music/corporate-pulse.mp3",
   },
   {
@@ -178,7 +194,7 @@ export const MUSIC_LIBRARY: MusicTrack[] = [
     intensity: "low",
     description: "Marimba-led light groove for friendly product walkthroughs.",
     tags: ["marimba", "friendly", "tutorial"],
-    creditCost: 1,
+    creditCost: 0,
     assetKey: "music/sunday-office.mp3",
   },
   {
@@ -190,7 +206,7 @@ export const MUSIC_LIBRARY: MusicTrack[] = [
     intensity: "low",
     description: "Vinyl-warmed beats — study tips, journaling, productivity.",
     tags: ["chill", "study", "vinyl"],
-    creditCost: 1,
+    creditCost: 0,
     assetKey: "music/lofi-study.mp3",
   },
   {
@@ -202,7 +218,7 @@ export const MUSIC_LIBRARY: MusicTrack[] = [
     intensity: "low",
     description: "Fingerpicked acoustic with brushed drums — soft lifestyle.",
     tags: ["acoustic", "warm", "lifestyle"],
-    creditCost: 1,
+    creditCost: 0,
     assetKey: "music/window-light.mp3",
   },
   {
@@ -214,7 +230,7 @@ export const MUSIC_LIBRARY: MusicTrack[] = [
     intensity: "mid",
     description: "Dissonant pad with low strings — true-crime, reveals.",
     tags: ["tension", "true-crime", "reveal"],
-    creditCost: 2,
+    creditCost: 0,
     assetKey: "music/slow-tension.mp3",
   },
   {
@@ -226,7 +242,7 @@ export const MUSIC_LIBRARY: MusicTrack[] = [
     intensity: "mid",
     description: "Heartbeat sub with sparse percussion — psychology, mystery.",
     tags: ["mystery", "heartbeat", "sparse"],
-    creditCost: 2,
+    creditCost: 0,
     assetKey: "music/pulse-in-the-dark.mp3",
   },
   {
@@ -238,7 +254,7 @@ export const MUSIC_LIBRARY: MusicTrack[] = [
     intensity: "high",
     description: "Driving rock drums plus synth bass — sports, gaming clips.",
     tags: ["drums", "sports", "gaming"],
-    creditCost: 2,
+    creditCost: 0,
     assetKey: "music/drive.mp3",
   },
   {
@@ -250,7 +266,7 @@ export const MUSIC_LIBRARY: MusicTrack[] = [
     intensity: "high",
     description: "Fast arpeggios and tight kick — montages and challenges.",
     tags: ["fast", "challenge", "edit"],
-    creditCost: 2,
+    creditCost: 0,
     assetKey: "music/rush-hour.mp3",
   },
   {
@@ -262,7 +278,7 @@ export const MUSIC_LIBRARY: MusicTrack[] = [
     intensity: "mid",
     description: "Bouncy bass and whistle melody — comedy beats and skits.",
     tags: ["comedy", "whistle", "playful"],
-    creditCost: 1,
+    creditCost: 0,
     assetKey: "music/tiny-bounce.mp3",
   },
   {
@@ -274,8 +290,80 @@ export const MUSIC_LIBRARY: MusicTrack[] = [
     intensity: "low",
     description: "Plucked strings with light claps — DIY, reaction, blooper.",
     tags: ["reaction", "blooper", "plucked"],
-    creditCost: 1,
+    creditCost: 0,
     assetKey: "music/pizzicato-goof.mp3",
+  },
+  {
+    id: "ambient-glass",
+    title: "Glass Atmosphere",
+    mood: "Cinematic",
+    bpm: 68,
+    durationSeconds: 48,
+    intensity: "low",
+    description: "Airy pads and glassy accents for calm explainers and premium story intros.",
+    tags: ["ambient", "premium", "calm", "pads"],
+    creditCost: 0,
+    assetKey: "music/glass-atmosphere.mp3",
+  },
+  {
+    id: "news-pulse",
+    title: "News Pulse",
+    mood: "Corporate",
+    bpm: 126,
+    durationSeconds: 36,
+    intensity: "mid",
+    description: "Tight newsroom pulse for facts, finance, tech updates, and list videos.",
+    tags: ["news", "finance", "tech", "pulse"],
+    creditCost: 0,
+    assetKey: "music/news-pulse.mp3",
+  },
+  {
+    id: "viral-stomp",
+    title: "Viral Stomp",
+    mood: "Trending",
+    bpm: 132,
+    durationSeconds: 30,
+    intensity: "high",
+    description: "Punchy stomps and claps for hooks, countdowns, and fast edits.",
+    tags: ["viral", "stomp", "clap", "countdown"],
+    creditCost: 0,
+    assetKey: "music/viral-stomp.mp3",
+  },
+  {
+    id: "retro-synth",
+    title: "Retro Synth Drive",
+    mood: "Action",
+    bpm: 118,
+    durationSeconds: 40,
+    intensity: "mid",
+    description: "Analog synth bass and steady drums for gaming, tech, and retro visuals.",
+    tags: ["retro", "synthwave", "gaming", "drive"],
+    creditCost: 0,
+    assetKey: "music/retro-synth-drive.mp3",
+  },
+  {
+    id: "soft-documentary",
+    title: "Soft Documentary",
+    mood: "Inspirational",
+    bpm: 86,
+    durationSeconds: 52,
+    intensity: "low",
+    description: "Gentle documentary bed with warm movement for narration-led videos.",
+    tags: ["documentary", "warm", "story", "narration"],
+    creditCost: 0,
+    assetKey: "music/soft-documentary.mp3",
+  },
+  {
+    id: "meme-bounce",
+    title: "Meme Bounce",
+    mood: "Quirky",
+    bpm: 122,
+    durationSeconds: 28,
+    intensity: "mid",
+    description: "Playful plucks and bouncy rhythm for fake text, Reddit, and comedy videos.",
+    tags: ["meme", "reddit", "funny", "bounce"],
+    creditCost: 0,
+    assetKey: "music/meme-bounce.mp3",
   },
 ];
 
@@ -305,6 +393,10 @@ export function isValidMusicSelection(id: string | null | undefined): boolean {
  * the picker UI hits {@link buildMusicPreviewPath} which routes through a
  * server-rendered URL.
  */
+export function buildMusicPreviewPath(trackId: string): string {
+  return `/api/faceless/music-preview/${encodeURIComponent(trackId)}`;
+}
+
 export function resolveMusicAssetUrl(assetKey: string): string | null {
   const base =
     process.env.MUSIC_LIBRARY_BASE_URL?.trim() ||

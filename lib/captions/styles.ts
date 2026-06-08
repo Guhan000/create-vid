@@ -14,7 +14,18 @@ export type CaptionStyleId =
   | "hormozi"
   | "karaoke"
   | "neon"
-  | "minimal";
+  | "minimal"
+  | "subtitle"
+  | "center_bold"
+  | "typewriter";
+
+export type CaptionPlacement = "top" | "center" | "bottom";
+
+export type CaptionSettings = {
+  placement: CaptionPlacement;
+  textColor: string;
+  backgroundColor: string;
+};
 
 export type CaptionAnimation =
   /** Each chunk pops in with a small scale + opacity ramp. */
@@ -66,6 +77,66 @@ export type CaptionStyle = {
   };
   render: CaptionRender;
 };
+
+export const DEFAULT_CAPTION_SETTINGS: CaptionSettings = {
+  placement: "bottom",
+  textColor: "#FFFFFF",
+  backgroundColor: "transparent",
+};
+
+const CAPTION_POSITION_Y: Record<CaptionPlacement, number> = {
+  top: 0.2,
+  center: 0.5,
+  bottom: 0.8,
+};
+
+function normalizeColor(value: string | null | undefined, fallback: string): string {
+  const color = value?.trim();
+  if (!color) return fallback;
+  if (color === "transparent") return color;
+  return /^#[0-9a-f]{6}$/i.test(color) ? color : fallback;
+}
+
+export function normalizeCaptionSettings(
+  settings: Partial<CaptionSettings> | null | undefined,
+): CaptionSettings {
+  const placement = settings?.placement;
+  return {
+    placement:
+      placement === "top" || placement === "center" || placement === "bottom"
+        ? placement
+        : DEFAULT_CAPTION_SETTINGS.placement,
+    textColor: normalizeColor(settings?.textColor, DEFAULT_CAPTION_SETTINGS.textColor),
+    backgroundColor: normalizeColor(
+      settings?.backgroundColor,
+      DEFAULT_CAPTION_SETTINGS.backgroundColor,
+    ),
+  };
+}
+
+export function applyCaptionSettings(
+  render: CaptionRender,
+  settings: Partial<CaptionSettings> | null | undefined,
+): CaptionRender {
+  const normalized = normalizeCaptionSettings(settings);
+  const hasCustomBackground = normalized.backgroundColor !== "transparent";
+
+  return {
+    ...render,
+    positionY: CAPTION_POSITION_Y[normalized.placement],
+    color: normalized.textColor,
+    background: hasCustomBackground ? normalized.backgroundColor : null,
+    backgroundPaddingX: hasCustomBackground
+      ? Math.max(render.backgroundPaddingX, 18)
+      : render.backgroundPaddingX,
+    backgroundPaddingY: hasCustomBackground
+      ? Math.max(render.backgroundPaddingY, 8)
+      : render.backgroundPaddingY,
+    backgroundRadius: hasCustomBackground
+      ? Math.max(render.backgroundRadius, 10)
+      : render.backgroundRadius,
+  };
+}
 
 const tiktokRender: CaptionRender = {
   positionY: 0.7,
@@ -168,6 +239,66 @@ const minimalRender: CaptionRender = {
   maxWordsPerChunk: 3,
 };
 
+const subtitleRender: CaptionRender = {
+  positionY: 0.84,
+  fontFamily: "Inter, system-ui, sans-serif",
+  fontWeight: 650,
+  fontSizeFactor: 0.78,
+  letterSpacing: 0,
+  textTransform: "none",
+  color: "#FFFFFF",
+  strokeColor: null,
+  strokeWidth: 0,
+  highlightColor: null,
+  textShadow: "0 2px 10px rgba(0,0,0,0.55)",
+  background: "rgba(0,0,0,0.62)",
+  backgroundPaddingX: 20,
+  backgroundPaddingY: 9,
+  backgroundRadius: 8,
+  animation: "fade",
+  maxWordsPerChunk: 4,
+};
+
+const centerBoldRender: CaptionRender = {
+  positionY: 0.5,
+  fontFamily: "Inter, system-ui, sans-serif",
+  fontWeight: 900,
+  fontSizeFactor: 1.15,
+  letterSpacing: -0.02,
+  textTransform: "uppercase",
+  color: "#FFFFFF",
+  strokeColor: "#050505",
+  strokeWidth: 9,
+  highlightColor: null,
+  textShadow: "0 8px 26px rgba(0,0,0,0.65)",
+  background: null,
+  backgroundPaddingX: 0,
+  backgroundPaddingY: 0,
+  backgroundRadius: 0,
+  animation: "pop",
+  maxWordsPerChunk: 2,
+};
+
+const typewriterRender: CaptionRender = {
+  positionY: 0.76,
+  fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+  fontWeight: 700,
+  fontSizeFactor: 0.72,
+  letterSpacing: 0.01,
+  textTransform: "none",
+  color: "#DFF7FF",
+  strokeColor: null,
+  strokeWidth: 0,
+  highlightColor: "#FFFFFF",
+  textShadow: "0 0 14px rgba(56,189,248,0.5)",
+  background: "rgba(2,6,23,0.72)",
+  backgroundPaddingX: 18,
+  backgroundPaddingY: 8,
+  backgroundRadius: 6,
+  animation: "karaoke",
+  maxWordsPerChunk: 3,
+};
+
 export const CAPTION_OFF_ID: CaptionStyleId = "off";
 
 export const CAPTION_STYLES: CaptionStyle[] = [
@@ -187,7 +318,7 @@ export const CAPTION_STYLES: CaptionStyle[] = [
     id: "tiktok",
     label: "TikTok bold",
     description: "Big bold white text, thick black stroke. The default short-form look.",
-    credits: 2,
+    credits: 0,
     preview: { sample: "BIG IDEA", background: "linear-gradient(140deg,#1f2937,#0f172a)" },
     render: tiktokRender,
   },
@@ -195,7 +326,7 @@ export const CAPTION_STYLES: CaptionStyle[] = [
     id: "hormozi",
     label: "Hormozi punch",
     description: "Bold yellow ALL CAPS with green word punches. Maximum dwell-time.",
-    credits: 3,
+    credits: 0,
     preview: { sample: "YOU NEED", background: "linear-gradient(140deg,#1c1917,#0c0a09)" },
     render: hormoziRender,
   },
@@ -203,7 +334,7 @@ export const CAPTION_STYLES: CaptionStyle[] = [
     id: "karaoke",
     label: "Karaoke highlight",
     description: "Two-three words at a time, the spoken word lights up.",
-    credits: 3,
+    credits: 0,
     preview: { sample: "follow along", background: "linear-gradient(140deg,#052e16,#022c22)" },
     render: karaokeRender,
   },
@@ -211,7 +342,7 @@ export const CAPTION_STYLES: CaptionStyle[] = [
     id: "neon",
     label: "Neon glow",
     description: "Lime-green neon glow, centered. Premium and quiet.",
-    credits: 2,
+    credits: 0,
     preview: { sample: "GLOW UP", background: "linear-gradient(140deg,#0c0a09,#020617)" },
     render: neonRender,
   },
@@ -219,9 +350,33 @@ export const CAPTION_STYLES: CaptionStyle[] = [
     id: "minimal",
     label: "Minimal pill",
     description: "Subtle white text on a soft dark pill. Best for premium / luxury voiceovers.",
-    credits: 1,
+    credits: 0,
     preview: { sample: "less is more", background: "linear-gradient(140deg,#1f1f1f,#0a0a0a)" },
     render: minimalRender,
+  },
+  {
+    id: "subtitle",
+    label: "Subtitle box",
+    description: "Readable subtitle-style text in a grounded lower-third box.",
+    credits: 0,
+    preview: { sample: "clear subtitle", background: "linear-gradient(140deg,#111827,#030712)" },
+    render: subtitleRender,
+  },
+  {
+    id: "center_bold",
+    label: "Center punch",
+    description: "Large centered words for high-impact hooks and reveals.",
+    credits: 0,
+    preview: { sample: "WATCH THIS", background: "linear-gradient(140deg,#450a0a,#111827)" },
+    render: centerBoldRender,
+  },
+  {
+    id: "typewriter",
+    label: "Typewriter",
+    description: "Monospace caption with a tech/editorial feel and word highlight.",
+    credits: 0,
+    preview: { sample: "system online", background: "linear-gradient(140deg,#082f49,#020617)" },
+    render: typewriterRender,
   },
 ];
 

@@ -1,4 +1,9 @@
 import type { TranscriptionStepResult } from "@/lib/captions/types";
+import {
+  DEFAULT_CAPTION_SETTINGS,
+  type CaptionSettings,
+} from "@/lib/captions/styles";
+import { buildSyntheticTranscriptFromScript } from "@/lib/captions/synthetic-transcript";
 import { persistVoiceMp3 } from "@/lib/elevenlabs/persist-voice-audio";
 import { transcribeAudioFromUrl } from "@/lib/elevenlabs/speech-to-text";
 import { ELEVEN_TTS_MODEL, synthesizeSpeechToMp3 } from "@/lib/elevenlabs/synthesize";
@@ -7,6 +12,10 @@ import {
   generateAndPersistBackgroundMusic,
   type BackgroundMusicStepResult,
 } from "@/lib/music/persist-background-music";
+import {
+  DEFAULT_MUSIC_SETTINGS,
+  type MusicSettings,
+} from "@/lib/music/catalog";
 import { buildMainVideoInputProps } from "@/lib/remotion/build-input-props";
 import { VIDEO_FPS } from "@/lib/remotion/composition-config";
 import {
@@ -54,15 +63,17 @@ export type VideoGenerationRequestedEvent = {
     scriptMode: boolean;
     videoStyle: string | null;
     imageQuality?: VideoGenerationImageQualityId | null;
-    elevenLabsVoiceId: string;
+    elevenLabsVoiceId: string | null;
     /**
      * Catalog id from `lib/music/catalog.ts`, or `"none"` / null. Kept in the
      * payload so the form keeps working — the music step is currently
      * disabled in the pipeline.
      */
     musicTrackId: string | null;
+    musicSettings?: MusicSettings | null;
     /** Catalog id from `lib/captions/styles.ts`. */
     captionStyleId: string | null;
+    captionSettings?: CaptionSettings | null;
     aspect: VideoGenerationAspect;
   };
 };
@@ -176,7 +187,9 @@ export default inngest.createFunction(
       imageQuality = null,
       elevenLabsVoiceId,
       musicTrackId,
+      musicSettings = DEFAULT_MUSIC_SETTINGS,
       captionStyleId,
+      captionSettings = DEFAULT_CAPTION_SETTINGS,
       aspect,
     } = event.data;
 
@@ -194,51 +207,67 @@ export default inngest.createFunction(
     );
 
     await step.run("persist-script", async () => {
-      await persistScriptResult(generationId, scriptResult);
+      await persistScriptResult(
+        generationId,
+        scriptResult,
+        elevenLabsVoiceId ? "voicing" : "transcribing",
+      );
     });
 
     // ─── 2. Voice (TTS) ───────────────────────────────────────────────────
-    const voiceResult = await step.run(
-      "generate-voice-elevenlabs-tts",
-      async (): Promise<VoiceoverStepResult> => {
-        try {
-          const text = scriptResult.fullVoiceoverScript;
-          const buffer = await synthesizeSpeechToMp3({
-            text,
-            elevenLabsVoiceId,
-          });
-          const persisted = await persistVoiceMp3({
-            userId,
-            generationId,
-            buffer,
-          });
-          return {
-            format: "audio/mpeg",
-            audioUrl: persisted.audioUrl,
-            audioObjectKey: persisted.audioObjectKey,
-            audioMp3Base64: persisted.audioMp3Base64,
-            elevenLabsVoiceId,
-            modelId: ELEVEN_TTS_MODEL,
-            characterCount: text.length,
-          };
-        } catch (error) {
-          const nonRetriable = toNonRetriableVoiceError(error);
-          if (nonRetriable) {
-            throw nonRetriable;
-          }
-          throw error;
-        }
-      },
-    );
+    const voiceResult: VoiceoverStepResult | null = elevenLabsVoiceId
+      ? await step.run(
+          "generate-voice-elevenlabs-tts",
+          async (): Promise<VoiceoverStepResult> => {
+            try {
+              const text = scriptResult.fullVoiceoverScript;
+              const buffer = await synthesizeSpeechToMp3({
+                text,
+                elevenLabsVoiceId,
+              });
+              const persisted = await persistVoiceMp3({
+                userId,
+                generationId,
+                buffer,
+              });
+              return {
+                format: "audio/mpeg",
+                audioUrl: persisted.audioUrl,
+                audioObjectKey: persisted.audioObjectKey,
+                audioMp3Base64: persisted.audioMp3Base64,
+                elevenLabsVoiceId,
+                modelId: ELEVEN_TTS_MODEL,
+                characterCount: text.length,
+              };
+            } catch (error) {
+              const nonRetriable = toNonRetriableVoiceError(error);
+              if (nonRetriable) {
+                throw nonRetriable;
+              }
+              throw error;
+            }
+          },
+        )
+      : null;
 
-    await step.run("persist-voice", async () => {
-      await persistVoiceResult(generationId, voiceResult);
-    });
+    if (voiceResult) {
+      await step.run("persist-voice", async () => {
+        await persistVoiceResult(generationId, voiceResult);
+      });
+    }
 
     // ─── 3. Transcript / Captions (STT) ───────────────────────────────────
     const transcriptResult = await step.run(
-      "transcribe-voice-with-elevenlabs-stt",
+      voiceResult
+        ? "transcribe-voice-with-elevenlabs-stt"
+        : "build-script-timed-transcript",
       async (): Promise<TranscriptionStepResult> => {
+        if (!voiceResult) {
+          return buildSyntheticTranscriptFromScript({
+            script: scriptResult,
+            durationSeconds,
+          });
+        }
         if (!voiceResult.audioUrl) {
           throw new NonRetriableError(
             "STT requires the voice MP3 to be hosted at a public URL; R2 is not configured.",
@@ -332,15 +361,10 @@ export default inngest.createFunction(
 
     // ─── 6. Build Remotion input props ────────────────────────────────────
     const inputProps = await step.run("build-remotion-input-props", async () => {
-      if (!voiceResult.audioUrl) {
-        throw new NonRetriableError(
-          "Cannot compose video without a voice MP3 URL.",
-        );
-      }
       return buildMainVideoInputProps({
         aspect,
         title: scriptResult.title,
-        voiceAudioUrl: voiceResult.audioUrl,
+        voiceAudioUrl: voiceResult?.audioUrl ?? "",
         scenes: persistedScenes,
         transcript: {
           text: transcriptResult.text,
@@ -356,7 +380,9 @@ export default inngest.createFunction(
         },
         musicTrackId,
         musicAudioUrl: musicResult?.audioUrl ?? null,
+        musicSettings,
         captionStyleId,
+        captionSettings,
       });
     });
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/utils";
-import { Coins, Sparkles } from "lucide-react";
+import { Captions, Music, Sparkles } from "lucide-react";
 import type { AspectRatioId, DurationSecondsId } from "./constants";
 
 const aspectClass: Record<AspectRatioId, string> = {
@@ -13,13 +13,9 @@ const aspectClass: Record<AspectRatioId, string> = {
 export function VideoPreviewPanel({
   aspect,
   durationSeconds,
-  totalCredits,
-  creditLines,
 }: {
   aspect: AspectRatioId;
   durationSeconds: DurationSecondsId;
-  totalCredits: number;
-  creditLines: { label: string; value: number }[];
 }): React.ReactElement {
   const ratioLabel =
     aspect === "9:16" ? "Portrait 9:16" : aspect === "16:9" ? "Landscape 16:9" : "Square 1:1";
@@ -59,29 +55,22 @@ export function VideoPreviewPanel({
 
       <div className="rounded-2xl border border-cv-border bg-cv-bg-surface/90 p-4 sm:p-5">
         <div className="flex items-center gap-2 text-cv-text-primary">
-          <Coins className="h-4 w-4 text-cv-gold-bright" aria-hidden />
-          <h3 className="text-sm font-semibold tracking-tight">Credit estimate</h3>
+          <Sparkles className="h-4 w-4 text-cv-gold-bright" aria-hidden />
+          <h3 className="text-sm font-semibold tracking-tight">Generation setup</h3>
         </div>
         <p className="mt-1 text-xs text-cv-text-tertiary">
-          Final usage may vary with output length and retries.
+          Audio, captions, and visual settings are saved into the render request.
         </p>
         <ul className="mt-4 space-y-2 border-t border-cv-border pt-4">
-          {creditLines.map((row) => (
-            <li
-              key={row.label}
-              className="flex items-center justify-between gap-3 text-sm text-cv-text-secondary"
-            >
-              <span className="min-w-0 truncate">{row.label}</span>
-              <span className="shrink-0 tabular-nums font-medium text-cv-text-primary">
-                +{row.value}
-              </span>
-            </li>
-          ))}
+          <li className="flex items-center gap-2 text-sm text-cv-text-secondary">
+            <Music className="h-4 w-4 text-cv-gold-muted" aria-hidden />
+            Background music can be mixed under the full video.
+          </li>
+          <li className="flex items-center gap-2 text-sm text-cv-text-secondary">
+            <Captions className="h-4 w-4 text-cv-gold-muted" aria-hidden />
+            Captions render with your selected placement and colors.
+          </li>
         </ul>
-        <div className="mt-4 flex items-center justify-between border-t border-cv-border pt-4">
-          <span className="text-sm font-semibold text-cv-text-primary">Estimated total</span>
-          <span className="text-lg font-bold tabular-nums text-cv-gold-bright">{totalCredits}</span>
-        </div>
       </div>
     </div>
   );

@@ -10,13 +10,25 @@ import {
   type VideoTypeId,
 } from "@/app/dashboard/components/faceless/constants";
 import { inngest } from "@/inngest";
-import { CAPTION_OFF_ID, isValidCaptionStyleId } from "@/lib/captions/styles";
+import {
+  CAPTION_OFF_ID,
+  DEFAULT_CAPTION_SETTINGS,
+  isValidCaptionStyleId,
+  normalizeCaptionSettings,
+  type CaptionSettings,
+} from "@/lib/captions/styles";
 import { isElevenLabsVoiceIdAvailable } from "@/lib/elevenlabs/voices";
 import type {
   VideoGenerationAspect,
   VideoGenerationMode,
 } from "@/inngest/generateVideo";
-import { isValidMusicSelection, MUSIC_NONE_ID } from "@/lib/music/catalog";
+import {
+  DEFAULT_MUSIC_SETTINGS,
+  isValidMusicSelection,
+  MUSIC_NONE_ID,
+  normalizeMusicSettings,
+  type MusicSettings,
+} from "@/lib/music/catalog";
 import { createClient } from "@/lib/supabase/server";
 
 const VIDEO_TYPE_IDS = new Set<VideoTypeId>(["moving", "full_ai", "stock"]);
@@ -39,9 +51,11 @@ export async function requestFacelessVideoGeneration(input: {
   videoStyle: string | null;
   imageQuality?: ImageQualityId | null;
   voiceFormId?: string;
-  elevenLabsVoiceId?: string;
+  elevenLabsVoiceId?: string | null;
   musicTrackId?: string | null;
+  musicSettings?: Partial<MusicSettings> | null;
   captionStyleId?: string | null;
+  captionSettings?: Partial<CaptionSettings> | null;
 }): Promise<{ ok: true; generationId: string } | { ok: false; error: string }> {
   const trimmed = input.prompt.trim();
   if (trimmed.length < 8) {
@@ -67,9 +81,17 @@ export async function requestFacelessVideoGeneration(input: {
   if (imageQuality !== null && !IMAGE_QUALITY_IDS.has(imageQuality)) {
     return { ok: false, error: "Invalid image quality." };
   }
-  const explicitVoiceId = input.elevenLabsVoiceId?.trim();
-  let elevenLabsVoiceId = explicitVoiceId ?? "";
-  if (!elevenLabsVoiceId) {
+  const explicitVoiceId =
+    input.elevenLabsVoiceId === undefined
+      ? undefined
+      : typeof input.elevenLabsVoiceId === "string"
+        ? input.elevenLabsVoiceId.trim()
+        : null;
+  let elevenLabsVoiceId: string | null | undefined = explicitVoiceId;
+  if (elevenLabsVoiceId === "") {
+    elevenLabsVoiceId = null;
+  }
+  if (elevenLabsVoiceId === undefined) {
     if (!input.voiceFormId || !isValidVoiceFormId(input.voiceFormId)) {
       return { ok: false, error: "Invalid voice selection." };
     }
@@ -80,7 +102,7 @@ export async function requestFacelessVideoGeneration(input: {
     elevenLabsVoiceId = voice.elevenLabsVoiceId;
   }
 
-  if (!isAllowedElevenLabsVoiceId(elevenLabsVoiceId)) {
+  if (elevenLabsVoiceId && !isAllowedElevenLabsVoiceId(elevenLabsVoiceId)) {
     const isAvailable = await isElevenLabsVoiceIdAvailable(elevenLabsVoiceId);
     if (!isAvailable) {
       return { ok: false, error: "Voice is not available on your ElevenLabs account." };
@@ -92,11 +114,17 @@ export async function requestFacelessVideoGeneration(input: {
   if (!isValidMusicSelection(musicTrackId)) {
     return { ok: false, error: "Unknown background music track." };
   }
+  const musicSettings = musicTrackId
+    ? normalizeMusicSettings(input.musicSettings ?? DEFAULT_MUSIC_SETTINGS)
+    : DEFAULT_MUSIC_SETTINGS;
 
   const captionStyleId =
     input.captionStyleId?.trim() && isValidCaptionStyleId(input.captionStyleId)
       ? input.captionStyleId.trim()
       : CAPTION_OFF_ID;
+  const captionSettings = normalizeCaptionSettings(
+    input.captionSettings ?? DEFAULT_CAPTION_SETTINGS,
+  );
 
   const supabase = await createClient();
   const {
@@ -136,7 +164,9 @@ export async function requestFacelessVideoGeneration(input: {
       image_quality: imageQuality,
       voice_id: elevenLabsVoiceId,
       music_track_id: musicTrackId,
+      music_settings: musicSettings,
       caption_style_id: captionStyleId,
+      caption_settings: captionSettings,
     });
   if (insertError) {
     return {
@@ -160,7 +190,9 @@ export async function requestFacelessVideoGeneration(input: {
         imageQuality,
         elevenLabsVoiceId,
         musicTrackId,
+        musicSettings,
         captionStyleId,
+        captionSettings,
       },
     });
     return { ok: true, generationId };

@@ -1,0 +1,186 @@
+import {
+  getMusicTrackById,
+  resolveMusicAssetUrl,
+} from "@/lib/music/catalog";
+import { createClient } from "@/lib/supabase/server";
+import { NextResponse, type NextRequest } from "next/server";
+
+type RouteContext = {
+  params: Promise<{
+    trackId: string;
+  }>;
+};
+
+function looksLikeMp3(buffer: Buffer): boolean {
+  return (
+    buffer.subarray(0, 3).toString("ascii") === "ID3" ||
+    (buffer[0] === 0xff && (buffer[1] & 0xe0) === 0xe0)
+  );
+}
+
+function looksLikeWav(buffer: Buffer): boolean {
+  return (
+    buffer.subarray(0, 4).toString("ascii") === "RIFF" &&
+    buffer.subarray(8, 12).toString("ascii") === "WAVE"
+  );
+}
+
+function decodeBase64Audio(buffer: Buffer): Buffer | null {
+  const text = buffer.toString("utf8").trim();
+  const base64 = text.startsWith("data:")
+    ? text.slice(text.indexOf(",") + 1)
+    : text;
+  const clean = base64.replace(/\s+/g, "");
+
+  if (clean.length < 32 || !/^[A-Za-z0-9+/]+={0,2}$/.test(clean)) {
+    return null;
+  }
+
+  const decoded = Buffer.from(clean, "base64");
+  return looksLikeMp3(decoded) || looksLikeWav(decoded) ? decoded : null;
+}
+
+function normalizeAudioAsset(buffer: Buffer): {
+  body: Buffer;
+  contentType: "audio/mpeg" | "audio/wav";
+} {
+  if (looksLikeMp3(buffer)) {
+    return { body: buffer, contentType: "audio/mpeg" };
+  }
+
+  if (looksLikeWav(buffer)) {
+    return { body: buffer, contentType: "audio/wav" };
+  }
+
+  const decoded = decodeBase64Audio(buffer);
+  if (decoded) {
+    return {
+      body: decoded,
+      contentType: looksLikeWav(decoded) ? "audio/wav" : "audio/mpeg",
+    };
+  }
+
+  throw new Error(
+    "Music asset is not playable audio. Re-upload the preview as a binary MP3 file.",
+  );
+}
+
+function toResponseBody(buffer: Buffer): ArrayBuffer {
+  const arrayBuffer = new ArrayBuffer(buffer.byteLength);
+  new Uint8Array(arrayBuffer).set(buffer);
+  return arrayBuffer;
+}
+
+function rangedAudioResponse(params: {
+  body: Buffer;
+  contentType: "audio/mpeg" | "audio/wav";
+  range: string | null;
+}): NextResponse {
+  const { body, contentType, range } = params;
+  const commonHeaders = {
+    "Accept-Ranges": "bytes",
+    "Cache-Control": "private, max-age=300",
+    "Content-Type": contentType,
+  };
+
+  if (!range) {
+    return new NextResponse(toResponseBody(body), {
+      headers: {
+        ...commonHeaders,
+        "Content-Length": String(body.length),
+      },
+    });
+  }
+
+  const match = /^bytes=(\d*)-(\d*)$/.exec(range);
+  if (!match) {
+    return new NextResponse(null, {
+      status: 416,
+      headers: {
+        ...commonHeaders,
+        "Content-Range": `bytes */${body.length}`,
+      },
+    });
+  }
+
+  const start = match[1] ? Number(match[1]) : 0;
+  const end = match[2] ? Number(match[2]) : body.length - 1;
+  if (
+    !Number.isFinite(start) ||
+    !Number.isFinite(end) ||
+    start < 0 ||
+    end < start ||
+    start >= body.length
+  ) {
+    return new NextResponse(null, {
+      status: 416,
+      headers: {
+        ...commonHeaders,
+        "Content-Range": `bytes */${body.length}`,
+      },
+    });
+  }
+
+  const clampedEnd = Math.min(end, body.length - 1);
+  const chunk = body.subarray(start, clampedEnd + 1);
+
+  return new NextResponse(toResponseBody(chunk), {
+    status: 206,
+    headers: {
+      ...commonHeaders,
+      "Content-Range": `bytes ${start}-${clampedEnd}/${body.length}`,
+      "Content-Length": String(chunk.length),
+    },
+  });
+}
+
+export async function GET(
+  req: NextRequest,
+  { params }: RouteContext,
+): Promise<NextResponse> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const { trackId } = await params;
+  const track = getMusicTrackById(trackId.trim());
+  if (!track) {
+    return NextResponse.json({ error: "Unknown music track." }, { status: 404 });
+  }
+
+  const audioUrl = resolveMusicAssetUrl(track.assetKey);
+  if (!audioUrl) {
+    return NextResponse.json(
+      { error: "Music preview URL is not configured." },
+      { status: 503 },
+    );
+  }
+
+  try {
+    const assetResponse = await fetch(audioUrl, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(10000),
+    });
+
+    if (!assetResponse.ok) {
+      throw new Error(`Music asset returned ${assetResponse.status}.`);
+    }
+
+    const normalized = normalizeAudioAsset(
+      Buffer.from(await assetResponse.arrayBuffer()),
+    );
+
+    return rangedAudioResponse({
+      ...normalized,
+      range: req.headers.get("range"),
+    });
+  } catch (err) {
+    const message =
+      err instanceof Error ? err.message : "Music preview is unavailable.";
+    return NextResponse.json({ error: message }, { status: 502 });
+  }
+}

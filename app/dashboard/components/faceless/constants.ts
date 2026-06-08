@@ -257,16 +257,34 @@ export function isAllowedElevenLabsVoiceId(voiceId: string): boolean {
   return VOICE_OPTIONS.some((v) => v.elevenLabsVoiceId === voiceId);
 }
 
-export { MUSIC_LIBRARY, MUSIC_MOODS, MUSIC_NONE_ID, getMusicTrackById } from "@/lib/music/catalog";
-export type { MusicTrack, MusicMood, MusicIntensity } from "@/lib/music/catalog";
+export {
+  MUSIC_LIBRARY,
+  MUSIC_MOODS,
+  MUSIC_NONE_ID,
+  buildMusicPreviewPath,
+  getMusicTrackById,
+} from "@/lib/music/catalog";
+export {
+  DEFAULT_MUSIC_SETTINGS,
+  normalizeMusicSettings,
+} from "@/lib/music/catalog";
+export type { MusicTrack, MusicMood, MusicIntensity, MusicSettings } from "@/lib/music/catalog";
 
 export {
   CAPTION_STYLES as CAPTION_OPTIONS,
   CAPTION_OFF_ID,
+  DEFAULT_CAPTION_SETTINGS,
+  applyCaptionSettings,
   getCaptionStyleById,
   isValidCaptionStyleId,
+  normalizeCaptionSettings,
 } from "@/lib/captions/styles";
-export type { CaptionStyle as CaptionOption, CaptionStyleId } from "@/lib/captions/styles";
+export type {
+  CaptionPlacement,
+  CaptionSettings,
+  CaptionStyle as CaptionOption,
+  CaptionStyleId,
+} from "@/lib/captions/styles";
 
 export function estimateCredits(params: {
   videoType: VideoTypeId;

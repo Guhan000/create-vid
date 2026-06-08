@@ -7,7 +7,9 @@ import type {
   VideoGenerationStep,
   VideoGenerationAspectId,
   VideoGenerationFamilyId,
+  VideoGenerationCaptionSettings,
   VideoGenerationImageQualityId,
+  VideoGenerationMusicSettings,
   VideoGenerationVideoTypeId,
 } from "@/lib/types/database";
 import { inngest } from "@/inngest";
@@ -36,7 +38,9 @@ const HISTORY_SELECT = [
   "script_mode",
   "voice_id",
   "music_track_id",
+  "music_settings",
   "caption_style_id",
+  "caption_settings",
   "duration_seconds",
   "created_at",
   "completed_at",
@@ -60,7 +64,9 @@ type HistoryRow = {
   script_mode: boolean;
   voice_id: string | null;
   music_track_id: string | null;
+  music_settings: VideoGenerationMusicSettings;
   caption_style_id: string | null;
+  caption_settings: VideoGenerationCaptionSettings;
   duration_seconds: 30 | 60 | 90;
   created_at: string;
   completed_at: string | null;
@@ -182,7 +188,9 @@ export async function retryVideoGeneration(
         "image_quality",
         "voice_id",
         "music_track_id",
+        "music_settings",
         "caption_style_id",
+        "caption_settings",
       ].join(", "),
     )
     .eq("id", id)
@@ -207,7 +215,9 @@ export async function retryVideoGeneration(
     | "image_quality"
     | "voice_id"
     | "music_track_id"
+    | "music_settings"
     | "caption_style_id"
+    | "caption_settings"
   >;
 
   if (source.status !== "failed") {
@@ -216,10 +226,6 @@ export async function retryVideoGeneration(
   if (source.generator_family !== "faceless") {
     return { ok: false, error: "Retry is only available for faceless videos right now." };
   }
-  if (!source.voice_id) {
-    return { ok: false, error: "This generation has no saved voice to retry." };
-  }
-
   const generationId = crypto.randomUUID();
   const imageQuality =
     source.video_type === "moving" ? source.image_quality ?? "low" : null;
@@ -241,7 +247,9 @@ export async function retryVideoGeneration(
       image_quality: imageQuality,
       voice_id: source.voice_id,
       music_track_id: source.music_track_id,
+      music_settings: source.music_settings,
       caption_style_id: source.caption_style_id,
+      caption_settings: source.caption_settings,
     });
 
   if (insertError) {
@@ -266,7 +274,9 @@ export async function retryVideoGeneration(
         imageQuality,
         elevenLabsVoiceId: source.voice_id,
         musicTrackId: source.music_track_id,
+        musicSettings: source.music_settings,
         captionStyleId: source.caption_style_id,
+        captionSettings: source.caption_settings,
       },
     });
     return { ok: true, generationId };
