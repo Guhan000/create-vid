@@ -1,5 +1,5 @@
 import type { MainVideoInputProps } from "../lib/remotion/types";
-import { AbsoluteFill, Audio, Sequence } from "remotion";
+import { AbsoluteFill, Html5Audio, Sequence } from "remotion";
 import { CaptionTrack } from "./CaptionTrack";
 import { Scene } from "./Scene";
 
@@ -8,9 +8,12 @@ import { Scene } from "./Scene";
  *   1. Background fill (so empty frames are never transparent on export).
  *   2. Scene sequences (one image per scene with its entrance animation).
  *   3. Caption overlay (drawn last so it stays on top of everything).
- *   4. Voiceover audio (full duration).
+ *   4. Background music, looped under the narration when selected.
+ *   5. Voiceover audio (full duration).
  */
 export const MainVideo: React.FC<MainVideoInputProps> = (props) => {
+  const music = props.backgroundMusic;
+
   return (
     <AbsoluteFill style={{ backgroundColor: "#000000" }}>
       {props.scenes.map((scene) => {
@@ -36,7 +39,13 @@ export const MainVideo: React.FC<MainVideoInputProps> = (props) => {
         render={props.captions.render}
       />
 
-      {props.voiceAudioUrl ? <Audio src={props.voiceAudioUrl} /> : null}
+      {music ? (
+        <Html5Audio src={music.url} volume={music.volume} loop />
+      ) : null}
+
+      {props.voiceAudioUrl ? (
+        <Html5Audio src={props.voiceAudioUrl} volume={1} />
+      ) : null}
     </AbsoluteFill>
   );
 };

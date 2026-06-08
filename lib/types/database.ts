@@ -31,6 +31,7 @@ export type VideoGenerationStep =
   | "scripting"
   | "voicing"
   | "transcribing"
+  | "music"
   | "imaging"
   | "rendering";
 export type VideoGenerationAspectId = "9:16" | "16:9" | "1:1";
@@ -105,6 +106,10 @@ export type VideoGenerationRow = {
   transcript: VideoGenerationTranscript | null;
 
   music_track_id: string | null;
+  music_audio_url: string | null;
+  music_audio_object_key: string | null;
+  music_audio_content_type: string | null;
+  music_duration_secs: number | null;
   caption_style_id: string | null;
 
   // Remotion / Lambda render handle + output

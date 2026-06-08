@@ -4,6 +4,7 @@ import type {
   LambdaRenderHandle,
   LambdaRenderResult,
 } from "@/lib/remotion/render-lambda";
+import type { BackgroundMusicStepResult } from "@/lib/music/persist-background-music";
 import type { SceneImageResult } from "@/lib/scene-images/persist-scene-image";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type {
@@ -83,19 +84,41 @@ export async function persistVoiceResult(
 export async function persistTranscriptResult(
   generationId: string,
   transcript: TranscriptionStepResult,
+  nextStep: "music" | "imaging" = "imaging",
 ): Promise<void> {
   const supabase = createAdminClient();
   const { error } = await supabase
     .from("video_generations")
     .update({
       transcript: transcriptFromStepResult(transcript),
-      current_step: "imaging",
+      current_step: nextStep,
     })
     .eq("id", generationId);
   if (error) {
     throw new Error(
       `Failed to persist transcript for ${generationId}: ${error.message}`,
     );
+  }
+}
+
+export async function persistMusicResult(
+  generationId: string,
+  music: BackgroundMusicStepResult | null,
+): Promise<void> {
+  const supabase = createAdminClient();
+  const { error } = await supabase
+    .from("video_generations")
+    .update({
+      music_track_id: music?.trackId ?? null,
+      music_audio_url: music?.audioUrl ?? null,
+      music_audio_object_key: music?.audioObjectKey ?? null,
+      music_audio_content_type: music?.contentType ?? null,
+      music_duration_secs: music?.durationSeconds ?? null,
+      current_step: "imaging",
+    })
+    .eq("id", generationId);
+  if (error) {
+    throw new Error(`Failed to persist music for ${generationId}: ${error.message}`);
   }
 }
 

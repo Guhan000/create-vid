@@ -3,6 +3,10 @@ import { persistVoiceMp3 } from "@/lib/elevenlabs/persist-voice-audio";
 import { transcribeAudioFromUrl } from "@/lib/elevenlabs/speech-to-text";
 import { ELEVEN_TTS_MODEL, synthesizeSpeechToMp3 } from "@/lib/elevenlabs/synthesize";
 import type { VoiceoverStepResult } from "@/lib/elevenlabs/voice-step-result";
+import {
+  generateAndPersistBackgroundMusic,
+  type BackgroundMusicStepResult,
+} from "@/lib/music/persist-background-music";
 import { buildMainVideoInputProps } from "@/lib/remotion/build-input-props";
 import { VIDEO_FPS } from "@/lib/remotion/composition-config";
 import {
@@ -22,6 +26,7 @@ import type { VideoScriptPack } from "@/lib/video-script/types";
 import {
   markGenerationFailed,
   persistImagesAndStartRendering,
+  persistMusicResult,
   persistRenderHandle,
   persistScriptResult,
   persistTranscriptResult,
@@ -170,6 +175,7 @@ export default inngest.createFunction(
       videoStyle,
       imageQuality = null,
       elevenLabsVoiceId,
+      musicTrackId,
       captionStyleId,
       aspect,
     } = event.data;
@@ -251,10 +257,40 @@ export default inngest.createFunction(
     );
 
     await step.run("persist-transcript", async () => {
-      await persistTranscriptResult(generationId, transcriptResult);
+      await persistTranscriptResult(
+        generationId,
+        transcriptResult,
+        musicTrackId ? "music" : "imaging",
+      );
     });
 
     // ─── 4. Scene images (Flux Schnell, parallel per scene) ───────────────
+    const musicResult = await step.run(
+      "generate-and-persist-background-music",
+      async (): Promise<BackgroundMusicStepResult | null> => {
+        try {
+          return await generateAndPersistBackgroundMusic({
+            userId,
+            generationId,
+            musicTrackId,
+            title: scriptResult.title,
+            videoPrompt: prompt,
+            durationSeconds,
+          });
+        } catch (error) {
+          const nonRetriable = toNonRetriableVoiceError(error);
+          if (nonRetriable) {
+            throw nonRetriable;
+          }
+          throw error;
+        }
+      },
+    );
+
+    await step.run("persist-music", async () => {
+      await persistMusicResult(generationId, musicResult);
+    });
+
     const imageResults: SceneImageResult[] = await Promise.all(
       scriptResult.scenes.map((scene) => {
         const sceneIdPadded = String(scene.index).padStart(2, "0");
@@ -318,6 +354,8 @@ export default inngest.createFunction(
             type: w.type,
           })),
         },
+        musicTrackId,
+        musicAudioUrl: musicResult?.audioUrl ?? null,
         captionStyleId,
       });
     });

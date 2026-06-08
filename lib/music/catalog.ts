@@ -1,10 +1,10 @@
 /**
  * Curated background music library for short-form video generation.
  *
- * Metadata-only. Audio files are expected to live on the same R2 bucket as
- * voiceover output and are resolved at render-time from MUSIC_LIBRARY_BASE_URL
- * (falls back to R2_PUBLIC_BASE_URL). The picker UI falls back to a synthesized
- * preview when a track has no playable `previewUrl` yet.
+ * Metadata-only. Selected tracks guide ElevenLabs Music generation, then the
+ * generated MP3 is persisted to R2 per generation before Remotion render. The
+ * picker UI still uses synthesized previews so the catalog is usable without
+ * pre-uploaded mastered music assets.
  */
 
 export type MusicMood =

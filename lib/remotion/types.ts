@@ -29,6 +29,12 @@ export type RenderCaptionChunk = {
   words: RenderCaptionWord[];
 };
 
+export type RenderBackgroundMusic = {
+  trackId: string;
+  url: string;
+  volume: number;
+};
+
 /**
  * Complete input payload sent to the Remotion composition (and forwarded to
  * Lambda). This shape is the API contract between the Inngest pipeline and the
@@ -39,6 +45,7 @@ export type MainVideoInputProps = {
   fps: number;
   durationInFrames: number;
   voiceAudioUrl: string;
+  backgroundMusic: RenderBackgroundMusic | null;
   /** Optional title overlay during the first second or two (skipped for v1). */
   title: string | null;
   scenes: RenderScene[];
@@ -55,6 +62,7 @@ export const DEFAULT_INPUT_PROPS: MainVideoInputProps = {
   fps: 30,
   durationInFrames: 30,
   voiceAudioUrl: "",
+  backgroundMusic: null,
   title: null,
   scenes: [],
   captions: {

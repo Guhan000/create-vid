@@ -1,0 +1,121 @@
+import { composeBackgroundMusicToMp3 } from "@/lib/elevenlabs/music";
+import { buildGenerationAssetKey } from "@/lib/r2/object-keys";
+import { uploadPublicMp3 } from "@/lib/r2/upload-public-mp3";
+import { getMusicTrackById, type MusicTrack } from "./catalog";
+
+const PUBLIC_AUDIO_READINESS_ATTEMPTS = 6;
+const PUBLIC_AUDIO_READINESS_DELAY_MS = 350;
+
+export type BackgroundMusicStepResult = {
+  trackId: string;
+  audioUrl: string;
+  audioObjectKey: string;
+  contentType: "audio/mpeg";
+  durationSeconds: number;
+};
+
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function assertPublicAudioIsReadable(audioUrl: string): Promise<void> {
+  let lastError = "unknown error";
+
+  for (let attempt = 1; attempt <= PUBLIC_AUDIO_READINESS_ATTEMPTS; attempt += 1) {
+    try {
+      const headResponse = await fetch(audioUrl, {
+        method: "HEAD",
+        cache: "no-store",
+      });
+
+      if (headResponse.ok) {
+        return;
+      }
+
+      // Some public object hosts do not support HEAD consistently. A tiny range
+      // request validates the same URL Remotion Lambda will need to download.
+      const getResponse = await fetch(audioUrl, {
+        method: "GET",
+        headers: { Range: "bytes=0-1" },
+        cache: "no-store",
+      });
+
+      if (getResponse.ok || getResponse.status === 206) {
+        return;
+      }
+
+      lastError = `HTTP ${getResponse.status}`;
+    } catch (error) {
+      lastError = error instanceof Error ? error.message : String(error);
+    }
+
+    await wait(PUBLIC_AUDIO_READINESS_DELAY_MS * attempt);
+  }
+
+  throw new Error(
+    `Background music uploaded but is not publicly readable yet: ${audioUrl} (${lastError}).`,
+  );
+}
+
+function buildElevenMusicPrompt(params: {
+  track: MusicTrack;
+  title: string | null;
+  videoPrompt: string;
+}): string {
+  const { track } = params;
+  return [
+    "Instrumental background music for a short-form AI video.",
+    "No vocals, no lyrics, no spoken words. Leave clear space for narration.",
+    `Mood: ${track.mood}. Intensity: ${track.intensity}. Target tempo: around ${track.bpm} BPM.`,
+    `Creative direction: ${track.description}`,
+    `Style tags: ${track.tags.join(", ")}.`,
+    params.title ? `Video title: ${params.title}.` : null,
+    `Video topic/context: ${params.videoPrompt}.`,
+    "Polished social-video backing track, clean mix, emotionally supportive, not distracting.",
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .slice(0, 2000);
+}
+
+export async function generateAndPersistBackgroundMusic(params: {
+  userId: string;
+  generationId: string;
+  musicTrackId: string | null;
+  title: string | null;
+  videoPrompt: string;
+  durationSeconds: number;
+}): Promise<BackgroundMusicStepResult | null> {
+  const track = getMusicTrackById(params.musicTrackId);
+  if (!track) {
+    return null;
+  }
+
+  const musicDurationSeconds = Math.max(3, params.durationSeconds);
+  const buffer = await composeBackgroundMusicToMp3({
+    prompt: buildElevenMusicPrompt({
+      track,
+      title: params.title,
+      videoPrompt: params.videoPrompt,
+    }),
+    durationSeconds: musicDurationSeconds,
+  });
+  const objectKey = buildGenerationAssetKey({
+    userId: params.userId,
+    generationId: params.generationId,
+    filename: `music-${track.id}.mp3`,
+  });
+  const audioUrl = await uploadPublicMp3({
+    objectKey,
+    body: buffer,
+  });
+  await assertPublicAudioIsReadable(audioUrl);
+
+  return {
+    trackId: track.id,
+    audioUrl,
+    audioObjectKey: objectKey,
+    contentType: "audio/mpeg",
+    durationSeconds: musicDurationSeconds,
+  };
+}

@@ -8,6 +8,7 @@ import {
   ImageIcon,
   Loader2,
   Mic,
+  Music,
   RotateCcw,
   Smartphone,
   Square,
@@ -26,6 +27,7 @@ const stepCopy: Record<NonNullable<VideoHistoryItem["currentStep"]>, { label: st
     scripting: { label: "Generating script", Icon: Wand2 },
     voicing: { label: "Generating voiceover", Icon: Mic },
     transcribing: { label: "Generating captions", Icon: Captions },
+    music: { label: "Generating music", Icon: Music },
     imaging: { label: "Generating images", Icon: ImageIcon },
     rendering: { label: "Rendering video", Icon: Sparkles },
   };

@@ -3,9 +3,11 @@ import {
   CAPTION_OFF_ID,
   getCaptionStyleById,
 } from "@/lib/captions/styles";
+import { getMusicTrackById } from "@/lib/music/catalog";
 import { secondsToFrames, VIDEO_FPS } from "@/lib/remotion/composition-config";
 import { alignScenesToTranscript } from "@/lib/remotion/scene-alignment";
 import type {
+  RenderBackgroundMusic,
   MainVideoInputProps,
   RenderCaptionChunk,
   RenderScene,
@@ -35,7 +37,25 @@ export type BuildInputPropsInput = {
   scenes: VideoGenerationScene[];
   transcript: VideoGenerationTranscript;
   captionStyleId: string | null;
+  musicTrackId: string | null;
+  musicAudioUrl: string | null;
 };
+
+function resolveBackgroundMusic(
+  musicTrackId: string | null,
+  musicAudioUrl: string | null,
+): RenderBackgroundMusic | null {
+  const track = getMusicTrackById(musicTrackId);
+  if (!track || !musicAudioUrl) {
+    return null;
+  }
+
+  return {
+    trackId: track.id,
+    url: musicAudioUrl,
+    volume: track.intensity === "high" ? 0.16 : track.intensity === "mid" ? 0.2 : 0.24,
+  };
+}
 
 /**
  * Pure orchestrator that turns the persisted generation data into a ready-to-
@@ -67,6 +87,10 @@ export function buildMainVideoInputProps(
 
   const captionStyle = getCaptionStyleById(input.captionStyleId ?? CAPTION_OFF_ID);
   const resolvedStyle = captionStyle ?? getCaptionStyleById(CAPTION_OFF_ID)!;
+  const backgroundMusic = resolveBackgroundMusic(
+    input.musicTrackId,
+    input.musicAudioUrl,
+  );
 
   const chunks: RenderCaptionChunk[] =
     resolvedStyle.id === "off"
@@ -89,6 +113,7 @@ export function buildMainVideoInputProps(
     fps: VIDEO_FPS,
     durationInFrames,
     voiceAudioUrl: input.voiceAudioUrl,
+    backgroundMusic,
     title: input.title,
     scenes: renderScenes,
     captions: {
