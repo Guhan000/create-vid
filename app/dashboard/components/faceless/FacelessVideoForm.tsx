@@ -7,10 +7,12 @@ import {
   applyCaptionSettings,
   DEFAULT_CAPTION_SETTINGS,
   DEFAULT_MUSIC_SETTINGS,
+  FULL_AI_QUALITY_OPTIONS,
   buildMusicPreviewPath,
   DURATION_OPTIONS,
   getMusicTrackById,
   IMAGE_QUALITY_OPTIONS,
+  type FullAiQualityId,
   type ImageQualityId,
   MUSIC_LIBRARY,
   MUSIC_MOODS,
@@ -243,7 +245,8 @@ export function FacelessVideoForm(): React.ReactElement {
   const [brief, setBrief] = useState("");
   const [videoType, setVideoType] = useState<VideoTypeId>("moving");
   const [imageQuality, setImageQuality] = useState<ImageQualityId>("low");
-  const [styleId, setStyleId] = useState<string | null>(VIDEO_STYLES[0] ?? null);
+  const [fullAiQuality, setFullAiQuality] = useState<FullAiQualityId>("high");
+  const [styleId, setStyleId] = useState<string | null>(VIDEO_STYLES[0]?.id ?? null);
   const [aspect, setAspect] = useState<AspectRatioId>("9:16");
   const [durationSeconds, setDurationSeconds] = useState<DurationSecondsId>(60);
   const [selectedVoiceId, setSelectedVoiceId] = useState<string | null>(
@@ -280,11 +283,14 @@ export function FacelessVideoForm(): React.ReactElement {
   const [musicMoodFilter, setMusicMoodFilter] = useState<"all" | MusicMood>("all");
   const [musicSearch, setMusicSearch] = useState("");
   const [activeMusicId, setActiveMusicId] = useState<string | null>(null);
+  const [musicPreviewLoadingId, setMusicPreviewLoadingId] = useState<string | null>(null);
   const [musicPreviewError, setMusicPreviewError] = useState<string | null>(null);
   const voicePreviewAudioRef = useRef<HTMLAudioElement | null>(null);
   const musicPreviewAudioRef = useRef<HTMLAudioElement | null>(null);
   /** Cached preview blob URLs keyed by ElevenLabs voice id (do not revoke until unmount or replace). */
   const voicePreviewCacheRef = useRef<Map<string, string>>(new Map());
+  /** Cached preview blob URLs keyed by music track id. */
+  const musicPreviewCacheRef = useRef<Map<string, string>>(new Map());
   const voiceFetchAbortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -292,16 +298,21 @@ export function FacelessVideoForm(): React.ReactElement {
   }, []);
 
   useEffect(() => {
-    const previewCache = voicePreviewCacheRef.current;
+    const voicePreviewCache = voicePreviewCacheRef.current;
+    const musicPreviewCache = musicPreviewCacheRef.current;
     const previewAudio = voicePreviewAudioRef.current;
     const musicPreviewAudio = musicPreviewAudioRef.current;
 
     return () => {
       voiceFetchAbortRef.current?.abort();
-      for (const url of previewCache.values()) {
+      for (const url of voicePreviewCache.values()) {
         URL.revokeObjectURL(url);
       }
-      previewCache.clear();
+      for (const url of musicPreviewCache.values()) {
+        URL.revokeObjectURL(url);
+      }
+      voicePreviewCache.clear();
+      musicPreviewCache.clear();
       previewAudio?.pause();
       musicPreviewAudio?.pause();
     };
@@ -434,8 +445,9 @@ export function FacelessVideoForm(): React.ReactElement {
   }
 
   /**
-   * Streams the real catalog MP3 through the same-origin music preview route.
-   * This keeps the picker aligned with the assets used by generated videos.
+   * Fetches the catalog MP3 through the same-origin preview route, then plays a
+   * local blob URL. This mirrors the voice preview path and avoids browser
+   * audio-tag issues with authenticated API routes, redirects, and R2 headers.
    */
   async function toggleMusicPreview(track: MusicTrack | null): Promise<void> {
     setMusicPreviewError(null);
@@ -456,13 +468,86 @@ export function FacelessVideoForm(): React.ReactElement {
 
     voicePreviewAudioRef.current?.pause();
     audio.pause();
-    audio.src = buildMusicPreviewPath(track.id);
     audio.volume = Math.max(0, Math.min(1, musicSettings.volume));
-    setActiveMusicId(track.id);
-    await audio.play().catch(() => {
+
+    const cachedUrl = musicPreviewCacheRef.current.get(track.id);
+    if (cachedUrl) {
+      audio.src = cachedUrl;
+      setActiveMusicId(track.id);
+      await audio.play().catch((err: unknown) => {
+        setActiveMusicId(null);
+        const reason = err instanceof DOMException ? err.name : "PlaybackError";
+        setMusicPreviewError(`Could not start music preview (${reason}).`);
+      });
+      return;
+    }
+
+    if (musicPreviewLoadingId) {
+      return;
+    }
+
+    setMusicPreviewLoadingId(track.id);
+    try {
+      const res = await fetch(buildMusicPreviewPath(track.id), {
+        method: "GET",
+        credentials: "include",
+        cache: "no-store",
+      });
+
+      if (!res.ok) {
+        const err = (await res.json().catch(() => null)) as { error?: string } | null;
+        setMusicPreviewError(
+          typeof err?.error === "string" ? err.error : "Could not load music preview.",
+        );
+        return;
+      }
+
+      const blob = await res.blob();
+      if (blob.size === 0) {
+        setMusicPreviewError("Music preview is empty.");
+        return;
+      }
+
+      const url = URL.createObjectURL(blob);
+      const existing = musicPreviewCacheRef.current.get(track.id);
+      if (existing) {
+        URL.revokeObjectURL(existing);
+      }
+      musicPreviewCacheRef.current.set(track.id, url);
+      const readyToPlay = new Promise<void>((resolve, reject) => {
+        const cleanup = () => {
+          audio.removeEventListener("canplay", onCanPlay);
+          audio.removeEventListener("error", onError);
+        };
+        const onCanPlay = () => {
+          cleanup();
+          resolve();
+        };
+        const onError = () => {
+          cleanup();
+          reject(new Error("Browser could not decode the music preview."));
+        };
+        audio.addEventListener("canplay", onCanPlay, { once: true });
+        audio.addEventListener("error", onError, { once: true });
+      });
+      audio.src = url;
+      audio.load();
+      await readyToPlay;
+
+      setActiveMusicId(track.id);
+      await audio.play().catch((err: unknown) => {
+        setActiveMusicId(null);
+        const reason = err instanceof DOMException ? err.name : "PlaybackError";
+        setMusicPreviewError(`Could not start music preview (${reason}).`);
+      });
+    } catch (err) {
       setActiveMusicId(null);
-      setMusicPreviewError("Preview loaded. Tap Play once more to hear it.");
-    });
+      setMusicPreviewError(
+        err instanceof Error ? err.message : "Could not load music preview.",
+      );
+    } finally {
+      setMusicPreviewLoadingId(null);
+    }
   }
 
   function playCachedPreview(elevenLabsVoiceId: string): void {
@@ -700,7 +785,7 @@ export function FacelessVideoForm(): React.ReactElement {
     if (next === "stock") {
       setStyleId(null);
     } else if (!styleId) {
-      setStyleId(VIDEO_STYLES[0] ?? null);
+      setStyleId(VIDEO_STYLES[0]?.id ?? null);
     }
   }
 
@@ -721,6 +806,7 @@ export function FacelessVideoForm(): React.ReactElement {
           scriptMode,
           videoStyle: videoType === "stock" ? null : styleId,
           imageQuality: videoType === "moving" ? imageQuality : null,
+          fullAiQuality: videoType === "full_ai" ? fullAiQuality : null,
           elevenLabsVoiceId: selectedVoiceId,
           musicTrackId: musicId ?? MUSIC_NONE_ID,
           musicSettings,
@@ -910,6 +996,72 @@ export function FacelessVideoForm(): React.ReactElement {
               </FormSection>
             ) : null}
 
+            {videoType === "full_ai" ? (
+              <FormSection
+                title="Full AI quality"
+                description="Choose the image model and generated-video resolution for each scene clip."
+              >
+                <fieldset className="grid gap-2 sm:grid-cols-2">
+                  <legend className="sr-only">Full AI quality</legend>
+                  {FULL_AI_QUALITY_OPTIONS.map((option) => {
+                    const selected = fullAiQuality === option.id;
+                    return (
+                      <label
+                        key={option.id}
+                        className={cn(
+                          "flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition sm:p-4",
+                          selected
+                            ? "border-cv-border-strong bg-cv-gold-subtle ring-1 ring-cv-gold-muted"
+                            : "border-cv-border bg-cv-bg-elevated/40 hover:border-cv-border-strong hover:bg-cv-bg-elevated/70",
+                        )}
+                      >
+                        <input
+                          type="radio"
+                          name="full-ai-quality"
+                          value={option.id}
+                          checked={selected}
+                          onChange={() => setFullAiQuality(option.id)}
+                          className="sr-only"
+                        />
+                        <span
+                          className={cn(
+                            "pointer-events-none mt-0.5 flex h-[1.125rem] w-[1.125rem] shrink-0 items-center justify-center rounded border-2 transition sm:mt-1",
+                            selected
+                              ? "border-cv-gold-bright bg-cv-gold shadow-[0_0_14px_var(--cv-gold-glow)]"
+                              : "border-cv-border-strong bg-cv-bg-deep",
+                          )}
+                          aria-hidden
+                        >
+                          <Check
+                            strokeWidth={3.5}
+                            className={cn(
+                              "h-2.5 w-2.5 text-cv-bg-deep transition",
+                              selected ? "opacity-100" : "opacity-0",
+                            )}
+                          />
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block text-sm font-semibold text-cv-text-primary">
+                            {option.label}
+                          </span>
+                          <span className="mt-1 flex flex-wrap gap-1.5 text-[11px] font-medium uppercase tracking-wide text-cv-text-tertiary">
+                            <span>{option.imageModelLabel}</span>
+                            <span aria-hidden>/</span>
+                            <span>{option.videoModelLabel}</span>
+                            <span aria-hidden>/</span>
+                            <span>{option.resolutionLabel}</span>
+                          </span>
+                          <span className="mt-1.5 block text-xs leading-relaxed text-cv-text-tertiary">
+                            {option.description}
+                          </span>
+                        </span>
+                      </label>
+                    );
+                  })}
+                </fieldset>
+              </FormSection>
+            ) : null}
+
             <FormSection
               title="Aspect ratio"
             description="Framing for export. Preview on the right updates to match."
@@ -989,30 +1141,50 @@ export function FacelessVideoForm(): React.ReactElement {
             {videoType !== "stock" ? (
               <FormSection
                 title="Video style"
-              description="Pick one look. You can refine later in the editor."
-            >
-              <div className="cv-scrollbar-dashboard max-h-[min(280px,38vh)] overflow-y-auto rounded-xl border border-cv-border bg-cv-bg-deep/40 p-2 sm:p-3">
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-                  {VIDEO_STYLES.map((name) => {
-                    const selected = styleId === name;
-                    return (
-                      <button
-                        key={name}
-                        type="button"
-                        onClick={() => setStyleId(name)}
-                        className={cn(
-                          "rounded-lg border px-2.5 py-2 text-left text-xs font-medium transition sm:text-[13px]",
-                          selected
-                            ? "border-cv-border-strong bg-cv-gold-subtle text-cv-gold-bright ring-1 ring-cv-gold-muted"
-                            : "border-cv-border bg-cv-bg-elevated/50 text-cv-text-secondary hover:border-cv-border-strong hover:text-cv-text-primary",
-                        )}
-                      >
-                        {name}
-                      </button>
-                    );
-                  })}
+                description="Pick one visual system. The script and image prompts will carry this look across every scene."
+              >
+                <div className="cv-scrollbar-dashboard max-h-[min(360px,46vh)] overflow-y-auto rounded-xl border border-cv-border bg-cv-bg-deep/40 p-2 sm:p-3">
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                    {VIDEO_STYLES.map((style) => {
+                      const selected = styleId === style.id;
+                      return (
+                        <button
+                          key={style.id}
+                          type="button"
+                          onClick={() => setStyleId(style.id)}
+                          className={cn(
+                            "group flex min-h-[104px] flex-col rounded-xl border p-3 text-left transition",
+                            selected
+                              ? "border-cv-border-strong bg-cv-gold-subtle text-cv-gold-bright ring-1 ring-cv-gold-muted"
+                              : "border-cv-border bg-cv-bg-elevated/50 text-cv-text-secondary hover:border-cv-border-strong hover:bg-cv-bg-elevated hover:text-cv-text-primary",
+                          )}
+                        >
+                          <span className="flex items-start justify-between gap-2">
+                            <span className="text-sm font-semibold text-cv-text-primary">
+                              {style.label}
+                            </span>
+                            <span
+                              className={cn(
+                                "rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide",
+                                selected
+                                  ? "border-cv-gold-bright/50 text-cv-gold-bright"
+                                  : "border-cv-border text-cv-text-tertiary",
+                              )}
+                            >
+                              {style.category}
+                            </span>
+                          </span>
+                          <span className="mt-2 line-clamp-2 text-xs leading-relaxed text-cv-text-secondary">
+                            {style.description}
+                          </span>
+                          <span className="mt-auto pt-2 text-[11px] leading-snug text-cv-text-tertiary">
+                            Continuity: {style.continuityPrompt.split(":").pop()?.trim() ?? "consistent look across scenes"}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
               </FormSection>
             ) : null}
 
@@ -1599,6 +1771,7 @@ export function FacelessVideoForm(): React.ReactElement {
               {filteredMusicTracks.map((track) => {
                 const selected = musicId === track.id;
                 const isPlaying = activeMusicId === track.id;
+                const isLoading = musicPreviewLoadingId === track.id;
                 return (
                   <li
                     key={track.id}
@@ -1652,9 +1825,12 @@ export function FacelessVideoForm(): React.ReactElement {
                           void toggleMusicPreview(track);
                         }}
                         aria-label={`${isPlaying ? "Pause" : "Play"} preview: ${track.title}`}
+                        disabled={Boolean(musicPreviewLoadingId && !isLoading)}
                         className="inline-flex h-10 w-10 touch-manipulation items-center justify-center rounded-lg border border-cv-border bg-cv-bg-deep/70 text-cv-gold-bright transition hover:border-cv-border-strong hover:bg-cv-bg-elevated"
                       >
-                        {isPlaying ? (
+                        {isLoading ? (
+                          <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                        ) : isPlaying ? (
                           <Pause className="h-4 w-4" aria-hidden />
                         ) : (
                           <Play className="h-4 w-4 translate-x-px" aria-hidden fill="currentColor" />

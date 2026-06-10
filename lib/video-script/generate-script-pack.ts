@@ -2,6 +2,7 @@ import OpenAI from "openai";
 import { parseVideoScriptPack } from "./parse-script-pack";
 import { requiredSceneCount, type ScriptPackDuration } from "./scene-count";
 import type { VideoScriptPack } from "./types";
+import { buildVideoStylePrompt, getVideoStyleLabel } from "@/lib/video-styles/catalog";
 
 const MODEL = "gpt-4o-mini";
 
@@ -25,6 +26,9 @@ function buildSystemPrompt(sceneCount: number, durationSeconds: number): string 
     `- fullVoiceoverScript: one continuous narration suitable for voiceover/TTS (~${durationSeconds}s when read aloud at a natural short-form pace: clear, conversational, contractions where natural).`,
     `- Each scene voiceover is one beat of that narration; read in order they must flow naturally.`,
     `- imagePrompt: write a rich English prompt for one cinematic video frame that supports that beat; describe subject, action, environment, lighting, lens/composition, depth, and mood; make it motion-friendly for a moving-image edit; no on-image text, captions, UI, or watermarks unless the user explicitly asked for text in frame.`,
+    `- Visual continuity is mandatory: all imagePrompts must feel like consecutive frames from one coherent video, not unrelated stock images.`,
+    `- Establish reusable continuity anchors in scene 1, then repeat them where relevant: main subject description, wardrobe, color palette, era, location motifs, lens language, lighting direction, and material/illustration style.`,
+    `- If a recurring person, character, object, or place appears, describe it consistently in every relevant imagePrompt using the same key traits.`,
     `- Title: short, scroll-stopping, no clickbait lies.`,
     `- Keep language natural for spoken voiceover; avoid bullet symbols and meta stage directions unless essential.`,
   ].join("\n");
@@ -37,9 +41,16 @@ function buildUserPrompt(params: {
   videoStyle: string | null;
   sceneCount: number;
 }): string {
-  const styleLine = params.videoStyle?.trim()
-    ? `Visual / mood reference: "${params.videoStyle.trim()}". Reflect this in imagePrompts where relevant.`
+  const stylePrompt = buildVideoStylePrompt(params.videoStyle);
+  const styleLabel = getVideoStyleLabel(params.videoStyle);
+  const styleLine = stylePrompt
+    ? [
+        stylePrompt,
+        `Every imagePrompt must explicitly preserve the ${styleLabel ?? "selected"} style and the same continuity anchors across the sequence.`,
+      ].join(" ")
     : "No specific visual style was chosen; use cohesive cinematic imagery that fits the topic.";
+  const continuityLine =
+    "Before writing scene prompts, mentally define a visual bible for the whole video: recurring subject traits, setting motifs, palette, lighting, lens, texture, and mood. Bake those details into each imagePrompt so generated images continue from one another.";
 
   if (params.scriptMode) {
     return [
@@ -47,6 +58,7 @@ function buildUserPrompt(params: {
       `Split that script across exactly ${params.sceneCount} scenes for pacing and visuals. Each scene's "voiceover" is a segment; together they should cover the full script with no major omissions.`,
       `Target total spoken length when read aloud: about ${params.durationSeconds} seconds (short-form pacing).`,
       styleLine,
+      continuityLine,
       "",
       "USER SCRIPT (source of truth for spoken content):",
       params.prompt.trim(),
@@ -57,6 +69,7 @@ function buildUserPrompt(params: {
     `Write from this creative brief. Target spoken runtime ~${params.durationSeconds} seconds (short-form).`,
     `Use exactly ${params.sceneCount} scenes.`,
     styleLine,
+    continuityLine,
     "",
     "CREATIVE BRIEF:",
     params.prompt.trim(),

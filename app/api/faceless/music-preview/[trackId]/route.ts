@@ -1,9 +1,13 @@
 import {
   getMusicTrackById,
   resolveMusicAssetUrl,
+  type MusicTrack,
 } from "@/lib/music/catalog";
+import { composeBackgroundMusicToMp3 } from "@/lib/elevenlabs/music";
 import { createClient } from "@/lib/supabase/server";
 import { NextResponse, type NextRequest } from "next/server";
+
+const MUSIC_PREVIEW_DURATION_SECONDS = 10;
 
 type RouteContext = {
   params: Promise<{
@@ -65,10 +69,66 @@ function normalizeAudioAsset(buffer: Buffer): {
   );
 }
 
+function buildMusicPreviewPrompt(track: MusicTrack): string {
+  return [
+    "Short instrumental preview for a background music picker in an AI video generator.",
+    "No vocals, no lyrics, no spoken words.",
+    `Mood: ${track.mood}. Intensity: ${track.intensity}. Tempo around ${track.bpm} BPM.`,
+    `Creative direction: ${track.description}`,
+    `Style tags: ${track.tags.join(", ")}.`,
+    "Make it immediately recognizable in a few seconds, cleanly mixed, and suitable under narration.",
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .slice(0, 1000);
+}
+
 function toResponseBody(buffer: Buffer): ArrayBuffer {
   const arrayBuffer = new ArrayBuffer(buffer.byteLength);
   new Uint8Array(arrayBuffer).set(buffer);
   return arrayBuffer;
+}
+
+async function fetchStaticPreviewAsset(
+  audioUrl: string | null,
+): Promise<{
+  body: Buffer;
+  contentType: "audio/mpeg" | "audio/wav";
+} | null> {
+  if (!audioUrl) {
+    return null;
+  }
+
+  const assetResponse = await fetch(audioUrl, {
+    cache: "no-store",
+    signal: AbortSignal.timeout(10000),
+  });
+
+  if (assetResponse.status === 404) {
+    return null;
+  }
+
+  if (!assetResponse.ok) {
+    throw new Error(`Music asset returned ${assetResponse.status}.`);
+  }
+
+  return normalizeAudioAsset(Buffer.from(await assetResponse.arrayBuffer()));
+}
+
+async function generatePreviewAsset(track: MusicTrack): Promise<{
+  body: Buffer;
+  contentType: "audio/mpeg";
+}> {
+  const body = await composeBackgroundMusicToMp3({
+    prompt: buildMusicPreviewPrompt(track),
+    durationSeconds: MUSIC_PREVIEW_DURATION_SECONDS,
+  });
+
+  if (!looksLikeMp3(body)) {
+    throw new Error("Generated music preview was not a playable MP3.");
+  }
+
+  return { body, contentType: "audio/mpeg" };
 }
 
 function rangedAudioResponse(params: {
@@ -153,26 +213,11 @@ export async function GET(
   }
 
   const audioUrl = resolveMusicAssetUrl(track.assetKey);
-  if (!audioUrl) {
-    return NextResponse.json(
-      { error: "Music preview URL is not configured." },
-      { status: 503 },
-    );
-  }
 
   try {
-    const assetResponse = await fetch(audioUrl, {
-      cache: "no-store",
-      signal: AbortSignal.timeout(10000),
-    });
-
-    if (!assetResponse.ok) {
-      throw new Error(`Music asset returned ${assetResponse.status}.`);
-    }
-
-    const normalized = normalizeAudioAsset(
-      Buffer.from(await assetResponse.arrayBuffer()),
-    );
+    const normalized =
+      (await fetchStaticPreviewAsset(audioUrl)) ??
+      (await generatePreviewAsset(track));
 
     return rangedAudioResponse({
       ...normalized,

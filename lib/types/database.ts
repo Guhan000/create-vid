@@ -33,10 +33,12 @@ export type VideoGenerationStep =
   | "transcribing"
   | "music"
   | "imaging"
+  | "videoing"
   | "rendering";
 export type VideoGenerationAspectId = "9:16" | "16:9" | "1:1";
 export type VideoGenerationVideoTypeId = "moving" | "full_ai" | "stock";
 export type VideoGenerationImageQualityId = "low" | "high" | "ultra_high";
+export type VideoGenerationFullAiQualityId = "high" | "ultra_high";
 export type VideoGenerationDuration = 30 | 60 | 90;
 
 export type VideoGenerationMusicSettings = {
@@ -50,6 +52,7 @@ export type VideoGenerationCaptionSettings = {
 };
 
 export type ImageContentType = "image/webp" | "image/jpeg" | "image/png";
+export type VideoContentType = "video/mp4";
 
 /** Persisted scene image — mirrors `SceneImageResult`. */
 export type VideoGenerationSceneImage = {
@@ -60,12 +63,23 @@ export type VideoGenerationSceneImage = {
   contentType: ImageContentType;
 };
 
+export type VideoGenerationSceneVideo = {
+  url: string;
+  objectKey: string;
+  predictionId: string;
+  modelId: string;
+  contentType: VideoContentType;
+  durationSeconds: number;
+  resolution: "720p" | "1080p";
+};
+
 /** A single beat of the video: script + (eventually) image. Persisted inside `scenes` jsonb. */
 export type VideoGenerationScene = {
   index: number;
   voiceover: string;
   imagePrompt: string;
   image: VideoGenerationSceneImage | null;
+  video?: VideoGenerationSceneVideo | null;
 };
 
 export type TranscriptWordType = "word" | "spacing" | "audio_event";
@@ -102,6 +116,7 @@ export type VideoGenerationRow = {
   video_type: VideoGenerationVideoTypeId;
   video_style: string | null;
   image_quality: VideoGenerationImageQualityId | null;
+  full_ai_quality: VideoGenerationFullAiQualityId | null;
 
   title: string | null;
   full_voiceover_script: string | null;
@@ -160,6 +175,7 @@ export type VideoGenerationInsert = Pick<
     Pick<
       VideoGenerationRow,
       "status" | "current_step" | "voice_id" | "image_quality"
+      | "full_ai_quality"
     >
   >;
 

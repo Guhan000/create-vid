@@ -1,5 +1,13 @@
 import type { SceneAnimation } from "../lib/remotion/types";
-import { AbsoluteFill, Img, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
+import {
+  AbsoluteFill,
+  Img,
+  OffthreadVideo,
+  interpolate,
+  spring,
+  useCurrentFrame,
+  useVideoConfig,
+} from "remotion";
 
 /**
  * Renders one scene image with an entrance animation. We deliberately keep the
@@ -7,10 +15,12 @@ import { AbsoluteFill, Img, interpolate, spring, useCurrentFrame, useVideoConfig
  * (first ~12 frames) so the scene then settles for readability.
  */
 export const Scene: React.FC<{
+  sourceType: "image" | "video";
   imageUrl: string;
+  videoUrl?: string | null;
   animation: SceneAnimation;
   durationInFrames: number;
-}> = ({ imageUrl, animation, durationInFrames }) => {
+}> = ({ sourceType, imageUrl, videoUrl, animation, durationInFrames }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
 
@@ -33,20 +43,36 @@ export const Scene: React.FC<{
 
   return (
     <AbsoluteFill style={{ backgroundColor: "#000000", overflow: "hidden" }}>
-      <Img
-        src={imageUrl}
-        style={{
-          position: "absolute",
-          top: 0,
-          left: 0,
-          width: "100%",
-          height: "100%",
-          objectFit: "cover",
-          transform,
-          opacity,
-          willChange: "transform, opacity",
-        }}
-      />
+      {sourceType === "video" && videoUrl ? (
+        <OffthreadVideo
+          src={videoUrl}
+          muted
+          style={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            width: "100%",
+            height: "100%",
+            objectFit: "cover",
+            transform: "scale(1.01)",
+          }}
+        />
+      ) : (
+        <Img
+          src={imageUrl}
+          style={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            width: "100%",
+            height: "100%",
+            objectFit: "cover",
+            transform,
+            opacity,
+            willChange: "transform, opacity",
+          }}
+        />
+      )}
     </AbsoluteFill>
   );
 };

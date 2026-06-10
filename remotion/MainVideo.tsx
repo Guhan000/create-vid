@@ -26,7 +26,9 @@ export const MainVideo: React.FC<MainVideoInputProps> = (props) => {
             layout="none"
           >
             <Scene
+              sourceType={scene.sourceType}
               imageUrl={scene.imageUrl}
+              videoUrl={scene.videoUrl}
               animation={scene.animation}
               durationInFrames={duration}
             />

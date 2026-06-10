@@ -23,6 +23,7 @@ export const VIDEO_TYPES: {
 ];
 
 export type ImageQualityId = "low" | "high" | "ultra_high";
+export type FullAiQualityId = "high" | "ultra_high";
 
 export const IMAGE_QUALITY_OPTIONS: {
   id: ImageQualityId;
@@ -54,28 +55,41 @@ export const IMAGE_QUALITY_OPTIONS: {
   },
 ];
 
-export const VIDEO_STYLES: string[] = [
-  "Cinematic",
-  "Minimal clean",
-  "Neon cyberpunk",
-  "Warm documentary",
-  "Retro VHS",
-  "Corporate bright",
-  "Dark moody",
-  "Pastel soft",
-  "High contrast B&W",
-  "Nature organic",
-  "Tech futuristic",
-  "Luxury gold",
-  "Street gritty",
-  "Anime-inspired",
-  "Watercolor art",
-  "3D glossy",
-  "Flat illustration",
-  "Noir mystery",
-  "Sports energetic",
-  "Lo-fi cozy",
+export const FULL_AI_QUALITY_OPTIONS: {
+  id: FullAiQualityId;
+  label: string;
+  description: string;
+  imageModelLabel: string;
+  videoModelLabel: string;
+  resolutionLabel: string;
+}[] = [
+  {
+    id: "high",
+    label: "High",
+    description: "Balanced Full AI clips with polished scene images and 720p generated motion.",
+    imageModelLabel: "Flux 2 Pro",
+    videoModelLabel: "Pruna P-Video",
+    resolutionLabel: "720p",
+  },
+  {
+    id: "ultra_high",
+    label: "Ultra High",
+    description: "Sharper image foundation and 1080p generated motion for premium Full AI output.",
+    imageModelLabel: "Flux 2 Max",
+    videoModelLabel: "Pruna P-Video",
+    resolutionLabel: "1080p",
+  },
 ];
+
+export {
+  VIDEO_STYLE_OPTIONS as VIDEO_STYLES,
+  buildImageStylePrompt,
+  buildVideoStylePrompt,
+  getVideoStyleLabel,
+  normalizeVideoStyleId,
+  resolveVideoStyle,
+} from "@/lib/video-styles/catalog";
+export type { VideoStyleOption } from "@/lib/video-styles/catalog";
 
 export type AspectRatioId = "9:16" | "16:9" | "1:1";
 

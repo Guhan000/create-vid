@@ -6,6 +6,7 @@ import type {
 } from "@/lib/remotion/render-lambda";
 import type { BackgroundMusicStepResult } from "@/lib/music/persist-background-music";
 import type { SceneImageResult } from "@/lib/scene-images/persist-scene-image";
+import type { SceneVideoResult } from "@/lib/scene-videos/persist-scene-video";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type {
   VideoGenerationScene,
@@ -20,6 +21,7 @@ function scenesFromScript(script: VideoScriptPack): VideoGenerationScene[] {
     voiceover: scene.voiceover,
     imagePrompt: scene.imagePrompt,
     image: null,
+    video: null,
   }));
 }
 
@@ -128,15 +130,17 @@ export async function persistMusicResult(
  * into the rendering step. Rebuilds the scene array from script + image
  * results so the write is one UPDATE with no read-modify-write race.
  */
-export async function persistImagesAndStartRendering(
-  generationId: string,
+function scenesFromVisualResults(
   script: VideoScriptPack,
   images: SceneImageResult[],
-): Promise<VideoGenerationScene[]> {
+  videos: SceneVideoResult[] = [],
+): VideoGenerationScene[] {
   const imageBySceneIndex = new Map(images.map((img) => [img.sceneIndex, img]));
+  const videoBySceneIndex = new Map(videos.map((video) => [video.sceneIndex, video]));
 
-  const scenes: VideoGenerationScene[] = script.scenes.map((scene) => {
+  return script.scenes.map((scene) => {
     const image = imageBySceneIndex.get(scene.index);
+    const video = videoBySceneIndex.get(scene.index);
     return {
       index: scene.index,
       voiceover: scene.voiceover,
@@ -150,8 +154,51 @@ export async function persistImagesAndStartRendering(
             contentType: image.contentType,
           }
         : null,
+      video: video
+        ? {
+            url: video.videoUrl,
+            objectKey: video.objectKey,
+            predictionId: video.predictionId,
+            modelId: video.modelId,
+            contentType: video.contentType,
+            durationSeconds: video.durationSeconds,
+            resolution: video.resolution,
+          }
+        : null,
     };
   });
+}
+
+export async function persistImagesAndStartVideoing(
+  generationId: string,
+  script: VideoScriptPack,
+  images: SceneImageResult[],
+): Promise<VideoGenerationScene[]> {
+  const scenes = scenesFromVisualResults(script, images);
+
+  const supabase = createAdminClient();
+  const { error } = await supabase
+    .from("video_generations")
+    .update({
+      scenes,
+      current_step: "videoing",
+    })
+    .eq("id", generationId);
+  if (error) {
+    throw new Error(
+      `Failed to persist images for ${generationId}: ${error.message}`,
+    );
+  }
+  return scenes;
+}
+
+export async function persistImagesAndStartRendering(
+  generationId: string,
+  script: VideoScriptPack,
+  images: SceneImageResult[],
+  videos: SceneVideoResult[] = [],
+): Promise<VideoGenerationScene[]> {
+  const scenes = scenesFromVisualResults(script, images, videos);
 
   const supabase = createAdminClient();
   const { error } = await supabase
@@ -163,7 +210,7 @@ export async function persistImagesAndStartRendering(
     .eq("id", generationId);
   if (error) {
     throw new Error(
-      `Failed to persist images for ${generationId}: ${error.message}`,
+      `Failed to persist scenes for ${generationId}: ${error.message}`,
     );
   }
   return scenes;

@@ -9,7 +9,7 @@ export function requiredSceneCount(durationSeconds: ScriptPackDuration): number 
     case 60:
       return 6;
     case 90:
-      return 8;
+      return 9;
     default:
       return 5;
   }

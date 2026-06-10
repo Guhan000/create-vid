@@ -29,6 +29,7 @@ const stepCopy: Record<NonNullable<VideoHistoryItem["currentStep"]>, { label: st
     transcribing: { label: "Generating captions", Icon: Captions },
     music: { label: "Generating music", Icon: Music },
     imaging: { label: "Generating images", Icon: ImageIcon },
+    videoing: { label: "Generating AI video clips", Icon: Sparkles },
     rendering: { label: "Rendering video", Icon: Sparkles },
   };
 

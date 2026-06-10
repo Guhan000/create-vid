@@ -8,6 +8,7 @@ import type {
   VideoGenerationAspectId,
   VideoGenerationFamilyId,
   VideoGenerationCaptionSettings,
+  VideoGenerationFullAiQualityId,
   VideoGenerationImageQualityId,
   VideoGenerationMusicSettings,
   VideoGenerationVideoTypeId,
@@ -17,6 +18,7 @@ import type {
   VideoGenerationAspect,
   VideoGenerationMode,
 } from "@/inngest/generateVideo";
+import { normalizeVideoStyleId } from "@/lib/video-styles/catalog";
 import type { VideoHistoryItem } from "./types";
 
 /** Fields we need to render the history card. Keep in sync with VideoHistoryItem. */
@@ -35,6 +37,7 @@ const HISTORY_SELECT = [
   "video_type",
   "video_style",
   "image_quality",
+  "full_ai_quality",
   "script_mode",
   "voice_id",
   "music_track_id",
@@ -61,6 +64,7 @@ type HistoryRow = {
   video_type: VideoGenerationVideoTypeId;
   video_style: string | null;
   image_quality: VideoGenerationImageQualityId | null;
+  full_ai_quality: VideoGenerationFullAiQualityId | null;
   script_mode: boolean;
   voice_id: string | null;
   music_track_id: string | null;
@@ -102,6 +106,7 @@ function rowToItem(row: HistoryRow): VideoHistoryItem {
     videoType: row.video_type,
     videoStyle: row.video_style,
     imageQuality: row.image_quality,
+    fullAiQuality: row.full_ai_quality,
     scriptMode: row.script_mode,
     voiceId: row.voice_id,
     musicTrackId: row.music_track_id,
@@ -186,6 +191,7 @@ export async function retryVideoGeneration(
         "video_type",
         "video_style",
         "image_quality",
+        "full_ai_quality",
         "voice_id",
         "music_track_id",
         "music_settings",
@@ -213,6 +219,7 @@ export async function retryVideoGeneration(
     | "video_type"
     | "video_style"
     | "image_quality"
+    | "full_ai_quality"
     | "voice_id"
     | "music_track_id"
     | "music_settings"
@@ -229,6 +236,10 @@ export async function retryVideoGeneration(
   const generationId = crypto.randomUUID();
   const imageQuality =
     source.video_type === "moving" ? source.image_quality ?? "low" : null;
+  const fullAiQuality =
+    source.video_type === "full_ai" ? source.full_ai_quality ?? "high" : null;
+  const videoStyle =
+    source.video_type === "stock" ? null : normalizeVideoStyleId(source.video_style);
 
   const { error: insertError } = await supabase
     .from("video_generations")
@@ -243,8 +254,9 @@ export async function retryVideoGeneration(
       aspect: source.aspect,
       generator_family: source.generator_family,
       video_type: source.video_type,
-      video_style: source.video_style,
+      video_style: videoStyle,
       image_quality: imageQuality,
+      full_ai_quality: fullAiQuality,
       voice_id: source.voice_id,
       music_track_id: source.music_track_id,
       music_settings: source.music_settings,
@@ -270,8 +282,9 @@ export async function retryVideoGeneration(
         durationSeconds: source.duration_seconds,
         aspect: source.aspect satisfies VideoGenerationAspect,
         scriptMode: source.script_mode,
-        videoStyle: source.video_style,
+        videoStyle,
         imageQuality,
+        fullAiQuality,
         elevenLabsVoiceId: source.voice_id,
         musicTrackId: source.music_track_id,
         musicSettings: source.music_settings,

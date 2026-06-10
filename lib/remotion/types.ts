@@ -8,7 +8,9 @@ export type SceneAnimation = "fadeIn" | "zoomIn" | "slideUp" | "slideDown";
 
 export type RenderScene = {
   index: number;
+  sourceType: "image" | "video";
   imageUrl: string;
+  videoUrl?: string | null;
   /** Inclusive start of this scene in frames (relative to the video start). */
   startFrame: number;
   /** Exclusive end frame. */

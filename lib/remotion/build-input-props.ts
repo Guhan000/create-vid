@@ -47,6 +47,7 @@ export type BuildInputPropsInput = {
   musicAudioUrl: string | null;
   musicSettings?: Partial<MusicSettings> | null;
   captionSettings?: Partial<CaptionSettings> | null;
+  preferSceneVideo?: boolean;
 };
 
 function resolveBackgroundMusic(
@@ -86,14 +87,27 @@ export function buildMainVideoInputProps(
   const durationInFrames = secondsToFrames(totalSec);
 
   const renderScenes: RenderScene[] = aligned
-    .filter((s): s is typeof s & { imageUrl: string } => Boolean(s.imageUrl))
+    .filter((s) => Boolean(input.preferSceneVideo ? s.videoUrl : s.imageUrl))
     .map((s, i) => ({
       index: s.index,
-      imageUrl: s.imageUrl,
+      sourceType: input.preferSceneVideo ? "video" : "image",
+      imageUrl: s.imageUrl ?? "",
+      videoUrl: s.videoUrl,
       startFrame: secondsToFrames(s.startSec),
       endFrame: secondsToFrames(s.endSec),
       animation: pickSceneAnimation(i),
     }));
+
+  if (input.preferSceneVideo) {
+    const missingVideoScenes = aligned
+      .filter((scene) => !scene.videoUrl)
+      .map((scene) => scene.index);
+    if (missingVideoScenes.length > 0) {
+      throw new Error(
+        `Full AI render is missing generated video clips for scene(s): ${missingVideoScenes.join(", ")}.`,
+      );
+    }
+  }
 
   const captionStyle = getCaptionStyleById(input.captionStyleId ?? CAPTION_OFF_ID);
   const resolvedStyle = captionStyle ?? getCaptionStyleById(CAPTION_OFF_ID)!;

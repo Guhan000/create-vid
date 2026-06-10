@@ -8,6 +8,7 @@ import {
 } from "@/lib/replicate/flux-schnell";
 import { uploadPublicImage } from "@/lib/r2/upload-public-image";
 import type { VideoGenerationImageQualityId } from "@/lib/types/database";
+import { buildImageStylePrompt, getVideoStyleLabel } from "@/lib/video-styles/catalog";
 
 export type SceneImageResult = {
   sceneIndex: number;
@@ -15,7 +16,7 @@ export type SceneImageResult = {
   imageUrl: string;
   /** R2 object key (useful if we later sign or move the asset). */
   objectKey: string;
-  /** Prompt that was actually sent to Flux Schnell. */
+  /** Prompt that was actually sent to the selected Flux image model. */
   prompt: string;
   /** Replicate prediction id for traceability. */
   predictionId: string;
@@ -37,13 +38,28 @@ export function composeStyledImagePrompt(
   videoStyle: string | null,
 ): string {
   const trimmed = basePrompt.trim();
-  const style = videoStyle?.trim();
-  const videoFrameDirection =
-    "Create a cinematic video frame for an AI-generated short-form video: strong subject readability, clear foreground/midground/background separation, dynamic composition, natural lighting, detailed environment, motion-friendly framing, no captions, no subtitles, no UI, no watermark.";
-  if (!style) {
+  const stylePrompt = buildImageStylePrompt(videoStyle);
+  const styleLabel = getVideoStyleLabel(videoStyle);
+  const videoFrameDirection = [
+    "Create one frame from a continuous AI-generated short-form video sequence, not a standalone poster.",
+    "Strong subject readability, clear foreground/midground/background separation, dynamic composition, detailed environment, and motion-friendly framing.",
+    "Maintain continuity with the other scenes: same visual universe, consistent color palette, lighting direction, lens/composition language, texture level, era, wardrobe logic, props, and recurring character/object traits.",
+    "If the prompt includes a recurring person or character, keep face shape, age, hairstyle, outfit, body type, and accessories consistent with the same character across scenes.",
+    "No captions, no subtitles, no UI, no watermark, no random logos, no unreadable text blocks.",
+  ].join(" ");
+  if (!stylePrompt) {
     return `${trimmed}. ${videoFrameDirection}`;
   }
-  return `${trimmed}. Visual style: ${style}. ${videoFrameDirection}`;
+  return [
+    trimmed,
+    stylePrompt,
+    styleLabel
+      ? `The final image must clearly read as ${styleLabel}, and this style must stay consistent across every scene image.`
+      : null,
+    videoFrameDirection,
+  ]
+    .filter(Boolean)
+    .join(". ");
 }
 
 export function imageQualityToFluxModel(

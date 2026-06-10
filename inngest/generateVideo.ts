@@ -29,12 +29,23 @@ import {
   generateAndPersistSceneImage,
   type SceneImageResult,
 } from "@/lib/scene-images/persist-scene-image";
-import type { VideoGenerationImageQualityId } from "@/lib/types/database";
+import {
+  fullAiClipDurationSeconds,
+  fullAiQualityToResolution,
+  generateAndPersistSceneVideo,
+  type FullAiQualityId,
+  type SceneVideoResult,
+} from "@/lib/scene-videos/persist-scene-video";
+import type {
+  VideoGenerationFullAiQualityId,
+  VideoGenerationImageQualityId,
+} from "@/lib/types/database";
 import { generateVideoScriptPack } from "@/lib/video-script/generate-script-pack";
 import type { VideoScriptPack } from "@/lib/video-script/types";
 import {
   markGenerationFailed,
   persistImagesAndStartRendering,
+  persistImagesAndStartVideoing,
   persistMusicResult,
   persistRenderHandle,
   persistScriptResult,
@@ -51,6 +62,12 @@ export type VideoGenerationMode = "moving_ai" | "full_ai";
 /** Output aspect ratio — forwarded to Flux Schnell for every scene image. */
 export type VideoGenerationAspect = "9:16" | "16:9" | "1:1";
 
+function fullAiQualityToImageQuality(
+  quality: VideoGenerationFullAiQualityId | null | undefined,
+): VideoGenerationImageQualityId {
+  return quality === "ultra_high" ? "ultra_high" : "high";
+}
+
 export type VideoGenerationRequestedEvent = {
   name: "app/video.generation.requested";
   data: {
@@ -63,6 +80,7 @@ export type VideoGenerationRequestedEvent = {
     scriptMode: boolean;
     videoStyle: string | null;
     imageQuality?: VideoGenerationImageQualityId | null;
+    fullAiQuality?: VideoGenerationFullAiQualityId | null;
     elevenLabsVoiceId: string | null;
     /**
      * Catalog id from `lib/music/catalog.ts`, or `"none"` / null. Kept in the
@@ -118,7 +136,11 @@ function toNonRetriableImageError(error: unknown): NonRetriableError | null {
     message.includes("Replicate request failed: 401") ||
     message.includes("Replicate request failed: 402") ||
     message.includes("Replicate request failed: 403") ||
-    message.includes("Replicate request failed: 422")
+    message.includes("Replicate request failed: 422") ||
+    message.includes("Replicate P-Video request failed: 401") ||
+    message.includes("Replicate P-Video request failed: 402") ||
+    message.includes("Replicate P-Video request failed: 403") ||
+    message.includes("Replicate P-Video request failed: 422")
   ) {
     return new NonRetriableError(message, { cause: error });
   }
@@ -181,10 +203,12 @@ export default inngest.createFunction(
       generationId,
       userId,
       prompt,
+      generationMode,
       durationSeconds,
       scriptMode,
       videoStyle,
       imageQuality = null,
+      fullAiQuality = "high",
       elevenLabsVoiceId,
       musicTrackId,
       musicSettings = DEFAULT_MUSIC_SETTINGS,
@@ -323,6 +347,10 @@ export default inngest.createFunction(
     const imageResults: SceneImageResult[] = await Promise.all(
       scriptResult.scenes.map((scene) => {
         const sceneIdPadded = String(scene.index).padStart(2, "0");
+        const sceneImageQuality =
+          generationMode === "full_ai"
+            ? fullAiQualityToImageQuality(fullAiQuality)
+            : imageQuality;
         return step.run(
           `generate-image-scene-${sceneIdPadded}`,
           async (): Promise<SceneImageResult> => {
@@ -333,7 +361,7 @@ export default inngest.createFunction(
                 sceneIndex: scene.index,
                 prompt: composeStyledImagePrompt(scene.imagePrompt, videoStyle),
                 aspectRatio: aspect,
-                imageQuality,
+                imageQuality: sceneImageQuality,
               });
             } catch (error) {
               const nonRetriable = toNonRetriableImageError(error);
@@ -348,6 +376,65 @@ export default inngest.createFunction(
     );
 
     // ─── 5. Persist scenes + transition to 'rendering' ────────────────────
+    const videoResults: SceneVideoResult[] =
+      generationMode === "full_ai"
+        ? await (async () => {
+            await step.run("persist-images-and-mark-videoing", async () => {
+              await persistImagesAndStartVideoing(
+                generationId,
+                scriptResult,
+                imageResults,
+              );
+            });
+
+            const clipDurationSeconds = fullAiClipDurationSeconds({
+              totalDurationSeconds: durationSeconds,
+              sceneCount: scriptResult.scenes.length,
+            });
+            const resolution = fullAiQualityToResolution(
+              fullAiQuality as FullAiQualityId,
+            );
+            const imageBySceneIndex = new Map(
+              imageResults.map((image) => [image.sceneIndex, image]),
+            );
+
+            return await Promise.all(
+              scriptResult.scenes.map((scene) => {
+                const sceneIdPadded = String(scene.index).padStart(2, "0");
+                return step.run(
+                  `develop-video-from-image-scene-${sceneIdPadded}`,
+                  async (): Promise<SceneVideoResult> => {
+                    try {
+                      const image = imageBySceneIndex.get(scene.index);
+                      if (!image?.imageUrl) {
+                        throw new Error(
+                          `Missing image anchor for Full AI scene ${scene.index}.`,
+                        );
+                      }
+                      return await generateAndPersistSceneVideo({
+                        userId,
+                        generationId,
+                        sceneIndex: scene.index,
+                        imageUrl: image.imageUrl,
+                        prompt: composeStyledImagePrompt(scene.imagePrompt, videoStyle),
+                        videoStyle,
+                        durationSeconds: clipDurationSeconds,
+                        resolution,
+                      });
+                    } catch (error) {
+                      const nonRetriable = toNonRetriableImageError(error);
+                      if (nonRetriable) {
+                        throw nonRetriable;
+                      }
+                      throw error;
+                    }
+                  },
+                );
+              }),
+            );
+          })()
+        : [];
+
     const persistedScenes = await step.run(
       "persist-scenes-and-mark-rendering",
       async () => {
@@ -355,6 +442,7 @@ export default inngest.createFunction(
           generationId,
           scriptResult,
           imageResults,
+          videoResults,
         );
       },
     );
@@ -383,6 +471,7 @@ export default inngest.createFunction(
         musicSettings,
         captionStyleId,
         captionSettings,
+        preferSceneVideo: generationMode === "full_ai",
       });
     });
 

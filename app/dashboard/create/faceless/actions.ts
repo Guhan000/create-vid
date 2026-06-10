@@ -3,6 +3,7 @@
 import {
   type AspectRatioId,
   type DurationSecondsId,
+  type FullAiQualityId,
   getVoiceOptionByFormId,
   type ImageQualityId,
   isAllowedElevenLabsVoiceId,
@@ -30,11 +31,13 @@ import {
   type MusicSettings,
 } from "@/lib/music/catalog";
 import { createClient } from "@/lib/supabase/server";
+import { normalizeVideoStyleId } from "@/lib/video-styles/catalog";
 
 const VIDEO_TYPE_IDS = new Set<VideoTypeId>(["moving", "full_ai", "stock"]);
 const DURATION_IDS = new Set<DurationSecondsId>([30, 60, 90]);
 const ASPECT_IDS = new Set<AspectRatioId>(["9:16", "16:9", "1:1"]);
 const IMAGE_QUALITY_IDS = new Set<ImageQualityId>(["low", "high", "ultra_high"]);
+const FULL_AI_QUALITY_IDS = new Set<FullAiQualityId>(["high", "ultra_high"]);
 const MAX_PROMPT_LENGTH = 5000;
 
 /** Stock + full AI use the full video pipeline; moving image uses the image path. */
@@ -50,6 +53,7 @@ export async function requestFacelessVideoGeneration(input: {
   scriptMode: boolean;
   videoStyle: string | null;
   imageQuality?: ImageQualityId | null;
+  fullAiQuality?: FullAiQualityId | null;
   voiceFormId?: string;
   elevenLabsVoiceId?: string | null;
   musicTrackId?: string | null;
@@ -80,6 +84,11 @@ export async function requestFacelessVideoGeneration(input: {
     input.videoType === "moving" ? input.imageQuality ?? "low" : null;
   if (imageQuality !== null && !IMAGE_QUALITY_IDS.has(imageQuality)) {
     return { ok: false, error: "Invalid image quality." };
+  }
+  const fullAiQuality =
+    input.videoType === "full_ai" ? input.fullAiQuality ?? "high" : null;
+  if (fullAiQuality !== null && !FULL_AI_QUALITY_IDS.has(fullAiQuality)) {
+    return { ok: false, error: "Invalid Full AI quality." };
   }
   const explicitVoiceId =
     input.elevenLabsVoiceId === undefined
@@ -135,11 +144,7 @@ export async function requestFacelessVideoGeneration(input: {
   }
 
   const videoStyle =
-    input.videoType === "stock"
-      ? null
-      : typeof input.videoStyle === "string" && input.videoStyle.trim()
-        ? input.videoStyle.trim().slice(0, 200)
-        : null;
+    input.videoType === "stock" ? null : normalizeVideoStyleId(input.videoStyle);
   if (input.videoType !== "stock" && !videoStyle) {
     return { ok: false, error: "Pick a visual style to continue." };
   }
@@ -162,6 +167,7 @@ export async function requestFacelessVideoGeneration(input: {
       video_type: input.videoType,
       video_style: videoStyle,
       image_quality: imageQuality,
+      full_ai_quality: fullAiQuality,
       voice_id: elevenLabsVoiceId,
       music_track_id: musicTrackId,
       music_settings: musicSettings,
@@ -188,6 +194,7 @@ export async function requestFacelessVideoGeneration(input: {
         scriptMode: Boolean(input.scriptMode),
         videoStyle,
         imageQuality,
+        fullAiQuality,
         elevenLabsVoiceId,
         musicTrackId,
         musicSettings,
