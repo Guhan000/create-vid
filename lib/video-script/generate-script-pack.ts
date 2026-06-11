@@ -15,7 +15,11 @@ function stripJsonFences(text: string): string {
   return t;
 }
 
-function buildSystemPrompt(sceneCount: number, durationSeconds: number): string {
+function buildSystemPrompt(
+  sceneCount: number,
+  durationSeconds: number,
+  visualMode: "generated" | "stock",
+): string {
   const wordRange =
     durationSeconds === 30
       ? "70-85"
@@ -26,19 +30,26 @@ function buildSystemPrompt(sceneCount: number, durationSeconds: number): string 
     "You write structured short-form vertical video (TikTok, Reels, YouTube Shorts) scripts.",
     "Output MUST be a single valid JSON object only: no markdown, no code fences, no text before or after the JSON.",
     "The JSON shape is exactly:",
-    '{"title":string,"fullVoiceoverScript":string,"scenes":[{"index":number,"voiceover":string,"imagePrompt":string}]}',
+    visualMode === "stock"
+      ? '{"title":string,"fullVoiceoverScript":string,"scenes":[{"index":number,"voiceover":string,"imagePrompt":string,"stockSearchQuery":string}]}'
+      : '{"title":string,"fullVoiceoverScript":string,"scenes":[{"index":number,"voiceover":string,"imagePrompt":string}]}',
     `Rules:`,
     `- scenes: exactly ${sceneCount} objects, with index 1 through ${sceneCount} in order.`,
     `- fullVoiceoverScript: one continuous narration suitable for voiceover/TTS (~${durationSeconds}s when read aloud at a natural short-form pace: clear, conversational, contractions where natural).`,
     `- Keep fullVoiceoverScript around ${wordRange} spoken words. Do not exceed this range unless the user explicitly provided a longer script in script mode.`,
     `- Each scene voiceover is one beat of that narration; read in order they must flow naturally.`,
     `- imagePrompt: write a rich English prompt for one cinematic video frame that supports that beat; describe subject, action, environment, lighting, lens/composition, depth, and mood; make it motion-friendly for a moving-image edit; no on-image text, captions, UI, or watermarks unless the user explicitly asked for text in frame.`,
+    visualMode === "stock"
+      ? `- stockSearchQuery: write 2-6 plain English keywords for stock-video search; use concrete searchable nouns/actions/places only, under 100 characters; avoid camera jargon, style words, brand names, and full sentences.`
+      : null,
     `- Visual continuity is mandatory: all imagePrompts must feel like consecutive frames from one coherent video, not unrelated stock images.`,
     `- Establish reusable continuity anchors in scene 1, then repeat them where relevant: main subject description, wardrobe, color palette, era, location motifs, lens language, lighting direction, and material/illustration style.`,
     `- If a recurring person, character, object, or place appears, describe it consistently in every relevant imagePrompt using the same key traits.`,
     `- Title: short, scroll-stopping, no clickbait lies.`,
     `- Keep language natural for spoken voiceover; avoid bullet symbols and meta stage directions unless essential.`,
-  ].join("\n");
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 
 function buildUserPrompt(params: {
@@ -47,6 +58,7 @@ function buildUserPrompt(params: {
   durationSeconds: ScriptPackDuration;
   videoStyle: string | null;
   sceneCount: number;
+  visualMode: "generated" | "stock";
 }): string {
   const stylePrompt = buildVideoStylePrompt(params.videoStyle);
   const styleLabel = getVideoStyleLabel(params.videoStyle);
@@ -57,7 +69,9 @@ function buildUserPrompt(params: {
       ].join(" ")
     : "No specific visual style was chosen; use cohesive cinematic imagery that fits the topic.";
   const continuityLine =
-    "Before writing scene prompts, mentally define a visual bible for the whole video: recurring subject traits, setting motifs, palette, lighting, lens, texture, and mood. Bake those details into each imagePrompt so generated images continue from one another.";
+    params.visualMode === "stock"
+      ? "For stock mode, keep the visual plan coherent across scenes, but make stockSearchQuery broad enough to find real footage. Prefer searchable scene subjects and actions over exact generated-image details."
+      : "Before writing scene prompts, mentally define a visual bible for the whole video: recurring subject traits, setting motifs, palette, lighting, lens, texture, and mood. Bake those details into each imagePrompt so generated images continue from one another.";
 
   if (params.scriptMode) {
     return [
@@ -91,6 +105,7 @@ export async function generateVideoScriptPack(params: {
   scriptMode: boolean;
   durationSeconds: ScriptPackDuration;
   videoStyle: string | null;
+  visualMode?: "generated" | "stock";
 }): Promise<VideoScriptPack> {
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey?.trim()) {
@@ -98,6 +113,7 @@ export async function generateVideoScriptPack(params: {
   }
 
   const sceneCount = requiredSceneCount(params.durationSeconds);
+  const visualMode = params.visualMode ?? "generated";
   const openai = new OpenAI({ apiKey });
 
   const completion = await openai.chat.completions.create({
@@ -106,12 +122,16 @@ export async function generateVideoScriptPack(params: {
     max_tokens: 4096,
     response_format: { type: "json_object" },
     messages: [
-      { role: "system", content: buildSystemPrompt(sceneCount, params.durationSeconds) },
+      {
+        role: "system",
+        content: buildSystemPrompt(sceneCount, params.durationSeconds, visualMode),
+      },
       {
         role: "user",
         content: buildUserPrompt({
           ...params,
           sceneCount,
+          visualMode,
         }),
       },
     ],

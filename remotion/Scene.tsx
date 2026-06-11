@@ -2,6 +2,7 @@ import type { SceneAnimation } from "../lib/remotion/types";
 import {
   AbsoluteFill,
   Img,
+  Loop,
   OffthreadVideo,
   interpolate,
   spring,
@@ -18,9 +19,17 @@ export const Scene: React.FC<{
   sourceType: "image" | "video";
   imageUrl: string;
   videoUrl?: string | null;
+  videoDurationSeconds?: number | null;
   animation: SceneAnimation;
   durationInFrames: number;
-}> = ({ sourceType, imageUrl, videoUrl, animation, durationInFrames }) => {
+}> = ({
+  sourceType,
+  imageUrl,
+  videoUrl,
+  videoDurationSeconds,
+  animation,
+  durationInFrames,
+}) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
 
@@ -40,23 +49,32 @@ export const Scene: React.FC<{
 
   const transform = buildTransform(animation, intro, drift);
   const opacity = animation === "fadeIn" ? Math.max(0, Math.min(1, intro)) : 1;
+  const videoLoopFrames = Math.max(
+    1,
+    Math.min(
+      durationInFrames,
+      Math.round((videoDurationSeconds ?? durationInFrames / fps) * fps),
+    ),
+  );
 
   return (
     <AbsoluteFill style={{ backgroundColor: "#000000", overflow: "hidden" }}>
       {sourceType === "video" && videoUrl ? (
-        <OffthreadVideo
-          src={videoUrl}
-          muted
-          style={{
-            position: "absolute",
-            top: 0,
-            left: 0,
-            width: "100%",
-            height: "100%",
-            objectFit: "cover",
-            transform: "scale(1.01)",
-          }}
-        />
+        <Loop durationInFrames={videoLoopFrames}>
+          <OffthreadVideo
+            src={videoUrl}
+            muted
+            style={{
+              position: "absolute",
+              top: 0,
+              left: 0,
+              width: "100%",
+              height: "100%",
+              objectFit: "cover",
+              transform: "scale(1.01)",
+            }}
+          />
+        </Loop>
       ) : (
         <Img
           src={imageUrl}

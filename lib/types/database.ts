@@ -39,6 +39,7 @@ export type VideoGenerationAspectId = "9:16" | "16:9" | "1:1";
 export type VideoGenerationVideoTypeId = "moving" | "full_ai" | "stock";
 export type VideoGenerationImageQualityId = "low" | "high" | "ultra_high";
 export type VideoGenerationFullAiQualityId = "high" | "ultra_high";
+export type VideoGenerationStockProviderId = "pexels" | "pixabay";
 export type VideoGenerationDuration = 30 | 60 | 90;
 
 export type VideoGenerationMusicSettings = {
@@ -49,6 +50,12 @@ export type VideoGenerationCaptionSettings = {
   placement: "top" | "center" | "bottom";
   textColor: string;
   backgroundColor: string;
+};
+
+export type VideoGenerationStockSettings = {
+  primaryProvider: VideoGenerationStockProviderId;
+  fallbackProvider: VideoGenerationStockProviderId;
+  searchStrategy: "scene_keywords";
 };
 
 export type ImageContentType = "image/webp" | "image/jpeg" | "image/png";
@@ -71,6 +78,17 @@ export type VideoGenerationSceneVideo = {
   contentType: VideoContentType;
   durationSeconds: number;
   resolution: "720p" | "1080p";
+  provider?: VideoGenerationStockProviderId;
+  sourceId?: string;
+  sourceUrl?: string;
+  thumbnailUrl?: string | null;
+  sourceDurationSeconds?: number;
+  width?: number;
+  height?: number;
+  fps?: number | null;
+  authorName?: string | null;
+  authorUrl?: string | null;
+  searchQuery?: string;
 };
 
 /** A single beat of the video: script + (eventually) image. Persisted inside `scenes` jsonb. */
@@ -78,6 +96,7 @@ export type VideoGenerationScene = {
   index: number;
   voiceover: string;
   imagePrompt: string;
+  stockSearchQuery?: string | null;
   image: VideoGenerationSceneImage | null;
   video?: VideoGenerationSceneVideo | null;
 };
@@ -117,6 +136,7 @@ export type VideoGenerationRow = {
   video_style: string | null;
   image_quality: VideoGenerationImageQualityId | null;
   full_ai_quality: VideoGenerationFullAiQualityId | null;
+  stock_settings: VideoGenerationStockSettings;
 
   title: string | null;
   full_voiceover_script: string | null;
@@ -170,11 +190,15 @@ export type VideoGenerationInsert = Pick<
   | "music_settings"
   | "caption_style_id"
   | "caption_settings"
+  | "stock_settings"
 > &
   Partial<
     Pick<
       VideoGenerationRow,
-      "status" | "current_step" | "voice_id" | "image_quality"
+      | "status"
+      | "current_step"
+      | "voice_id"
+      | "image_quality"
       | "full_ai_quality"
     >
   >;

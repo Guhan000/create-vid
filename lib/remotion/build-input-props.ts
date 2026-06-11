@@ -131,6 +131,7 @@ export function buildMainVideoInputProps(
         sourceType: input.preferSceneVideo ? "video" : "image",
         imageUrl: s.imageUrl ?? "",
         videoUrl: s.videoUrl,
+        videoDurationSeconds: s.videoDurationSeconds,
         startFrame: secondsToFrames(startSec),
         endFrame: secondsToFrames(endSec),
         animation: pickSceneAnimation(i),
@@ -143,7 +144,7 @@ export function buildMainVideoInputProps(
       .map((scene) => scene.index);
     if (missingVideoScenes.length > 0) {
       throw new Error(
-        `Full AI render is missing generated video clips for scene(s): ${missingVideoScenes.join(", ")}.`,
+        `Scene-video render is missing video clips for scene(s): ${missingVideoScenes.join(", ")}.`,
       );
     }
   }

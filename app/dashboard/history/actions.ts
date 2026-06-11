@@ -11,6 +11,7 @@ import type {
   VideoGenerationFullAiQualityId,
   VideoGenerationImageQualityId,
   VideoGenerationMusicSettings,
+  VideoGenerationStockSettings,
   VideoGenerationVideoTypeId,
 } from "@/lib/types/database";
 import { inngest } from "@/inngest";
@@ -19,6 +20,7 @@ import type {
   VideoGenerationMode,
 } from "@/inngest/generateVideo";
 import { normalizeVideoStyleId } from "@/lib/video-styles/catalog";
+import { DEFAULT_STOCK_SETTINGS } from "@/lib/stock-video/types";
 import type { VideoHistoryItem } from "./types";
 
 /** Fields we need to render the history card. Keep in sync with VideoHistoryItem. */
@@ -44,6 +46,7 @@ const HISTORY_SELECT = [
   "music_settings",
   "caption_style_id",
   "caption_settings",
+  "stock_settings",
   "duration_seconds",
   "created_at",
   "completed_at",
@@ -71,6 +74,7 @@ type HistoryRow = {
   music_settings: VideoGenerationMusicSettings;
   caption_style_id: string | null;
   caption_settings: VideoGenerationCaptionSettings;
+  stock_settings: VideoGenerationStockSettings;
   duration_seconds: 30 | 60 | 90;
   created_at: string;
   completed_at: string | null;
@@ -85,6 +89,9 @@ function pickThumbnail(scenes: VideoGenerationScene[] | null): string | null {
   for (const scene of sorted) {
     if (scene.image?.url) {
       return scene.image.url;
+    }
+    if (scene.video?.thumbnailUrl) {
+      return scene.video.thumbnailUrl;
     }
   }
   return null;
@@ -118,7 +125,9 @@ function rowToItem(row: HistoryRow): VideoHistoryItem {
 }
 
 function toGenerationMode(videoType: VideoGenerationVideoTypeId): VideoGenerationMode {
-  return videoType === "moving" ? "moving_ai" : "full_ai";
+  if (videoType === "moving") return "moving_ai";
+  if (videoType === "stock") return "stock";
+  return "full_ai";
 }
 
 export async function listMyVideoHistory(): Promise<VideoHistoryItem[]> {
@@ -197,6 +206,7 @@ export async function retryVideoGeneration(
         "music_settings",
         "caption_style_id",
         "caption_settings",
+        "stock_settings",
       ].join(", "),
     )
     .eq("id", id)
@@ -225,6 +235,7 @@ export async function retryVideoGeneration(
     | "music_settings"
     | "caption_style_id"
     | "caption_settings"
+    | "stock_settings"
   >;
 
   if (source.status !== "failed") {
@@ -257,6 +268,7 @@ export async function retryVideoGeneration(
       video_style: videoStyle,
       image_quality: imageQuality,
       full_ai_quality: fullAiQuality,
+      stock_settings: source.stock_settings ?? DEFAULT_STOCK_SETTINGS,
       voice_id: source.voice_id,
       music_track_id: source.music_track_id,
       music_settings: source.music_settings,
@@ -285,6 +297,7 @@ export async function retryVideoGeneration(
         videoStyle,
         imageQuality,
         fullAiQuality,
+        stockSettings: source.stock_settings ?? DEFAULT_STOCK_SETTINGS,
         elevenLabsVoiceId: source.voice_id,
         musicTrackId: source.music_track_id,
         musicSettings: source.music_settings,

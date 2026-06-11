@@ -30,6 +30,7 @@ import {
   normalizeMusicSettings,
   type MusicSettings,
 } from "@/lib/music/catalog";
+import { DEFAULT_STOCK_SETTINGS } from "@/lib/stock-video/types";
 import { createClient } from "@/lib/supabase/server";
 import { normalizeVideoStyleId } from "@/lib/video-styles/catalog";
 
@@ -40,9 +41,10 @@ const IMAGE_QUALITY_IDS = new Set<ImageQualityId>(["low", "high", "ultra_high"])
 const FULL_AI_QUALITY_IDS = new Set<FullAiQualityId>(["high", "ultra_high"]);
 const MAX_PROMPT_LENGTH = 5000;
 
-/** Stock + full AI use the full video pipeline; moving image uses the image path. */
 function toGenerationMode(videoType: VideoTypeId): VideoGenerationMode {
-  return videoType === "moving" ? "moving_ai" : "full_ai";
+  if (videoType === "moving") return "moving_ai";
+  if (videoType === "stock") return "stock";
+  return "full_ai";
 }
 
 export async function requestFacelessVideoGeneration(input: {
@@ -168,6 +170,7 @@ export async function requestFacelessVideoGeneration(input: {
       video_style: videoStyle,
       image_quality: imageQuality,
       full_ai_quality: fullAiQuality,
+      stock_settings: DEFAULT_STOCK_SETTINGS,
       voice_id: elevenLabsVoiceId,
       music_track_id: musicTrackId,
       music_settings: musicSettings,
@@ -195,6 +198,7 @@ export async function requestFacelessVideoGeneration(input: {
         videoStyle,
         imageQuality,
         fullAiQuality,
+        stockSettings: DEFAULT_STOCK_SETTINGS,
         elevenLabsVoiceId,
         musicTrackId,
         musicSettings,

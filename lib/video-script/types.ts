@@ -2,6 +2,8 @@ export type VideoScriptScene = {
   index: number;
   voiceover: string;
   imagePrompt: string;
+  /** Short stock-library search phrase for providers like Pexels/Pixabay. */
+  stockSearchQuery?: string | null;
 };
 
 /**

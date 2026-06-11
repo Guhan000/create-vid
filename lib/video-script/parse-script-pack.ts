@@ -42,6 +42,7 @@ export function parseVideoScriptPack(
     const idx = item.index;
     const voiceover = item.voiceover;
     const imagePrompt = item.imagePrompt;
+    const stockSearchQuery = item.stockSearchQuery;
     if (typeof idx !== "number" || !Number.isInteger(idx) || idx < 1) {
       throw new Error(`scenes[${i}].index must be a positive integer.`);
     }
@@ -55,6 +56,10 @@ export function parseVideoScriptPack(
       index: idx,
       voiceover: voiceover.trim(),
       imagePrompt: imagePrompt.trim(),
+      stockSearchQuery:
+        typeof stockSearchQuery === "string" && stockSearchQuery.trim()
+          ? stockSearchQuery.trim().slice(0, 100)
+          : null,
     });
   }
 

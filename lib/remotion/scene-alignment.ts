@@ -9,6 +9,7 @@ export type AlignedScene = {
   imagePrompt: string;
   imageUrl: string | null;
   videoUrl: string | null;
+  videoDurationSeconds: number | null;
   startSec: number;
   endSec: number;
 };
@@ -56,6 +57,8 @@ export function alignScenesToTranscript(
       imagePrompt: scene.imagePrompt,
       imageUrl: scene.image?.url ?? null,
       videoUrl: scene.video?.url ?? null,
+      videoDurationSeconds:
+        scene.video?.sourceDurationSeconds ?? scene.video?.durationSeconds ?? null,
       startSec: segment * i,
       endSec: segment * (i + 1),
     }));
@@ -91,6 +94,8 @@ export function alignScenesToTranscript(
       imagePrompt: scene.imagePrompt,
       imageUrl: scene.image?.url ?? null,
       videoUrl: scene.video?.url ?? null,
+      videoDurationSeconds:
+        scene.video?.sourceDurationSeconds ?? scene.video?.durationSeconds ?? null,
       startSec,
       endSec: Math.max(startSec + 0.1, endSec),
     };

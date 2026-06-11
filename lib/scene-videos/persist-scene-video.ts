@@ -12,6 +12,17 @@ export type SceneVideoResult = {
   contentType: "video/mp4";
   durationSeconds: number;
   resolution: PVideoResolution;
+  provider?: "pexels" | "pixabay";
+  sourceId?: string;
+  sourceUrl?: string;
+  thumbnailUrl?: string | null;
+  sourceDurationSeconds?: number;
+  width?: number;
+  height?: number;
+  fps?: number | null;
+  authorName?: string | null;
+  authorUrl?: string | null;
+  searchQuery?: string;
 };
 
 export type FullAiQualityId = "high" | "ultra_high";

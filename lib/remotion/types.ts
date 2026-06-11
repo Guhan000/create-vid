@@ -11,6 +11,7 @@ export type RenderScene = {
   sourceType: "image" | "video";
   imageUrl: string;
   videoUrl?: string | null;
+  videoDurationSeconds?: number | null;
   /** Inclusive start of this scene in frames (relative to the video start). */
   startFrame: number;
   /** Exclusive end frame. */

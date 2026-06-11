@@ -20,6 +20,7 @@ function scenesFromScript(script: VideoScriptPack): VideoGenerationScene[] {
     index: scene.index,
     voiceover: scene.voiceover,
     imagePrompt: scene.imagePrompt,
+    stockSearchQuery: scene.stockSearchQuery ?? null,
     image: null,
     video: null,
   }));
@@ -145,6 +146,7 @@ function scenesFromVisualResults(
       index: scene.index,
       voiceover: scene.voiceover,
       imagePrompt: scene.imagePrompt,
+      stockSearchQuery: scene.stockSearchQuery ?? null,
       image: image
         ? {
             url: image.imageUrl,
@@ -163,6 +165,17 @@ function scenesFromVisualResults(
             contentType: video.contentType,
             durationSeconds: video.durationSeconds,
             resolution: video.resolution,
+            provider: video.provider,
+            sourceId: video.sourceId,
+            sourceUrl: video.sourceUrl,
+            thumbnailUrl: video.thumbnailUrl,
+            sourceDurationSeconds: video.sourceDurationSeconds,
+            width: video.width,
+            height: video.height,
+            fps: video.fps,
+            authorName: video.authorName,
+            authorUrl: video.authorUrl,
+            searchQuery: video.searchQuery,
           }
         : null,
     };
