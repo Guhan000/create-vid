@@ -1,5 +1,9 @@
 import type { TranscriptionStepResult } from "@/lib/captions/types";
 import {
+  avatarPresetPublicUrl,
+  getAvatarPresetById,
+} from "@/lib/avatar/presets";
+import {
   DEFAULT_CAPTION_SETTINGS,
   type CaptionSettings,
 } from "@/lib/captions/styles";
@@ -36,6 +40,11 @@ import {
   type FullAiQualityId,
   type SceneVideoResult,
 } from "@/lib/scene-videos/persist-scene-video";
+import {
+  avatarQualityToResolution,
+  generateAndPersistAvatarVideo,
+  type AvatarQualityId,
+} from "@/lib/scene-videos/persist-avatar-video";
 import { generateAndPersistStockSceneVideo } from "@/lib/stock-video/persist-stock-video";
 import {
   DEFAULT_STOCK_SETTINGS,
@@ -44,6 +53,7 @@ import {
 import type {
   VideoGenerationFullAiQualityId,
   VideoGenerationImageQualityId,
+  VideoGenerationAvatarQualityId,
 } from "@/lib/types/database";
 import { generateVideoScriptPack } from "@/lib/video-script/generate-script-pack";
 import type { VideoScriptPack } from "@/lib/video-script/types";
@@ -51,6 +61,7 @@ import {
   markGenerationFailed,
   persistImagesAndStartRendering,
   persistImagesAndStartVideoing,
+  persistAvatarVideoAndStartRendering,
   persistMusicResult,
   persistRenderHandle,
   persistScriptResult,
@@ -61,8 +72,8 @@ import {
 import { NonRetriableError } from "inngest";
 import { inngest } from "./client";
 
-/** `moving_ai` -> still-image scenes; `full_ai` -> generated clips; `stock` -> provider clips. */
-export type VideoGenerationMode = "moving_ai" | "full_ai" | "stock";
+/** `moving_ai` -> stills; `full_ai` -> generated clips; `stock` -> provider clips; `avatar` -> presenter clip. */
+export type VideoGenerationMode = "moving_ai" | "full_ai" | "stock" | "avatar";
 
 /** Output aspect ratio — forwarded to Flux Schnell for every scene image. */
 export type VideoGenerationAspect = "9:16" | "16:9" | "1:1";
@@ -87,6 +98,8 @@ export type VideoGenerationRequestedEvent = {
     imageQuality?: VideoGenerationImageQualityId | null;
     fullAiQuality?: VideoGenerationFullAiQualityId | null;
     stockSettings?: StockSearchSettings | null;
+    avatarPresetId?: string | null;
+    avatarQuality?: VideoGenerationAvatarQualityId | null;
     elevenLabsVoiceId: string | null;
     /**
      * Catalog id from `lib/music/catalog.ts`, or `"none"` / null. Kept in the
@@ -146,7 +159,11 @@ function toNonRetriableImageError(error: unknown): NonRetriableError | null {
     message.includes("Replicate P-Video request failed: 401") ||
     message.includes("Replicate P-Video request failed: 402") ||
     message.includes("Replicate P-Video request failed: 403") ||
-    message.includes("Replicate P-Video request failed: 422")
+    message.includes("Replicate P-Video request failed: 422") ||
+    message.includes("Replicate P-Video Avatar request failed: 401") ||
+    message.includes("Replicate P-Video Avatar request failed: 402") ||
+    message.includes("Replicate P-Video Avatar request failed: 403") ||
+    message.includes("Replicate P-Video Avatar request failed: 422")
   ) {
     return new NonRetriableError(message, { cause: error });
   }
@@ -239,6 +256,8 @@ export default inngest.createFunction(
       imageQuality = null,
       fullAiQuality = "high",
       stockSettings = DEFAULT_STOCK_SETTINGS,
+      avatarPresetId = null,
+      avatarQuality = "high",
       elevenLabsVoiceId,
       musicTrackId,
       musicSettings = DEFAULT_MUSIC_SETTINGS,
@@ -246,6 +265,10 @@ export default inngest.createFunction(
       captionSettings = DEFAULT_CAPTION_SETTINGS,
       aspect,
     } = event.data;
+
+    if (generationMode === "avatar" && !elevenLabsVoiceId) {
+      throw new NonRetriableError("Avatar video generation requires a voiceover.");
+    }
 
     // ─── 1. Script ────────────────────────────────────────────────────────
     const scriptResult = await step.run(
@@ -376,7 +399,7 @@ export default inngest.createFunction(
     });
 
     const imageResults: SceneImageResult[] =
-      generationMode === "stock"
+      generationMode === "stock" || generationMode === "avatar"
         ? []
         : await Promise.all(
             scriptResult.scenes.map((scene) => {
@@ -519,19 +542,74 @@ export default inngest.createFunction(
 
               return results;
             })()
+          : generationMode === "avatar"
+            ? await (async () => {
+                await step.run("persist-script-scenes-and-mark-avataring", async () => {
+                  await persistImagesAndStartVideoing(generationId, scriptResult, []);
+                });
+
+                const preset = getAvatarPresetById(avatarPresetId);
+                if (!preset) {
+                  throw new NonRetriableError("Invalid avatar preset selected.");
+                }
+                if (!voiceResult?.audioUrl) {
+                  throw new NonRetriableError(
+                    "Avatar video generation requires a public ElevenLabs audio URL.",
+                  );
+                }
+
+                const resolution = avatarQualityToResolution(
+                  avatarQuality as AvatarQualityId,
+                );
+                const avatarImageUrl = avatarPresetPublicUrl(preset);
+                const avatarVideo = await step.run(
+                  "generate-avatar-video-from-voice",
+                  async (): Promise<SceneVideoResult> => {
+                    try {
+                      return await generateAndPersistAvatarVideo({
+                        userId,
+                        generationId,
+                        avatarImageUrl,
+                        avatarPreset: preset,
+                        audioUrl: voiceResult.audioUrl!,
+                        audioDurationSeconds: transcriptResult.audioDurationSecs,
+                        targetDurationSeconds: durationSeconds,
+                        resolution,
+                      });
+                    } catch (error) {
+                      const nonRetriable = toNonRetriableImageError(error);
+                      if (nonRetriable) {
+                        throw nonRetriable;
+                      }
+                      throw error;
+                    }
+                  },
+                );
+                return [avatarVideo];
+              })()
         : [];
 
-    const persistedScenes = await step.run(
-      "persist-scenes-and-mark-rendering",
-      async () => {
-        return await persistImagesAndStartRendering(
-          generationId,
-          scriptResult,
-          imageResults,
-          videoResults,
-        );
-      },
-    );
+    const persistedScenes =
+      generationMode === "avatar"
+        ? await step.run("persist-avatar-video-and-mark-rendering", async () => {
+            const avatarVideo = videoResults[0];
+            if (!avatarVideo) {
+              throw new Error("Missing generated avatar video.");
+            }
+            return await persistAvatarVideoAndStartRendering(
+              generationId,
+              scriptResult,
+              avatarVideo,
+            );
+          })
+        : await step.run("persist-scenes-and-mark-rendering", async () => {
+            return await persistImagesAndStartRendering(
+              generationId,
+              scriptResult,
+              imageResults,
+              videoResults,
+            );
+          });
 
     // ─── 6. Build Remotion input props ────────────────────────────────────
     const inputProps = await step.run("build-remotion-input-props", async () => {
@@ -559,7 +637,10 @@ export default inngest.createFunction(
         captionStyleId,
         captionSettings,
         preferSceneVideo:
-          generationMode === "full_ai" || generationMode === "stock",
+          generationMode === "full_ai" ||
+          generationMode === "stock" ||
+          generationMode === "avatar",
+        syncSceneVideoToTarget: generationMode === "avatar",
       });
     });
 

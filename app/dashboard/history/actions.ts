@@ -6,6 +6,7 @@ import type {
   VideoGenerationStatus,
   VideoGenerationStep,
   VideoGenerationAspectId,
+  VideoGenerationAvatarQualityId,
   VideoGenerationFamilyId,
   VideoGenerationCaptionSettings,
   VideoGenerationFullAiQualityId,
@@ -40,6 +41,8 @@ const HISTORY_SELECT = [
   "video_style",
   "image_quality",
   "full_ai_quality",
+  "avatar_preset_id",
+  "avatar_quality",
   "script_mode",
   "voice_id",
   "music_track_id",
@@ -64,10 +67,12 @@ type HistoryRow = {
   video_duration_secs: number | null;
   aspect: VideoGenerationAspectId;
   generator_family: VideoGenerationFamilyId;
-  video_type: VideoGenerationVideoTypeId;
+  video_type: VideoGenerationVideoTypeId | null;
   video_style: string | null;
   image_quality: VideoGenerationImageQualityId | null;
   full_ai_quality: VideoGenerationFullAiQualityId | null;
+  avatar_preset_id: string | null;
+  avatar_quality: VideoGenerationAvatarQualityId | null;
   script_mode: boolean;
   voice_id: string | null;
   music_track_id: string | null;
@@ -114,6 +119,8 @@ function rowToItem(row: HistoryRow): VideoHistoryItem {
     videoStyle: row.video_style,
     imageQuality: row.image_quality,
     fullAiQuality: row.full_ai_quality,
+    avatarPresetId: row.avatar_preset_id,
+    avatarQuality: row.avatar_quality,
     scriptMode: row.script_mode,
     voiceId: row.voice_id,
     musicTrackId: row.music_track_id,
@@ -124,7 +131,7 @@ function rowToItem(row: HistoryRow): VideoHistoryItem {
   };
 }
 
-function toGenerationMode(videoType: VideoGenerationVideoTypeId): VideoGenerationMode {
+function toGenerationMode(videoType: VideoGenerationVideoTypeId | null): VideoGenerationMode {
   if (videoType === "moving") return "moving_ai";
   if (videoType === "stock") return "stock";
   return "full_ai";
@@ -201,6 +208,8 @@ export async function retryVideoGeneration(
         "video_style",
         "image_quality",
         "full_ai_quality",
+        "avatar_preset_id",
+        "avatar_quality",
         "voice_id",
         "music_track_id",
         "music_settings",
@@ -230,6 +239,8 @@ export async function retryVideoGeneration(
     | "video_style"
     | "image_quality"
     | "full_ai_quality"
+    | "avatar_preset_id"
+    | "avatar_quality"
     | "voice_id"
     | "music_track_id"
     | "music_settings"
@@ -241,16 +252,35 @@ export async function retryVideoGeneration(
   if (source.status !== "failed") {
     return { ok: false, error: "Only failed generations can be retried." };
   }
-  if (source.generator_family !== "faceless") {
-    return { ok: false, error: "Retry is only available for faceless videos right now." };
+  if (source.generator_family !== "faceless" && source.generator_family !== "avatar") {
+    return {
+      ok: false,
+      error: "Retry is only available for faceless and avatar videos right now.",
+    };
+  }
+  if (source.generator_family === "avatar" && !source.avatar_preset_id) {
+    return { ok: false, error: "This avatar generation is missing its avatar preset." };
+  }
+  if (source.generator_family === "avatar" && !source.voice_id) {
+    return { ok: false, error: "Avatar retry requires the original voice." };
   }
   const generationId = crypto.randomUUID();
   const imageQuality =
-    source.video_type === "moving" ? source.image_quality ?? "low" : null;
+    source.generator_family === "faceless" && source.video_type === "moving"
+      ? source.image_quality ?? "low"
+      : null;
   const fullAiQuality =
-    source.video_type === "full_ai" ? source.full_ai_quality ?? "high" : null;
+    source.generator_family === "faceless" && source.video_type === "full_ai"
+      ? source.full_ai_quality ?? "high"
+      : null;
   const videoStyle =
-    source.video_type === "stock" ? null : normalizeVideoStyleId(source.video_style);
+    source.generator_family === "faceless" && source.video_type !== "stock"
+      ? normalizeVideoStyleId(source.video_style)
+      : null;
+  const avatarPresetId =
+    source.generator_family === "avatar" ? source.avatar_preset_id : null;
+  const avatarQuality =
+    source.generator_family === "avatar" ? source.avatar_quality ?? "high" : null;
 
   const { error: insertError } = await supabase
     .from("video_generations")
@@ -268,6 +298,8 @@ export async function retryVideoGeneration(
       video_style: videoStyle,
       image_quality: imageQuality,
       full_ai_quality: fullAiQuality,
+      avatar_preset_id: avatarPresetId,
+      avatar_quality: avatarQuality,
       stock_settings: source.stock_settings ?? DEFAULT_STOCK_SETTINGS,
       voice_id: source.voice_id,
       music_track_id: source.music_track_id,
@@ -290,7 +322,10 @@ export async function retryVideoGeneration(
         generationId,
         userId: user.id,
         prompt: source.prompt,
-        generationMode: toGenerationMode(source.video_type),
+        generationMode:
+          source.generator_family === "avatar"
+            ? "avatar"
+            : toGenerationMode(source.video_type),
         durationSeconds: source.duration_seconds,
         aspect: source.aspect satisfies VideoGenerationAspect,
         scriptMode: source.script_mode,
@@ -298,6 +333,8 @@ export async function retryVideoGeneration(
         imageQuality,
         fullAiQuality,
         stockSettings: source.stock_settings ?? DEFAULT_STOCK_SETTINGS,
+        avatarPresetId,
+        avatarQuality,
         elevenLabsVoiceId: source.voice_id,
         musicTrackId: source.music_track_id,
         musicSettings: source.music_settings,

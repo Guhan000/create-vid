@@ -229,6 +229,59 @@ export async function persistImagesAndStartRendering(
   return scenes;
 }
 
+export async function persistAvatarVideoAndStartRendering(
+  generationId: string,
+  script: VideoScriptPack,
+  video: SceneVideoResult,
+): Promise<VideoGenerationScene[]> {
+  const scenes: VideoGenerationScene[] = [
+    {
+      index: 1,
+      voiceover: script.fullVoiceoverScript,
+      imagePrompt:
+        script.scenes[0]?.imagePrompt ??
+        "A UGC avatar presenter speaking directly to camera.",
+      stockSearchQuery: null,
+      image: null,
+      video: {
+        url: video.videoUrl,
+        objectKey: video.objectKey,
+        predictionId: video.predictionId,
+        modelId: video.modelId,
+        contentType: video.contentType,
+        durationSeconds: video.durationSeconds,
+        resolution: video.resolution,
+        provider: video.provider,
+        sourceId: video.sourceId,
+        sourceUrl: video.sourceUrl,
+        thumbnailUrl: video.thumbnailUrl,
+        sourceDurationSeconds: video.sourceDurationSeconds,
+        width: video.width,
+        height: video.height,
+        fps: video.fps,
+        authorName: video.authorName,
+        authorUrl: video.authorUrl,
+        searchQuery: video.searchQuery,
+      },
+    },
+  ];
+
+  const supabase = createAdminClient();
+  const { error } = await supabase
+    .from("video_generations")
+    .update({
+      scenes,
+      current_step: "rendering",
+    })
+    .eq("id", generationId);
+  if (error) {
+    throw new Error(
+      `Failed to persist avatar scene for ${generationId}: ${error.message}`,
+    );
+  }
+  return scenes;
+}
+
 export async function persistRenderHandle(
   generationId: string,
   handle: LambdaRenderHandle,

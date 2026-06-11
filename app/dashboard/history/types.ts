@@ -1,5 +1,6 @@
 import type {
   VideoGenerationAspectId,
+  VideoGenerationAvatarQualityId,
   VideoGenerationFamilyId,
   VideoGenerationFullAiQualityId,
   VideoGenerationImageQualityId,
@@ -26,10 +27,12 @@ export type VideoHistoryItem = {
   videoDurationSecs: number | null;
   aspect: VideoGenerationAspectId;
   generatorFamily: VideoGenerationFamilyId;
-  videoType: VideoGenerationVideoTypeId;
+  videoType: VideoGenerationVideoTypeId | null;
   videoStyle: string | null;
   imageQuality: VideoGenerationImageQualityId | null;
   fullAiQuality: VideoGenerationFullAiQualityId | null;
+  avatarPresetId: string | null;
+  avatarQuality: VideoGenerationAvatarQualityId | null;
   scriptMode: boolean;
   voiceId: string | null;
   musicTrackId: string | null;

@@ -39,6 +39,7 @@ export type VideoGenerationAspectId = "9:16" | "16:9" | "1:1";
 export type VideoGenerationVideoTypeId = "moving" | "full_ai" | "stock";
 export type VideoGenerationImageQualityId = "low" | "high" | "ultra_high";
 export type VideoGenerationFullAiQualityId = "high" | "ultra_high";
+export type VideoGenerationAvatarQualityId = "high" | "ultra_high";
 export type VideoGenerationStockProviderId = "pexels" | "pixabay";
 export type VideoGenerationDuration = 30 | 60 | 90;
 
@@ -132,11 +133,13 @@ export type VideoGenerationRow = {
   duration_seconds: VideoGenerationDuration;
   aspect: VideoGenerationAspectId;
   generator_family: VideoGenerationFamilyId;
-  video_type: VideoGenerationVideoTypeId;
+  video_type: VideoGenerationVideoTypeId | null;
   video_style: string | null;
   image_quality: VideoGenerationImageQualityId | null;
   full_ai_quality: VideoGenerationFullAiQualityId | null;
   stock_settings: VideoGenerationStockSettings;
+  avatar_preset_id: string | null;
+  avatar_quality: VideoGenerationAvatarQualityId | null;
 
   title: string | null;
   full_voiceover_script: string | null;
@@ -200,6 +203,8 @@ export type VideoGenerationInsert = Pick<
       | "voice_id"
       | "image_quality"
       | "full_ai_quality"
+      | "avatar_preset_id"
+      | "avatar_quality"
     >
   >;
 

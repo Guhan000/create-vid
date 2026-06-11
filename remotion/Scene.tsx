@@ -20,6 +20,7 @@ export const Scene: React.FC<{
   imageUrl: string;
   videoUrl?: string | null;
   videoDurationSeconds?: number | null;
+  videoPlaybackRate?: number;
   animation: SceneAnimation;
   durationInFrames: number;
 }> = ({
@@ -27,6 +28,7 @@ export const Scene: React.FC<{
   imageUrl,
   videoUrl,
   videoDurationSeconds,
+  videoPlaybackRate = 1,
   animation,
   durationInFrames,
 }) => {
@@ -51,10 +53,12 @@ export const Scene: React.FC<{
   const opacity = animation === "fadeIn" ? Math.max(0, Math.min(1, intro)) : 1;
   const videoLoopFrames = Math.max(
     1,
-    Math.min(
-      durationInFrames,
-      Math.round((videoDurationSeconds ?? durationInFrames / fps) * fps),
-    ),
+    videoPlaybackRate !== 1
+      ? durationInFrames
+      : Math.min(
+          durationInFrames,
+          Math.round((videoDurationSeconds ?? durationInFrames / fps) * fps),
+        ),
   );
 
   return (
@@ -64,6 +68,7 @@ export const Scene: React.FC<{
           <OffthreadVideo
             src={videoUrl}
             muted
+            playbackRate={videoPlaybackRate}
             style={{
               position: "absolute",
               top: 0,

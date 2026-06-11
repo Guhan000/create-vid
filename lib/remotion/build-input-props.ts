@@ -49,6 +49,7 @@ export type BuildInputPropsInput = {
   musicSettings?: Partial<MusicSettings> | null;
   captionSettings?: Partial<CaptionSettings> | null;
   preferSceneVideo?: boolean;
+  syncSceneVideoToTarget?: boolean;
 };
 
 function resolveBackgroundMusic(
@@ -132,6 +133,7 @@ export function buildMainVideoInputProps(
         imageUrl: s.imageUrl ?? "",
         videoUrl: s.videoUrl,
         videoDurationSeconds: s.videoDurationSeconds,
+        videoPlaybackRate: input.syncSceneVideoToTarget ? voicePlaybackRate : 1,
         startFrame: secondsToFrames(startSec),
         endFrame: secondsToFrames(endSec),
         animation: pickSceneAnimation(i),
