@@ -46,7 +46,11 @@ export const MainVideo: React.FC<MainVideoInputProps> = (props) => {
       ) : null}
 
       {props.voiceAudioUrl ? (
-        <Html5Audio src={props.voiceAudioUrl} volume={1} />
+        <Html5Audio
+          src={props.voiceAudioUrl}
+          volume={1}
+          playbackRate={props.voicePlaybackRate}
+        />
       ) : null}
     </AbsoluteFill>
   );

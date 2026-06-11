@@ -47,6 +47,7 @@ export type MainVideoInputProps = {
   fps: number;
   durationInFrames: number;
   voiceAudioUrl: string;
+  voicePlaybackRate: number;
   backgroundMusic: RenderBackgroundMusic | null;
   /** Optional title overlay during the first second or two (skipped for v1). */
   title: string | null;
@@ -64,6 +65,7 @@ export const DEFAULT_INPUT_PROPS: MainVideoInputProps = {
   fps: 30,
   durationInFrames: 30,
   voiceAudioUrl: "",
+  voicePlaybackRate: 1,
   backgroundMusic: null,
   title: null,
   scenes: [],

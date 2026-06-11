@@ -42,6 +42,7 @@ export type BuildInputPropsInput = {
   voiceAudioUrl: string;
   scenes: VideoGenerationScene[];
   transcript: VideoGenerationTranscript;
+  targetDurationSeconds: 30 | 60 | 90;
   captionStyleId: string | null;
   musicTrackId: string | null;
   musicAudioUrl: string | null;
@@ -68,6 +69,27 @@ function resolveBackgroundMusic(
   };
 }
 
+function transcriptDurationSeconds(transcript: VideoGenerationTranscript): number {
+  if (transcript.audioDurationSecs && transcript.audioDurationSecs > 0) {
+    return transcript.audioDurationSecs;
+  }
+  return transcript.words.reduce((max, word) => Math.max(max, word.end), 0);
+}
+
+function clampPlaybackRate(rate: number): number {
+  if (!Number.isFinite(rate) || rate <= 0) {
+    return 1;
+  }
+  return Math.max(0.25, Math.min(4, rate));
+}
+
+function scaleSeconds(value: number, scale: number, maxSeconds: number): number {
+  if (!Number.isFinite(value)) {
+    return 0;
+  }
+  return Math.max(0, Math.min(maxSeconds, value * scale));
+}
+
 /**
  * Pure orchestrator that turns the persisted generation data into a ready-to-
  * render Remotion input payload. Runs in the Inngest function (server side)
@@ -77,26 +99,43 @@ export function buildMainVideoInputProps(
   input: BuildInputPropsInput,
 ): MainVideoInputProps {
   const aligned = alignScenesToTranscript(input.scenes, input.transcript);
-
-  // Total duration anchored to the last aligned scene (which is anchored to
-  // the audio's true end inside alignScenesToTranscript).
-  const totalSec = Math.max(
-    1,
-    aligned[aligned.length - 1]?.endSec ?? 1,
+  const totalSec = input.targetDurationSeconds;
+  const sourceDurationSec = Math.max(
+    0.1,
+    transcriptDurationSeconds(input.transcript) ||
+      aligned[aligned.length - 1]?.endSec ||
+      totalSec,
   );
+  const timingScale = totalSec / sourceDurationSec;
+  const voicePlaybackRate = input.voiceAudioUrl
+    ? clampPlaybackRate(sourceDurationSec / totalSec)
+    : 1;
   const durationInFrames = secondsToFrames(totalSec);
 
-  const renderScenes: RenderScene[] = aligned
-    .filter((s) => Boolean(input.preferSceneVideo ? s.videoUrl : s.imageUrl))
-    .map((s, i) => ({
-      index: s.index,
-      sourceType: input.preferSceneVideo ? "video" : "image",
-      imageUrl: s.imageUrl ?? "",
-      videoUrl: s.videoUrl,
-      startFrame: secondsToFrames(s.startSec),
-      endFrame: secondsToFrames(s.endSec),
-      animation: pickSceneAnimation(i),
-    }));
+  const renderableAlignedScenes = aligned.filter((s) =>
+    Boolean(input.preferSceneVideo ? s.videoUrl : s.imageUrl),
+  );
+
+  const renderScenes: RenderScene[] = renderableAlignedScenes
+    .map((s, i) => {
+      const startSec = scaleSeconds(s.startSec, timingScale, totalSec);
+      const isLast = i === renderableAlignedScenes.length - 1;
+      const endSec = isLast
+        ? totalSec
+        : Math.max(
+            startSec + 0.1,
+            scaleSeconds(s.endSec, timingScale, totalSec),
+          );
+      return {
+        index: s.index,
+        sourceType: input.preferSceneVideo ? "video" : "image",
+        imageUrl: s.imageUrl ?? "",
+        videoUrl: s.videoUrl,
+        startFrame: secondsToFrames(startSec),
+        endFrame: secondsToFrames(endSec),
+        animation: pickSceneAnimation(i),
+      };
+    });
 
   if (input.preferSceneVideo) {
     const missingVideoScenes = aligned
@@ -128,12 +167,32 @@ export function buildMainVideoInputProps(
           maxWordsPerChunk: resolvedStyle.render.maxWordsPerChunk,
         }).map((chunk) => ({
           text: chunk.text,
-          startFrame: secondsToFrames(chunk.startSec),
-          endFrame: secondsToFrames(chunk.endSec),
+          startFrame: secondsToFrames(
+            scaleSeconds(chunk.startSec, timingScale, totalSec),
+          ),
+          endFrame: secondsToFrames(
+            Math.min(
+              totalSec,
+              Math.max(
+                scaleSeconds(chunk.startSec, timingScale, totalSec) + 0.1,
+                scaleSeconds(chunk.endSec, timingScale, totalSec),
+              ),
+            ),
+          ),
           words: chunk.words.map((w) => ({
             text: w.text,
-            startFrame: secondsToFrames(w.startSec),
-            endFrame: secondsToFrames(w.endSec),
+            startFrame: secondsToFrames(
+              scaleSeconds(w.startSec, timingScale, totalSec),
+            ),
+            endFrame: secondsToFrames(
+              Math.min(
+                totalSec,
+                Math.max(
+                  scaleSeconds(w.startSec, timingScale, totalSec) + 0.03,
+                  scaleSeconds(w.endSec, timingScale, totalSec),
+                ),
+              ),
+            ),
           })),
         }));
 
@@ -142,6 +201,7 @@ export function buildMainVideoInputProps(
     fps: VIDEO_FPS,
     durationInFrames,
     voiceAudioUrl: input.voiceAudioUrl,
+    voicePlaybackRate,
     backgroundMusic,
     title: input.title,
     scenes: renderScenes,

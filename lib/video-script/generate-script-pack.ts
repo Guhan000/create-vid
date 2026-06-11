@@ -16,6 +16,12 @@ function stripJsonFences(text: string): string {
 }
 
 function buildSystemPrompt(sceneCount: number, durationSeconds: number): string {
+  const wordRange =
+    durationSeconds === 30
+      ? "70-85"
+      : durationSeconds === 60
+        ? "140-165"
+        : "210-240";
   return [
     "You write structured short-form vertical video (TikTok, Reels, YouTube Shorts) scripts.",
     "Output MUST be a single valid JSON object only: no markdown, no code fences, no text before or after the JSON.",
@@ -24,6 +30,7 @@ function buildSystemPrompt(sceneCount: number, durationSeconds: number): string 
     `Rules:`,
     `- scenes: exactly ${sceneCount} objects, with index 1 through ${sceneCount} in order.`,
     `- fullVoiceoverScript: one continuous narration suitable for voiceover/TTS (~${durationSeconds}s when read aloud at a natural short-form pace: clear, conversational, contractions where natural).`,
+    `- Keep fullVoiceoverScript around ${wordRange} spoken words. Do not exceed this range unless the user explicitly provided a longer script in script mode.`,
     `- Each scene voiceover is one beat of that narration; read in order they must flow naturally.`,
     `- imagePrompt: write a rich English prompt for one cinematic video frame that supports that beat; describe subject, action, environment, lighting, lens/composition, depth, and mood; make it motion-friendly for a moving-image edit; no on-image text, captions, UI, or watermarks unless the user explicitly asked for text in frame.`,
     `- Visual continuity is mandatory: all imagePrompts must feel like consecutive frames from one coherent video, not unrelated stock images.`,

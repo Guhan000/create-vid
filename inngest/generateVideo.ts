@@ -454,6 +454,7 @@ export default inngest.createFunction(
         title: scriptResult.title,
         voiceAudioUrl: voiceResult?.audioUrl ?? "",
         scenes: persistedScenes,
+        targetDurationSeconds: durationSeconds,
         transcript: {
           text: transcriptResult.text,
           languageCode: transcriptResult.languageCode,
