@@ -1,12 +1,11 @@
-import { AVATAR_PRESETS } from "@/lib/avatar/presets";
-import type { AvatarPresetId } from "@/lib/avatar/presets";
-
-export type { AvatarPresetId };
-
-export const AVATAR_STYLE_OPTIONS = AVATAR_PRESETS.map((preset) => ({
-  ...preset,
-  previewUrl: `/api/avatar/preset-image/${preset.id}`,
-}));
+export type AvatarStyleOption = {
+  id: string;
+  label: string;
+  description: string;
+  tag: string;
+  objectKey: string;
+  imageUrl: string;
+};
 
 export type AvatarQualityId = "high" | "ultra_high";
 
@@ -42,25 +41,11 @@ export const UGC_AVATAR_VOICES = [
     description: "Fast, friendly creator delivery for ads, updates, and hooks.",
   },
   {
-    id: "charlotte",
-    label: "Charlotte",
-    voiceId: "XB0fDUnXU5powFXDhCwa",
-    tag: "Female - expressive UK",
-    description: "Lively lifestyle voice with strong short-form personality.",
-  },
-  {
     id: "lily",
     label: "Lily",
     voiceId: "pFZP5JQG7iQjIQuC4Bku",
     tag: "Female - warm story",
     description: "Soft and trustworthy for wellness, finance, and reassurance.",
-  },
-  {
-    id: "sky",
-    label: "Sky",
-    voiceId: "AZnzlk1XvdvUeBnXmlld",
-    tag: "Female - playful",
-    description: "Bright, social-native read for trend-led UGC.",
   },
   {
     id: "matilda",
@@ -70,11 +55,11 @@ export const UGC_AVATAR_VOICES = [
     description: "Clear and knowledgeable for tutorials and explainers.",
   },
   {
-    id: "avery",
-    label: "Avery",
-    voiceId: "21m00Tcm4TlvDq8ikWAM",
-    tag: "Female - neutral US",
-    description: "Warm, flexible voice for broad product videos.",
+    id: "morgan",
+    label: "Morgan",
+    voiceId: "EXAVITQu4vr4xnSDxMaL",
+    tag: "Female - calm UK",
+    description: "Premium lifestyle voice with soft confidence for trust-led UGC.",
   },
   {
     id: "will",
@@ -89,5 +74,26 @@ export const UGC_AVATAR_VOICES = [
     voiceId: "pNInz6obpgDQGcFmaJgB",
     tag: "Male - steady",
     description: "Deeper authority tone for product walkthroughs.",
+  },
+  {
+    id: "george",
+    label: "George",
+    voiceId: "JBFqnCBsd6RMkjVDRZzb",
+    tag: "Male - storyteller",
+    description: "Warm, rounded voice for friendly explainers and social proof.",
+  },
+  {
+    id: "river",
+    label: "River",
+    voiceId: "SAz9YHcvj6GT2YYXdXww",
+    tag: "Neutral - relaxed UGC",
+    description: "Laid-back creator delivery for casual reviews and soft CTAs.",
+  },
+  {
+    id: "callum",
+    label: "Callum",
+    voiceId: "N2lVS1w4EtoT3dr4eOWO",
+    tag: "Male - steady UK",
+    description: "Even, tutorial-friendly pacing for walkthroughs and explainers.",
   },
 ];

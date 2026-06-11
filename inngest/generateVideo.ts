@@ -1,7 +1,6 @@
 import type { TranscriptionStepResult } from "@/lib/captions/types";
 import {
-  avatarPresetPublicUrl,
-  getAvatarPresetById,
+  avatarPresetFromObjectKey,
 } from "@/lib/avatar/presets";
 import {
   DEFAULT_CAPTION_SETTINGS,
@@ -548,7 +547,7 @@ export default inngest.createFunction(
                   await persistImagesAndStartVideoing(generationId, scriptResult, []);
                 });
 
-                const preset = getAvatarPresetById(avatarPresetId);
+                const preset = avatarPresetFromObjectKey(avatarPresetId ?? "");
                 if (!preset) {
                   throw new NonRetriableError("Invalid avatar preset selected.");
                 }
@@ -561,7 +560,7 @@ export default inngest.createFunction(
                 const resolution = avatarQualityToResolution(
                   avatarQuality as AvatarQualityId,
                 );
-                const avatarImageUrl = avatarPresetPublicUrl(preset);
+                const avatarImageUrl = preset.imageUrl;
                 const avatarVideo = await step.run(
                   "generate-avatar-video-from-voice",
                   async (): Promise<SceneVideoResult> => {

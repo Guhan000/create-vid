@@ -33,6 +33,32 @@ function getApiToken(): string {
 
 const POLL_INTERVAL_MS = 1500;
 const MAX_TOTAL_WAIT_MS = 900_000;
+const TEXT_FREE_AVATAR_NEGATIVE_PROMPT = [
+  "subtitles",
+  "captions",
+  "closed captions",
+  "karaoke lyrics",
+  "lower thirds",
+  "text overlay",
+  "words on screen",
+  "letters",
+  "typography",
+  "title card",
+  "watermark",
+  "logo",
+  "UI",
+  "interface",
+  "speech bubble",
+  "comic bubble",
+  "generated text",
+  "blurred text",
+  "scene change",
+  "split screen",
+  "extra people",
+  "duplicate face",
+  "blurry",
+  "low quality",
+].join(", ");
 
 export async function generatePVideoAvatarUrl(params: {
   imageUrl: string;
@@ -62,11 +88,13 @@ export async function generatePVideoAvatarUrl(params: {
         image: params.imageUrl,
         audio: params.audioUrl,
         resolution: params.resolution,
-        video_prompt: params.videoPrompt?.trim() || "The person is talking.",
+        video_prompt: [
+          params.videoPrompt?.trim() || "The person is talking.",
+          "Do not add any subtitles, captions, written words, labels, logos, watermarks, UI, or text overlays anywhere in the video.",
+        ].join(" "),
         negative_prompt:
-          params.negativePrompt?.trim() ||
-          "subtitles, captions, text, watermark, logo, blurry, low quality, scene change",
-        disable_prompt_upsampling: params.disablePromptUpsampling ?? false,
+          params.negativePrompt?.trim() || TEXT_FREE_AVATAR_NEGATIVE_PROMPT,
+        disable_prompt_upsampling: params.disablePromptUpsampling ?? true,
         ...(typeof params.seed === "number" ? { seed: params.seed } : {}),
       },
     }),

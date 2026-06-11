@@ -28,7 +28,7 @@ import {
 } from "@/lib/music/catalog";
 import { createClient } from "@/lib/supabase/server";
 import { DEFAULT_STOCK_SETTINGS } from "@/lib/stock-video/types";
-import { getAvatarPresetById, isAvatarPresetId } from "@/lib/avatar/presets";
+import { avatarPresetFromObjectKey, isAvatarObjectKey } from "@/lib/avatar/presets";
 
 export type AvatarQualityId = "high" | "ultra_high";
 
@@ -65,10 +65,10 @@ export async function requestAvatarVideoGeneration(input: {
       error: `Keep your prompt under ${MAX_PROMPT_LENGTH} characters.`,
     };
   }
-  if (!isAvatarPresetId(input.avatarPresetId)) {
+  if (!isAvatarObjectKey(input.avatarPresetId)) {
     return { ok: false, error: "Invalid avatar preset." };
   }
-  const avatarPreset = getAvatarPresetById(input.avatarPresetId);
+  const avatarPreset = avatarPresetFromObjectKey(input.avatarPresetId);
   if (!avatarPreset) {
     return { ok: false, error: "Invalid avatar preset." };
   }
