@@ -13,6 +13,8 @@ import type {
   VideoGenerationImageQualityId,
   VideoGenerationMusicSettings,
   VideoGenerationStockSettings,
+  VideoGenerationTalkingCharacterQualityId,
+  VideoGenerationTalkingCharacterVoiceSource,
   VideoGenerationVideoTypeId,
 } from "@/lib/types/database";
 import { inngest } from "@/inngest";
@@ -43,6 +45,8 @@ const HISTORY_SELECT = [
   "full_ai_quality",
   "avatar_preset_id",
   "avatar_quality",
+  "talking_character_quality",
+  "talking_character_voice_source",
   "script_mode",
   "voice_id",
   "music_track_id",
@@ -73,6 +77,8 @@ type HistoryRow = {
   full_ai_quality: VideoGenerationFullAiQualityId | null;
   avatar_preset_id: string | null;
   avatar_quality: VideoGenerationAvatarQualityId | null;
+  talking_character_quality: VideoGenerationTalkingCharacterQualityId | null;
+  talking_character_voice_source: VideoGenerationTalkingCharacterVoiceSource | null;
   script_mode: boolean;
   voice_id: string | null;
   music_track_id: string | null;
@@ -121,6 +127,8 @@ function rowToItem(row: HistoryRow): VideoHistoryItem {
     fullAiQuality: row.full_ai_quality,
     avatarPresetId: row.avatar_preset_id,
     avatarQuality: row.avatar_quality,
+    talkingCharacterQuality: row.talking_character_quality,
+    talkingCharacterVoiceSource: row.talking_character_voice_source,
     scriptMode: row.script_mode,
     voiceId: row.voice_id,
     musicTrackId: row.music_track_id,
@@ -210,6 +218,8 @@ export async function retryVideoGeneration(
         "full_ai_quality",
         "avatar_preset_id",
         "avatar_quality",
+        "talking_character_quality",
+        "talking_character_voice_source",
         "voice_id",
         "music_track_id",
         "music_settings",
@@ -241,6 +251,8 @@ export async function retryVideoGeneration(
     | "full_ai_quality"
     | "avatar_preset_id"
     | "avatar_quality"
+    | "talking_character_quality"
+    | "talking_character_voice_source"
     | "voice_id"
     | "music_track_id"
     | "music_settings"
@@ -252,10 +264,15 @@ export async function retryVideoGeneration(
   if (source.status !== "failed") {
     return { ok: false, error: "Only failed generations can be retried." };
   }
-  if (source.generator_family !== "faceless" && source.generator_family !== "avatar") {
+  if (
+    source.generator_family !== "faceless" &&
+    source.generator_family !== "avatar" &&
+    source.generator_family !== "talking_character"
+  ) {
     return {
       ok: false,
-      error: "Retry is only available for faceless and avatar videos right now.",
+      error:
+        "Retry is only available for faceless, avatar, and talking-character videos right now.",
     };
   }
   if (source.generator_family === "avatar" && !source.avatar_preset_id) {
@@ -263,6 +280,16 @@ export async function retryVideoGeneration(
   }
   if (source.generator_family === "avatar" && !source.voice_id) {
     return { ok: false, error: "Avatar retry requires the original voice." };
+  }
+  if (
+    source.generator_family === "talking_character" &&
+    source.talking_character_voice_source === "manual" &&
+    !source.voice_id
+  ) {
+    return {
+      ok: false,
+      error: "Manual talking-character retry requires the original voice.",
+    };
   }
   const generationId = crypto.randomUUID();
   const imageQuality =
@@ -281,6 +308,14 @@ export async function retryVideoGeneration(
     source.generator_family === "avatar" ? source.avatar_preset_id : null;
   const avatarQuality =
     source.generator_family === "avatar" ? source.avatar_quality ?? "high" : null;
+  const talkingCharacterQuality =
+    source.generator_family === "talking_character"
+      ? source.talking_character_quality ?? "high"
+      : null;
+  const talkingCharacterVoiceSource =
+    source.generator_family === "talking_character"
+      ? source.talking_character_voice_source ?? "manual"
+      : null;
 
   const { error: insertError } = await supabase
     .from("video_generations")
@@ -300,6 +335,8 @@ export async function retryVideoGeneration(
       full_ai_quality: fullAiQuality,
       avatar_preset_id: avatarPresetId,
       avatar_quality: avatarQuality,
+      talking_character_quality: talkingCharacterQuality,
+      talking_character_voice_source: talkingCharacterVoiceSource,
       stock_settings: source.stock_settings ?? DEFAULT_STOCK_SETTINGS,
       voice_id: source.voice_id,
       music_track_id: source.music_track_id,
@@ -323,7 +360,9 @@ export async function retryVideoGeneration(
         userId: user.id,
         prompt: source.prompt,
         generationMode:
-          source.generator_family === "avatar"
+          source.generator_family === "talking_character"
+            ? "talking_character"
+            : source.generator_family === "avatar"
             ? "avatar"
             : toGenerationMode(source.video_type),
         durationSeconds: source.duration_seconds,
@@ -335,6 +374,8 @@ export async function retryVideoGeneration(
         stockSettings: source.stock_settings ?? DEFAULT_STOCK_SETTINGS,
         avatarPresetId,
         avatarQuality,
+        talkingCharacterQuality,
+        talkingCharacterVoiceSource,
         elevenLabsVoiceId: source.voice_id,
         musicTrackId: source.music_track_id,
         musicSettings: source.music_settings,

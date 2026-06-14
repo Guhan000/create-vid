@@ -44,6 +44,13 @@ import {
   generateAndPersistAvatarVideo,
   type AvatarQualityId,
 } from "@/lib/scene-videos/persist-avatar-video";
+import {
+  composeTalkingCharacterImagePrompt,
+  generateAndPersistTalkingCharacterVideo,
+  talkingCharacterQualityToResolution,
+  type TalkingCharacterQualityId,
+  type TalkingCharacterVoiceSource,
+} from "@/lib/scene-videos/persist-talking-character-video";
 import { generateAndPersistStockSceneVideo } from "@/lib/stock-video/persist-stock-video";
 import {
   DEFAULT_STOCK_SETTINGS,
@@ -53,6 +60,8 @@ import type {
   VideoGenerationFullAiQualityId,
   VideoGenerationImageQualityId,
   VideoGenerationAvatarQualityId,
+  VideoGenerationTalkingCharacterQualityId,
+  VideoGenerationTalkingCharacterVoiceSource,
 } from "@/lib/types/database";
 import { generateVideoScriptPack } from "@/lib/video-script/generate-script-pack";
 import type { VideoScriptPack } from "@/lib/video-script/types";
@@ -71,8 +80,13 @@ import {
 import { NonRetriableError } from "inngest";
 import { inngest } from "./client";
 
-/** `moving_ai` -> stills; `full_ai` -> generated clips; `stock` -> provider clips; `avatar` -> presenter clip. */
-export type VideoGenerationMode = "moving_ai" | "full_ai" | "stock" | "avatar";
+/** `moving_ai` -> stills; `full_ai` -> generated clips; `stock` -> provider clips; `avatar` / `talking_character` -> presenter clips. */
+export type VideoGenerationMode =
+  | "moving_ai"
+  | "full_ai"
+  | "stock"
+  | "avatar"
+  | "talking_character";
 
 /** Output aspect ratio — forwarded to Flux Schnell for every scene image. */
 export type VideoGenerationAspect = "9:16" | "16:9" | "1:1";
@@ -99,6 +113,8 @@ export type VideoGenerationRequestedEvent = {
     stockSettings?: StockSearchSettings | null;
     avatarPresetId?: string | null;
     avatarQuality?: VideoGenerationAvatarQualityId | null;
+    talkingCharacterQuality?: VideoGenerationTalkingCharacterQualityId | null;
+    talkingCharacterVoiceSource?: VideoGenerationTalkingCharacterVoiceSource | null;
     elevenLabsVoiceId: string | null;
     /**
      * Catalog id from `lib/music/catalog.ts`, or `"none"` / null. Kept in the
@@ -257,6 +273,8 @@ export default inngest.createFunction(
       stockSettings = DEFAULT_STOCK_SETTINGS,
       avatarPresetId = null,
       avatarQuality = "high",
+      talkingCharacterQuality = "high",
+      talkingCharacterVoiceSource = "manual",
       elevenLabsVoiceId,
       musicTrackId,
       musicSettings = DEFAULT_MUSIC_SETTINGS,
@@ -267,6 +285,15 @@ export default inngest.createFunction(
 
     if (generationMode === "avatar" && !elevenLabsVoiceId) {
       throw new NonRetriableError("Avatar video generation requires a voiceover.");
+    }
+    if (
+      generationMode === "talking_character" &&
+      talkingCharacterVoiceSource === "manual" &&
+      !elevenLabsVoiceId
+    ) {
+      throw new NonRetriableError(
+        "Manual talking-character generation requires a voiceover.",
+      );
     }
 
     // ─── 1. Script ────────────────────────────────────────────────────────
@@ -400,6 +427,65 @@ export default inngest.createFunction(
     const imageResults: SceneImageResult[] =
       generationMode === "stock" || generationMode === "avatar"
         ? []
+        : generationMode === "talking_character"
+          ? talkingCharacterVoiceSource === "video"
+            ? await Promise.all(
+                scriptResult.scenes.map((scene) => {
+                  const sceneIdPadded = String(scene.index).padStart(2, "0");
+                  return step.run(
+                    `generate-talking-character-image-scene-${sceneIdPadded}`,
+                    async (): Promise<SceneImageResult> => {
+                      try {
+                        return await generateAndPersistSceneImage({
+                          userId,
+                          generationId,
+                          sceneIndex: scene.index,
+                          prompt: composeTalkingCharacterImagePrompt({
+                            prompt: `${prompt}\nScene direction: ${scene.imagePrompt}`,
+                            title: scriptResult.title,
+                            aspect,
+                          }),
+                          aspectRatio: aspect,
+                          imageModelId: "black-forest-labs/flux-dev",
+                        });
+                      } catch (error) {
+                        const nonRetriable = toNonRetriableImageError(error);
+                        if (nonRetriable) {
+                          throw nonRetriable;
+                        }
+                        throw error;
+                      }
+                    },
+                  );
+                }),
+              )
+            : [
+                await step.run(
+                  "generate-talking-character-anchor-image",
+                  async (): Promise<SceneImageResult> => {
+                    try {
+                      return await generateAndPersistSceneImage({
+                        userId,
+                        generationId,
+                        sceneIndex: 1,
+                        prompt: composeTalkingCharacterImagePrompt({
+                          prompt,
+                          title: scriptResult.title,
+                          aspect,
+                        }),
+                        aspectRatio: aspect,
+                        imageModelId: "black-forest-labs/flux-dev",
+                      });
+                    } catch (error) {
+                      const nonRetriable = toNonRetriableImageError(error);
+                      if (nonRetriable) {
+                        throw nonRetriable;
+                      }
+                      throw error;
+                    }
+                  },
+                ),
+              ]
         : await Promise.all(
             scriptResult.scenes.map((scene) => {
               const sceneIdPadded = String(scene.index).padStart(2, "0");
@@ -586,6 +672,108 @@ export default inngest.createFunction(
                 );
                 return [avatarVideo];
               })()
+            : generationMode === "talking_character"
+              ? await (async () => {
+                  await step.run("persist-character-image-and-mark-videoing", async () => {
+                    await persistImagesAndStartVideoing(
+                      generationId,
+                      scriptResult,
+                      imageResults,
+                    );
+                  });
+
+                  if (talkingCharacterVoiceSource === "manual" && !voiceResult?.audioUrl) {
+                    throw new NonRetriableError(
+                      "Manual talking-character generation requires a public ElevenLabs audio URL.",
+                    );
+                  }
+
+                  const resolution = talkingCharacterQualityToResolution(
+                    talkingCharacterQuality as TalkingCharacterQualityId,
+                  );
+                  const resolvedVoiceSource =
+                    (talkingCharacterVoiceSource ??
+                      "manual") as TalkingCharacterVoiceSource;
+
+                  if (resolvedVoiceSource === "video") {
+                    const clipDurationSeconds = fullAiClipDurationSeconds({
+                      totalDurationSeconds: durationSeconds,
+                      sceneCount: scriptResult.scenes.length,
+                    });
+                    const imageBySceneIndex = new Map(
+                      imageResults.map((image) => [image.sceneIndex, image]),
+                    );
+                    return await Promise.all(
+                      scriptResult.scenes.map((scene) => {
+                        const sceneIdPadded = String(scene.index).padStart(2, "0");
+                        return step.run(
+                          `generate-talking-character-video-scene-${sceneIdPadded}`,
+                          async (): Promise<SceneVideoResult> => {
+                            try {
+                              const image = imageBySceneIndex.get(scene.index);
+                              if (!image?.imageUrl) {
+                                throw new Error(
+                                  `Missing talking-character image for scene ${scene.index}.`,
+                                );
+                              }
+                              return await generateAndPersistTalkingCharacterVideo({
+                                userId,
+                                generationId,
+                                sceneIndex: scene.index,
+                                image,
+                                prompt,
+                                script: scriptResult,
+                                speechText: scene.voiceover,
+                                voiceSource: resolvedVoiceSource,
+                                audioUrl: null,
+                                targetDurationSeconds: clipDurationSeconds,
+                                resolution,
+                              });
+                            } catch (error) {
+                              const nonRetriable = toNonRetriableImageError(error);
+                              if (nonRetriable) {
+                                throw nonRetriable;
+                              }
+                              throw error;
+                            }
+                          },
+                        );
+                      }),
+                    );
+                  }
+
+                  const image = imageResults[0];
+                  if (!image?.imageUrl) {
+                    throw new NonRetriableError(
+                      "Talking-character generation is missing its Flux character image.",
+                    );
+                  }
+                  const characterVideo = await step.run(
+                    "generate-talking-character-video-from-image",
+                    async (): Promise<SceneVideoResult> => {
+                      try {
+                        return await generateAndPersistTalkingCharacterVideo({
+                          userId,
+                          generationId,
+                          image,
+                          prompt,
+                          script: scriptResult,
+                          voiceSource: resolvedVoiceSource,
+                          audioUrl: voiceResult?.audioUrl ?? null,
+                          targetDurationSeconds: durationSeconds,
+                          resolution,
+                        });
+                      } catch (error) {
+                        const nonRetriable = toNonRetriableImageError(error);
+                        if (nonRetriable) {
+                          throw nonRetriable;
+                        }
+                        throw error;
+                      }
+                    },
+                  );
+                  return [characterVideo];
+                })()
         : [];
 
     const persistedScenes =
@@ -601,6 +789,22 @@ export default inngest.createFunction(
               avatarVideo,
             );
           })
+        : generationMode === "talking_character" &&
+            talkingCharacterVoiceSource === "manual"
+          ? await step.run(
+              "persist-talking-character-video-and-mark-rendering",
+              async () => {
+                const characterVideo = videoResults[0];
+                if (!characterVideo) {
+                  throw new Error("Missing generated talking-character video.");
+                }
+                return await persistAvatarVideoAndStartRendering(
+                  generationId,
+                  scriptResult,
+                  characterVideo,
+                );
+              },
+            )
         : await step.run("persist-scenes-and-mark-rendering", async () => {
             return await persistImagesAndStartRendering(
               generationId,
@@ -638,8 +842,12 @@ export default inngest.createFunction(
         preferSceneVideo:
           generationMode === "full_ai" ||
           generationMode === "stock" ||
-          generationMode === "avatar",
-        syncSceneVideoToTarget: generationMode === "avatar",
+          generationMode === "avatar" ||
+          generationMode === "talking_character",
+        syncSceneVideoToTarget:
+          generationMode === "avatar" ||
+          (generationMode === "talking_character" &&
+            talkingCharacterVoiceSource === "manual"),
       });
     });
 

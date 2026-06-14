@@ -20,6 +20,7 @@ export type SceneVideoResult = {
   width?: number;
   height?: number;
   fps?: number | null;
+  muted?: boolean;
   authorName?: string | null;
   authorUrl?: string | null;
   searchQuery?: string;

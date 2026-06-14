@@ -13,6 +13,7 @@ export type RenderScene = {
   videoUrl?: string | null;
   videoDurationSeconds?: number | null;
   videoPlaybackRate?: number;
+  videoMuted?: boolean;
   /** Inclusive start of this scene in frames (relative to the video start). */
   startFrame: number;
   /** Exclusive end frame. */

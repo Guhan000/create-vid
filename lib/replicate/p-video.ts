@@ -32,7 +32,7 @@ function getApiToken(): string {
 }
 
 const POLL_INTERVAL_MS = 1200;
-const MAX_TOTAL_WAIT_MS = 180_000;
+const DEFAULT_MAX_TOTAL_WAIT_MS = 180_000;
 
 function clampDuration(durationSeconds: number): number {
   return Math.max(1, Math.min(10, Math.round(durationSeconds)));
@@ -41,12 +41,14 @@ function clampDuration(durationSeconds: number): number {
 export async function generatePVideoUrl(params: {
   prompt: string;
   imageUrl: string;
+  audioUrl?: string | null;
   durationSeconds: number;
   resolution: PVideoResolution;
   fps?: 24 | 48;
   draft?: boolean;
   promptUpsampling?: boolean;
   seed?: number;
+  maxWaitMs?: number;
   signal?: AbortSignal;
 }): Promise<{ videoUrl: string; predictionId: string; modelId: typeof P_VIDEO_MODEL_ID }> {
   const token = getApiToken();
@@ -62,6 +64,7 @@ export async function generatePVideoUrl(params: {
       input: {
         prompt: params.prompt,
         image: params.imageUrl,
+        ...(params.audioUrl ? { audio: params.audioUrl } : {}),
         duration: clampDuration(params.durationSeconds),
         resolution: params.resolution,
         fps: params.fps ?? 24,
@@ -85,9 +88,12 @@ export async function generatePVideoUrl(params: {
 
   let prediction: ReplicatePrediction = initialBody;
   const startedAt = Date.now();
+  const maxWaitMs = params.maxWaitMs ?? DEFAULT_MAX_TOTAL_WAIT_MS;
   while (prediction.status === "starting" || prediction.status === "processing") {
-    if (Date.now() - startedAt > MAX_TOTAL_WAIT_MS) {
-      throw new Error("Replicate P-Video prediction timed out after 180s.");
+    if (Date.now() - startedAt > maxWaitMs) {
+      throw new Error(
+        `Replicate P-Video prediction timed out after ${Math.round(maxWaitMs / 1000)}s.`,
+      );
     }
     await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
     const pollRes = await fetch(prediction.urls.get, {

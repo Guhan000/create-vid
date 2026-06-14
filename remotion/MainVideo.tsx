@@ -31,6 +31,7 @@ export const MainVideo: React.FC<MainVideoInputProps> = (props) => {
               videoUrl={scene.videoUrl}
               videoDurationSeconds={scene.videoDurationSeconds}
               videoPlaybackRate={scene.videoPlaybackRate}
+              videoMuted={scene.videoMuted}
               animation={scene.animation}
               durationInFrames={duration}
             />

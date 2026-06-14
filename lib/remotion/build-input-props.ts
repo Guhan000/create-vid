@@ -134,6 +134,7 @@ export function buildMainVideoInputProps(
         videoUrl: s.videoUrl,
         videoDurationSeconds: s.videoDurationSeconds,
         videoPlaybackRate: input.syncSceneVideoToTarget ? voicePlaybackRate : 1,
+        videoMuted: s.videoMuted,
         startFrame: secondsToFrames(startSec),
         endFrame: secondsToFrames(endSec),
         animation: pickSceneAnimation(i),

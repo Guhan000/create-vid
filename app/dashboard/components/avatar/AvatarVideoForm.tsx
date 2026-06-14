@@ -1,6 +1,7 @@
 "use client";
 
 import { requestAvatarVideoGeneration } from "@/app/dashboard/create/avatar/actions";
+import { requestTalkingCharacterVideoGeneration } from "@/app/dashboard/create/talking-character/actions";
 import { VideoPreviewPanel } from "@/app/dashboard/components/faceless/VideoPreviewPanel";
 import { PickerModal } from "@/app/dashboard/components/faceless/PickerModal";
 import { cn } from "@/lib/utils";
@@ -58,6 +59,8 @@ import {
 } from "react";
 
 type PickerKind = "voice" | "music" | "caption";
+type FormMode = "avatar" | "talking-character";
+type VoiceSource = "manual" | "video";
 
 const aspectIcons = {
   "9:16": Smartphone,
@@ -176,7 +179,12 @@ function PreviewButton({
   );
 }
 
-export function AvatarVideoForm(): React.ReactElement {
+export function AvatarVideoForm({
+  mode = "avatar",
+}: {
+  mode?: FormMode;
+}): React.ReactElement {
+  const isTalkingCharacter = mode === "talking-character";
   const briefFieldId = useId();
   const briefHintId = useId();
   const scriptToggleId = useId();
@@ -189,6 +197,7 @@ export function AvatarVideoForm(): React.ReactElement {
   const [isAvatarOptionsLoading, setIsAvatarOptionsLoading] = useState(true);
   const [avatarOptionsError, setAvatarOptionsError] = useState<string | null>(null);
   const [avatarQuality, setAvatarQuality] = useState<AvatarQualityId>("high");
+  const [voiceSource, setVoiceSource] = useState<VoiceSource>("manual");
   const [aspect, setAspect] = useState<AspectRatioId>("9:16");
   const [durationSeconds, setDurationSeconds] = useState<DurationSecondsId>(60);
   const [selectedVoiceId, setSelectedVoiceId] = useState(
@@ -220,6 +229,10 @@ export function AvatarVideoForm(): React.ReactElement {
   const musicPreviewCacheRef = useRef<Map<string, string>>(new Map());
 
   useEffect(() => {
+    if (isTalkingCharacter) {
+      setIsAvatarOptionsLoading(false);
+      return;
+    }
     let cancelled = false;
     setIsAvatarOptionsLoading(true);
     setAvatarOptionsError(null);
@@ -251,7 +264,7 @@ export function AvatarVideoForm(): React.ReactElement {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [isTalkingCharacter]);
 
   useEffect(() => {
     const voiceCache = voicePreviewCacheRef.current;
@@ -346,7 +359,10 @@ export function AvatarVideoForm(): React.ReactElement {
   }, [musicMoodFilter, musicSearch]);
 
   const canSubmit =
-    brief.trim().length >= 8 && Boolean(avatarPresetId) && Boolean(selectedVoiceId);
+    brief.trim().length >= 8 &&
+    (isTalkingCharacter
+      ? voiceSource === "video" || Boolean(selectedVoiceId)
+      : Boolean(avatarPresetId) && Boolean(selectedVoiceId));
 
   async function toggleVoicePreview(voice: (typeof UGC_AVATAR_VOICES)[number]): Promise<void> {
     setVoicePreviewError(null);
@@ -481,19 +497,34 @@ export function AvatarVideoForm(): React.ReactElement {
     setGenerateMessage(null);
     startGenerateTransition(() => {
       void (async () => {
-        const result = await requestAvatarVideoGeneration({
-          prompt: brief,
-          avatarPresetId,
-          avatarQuality,
-          durationSeconds,
-          aspect,
-          scriptMode,
-          elevenLabsVoiceId: selectedVoiceId,
-          musicTrackId: musicId ?? MUSIC_NONE_ID,
-          musicSettings,
-          captionStyleId: captionId,
-          captionSettings,
-        });
+        const result = isTalkingCharacter
+          ? await requestTalkingCharacterVideoGeneration({
+              prompt: brief,
+              talkingCharacterQuality: avatarQuality,
+              voiceSource,
+              durationSeconds,
+              aspect,
+              scriptMode,
+              elevenLabsVoiceId:
+                voiceSource === "manual" ? selectedVoiceId : null,
+              musicTrackId: musicId ?? MUSIC_NONE_ID,
+              musicSettings,
+              captionStyleId: captionId,
+              captionSettings,
+            })
+          : await requestAvatarVideoGeneration({
+              prompt: brief,
+              avatarPresetId,
+              avatarQuality,
+              durationSeconds,
+              aspect,
+              scriptMode,
+              elevenLabsVoiceId: selectedVoiceId,
+              musicTrackId: musicId ?? MUSIC_NONE_ID,
+              musicSettings,
+              captionStyleId: captionId,
+              captionSettings,
+            });
         if (result.ok) {
           router.push(`/dashboard/history?highlight=${result.generationId}`);
         } else {
@@ -514,8 +545,12 @@ export function AvatarVideoForm(): React.ReactElement {
               title="Brief"
               description={
                 scriptMode
-                  ? "Paste a full avatar script for tighter timing and lip-sync."
-                  : "Describe the UGC video idea, product, tone, hook, and CTA."
+                  ? isTalkingCharacter
+                    ? "Paste the exact talking-character script for tighter delivery."
+                    : "Paste a full avatar script for tighter timing and lip-sync."
+                  : isTalkingCharacter
+                    ? "Describe the 3D character, meme setup, topic, hook, voice, and CTA."
+                    : "Describe the UGC video idea, product, tone, hook, and CTA."
               }
               descriptionId={briefHintId}
             >
@@ -553,7 +588,9 @@ export function AvatarVideoForm(): React.ReactElement {
                       This is a full script
                     </span>
                     <span className="mt-1 block text-xs leading-relaxed text-cv-text-tertiary">
-                      Use this when the avatar should say exactly what you paste.
+                      {isTalkingCharacter
+                        ? "Use this when the character should follow your exact words."
+                        : "Use this when the avatar should say exactly what you paste."}
                     </span>
                   </span>
                 </label>
@@ -568,8 +605,12 @@ export function AvatarVideoForm(): React.ReactElement {
                     aria-describedby={briefHintId}
                     placeholder={
                       scriptMode
-                        ? "Paste the exact avatar script. Keep it close to the selected duration for best lip-sync..."
-                        : "Describe your avatar video: hook, product, audience, talking points, tone, and CTA..."
+                        ? isTalkingCharacter
+                          ? "Paste the exact talking-character script. Keep it close to the selected duration for best delivery..."
+                          : "Paste the exact avatar script. Keep it close to the selected duration for best lip-sync..."
+                        : isTalkingCharacter
+                          ? "Example: a chaotic 3D capybara CEO explains why this app saves creators hours, with fast meme energy and a punchy CTA..."
+                          : "Describe your avatar video: hook, product, audience, talking points, tone, and CTA..."
                     }
                     className="min-h-[220px] w-full resize-y rounded-xl border border-cv-border bg-cv-bg-deep/60 px-4 py-3.5 text-sm leading-relaxed text-cv-text-primary transition placeholder:text-cv-text-tertiary focus:border-cv-border-strong focus:outline-none focus:ring-2 focus:ring-cv-gold/25"
                   />
@@ -577,11 +618,12 @@ export function AvatarVideoForm(): React.ReactElement {
               </div>
             </FormSection>
 
-            <FormSection
-              title="Avatar style"
-              description="Loaded from your R2 avatars/ folder. Pick the presenter photo Pruna will animate."
-            >
-              <div className="cv-scrollbar-dashboard max-h-[380px] overflow-y-auto rounded-xl border border-cv-border bg-cv-bg-deep/40 p-2 sm:p-3">
+            {!isTalkingCharacter ? (
+              <FormSection
+                title="Avatar style"
+                description="Loaded from your R2 avatars/ folder. Pick the presenter photo Pruna will animate."
+              >
+                <div className="cv-scrollbar-dashboard max-h-[380px] overflow-y-auto rounded-xl border border-cv-border bg-cv-bg-deep/40 p-2 sm:p-3">
                 {isAvatarOptionsLoading ? (
                   <div className="rounded-xl border border-cv-border bg-cv-bg-elevated/50 p-4 text-sm text-cv-text-secondary">
                     Loading avatars from R2...
@@ -644,15 +686,48 @@ export function AvatarVideoForm(): React.ReactElement {
                     })}
                   </div>
                 )}
-              </div>
-            </FormSection>
+                </div>
+              </FormSection>
+            ) : (
+              <FormSection
+                title="Character format"
+                description="Flux Dev creates the original character frame, then Pruna P-Video animates it as a talking brainrot-style presenter."
+              >
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <div className="rounded-xl border border-cv-border bg-cv-bg-elevated/50 p-4">
+                    <p className="text-sm font-semibold text-cv-text-primary">
+                      3D talking character
+                    </p>
+                    <p className="mt-1.5 text-xs leading-relaxed text-cv-text-tertiary">
+                      The prompt is shaped into a single original character with
+                      readable face, mouth, and camera framing for lip-sync.
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-cv-border bg-cv-bg-elevated/50 p-4">
+                    <p className="text-sm font-semibold text-cv-text-primary">
+                      Brainrot social pacing
+                    </p>
+                    <p className="mt-1.5 text-xs leading-relaxed text-cv-text-tertiary">
+                      The driver prompt pushes expressive meme-ready delivery
+                      while blocking captions, logos, watermarks, and random text.
+                    </p>
+                  </div>
+                </div>
+              </FormSection>
+            )}
 
             <FormSection
               title="Video quality"
-              description="Choose Pruna p-video-avatar output resolution."
+              description={
+                isTalkingCharacter
+                  ? "Choose Pruna P-Video output resolution. The anchor image is generated with Flux Dev."
+                  : "Choose Pruna p-video-avatar output resolution."
+              }
             >
               <fieldset className="grid gap-2 sm:grid-cols-2">
-                <legend className="sr-only">Avatar video quality</legend>
+                <legend className="sr-only">
+                  {isTalkingCharacter ? "Talking character video quality" : "Avatar video quality"}
+                </legend>
                 {AVATAR_QUALITY_OPTIONS.map((option) => {
                   const selected = avatarQuality === option.id;
                   return (
@@ -695,7 +770,7 @@ export function AvatarVideoForm(): React.ReactElement {
                           {option.label}
                         </span>
                         <span className="mt-1 block text-[11px] font-medium uppercase tracking-wide text-cv-text-tertiary">
-                          {option.modelLabel} / {option.resolutionLabel}
+                          {isTalkingCharacter ? "Flux Dev + Pruna P-Video" : option.modelLabel} / {option.resolutionLabel}
                         </span>
                         <span className="mt-1.5 block text-xs leading-relaxed text-cv-text-tertiary">
                           {option.description}
@@ -748,7 +823,11 @@ export function AvatarVideoForm(): React.ReactElement {
 
             <FormSection
               title="Duration"
-              description="Target runtime for export. The avatar and voice timing adapt to this length."
+              description={
+                isTalkingCharacter
+                  ? "Target runtime for export. Manual voice is timed by ElevenLabs; video voice is generated by Pruna."
+                  : "Target runtime for export. The avatar and voice timing adapt to this length."
+              }
             >
               <fieldset className="grid grid-cols-3 gap-2 sm:gap-3">
                 <legend className="sr-only">Target duration</legend>
@@ -787,31 +866,76 @@ export function AvatarVideoForm(): React.ReactElement {
 
             <FormSection
               title="Audio & captions"
-              description="Use the same picker controls as faceless videos. Avatar videos require a voice for lip-sync."
+              description={
+                isTalkingCharacter
+                  ? "Choose whether the character speaks with generated video audio or a manual ElevenLabs voiceover."
+                  : "Use the same picker controls as faceless videos. Avatar videos require a voice for lip-sync."
+              }
             >
               <div className="flex flex-col gap-2 sm:gap-3">
-                <button
-                  type="button"
-                  onClick={() => setPicker("voice")}
-                  className="flex w-full items-center justify-between gap-4 rounded-xl border border-cv-border bg-cv-bg-elevated/50 px-4 py-3.5 text-left transition hover:border-cv-border-strong hover:bg-cv-bg-elevated"
-                >
-                  <span className="flex min-w-0 items-center gap-3">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-cv-border bg-cv-bg-deep">
-                      <Mic className="h-4 w-4 text-cv-gold-bright" aria-hidden />
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block text-xs font-medium uppercase tracking-wide text-cv-text-tertiary">
-                        Voice
+                {isTalkingCharacter ? (
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {[
+                      {
+                        id: "manual" as const,
+                        label: "Manual voiceover",
+                        description: "Use ElevenLabs voice preview and pass MP3 to P-Video.",
+                      },
+                      {
+                        id: "video" as const,
+                        label: "Voice from video",
+                        description: "Let P-Video generate speech/audio from the script.",
+                      },
+                    ].map((option) => {
+                      const selected = voiceSource === option.id;
+                      return (
+                        <button
+                          key={option.id}
+                          type="button"
+                          onClick={() => setVoiceSource(option.id)}
+                          className={cn(
+                            "rounded-xl border p-3.5 text-left transition",
+                            selected
+                              ? "border-cv-border-strong bg-cv-gold-subtle ring-1 ring-cv-gold-muted"
+                              : "border-cv-border bg-cv-bg-elevated/40 hover:border-cv-border-strong",
+                          )}
+                        >
+                          <span className="block text-sm font-semibold text-cv-text-primary">
+                            {option.label}
+                          </span>
+                          <span className="mt-1 block text-xs leading-relaxed text-cv-text-tertiary">
+                            {option.description}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : null}
+
+                {(!isTalkingCharacter || voiceSource === "manual") ? (
+                  <button
+                    type="button"
+                    onClick={() => setPicker("voice")}
+                    className="flex w-full items-center justify-between gap-4 rounded-xl border border-cv-border bg-cv-bg-elevated/50 px-4 py-3.5 text-left transition hover:border-cv-border-strong hover:bg-cv-bg-elevated"
+                  >
+                    <span className="flex min-w-0 items-center gap-3">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-cv-border bg-cv-bg-deep">
+                        <Mic className="h-4 w-4 text-cv-gold-bright" aria-hidden />
                       </span>
-                      <span className="mt-0.5 block truncate text-sm font-medium text-cv-text-primary">
-                        {selectedVoice?.label ?? "Pick a UGC voice"}
+                      <span className="min-w-0">
+                        <span className="block text-xs font-medium uppercase tracking-wide text-cv-text-tertiary">
+                          Voice
+                        </span>
+                        <span className="mt-0.5 block truncate text-sm font-medium text-cv-text-primary">
+                          {selectedVoice?.label ?? "Pick a UGC voice"}
+                        </span>
                       </span>
                     </span>
-                  </span>
-                  <span className="shrink-0 text-xs font-medium text-cv-text-tertiary">
-                    Change
-                  </span>
-                </button>
+                    <span className="shrink-0 text-xs font-medium text-cv-text-tertiary">
+                      Change
+                    </span>
+                  </button>
+                ) : null}
 
                 <button
                   type="button"
@@ -867,10 +991,13 @@ export function AvatarVideoForm(): React.ReactElement {
               <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
                 <div className="min-w-0">
                   <p className="text-[10px] font-medium uppercase tracking-wide text-cv-text-tertiary sm:text-xs">
-                    Ready when your avatar is set
+                    {isTalkingCharacter
+                      ? "Ready when your character prompt is set"
+                      : "Ready when your avatar is set"}
                   </p>
                   <p className="mt-0.5 text-sm font-semibold text-cv-text-primary sm:mt-1">
-                    {durationSeconds}s {aspect} avatar video
+                    {durationSeconds}s {aspect}{" "}
+                    {isTalkingCharacter ? "talking character video" : "avatar video"}
                   </p>
                 </div>
                 <button
@@ -884,7 +1011,11 @@ export function AvatarVideoForm(): React.ReactElement {
               </div>
               {!canSubmit ? (
                 <p className="mt-2 text-[11px] leading-snug text-cv-text-tertiary sm:mt-3 sm:text-xs">
-                  Add a brief, choose an avatar from R2, and keep a voice selected.
+                  {isTalkingCharacter
+                    ? voiceSource === "manual"
+                      ? "Add a brief and keep a manual voice selected."
+                      : "Add a brief for the generated character video."
+                    : "Add a brief, choose an avatar from R2, and keep a voice selected."}
                 </p>
               ) : null}
               {generateMessage ? (
@@ -913,8 +1044,12 @@ export function AvatarVideoForm(): React.ReactElement {
           setPicker(null);
         }}
         size="wide"
-        title="UGC voice"
-        description="Preview avatar-ready ElevenLabs voices before choosing the lip-sync source."
+        title={isTalkingCharacter ? "Manual voiceover" : "UGC voice"}
+        description={
+          isTalkingCharacter
+            ? "Preview ElevenLabs voices before passing the MP3 into Pruna P-Video for lip-sync."
+            : "Preview avatar-ready ElevenLabs voices before choosing the lip-sync source."
+        }
       >
         <div className="flex h-full min-h-0 flex-col">
           <div className="space-y-2.5 border-b border-cv-border/70 bg-cv-bg-surface/40 pb-3">

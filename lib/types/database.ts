@@ -25,7 +25,8 @@ export type VideoGenerationFamilyId =
   | "gameplay"
   | "fake_text"
   | "reddit_text"
-  | "avatar";
+  | "avatar"
+  | "talking_character";
 export type VideoGenerationStatus = "running" | "completed" | "failed";
 export type VideoGenerationStep =
   | "scripting"
@@ -40,6 +41,8 @@ export type VideoGenerationVideoTypeId = "moving" | "full_ai" | "stock";
 export type VideoGenerationImageQualityId = "low" | "high" | "ultra_high";
 export type VideoGenerationFullAiQualityId = "high" | "ultra_high";
 export type VideoGenerationAvatarQualityId = "high" | "ultra_high";
+export type VideoGenerationTalkingCharacterQualityId = "high" | "ultra_high";
+export type VideoGenerationTalkingCharacterVoiceSource = "manual" | "video";
 export type VideoGenerationStockProviderId = "pexels" | "pixabay";
 export type VideoGenerationDuration = 30 | 60 | 90;
 
@@ -87,6 +90,7 @@ export type VideoGenerationSceneVideo = {
   width?: number;
   height?: number;
   fps?: number | null;
+  muted?: boolean;
   authorName?: string | null;
   authorUrl?: string | null;
   searchQuery?: string;
@@ -140,6 +144,8 @@ export type VideoGenerationRow = {
   stock_settings: VideoGenerationStockSettings;
   avatar_preset_id: string | null;
   avatar_quality: VideoGenerationAvatarQualityId | null;
+  talking_character_quality: VideoGenerationTalkingCharacterQualityId | null;
+  talking_character_voice_source: VideoGenerationTalkingCharacterVoiceSource | null;
 
   title: string | null;
   full_voiceover_script: string | null;
@@ -205,6 +211,8 @@ export type VideoGenerationInsert = Pick<
       | "full_ai_quality"
       | "avatar_preset_id"
       | "avatar_quality"
+      | "talking_character_quality"
+      | "talking_character_voice_source"
     >
   >;
 

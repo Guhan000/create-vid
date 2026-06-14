@@ -14,12 +14,15 @@
 
 export type FluxImageModelId =
   | "black-forest-labs/flux-schnell"
+  | "black-forest-labs/flux-dev"
   | "black-forest-labs/flux-2-pro"
   | "black-forest-labs/flux-2-max";
 
 const FLUX_MODEL_ENDPOINTS: Record<FluxImageModelId, string> = {
   "black-forest-labs/flux-schnell":
     "https://api.replicate.com/v1/models/black-forest-labs/flux-schnell/predictions",
+  "black-forest-labs/flux-dev":
+    "https://api.replicate.com/v1/models/black-forest-labs/flux-dev/predictions",
   "black-forest-labs/flux-2-pro":
     "https://api.replicate.com/v1/models/black-forest-labs/flux-2-pro/predictions",
   "black-forest-labs/flux-2-max":

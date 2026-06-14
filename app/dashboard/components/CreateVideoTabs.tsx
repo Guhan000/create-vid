@@ -7,7 +7,7 @@ import { usePathname } from "next/navigation";
 const tabs = [
   { href: "/dashboard/create/faceless", label: "Faceless Video" },
   { href: "/dashboard/create/avatar", label: "Avatar Video" },
-  { href: "/dashboard/create/fake-text", label: "FakeText Video" },
+  { href: "/dashboard/create/talking-character", label: "Talking Character" },
   { href: "/dashboard/create/gameplay", label: "Gameplay Video" },
 ] as const;
 

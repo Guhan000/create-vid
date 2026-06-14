@@ -21,6 +21,7 @@ export const Scene: React.FC<{
   videoUrl?: string | null;
   videoDurationSeconds?: number | null;
   videoPlaybackRate?: number;
+  videoMuted?: boolean;
   animation: SceneAnimation;
   durationInFrames: number;
 }> = ({
@@ -29,6 +30,7 @@ export const Scene: React.FC<{
   videoUrl,
   videoDurationSeconds,
   videoPlaybackRate = 1,
+  videoMuted = true,
   animation,
   durationInFrames,
 }) => {
@@ -67,7 +69,7 @@ export const Scene: React.FC<{
         <Loop durationInFrames={videoLoopFrames}>
           <OffthreadVideo
             src={videoUrl}
-            muted
+            muted={videoMuted}
             playbackRate={videoPlaybackRate}
             style={{
               position: "absolute",

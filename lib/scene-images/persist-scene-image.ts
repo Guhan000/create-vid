@@ -91,10 +91,12 @@ export async function generateAndPersistSceneImage(params: {
   prompt: string;
   aspectRatio: FluxAspectRatio;
   imageQuality?: VideoGenerationImageQualityId | null;
+  imageModelId?: FluxImageModelId;
   outputFormat?: FluxOutputFormat;
 }): Promise<SceneImageResult> {
   const outputFormat = params.outputFormat ?? DEFAULT_OUTPUT_FORMAT;
-  const modelId = imageQualityToFluxModel(params.imageQuality ?? "low");
+  const modelId =
+    params.imageModelId ?? imageQualityToFluxModel(params.imageQuality ?? "low");
 
   const { imageUrl: replicateUrl, predictionId } = await generateFluxImageUrl({
     modelId,
