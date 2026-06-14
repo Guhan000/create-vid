@@ -44,6 +44,11 @@ export type VideoGenerationAvatarQualityId = "high" | "ultra_high";
 export type VideoGenerationTalkingCharacterQualityId = "high" | "ultra_high";
 export type VideoGenerationTalkingCharacterVoiceSource = "manual" | "video";
 export type VideoGenerationStockProviderId = "pexels" | "pixabay";
+export type VideoGenerationTransitionPresetId =
+  | "off"
+  | "whip_slide"
+  | "flash_zoom"
+  | "cinematic_wipe";
 export type VideoGenerationDuration = 30 | 60 | 90;
 
 export type VideoGenerationMusicSettings = {
@@ -146,6 +151,7 @@ export type VideoGenerationRow = {
   avatar_quality: VideoGenerationAvatarQualityId | null;
   talking_character_quality: VideoGenerationTalkingCharacterQualityId | null;
   talking_character_voice_source: VideoGenerationTalkingCharacterVoiceSource | null;
+  transition_preset: VideoGenerationTransitionPresetId | null;
 
   title: string | null;
   full_voiceover_script: string | null;
@@ -213,6 +219,7 @@ export type VideoGenerationInsert = Pick<
       | "avatar_quality"
       | "talking_character_quality"
       | "talking_character_voice_source"
+      | "transition_preset"
     >
   >;
 

@@ -1,6 +1,7 @@
 // Relative imports — this module is pulled into the Remotion bundle, whose
 // webpack reserves the "@" alias for Remotion internals.
 import type { CaptionRender, CaptionStyleId } from "../captions/styles";
+import type { VisualTransitionPresetId } from "./transitions";
 import type { VideoGenerationAspectId } from "../types/database";
 
 /** Per-scene image animation. Picked deterministically from the scene index. */
@@ -53,6 +54,7 @@ export type MainVideoInputProps = {
   voiceAudioUrl: string;
   voicePlaybackRate: number;
   backgroundMusic: RenderBackgroundMusic | null;
+  transitionPreset: VisualTransitionPresetId;
   /** Optional title overlay during the first second or two (skipped for v1). */
   title: string | null;
   scenes: RenderScene[];
@@ -71,6 +73,7 @@ export const DEFAULT_INPUT_PROPS: MainVideoInputProps = {
   voiceAudioUrl: "",
   voicePlaybackRate: 1,
   backgroundMusic: null,
+  transitionPreset: "off",
   title: null,
   scenes: [],
   captions: {

@@ -22,6 +22,7 @@ import {
 import { alignScenesToTranscript } from "@/lib/remotion/scene-alignment";
 import { buildMainVideoInputProps } from "@/lib/remotion/build-input-props";
 import { VIDEO_FPS } from "@/lib/remotion/composition-config";
+import type { VisualTransitionPresetId } from "@/lib/remotion/transitions";
 import {
   triggerRemotionRender,
   waitForRemotionRender,
@@ -174,6 +175,7 @@ export type VideoGenerationRequestedEvent = {
     /** Catalog id from `lib/captions/styles.ts`. */
     captionStyleId: string | null;
     captionSettings?: CaptionSettings | null;
+    transitionPreset?: VisualTransitionPresetId | null;
     aspect: VideoGenerationAspect;
   };
 };
@@ -328,6 +330,7 @@ export default inngest.createFunction(
       musicSettings = DEFAULT_MUSIC_SETTINGS,
       captionStyleId,
       captionSettings = DEFAULT_CAPTION_SETTINGS,
+      transitionPreset = null,
       aspect,
     } = event.data;
 
@@ -908,6 +911,7 @@ export default inngest.createFunction(
         musicSettings,
         captionStyleId,
         captionSettings,
+        transitionPreset,
         preferSceneVideo:
           generationMode === "full_ai" ||
           generationMode === "stock" ||

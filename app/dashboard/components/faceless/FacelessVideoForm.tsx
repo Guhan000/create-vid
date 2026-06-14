@@ -25,6 +25,8 @@ import {
   type MusicMood,
   type MusicSettings,
   type MusicTrack,
+  type TransitionPresetId,
+  TRANSITION_PRESETS,
   type VideoTypeId,
   VIDEO_STYLES,
   VIDEO_TYPES,
@@ -247,6 +249,8 @@ export function FacelessVideoForm(): React.ReactElement {
   const [imageQuality, setImageQuality] = useState<ImageQualityId>("low");
   const [fullAiQuality, setFullAiQuality] = useState<FullAiQualityId>("high");
   const [styleId, setStyleId] = useState<string | null>(VIDEO_STYLES[0]?.id ?? null);
+  const [transitionPreset, setTransitionPreset] =
+    useState<TransitionPresetId>("whip_slide");
   const [aspect, setAspect] = useState<AspectRatioId>("9:16");
   const [durationSeconds, setDurationSeconds] = useState<DurationSecondsId>(60);
   const [selectedVoiceId, setSelectedVoiceId] = useState<string | null>(
@@ -784,8 +788,12 @@ export function FacelessVideoForm(): React.ReactElement {
     setVideoType(next);
     if (next === "stock") {
       setStyleId(null);
+      setTransitionPreset("off");
     } else if (!styleId) {
       setStyleId(VIDEO_STYLES[0]?.id ?? null);
+    }
+    if (next === "moving" && transitionPreset === "off") {
+      setTransitionPreset("whip_slide");
     }
   }
 
@@ -812,6 +820,10 @@ export function FacelessVideoForm(): React.ReactElement {
           musicSettings,
           captionStyleId: captionId,
           captionSettings,
+          transitionPreset:
+            videoType === "moving" || videoType === "stock"
+              ? transitionPreset
+              : null,
         });
         if (result.ok) {
           // Land the user on the History page so they can watch the new card
@@ -1265,6 +1277,52 @@ export function FacelessVideoForm(): React.ReactElement {
               </button>
             </div>
             </FormSection>
+
+            {videoType === "moving" || videoType === "stock" ? (
+              <FormSection
+                title="Advanced"
+                description={
+                  videoType === "stock"
+                    ? "Stock defaults to clean cuts so provider footage stays natural. Enable a transition only when the edit needs extra energy."
+                    : "Choose a Remotion scene transition for the final edit. Moving AI defaults to a fast, social-ready cut."
+                }
+              >
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {TRANSITION_PRESETS.map((preset) => {
+                    const selected = transitionPreset === preset.id;
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() => setTransitionPreset(preset.id)}
+                        className={cn(
+                          "rounded-xl border p-3.5 text-left transition sm:p-4",
+                          selected
+                            ? "border-cv-border-strong bg-cv-gold-subtle ring-1 ring-cv-gold-muted"
+                            : "border-cv-border bg-cv-bg-elevated/40 hover:border-cv-border-strong hover:bg-cv-bg-elevated/70",
+                        )}
+                      >
+                        <span className="flex items-start justify-between gap-3">
+                          <span className="min-w-0">
+                            <span className="block text-sm font-semibold text-cv-text-primary">
+                              {preset.label}
+                            </span>
+                            <span className="mt-1 block text-xs leading-relaxed text-cv-text-tertiary">
+                              {preset.description}
+                            </span>
+                          </span>
+                          {selected ? (
+                            <span className="shrink-0 rounded-full border border-cv-gold-bright/50 bg-cv-bg-deep/70 px-2 py-0.5 text-[10px] font-semibold text-cv-gold-bright">
+                              Selected
+                            </span>
+                          ) : null}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </FormSection>
+            ) : null}
           </div>
 
           <div className="shrink-0 border-t border-cv-border bg-cv-bg-deep pt-3 pb-[max(0.35rem,env(safe-area-inset-bottom))] max-lg:pt-2.5 sm:pt-5 sm:pb-1">

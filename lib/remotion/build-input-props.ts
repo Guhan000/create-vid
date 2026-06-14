@@ -12,6 +12,10 @@ import {
 } from "@/lib/music/catalog";
 import { secondsToFrames, VIDEO_FPS } from "@/lib/remotion/composition-config";
 import { alignScenesToTranscript } from "@/lib/remotion/scene-alignment";
+import {
+  normalizeVisualTransitionPreset,
+  type VisualTransitionPresetId,
+} from "@/lib/remotion/transitions";
 import type {
   RenderBackgroundMusic,
   MainVideoInputProps,
@@ -48,6 +52,7 @@ export type BuildInputPropsInput = {
   musicAudioUrl: string | null;
   musicSettings?: Partial<MusicSettings> | null;
   captionSettings?: Partial<CaptionSettings> | null;
+  transitionPreset?: VisualTransitionPresetId | null;
   preferSceneVideo?: boolean;
   syncSceneVideoToTarget?: boolean;
 };
@@ -233,6 +238,7 @@ export function buildMainVideoInputProps(
     voiceAudioUrl: input.voiceAudioUrl,
     voicePlaybackRate,
     backgroundMusic,
+    transitionPreset: normalizeVisualTransitionPreset(input.transitionPreset),
     title: input.title,
     scenes: renderScenes,
     captions: {

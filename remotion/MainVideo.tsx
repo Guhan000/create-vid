@@ -1,5 +1,13 @@
 import type { MainVideoInputProps } from "../lib/remotion/types";
-import { AbsoluteFill, Html5Audio, Sequence } from "remotion";
+import type { VisualTransitionPresetId } from "../lib/remotion/transitions";
+import { getVisualTransitionPreset } from "../lib/remotion/transitions";
+import {
+  AbsoluteFill,
+  Html5Audio,
+  Sequence,
+  interpolate,
+  useCurrentFrame,
+} from "remotion";
 import { CaptionTrack } from "./CaptionTrack";
 import { Scene } from "./Scene";
 
@@ -17,25 +25,45 @@ export const MainVideo: React.FC<MainVideoInputProps> = (props) => {
   return (
     <AbsoluteFill style={{ backgroundColor: "#000000" }}>
       {props.scenes.map((scene) => {
-        const duration = Math.max(1, scene.endFrame - scene.startFrame);
+        const preset = getVisualTransitionPreset(props.transitionPreset);
+        const transitionFrames = preset.durationFrames;
+        const hasIntroTransition = transitionFrames > 0 && scene.index !== props.scenes[0]?.index;
+        const hasOutroTransition =
+          transitionFrames > 0 && scene.index !== props.scenes[props.scenes.length - 1]?.index;
+        const visualStartFrame = Math.max(
+          0,
+          scene.startFrame - (hasIntroTransition ? transitionFrames : 0),
+        );
+        const visualEndFrame = scene.endFrame;
+        const duration = Math.max(1, visualEndFrame - visualStartFrame);
         return (
           <Sequence
             key={scene.index}
-            from={scene.startFrame}
+            from={visualStartFrame}
             durationInFrames={duration}
             layout="none"
           >
-            <Scene
-              sourceType={scene.sourceType}
-              imageUrl={scene.imageUrl}
-              videoUrl={scene.videoUrl}
-              videoDurationSeconds={scene.videoDurationSeconds}
-              videoPlaybackRate={scene.videoPlaybackRate}
-              videoMuted={scene.videoMuted}
-              videoShouldLoop={scene.videoShouldLoop}
-              animation={scene.animation}
-              durationInFrames={duration}
-            />
+            <TransitionSceneFrame
+              preset={props.transitionPreset}
+              sequenceFromFrame={visualStartFrame}
+              sceneStartFrame={scene.startFrame}
+              sceneEndFrame={scene.endFrame}
+              transitionFrames={transitionFrames}
+              hasOutroTransition={hasOutroTransition}
+              zIndex={scene.index}
+            >
+              <Scene
+                sourceType={scene.sourceType}
+                imageUrl={scene.imageUrl}
+                videoUrl={scene.videoUrl}
+                videoDurationSeconds={scene.videoDurationSeconds}
+                videoPlaybackRate={scene.videoPlaybackRate}
+                videoMuted={scene.videoMuted}
+                videoShouldLoop={scene.videoShouldLoop}
+                animation={scene.animation}
+                durationInFrames={duration}
+              />
+            </TransitionSceneFrame>
           </Sequence>
         );
       })}
@@ -59,3 +87,122 @@ export const MainVideo: React.FC<MainVideoInputProps> = (props) => {
     </AbsoluteFill>
   );
 };
+
+function TransitionSceneFrame({
+  preset,
+  sequenceFromFrame,
+  sceneStartFrame,
+  sceneEndFrame,
+  transitionFrames,
+  hasOutroTransition,
+  zIndex,
+  children,
+}: {
+  preset: VisualTransitionPresetId;
+  sequenceFromFrame: number;
+  sceneStartFrame: number;
+  sceneEndFrame: number;
+  transitionFrames: number;
+  hasOutroTransition: boolean;
+  zIndex: number;
+  children: React.ReactNode;
+}): React.ReactElement {
+  const frame = useCurrentFrame();
+  const absoluteFrame = sequenceFromFrame + frame;
+  const style = buildTransitionStyle({
+    preset,
+    absoluteFrame,
+    sceneStartFrame,
+    sceneEndFrame,
+    transitionFrames,
+    hasOutroTransition,
+    zIndex,
+  });
+
+  return <AbsoluteFill style={style}>{children}</AbsoluteFill>;
+}
+
+function transitionProgress(
+  value: number,
+  start: number,
+  end: number,
+): number {
+  if (end <= start) return 1;
+  return interpolate(value, [start, end], [0, 1], {
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+  });
+}
+
+function buildTransitionStyle(params: {
+  preset: VisualTransitionPresetId;
+  absoluteFrame: number;
+  sceneStartFrame: number;
+  sceneEndFrame: number;
+  transitionFrames: number;
+  hasOutroTransition: boolean;
+  zIndex: number;
+}): React.CSSProperties {
+  const base: React.CSSProperties = {
+    overflow: "hidden",
+    zIndex: params.zIndex,
+    willChange: "opacity, transform, filter, clip-path",
+  };
+  if (params.preset === "off" || params.transitionFrames <= 0) {
+    return base;
+  }
+
+  const inProgress =
+    params.absoluteFrame < params.sceneStartFrame
+      ? transitionProgress(
+          params.absoluteFrame,
+          params.sceneStartFrame - params.transitionFrames,
+          params.sceneStartFrame,
+        )
+      : 1;
+  const outProgress =
+    params.hasOutroTransition &&
+    params.absoluteFrame > params.sceneEndFrame - params.transitionFrames
+      ? transitionProgress(
+          params.absoluteFrame,
+          params.sceneEndFrame - params.transitionFrames,
+          params.sceneEndFrame,
+        )
+      : 0;
+
+  switch (params.preset) {
+    case "whip_slide": {
+      const inX = (1 - inProgress) * 10;
+      const outX = -outProgress * 10;
+      return {
+        ...base,
+        opacity: Math.max(0.08, Math.min(inProgress, 1 - outProgress * 0.25)),
+        transform: `translate3d(${inX + outX}%, 0, 0) scale(1.025)`,
+        filter: `blur(${Math.max(0, (1 - inProgress + outProgress) * 6)}px)`,
+      };
+    }
+    case "flash_zoom": {
+      const flash = Math.max(1 - inProgress, outProgress);
+      return {
+        ...base,
+        opacity: Math.max(0.12, Math.min(inProgress, 1 - outProgress * 0.35)),
+        transform: `scale(${1.08 - inProgress * 0.05 + outProgress * 0.06})`,
+        filter: `brightness(${1 + flash * 0.55}) saturate(${1 + flash * 0.18})`,
+      };
+    }
+    case "cinematic_wipe": {
+      const reveal = Math.round((1 - inProgress) * 100);
+      return {
+        ...base,
+        opacity: Math.max(0.1, 1 - outProgress * 0.2),
+        transform: `translate3d(${(1 - inProgress) * 2 - outProgress * 2}%, 0, 0) scale(1.012)`,
+        clipPath:
+          inProgress < 1
+            ? `inset(0 0 0 ${reveal}% round 0px)`
+            : undefined,
+      };
+    }
+    default:
+      return base;
+  }
+}

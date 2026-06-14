@@ -24,6 +24,11 @@ export const VIDEO_TYPES: {
 
 export type ImageQualityId = "low" | "high" | "ultra_high";
 export type FullAiQualityId = "high" | "ultra_high";
+export type TransitionPresetId =
+  | "off"
+  | "whip_slide"
+  | "flash_zoom"
+  | "cinematic_wipe";
 
 export const IMAGE_QUALITY_OPTIONS: {
   id: ImageQualityId;
@@ -80,6 +85,13 @@ export const FULL_AI_QUALITY_OPTIONS: {
     resolutionLabel: "1080p",
   },
 ];
+
+export {
+  VISUAL_TRANSITION_PRESETS as TRANSITION_PRESETS,
+  getVisualTransitionPreset,
+  isVisualTransitionPresetId,
+  normalizeVisualTransitionPreset,
+} from "@/lib/remotion/transitions";
 
 export {
   VIDEO_STYLE_OPTIONS as VIDEO_STYLES,

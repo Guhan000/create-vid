@@ -7,7 +7,10 @@ import {
   getVoiceOptionByFormId,
   type ImageQualityId,
   isAllowedElevenLabsVoiceId,
+  isVisualTransitionPresetId,
   isValidVoiceFormId,
+  normalizeVisualTransitionPreset,
+  type TransitionPresetId,
   type VideoTypeId,
 } from "@/app/dashboard/components/faceless/constants";
 import { inngest } from "@/inngest";
@@ -62,6 +65,7 @@ export async function requestFacelessVideoGeneration(input: {
   musicSettings?: Partial<MusicSettings> | null;
   captionStyleId?: string | null;
   captionSettings?: Partial<CaptionSettings> | null;
+  transitionPreset?: TransitionPresetId | null;
 }): Promise<{ ok: true; generationId: string } | { ok: false; error: string }> {
   const trimmed = input.prompt.trim();
   if (trimmed.length < 8) {
@@ -136,6 +140,15 @@ export async function requestFacelessVideoGeneration(input: {
   const captionSettings = normalizeCaptionSettings(
     input.captionSettings ?? DEFAULT_CAPTION_SETTINGS,
   );
+  const transitionPreset =
+    input.videoType === "moving"
+      ? normalizeVisualTransitionPreset(input.transitionPreset ?? "whip_slide")
+      : input.videoType === "stock"
+        ? normalizeVisualTransitionPreset(input.transitionPreset ?? "off")
+        : null;
+  if (transitionPreset !== null && !isVisualTransitionPresetId(transitionPreset)) {
+    return { ok: false, error: "Invalid transition preset." };
+  }
 
   const supabase = await createClient();
   const {
@@ -176,6 +189,7 @@ export async function requestFacelessVideoGeneration(input: {
       music_settings: musicSettings,
       caption_style_id: captionStyleId,
       caption_settings: captionSettings,
+      transition_preset: transitionPreset,
     });
   if (insertError) {
     return {
@@ -204,6 +218,7 @@ export async function requestFacelessVideoGeneration(input: {
         musicSettings,
         captionStyleId,
         captionSettings,
+        transitionPreset,
       },
     });
     return { ok: true, generationId };

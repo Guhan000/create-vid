@@ -8,6 +8,7 @@ import type {
   VideoGenerationTalkingCharacterVoiceSource,
   VideoGenerationStatus,
   VideoGenerationStep,
+  VideoGenerationTransitionPresetId,
   VideoGenerationVideoTypeId,
 } from "@/lib/types/database";
 
@@ -41,6 +42,7 @@ export type VideoHistoryItem = {
   voiceId: string | null;
   musicTrackId: string | null;
   captionStyleId: string | null;
+  transitionPreset: VideoGenerationTransitionPresetId | null;
   durationSeconds: 30 | 60 | 90;
   createdAt: string;
   completedAt: string | null;
