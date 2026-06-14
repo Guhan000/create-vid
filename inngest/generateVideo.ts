@@ -494,7 +494,7 @@ export default inngest.createFunction(
                             aspect,
                           }),
                           aspectRatio: aspect,
-                          imageModelId: "black-forest-labs/flux-dev",
+                          imageModelId: "black-forest-labs/flux-2-max",
                         });
                       } catch (error) {
                         const nonRetriable = toNonRetriableImageError(error);
@@ -522,7 +522,7 @@ export default inngest.createFunction(
                           aspect,
                         }),
                         aspectRatio: aspect,
-                        imageModelId: "black-forest-labs/flux-dev",
+                        imageModelId: "black-forest-labs/flux-2-max",
                       });
                     } catch (error) {
                       const nonRetriable = toNonRetriableImageError(error);

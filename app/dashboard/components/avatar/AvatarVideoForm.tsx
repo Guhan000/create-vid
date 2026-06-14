@@ -691,7 +691,7 @@ export function AvatarVideoForm({
             ) : (
               <FormSection
                 title="Character format"
-                description="Flux Dev creates the original character frame, then Pruna P-Video animates it as a talking brainrot-style presenter."
+                description="Flux 2 Max creates the original character frame, then Pruna P-Video animates it as a talking brainrot-style presenter."
               >
                 <div className="grid gap-2 sm:grid-cols-2">
                   <div className="rounded-xl border border-cv-border bg-cv-bg-elevated/50 p-4">
@@ -720,7 +720,7 @@ export function AvatarVideoForm({
               title="Video quality"
               description={
                 isTalkingCharacter
-                  ? "Choose Pruna P-Video output resolution. The anchor image is generated with Flux Dev."
+                  ? "Choose Pruna P-Video output resolution. The anchor image is generated with Flux 2 Max."
                   : "Choose Pruna p-video-avatar output resolution."
               }
             >
@@ -770,7 +770,7 @@ export function AvatarVideoForm({
                           {option.label}
                         </span>
                         <span className="mt-1 block text-[11px] font-medium uppercase tracking-wide text-cv-text-tertiary">
-                          {isTalkingCharacter ? "Flux Dev + Pruna P-Video" : option.modelLabel} / {option.resolutionLabel}
+                          {isTalkingCharacter ? "Flux 2 Max + Pruna P-Video" : option.modelLabel} / {option.resolutionLabel}
                         </span>
                         <span className="mt-1.5 block text-xs leading-relaxed text-cv-text-tertiary">
                           {option.description}
