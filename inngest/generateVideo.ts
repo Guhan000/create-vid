@@ -19,6 +19,7 @@ import {
   DEFAULT_MUSIC_SETTINGS,
   type MusicSettings,
 } from "@/lib/music/catalog";
+import { alignScenesToTranscript } from "@/lib/remotion/scene-alignment";
 import { buildMainVideoInputProps } from "@/lib/remotion/build-input-props";
 import { VIDEO_FPS } from "@/lib/remotion/composition-config";
 import {
@@ -62,6 +63,8 @@ import type {
   VideoGenerationAvatarQualityId,
   VideoGenerationTalkingCharacterQualityId,
   VideoGenerationTalkingCharacterVoiceSource,
+  VideoGenerationScene,
+  VideoGenerationTranscript,
 } from "@/lib/types/database";
 import { generateVideoScriptPack } from "@/lib/video-script/generate-script-pack";
 import type { VideoScriptPack } from "@/lib/video-script/types";
@@ -95,6 +98,51 @@ function fullAiQualityToImageQuality(
   quality: VideoGenerationFullAiQualityId | null | undefined,
 ): VideoGenerationImageQualityId {
   return quality === "ultra_high" ? "ultra_high" : "high";
+}
+
+function scenesForTiming(script: VideoScriptPack): VideoGenerationScene[] {
+  return script.scenes.map((scene) => ({
+    index: scene.index,
+    voiceover: scene.voiceover,
+    imagePrompt: scene.imagePrompt,
+    stockSearchQuery: scene.stockSearchQuery ?? null,
+    image: null,
+    video: null,
+  }));
+}
+
+function transcriptDurationSeconds(transcript: VideoGenerationTranscript): number {
+  if (transcript.audioDurationSecs && transcript.audioDurationSecs > 0) {
+    return transcript.audioDurationSecs;
+  }
+  return transcript.words.reduce((max, word) => Math.max(max, word.end), 0);
+}
+
+function sceneClipDurationMap(params: {
+  script: VideoScriptPack;
+  transcript: VideoGenerationTranscript;
+  totalDurationSeconds: 30 | 60 | 90;
+}): Map<number, number> {
+  const aligned = alignScenesToTranscript(
+    scenesForTiming(params.script),
+    params.transcript,
+  );
+  const sourceDuration = Math.max(
+    0.1,
+    transcriptDurationSeconds(params.transcript) ||
+      aligned[aligned.length - 1]?.endSec ||
+      params.totalDurationSeconds,
+  );
+  const timingScale = params.totalDurationSeconds / sourceDuration;
+  return new Map(
+    aligned.map((scene) => [
+      scene.index,
+      Math.max(
+        1,
+        Math.min(10, Math.round((scene.endSec - scene.startSec) * timingScale)),
+      ),
+    ]),
+  );
 }
 
 export type VideoGenerationRequestedEvent = {
@@ -533,6 +581,11 @@ export default inngest.createFunction(
               totalDurationSeconds: durationSeconds,
               sceneCount: scriptResult.scenes.length,
             });
+            const clipDurationBySceneIndex = sceneClipDurationMap({
+              script: scriptResult,
+              transcript: transcriptResult,
+              totalDurationSeconds: durationSeconds,
+            });
             const resolution = fullAiQualityToResolution(
               fullAiQuality as FullAiQualityId,
             );
@@ -560,7 +613,9 @@ export default inngest.createFunction(
                         imageUrl: image.imageUrl,
                         prompt: composeStyledImagePrompt(scene.imagePrompt, videoStyle),
                         videoStyle,
-                        durationSeconds: clipDurationSeconds,
+                        durationSeconds:
+                          clipDurationBySceneIndex.get(scene.index) ??
+                          clipDurationSeconds,
                         resolution,
                       });
                     } catch (error) {
@@ -585,6 +640,11 @@ export default inngest.createFunction(
                 totalDurationSeconds: durationSeconds,
                 sceneCount: scriptResult.scenes.length,
               });
+              const clipDurationBySceneIndex = sceneClipDurationMap({
+                script: scriptResult,
+                transcript: transcriptResult,
+                totalDurationSeconds: durationSeconds,
+              });
               const usedSourceIds = new Set<string>();
               const providerOrder = [
                 stockSettings?.primaryProvider ?? "pexels",
@@ -608,7 +668,9 @@ export default inngest.createFunction(
                         title: scriptResult.title,
                         originalPrompt: prompt,
                         aspect,
-                        targetDurationSeconds: clipDurationSeconds,
+                        targetDurationSeconds:
+                          clipDurationBySceneIndex.get(scene.index) ??
+                          clipDurationSeconds,
                         excludeSourceIds: usedSourceIds,
                         providerOrder,
                       });
@@ -700,6 +762,11 @@ export default inngest.createFunction(
                       totalDurationSeconds: durationSeconds,
                       sceneCount: scriptResult.scenes.length,
                     });
+                    const clipDurationBySceneIndex = sceneClipDurationMap({
+                      script: scriptResult,
+                      transcript: transcriptResult,
+                      totalDurationSeconds: durationSeconds,
+                    });
                     const imageBySceneIndex = new Map(
                       imageResults.map((image) => [image.sceneIndex, image]),
                     );
@@ -726,7 +793,9 @@ export default inngest.createFunction(
                                 speechText: scene.voiceover,
                                 voiceSource: resolvedVoiceSource,
                                 audioUrl: null,
-                                targetDurationSeconds: clipDurationSeconds,
+                                targetDurationSeconds:
+                                  clipDurationBySceneIndex.get(scene.index) ??
+                                  clipDurationSeconds,
                                 resolution,
                               });
                             } catch (error) {

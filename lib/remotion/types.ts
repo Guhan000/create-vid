@@ -14,6 +14,7 @@ export type RenderScene = {
   videoDurationSeconds?: number | null;
   videoPlaybackRate?: number;
   videoMuted?: boolean;
+  videoShouldLoop?: boolean;
   /** Inclusive start of this scene in frames (relative to the video start). */
   startFrame: number;
   /** Exclusive end frame. */

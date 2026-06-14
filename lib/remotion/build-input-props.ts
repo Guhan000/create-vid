@@ -91,6 +91,21 @@ function scaleSeconds(value: number, scale: number, maxSeconds: number): number 
   return Math.max(0, Math.min(maxSeconds, value * scale));
 }
 
+function fitVideoPlaybackRate(params: {
+  videoDurationSeconds: number | null;
+  sceneDurationSeconds: number;
+  fallbackRate: number;
+}): number {
+  if (
+    !params.videoDurationSeconds ||
+    params.videoDurationSeconds <= 0 ||
+    params.sceneDurationSeconds <= 0
+  ) {
+    return params.fallbackRate;
+  }
+  return clampPlaybackRate(params.videoDurationSeconds / params.sceneDurationSeconds);
+}
+
 /**
  * Pure orchestrator that turns the persisted generation data into a ready-to-
  * render Remotion input payload. Runs in the Inngest function (server side)
@@ -127,14 +142,25 @@ export function buildMainVideoInputProps(
             startSec + 0.1,
             scaleSeconds(s.endSec, timingScale, totalSec),
           );
+      const sceneDurationSeconds = Math.max(0.1, endSec - startSec);
+      const videoPlaybackRate = input.syncSceneVideoToTarget
+        ? voicePlaybackRate
+        : input.preferSceneVideo
+          ? fitVideoPlaybackRate({
+              videoDurationSeconds: s.videoDurationSeconds,
+              sceneDurationSeconds,
+              fallbackRate: 1,
+            })
+          : 1;
       return {
         index: s.index,
         sourceType: input.preferSceneVideo ? "video" : "image",
         imageUrl: s.imageUrl ?? "",
         videoUrl: s.videoUrl,
         videoDurationSeconds: s.videoDurationSeconds,
-        videoPlaybackRate: input.syncSceneVideoToTarget ? voicePlaybackRate : 1,
+        videoPlaybackRate,
         videoMuted: s.videoMuted,
+        videoShouldLoop: false,
         startFrame: secondsToFrames(startSec),
         endFrame: secondsToFrames(endSec),
         animation: pickSceneAnimation(i),

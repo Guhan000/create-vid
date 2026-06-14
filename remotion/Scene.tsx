@@ -22,6 +22,7 @@ export const Scene: React.FC<{
   videoDurationSeconds?: number | null;
   videoPlaybackRate?: number;
   videoMuted?: boolean;
+  videoShouldLoop?: boolean;
   animation: SceneAnimation;
   durationInFrames: number;
 }> = ({
@@ -31,6 +32,7 @@ export const Scene: React.FC<{
   videoDurationSeconds,
   videoPlaybackRate = 1,
   videoMuted = true,
+  videoShouldLoop = false,
   animation,
   durationInFrames,
 }) => {
@@ -66,22 +68,20 @@ export const Scene: React.FC<{
   return (
     <AbsoluteFill style={{ backgroundColor: "#000000", overflow: "hidden" }}>
       {sourceType === "video" && videoUrl ? (
-        <Loop durationInFrames={videoLoopFrames}>
-          <OffthreadVideo
+        videoShouldLoop ? (
+          <LoopedSceneVideo
             src={videoUrl}
             muted={videoMuted}
             playbackRate={videoPlaybackRate}
-            style={{
-              position: "absolute",
-              top: 0,
-              left: 0,
-              width: "100%",
-              height: "100%",
-              objectFit: "cover",
-              transform: "scale(1.01)",
-            }}
+            durationInFrames={videoLoopFrames}
           />
-        </Loop>
+        ) : (
+          <SceneVideo
+            src={videoUrl}
+            muted={videoMuted}
+            playbackRate={videoPlaybackRate}
+          />
+        )
       ) : (
         <Img
           src={imageUrl}
@@ -101,6 +101,51 @@ export const Scene: React.FC<{
     </AbsoluteFill>
   );
 };
+
+function SceneVideo({
+  src,
+  muted,
+  playbackRate,
+}: {
+  src: string;
+  muted: boolean;
+  playbackRate: number;
+}): React.ReactElement {
+  return (
+    <OffthreadVideo
+      src={src}
+      muted={muted}
+      playbackRate={playbackRate}
+      style={{
+        position: "absolute",
+        top: 0,
+        left: 0,
+        width: "100%",
+        height: "100%",
+        objectFit: "cover",
+        transform: "scale(1.01)",
+      }}
+    />
+  );
+}
+
+function LoopedSceneVideo({
+  src,
+  muted,
+  playbackRate,
+  durationInFrames,
+}: {
+  src: string;
+  muted: boolean;
+  playbackRate: number;
+  durationInFrames: number;
+}): React.ReactElement {
+  return (
+    <Loop durationInFrames={durationInFrames}>
+      <SceneVideo src={src} muted={muted} playbackRate={playbackRate} />
+    </Loop>
+  );
+}
 
 function buildTransform(
   animation: SceneAnimation,
