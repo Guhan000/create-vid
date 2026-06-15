@@ -60,6 +60,7 @@ export const MainVideo: React.FC<MainVideoInputProps> = (props) => {
                 videoPlaybackRate={scene.videoPlaybackRate}
                 videoMuted={scene.videoMuted}
                 videoShouldLoop={scene.videoShouldLoop}
+                transformPreset={scene.transformPreset}
                 animation={scene.animation}
                 durationInFrames={duration}
               />
@@ -200,6 +201,42 @@ function buildTransitionStyle(params: {
           inProgress < 1
             ? `inset(0 0 0 ${reveal}% round 0px)`
             : undefined,
+      };
+    }
+    case "dreamy_zoom": {
+      const bloom = Math.max(1 - inProgress, outProgress);
+      return {
+        ...base,
+        opacity: Math.max(0.08, Math.min(inProgress, 1 - outProgress * 0.25)),
+        transform: `scale(${1.16 - inProgress * 0.1 + outProgress * 0.08}) rotate(${(1 - inProgress - outProgress) * 0.35}deg)`,
+        filter: `blur(${bloom * 3.5}px) brightness(${1 + bloom * 0.18}) saturate(${1 + bloom * 0.2})`,
+      };
+    }
+    case "film_burn": {
+      const burn = Math.max(1 - inProgress, outProgress);
+      return {
+        ...base,
+        opacity: Math.max(0.14, Math.min(inProgress, 1 - outProgress * 0.3)),
+        transform: `scale(${1.035 + burn * 0.035})`,
+        filter: `sepia(${burn * 0.35}) brightness(${1 + burn * 0.7}) saturate(${1 + burn * 0.35})`,
+      };
+    }
+    case "cross_zoom": {
+      const zoom = Math.max(1 - inProgress, outProgress);
+      return {
+        ...base,
+        opacity: Math.max(0.1, Math.min(inProgress, 1 - outProgress * 0.4)),
+        transform: `translate3d(${(1 - inProgress) * 3 - outProgress * 3}%, 0, 0) scale(${1.02 + zoom * 0.18})`,
+        filter: `blur(${zoom * 4.5}px) contrast(${1 + zoom * 0.08})`,
+      };
+    }
+    case "ripple_warp": {
+      const warp = Math.max(1 - inProgress, outProgress);
+      return {
+        ...base,
+        opacity: Math.max(0.12, Math.min(inProgress, 1 - outProgress * 0.25)),
+        transform: `translate3d(${(1 - inProgress) * 4 - outProgress * 4}%, ${Math.sin(params.absoluteFrame * 0.45) * warp * 1.2}%, 0) scale(${1.025 + warp * 0.04}) rotate(${Math.sin(params.absoluteFrame * 0.25) * warp * 0.45}deg)`,
+        filter: `blur(${warp * 2.75}px) saturate(${1 + warp * 0.25})`,
       };
     }
     default:

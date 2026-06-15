@@ -23,6 +23,7 @@ import { alignScenesToTranscript } from "@/lib/remotion/scene-alignment";
 import { buildMainVideoInputProps } from "@/lib/remotion/build-input-props";
 import { VIDEO_FPS } from "@/lib/remotion/composition-config";
 import type { VisualTransitionPresetId } from "@/lib/remotion/transitions";
+import type { VisualTransformPresetId } from "@/lib/remotion/transforms";
 import {
   triggerRemotionRender,
   waitForRemotionRender,
@@ -176,6 +177,7 @@ export type VideoGenerationRequestedEvent = {
     captionStyleId: string | null;
     captionSettings?: CaptionSettings | null;
     transitionPreset?: VisualTransitionPresetId | null;
+    transformPreset?: VisualTransformPresetId | null;
     aspect: VideoGenerationAspect;
   };
 };
@@ -331,6 +333,7 @@ export default inngest.createFunction(
       captionStyleId,
       captionSettings = DEFAULT_CAPTION_SETTINGS,
       transitionPreset = null,
+      transformPreset = null,
       aspect,
     } = event.data;
 
@@ -348,6 +351,17 @@ export default inngest.createFunction(
     }
 
     // ─── 1. Script ────────────────────────────────────────────────────────
+    const renderTransitionPreset: VisualTransitionPresetId | null =
+      generationMode === "moving_ai"
+        ? transitionPreset ?? "whip_slide"
+        : generationMode === "full_ai"
+          ? transitionPreset ?? "dreamy_zoom"
+          : generationMode === "talking_character"
+            ? transitionPreset ?? "ripple_warp"
+            : null;
+    const renderTransformPreset: VisualTransformPresetId | null =
+      generationMode === "moving_ai" ? transformPreset : null;
+
     const scriptResult = await step.run(
       "generate-video-script",
       async (): Promise<VideoScriptPack> => {
@@ -911,7 +925,8 @@ export default inngest.createFunction(
         musicSettings,
         captionStyleId,
         captionSettings,
-        transitionPreset,
+        transitionPreset: renderTransitionPreset,
+        transformPreset: renderTransformPreset,
         preferSceneVideo:
           generationMode === "full_ai" ||
           generationMode === "stock" ||

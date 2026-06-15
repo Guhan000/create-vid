@@ -16,6 +16,10 @@ import {
   normalizeVisualTransitionPreset,
   type VisualTransitionPresetId,
 } from "@/lib/remotion/transitions";
+import {
+  normalizeVisualTransformPreset,
+  type VisualTransformPresetId,
+} from "@/lib/remotion/transforms";
 import type {
   RenderBackgroundMusic,
   MainVideoInputProps,
@@ -53,6 +57,7 @@ export type BuildInputPropsInput = {
   musicSettings?: Partial<MusicSettings> | null;
   captionSettings?: Partial<CaptionSettings> | null;
   transitionPreset?: VisualTransitionPresetId | null;
+  transformPreset?: VisualTransformPresetId | null;
   preferSceneVideo?: boolean;
   syncSceneVideoToTarget?: boolean;
 };
@@ -166,6 +171,9 @@ export function buildMainVideoInputProps(
         videoPlaybackRate,
         videoMuted: s.videoMuted,
         videoShouldLoop: false,
+        transformPreset: input.preferSceneVideo
+          ? null
+          : normalizeVisualTransformPreset(input.transformPreset),
         startFrame: secondsToFrames(startSec),
         endFrame: secondsToFrames(endSec),
         animation: pickSceneAnimation(i),
@@ -239,6 +247,9 @@ export function buildMainVideoInputProps(
     voicePlaybackRate,
     backgroundMusic,
     transitionPreset: normalizeVisualTransitionPreset(input.transitionPreset),
+    transformPreset: input.preferSceneVideo
+      ? null
+      : normalizeVisualTransformPreset(input.transformPreset),
     title: input.title,
     scenes: renderScenes,
     captions: {

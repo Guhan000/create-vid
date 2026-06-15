@@ -7,6 +7,7 @@ import {
   applyCaptionSettings,
   DEFAULT_CAPTION_SETTINGS,
   DEFAULT_MUSIC_SETTINGS,
+  DEFAULT_VISUAL_TRANSFORM_PRESET,
   FULL_AI_QUALITY_OPTIONS,
   buildMusicPreviewPath,
   DURATION_OPTIONS,
@@ -25,7 +26,9 @@ import {
   type MusicMood,
   type MusicSettings,
   type MusicTrack,
+  type TransformPresetId,
   type TransitionPresetId,
+  TRANSFORM_PRESETS,
   TRANSITION_PRESETS,
   type VideoTypeId,
   VIDEO_STYLES,
@@ -251,6 +254,9 @@ export function FacelessVideoForm(): React.ReactElement {
   const [styleId, setStyleId] = useState<string | null>(VIDEO_STYLES[0]?.id ?? null);
   const [transitionPreset, setTransitionPreset] =
     useState<TransitionPresetId>("whip_slide");
+  const [transformPreset, setTransformPreset] = useState<TransformPresetId>(
+    DEFAULT_VISUAL_TRANSFORM_PRESET,
+  );
   const [aspect, setAspect] = useState<AspectRatioId>("9:16");
   const [durationSeconds, setDurationSeconds] = useState<DurationSecondsId>(60);
   const [selectedVoiceId, setSelectedVoiceId] = useState<string | null>(
@@ -789,11 +795,15 @@ export function FacelessVideoForm(): React.ReactElement {
     if (next === "stock") {
       setStyleId(null);
       setTransitionPreset("off");
+      setTransformPreset(DEFAULT_VISUAL_TRANSFORM_PRESET);
     } else if (!styleId) {
       setStyleId(VIDEO_STYLES[0]?.id ?? null);
     }
-    if (next === "moving" && transitionPreset === "off") {
+    if (next === "moving") {
       setTransitionPreset("whip_slide");
+    }
+    if (next === "full_ai") {
+      setTransitionPreset("dreamy_zoom");
     }
   }
 
@@ -821,9 +831,10 @@ export function FacelessVideoForm(): React.ReactElement {
           captionStyleId: captionId,
           captionSettings,
           transitionPreset:
-            videoType === "moving" || videoType === "stock"
+            videoType === "moving" || videoType === "full_ai"
               ? transitionPreset
               : null,
+          transformPreset: videoType === "moving" ? transformPreset : null,
         });
         if (result.ok) {
           // Land the user on the History page so they can watch the new card
@@ -1219,9 +1230,7 @@ export function FacelessVideoForm(): React.ReactElement {
                       Voice
                     </span>
                     <span className="mt-0.5 block truncate text-sm font-medium text-cv-text-primary">
-                      {selectedVoiceId === null
-                        ? "No voiceover"
-                        : voice?.name ?? selectedVoiceName}
+                      {voice?.name ?? selectedVoiceName}
                     </span>
                   </span>
                 </span>
@@ -1278,48 +1287,107 @@ export function FacelessVideoForm(): React.ReactElement {
             </div>
             </FormSection>
 
-            {videoType === "moving" || videoType === "stock" ? (
+            {videoType === "moving" || videoType === "full_ai" ? (
               <FormSection
                 title="Advanced"
                 description={
-                  videoType === "stock"
-                    ? "Stock defaults to clean cuts so provider footage stays natural. Enable a transition only when the edit needs extra energy."
-                    : "Choose a Remotion scene transition for the final edit. Moving AI defaults to a fast, social-ready cut."
+                  videoType === "moving"
+                    ? "Tune Remotion transitions and still-image motion for a more premium final edit."
+                    : "Choose a Remotion scene transition for generated AI video clips."
                 }
               >
-                <div className="grid gap-2 sm:grid-cols-2">
-                  {TRANSITION_PRESETS.map((preset) => {
-                    const selected = transitionPreset === preset.id;
-                    return (
-                      <button
-                        key={preset.id}
-                        type="button"
-                        onClick={() => setTransitionPreset(preset.id)}
-                        className={cn(
-                          "rounded-xl border p-3.5 text-left transition sm:p-4",
-                          selected
-                            ? "border-cv-border-strong bg-cv-gold-subtle ring-1 ring-cv-gold-muted"
-                            : "border-cv-border bg-cv-bg-elevated/40 hover:border-cv-border-strong hover:bg-cv-bg-elevated/70",
-                        )}
-                      >
-                        <span className="flex items-start justify-between gap-3">
-                          <span className="min-w-0">
-                            <span className="block text-sm font-semibold text-cv-text-primary">
-                              {preset.label}
+                <div className="space-y-5">
+                  <div>
+                    <div className="mb-2 flex items-center justify-between gap-3">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-cv-text-tertiary">
+                        Scene transition
+                      </p>
+                      <span className="text-[11px] text-cv-text-tertiary">
+                        Default applied
+                      </span>
+                    </div>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {TRANSITION_PRESETS.filter((preset) => preset.id !== "off").map((preset) => {
+                        const selected = transitionPreset === preset.id;
+                        return (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            onClick={() => setTransitionPreset(preset.id)}
+                            className={cn(
+                              "rounded-xl border p-3.5 text-left transition sm:p-4",
+                              selected
+                                ? "border-cv-border-strong bg-cv-gold-subtle ring-1 ring-cv-gold-muted"
+                                : "border-cv-border bg-cv-bg-elevated/40 hover:border-cv-border-strong hover:bg-cv-bg-elevated/70",
+                            )}
+                          >
+                            <span className="flex items-start justify-between gap-3">
+                              <span className="min-w-0">
+                                <span className="block text-sm font-semibold text-cv-text-primary">
+                                  {preset.label}
+                                </span>
+                                <span className="mt-1 block text-xs leading-relaxed text-cv-text-tertiary">
+                                  {preset.description}
+                                </span>
+                              </span>
+                              {selected ? (
+                                <span className="shrink-0 rounded-full border border-cv-gold-bright/50 bg-cv-bg-deep/70 px-2 py-0.5 text-[10px] font-semibold text-cv-gold-bright">
+                                  Selected
+                                </span>
+                              ) : null}
                             </span>
-                            <span className="mt-1 block text-xs leading-relaxed text-cv-text-tertiary">
-                              {preset.description}
-                            </span>
-                          </span>
-                          {selected ? (
-                            <span className="shrink-0 rounded-full border border-cv-gold-bright/50 bg-cv-bg-deep/70 px-2 py-0.5 text-[10px] font-semibold text-cv-gold-bright">
-                              Selected
-                            </span>
-                          ) : null}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {videoType === "moving" ? (
+                    <div>
+                      <div className="mb-2 flex items-center justify-between gap-3">
+                        <p className="text-xs font-semibold uppercase tracking-wider text-cv-text-tertiary">
+                          Image transform
+                        </p>
+                        <span className="text-[11px] text-cv-text-tertiary">
+                          Moving AI only
                         </span>
-                      </button>
-                    );
-                  })}
+                      </div>
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        {TRANSFORM_PRESETS.map((preset) => {
+                          const selected = transformPreset === preset.id;
+                          return (
+                            <button
+                              key={preset.id}
+                              type="button"
+                              onClick={() => setTransformPreset(preset.id)}
+                              className={cn(
+                                "rounded-xl border p-3.5 text-left transition sm:p-4",
+                                selected
+                                  ? "border-cv-border-strong bg-cv-gold-subtle ring-1 ring-cv-gold-muted"
+                                  : "border-cv-border bg-cv-bg-elevated/40 hover:border-cv-border-strong hover:bg-cv-bg-elevated/70",
+                              )}
+                            >
+                              <span className="flex items-start justify-between gap-3">
+                                <span className="min-w-0">
+                                  <span className="block text-sm font-semibold text-cv-text-primary">
+                                    {preset.label}
+                                  </span>
+                                  <span className="mt-1 block text-xs leading-relaxed text-cv-text-tertiary">
+                                    {preset.description}
+                                  </span>
+                                </span>
+                                {selected ? (
+                                  <span className="shrink-0 rounded-full border border-cv-gold-bright/50 bg-cv-bg-deep/70 px-2 py-0.5 text-[10px] font-semibold text-cv-gold-bright">
+                                    Selected
+                                  </span>
+                                ) : null}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ) : null}
                 </div>
               </FormSection>
             ) : null}
@@ -1518,40 +1586,6 @@ export function FacelessVideoForm(): React.ReactElement {
           </div>
 
           <div className="cv-scrollbar-dashboard min-h-0 flex-1 overflow-y-auto pr-1 pt-3">
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedVoiceId(null);
-                setSelectedVoiceName("No voiceover");
-                setVoicePreviewError(null);
-                voicePreviewAudioRef.current?.pause();
-                setActiveVoiceId(null);
-              }}
-              className={cn(
-                "mb-3 flex w-full items-center justify-between gap-3 rounded-xl border p-3 text-left transition sm:p-3.5",
-                selectedVoiceId === null
-                  ? "border-cv-border-strong bg-cv-gold-subtle ring-1 ring-cv-gold-muted"
-                  : "border-cv-border bg-cv-bg-elevated/50 hover:border-cv-border-strong hover:bg-cv-bg-elevated",
-              )}
-            >
-              <span className="flex min-w-0 items-center gap-3">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-cv-border bg-cv-bg-deep/60 text-cv-text-tertiary">
-                  <Mic className="h-4 w-4" aria-hidden />
-                </span>
-                <span className="min-w-0">
-                  <span className="block text-sm font-semibold text-cv-text-primary">
-                    No voiceover
-                  </span>
-                  <span className="text-xs text-cv-text-tertiary">
-                    Render visuals, music, and captions without narration.
-                  </span>
-                </span>
-              </span>
-              {selectedVoiceId === null ? (
-                <span className="text-[11px] font-medium text-cv-gold-bright">Selected</span>
-              ) : null}
-            </button>
-
             {recentVoices.length > 0 ? (
               <div className="mb-4 space-y-2">
                 <div className="flex items-center gap-2">
@@ -1679,9 +1713,7 @@ export function FacelessVideoForm(): React.ReactElement {
                 Selected voice
               </p>
               <p className="truncate text-sm font-semibold text-cv-text-primary">
-                {selectedVoiceId === null
-                  ? "No voiceover"
-                  : voice?.name ?? selectedVoiceName}
+                {voice?.name ?? selectedVoiceName}
               </p>
             </div>
             <button

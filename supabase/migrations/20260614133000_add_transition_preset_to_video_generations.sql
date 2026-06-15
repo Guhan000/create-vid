@@ -1,4 +1,4 @@
--- Faceless moving/stock videos can choose a Remotion transition preset between
+-- Moving AI, Full AI, and talking-character videos can choose a Remotion transition preset between
 -- scene cuts. Nullable keeps older rows backward-safe; app code normalizes null
 -- to the appropriate default per video type.
 
@@ -33,6 +33,10 @@ alter table public.video_generations
       'off',
       'whip_slide',
       'flash_zoom',
-      'cinematic_wipe'
+      'cinematic_wipe',
+      'dreamy_zoom',
+      'film_burn',
+      'cross_zoom',
+      'ripple_warp'
     )
   );

@@ -1,4 +1,6 @@
 import type { SceneAnimation } from "../lib/remotion/types";
+import type { VisualTransformPresetId } from "../lib/remotion/transforms";
+import { normalizeVisualTransformPreset } from "../lib/remotion/transforms";
 import {
   AbsoluteFill,
   Img,
@@ -23,6 +25,7 @@ export const Scene: React.FC<{
   videoPlaybackRate?: number;
   videoMuted?: boolean;
   videoShouldLoop?: boolean;
+  transformPreset?: VisualTransformPresetId | null;
   animation: SceneAnimation;
   durationInFrames: number;
 }> = ({
@@ -33,6 +36,7 @@ export const Scene: React.FC<{
   videoPlaybackRate = 1,
   videoMuted = true,
   videoShouldLoop = false,
+  transformPreset,
   animation,
   durationInFrames,
 }) => {
@@ -53,7 +57,11 @@ export const Scene: React.FC<{
   });
   const drift = 1.04 + driftProgress * 0.04;
 
-  const transform = buildTransform(animation, intro, drift);
+  const transform = `${buildTransform(animation, intro, drift)} ${buildMotionTransform({
+    preset: transformPreset,
+    frame,
+    durationInFrames,
+  })}`;
   const opacity = animation === "fadeIn" ? Math.max(0, Math.min(1, intro)) : 1;
   const videoLoopFrames = Math.max(
     1,
@@ -169,5 +177,40 @@ function buildTransform(
       const yPct = -(1 - clamped) * 12;
       return `translate3d(0, ${yPct}%, 0) scale(${drift})`;
     }
+  }
+}
+
+function buildMotionTransform({
+  preset,
+  frame,
+  durationInFrames,
+}: {
+  preset: VisualTransformPresetId | null | undefined;
+  frame: number;
+  durationInFrames: number;
+}): string {
+  const id = normalizeVisualTransformPreset(preset);
+  const progress = interpolate(frame, [0, durationInFrames], [0, 1], {
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+  });
+  const wave = Math.sin(progress * Math.PI * 2);
+  const softWave = Math.sin(progress * Math.PI);
+
+  switch (id) {
+    case "cinematic_drift":
+      return `translate3d(${progress * -2.2}%, ${softWave * -0.8}%, 0) scale(${1 + progress * 0.035})`;
+    case "slow_push":
+      return `translate3d(0, ${progress * -1.1}%, 0) scale(${1 + progress * 0.075})`;
+    case "parallax_float":
+      return `translate3d(${wave * 1.8}%, ${Math.cos(progress * Math.PI * 2) * 1.1}%, 0) scale(${1.045 + softWave * 0.025})`;
+    case "orbit_tilt":
+      return `translate3d(${wave * 1.35}%, ${softWave * -1.2}%, 0) rotate(${wave * 0.7}deg) scale(${1.045 + progress * 0.035})`;
+    case "punch_zoom": {
+      const pulse = Math.sin(progress * Math.PI * 6) * 0.012;
+      return `scale(${1.035 + progress * 0.04 + pulse}) translate3d(0, ${softWave * -0.8}%, 0)`;
+    }
+    case "handheld_sway":
+      return `translate3d(${Math.sin(frame * 0.18) * 0.45}%, ${Math.cos(frame * 0.13) * 0.32}%, 0) rotate(${Math.sin(frame * 0.11) * 0.35}deg) scale(1.055)`;
   }
 }

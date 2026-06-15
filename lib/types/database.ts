@@ -48,7 +48,18 @@ export type VideoGenerationTransitionPresetId =
   | "off"
   | "whip_slide"
   | "flash_zoom"
-  | "cinematic_wipe";
+  | "cinematic_wipe"
+  | "dreamy_zoom"
+  | "film_burn"
+  | "cross_zoom"
+  | "ripple_warp";
+export type VideoGenerationTransformPresetId =
+  | "cinematic_drift"
+  | "slow_push"
+  | "parallax_float"
+  | "orbit_tilt"
+  | "punch_zoom"
+  | "handheld_sway";
 export type VideoGenerationDuration = 30 | 60 | 90;
 
 export type VideoGenerationMusicSettings = {
@@ -152,6 +163,7 @@ export type VideoGenerationRow = {
   talking_character_quality: VideoGenerationTalkingCharacterQualityId | null;
   talking_character_voice_source: VideoGenerationTalkingCharacterVoiceSource | null;
   transition_preset: VideoGenerationTransitionPresetId | null;
+  transform_preset: VideoGenerationTransformPresetId | null;
 
   title: string | null;
   full_voiceover_script: string | null;
@@ -220,6 +232,7 @@ export type VideoGenerationInsert = Pick<
       | "talking_character_quality"
       | "talking_character_voice_source"
       | "transition_preset"
+      | "transform_preset"
     >
   >;
 

@@ -28,7 +28,18 @@ export type TransitionPresetId =
   | "off"
   | "whip_slide"
   | "flash_zoom"
-  | "cinematic_wipe";
+  | "cinematic_wipe"
+  | "dreamy_zoom"
+  | "film_burn"
+  | "cross_zoom"
+  | "ripple_warp";
+export type TransformPresetId =
+  | "cinematic_drift"
+  | "slow_push"
+  | "parallax_float"
+  | "orbit_tilt"
+  | "punch_zoom"
+  | "handheld_sway";
 
 export const IMAGE_QUALITY_OPTIONS: {
   id: ImageQualityId;
@@ -92,6 +103,13 @@ export {
   isVisualTransitionPresetId,
   normalizeVisualTransitionPreset,
 } from "@/lib/remotion/transitions";
+export {
+  DEFAULT_VISUAL_TRANSFORM_PRESET,
+  VISUAL_TRANSFORM_PRESETS as TRANSFORM_PRESETS,
+  getVisualTransformPreset,
+  isVisualTransformPresetId,
+  normalizeVisualTransformPreset,
+} from "@/lib/remotion/transforms";
 
 export {
   VIDEO_STYLE_OPTIONS as VIDEO_STYLES,

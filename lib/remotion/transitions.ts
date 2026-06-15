@@ -2,7 +2,11 @@ export type VisualTransitionPresetId =
   | "off"
   | "whip_slide"
   | "flash_zoom"
-  | "cinematic_wipe";
+  | "cinematic_wipe"
+  | "dreamy_zoom"
+  | "film_burn"
+  | "cross_zoom"
+  | "ripple_warp";
 
 export type VisualTransitionPreset = {
   id: VisualTransitionPresetId;
@@ -34,6 +38,30 @@ export const VISUAL_TRANSITION_PRESETS: VisualTransitionPreset[] = [
     id: "cinematic_wipe",
     label: "Cinematic Wipe",
     description: "Soft directional reveal that feels polished without being noisy.",
+    durationFrames: 16,
+  },
+  {
+    id: "dreamy_zoom",
+    label: "Dreamy Zoom",
+    description: "Smooth push-through with a soft focus bloom for premium AI scenes.",
+    durationFrames: 18,
+  },
+  {
+    id: "film_burn",
+    label: "Film Burn",
+    description: "Warm flash-and-fade transition with analog social-edit energy.",
+    durationFrames: 14,
+  },
+  {
+    id: "cross_zoom",
+    label: "Cross Zoom",
+    description: "High-energy zoom blend for dynamic full-AI and character cuts.",
+    durationFrames: 12,
+  },
+  {
+    id: "ripple_warp",
+    label: "Ripple Warp",
+    description: "A subtle warp-style push that makes surreal or brainrot scenes pop.",
     durationFrames: 16,
   },
 ];

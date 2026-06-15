@@ -9,6 +9,7 @@ import type {
   VideoGenerationStatus,
   VideoGenerationStep,
   VideoGenerationTransitionPresetId,
+  VideoGenerationTransformPresetId,
   VideoGenerationVideoTypeId,
 } from "@/lib/types/database";
 
@@ -43,6 +44,7 @@ export type VideoHistoryItem = {
   musicTrackId: string | null;
   captionStyleId: string | null;
   transitionPreset: VideoGenerationTransitionPresetId | null;
+  transformPreset: VideoGenerationTransformPresetId | null;
   durationSeconds: 30 | 60 | 90;
   createdAt: string;
   completedAt: string | null;

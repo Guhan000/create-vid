@@ -2,6 +2,7 @@
 // webpack reserves the "@" alias for Remotion internals.
 import type { CaptionRender, CaptionStyleId } from "../captions/styles";
 import type { VisualTransitionPresetId } from "./transitions";
+import type { VisualTransformPresetId } from "./transforms";
 import type { VideoGenerationAspectId } from "../types/database";
 
 /** Per-scene image animation. Picked deterministically from the scene index. */
@@ -16,6 +17,7 @@ export type RenderScene = {
   videoPlaybackRate?: number;
   videoMuted?: boolean;
   videoShouldLoop?: boolean;
+  transformPreset?: VisualTransformPresetId | null;
   /** Inclusive start of this scene in frames (relative to the video start). */
   startFrame: number;
   /** Exclusive end frame. */
@@ -55,6 +57,7 @@ export type MainVideoInputProps = {
   voicePlaybackRate: number;
   backgroundMusic: RenderBackgroundMusic | null;
   transitionPreset: VisualTransitionPresetId;
+  transformPreset: VisualTransformPresetId | null;
   /** Optional title overlay during the first second or two (skipped for v1). */
   title: string | null;
   scenes: RenderScene[];
@@ -74,6 +77,7 @@ export const DEFAULT_INPUT_PROPS: MainVideoInputProps = {
   voicePlaybackRate: 1,
   backgroundMusic: null,
   transitionPreset: "off",
+  transformPreset: null,
   title: null,
   scenes: [],
   captions: {

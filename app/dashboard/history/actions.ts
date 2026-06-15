@@ -16,6 +16,7 @@ import type {
   VideoGenerationTalkingCharacterQualityId,
   VideoGenerationTalkingCharacterVoiceSource,
   VideoGenerationTransitionPresetId,
+  VideoGenerationTransformPresetId,
   VideoGenerationVideoTypeId,
 } from "@/lib/types/database";
 import { inngest } from "@/inngest";
@@ -55,6 +56,7 @@ const HISTORY_SELECT = [
   "caption_style_id",
   "caption_settings",
   "transition_preset",
+  "transform_preset",
   "stock_settings",
   "duration_seconds",
   "created_at",
@@ -88,6 +90,7 @@ type HistoryRow = {
   caption_style_id: string | null;
   caption_settings: VideoGenerationCaptionSettings;
   transition_preset: VideoGenerationTransitionPresetId | null;
+  transform_preset: VideoGenerationTransformPresetId | null;
   stock_settings: VideoGenerationStockSettings;
   duration_seconds: 30 | 60 | 90;
   created_at: string;
@@ -137,6 +140,7 @@ function rowToItem(row: HistoryRow): VideoHistoryItem {
     musicTrackId: row.music_track_id,
     captionStyleId: row.caption_style_id,
     transitionPreset: row.transition_preset,
+    transformPreset: row.transform_preset,
     durationSeconds: row.duration_seconds,
     createdAt: row.created_at,
     completedAt: row.completed_at,
@@ -230,6 +234,7 @@ export async function retryVideoGeneration(
         "caption_style_id",
         "caption_settings",
         "transition_preset",
+        "transform_preset",
         "stock_settings",
       ].join(", "),
     )
@@ -264,6 +269,7 @@ export async function retryVideoGeneration(
     | "caption_style_id"
     | "caption_settings"
     | "transition_preset"
+    | "transform_preset"
     | "stock_settings"
   >;
 
@@ -350,6 +356,7 @@ export async function retryVideoGeneration(
       caption_style_id: source.caption_style_id,
       caption_settings: source.caption_settings,
       transition_preset: source.transition_preset,
+      transform_preset: source.transform_preset,
     });
 
   if (insertError) {
@@ -389,6 +396,7 @@ export async function retryVideoGeneration(
         captionStyleId: source.caption_style_id,
         captionSettings: source.caption_settings,
         transitionPreset: source.transition_preset,
+        transformPreset: source.transform_preset,
       },
     });
     return { ok: true, generationId };

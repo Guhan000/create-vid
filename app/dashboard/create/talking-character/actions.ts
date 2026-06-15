@@ -27,6 +27,8 @@ import {
 import { createClient } from "@/lib/supabase/server";
 import { DEFAULT_STOCK_SETTINGS } from "@/lib/stock-video/types";
 
+const TALKING_CHARACTER_TRANSITION_PRESET = "ripple_warp";
+
 export type TalkingCharacterQualityId = "high" | "ultra_high";
 export type TalkingCharacterVoiceSource = "manual" | "video";
 
@@ -151,6 +153,7 @@ export async function requestTalkingCharacterVideoGeneration(input: {
       music_settings: musicSettings,
       caption_style_id: captionStyleId,
       caption_settings: captionSettings,
+      transition_preset: TALKING_CHARACTER_TRANSITION_PRESET,
     });
   if (insertError) {
     return {
@@ -183,6 +186,7 @@ export async function requestTalkingCharacterVideoGeneration(input: {
         musicSettings,
         captionStyleId,
         captionSettings,
+        transitionPreset: TALKING_CHARACTER_TRANSITION_PRESET,
       },
     });
     return { ok: true, generationId };
