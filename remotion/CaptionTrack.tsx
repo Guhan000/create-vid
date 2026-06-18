@@ -35,6 +35,7 @@ export const CaptionTrack: React.FC<{
         pointerEvents: "none",
         justifyContent: "flex-start",
         alignItems: "center",
+        zIndex: 1000,
       }}
     >
       <div

@@ -60,6 +60,7 @@ export type BuildInputPropsInput = {
   transformPreset?: VisualTransformPresetId | null;
   preferSceneVideo?: boolean;
   syncSceneVideoToTarget?: boolean;
+  loopSceneVideo?: boolean;
 };
 
 function resolveBackgroundMusic(
@@ -153,7 +154,9 @@ export function buildMainVideoInputProps(
             scaleSeconds(s.endSec, timingScale, totalSec),
           );
       const sceneDurationSeconds = Math.max(0.1, endSec - startSec);
-      const videoPlaybackRate = input.syncSceneVideoToTarget
+      const videoPlaybackRate = input.loopSceneVideo
+        ? 1
+        : input.syncSceneVideoToTarget
         ? voicePlaybackRate
         : input.preferSceneVideo
           ? fitVideoPlaybackRate({
@@ -170,7 +173,7 @@ export function buildMainVideoInputProps(
         videoDurationSeconds: s.videoDurationSeconds,
         videoPlaybackRate,
         videoMuted: s.videoMuted,
-        videoShouldLoop: false,
+        videoShouldLoop: Boolean(input.loopSceneVideo),
         transformPreset: input.preferSceneVideo
           ? null
           : normalizeVisualTransformPreset(input.transformPreset),

@@ -10,6 +10,7 @@ import type {
   VideoGenerationFamilyId,
   VideoGenerationCaptionSettings,
   VideoGenerationFullAiQualityId,
+  VideoGenerationGameplayGameId,
   VideoGenerationImageQualityId,
   VideoGenerationMusicSettings,
   VideoGenerationStockSettings,
@@ -26,6 +27,7 @@ import type {
 } from "@/inngest/generateVideo";
 import { normalizeVideoStyleId } from "@/lib/video-styles/catalog";
 import { DEFAULT_STOCK_SETTINGS } from "@/lib/stock-video/types";
+import { getGameplayClipById } from "@/lib/gameplay/catalog";
 import type { VideoHistoryItem } from "./types";
 
 /** Fields we need to render the history card. Keep in sync with VideoHistoryItem. */
@@ -49,6 +51,8 @@ const HISTORY_SELECT = [
   "avatar_quality",
   "talking_character_quality",
   "talking_character_voice_source",
+  "gameplay_game_id",
+  "gameplay_clip_id",
   "script_mode",
   "voice_id",
   "music_track_id",
@@ -83,6 +87,8 @@ type HistoryRow = {
   avatar_quality: VideoGenerationAvatarQualityId | null;
   talking_character_quality: VideoGenerationTalkingCharacterQualityId | null;
   talking_character_voice_source: VideoGenerationTalkingCharacterVoiceSource | null;
+  gameplay_game_id: VideoGenerationGameplayGameId | null;
+  gameplay_clip_id: string | null;
   script_mode: boolean;
   voice_id: string | null;
   music_track_id: string | null;
@@ -135,6 +141,8 @@ function rowToItem(row: HistoryRow): VideoHistoryItem {
     avatarQuality: row.avatar_quality,
     talkingCharacterQuality: row.talking_character_quality,
     talkingCharacterVoiceSource: row.talking_character_voice_source,
+    gameplayGameId: row.gameplay_game_id,
+    gameplayClipId: row.gameplay_clip_id,
     scriptMode: row.script_mode,
     voiceId: row.voice_id,
     musicTrackId: row.music_track_id,
@@ -228,6 +236,8 @@ export async function retryVideoGeneration(
         "avatar_quality",
         "talking_character_quality",
         "talking_character_voice_source",
+        "gameplay_game_id",
+        "gameplay_clip_id",
         "voice_id",
         "music_track_id",
         "music_settings",
@@ -263,6 +273,8 @@ export async function retryVideoGeneration(
     | "avatar_quality"
     | "talking_character_quality"
     | "talking_character_voice_source"
+    | "gameplay_game_id"
+    | "gameplay_clip_id"
     | "voice_id"
     | "music_track_id"
     | "music_settings"
@@ -279,12 +291,13 @@ export async function retryVideoGeneration(
   if (
     source.generator_family !== "faceless" &&
     source.generator_family !== "avatar" &&
-    source.generator_family !== "talking_character"
+    source.generator_family !== "talking_character" &&
+    source.generator_family !== "gameplay"
   ) {
     return {
       ok: false,
       error:
-        "Retry is only available for faceless, avatar, and talking-character videos right now.",
+        "Retry is only available for faceless, avatar, talking-character, and gameplay videos right now.",
     };
   }
   if (source.generator_family === "avatar" && !source.avatar_preset_id) {
@@ -302,6 +315,15 @@ export async function retryVideoGeneration(
       ok: false,
       error: "Manual talking-character retry requires the original voice.",
     };
+  }
+  if (source.generator_family === "gameplay" && !source.voice_id) {
+    return { ok: false, error: "Gameplay retry requires the original voice." };
+  }
+  if (
+    source.generator_family === "gameplay" &&
+    !getGameplayClipById(source.gameplay_clip_id)
+  ) {
+    return { ok: false, error: "This gameplay generation is missing its selected clip." };
   }
   const generationId = crypto.randomUUID();
   const imageQuality =
@@ -328,6 +350,14 @@ export async function retryVideoGeneration(
     source.generator_family === "talking_character"
       ? source.talking_character_voice_source ?? "manual"
       : null;
+  const gameplayClip =
+    source.generator_family === "gameplay"
+      ? getGameplayClipById(source.gameplay_clip_id)
+      : null;
+  const gameplayGameId =
+    source.generator_family === "gameplay" ? gameplayClip?.gameId ?? null : null;
+  const gameplayClipId =
+    source.generator_family === "gameplay" ? gameplayClip?.id ?? null : null;
 
   const { error: insertError } = await supabase
     .from("video_generations")
@@ -349,6 +379,8 @@ export async function retryVideoGeneration(
       avatar_quality: avatarQuality,
       talking_character_quality: talkingCharacterQuality,
       talking_character_voice_source: talkingCharacterVoiceSource,
+      gameplay_game_id: gameplayGameId,
+      gameplay_clip_id: gameplayClipId,
       stock_settings: source.stock_settings ?? DEFAULT_STOCK_SETTINGS,
       voice_id: source.voice_id,
       music_track_id: source.music_track_id,
@@ -377,8 +409,10 @@ export async function retryVideoGeneration(
           source.generator_family === "talking_character"
             ? "talking_character"
             : source.generator_family === "avatar"
-            ? "avatar"
-            : toGenerationMode(source.video_type),
+              ? "avatar"
+              : source.generator_family === "gameplay"
+                ? "gameplay"
+                : toGenerationMode(source.video_type),
         durationSeconds: source.duration_seconds,
         aspect: source.aspect satisfies VideoGenerationAspect,
         scriptMode: source.script_mode,
@@ -390,6 +424,8 @@ export async function retryVideoGeneration(
         avatarQuality,
         talkingCharacterQuality,
         talkingCharacterVoiceSource,
+        gameplayGameId,
+        gameplayClipId,
         elevenLabsVoiceId: source.voice_id,
         musicTrackId: source.music_track_id,
         musicSettings: source.music_settings,

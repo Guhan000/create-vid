@@ -12,6 +12,10 @@ import { transcribeAudioFromUrl } from "@/lib/elevenlabs/speech-to-text";
 import { ELEVEN_TTS_MODEL, synthesizeSpeechToMp3 } from "@/lib/elevenlabs/synthesize";
 import type { VoiceoverStepResult } from "@/lib/elevenlabs/voice-step-result";
 import {
+  getGameplayClipById,
+  resolveGameplayClipUrl,
+} from "@/lib/gameplay/catalog";
+import {
   generateAndPersistBackgroundMusic,
   type BackgroundMusicStepResult,
 } from "@/lib/music/persist-background-music";
@@ -75,6 +79,7 @@ import {
   persistImagesAndStartRendering,
   persistImagesAndStartVideoing,
   persistAvatarVideoAndStartRendering,
+  persistGameplayVideoAndStartRendering,
   persistMusicResult,
   persistRenderHandle,
   persistScriptResult,
@@ -91,7 +96,8 @@ export type VideoGenerationMode =
   | "full_ai"
   | "stock"
   | "avatar"
-  | "talking_character";
+  | "talking_character"
+  | "gameplay";
 
 /** Output aspect ratio — forwarded to Flux Schnell for every scene image. */
 export type VideoGenerationAspect = "9:16" | "16:9" | "1:1";
@@ -165,6 +171,8 @@ export type VideoGenerationRequestedEvent = {
     avatarQuality?: VideoGenerationAvatarQualityId | null;
     talkingCharacterQuality?: VideoGenerationTalkingCharacterQualityId | null;
     talkingCharacterVoiceSource?: VideoGenerationTalkingCharacterVoiceSource | null;
+    gameplayGameId?: string | null;
+    gameplayClipId?: string | null;
     elevenLabsVoiceId: string | null;
     /**
      * Catalog id from `lib/music/catalog.ts`, or `"none"` / null. Kept in the
@@ -327,6 +335,7 @@ export default inngest.createFunction(
       avatarQuality = "high",
       talkingCharacterQuality = "high",
       talkingCharacterVoiceSource = "manual",
+      gameplayClipId = null,
       elevenLabsVoiceId,
       musicTrackId,
       musicSettings = DEFAULT_MUSIC_SETTINGS,
@@ -339,6 +348,9 @@ export default inngest.createFunction(
 
     if (generationMode === "avatar" && !elevenLabsVoiceId) {
       throw new NonRetriableError("Avatar video generation requires a voiceover.");
+    }
+    if (generationMode === "gameplay" && !elevenLabsVoiceId) {
+      throw new NonRetriableError("Gameplay video generation requires a voiceover.");
     }
     if (
       generationMode === "talking_character" &&
@@ -490,7 +502,9 @@ export default inngest.createFunction(
     });
 
     const imageResults: SceneImageResult[] =
-      generationMode === "stock" || generationMode === "avatar"
+      generationMode === "stock" ||
+      generationMode === "avatar" ||
+      generationMode === "gameplay"
         ? []
         : generationMode === "talking_character"
           ? talkingCharacterVoiceSource === "video"
@@ -647,7 +661,7 @@ export default inngest.createFunction(
               }),
             );
           })()
-        : generationMode === "stock"
+          : generationMode === "stock"
           ? await (async () => {
               await step.run("persist-script-scenes-and-mark-videoing", async () => {
                 await persistImagesAndStartVideoing(generationId, scriptResult, []);
@@ -706,6 +720,47 @@ export default inngest.createFunction(
 
               return results;
             })()
+          : generationMode === "gameplay"
+            ? await (async () => {
+                await step.run("persist-script-scenes-and-mark-videoing", async () => {
+                  await persistImagesAndStartVideoing(generationId, scriptResult, []);
+                });
+
+                const clip = getGameplayClipById(gameplayClipId);
+                if (!clip) {
+                  throw new NonRetriableError("Invalid gameplay clip selected.");
+                }
+
+                const gameplayVideo = await step.run(
+                  "resolve-gameplay-video-clip",
+                  async (): Promise<SceneVideoResult> => {
+                    try {
+                      return {
+                        sceneIndex: 1,
+                        videoUrl: resolveGameplayClipUrl(clip),
+                        objectKey: clip.objectKey,
+                        predictionId: clip.id,
+                        modelId: "r2:gameplay",
+                        contentType: "video/mp4",
+                        durationSeconds: durationSeconds,
+                        resolution: "1080p",
+                        sourceId: clip.id,
+                        sourceUrl: resolveGameplayClipUrl(clip),
+                        sourceDurationSeconds: clip.durationSeconds,
+                        muted: true,
+                        searchQuery: clip.gameId,
+                      };
+                    } catch (error) {
+                      const message =
+                        error instanceof Error
+                          ? error.message
+                          : "Could not resolve gameplay clip.";
+                      throw new NonRetriableError(message, { cause: error });
+                    }
+                  },
+                );
+                return [gameplayVideo];
+              })()
           : generationMode === "avatar"
             ? await (async () => {
                 await step.run("persist-script-scenes-and-mark-avataring", async () => {
@@ -891,6 +946,18 @@ export default inngest.createFunction(
                 );
               },
             )
+        : generationMode === "gameplay"
+          ? await step.run("persist-gameplay-video-and-mark-rendering", async () => {
+              const gameplayVideo = videoResults[0];
+              if (!gameplayVideo) {
+                throw new Error("Missing selected gameplay video.");
+              }
+              return await persistGameplayVideoAndStartRendering(
+                generationId,
+                scriptResult,
+                gameplayVideo,
+              );
+            })
         : await step.run("persist-scenes-and-mark-rendering", async () => {
             return await persistImagesAndStartRendering(
               generationId,
@@ -902,6 +969,10 @@ export default inngest.createFunction(
 
     // ─── 6. Build Remotion input props ────────────────────────────────────
     const inputProps = await step.run("build-remotion-input-props", async () => {
+      const renderCaptionStyleId =
+        generationMode === "gameplay" && (!captionStyleId || captionStyleId === "off")
+          ? "tiktok"
+          : captionStyleId;
       return buildMainVideoInputProps({
         aspect,
         title: scriptResult.title,
@@ -923,7 +994,7 @@ export default inngest.createFunction(
         musicTrackId,
         musicAudioUrl: musicResult?.audioUrl ?? null,
         musicSettings,
-        captionStyleId,
+        captionStyleId: renderCaptionStyleId,
         captionSettings,
         transitionPreset: renderTransitionPreset,
         transformPreset: renderTransformPreset,
@@ -931,11 +1002,13 @@ export default inngest.createFunction(
           generationMode === "full_ai" ||
           generationMode === "stock" ||
           generationMode === "avatar" ||
-          generationMode === "talking_character",
+          generationMode === "talking_character" ||
+          generationMode === "gameplay",
         syncSceneVideoToTarget:
           generationMode === "avatar" ||
           (generationMode === "talking_character" &&
             talkingCharacterVoiceSource === "manual"),
+        loopSceneVideo: generationMode === "gameplay" && durationSeconds > 30,
       });
     });
 

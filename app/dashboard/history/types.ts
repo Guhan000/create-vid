@@ -3,6 +3,7 @@ import type {
   VideoGenerationAvatarQualityId,
   VideoGenerationFamilyId,
   VideoGenerationFullAiQualityId,
+  VideoGenerationGameplayGameId,
   VideoGenerationImageQualityId,
   VideoGenerationTalkingCharacterQualityId,
   VideoGenerationTalkingCharacterVoiceSource,
@@ -39,6 +40,8 @@ export type VideoHistoryItem = {
   avatarQuality: VideoGenerationAvatarQualityId | null;
   talkingCharacterQuality: VideoGenerationTalkingCharacterQualityId | null;
   talkingCharacterVoiceSource: VideoGenerationTalkingCharacterVoiceSource | null;
+  gameplayGameId: VideoGenerationGameplayGameId | null;
+  gameplayClipId: string | null;
   scriptMode: boolean;
   voiceId: string | null;
   musicTrackId: string | null;

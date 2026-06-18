@@ -1,9 +1,5 @@
-import { GenerationPanel } from "../../components/GenerationPanel";
+import { GameplayVideoForm } from "../../components/gameplay/GameplayVideoForm";
 
 export default function GameplayCreatePage(): React.ReactElement {
-  return (
-    <div className="cv-scrollbar-dashboard min-h-0 flex-1 overflow-y-auto overscroll-contain pr-1">
-      <GenerationPanel variant="gameplay" />
-    </div>
-  );
+  return <GameplayVideoForm />;
 }

@@ -43,6 +43,12 @@ export type VideoGenerationFullAiQualityId = "high" | "ultra_high";
 export type VideoGenerationAvatarQualityId = "high" | "ultra_high";
 export type VideoGenerationTalkingCharacterQualityId = "high" | "ultra_high";
 export type VideoGenerationTalkingCharacterVoiceSource = "manual" | "video";
+export type VideoGenerationGameplayGameId =
+  | "subway-surfer"
+  | "temple-run"
+  | "minecraft"
+  | "gta-5"
+  | "steep-surfing";
 export type VideoGenerationStockProviderId = "pexels" | "pixabay";
 export type VideoGenerationTransitionPresetId =
   | "off"
@@ -162,6 +168,8 @@ export type VideoGenerationRow = {
   avatar_quality: VideoGenerationAvatarQualityId | null;
   talking_character_quality: VideoGenerationTalkingCharacterQualityId | null;
   talking_character_voice_source: VideoGenerationTalkingCharacterVoiceSource | null;
+  gameplay_game_id: VideoGenerationGameplayGameId | null;
+  gameplay_clip_id: string | null;
   transition_preset: VideoGenerationTransitionPresetId | null;
   transform_preset: VideoGenerationTransformPresetId | null;
 
@@ -231,6 +239,8 @@ export type VideoGenerationInsert = Pick<
       | "avatar_quality"
       | "talking_character_quality"
       | "talking_character_voice_source"
+      | "gameplay_game_id"
+      | "gameplay_clip_id"
       | "transition_preset"
       | "transform_preset"
     >

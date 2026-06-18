@@ -36,6 +36,15 @@ import {
   VOICE_OPTIONS,
 } from "./constants";
 import { requestFacelessVideoGeneration } from "@/app/dashboard/create/faceless/actions";
+import { requestGameplayVideoGeneration } from "@/app/dashboard/create/gameplay/actions";
+import {
+  buildGameplayPreviewPath,
+  DEFAULT_GAMEPLAY_CLIP_ID,
+  DEFAULT_GAMEPLAY_GAME_ID,
+  GAMEPLAY_GAMES,
+  getGameplayGameById,
+  type GameplayGameId,
+} from "@/lib/gameplay/catalog";
 import { PickerModal } from "./PickerModal";
 import { VideoPreviewPanel } from "./VideoPreviewPanel";
 import {
@@ -45,6 +54,7 @@ import {
   ChevronDown,
   Clock,
   Gauge,
+  Gamepad2,
   Loader2,
   Mic,
   Music,
@@ -242,12 +252,20 @@ function FormSection({
   );
 }
 
-export function FacelessVideoForm(): React.ReactElement {
+export function FacelessVideoForm({
+  mode = "faceless",
+}: {
+  mode?: "faceless" | "gameplay";
+}): React.ReactElement {
+  const isGameplay = mode === "gameplay";
   const briefFieldId = useId();
   const briefHintId = useId();
   const scriptToggleId = useId();
   const [scriptMode, setScriptMode] = useState(false);
   const [brief, setBrief] = useState("");
+  const [gameplayGameId, setGameplayGameId] =
+    useState<GameplayGameId>(DEFAULT_GAMEPLAY_GAME_ID);
+  const [gameplayClipId, setGameplayClipId] = useState(DEFAULT_GAMEPLAY_CLIP_ID);
   const [videoType, setVideoType] = useState<VideoTypeId>("moving");
   const [imageQuality, setImageQuality] = useState<ImageQualityId>("low");
   const [fullAiQuality, setFullAiQuality] = useState<FullAiQualityId>("high");
@@ -263,7 +281,13 @@ export function FacelessVideoForm(): React.ReactElement {
     VOICE_OPTIONS[0]?.elevenLabsVoiceId ?? "",
   );
   const [selectedVoiceName, setSelectedVoiceName] = useState(VOICE_OPTIONS[0]?.label ?? "Voice");
-  const [musicId, setMusicId] = useState<string | null>(null);
+  const [musicId, setMusicId] = useState<string | null>(
+    isGameplay
+      ? MUSIC_LIBRARY.find((track) => track.id === "action-drive")?.id ??
+          MUSIC_LIBRARY[0]?.id ??
+          null
+      : null,
+  );
   const [musicSettings, setMusicSettings] = useState<MusicSettings>(
     DEFAULT_MUSIC_SETTINGS,
   );
@@ -790,6 +814,18 @@ export function FacelessVideoForm(): React.ReactElement {
   }, [musicMoodFilter, musicSearch]);
   const selectedMusicTrack = getMusicTrackById(musicId) ?? null;
   const caption = CAPTION_OPTIONS.find((c) => c.id === captionId) ?? CAPTION_OPTIONS[0];
+  const selectedGameplayGame = getGameplayGameById(gameplayGameId);
+  const selectedGameplayClip =
+    selectedGameplayGame?.clips.find((clip) => clip.id === gameplayClipId) ??
+    selectedGameplayGame?.clips[0] ??
+    null;
+
+  function onGameplayGameChange(nextGameId: GameplayGameId): void {
+    const nextGame = getGameplayGameById(nextGameId);
+    setGameplayGameId(nextGameId);
+    setGameplayClipId(nextGame?.clips[0]?.id ?? DEFAULT_GAMEPLAY_CLIP_ID);
+  }
+
   function onVideoTypeChange(next: VideoTypeId): void {
     setVideoType(next);
     if (next === "stock") {
@@ -807,35 +843,54 @@ export function FacelessVideoForm(): React.ReactElement {
     }
   }
 
-  const canSubmit = brief.trim().length >= 8;
+  const canSubmit =
+    brief.trim().length >= 8 && (!isGameplay || Boolean(selectedGameplayClip));
 
   function onGenerateVideoClick(): void {
     if (!canSubmit || isGeneratePending) {
       return;
     }
+    if (isGameplay && !selectedGameplayClip) {
+      setGenerateMessage("Pick a gameplay video to continue.");
+      return;
+    }
     setGenerateMessage(null);
     startGenerateTransition(() => {
       void (async () => {
-        const result = await requestFacelessVideoGeneration({
-          prompt: brief,
-          videoType,
-          durationSeconds,
-          aspect,
-          scriptMode,
-          videoStyle: videoType === "stock" ? null : styleId,
-          imageQuality: videoType === "moving" ? imageQuality : null,
-          fullAiQuality: videoType === "full_ai" ? fullAiQuality : null,
-          elevenLabsVoiceId: selectedVoiceId,
-          musicTrackId: musicId ?? MUSIC_NONE_ID,
-          musicSettings,
-          captionStyleId: captionId,
-          captionSettings,
-          transitionPreset:
-            videoType === "moving" || videoType === "full_ai"
-              ? transitionPreset
-              : null,
-          transformPreset: videoType === "moving" ? transformPreset : null,
-        });
+        const result = isGameplay
+          ? await requestGameplayVideoGeneration({
+              prompt: brief,
+              gameId: gameplayGameId,
+              clipId: selectedGameplayClip!.id,
+              durationSeconds,
+              aspect: "9:16",
+              scriptMode,
+              elevenLabsVoiceId: selectedVoiceId,
+              musicTrackId: musicId ?? MUSIC_NONE_ID,
+              musicSettings,
+              captionStyleId: captionId,
+              captionSettings,
+            })
+          : await requestFacelessVideoGeneration({
+              prompt: brief,
+              videoType,
+              durationSeconds,
+              aspect,
+              scriptMode,
+              videoStyle: videoType === "stock" ? null : styleId,
+              imageQuality: videoType === "moving" ? imageQuality : null,
+              fullAiQuality: videoType === "full_ai" ? fullAiQuality : null,
+              elevenLabsVoiceId: selectedVoiceId,
+              musicTrackId: musicId ?? MUSIC_NONE_ID,
+              musicSettings,
+              captionStyleId: captionId,
+              captionSettings,
+              transitionPreset:
+                videoType === "moving" || videoType === "full_ai"
+                  ? transitionPreset
+                  : null,
+              transformPreset: videoType === "moving" ? transformPreset : null,
+            });
         if (result.ok) {
           // Land the user on the History page so they can watch the new card
           // tick through scripting → voicing → captions → images.
@@ -921,6 +976,80 @@ export function FacelessVideoForm(): React.ReactElement {
               </div>
             </FormSection>
 
+            {isGameplay ? (
+              <FormSection
+                title="Gameplay"
+                description="Choose a game, then select one of its five portrait R2 gameplay videos."
+              >
+                <div className="space-y-4">
+                  <fieldset className="grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
+                    <legend className="sr-only">Gameplay game</legend>
+                    {GAMEPLAY_GAMES.map((game) => {
+                      const selected = gameplayGameId === game.id;
+                      return (
+                        <button
+                          key={game.id}
+                          type="button"
+                          onClick={() => onGameplayGameChange(game.id)}
+                          className={cn(
+                            "flex min-h-[104px] flex-col rounded-xl border p-3.5 text-left transition sm:p-4",
+                            selected
+                              ? "border-cv-border-strong bg-cv-gold-subtle ring-1 ring-cv-gold-muted"
+                              : "border-cv-border bg-cv-bg-elevated/40 hover:border-cv-border-strong hover:bg-cv-bg-elevated/70",
+                          )}
+                        >
+                          <span className="flex items-center gap-2 text-sm font-semibold text-cv-text-primary">
+                            <Gamepad2
+                              className={cn(
+                                "h-4 w-4",
+                                selected
+                                  ? "text-cv-gold-bright"
+                                  : "text-cv-text-tertiary",
+                              )}
+                              aria-hidden
+                            />
+                            {game.label}
+                          </span>
+                          <span className="mt-2 text-xs leading-relaxed text-cv-text-tertiary">
+                            {game.description}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </fieldset>
+
+                  <fieldset className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+                    <legend className="sr-only">Gameplay video</legend>
+                    {(selectedGameplayGame?.clips ?? []).map((clip) => {
+                      const selected = gameplayClipId === clip.id;
+                      return (
+                        <button
+                          key={clip.id}
+                          type="button"
+                          onClick={() => setGameplayClipId(clip.id)}
+                          className={cn(
+                            "group flex min-w-0 flex-col gap-2 rounded-xl border p-2 text-left transition",
+                            selected
+                              ? "border-cv-border-strong bg-cv-gold-subtle text-cv-gold-bright ring-1 ring-cv-gold-muted"
+                              : "border-cv-border bg-cv-bg-elevated/40 text-cv-text-secondary hover:border-cv-border-strong hover:bg-cv-bg-elevated/70",
+                          )}
+                        >
+                          <GameplayClipPreview clipId={clip.id} />
+                          <span className="flex w-full items-center justify-between gap-2 px-1 pb-1 text-sm font-semibold">
+                            <span className="truncate">{clip.label}</span>
+                            {selected ? (
+                              <Check className="h-4 w-4 shrink-0" aria-hidden />
+                            ) : null}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </fieldset>
+                </div>
+              </FormSection>
+            ) : null}
+
+            {!isGameplay ? (
             <FormSection
               title="Video type"
             description="Choose how visuals are produced. Stock skips creative style to match library footage."
@@ -956,8 +1085,9 @@ export function FacelessVideoForm(): React.ReactElement {
               })}
             </fieldset>
             </FormSection>
+            ) : null}
 
-            {videoType === "moving" ? (
+            {!isGameplay && videoType === "moving" ? (
               <FormSection
                 title="Video quality"
                 description="Choose the image generation model for Moving Image scenes."
@@ -1019,7 +1149,7 @@ export function FacelessVideoForm(): React.ReactElement {
               </FormSection>
             ) : null}
 
-            {videoType === "full_ai" ? (
+            {!isGameplay && videoType === "full_ai" ? (
               <FormSection
                 title="Full AI quality"
                 description="Choose the image model and generated-video resolution for each scene clip."
@@ -1090,19 +1220,23 @@ export function FacelessVideoForm(): React.ReactElement {
             description="Framing for export. Preview on the right updates to match."
           >
             <div className="grid grid-cols-3 gap-2 sm:gap-3">
-              {ASPECT_RATIOS.map((r) => {
+              {ASPECT_RATIOS.filter((r) => !isGameplay || r.id === "9:16").map((r) => {
                 const Icon = aspectIcons[r.id];
-                const selected = aspect === r.id;
+                const selected = (isGameplay ? "9:16" : aspect) === r.id;
                 return (
                   <button
                     key={r.id}
                     type="button"
-                    onClick={() => setAspect(r.id)}
+                    onClick={() => {
+                      if (!isGameplay) setAspect(r.id);
+                    }}
+                    disabled={isGameplay}
                     className={cn(
                       "flex flex-col items-center gap-2 rounded-xl border px-2 py-3 text-center transition sm:px-3 sm:py-4",
                       selected
                         ? "border-cv-border-strong bg-cv-gold-subtle ring-1 ring-cv-gold-muted"
                         : "border-cv-border bg-cv-bg-elevated/40 hover:border-cv-border-strong",
+                      isGameplay && "cursor-default",
                     )}
                   >
                     <Icon
@@ -1161,7 +1295,7 @@ export function FacelessVideoForm(): React.ReactElement {
               </fieldset>
             </FormSection>
 
-            {videoType !== "stock" ? (
+            {!isGameplay && videoType !== "stock" ? (
               <FormSection
                 title="Video style"
                 description="Pick one visual system. The script and image prompts will carry this look across every scene."
@@ -1287,7 +1421,7 @@ export function FacelessVideoForm(): React.ReactElement {
             </div>
             </FormSection>
 
-            {videoType === "moving" || videoType === "full_ai" ? (
+            {!isGameplay && (videoType === "moving" || videoType === "full_ai") ? (
               <FormSection
                 title="Advanced"
                 description={
@@ -1398,10 +1532,13 @@ export function FacelessVideoForm(): React.ReactElement {
               <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
                 <div className="min-w-0">
                   <p className="text-[10px] font-medium uppercase tracking-wide text-cv-text-tertiary sm:text-xs">
-                    Ready when your brief is set
+                    {isGameplay
+                      ? "Ready when your gameplay brief is set"
+                      : "Ready when your brief is set"}
                   </p>
                   <p className="mt-0.5 text-sm font-semibold text-cv-text-primary sm:mt-1">
-                    {durationSeconds}s {aspect} video
+                    {durationSeconds}s {isGameplay ? "9:16" : aspect}{" "}
+                    {isGameplay ? "gameplay video" : "video"}
                   </p>
                 </div>
                 <button
@@ -1433,7 +1570,7 @@ export function FacelessVideoForm(): React.ReactElement {
         <aside className="hidden min-h-0 min-w-0 flex-col overflow-hidden lg:flex lg:h-full lg:max-w-[300px] xl:max-w-[320px]">
           <div className="cv-scrollbar-dashboard flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
             <VideoPreviewPanel
-              aspect={aspect}
+              aspect={isGameplay ? "9:16" : aspect}
               durationSeconds={durationSeconds}
             />
           </div>
@@ -2198,5 +2335,47 @@ function CaptionPreview({
         {style.preview.sample}
       </span>
     </div>
+  );
+}
+
+function GameplayClipPreview({ clipId }: { clipId: string }): React.ReactElement {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    video.currentTime = 0;
+    video.muted = true;
+    void video.play().catch(() => undefined);
+
+    const onTimeUpdate = () => {
+      if (video.currentTime >= 5) {
+        video.currentTime = 0;
+        void video.play().catch(() => undefined);
+      }
+    };
+
+    video.addEventListener("timeupdate", onTimeUpdate);
+    return () => {
+      video.removeEventListener("timeupdate", onTimeUpdate);
+      video.pause();
+    };
+  }, [clipId]);
+
+  return (
+    <span className="relative block aspect-[9/16] w-full overflow-hidden rounded-lg border border-cv-border bg-black">
+      <video
+        key={clipId}
+        ref={videoRef}
+        src={buildGameplayPreviewPath(clipId)}
+        className="h-full w-full object-cover"
+        muted
+        playsInline
+        preload="metadata"
+        aria-hidden
+      />
+      <span className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/45 to-transparent" />
+    </span>
   );
 }
