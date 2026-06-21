@@ -1,0 +1,37 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "creatvid-social-scheduler",
+  "main": "workers/social-scheduler.ts",
+  "compatibility_date": "2026-06-21",
+  "triggers": {
+    "crons": ["* * * * *"]
+  },
+  "queues": {
+    "producers": [
+      {
+        "binding": "SOCIAL_POST_QUEUE",
+        "queue": "creatvid-social-posts"
+      }
+    ],
+    "consumers": [
+      {
+        "queue": "creatvid-social-posts",
+        "max_batch_size": 5,
+        "max_batch_timeout": 30,
+        "max_retries": 3
+      }
+    ]
+  },
+  "observability": {
+    "logs": {
+      "enabled": true,
+      "invocation_logs": true
+    },
+    "traces": {
+      "enabled": true
+    }
+  },
+  "vars": {
+    "SOCIAL_SCHEDULER_BATCH_SIZE": "25"
+  }
+}

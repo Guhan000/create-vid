@@ -67,6 +67,24 @@ export type VideoGenerationTransformPresetId =
   | "punch_zoom"
   | "handheld_sway";
 export type VideoGenerationDuration = 30 | 60 | 90;
+export type SocialPlatformId = "youtube" | "instagram" | "tiktok";
+export type SocialAccountStatus = "connected" | "needs_reauth" | "disconnected";
+export type ScheduledPostStatus =
+  | "scheduled"
+  | "queued"
+  | "uploading"
+  | "published"
+  | "failed"
+  | "cancelled";
+export type ScheduledPostTargetStatus =
+  | "pending"
+  | "queued"
+  | "uploading"
+  | "scheduled"
+  | "published"
+  | "failed"
+  | "cancelled";
+export type YouTubePrivacyStatus = "public" | "unlisted" | "private";
 
 export type VideoGenerationMusicSettings = {
   volume: number;
@@ -250,6 +268,113 @@ export type VideoGenerationUpdate = Partial<
   Omit<VideoGenerationRow, "id" | "user_id" | "created_at">
 >;
 
+export type SocialAccountRow = {
+  id: string;
+  user_id: string;
+  platform: SocialPlatformId;
+  platform_account_id: string | null;
+  display_name: string | null;
+  access_token_encrypted: string;
+  refresh_token_encrypted: string | null;
+  expires_at: string | null;
+  scopes: string[];
+  status: SocialAccountStatus;
+  metadata: Json;
+  created_at: string;
+  updated_at: string;
+};
+
+export type SocialAccountInsert = Pick<
+  SocialAccountRow,
+  | "user_id"
+  | "platform"
+  | "access_token_encrypted"
+  | "scopes"
+  | "status"
+  | "metadata"
+> &
+  Partial<
+    Pick<
+      SocialAccountRow,
+      | "id"
+      | "platform_account_id"
+      | "display_name"
+      | "refresh_token_encrypted"
+      | "expires_at"
+    >
+  >;
+
+export type SocialAccountUpdate = Partial<
+  Omit<SocialAccountRow, "id" | "user_id" | "created_at">
+>;
+
+export type ScheduledPostRow = {
+  id: string;
+  user_id: string;
+  video_generation_id: string;
+  title: string;
+  description: string;
+  scheduled_at: string;
+  timezone: string;
+  youtube_privacy_status: YouTubePrivacyStatus;
+  status: ScheduledPostStatus;
+  error_message: string | null;
+  created_at: string;
+  updated_at: string;
+  published_at: string | null;
+};
+
+export type ScheduledPostInsert = Pick<
+  ScheduledPostRow,
+  | "user_id"
+  | "video_generation_id"
+  | "title"
+  | "description"
+  | "scheduled_at"
+  | "timezone"
+  | "youtube_privacy_status"
+> &
+  Partial<Pick<ScheduledPostRow, "id" | "status" | "error_message" | "published_at">>;
+
+export type ScheduledPostUpdate = Partial<
+  Omit<ScheduledPostRow, "id" | "user_id" | "created_at">
+>;
+
+export type ScheduledPostTargetRow = {
+  id: string;
+  scheduled_post_id: string;
+  user_id: string;
+  platform: SocialPlatformId;
+  social_account_id: string | null;
+  status: ScheduledPostTargetStatus;
+  external_post_id: string | null;
+  external_url: string | null;
+  error_message: string | null;
+  metadata: Json;
+  created_at: string;
+  updated_at: string;
+};
+
+export type ScheduledPostTargetInsert = Pick<
+  ScheduledPostTargetRow,
+  | "scheduled_post_id"
+  | "user_id"
+  | "platform"
+  | "social_account_id"
+  | "status"
+  | "metadata"
+> &
+  Partial<
+    Pick<
+      ScheduledPostTargetRow,
+      "id" | "external_post_id" | "external_url" | "error_message"
+    >
+  >;
+
+export type ScheduledPostTargetUpdate = Partial<
+  Omit<ScheduledPostTargetRow, "id" | "user_id" | "created_at">
+>;
+
 export type Database = {
   public: {
     Tables: {
@@ -263,6 +388,24 @@ export type Database = {
         Row: VideoGenerationRow;
         Insert: VideoGenerationInsert;
         Update: VideoGenerationUpdate;
+        Relationships: [];
+      };
+      social_accounts: {
+        Row: SocialAccountRow;
+        Insert: SocialAccountInsert;
+        Update: SocialAccountUpdate;
+        Relationships: [];
+      };
+      scheduled_posts: {
+        Row: ScheduledPostRow;
+        Insert: ScheduledPostInsert;
+        Update: ScheduledPostUpdate;
+        Relationships: [];
+      };
+      scheduled_post_targets: {
+        Row: ScheduledPostTargetRow;
+        Insert: ScheduledPostTargetInsert;
+        Update: ScheduledPostTargetUpdate;
         Relationships: [];
       };
     };

@@ -29,10 +29,12 @@ const navItems = [
     isActive: (path: string) => path.startsWith("/dashboard/history"),
   },
   {
-    href: "/dashboard/auto-post",
-    label: "Auto post",
+    href: "/dashboard/schedule-post",
+    label: "Schedule Post",
     icon: Send,
-    isActive: (path: string) => path.startsWith("/dashboard/auto-post"),
+    isActive: (path: string) =>
+      path.startsWith("/dashboard/schedule-post") ||
+      path.startsWith("/dashboard/auto-post"),
   },
   {
     href: "/dashboard/billing",
