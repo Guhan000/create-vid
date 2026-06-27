@@ -10,6 +10,11 @@ import {
   type DurationSecondsId,
 } from "@/app/dashboard/components/faceless/constants";
 import { inngest } from "@/inngest";
+import { estimateVideoCredits } from "@/lib/billing/credits";
+import {
+  consumeGenerationCredits,
+  refundGenerationCredits,
+} from "@/lib/billing/server";
 import type { VideoGenerationAspect } from "@/inngest/generateVideo";
 import {
   DEFAULT_CAPTION_SETTINGS,
@@ -142,6 +147,24 @@ export async function requestGameplayVideoGeneration(input: {
   }
 
   const generationId = crypto.randomUUID();
+  const creditEstimate = estimateVideoCredits({
+    family: "gameplay",
+    durationSeconds: input.durationSeconds,
+    aspect: "9:16",
+    hasVoiceover: Boolean(elevenLabsVoiceId),
+    hasMusic: Boolean(musicTrackId),
+    hasCaptions: Boolean(captionStyleId && captionStyleId !== "off"),
+  });
+  const charge = await consumeGenerationCredits({
+    userId: user.id,
+    generationId,
+    amount: creditEstimate.total,
+    lines: creditEstimate.lines,
+  });
+  if (!charge.ok) {
+    return { ok: false, error: charge.error };
+  }
+
   const { error: insertError } = await supabase
     .from("video_generations")
     .insert({
@@ -168,8 +191,16 @@ export async function requestGameplayVideoGeneration(input: {
       caption_settings: captionSettings,
       transition_preset: null,
       transform_preset: null,
+      credit_cost: creditEstimate.total,
+      credit_transaction_id: charge.transactionId,
     });
   if (insertError) {
+    await refundGenerationCredits({
+      userId: user.id,
+      generationId,
+      amount: creditEstimate.total,
+      reason: "Refund: gameplay generation could not be recorded.",
+    });
     return {
       ok: false,
       error: `Could not record this generation: ${insertError.message}`,
@@ -204,6 +235,12 @@ export async function requestGameplayVideoGeneration(input: {
     });
     return { ok: true, generationId };
   } catch (err) {
+    await refundGenerationCredits({
+      userId: user.id,
+      generationId,
+      amount: creditEstimate.total,
+      reason: "Refund: gameplay pipeline could not start.",
+    });
     await supabase
       .from("video_generations")
       .update({

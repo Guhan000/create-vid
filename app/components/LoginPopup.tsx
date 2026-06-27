@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 type LoginPopupProps = {
   open: boolean;
   onClose: () => void;
+  nextPath?: string;
 };
 
 function GoogleMark({ className }: { className?: string }): React.ReactElement {
@@ -43,6 +44,7 @@ function GoogleMark({ className }: { className?: string }): React.ReactElement {
 export function LoginPopup({
   open,
   onClose,
+  nextPath = "/dashboard",
 }: LoginPopupProps): React.ReactElement | null {
   const router = useRouter();
   const [loadingGoogle, setLoadingGoogle] = useState(false);
@@ -75,7 +77,7 @@ export function LoginPopup({
     setError(null);
     setNotice(null);
     const supabase = createClient();
-    const redirectTo = `${window.location.origin}/auth/callback?next=/dashboard`;
+    const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPath)}`;
     const { error: err } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: { redirectTo },
@@ -102,7 +104,7 @@ export function LoginPopup({
     setNotice(null);
 
     const supabase = createClient();
-    const emailRedirectTo = `${window.location.origin}/auth/callback?next=/dashboard`;
+    const emailRedirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPath)}`;
     const { error: err } = await supabase.auth.signInWithOtp({
       email: email.trim(),
       options: {

@@ -1,0 +1,291 @@
+import type {
+  VideoGenerationAspectId,
+  VideoGenerationAvatarQualityId,
+  VideoGenerationDuration,
+  VideoGenerationFullAiQualityId,
+  VideoGenerationImageQualityId,
+  VideoGenerationVideoTypeId,
+} from "@/lib/types/database";
+
+export type BillingPlanId =
+  | "standard"
+  | "pro"
+  | "ultra_pro"
+  | "ultra_meter_1"
+  | "ultra_meter_2"
+  | "ultra_meter_3";
+
+export type BillingInterval = "monthly" | "yearly";
+
+export type CreditLine = {
+  key: string;
+  label: string;
+  detail: string;
+  credits: number;
+};
+
+export type CreditEstimate = {
+  total: number;
+  lines: CreditLine[];
+};
+
+export type CreditEstimateInput =
+  | {
+      family: "faceless";
+      videoType: VideoGenerationVideoTypeId;
+      durationSeconds: VideoGenerationDuration;
+      aspect: VideoGenerationAspectId;
+      imageQuality?: VideoGenerationImageQualityId | null;
+      fullAiQuality?: VideoGenerationFullAiQualityId | null;
+      hasVoiceover: boolean;
+      hasMusic: boolean;
+      hasCaptions: boolean;
+    }
+  | {
+      family: "gameplay";
+      durationSeconds: VideoGenerationDuration;
+      aspect: "9:16";
+      hasVoiceover: boolean;
+      hasMusic: boolean;
+      hasCaptions: boolean;
+    }
+  | {
+      family: "avatar";
+      durationSeconds: VideoGenerationDuration;
+      aspect: VideoGenerationAspectId;
+      avatarQuality: VideoGenerationAvatarQualityId;
+      hasVoiceover: boolean;
+      hasMusic: boolean;
+      hasCaptions: boolean;
+    }
+  | {
+      family: "talking_character";
+      durationSeconds: VideoGenerationDuration;
+      aspect: VideoGenerationAspectId;
+      talkingCharacterQuality: VideoGenerationAvatarQualityId;
+      hasVoiceover: boolean;
+      hasMusic: boolean;
+      hasCaptions: boolean;
+    };
+
+export const BILLING_PLANS: {
+  id: BillingPlanId;
+  name: string;
+  annualMonthlyPrice: number;
+  monthlyPrice: number;
+  credits: number;
+  featured?: boolean;
+  description: string;
+}[] = [
+  {
+    id: "standard",
+    name: "Standard",
+    annualMonthlyPrice: 39,
+    monthlyPrice: 49,
+    credits: 3900,
+    description: "For creators testing weekly short-form ideas.",
+  },
+  {
+    id: "pro",
+    name: "Pro",
+    annualMonthlyPrice: 89,
+    monthlyPrice: 99,
+    credits: 8900,
+    featured: true,
+    description: "For channels publishing several videos every week.",
+  },
+  {
+    id: "ultra_pro",
+    name: "Ultra Pro",
+    annualMonthlyPrice: 189,
+    monthlyPrice: 199,
+    credits: 18900,
+    description: "For heavy creators using premium AI video modes.",
+  },
+  {
+    id: "ultra_meter_1",
+    name: "Ultra Meter 1",
+    annualMonthlyPrice: 289,
+    monthlyPrice: 299,
+    credits: 28900,
+    description: "Metered scale for agencies and multi-channel teams.",
+  },
+  {
+    id: "ultra_meter_2",
+    name: "Ultra Meter 2",
+    annualMonthlyPrice: 489,
+    monthlyPrice: 499,
+    credits: 48900,
+    description: "Higher throughput with the same protected credit math.",
+  },
+  {
+    id: "ultra_meter_3",
+    name: "Ultra Meter 3",
+    annualMonthlyPrice: 989,
+    monthlyPrice: 999,
+    credits: 98900,
+    description: "Large-volume production for serious publishing ops.",
+  },
+];
+
+const COMMON_CREDITS: Record<
+  VideoGenerationDuration,
+  {
+    script: number;
+    render: number;
+    voiceover: number;
+    music: number;
+    captions: number;
+  }
+> = {
+  30: { script: 10, render: 20, voiceover: 45, music: 25, captions: 25 },
+  60: { script: 15, render: 35, voiceover: 90, music: 50, captions: 35 },
+  90: { script: 20, render: 50, voiceover: 135, music: 75, captions: 45 },
+};
+
+const VISUAL_CREDITS = {
+  moving: {
+    low: { 30: 0, 60: 0, 90: 25 },
+    high: { 30: 100, 60: 225, 90: 350 },
+    ultra_high: { 30: 225, 60: 475, 90: 700 },
+  },
+  full_ai: {
+    high: { 30: 300, 60: 600, 90: 900 },
+    ultra_high: { 30: 600, 60: 1200, 90: 1800 },
+  },
+  avatar: {
+    high: { 30: 375, 60: 750, 90: 1125 },
+    ultra_high: { 30: 675, 60: 1350, 90: 2025 },
+  },
+  talking_character: {
+    high: { 30: 400, 60: 825, 90: 1250 },
+    ultra_high: { 30: 700, 60: 1425, 90: 2150 },
+  },
+} as const;
+
+export function getBillingPlan(planId: string | null | undefined) {
+  return BILLING_PLANS.find((plan) => plan.id === planId) ?? null;
+}
+
+export function getPlanCheckoutPath(
+  planId: BillingPlanId,
+  interval: BillingInterval,
+): string {
+  return `/api/billing/subscribe?plan=${planId}&interval=${interval}`;
+}
+
+function pushCommonLines(
+  lines: CreditLine[],
+  input: {
+    durationSeconds: VideoGenerationDuration;
+    aspect: VideoGenerationAspectId;
+    hasVoiceover: boolean;
+    hasMusic: boolean;
+    hasCaptions: boolean;
+  },
+): void {
+  const common = COMMON_CREDITS[input.durationSeconds];
+  lines.push({
+    key: "script",
+    label: "Script generation",
+    detail: "OpenAI prompt/script planning and scene timing.",
+    credits: common.script,
+  });
+  lines.push({
+    key: "render",
+    label: "Render, storage, queue",
+    detail: `${input.durationSeconds}s ${input.aspect} Remotion render, R2 storage, and job infra.`,
+    credits: common.render,
+  });
+  if (input.hasVoiceover) {
+    lines.push({
+      key: "voiceover",
+      label: "Voiceover",
+      detail: "ElevenLabs TTS narration.",
+      credits: common.voiceover,
+    });
+  }
+  if (input.hasMusic) {
+    lines.push({
+      key: "music",
+      label: "Background music",
+      detail: "Licensed/generated background music mix.",
+      credits: common.music,
+    });
+  }
+  if (input.hasCaptions) {
+    lines.push({
+      key: "captions",
+      label: "Captions",
+      detail: "Speech-to-text timing plus caption render overlay.",
+      credits: common.captions,
+    });
+  }
+}
+
+function addVisualLine(lines: CreditLine[], label: string, detail: string, credits: number): void {
+  if (credits <= 0) return;
+  lines.push({ key: "visual_ai", label, detail, credits });
+}
+
+export function estimateVideoCredits(input: CreditEstimateInput): CreditEstimate {
+  const lines: CreditLine[] = [];
+  pushCommonLines(lines, input);
+
+  if (input.family === "faceless") {
+    if (input.videoType === "moving") {
+      const quality = input.imageQuality ?? "low";
+      addVisualLine(
+        lines,
+        "Moving AI image model",
+        quality === "low"
+          ? "FLUX schnell scene images."
+          : quality === "high"
+            ? "FLUX 2 Pro scene images."
+            : "FLUX 2 Max scene images.",
+        VISUAL_CREDITS.moving[quality][input.durationSeconds],
+      );
+    } else if (input.videoType === "full_ai") {
+      const quality = input.fullAiQuality ?? "high";
+      addVisualLine(
+        lines,
+        "Full AI video model",
+        quality === "high"
+          ? "FLUX 2 Pro frames plus Pruna P-Video 720p clips."
+          : "FLUX 2 Max frames plus Pruna P-Video 1080p clips.",
+        VISUAL_CREDITS.full_ai[quality][input.durationSeconds],
+      );
+    } else {
+      addVisualLine(lines, "Stock footage", "Pexels/Pixabay stock assembly.", 0);
+    }
+  }
+
+  if (input.family === "avatar") {
+    addVisualLine(
+      lines,
+      "Avatar video model",
+      input.avatarQuality === "high"
+        ? "Pruna P-Video Avatar 720p."
+        : "Pruna P-Video Avatar 1080p.",
+      VISUAL_CREDITS.avatar[input.avatarQuality][input.durationSeconds],
+    );
+  }
+
+  if (input.family === "talking_character") {
+    addVisualLine(
+      lines,
+      "Character video model",
+      input.talkingCharacterQuality === "high"
+        ? "FLUX 2 Max character image plus Pruna P-Video 720p."
+        : "FLUX 2 Max character image plus Pruna P-Video 1080p.",
+      VISUAL_CREDITS.talking_character[input.talkingCharacterQuality][
+        input.durationSeconds
+      ],
+    );
+  }
+
+  return {
+    total: lines.reduce((sum, line) => sum + line.credits, 0),
+    lines,
+  };
+}

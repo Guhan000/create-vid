@@ -17,6 +17,11 @@ import {
   type VideoTypeId,
 } from "@/app/dashboard/components/faceless/constants";
 import { inngest } from "@/inngest";
+import { estimateVideoCredits } from "@/lib/billing/credits";
+import {
+  consumeGenerationCredits,
+  refundGenerationCredits,
+} from "@/lib/billing/server";
 import {
   CAPTION_OFF_ID,
   DEFAULT_CAPTION_SETTINGS,
@@ -181,6 +186,27 @@ export async function requestFacelessVideoGeneration(input: {
   // Pre-insert the row using the user's session (RLS check `auth.uid() = user_id`).
   // The same id becomes the R2 folder for every asset.
   const generationId = crypto.randomUUID();
+  const creditEstimate = estimateVideoCredits({
+    family: "faceless",
+    videoType: input.videoType,
+    durationSeconds: input.durationSeconds,
+    aspect: input.aspect,
+    imageQuality,
+    fullAiQuality,
+    hasVoiceover: Boolean(elevenLabsVoiceId),
+    hasMusic: Boolean(musicTrackId),
+    hasCaptions: Boolean(captionStyleId && captionStyleId !== CAPTION_OFF_ID),
+  });
+  const charge = await consumeGenerationCredits({
+    userId: user.id,
+    generationId,
+    amount: creditEstimate.total,
+    lines: creditEstimate.lines,
+  });
+  if (!charge.ok) {
+    return { ok: false, error: charge.error };
+  }
+
   const { error: insertError } = await supabase
     .from("video_generations")
     .insert({
@@ -205,8 +231,16 @@ export async function requestFacelessVideoGeneration(input: {
       caption_settings: captionSettings,
       transition_preset: transitionPreset,
       transform_preset: transformPreset,
+      credit_cost: creditEstimate.total,
+      credit_transaction_id: charge.transactionId,
     });
   if (insertError) {
+    await refundGenerationCredits({
+      userId: user.id,
+      generationId,
+      amount: creditEstimate.total,
+      reason: "Refund: generation could not be recorded.",
+    });
     return {
       ok: false,
       error: `Could not record this generation: ${insertError.message}`,
@@ -239,6 +273,12 @@ export async function requestFacelessVideoGeneration(input: {
     });
     return { ok: true, generationId };
   } catch (err) {
+    await refundGenerationCredits({
+      userId: user.id,
+      generationId,
+      amount: creditEstimate.total,
+      reason: "Refund: generation pipeline could not start.",
+    });
     // Inngest dispatch failed — mark the row so the user isn't stuck on "running" forever.
     await supabase
       .from("video_generations")

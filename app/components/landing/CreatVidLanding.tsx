@@ -29,7 +29,7 @@ export function CreatVidLanding({
         <LandingHero />
         <LandingFeatures />
         <LandingHowItWorks />
-        <LandingPricing />
+        <LandingPricing signedIn={Boolean(user)} />
         <LandingCTA />
       </main>
       <LandingFooter />

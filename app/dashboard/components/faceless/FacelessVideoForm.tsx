@@ -37,6 +37,7 @@ import {
 } from "./constants";
 import { requestFacelessVideoGeneration } from "@/app/dashboard/create/faceless/actions";
 import { requestGameplayVideoGeneration } from "@/app/dashboard/create/gameplay/actions";
+import { CreditEstimateCard } from "@/app/dashboard/components/CreditEstimateCard";
 import {
   buildGameplayPreviewPath,
   DEFAULT_GAMEPLAY_CLIP_ID,
@@ -45,6 +46,7 @@ import {
   getGameplayGameById,
   type GameplayGameId,
 } from "@/lib/gameplay/catalog";
+import { estimateVideoCredits } from "@/lib/billing/credits";
 import { PickerModal } from "./PickerModal";
 import { VideoPreviewPanel } from "./VideoPreviewPanel";
 import {
@@ -819,6 +821,40 @@ export function FacelessVideoForm({
     selectedGameplayGame?.clips.find((clip) => clip.id === gameplayClipId) ??
     selectedGameplayGame?.clips[0] ??
     null;
+  const creditEstimate = useMemo(
+    () =>
+      isGameplay
+        ? estimateVideoCredits({
+            family: "gameplay",
+            durationSeconds,
+            aspect: "9:16",
+            hasVoiceover: Boolean(selectedVoiceId),
+            hasMusic: Boolean(musicId && musicId !== MUSIC_NONE_ID),
+            hasCaptions: Boolean(captionId && captionId !== "off"),
+          })
+        : estimateVideoCredits({
+            family: "faceless",
+            videoType,
+            durationSeconds,
+            aspect,
+            imageQuality,
+            fullAiQuality,
+            hasVoiceover: Boolean(selectedVoiceId),
+            hasMusic: Boolean(musicId && musicId !== MUSIC_NONE_ID),
+            hasCaptions: Boolean(captionId && captionId !== "off"),
+          }),
+    [
+      aspect,
+      captionId,
+      durationSeconds,
+      fullAiQuality,
+      imageQuality,
+      isGameplay,
+      musicId,
+      selectedVoiceId,
+      videoType,
+    ],
+  );
 
   function onGameplayGameChange(nextGameId: GameplayGameId): void {
     const nextGame = getGameplayGameById(nextGameId);
@@ -892,6 +928,7 @@ export function FacelessVideoForm({
               transformPreset: videoType === "moving" ? transformPreset : null,
             });
         if (result.ok) {
+          window.dispatchEvent(new Event("cv:credits-refresh"));
           // Land the user on the History page so they can watch the new card
           // tick through scripting → voicing → captions → images.
           router.push(`/dashboard/history?new=${encodeURIComponent(result.generationId)}`);
@@ -1529,6 +1566,12 @@ export function FacelessVideoForm({
 
           <div className="shrink-0 border-t border-cv-border bg-cv-bg-deep pt-3 pb-[max(0.35rem,env(safe-area-inset-bottom))] max-lg:pt-2.5 sm:pt-5 sm:pb-1">
             <div className="w-full max-w-full rounded-lg border border-cv-border bg-cv-bg-surface/90 p-3 shadow-sm max-lg:mx-auto max-lg:max-w-[min(100%,26rem)] sm:rounded-xl sm:p-5 lg:mx-0">
+              <div className="mb-3 rounded-lg border border-cv-border bg-cv-bg-deep/45 px-3 py-2 text-xs text-cv-text-secondary">
+                Estimated cost:{" "}
+                <span className="font-semibold text-cv-gold-bright">
+                  {creditEstimate.total} credits
+                </span>
+              </div>
               <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
                 <div className="min-w-0">
                   <p className="text-[10px] font-medium uppercase tracking-wide text-cv-text-tertiary sm:text-xs">
@@ -1538,7 +1581,7 @@ export function FacelessVideoForm({
                   </p>
                   <p className="mt-0.5 text-sm font-semibold text-cv-text-primary sm:mt-1">
                     {durationSeconds}s {isGameplay ? "9:16" : aspect}{" "}
-                    {isGameplay ? "gameplay video" : "video"}
+                    {isGameplay ? "gameplay video" : "video"} · {creditEstimate.total} credits
                   </p>
                 </div>
                 <button
@@ -1573,6 +1616,9 @@ export function FacelessVideoForm({
               aspect={isGameplay ? "9:16" : aspect}
               durationSeconds={durationSeconds}
             />
+            <div className="mt-4">
+              <CreditEstimateCard estimate={creditEstimate} compact />
+            </div>
           </div>
         </aside>
       </div>

@@ -10,6 +10,11 @@ import {
   type DurationSecondsId,
 } from "@/app/dashboard/components/faceless/constants";
 import { inngest } from "@/inngest";
+import { estimateVideoCredits } from "@/lib/billing/credits";
+import {
+  consumeGenerationCredits,
+  refundGenerationCredits,
+} from "@/lib/billing/server";
 import type { VideoGenerationAspect } from "@/inngest/generateVideo";
 import {
   CAPTION_OFF_ID,
@@ -135,6 +140,25 @@ export async function requestAvatarVideoGeneration(input: {
   }
 
   const generationId = crypto.randomUUID();
+  const creditEstimate = estimateVideoCredits({
+    family: "avatar",
+    durationSeconds: input.durationSeconds,
+    aspect: input.aspect,
+    avatarQuality: input.avatarQuality,
+    hasVoiceover: Boolean(elevenLabsVoiceId),
+    hasMusic: Boolean(musicTrackId),
+    hasCaptions: Boolean(captionStyleId && captionStyleId !== CAPTION_OFF_ID),
+  });
+  const charge = await consumeGenerationCredits({
+    userId: user.id,
+    generationId,
+    amount: creditEstimate.total,
+    lines: creditEstimate.lines,
+  });
+  if (!charge.ok) {
+    return { ok: false, error: charge.error };
+  }
+
   const { error: insertError } = await supabase
     .from("video_generations")
     .insert({
@@ -159,8 +183,16 @@ export async function requestAvatarVideoGeneration(input: {
       music_settings: musicSettings,
       caption_style_id: captionStyleId,
       caption_settings: captionSettings,
+      credit_cost: creditEstimate.total,
+      credit_transaction_id: charge.transactionId,
     });
   if (insertError) {
+    await refundGenerationCredits({
+      userId: user.id,
+      generationId,
+      amount: creditEstimate.total,
+      reason: "Refund: avatar generation could not be recorded.",
+    });
     return {
       ok: false,
       error: `Could not record this generation: ${insertError.message}`,
@@ -193,6 +225,12 @@ export async function requestAvatarVideoGeneration(input: {
     });
     return { ok: true, generationId };
   } catch (err) {
+    await refundGenerationCredits({
+      userId: user.id,
+      generationId,
+      amount: creditEstimate.total,
+      reason: "Refund: avatar pipeline could not start.",
+    });
     await supabase
       .from("video_generations")
       .update({

@@ -8,6 +8,11 @@ import {
 } from "@/app/dashboard/components/faceless/constants";
 import { UGC_AVATAR_VOICES } from "@/app/dashboard/components/avatar/constants";
 import { inngest } from "@/inngest";
+import { estimateVideoCredits } from "@/lib/billing/credits";
+import {
+  consumeGenerationCredits,
+  refundGenerationCredits,
+} from "@/lib/billing/server";
 import type { VideoGenerationAspect } from "@/inngest/generateVideo";
 import {
   CAPTION_OFF_ID,
@@ -127,6 +132,25 @@ export async function requestTalkingCharacterVideoGeneration(input: {
   }
 
   const generationId = crypto.randomUUID();
+  const creditEstimate = estimateVideoCredits({
+    family: "talking_character",
+    durationSeconds: input.durationSeconds,
+    aspect: input.aspect,
+    talkingCharacterQuality: input.talkingCharacterQuality,
+    hasVoiceover: Boolean(elevenLabsVoiceId),
+    hasMusic: Boolean(musicTrackId),
+    hasCaptions: Boolean(captionStyleId && captionStyleId !== CAPTION_OFF_ID),
+  });
+  const charge = await consumeGenerationCredits({
+    userId: user.id,
+    generationId,
+    amount: creditEstimate.total,
+    lines: creditEstimate.lines,
+  });
+  if (!charge.ok) {
+    return { ok: false, error: charge.error };
+  }
+
   const { error: insertError } = await supabase
     .from("video_generations")
     .insert({
@@ -154,8 +178,16 @@ export async function requestTalkingCharacterVideoGeneration(input: {
       caption_style_id: captionStyleId,
       caption_settings: captionSettings,
       transition_preset: TALKING_CHARACTER_TRANSITION_PRESET,
+      credit_cost: creditEstimate.total,
+      credit_transaction_id: charge.transactionId,
     });
   if (insertError) {
+    await refundGenerationCredits({
+      userId: user.id,
+      generationId,
+      amount: creditEstimate.total,
+      reason: "Refund: talking-character generation could not be recorded.",
+    });
     return {
       ok: false,
       error: `Could not record this generation: ${insertError.message}`,
@@ -191,6 +223,12 @@ export async function requestTalkingCharacterVideoGeneration(input: {
     });
     return { ok: true, generationId };
   } catch (err) {
+    await refundGenerationCredits({
+      userId: user.id,
+      generationId,
+      amount: creditEstimate.total,
+      reason: "Refund: talking-character pipeline could not start.",
+    });
     await supabase
       .from("video_generations")
       .update({

@@ -103,6 +103,7 @@ export function VideoHistoryCard({
       void (async () => {
         const result = await retryVideoGeneration(item.id);
         if (result.ok) {
+          window.dispatchEvent(new Event("cv:credits-refresh"));
           onRetryStarted?.(result.generationId);
         } else {
           setRetryMessage(result.error);

@@ -8,6 +8,7 @@ import type { BackgroundMusicStepResult } from "@/lib/music/persist-background-m
 import type { SceneImageResult } from "@/lib/scene-images/persist-scene-image";
 import type { SceneVideoResult } from "@/lib/scene-videos/persist-scene-video";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { refundGenerationCredits } from "@/lib/billing/server";
 import type {
   VideoGenerationScene,
   VideoGenerationTranscript,
@@ -391,6 +392,11 @@ export async function markGenerationFailed(
   errorMessage: string,
 ): Promise<void> {
   const supabase = createAdminClient();
+  const { data: generation } = await supabase
+    .from("video_generations")
+    .select("user_id, credit_cost")
+    .eq("id", generationId)
+    .maybeSingle();
   const { error } = await supabase
     .from("video_generations")
     .update({
@@ -404,5 +410,19 @@ export async function markGenerationFailed(
     console.error(
       `Failed to mark generation ${generationId} as failed: ${error.message}`,
     );
+  }
+  if (generation?.user_id && generation.credit_cost > 0) {
+    await refundGenerationCredits({
+      userId: generation.user_id,
+      generationId,
+      amount: generation.credit_cost,
+      reason: "Refund: video generation failed.",
+    }).catch((refundError: unknown) => {
+      console.error(
+        refundError instanceof Error
+          ? `Failed to refund credits for ${generationId}: ${refundError.message}`
+          : `Failed to refund credits for ${generationId}.`,
+      );
+    });
   }
 }

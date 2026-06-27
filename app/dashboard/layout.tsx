@@ -1,4 +1,5 @@
 import { DashboardShell } from "./components/DashboardShell";
+import { getCreditAccount } from "@/lib/billing/server";
 import { createClient } from "@/lib/supabase/server";
 import type { Metadata } from "next";
 
@@ -18,7 +19,8 @@ export default async function DashboardLayout({
   } = await supabase.auth.getUser();
 
   const userEmail = user?.email ?? "—";
-  const credits = 0;
+  const account = user ? await getCreditAccount(supabase, user.id) : null;
+  const credits = account?.balance ?? 0;
 
   return (
     <DashboardShell userEmail={userEmail} credits={credits}>

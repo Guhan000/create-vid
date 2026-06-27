@@ -7,11 +7,13 @@ import { LoginPopup } from "./LoginPopup";
 type LoginButtonProps = {
   className?: string;
   children?: React.ReactNode;
+  nextPath?: string;
 };
 
 export function LoginButton({
   className,
   children = "Log in",
+  nextPath,
 }: LoginButtonProps): React.ReactElement {
   const [popupOpen, setPopupOpen] = useState(false);
   return (
@@ -26,7 +28,11 @@ export function LoginButton({
       >
         {children}
       </button>
-      <LoginPopup open={popupOpen} onClose={() => setPopupOpen(false)} />
+      <LoginPopup
+        open={popupOpen}
+        onClose={() => setPopupOpen(false)}
+        nextPath={nextPath}
+      />
     </>
   );
 }

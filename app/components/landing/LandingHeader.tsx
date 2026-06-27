@@ -1,6 +1,5 @@
 "use client";
 
-import * as Avatar from "@radix-ui/react-avatar";
 import { LoginButton } from "../LoginButton";
 import type { LandingUser } from "./CreatVidLanding";
 import { cn } from "@/lib/utils";

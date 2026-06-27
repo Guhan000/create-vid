@@ -21,6 +21,11 @@ import type {
   VideoGenerationVideoTypeId,
 } from "@/lib/types/database";
 import { inngest } from "@/inngest";
+import { estimateVideoCredits } from "@/lib/billing/credits";
+import {
+  consumeGenerationCredits,
+  refundGenerationCredits,
+} from "@/lib/billing/server";
 import type {
   VideoGenerationAspect,
   VideoGenerationMode,
@@ -358,6 +363,56 @@ export async function retryVideoGeneration(
     source.generator_family === "gameplay" ? gameplayClip?.gameId ?? null : null;
   const gameplayClipId =
     source.generator_family === "gameplay" ? gameplayClip?.id ?? null : null;
+  const creditEstimate =
+    source.generator_family === "avatar"
+      ? estimateVideoCredits({
+          family: "avatar",
+          durationSeconds: source.duration_seconds,
+          aspect: source.aspect,
+          avatarQuality: avatarQuality ?? "high",
+          hasVoiceover: Boolean(source.voice_id),
+          hasMusic: Boolean(source.music_track_id),
+          hasCaptions: Boolean(source.caption_style_id && source.caption_style_id !== "off"),
+        })
+      : source.generator_family === "talking_character"
+        ? estimateVideoCredits({
+            family: "talking_character",
+            durationSeconds: source.duration_seconds,
+            aspect: source.aspect,
+            talkingCharacterQuality: talkingCharacterQuality ?? "high",
+            hasVoiceover: Boolean(source.voice_id),
+            hasMusic: Boolean(source.music_track_id),
+            hasCaptions: Boolean(source.caption_style_id && source.caption_style_id !== "off"),
+          })
+        : source.generator_family === "gameplay"
+          ? estimateVideoCredits({
+              family: "gameplay",
+              durationSeconds: source.duration_seconds,
+              aspect: "9:16",
+              hasVoiceover: Boolean(source.voice_id),
+              hasMusic: Boolean(source.music_track_id),
+              hasCaptions: Boolean(source.caption_style_id && source.caption_style_id !== "off"),
+            })
+          : estimateVideoCredits({
+              family: "faceless",
+              videoType: source.video_type ?? "moving",
+              durationSeconds: source.duration_seconds,
+              aspect: source.aspect,
+              imageQuality,
+              fullAiQuality,
+              hasVoiceover: Boolean(source.voice_id),
+              hasMusic: Boolean(source.music_track_id),
+              hasCaptions: Boolean(source.caption_style_id && source.caption_style_id !== "off"),
+            });
+  const charge = await consumeGenerationCredits({
+    userId: user.id,
+    generationId,
+    amount: creditEstimate.total,
+    lines: creditEstimate.lines,
+  });
+  if (!charge.ok) {
+    return { ok: false, error: charge.error };
+  }
 
   const { error: insertError } = await supabase
     .from("video_generations")
@@ -389,9 +444,17 @@ export async function retryVideoGeneration(
       caption_settings: source.caption_settings,
       transition_preset: source.transition_preset,
       transform_preset: source.transform_preset,
+      credit_cost: creditEstimate.total,
+      credit_transaction_id: charge.transactionId,
     });
 
   if (insertError) {
+    await refundGenerationCredits({
+      userId: user.id,
+      generationId,
+      amount: creditEstimate.total,
+      reason: "Refund: retry generation could not be recorded.",
+    });
     return {
       ok: false,
       error: `Could not create retry generation: ${insertError.message}`,
@@ -437,6 +500,12 @@ export async function retryVideoGeneration(
     });
     return { ok: true, generationId };
   } catch (err) {
+    await refundGenerationCredits({
+      userId: user.id,
+      generationId,
+      amount: creditEstimate.total,
+      reason: "Refund: retry pipeline could not start.",
+    });
     await supabase
       .from("video_generations")
       .update({

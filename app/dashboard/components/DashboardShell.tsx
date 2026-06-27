@@ -55,6 +55,48 @@ export function DashboardShell({
 }): React.ReactElement {
   const pathname = usePathname();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [creditBalance, setCreditBalance] = useState(credits);
+
+  useEffect(() => {
+    setCreditBalance(credits);
+  }, [credits]);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function refreshCredits(): Promise<void> {
+      try {
+        const response = await fetch("/api/billing/credits", {
+          cache: "no-store",
+          credentials: "include",
+        });
+        if (!response.ok) return;
+        const data = (await response.json()) as { balance?: number };
+        if (!cancelled && typeof data.balance === "number") {
+          setCreditBalance(data.balance);
+        }
+      } catch {
+        // Keep the last known balance if the lightweight refresh fails.
+      }
+    }
+
+    void refreshCredits();
+    const onRefresh = (): void => {
+      void refreshCredits();
+    };
+    const onVisibilityChange = (): void => {
+      if (document.visibilityState === "visible") void refreshCredits();
+    };
+
+    window.addEventListener("cv:credits-refresh", onRefresh);
+    window.addEventListener("focus", onRefresh);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("cv:credits-refresh", onRefresh);
+      window.removeEventListener("focus", onRefresh);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [pathname]);
 
   useEffect(() => {
     if (!mobileNavOpen) return;
@@ -141,7 +183,7 @@ export function DashboardShell({
               Credits
             </span>
             <span className="tabular-nums text-sm font-semibold text-cv-gold-bright">
-              {credits}
+              {creditBalance.toLocaleString()}
             </span>
           </div>
         </div>

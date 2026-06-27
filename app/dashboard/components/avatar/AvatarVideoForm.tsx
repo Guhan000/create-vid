@@ -2,8 +2,10 @@
 
 import { requestAvatarVideoGeneration } from "@/app/dashboard/create/avatar/actions";
 import { requestTalkingCharacterVideoGeneration } from "@/app/dashboard/create/talking-character/actions";
+import { CreditEstimateCard } from "@/app/dashboard/components/CreditEstimateCard";
 import { VideoPreviewPanel } from "@/app/dashboard/components/faceless/VideoPreviewPanel";
 import { PickerModal } from "@/app/dashboard/components/faceless/PickerModal";
+import { estimateVideoCredits } from "@/lib/billing/credits";
 import { cn } from "@/lib/utils";
 import {
   ASPECT_RATIOS,
@@ -330,6 +332,38 @@ export function AvatarVideoForm({
   const selectedMusicTrack = getMusicTrackById(musicId) ?? null;
   const caption = CAPTION_OPTIONS.find((c) => c.id === captionId) ?? CAPTION_OPTIONS[0];
   const availableMusicMoods = MUSIC_MOODS;
+  const creditEstimate = useMemo(
+    () =>
+      isTalkingCharacter
+        ? estimateVideoCredits({
+            family: "talking_character",
+            durationSeconds,
+            aspect,
+            talkingCharacterQuality: avatarQuality,
+            hasVoiceover: voiceSource === "manual" && Boolean(selectedVoiceId),
+            hasMusic: Boolean(musicId && musicId !== MUSIC_NONE_ID),
+            hasCaptions: Boolean(captionId && captionId !== "off"),
+          })
+        : estimateVideoCredits({
+            family: "avatar",
+            durationSeconds,
+            aspect,
+            avatarQuality,
+            hasVoiceover: Boolean(selectedVoiceId),
+            hasMusic: Boolean(musicId && musicId !== MUSIC_NONE_ID),
+            hasCaptions: Boolean(captionId && captionId !== "off"),
+          }),
+    [
+      aspect,
+      avatarQuality,
+      captionId,
+      durationSeconds,
+      isTalkingCharacter,
+      musicId,
+      selectedVoiceId,
+      voiceSource,
+    ],
+  );
 
   const filteredVoices = useMemo(() => {
     const q = voiceSearch.trim().toLowerCase();
@@ -526,6 +560,7 @@ export function AvatarVideoForm({
               captionSettings,
             });
         if (result.ok) {
+          window.dispatchEvent(new Event("cv:credits-refresh"));
           router.push(`/dashboard/history?highlight=${result.generationId}`);
         } else {
           setGenerateMessage(result.error);
@@ -988,6 +1023,12 @@ export function AvatarVideoForm({
 
           <div className="shrink-0 border-t border-cv-border bg-cv-bg-deep pt-3 pb-[max(0.35rem,env(safe-area-inset-bottom))] max-lg:pt-2.5 sm:pt-5 sm:pb-1">
             <div className="w-full max-w-full rounded-lg border border-cv-border bg-cv-bg-surface/90 p-3 shadow-sm max-lg:mx-auto max-lg:max-w-[min(100%,26rem)] sm:rounded-xl sm:p-5 lg:mx-0">
+              <div className="mb-3 rounded-lg border border-cv-border bg-cv-bg-deep/45 px-3 py-2 text-xs text-cv-text-secondary">
+                Estimated cost:{" "}
+                <span className="font-semibold text-cv-gold-bright">
+                  {creditEstimate.total} credits
+                </span>
+              </div>
               <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
                 <div className="min-w-0">
                   <p className="text-[10px] font-medium uppercase tracking-wide text-cv-text-tertiary sm:text-xs">
@@ -997,7 +1038,8 @@ export function AvatarVideoForm({
                   </p>
                   <p className="mt-0.5 text-sm font-semibold text-cv-text-primary sm:mt-1">
                     {durationSeconds}s {aspect}{" "}
-                    {isTalkingCharacter ? "talking character video" : "avatar video"}
+                    {isTalkingCharacter ? "talking character video" : "avatar video"} ·{" "}
+                    {creditEstimate.total} credits
                   </p>
                 </div>
                 <button
@@ -1033,6 +1075,9 @@ export function AvatarVideoForm({
         <aside className="hidden min-h-0 min-w-0 flex-col overflow-hidden lg:flex lg:h-full lg:max-w-[300px] xl:max-w-[320px]">
           <div className="cv-scrollbar-dashboard flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
             <VideoPreviewPanel aspect={aspect} durationSeconds={durationSeconds} />
+            <div className="mt-4">
+              <CreditEstimateCard estimate={creditEstimate} compact />
+            </div>
           </div>
         </aside>
       </div>

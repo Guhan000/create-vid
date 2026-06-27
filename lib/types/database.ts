@@ -17,6 +17,8 @@ export type Profile = {
   email: string | null;
   full_name: string | null;
   avatar_url: string | null;
+  current_plan_id: string | null;
+  current_billing_interval: "monthly" | "yearly" | null;
   updated_at: string;
 };
 
@@ -85,6 +87,7 @@ export type ScheduledPostTargetStatus =
   | "failed"
   | "cancelled";
 export type YouTubePrivacyStatus = "public" | "unlisted" | "private";
+export type CreditTransactionType = "grant" | "debit" | "refund" | "adjustment";
 
 export type VideoGenerationMusicSettings = {
   volume: number;
@@ -221,6 +224,8 @@ export type VideoGenerationRow = {
   video_object_key: string | null;
   video_size_bytes: number | null;
   video_duration_secs: number | null;
+  credit_cost: number;
+  credit_transaction_id: string | null;
 
   created_at: string;
   updated_at: string;
@@ -261,6 +266,8 @@ export type VideoGenerationInsert = Pick<
       | "gameplay_clip_id"
       | "transition_preset"
       | "transform_preset"
+      | "credit_cost"
+      | "credit_transaction_id"
     >
   >;
 
@@ -375,13 +382,78 @@ export type ScheduledPostTargetUpdate = Partial<
   Omit<ScheduledPostTargetRow, "id" | "user_id" | "created_at">
 >;
 
+export type CreditAccountRow = {
+  user_id: string;
+  balance: number;
+  plan_id: string | null;
+  billing_interval: "monthly" | "yearly" | null;
+  current_period_started_at: string | null;
+  current_period_ends_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type CreditAccountInsert = Pick<CreditAccountRow, "user_id"> &
+  Partial<Omit<CreditAccountRow, "user_id" | "created_at" | "updated_at">>;
+
+export type CreditAccountUpdate = Partial<
+  Omit<CreditAccountRow, "user_id" | "created_at">
+>;
+
+export type CreditTransactionRow = {
+  id: string;
+  user_id: string;
+  amount: number;
+  balance_after: number;
+  type: CreditTransactionType;
+  source: string;
+  reference_id: string | null;
+  description: string;
+  metadata: Json;
+  created_at: string;
+};
+
+export type CreditTransactionInsert = Pick<
+  CreditTransactionRow,
+  | "user_id"
+  | "amount"
+  | "balance_after"
+  | "type"
+  | "source"
+  | "description"
+  | "metadata"
+> &
+  Partial<Pick<CreditTransactionRow, "id" | "reference_id">>;
+
+export type CreditTransactionUpdate = Partial<
+  Omit<CreditTransactionRow, "id" | "user_id" | "created_at">
+>;
+
 export type Database = {
   public: {
     Tables: {
       profiles: {
         Row: Profile;
-        Insert: Omit<Profile, "updated_at"> & { updated_at?: string };
+        Insert: Omit<
+          Profile,
+          "updated_at" | "current_plan_id" | "current_billing_interval"
+        > &
+          Partial<
+            Pick<Profile, "updated_at" | "current_plan_id" | "current_billing_interval">
+          >;
         Update: Partial<Omit<Profile, "id">>;
+        Relationships: [];
+      };
+      credit_accounts: {
+        Row: CreditAccountRow;
+        Insert: CreditAccountInsert;
+        Update: CreditAccountUpdate;
+        Relationships: [];
+      };
+      credit_transactions: {
+        Row: CreditTransactionRow;
+        Insert: CreditTransactionInsert;
+        Update: CreditTransactionUpdate;
         Relationships: [];
       };
       video_generations: {
