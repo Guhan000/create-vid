@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/utils";
-import { Captions, Music, Sparkles } from "lucide-react";
+import { Captions, Film, Mic, Music, Sparkles, type LucideIcon } from "lucide-react";
 import type { AspectRatioId, DurationSecondsId } from "./constants";
 
 const aspectClass: Record<AspectRatioId, string> = {
@@ -10,15 +10,67 @@ const aspectClass: Record<AspectRatioId, string> = {
   "1:1": "aspect-square max-h-[min(44dvh,380px)] w-[min(88%,340px)]",
 };
 
+type SetupRow = {
+  icon: LucideIcon;
+  label: string;
+  value: string | null;
+};
+
+function SetupRowItem({ icon: Icon, label, value }: SetupRow): React.ReactElement {
+  const isSet = value !== null;
+  return (
+    <li className="flex items-center gap-2.5 text-sm">
+      <Icon
+        className={cn("h-4 w-4 shrink-0", isSet ? "text-cv-gold-bright" : "text-cv-text-tertiary")}
+        aria-hidden
+      />
+      <span className="shrink-0 text-cv-text-tertiary">{label}</span>
+      <span
+        className={cn(
+          "min-w-0 flex-1 truncate text-right",
+          isSet ? "text-cv-text-primary" : "text-cv-text-tertiary",
+        )}
+      >
+        {value ?? "Not set"}
+      </span>
+    </li>
+  );
+}
+
 export function VideoPreviewPanel({
   aspect,
   durationSeconds,
+  videoTypeLabel,
+  styleLabel = null,
+  voiceLabel = null,
+  musicLabel = null,
+  captionLabel = null,
+  captionPlacementLabel = null,
 }: {
   aspect: AspectRatioId;
   durationSeconds: DurationSecondsId;
+  /** Omit to keep the original static preview copy (used by forms that don't track a live setup summary yet). */
+  videoTypeLabel?: string;
+  styleLabel?: string | null;
+  voiceLabel?: string | null;
+  musicLabel?: string | null;
+  captionLabel?: string | null;
+  captionPlacementLabel?: string | null;
 }): React.ReactElement {
   const ratioLabel =
     aspect === "9:16" ? "Portrait 9:16" : aspect === "16:9" ? "Landscape 16:9" : "Square 1:1";
+  const hasSetupSummary = videoTypeLabel !== undefined;
+
+  const rows: SetupRow[] = [
+    { icon: Film, label: "Style", value: styleLabel },
+    { icon: Mic, label: "Voice", value: voiceLabel },
+    { icon: Music, label: "Music", value: musicLabel },
+    {
+      icon: Captions,
+      label: "Captions",
+      value: captionLabel && captionPlacementLabel ? `${captionLabel} · ${captionPlacementLabel}` : captionLabel,
+    },
+  ];
 
   return (
     <div className="flex flex-col gap-5">
@@ -46,7 +98,9 @@ export function VideoPreviewPanel({
             <div className="flex h-full w-full flex-col items-center justify-center gap-2 p-4 text-center">
               <Sparkles className="h-8 w-8 text-cv-gold-muted" aria-hidden />
               <p className="text-xs font-medium text-cv-text-tertiary">
-                Preview updates with your settings
+                {hasSetupSummary
+                  ? `${videoTypeLabel} · renders after you hit Generate`
+                  : "Preview updates with your settings"}
               </p>
             </div>
           </div>
@@ -58,19 +112,34 @@ export function VideoPreviewPanel({
           <Sparkles className="h-4 w-4 text-cv-gold-bright" aria-hidden />
           <h3 className="text-sm font-semibold tracking-tight">Generation setup</h3>
         </div>
-        <p className="mt-1 text-xs text-cv-text-tertiary">
-          Audio, captions, and visual settings are saved into the render request.
-        </p>
-        <ul className="mt-4 space-y-2 border-t border-cv-border pt-4">
-          <li className="flex items-center gap-2 text-sm text-cv-text-secondary">
-            <Music className="h-4 w-4 text-cv-gold-muted" aria-hidden />
-            Background music can be mixed under the full video.
-          </li>
-          <li className="flex items-center gap-2 text-sm text-cv-text-secondary">
-            <Captions className="h-4 w-4 text-cv-gold-muted" aria-hidden />
-            Captions render with your selected placement and colors.
-          </li>
-        </ul>
+        {hasSetupSummary ? (
+          <>
+            <p className="mt-1 text-xs text-cv-text-tertiary">
+              What&apos;s locked in for this render — updates as you change the form.
+            </p>
+            <ul className="mt-4 space-y-2.5 border-t border-cv-border pt-4">
+              {rows.map((row) => (
+                <SetupRowItem key={row.label} {...row} />
+              ))}
+            </ul>
+          </>
+        ) : (
+          <>
+            <p className="mt-1 text-xs text-cv-text-tertiary">
+              Audio, captions, and visual settings are saved into the render request.
+            </p>
+            <ul className="mt-4 space-y-2 border-t border-cv-border pt-4">
+              <li className="flex items-center gap-2 text-sm text-cv-text-secondary">
+                <Music className="h-4 w-4 text-cv-gold-muted" aria-hidden />
+                Background music can be mixed under the full video.
+              </li>
+              <li className="flex items-center gap-2 text-sm text-cv-text-secondary">
+                <Captions className="h-4 w-4 text-cv-gold-muted" aria-hidden />
+                Captions render with your selected placement and colors.
+              </li>
+            </ul>
+          </>
+        )}
       </div>
     </div>
   );

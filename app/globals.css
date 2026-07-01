@@ -1,110 +1,235 @@
+@import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=Geist+Mono:wght@400;500&display=swap");
 @import "tailwindcss";
 
-/* :root {
-  --background: #ffffff;
-  --foreground: #171717;
-
-  --cv-bg-deep: #060607;
-  --cv-bg-surface: #0c0c0f;
-  --cv-bg-elevated: #13131a;
-  --cv-bg-card: #18181f;
-  --cv-gold: #c9a227;
-  --cv-gold-bright: #e8c547;
-  --cv-gold-hover: #ddb92e;
-  --cv-gold-subtle: rgba(201, 162, 39, 0.08);
-  --cv-gold-muted: rgba(201, 162, 39, 0.45);
-  --cv-gold-glow: rgba(232, 197, 71, 0.22);
-  --cv-text-primary: #f4f4f5;
-  --cv-text-secondary: #a1a1aa;
-  --cv-text-tertiary: #71717a;
-  --cv-border: rgba(201, 162, 39, 0.14);
-  --cv-border-strong: rgba(201, 162, 39, 0.35);
-  --cv-gradient-hero: radial-gradient(
-      ellipse 120% 80% at 50% -20%,
-      rgba(201, 162, 39, 0.18),
-      transparent 55%
-    ),
-    radial-gradient(ellipse 60% 50% at 100% 0%, rgba(201, 162, 39, 0.1), transparent 45%),
-    radial-gradient(ellipse 50% 40% at 0% 20%, rgba(201, 162, 39, 0.08), transparent 40%);
-  --cv-grid-line: rgba(201, 162, 39, 0.06);
-} */
-
 :root {
-  --background: #050505;
-  --foreground: #f7fee7;
+  --background: #09090B;
+  --foreground: #F4F4F5;
 
-  --cv-bg-deep: #000000;
-  --cv-bg-surface: #0a0a0a;
-  --cv-bg-elevated: #141414;
-  --cv-bg-card: #1c1c1c;
+  /* Backgrounds — layered from deepest to most elevated */
+  --cv-bg-deep:     #06060A;
+  --cv-bg-surface:  #0D0D12;
+  --cv-bg-elevated: #14141A;
+  --cv-bg-card:     #1C1C24;
 
-  --cv-gold: #a3e635;
-  --cv-gold-bright: #bef264;
-  --cv-gold-hover: #84cc16;
+  /* Gold accent scale */
+  --cv-gold:        #C9A227;
+  --cv-gold-bright: #E5B83A;
+  --cv-gold-dim:    #A68420;
+  --cv-gold-hover:  #D4AE2C;
 
-  --cv-gold-subtle: rgba(163, 230, 53, 0.1);
-  --cv-gold-muted: rgba(163, 230, 53, 0.5);
-  --cv-gold-glow: rgba(163, 230, 53, 0.35);
+  /* Gold alphas */
+  --cv-gold-subtle: rgba(201, 162, 39, 0.08);
+  --cv-gold-muted:  rgba(201, 162, 39, 0.38);
+  --cv-gold-glow:   rgba(201, 162, 39, 0.16);
 
-  --cv-text-primary: #fafafa;
-  --cv-text-secondary: #d4d4d4;
-  --cv-text-tertiary: #a3a3a3;
+  /* Text — tuned for WCAG AAA (≥7:1) on every surface incl. gold-subtle cards */
+  --cv-text-primary:   #F4F4F5;
+  --cv-text-secondary: #C6C6CE;
+  --cv-text-tertiary:  #B6B6BF;
 
-  --cv-border: rgba(163, 230, 53, 0.2);
-  --cv-border-strong: rgba(163, 230, 53, 0.4);
+  /* Borders */
+  --cv-border:        rgba(201, 162, 39, 0.12);
+  --cv-border-strong: rgba(201, 162, 39, 0.30);
 
-  --cv-gradient-hero: radial-gradient(
-    ellipse 120% 80% at 50% -20%,
-    rgba(163, 230, 53, 0.22),
-    transparent 55%
-  );
+  /* Hero gradient — soft gold aura from top */
+  --cv-gradient-hero:
+    radial-gradient(ellipse 120% 70% at 50% -10%, rgba(201, 162, 39, 0.14), transparent 60%),
+    radial-gradient(ellipse 60% 50% at 80% 0%,   rgba(201, 162, 39, 0.07), transparent 50%),
+    radial-gradient(ellipse 50% 40% at 10% 10%,  rgba(201, 162, 39, 0.05), transparent 45%);
 
-  --cv-grid-line: rgba(163, 230, 53, 0.08);
+  /* Subtle grid line for backgrounds */
+  --cv-grid-line: rgba(201, 162, 39, 0.05);
+
+  /* Typography — fonts */
+  --font-display: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-body:    "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-mono:    "Geist Mono", ui-monospace, monospace;
+
+  /* Typography — scale (rem) */
+  --text-2xs:  0.6875rem;  /* 11px — labels, badges */
+  --text-xs:   0.75rem;    /* 12px — captions, metadata */
+  --text-sm:   0.875rem;   /* 14px — secondary UI */
+  --text-base: 1rem;       /* 16px — body default */
+  --text-lg:   1.125rem;   /* 18px — lead text */
+  --text-xl:   1.25rem;    /* 20px — section headings */
+  --text-2xl:  1.5rem;     /* 24px */
+  --text-3xl:  1.875rem;   /* 30px */
+  --text-4xl:  2.25rem;    /* 36px */
+  --text-5xl:  3rem;       /* 48px */
+  --text-6xl:  3.75rem;    /* 60px — hero */
+
+  /* Typography — leading (line-height) */
+  --leading-none:    1;
+  --leading-tight:   1.15;
+  --leading-snug:    1.3;
+  --leading-normal:  1.55;
+  --leading-relaxed: 1.7;
+
+  /* Typography — tracking (letter-spacing) */
+  --tracking-tighter: -0.04em;
+  --tracking-tight:   -0.025em;
+  --tracking-snug:    -0.01em;
+  --tracking-normal:   0em;
+  --tracking-wide:     0.04em;
+  --tracking-wider:    0.09em;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-body);
+  --font-mono: var(--font-mono);
 
-  --color-cv-bg-deep: var(--cv-bg-deep);
-  --color-cv-bg-surface: var(--cv-bg-surface);
-  --color-cv-bg-elevated: var(--cv-bg-elevated);
-  --color-cv-bg-card: var(--cv-bg-card);
-  --color-cv-gold: var(--cv-gold);
-  --color-cv-gold-bright: var(--cv-gold-bright);
-  --color-cv-gold-hover: var(--cv-gold-hover);
-  --color-cv-text-primary: var(--cv-text-primary);
+  --color-cv-bg-deep:       var(--cv-bg-deep);
+  --color-cv-bg-surface:    var(--cv-bg-surface);
+  --color-cv-bg-elevated:   var(--cv-bg-elevated);
+  --color-cv-bg-card:       var(--cv-bg-card);
+
+  --color-cv-gold:          var(--cv-gold);
+  --color-cv-gold-bright:   var(--cv-gold-bright);
+  --color-cv-gold-dim:      var(--cv-gold-dim);
+  --color-cv-gold-hover:    var(--cv-gold-hover);
+  --color-cv-gold-subtle:   var(--cv-gold-subtle);
+  --color-cv-gold-muted:    var(--cv-gold-muted);
+
+  --color-cv-text-primary:   var(--cv-text-primary);
   --color-cv-text-secondary: var(--cv-text-secondary);
-  --color-cv-text-tertiary: var(--cv-text-tertiary);
-  --color-cv-border: var(--cv-border);
-  --color-cv-border-strong: var(--cv-border-strong);
-  --color-cv-gold-subtle: var(--cv-gold-subtle);
-  --color-cv-gold-muted: var(--cv-gold-muted);
-}
+  --color-cv-text-tertiary:  var(--cv-text-tertiary);
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-cv-border:        var(--cv-border);
+  --color-cv-border-strong: var(--cv-border-strong);
 }
 
 html {
   scroll-behavior: smooth;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-family: var(--font-body);
+  font-size: var(--text-base);
+  font-weight: 400;
+  line-height: var(--leading-normal);
+  letter-spacing: var(--tracking-snug);
 }
 
-/* Themed scrollbars — thin track, normal footprint */
+@layer base {
+  /* Keyboard focus baseline. No :focus-visible ring existed before, so keyboard
+     users saw nothing on Tab. Gold outline (not the browser default blue) keeps
+     it on-brand. Components that manage their own focus ring set
+     `focus:outline-none` and win via utility specificity, so this never doubles. */
+  :focus-visible {
+    outline: 2px solid var(--cv-gold);
+    outline-offset: 2px;
+  }
+  /* Selection cards visually stand in for an sr-only radio/checkbox; the real
+     focus lands on the hidden input, so surface it on the label card instead.
+     Outline follows the card's border-radius automatically. */
+  label:has(> input.sr-only:focus-visible) {
+    outline: 2px solid var(--cv-gold);
+    outline-offset: 2px;
+  }
+
+  h1 {
+    font-family: var(--font-display);
+    font-size: var(--text-5xl);
+    font-weight: 800;
+    line-height: var(--leading-tight);
+    letter-spacing: var(--tracking-tighter);
+    color: var(--cv-text-primary);
+  }
+
+  h2 {
+    font-family: var(--font-display);
+    font-size: var(--text-3xl);
+    font-weight: 700;
+    line-height: var(--leading-tight);
+    letter-spacing: var(--tracking-tight);
+    color: var(--cv-text-primary);
+  }
+
+  h3 {
+    font-family: var(--font-display);
+    font-size: var(--text-xl);
+    font-weight: 600;
+    line-height: var(--leading-snug);
+    letter-spacing: var(--tracking-snug);
+    color: var(--cv-text-primary);
+  }
+
+  h4 {
+    font-size: var(--text-lg);
+    font-weight: 600;
+    line-height: var(--leading-snug);
+    letter-spacing: var(--tracking-snug);
+    color: var(--cv-text-primary);
+  }
+
+  h5, h6 {
+    font-size: var(--text-base);
+    font-weight: 600;
+    line-height: var(--leading-normal);
+    letter-spacing: var(--tracking-snug);
+    color: var(--cv-text-secondary);
+  }
+
+  p {
+    font-size: var(--text-base);
+    font-weight: 400;
+    line-height: var(--leading-relaxed);
+    color: var(--cv-text-secondary);
+  }
+
+  /* UI label — small caps feel without actual small-caps */
+  label {
+    font-size: var(--text-sm);
+    font-weight: 500;
+    letter-spacing: var(--tracking-wide);
+    color: var(--cv-text-secondary);
+  }
+
+  code, pre, kbd {
+    font-family: var(--font-mono);
+    font-size: 0.9em;
+    letter-spacing: 0;
+  }
+}
+
+/* Motion primitives */
+@keyframes cv-fade-up {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes cv-fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@keyframes cv-pop {
+  0%   { opacity: 0; transform: scale(0.96); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+.cv-animate-fade-up { animation: cv-fade-up 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.cv-animate-fade-in { animation: cv-fade-in 0.3s ease both; }
+.cv-animate-pop     { animation: cv-pop 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cv-animate-fade-up,
+  .cv-animate-fade-in,
+  .cv-animate-pop {
+    animation: none;
+  }
+  html { scroll-behavior: auto; }
+}
+
+/* Themed scrollbars */
 .cv-scrollbar-dashboard {
   scrollbar-width: thin;
-  scrollbar-color: rgba(163, 230, 53, 0.42) rgba(30, 30, 30, 0.95);
+  scrollbar-color: rgba(201, 162, 39, 0.35) rgba(20, 20, 26, 0.9);
 }
 
 .cv-scrollbar-dashboard::-webkit-scrollbar {
@@ -113,18 +238,18 @@ body {
 }
 
 .cv-scrollbar-dashboard::-webkit-scrollbar-track {
-  background: rgba(30, 30, 30, 0.85);
+  background: rgba(20, 20, 26, 0.85);
   border-radius: 100px;
 }
 
 .cv-scrollbar-dashboard::-webkit-scrollbar-thumb {
-  background: rgba(163, 230, 53, 0.35);
+  background: rgba(201, 162, 39, 0.30);
   border-radius: 100px;
   border: 2px solid transparent;
   background-clip: padding-box;
 }
 
 .cv-scrollbar-dashboard::-webkit-scrollbar-thumb:hover {
-  background: rgba(190, 242, 100, 0.45);
+  background: rgba(229, 184, 58, 0.45);
   background-clip: padding-box;
 }

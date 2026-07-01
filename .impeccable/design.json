@@ -1,0 +1,101 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-07-01T16:31:50Z",
+  "title": "Design System: creatvid",
+  "extensions": {
+    "colorMeta": {
+      "studio-gold": { "role": "primary", "displayName": "Studio Gold", "canonical": "#C9A227", "tonalRamp": ["#1F1A08", "#3D330F", "#5C4C17", "#7A651F", "#A68420", "#C9A227", "#E5B83A", "#F5DC8A"] },
+      "bg-deep": { "role": "neutral", "displayName": "Obsidian Black", "canonical": "#06060A", "tonalRamp": ["#020203", "#06060A", "#0D0D12", "#14141A", "#1C1C24", "#2A2A34", "#3D3D4A", "#54546A"] },
+      "bg-card": { "role": "neutral", "displayName": "Card Charcoal", "canonical": "#1C1C24" },
+      "paper-white": { "role": "neutral", "displayName": "Paper White", "canonical": "#F4F4F5" },
+      "muted-silver": { "role": "neutral", "displayName": "Muted Silver", "canonical": "#C6C6CE" }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Hero headings, landing H1s only." },
+      "headline": { "displayName": "Headline", "purpose": "Section headings (H2)." },
+      "body": { "displayName": "Body", "purpose": "Default paragraph text, capped 65-75ch." },
+      "label": { "displayName": "Label", "purpose": "Form and UI labels; wide tracking substitutes for small caps." }
+    },
+    "shadows": [
+      { "name": "hero-glow", "value": "radial-gradient(ellipse 120% 70% at 50% -10%, rgba(201,162,39,0.14), transparent 60%)", "purpose": "Ambient gold aura anchored at the top of hero sections." },
+      { "name": "interactive-glow", "value": "0 0 24px rgba(201,162,39,0.16)", "purpose": "Confirms an element is interactive, focused, or actively selected." }
+    ],
+    "motion": [
+      { "name": "cv-fade-up", "value": "translateY(10px) -> translateY(0), opacity 0->1, 0.45s cubic-bezier(0.22,1,0.36,1)", "purpose": "Default content entrance." },
+      { "name": "cv-fade-in", "value": "opacity 0->1, 0.3s ease", "purpose": "Simple crossfade for low-emphasis reveals." },
+      { "name": "cv-pop", "value": "scale(0.96)->scale(1), opacity 0->1, 0.28s cubic-bezier(0.22,1,0.36,1)", "purpose": "Emphasis entrance for modals/popovers/new items." }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Main call-to-action; the one fully-filled surface in the system.",
+      "html": "<button class=\"ds-btn-primary\">Generate video</button>",
+      "css": ".ds-btn-primary { background: #C9A227; color: #06060A; padding: 12px 24px; border-radius: 12px; font-weight: 600; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; border: none; transition: background 0.2s, box-shadow 0.2s; } .ds-btn-primary:hover { background: #D4AE2C; box-shadow: 0 0 24px rgba(201,162,39,0.16); } .ds-btn-primary:focus-visible { outline: none; box-shadow: 0 0 0 2px #06060A, 0 0 0 4px rgba(201,162,39,0.45); }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Lower-emphasis action; outlined, transparent fill.",
+      "html": "<button class=\"ds-btn-secondary\">Cancel</button>",
+      "css": ".ds-btn-secondary { background: transparent; color: #C6C6CE; padding: 12px 24px; border-radius: 12px; font-weight: 600; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; border: 1px solid rgba(201,162,39,0.12); transition: border-color 0.2s, color 0.2s; } .ds-btn-secondary:hover { border-color: rgba(201,162,39,0.30); color: #F4F4F5; }"
+    },
+    {
+      "name": "Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Standard content container; raised one step above its parent surface.",
+      "html": "<div class=\"ds-card\"><p class=\"ds-card-title\">Faceless — Mount Everest</p><p class=\"ds-card-meta\">Rendering · 2 of 5 scenes</p></div>",
+      "css": ".ds-card { background: #1C1C24; border: 1px solid rgba(201,162,39,0.12); border-radius: 12px; padding: 16px; } .ds-card-title { color: #F4F4F5; font-weight: 600; font-size: 1rem; margin: 0; } .ds-card-meta { color: #B6B6BF; font-size: 0.75rem; margin: 4px 0 0; }"
+    },
+    {
+      "name": "Chip",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "Compact status/value badge, e.g. credit balance.",
+      "html": "<span class=\"ds-chip\">128 credits</span>",
+      "css": ".ds-chip { display: inline-flex; align-items: center; background: rgba(6,6,10,0.65); color: #C6C6CE; border: 1px solid rgba(201,162,39,0.12); border-radius: 9999px; padding: 4px 10px; font-size: 0.6875rem; font-weight: 500; }"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Standard form field, e.g. video topic entry.",
+      "html": "<input class=\"ds-input\" type=\"text\" placeholder=\"Enter a topic...\" />",
+      "css": ".ds-input { background: #06060A; color: #F4F4F5; border: 1px solid rgba(201,162,39,0.12); border-radius: 12px; padding: 10px 14px; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; font-size: 1rem; transition: border-color 0.2s, box-shadow 0.2s; } .ds-input::placeholder { color: #B6B6BF; } .ds-input:focus { outline: none; border-color: rgba(201,162,39,0.30); box-shadow: 0 0 0 3px rgba(201,162,39,0.16); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Director's Cut",
+    "overview": "creatvid's interface is confident, editorial, and precise — every choice deliberate, restraint read as expertise rather than caution. The surface is obsidian: layered near-black grounds (deep to surface to elevated to card) that recede so the studio-gold accent and the user's generated video content are the only things that pull the eye. Gold is used the way a colorist uses a single warm key light: rarely, and only where it marks something that matters — a primary action, a status of completion, a value worth noticing. This system explicitly rejects the generic 2026 AI-tool SaaS look (cream/sand backgrounds, tiny uppercase eyebrows stacked above every section, hero-metric blocks, gradient text) and the cheap stock-video-tool feel (clip-art icons, gaudy multi-color gradients, novelty over craft). It also rejects cluttered, gamified, notification-heavy dashboard patterns — one primary task per screen, generation status always legible.",
+    "keyCharacteristics": [
+      "Obsidian tonal layering for depth, gold reserved for meaning",
+      "Editorial type hierarchy: bold, tight-tracked display headings; relaxed, readable body copy",
+      "Sparse, purposeful gold glows rather than default drop shadows",
+      "Calm, single-task dashboard screens; brand-forward but restrained landing surfaces"
+    ],
+    "rules": [
+      { "name": "The One Light Rule", "body": "Studio Gold is the only saturated color in the system. It appears on primary actions, active/selected states, and numerals worth noticing — never as decoration, never covering more than a small fraction of any screen.", "section": "colors" },
+      { "name": "The Tightening Rule", "body": "Letter-spacing tightens as size increases: display headings sit at -0.04em (the system floor), while labels open up to +0.04em. Scale and spacing move in opposite directions on purpose.", "section": "typography" },
+      { "name": "The Layering-First Rule", "body": "Reach for the next bg-* step before reaching for a shadow. Shadows are for light, not for depth.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do reserve Studio Gold for actions and values that matter — primary buttons, active states, numerals worth noticing.",
+      "Do build depth with the four-step tonal ladder (bg-deep -> bg-surface -> bg-elevated -> bg-card) before reaching for a shadow.",
+      "Do keep display letter-spacing at or above -0.04em; tighter reads as cramped, not designed.",
+      "Do cap body text at 65-75ch and use Muted Silver (#C6C6CE), never a lighter gray, for secondary copy.",
+      "Do give every animation a prefers-reduced-motion fallback."
+    ],
+    "donts": [
+      "Don't replicate the generic 2026 AI-tool SaaS look: no cream/sand backgrounds, no tiny uppercase tracked eyebrows above every section, no hero-metric-block templates, no gradient text.",
+      "Don't use clip-art icons, gaudy multi-color gradients, or anything that reads bargain-bin rather than premium/cinematic.",
+      "Don't build cluttered, gamified, notification-heavy dashboard patterns — one primary task per screen.",
+      "Don't stack nested cards (bg-card inside bg-card); drop nested content back to bg-deep instead.",
+      "Don't use border-left/border-right colored stripes as an accent treatment.",
+      "Don't introduce a second saturated accent color; error/warning states should desaturate rather than compete with Studio Gold."
+    ]
+  }
+}
