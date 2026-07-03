@@ -39,7 +39,7 @@ export function CreateVideoTabs({
             {userEmail}
           </p>
         </div>
-        <div
+        {/* <div
           className="cv-scrollbar-dashboard -mx-1 flex gap-2 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible"
           role="tablist"
           aria-label="Video type"
@@ -63,7 +63,7 @@ export function CreateVideoTabs({
               </Link>
             );
           })}
-        </div>
+        </div> */}
       </div>
 
       {supportsPreview ? (
