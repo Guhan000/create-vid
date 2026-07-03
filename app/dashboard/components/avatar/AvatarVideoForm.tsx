@@ -632,45 +632,7 @@ export function AvatarVideoForm({
               descriptionId={briefHintId}
             >
               <div className="flex flex-col gap-3.5">
-                <label
-                  htmlFor={scriptToggleId}
-                  className="flex cursor-pointer items-start gap-3.5 rounded-xl border border-cv-border bg-cv-bg-elevated/50 px-3.5 py-3.5 transition hover:border-cv-border-strong has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-cv-gold/35 has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-cv-bg-surface sm:px-4 sm:py-3.5"
-                >
-                  <input
-                    id={scriptToggleId}
-                    type="checkbox"
-                    checked={scriptMode}
-                    onChange={(e) => setScriptMode(e.target.checked)}
-                    className="sr-only"
-                  />
-                  <span
-                    className={cn(
-                      "pointer-events-none mt-0.5 flex h-[1.125rem] w-[1.125rem] shrink-0 items-center justify-center rounded border-2 transition sm:mt-1",
-                      scriptMode
-                        ? "border-cv-gold-bright bg-cv-gold shadow-[0_0_14px_var(--cv-gold-glow)]"
-                        : "border-cv-border-strong bg-cv-bg-deep",
-                    )}
-                    aria-hidden
-                  >
-                    <Check
-                      strokeWidth={3.5}
-                      className={cn(
-                        "h-2.5 w-2.5 text-cv-bg-deep transition",
-                        scriptMode ? "opacity-100" : "opacity-0",
-                      )}
-                    />
-                  </span>
-                  <span className="min-w-0 pt-0.5">
-                    <span className="block text-sm font-medium leading-snug text-cv-text-primary">
-                      This is a full script
-                    </span>
-                    <span className="mt-1 block text-xs leading-relaxed text-cv-text-tertiary">
-                      {isTalkingCharacter
-                        ? "Use this when the character should follow your exact words."
-                        : "Use this when the avatar should say exactly what you paste."}
-                    </span>
-                  </span>
-                </label>
+                
 
                 <label className="block" htmlFor={briefFieldId}>
                   <span className="sr-only">{scriptMode ? "Script" : "Prompt"}</span>

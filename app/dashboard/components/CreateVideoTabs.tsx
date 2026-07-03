@@ -20,7 +20,11 @@ const PREVIEW_ROUTES = [
   "/dashboard/create/talking-character",
 ];
 
-export function CreateVideoTabs(): React.ReactElement {
+export function CreateVideoTabs({
+  userEmail
+}: {
+  userEmail: string;
+}): React.ReactElement {
   const pathname = usePathname();
   const supportsPreview = PREVIEW_ROUTES.some((route) => pathname.startsWith(route));
 
@@ -29,14 +33,14 @@ export function CreateVideoTabs(): React.ReactElement {
       <div className="min-w-0">
         <div className="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <h1 className="text-2xl font-semibold tracking-tight text-cv-text-primary">
-            Create
+            Welcome
           </h1>
-          <p className="text-sm text-cv-text-tertiary">
-            Build a short-form video from a topic and studio settings.
+          <p className="text-xl text-cv-text-tertiary">
+            {userEmail}
           </p>
         </div>
         <div
-          className="cv-scrollbar-dashboard -mx-1 flex gap-1 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible"
+          className="cv-scrollbar-dashboard -mx-1 flex gap-2 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible"
           role="tablist"
           aria-label="Video type"
         >
@@ -51,8 +55,8 @@ export function CreateVideoTabs(): React.ReactElement {
                 className={cn(
                   "inline-flex shrink-0 items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-medium transition-colors duration-200 sm:px-4",
                   active
-                    ? "border-cv-border-strong bg-cv-gold-subtle text-cv-gold-bright"
-                    : "border-transparent text-cv-text-secondary hover:bg-cv-bg-elevated hover:text-cv-text-primary",
+                    ? "border-cv-border-strong bg-cv-gold text-cv-bg-deep shadow-[0_0_16px_var(--cv-gold-glow)] transition hover:bg-cv-gold-hover"
+                    : "border-cv-border-strong bg-cv-gold-subtle text-cv-gold-bright",
                 )}
               >
                 {label}
