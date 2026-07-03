@@ -1,11 +1,12 @@
 import { CreateVideoTabs } from "../components/CreateVideoTabs";
 import { createClient } from "@/lib/supabase/server";
+import type { ReactElement, ReactNode } from "react";
 
 export default async function DashboardCreateLayout({
   children,
 }: {
-  children: React.ReactNode;
-}): Promise<import("react").ReactElement<unknown, string | import("react").JSXElementConstructor<any>>> {
+  children: ReactNode;
+}): Promise<ReactElement> {
 
   const supabase = await createClient();
   const {

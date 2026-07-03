@@ -163,7 +163,7 @@ function voiceRowClass(selected: boolean): string {
   return cn(
     "flex w-full items-stretch gap-2 rounded-xl border p-3 text-left transition sm:gap-3 sm:p-3.5",
     selected
-      ? "border-cv-border-strong bg-cv-gold-subtle ring-1 ring-cv-gold-muted shadow-[0_0_22px_-10px_var(--cv-gold-glow)]"
+      ? "border-cv-border-strong bg-cv-gold-subtle ring-1 ring-cv-gold-muted"
       : "border-cv-border bg-cv-bg-elevated/50 hover:border-cv-border-strong hover:bg-cv-bg-elevated",
   );
 }
@@ -217,7 +217,7 @@ function VoicePreviewButton({
         }}
         disabled={disabled}
         aria-label={ariaLabel}
-        className="inline-flex h-10 w-10 touch-manipulation items-center justify-center rounded-lg border border-cv-border bg-cv-bg-deep/70 text-cv-gold-bright transition hover:border-cv-border-strong hover:bg-cv-bg-elevated disabled:pointer-events-none disabled:opacity-40"
+        className="inline-flex h-11 w-11 touch-manipulation items-center justify-center rounded-lg border border-cv-border bg-cv-bg-deep/70 text-cv-gold-bright transition hover:border-cv-border-strong hover:bg-cv-bg-elevated disabled:pointer-events-none disabled:opacity-40"
       >
         {loading ? (
           <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
@@ -241,7 +241,7 @@ function FormSection({
   icon: Icon,
   children,
 }: {
-  title: string;
+  title: React.ReactNode;
   description?: string;
   descriptionId?: string;
   icon?: LucideIcon;
@@ -344,6 +344,8 @@ export function FacelessVideoForm({
   );
   const [picker, setPicker] = useState<PickerKind | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const previewCloseButtonRef = useRef<HTMLButtonElement | null>(null);
+  const previewReturnFocusRef = useRef<HTMLElement | null>(null);
   const router = useRouter();
   const [generateMessage, setGenerateMessage] = useState<string | null>(null);
   const [isGeneratePending, startGenerateTransition] = useTransition();
@@ -377,9 +379,23 @@ export function FacelessVideoForm({
     setRecentVoiceIds(loadRecentVoiceIds());
   }, []);
 
+  const closePreview = useCallback((): void => {
+    setPreviewOpen(false);
+    window.setTimeout(() => {
+      previewReturnFocusRef.current?.focus();
+      previewReturnFocusRef.current = null;
+    }, 0);
+  }, []);
+
   // The "Preview" button in the Create tabs row dispatches this event.
   useEffect(() => {
-    const onOpen = (): void => setPreviewOpen(true);
+    const onOpen = (): void => {
+      previewReturnFocusRef.current =
+        document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : null;
+      setPreviewOpen(true);
+    };
     window.addEventListener("cv:open-preview", onOpen);
     return () => window.removeEventListener("cv:open-preview", onOpen);
   }, []);
@@ -387,7 +403,7 @@ export function FacelessVideoForm({
   useEffect(() => {
     if (!previewOpen) return;
     const onKey = (e: KeyboardEvent): void => {
-      if (e.key === "Escape") setPreviewOpen(false);
+      if (e.key === "Escape") closePreview();
     };
     document.addEventListener("keydown", onKey);
     const prev = document.body.style.overflow;
@@ -396,6 +412,14 @@ export function FacelessVideoForm({
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = prev;
     };
+  }, [closePreview, previewOpen]);
+
+  useEffect(() => {
+    if (!previewOpen) return;
+    const t = window.setTimeout(() => {
+      previewCloseButtonRef.current?.focus();
+    }, 50);
+    return () => window.clearTimeout(t);
   }, [previewOpen]);
 
   useEffect(() => {
@@ -465,7 +489,7 @@ export function FacelessVideoForm({
     const onError = () => {
       setActiveMusicId(null);
       setMusicPreviewError(
-        "Music preview is unavailable. Check the track exists in R2 and is served as audio/mpeg.",
+        "Music preview is unavailable. Check that the track file exists and is a playable MP3.",
       );
     };
     audio.addEventListener("play", onPlay);
@@ -955,7 +979,9 @@ export function FacelessVideoForm({
       setGenerateMessage("Pick a gameplay video to continue.");
       return;
     }
-    setGenerateMessage(null);
+    setGenerateMessage(
+      "Preparing your render. History will show scripting, voice, captions, visuals, and final render progress.",
+    );
     startGenerateTransition(() => {
       void (async () => {
         const result = isGameplay
@@ -1015,8 +1041,13 @@ export function FacelessVideoForm({
             <div className="space-y-5 sm:space-y-6">
             <FormSection
               icon={FileText}
-              title="Brief"
-              description="Describe the idea—topic, tone, audience, and how long it should feel."
+              title={
+                <>
+                  Brief <span className="text-red-400">*</span>
+                </>
+              }
+              
+              description="Start with the idea, audience, tone, and hook. Defaults handle the rest."
               descriptionId={briefHintId}
             >
               <div className="flex flex-col gap-3.5">
@@ -1027,6 +1058,7 @@ export function FacelessVideoForm({
                     value={brief}
                     onChange={(e) => setBrief(e.target.value)}
                     rows={5}
+                    required
                     aria-describedby={briefHintId}
                     placeholder="Describe your video: hook, main message, tone (e.g. calm, urgent, funny), target viewer, and rough length…"
                     className="min-h-[120px] w-full resize-y rounded-xl border border-cv-border bg-cv-bg-deep/60 px-4 py-3 text-sm leading-relaxed text-cv-text-primary transition placeholder:text-cv-text-tertiary focus:border-cv-border-strong focus:outline-none focus:ring-2 focus:ring-cv-gold/25"
@@ -1039,7 +1071,7 @@ export function FacelessVideoForm({
               <FormSection
                 icon={Gamepad2}
                 title="Gameplay"
-                description="Choose a game, then select one of its five portrait R2 gameplay videos."
+                description="Choose a game, then select one of its portrait gameplay clips."
               >
                 <div className="space-y-4">
                   <fieldset className="grid grid-cols-2 gap-2 lg:grid-cols-5">
@@ -1113,8 +1145,8 @@ export function FacelessVideoForm({
                     className={cn(
                       "relative flex cursor-pointer flex-col gap-2 rounded-xl border p-2 transition",
                       selected
-                        ? "border-cv-border-strong bg-cv-gold-subtle ring-1 ring-cv-gold-muted shadow-[0_0_22px_-10px_var(--cv-gold-glow)]"
-                        : "border-cv-border bg-cv-bg-elevated/40 hover:-translate-y-0.5 hover:border-cv-border-strong hover:bg-cv-bg-elevated/70 hover:shadow-[0_12px_30px_-18px_rgba(0,0,0,0.85)]",
+                        ? "border-cv-border-strong bg-cv-gold-subtle ring-1 ring-cv-gold-muted"
+                        : "border-cv-border bg-cv-bg-elevated/40 hover:-translate-y-0.5 hover:border-cv-border-strong hover:bg-cv-bg-elevated/70",
                     )}
                   >
                     <input
@@ -1150,8 +1182,8 @@ export function FacelessVideoForm({
                         className={cn(
                           "flex cursor-pointer flex-col gap-2 rounded-xl border p-2 text-left transition",
                           selected
-                            ? "border-cv-border-strong bg-cv-gold-subtle ring-1 ring-cv-gold-muted shadow-[0_0_22px_-10px_var(--cv-gold-glow)]"
-                            : "border-cv-border bg-cv-bg-elevated/40 hover:-translate-y-0.5 hover:border-cv-border-strong hover:bg-cv-bg-elevated/70 hover:shadow-[0_12px_30px_-18px_rgba(0,0,0,0.85)]",
+                            ? "border-cv-border-strong bg-cv-gold-subtle ring-1 ring-cv-gold-muted"
+                            : "border-cv-border bg-cv-bg-elevated/40 hover:-translate-y-0.5 hover:border-cv-border-strong hover:bg-cv-bg-elevated/70",
                         )}
                       >
                         <input
@@ -1187,8 +1219,8 @@ export function FacelessVideoForm({
                         className={cn(
                           "flex cursor-pointer flex-col gap-2 rounded-xl border p-2 text-left transition",
                           selected
-                            ? "border-cv-border-strong bg-cv-gold-subtle ring-1 ring-cv-gold-muted shadow-[0_0_22px_-10px_var(--cv-gold-glow)]"
-                            : "border-cv-border bg-cv-bg-elevated/40 hover:-translate-y-0.5 hover:border-cv-border-strong hover:bg-cv-bg-elevated/70 hover:shadow-[0_12px_30px_-18px_rgba(0,0,0,0.85)]",
+                            ? "border-cv-border-strong bg-cv-gold-subtle ring-1 ring-cv-gold-muted"
+                            : "border-cv-border bg-cv-bg-elevated/40 hover:-translate-y-0.5 hover:border-cv-border-strong hover:bg-cv-bg-elevated/70",
                         )}
                       >
                         <input
@@ -1229,7 +1261,7 @@ export function FacelessVideoForm({
                     className={cn(
                       "flex flex-col items-center gap-2 rounded-xl border px-2 py-3 text-center transition sm:px-3 sm:py-4",
                       selected
-                        ? "border-cv-border-strong bg-cv-gold-subtle ring-1 ring-cv-gold-muted shadow-[0_0_22px_-10px_var(--cv-gold-glow)]"
+                        ? "border-cv-border-strong bg-cv-gold-subtle ring-1 ring-cv-gold-muted"
                         : "border-cv-border bg-cv-bg-elevated/40 hover:border-cv-border-strong",
                       isGameplay && "cursor-default",
                     )}
@@ -1268,7 +1300,7 @@ export function FacelessVideoForm({
                       className={cn(
                         "flex flex-col items-center gap-2 rounded-xl border px-2 py-3 text-center transition sm:px-3 sm:py-4",
                         selected
-                          ? "border-cv-border-strong bg-cv-gold-subtle ring-1 ring-cv-gold-muted shadow-[0_0_22px_-10px_var(--cv-gold-glow)]"
+                          ? "border-cv-border-strong bg-cv-gold-subtle ring-1 ring-cv-gold-muted"
                           : "border-cv-border bg-cv-bg-elevated/40 hover:border-cv-border-strong",
                       )}
                     >
@@ -1332,7 +1364,7 @@ export function FacelessVideoForm({
               <button
                 type="button"
                 onClick={() => setPicker("voice")}
-                className="flex w-full items-center justify-between gap-4 rounded-xl border border-cv-border bg-cv-bg-elevated/50 px-4 py-3.5 text-left transition hover:border-cv-border-strong hover:bg-cv-bg-elevated hover:shadow-[0_12px_30px_-18px_rgba(0,0,0,0.85)]"
+                className="flex w-full items-center justify-between gap-4 rounded-xl border border-cv-border bg-cv-bg-elevated/50 px-4 py-3.5 text-left transition hover:border-cv-border-strong hover:bg-cv-bg-elevated"
               >
                 <span className="flex min-w-0 items-center gap-3">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-cv-border bg-cv-bg-deep">
@@ -1353,7 +1385,7 @@ export function FacelessVideoForm({
               <button
                 type="button"
                 onClick={() => setPicker("music")}
-                className="flex w-full items-center justify-between gap-4 rounded-xl border border-cv-border bg-cv-bg-elevated/50 px-4 py-3.5 text-left transition hover:border-cv-border-strong hover:bg-cv-bg-elevated hover:shadow-[0_12px_30px_-18px_rgba(0,0,0,0.85)]"
+                className="flex w-full items-center justify-between gap-4 rounded-xl border border-cv-border bg-cv-bg-elevated/50 px-4 py-3.5 text-left transition hover:border-cv-border-strong hover:bg-cv-bg-elevated"
               >
                 <span className="flex min-w-0 items-center gap-3">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-cv-border bg-cv-bg-deep">
@@ -1380,7 +1412,7 @@ export function FacelessVideoForm({
               <button
                 type="button"
                 onClick={() => setPicker("caption")}
-                className="flex w-full items-center justify-between gap-4 rounded-xl border border-cv-border bg-cv-bg-elevated/50 px-4 py-3.5 text-left transition hover:border-cv-border-strong hover:bg-cv-bg-elevated hover:shadow-[0_12px_30px_-18px_rgba(0,0,0,0.85)]"
+                className="flex w-full items-center justify-between gap-4 rounded-xl border border-cv-border bg-cv-bg-elevated/50 px-4 py-3.5 text-left transition hover:border-cv-border-strong hover:bg-cv-bg-elevated"
               >
                 <span className="flex min-w-0 items-center gap-3">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-cv-border bg-cv-bg-deep">
@@ -1402,7 +1434,7 @@ export function FacelessVideoForm({
                 <button
                   type="button"
                   onClick={() => setPicker("advanced")}
-                  className="flex w-full items-center justify-between gap-4 rounded-xl border border-cv-border bg-cv-bg-elevated/50 px-4 py-3.5 text-left transition hover:border-cv-border-strong hover:bg-cv-bg-elevated hover:shadow-[0_12px_30px_-18px_rgba(0,0,0,0.85)]"
+                  className="flex w-full items-center justify-between gap-4 rounded-xl border border-cv-border bg-cv-bg-elevated/50 px-4 py-3.5 text-left transition hover:border-cv-border-strong hover:bg-cv-bg-elevated"
                 >
                   <span className="flex min-w-0 items-center gap-3">
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-cv-border bg-cv-bg-deep">
@@ -1455,14 +1487,17 @@ export function FacelessVideoForm({
 
         {/* Floating action — centered, fixed structure, never full width */}
         <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex flex-col items-center gap-2 bg-gradient-to-t from-cv-bg-deep via-cv-bg-deep/85 to-transparent px-3 pb-[max(0.6rem,env(safe-area-inset-bottom))] pt-8 xl:right-[24rem] xl:items-end xl:pr-6 2xl:right-[26rem]">
-            {generateMessage ? (
+            {/* {generateMessage || !canSubmit ? (
               <div
                 role="status"
                 className="cv-animate-fade-in pointer-events-auto w-full max-w-md rounded-xl border border-cv-border bg-cv-bg-surface/90 px-3.5 py-2 text-[11px] leading-snug text-cv-text-secondary shadow-[0_8px_8px_rgba(0,0,0,0.24)] backdrop-blur-md sm:w-auto sm:max-w-sm"
               >
-                {generateMessage}
+                {generateMessage ??
+                  (isGameplay
+                    ? "Add a brief and choose a gameplay clip to enable Generate."
+                    : "Add a brief with at least a few words to enable Generate.")}
               </div>
-            ) : null}
+            ) : null} */}
             <div className="cv-animate-fade-up pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-xl border border-cv-border-strong/70 bg-cv-bg-surface/85 p-2 pl-4 shadow-[0_8px_8px_rgba(0,0,0,0.28),inset_0_1px_0_0_rgba(255,255,255,0.03)] backdrop-blur-xl sm:w-auto">
               <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:flex-initial">
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-cv-border bg-cv-bg-deep/60 text-cv-gold-bright">
@@ -1493,7 +1528,7 @@ export function FacelessVideoForm({
                 {isGeneratePending ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-                    Starting…
+                    Sending…
                   </>
                 ) : (
                   <>
@@ -1793,7 +1828,7 @@ export function FacelessVideoForm({
                 }
                 setPicker(null);
               }}
-              className="inline-flex h-10 shrink-0 items-center justify-center rounded-xl bg-cv-gold px-4 text-sm font-semibold text-cv-bg-deep shadow-[0_0_16px_var(--cv-gold-glow)] transition hover:bg-cv-gold-hover"
+              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-cv-gold px-4 text-sm font-semibold text-cv-bg-deep transition hover:bg-cv-gold-hover"
             >
               Use selection
             </button>
@@ -1898,7 +1933,7 @@ export function FacelessVideoForm({
                   className={cn(
                     "flex w-full items-center justify-between gap-3 rounded-xl border p-3 text-left transition sm:p-3.5",
                     musicId === null
-                      ? "border-cv-border-strong bg-cv-gold-subtle ring-1 ring-cv-gold-muted shadow-[0_0_22px_-10px_var(--cv-gold-glow)]"
+                      ? "border-cv-border-strong bg-cv-gold-subtle ring-1 ring-cv-gold-muted"
                       : "border-cv-border bg-cv-bg-elevated/50 hover:border-cv-border-strong hover:bg-cv-bg-elevated",
                   )}
                 >
@@ -1937,7 +1972,7 @@ export function FacelessVideoForm({
                     className={cn(
                       "flex w-full items-stretch gap-2 rounded-xl border p-3 text-left transition sm:gap-3 sm:p-3.5",
                       selected
-                        ? "border-cv-border-strong bg-cv-gold-subtle ring-1 ring-cv-gold-muted shadow-[0_0_22px_-10px_var(--cv-gold-glow)]"
+                        ? "border-cv-border-strong bg-cv-gold-subtle ring-1 ring-cv-gold-muted"
                         : "border-cv-border bg-cv-bg-elevated/50 hover:border-cv-border-strong hover:bg-cv-bg-elevated",
                     )}
                   >
@@ -1985,7 +2020,7 @@ export function FacelessVideoForm({
                         }}
                         aria-label={`${isPlaying ? "Pause" : "Play"} preview: ${track.title}`}
                         disabled={Boolean(musicPreviewLoadingId && !isLoading)}
-                        className="inline-flex h-10 w-10 touch-manipulation items-center justify-center rounded-lg border border-cv-border bg-cv-bg-deep/70 text-cv-gold-bright transition hover:border-cv-border-strong hover:bg-cv-bg-elevated"
+                        className="inline-flex h-11 w-11 touch-manipulation items-center justify-center rounded-lg border border-cv-border bg-cv-bg-deep/70 text-cv-gold-bright transition hover:border-cv-border-strong hover:bg-cv-bg-elevated"
                       >
                         {isLoading ? (
                           <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
@@ -2024,7 +2059,7 @@ export function FacelessVideoForm({
                 stopMusicPreview();
                 setPicker(null);
               }}
-              className="inline-flex h-10 shrink-0 items-center justify-center rounded-xl bg-cv-gold px-4 text-sm font-semibold text-cv-bg-deep shadow-[0_0_16px_var(--cv-gold-glow)] transition hover:bg-cv-gold-hover"
+              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-cv-gold px-4 text-sm font-semibold text-cv-bg-deep transition hover:bg-cv-gold-hover"
             >
               Use this track
             </button>
@@ -2103,7 +2138,7 @@ export function FacelessVideoForm({
                       textColor: e.target.value,
                     }))
                   }
-                  className="h-8 w-10 cursor-pointer rounded border border-cv-border bg-cv-bg-deep"
+                  className="h-11 w-11 cursor-pointer rounded border border-cv-border bg-cv-bg-deep"
                   aria-label="Pick custom caption color"
                 />
               </div>
@@ -2155,7 +2190,7 @@ export function FacelessVideoForm({
                       backgroundColor: e.target.value,
                     }))
                   }
-                  className="h-8 w-10 cursor-pointer rounded border border-cv-border bg-cv-bg-deep"
+                  className="h-11 w-11 cursor-pointer rounded border border-cv-border bg-cv-bg-deep"
                   aria-label="Pick custom caption background"
                 />
               </div>
@@ -2213,7 +2248,7 @@ export function FacelessVideoForm({
             <button
               type="button"
               onClick={() => setPicker(null)}
-              className="inline-flex h-10 shrink-0 items-center justify-center rounded-xl bg-cv-gold px-4 text-sm font-semibold text-cv-bg-deep shadow-[0_0_16px_var(--cv-gold-glow)] transition hover:bg-cv-gold-hover"
+              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-cv-gold px-4 text-sm font-semibold text-cv-bg-deep transition hover:bg-cv-gold-hover"
             >
               Use captions
             </button>
@@ -2317,7 +2352,7 @@ export function FacelessVideoForm({
             <button
               type="button"
               onClick={() => setPicker(null)}
-              className="inline-flex h-10 shrink-0 items-center justify-center rounded-xl bg-cv-gold px-4 text-sm font-semibold text-cv-bg-deep shadow-[0_0_16px_var(--cv-gold-glow)] transition hover:bg-cv-gold-hover"
+              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-cv-gold px-4 text-sm font-semibold text-cv-bg-deep transition hover:bg-cv-gold-hover"
             >
               Use motion
             </button>
@@ -2326,28 +2361,17 @@ export function FacelessVideoForm({
       </PickerModal>
 
       {/* Preview slide-over ("slider") — the preview is a low-priority sample, so it lives here on every breakpoint rather than taking a persistent rail. Opened from the "Preview" button in the Create tabs row. */}
-      <div
-        className={cn(
-          "fixed inset-0 z-[80]",
-          previewOpen ? "pointer-events-auto" : "pointer-events-none",
-        )}
-        aria-hidden={!previewOpen}
-      >
+      {previewOpen ? (
+      <div className="fixed inset-0 z-[80]">
         <div
-          className={cn(
-            "absolute inset-0 bg-cv-bg-deep/70 backdrop-blur-[3px] transition-opacity duration-300",
-            previewOpen ? "opacity-100" : "opacity-0",
-          )}
-          onClick={() => setPreviewOpen(false)}
+          className="absolute inset-0 bg-cv-bg-deep/70 backdrop-blur-[3px] transition-opacity duration-300"
+          onClick={closePreview}
         />
         <aside
           role="dialog"
           aria-modal="true"
           aria-label="Video preview"
-          className={cn(
-            "absolute inset-y-0 right-0 flex w-full max-w-[440px] flex-col border-l border-cv-border-strong/60 bg-cv-bg-surface shadow-[-24px_0_60px_-24px_rgba(0,0,0,0.85)] transition-transform duration-300 ease-out",
-            previewOpen ? "translate-x-0" : "translate-x-full",
-          )}
+          className="absolute inset-y-0 right-0 flex w-full max-w-[440px] flex-col border-l border-cv-border-strong/60 bg-cv-bg-surface shadow-[-16px_0_32px_-20px_rgba(0,0,0,0.85)] transition-transform duration-300 ease-out"
         >
           <header className="flex h-14 shrink-0 items-center justify-between border-b border-cv-border px-4 sm:px-5">
             <div className="flex items-center gap-2">
@@ -2355,8 +2379,9 @@ export function FacelessVideoForm({
               <h2 className="text-sm font-semibold text-cv-text-primary">Preview</h2>
             </div>
             <button
+              ref={previewCloseButtonRef}
               type="button"
-              onClick={() => setPreviewOpen(false)}
+              onClick={closePreview}
               aria-label="Close preview"
               className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-cv-border bg-cv-bg-deep/60 text-cv-text-secondary transition hover:border-cv-border-strong hover:text-cv-gold-bright active:scale-95"
             >
@@ -2380,6 +2405,7 @@ export function FacelessVideoForm({
           </div>
         </aside>
       </div>
+      ) : null}
     </>
   );
 }

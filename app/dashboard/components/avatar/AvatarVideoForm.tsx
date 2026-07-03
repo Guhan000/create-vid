@@ -59,6 +59,7 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import {
+  useCallback,
   useEffect,
   useId,
   useMemo,
@@ -105,7 +106,7 @@ function FormSection({
   icon: Icon,
   children,
 }: {
-  title: string;
+  title: React.ReactNode;
   description?: string;
   descriptionId?: string;
   icon?: LucideIcon;
@@ -185,7 +186,7 @@ function PreviewButton({
       }}
       disabled={disabled}
       aria-label={ariaLabel}
-      className="inline-flex h-10 w-10 touch-manipulation items-center justify-center rounded-lg border border-cv-border bg-cv-bg-deep/70 text-cv-gold-bright transition hover:border-cv-border-strong hover:bg-cv-bg-elevated disabled:pointer-events-none disabled:opacity-40"
+      className="inline-flex h-11 w-11 touch-manipulation items-center justify-center rounded-lg border border-cv-border bg-cv-bg-deep/70 text-cv-gold-bright transition hover:border-cv-border-strong hover:bg-cv-bg-elevated disabled:pointer-events-none disabled:opacity-40"
     >
       {loading ? (
         <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
@@ -206,10 +207,9 @@ export function AvatarVideoForm({
   const isTalkingCharacter = mode === "talking-character";
   const briefFieldId = useId();
   const briefHintId = useId();
-  const scriptToggleId = useId();
   const router = useRouter();
 
-  const [scriptMode, setScriptMode] = useState(false);
+  const [scriptMode] = useState(false);
   const [brief, setBrief] = useState("");
   const [avatarOptions, setAvatarOptions] = useState<AvatarStyleOption[]>([]);
   const [avatarPresetId, setAvatarPresetId] = useState("");
@@ -230,6 +230,8 @@ export function AvatarVideoForm({
     useState<CaptionSettings>(DEFAULT_CAPTION_SETTINGS);
   const [picker, setPicker] = useState<PickerKind | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const previewCloseButtonRef = useRef<HTMLButtonElement | null>(null);
+  const previewReturnFocusRef = useRef<HTMLElement | null>(null);
   const [generateMessage, setGenerateMessage] = useState<string | null>(null);
   const [isGeneratePending, startGenerateTransition] = useTransition();
 
@@ -265,18 +267,16 @@ export function AvatarVideoForm({
         });
         if (!res.ok) {
           const err = (await res.json().catch(() => null)) as { error?: string } | null;
-          throw new Error(err?.error || "Could not load avatar images from R2.");
+          throw new Error(err?.error || "Could not load avatar images.");
         }
         const data = (await res.json()) as { avatars?: AvatarStyleOption[] };
         const avatars = Array.isArray(data.avatars) ? data.avatars : [];
         if (cancelled) return;
         setAvatarOptions(avatars);
         setAvatarPresetId((current) => current || avatars[0]?.id || "");
-      } catch (error) {
+      } catch {
         if (cancelled) return;
-        setAvatarOptionsError(
-          error instanceof Error ? error.message : "Could not load avatar images.",
-        );
+        setAvatarOptionsError("Could not load avatar images. Try again in a moment.");
       } finally {
         if (!cancelled) setIsAvatarOptionsLoading(false);
       }
@@ -347,8 +347,22 @@ export function AvatarVideoForm({
   }, [musicSettings.volume]);
 
   // The "Preview" button in the Create tabs row dispatches this event.
+  const closePreview = useCallback((): void => {
+    setPreviewOpen(false);
+    window.setTimeout(() => {
+      previewReturnFocusRef.current?.focus();
+      previewReturnFocusRef.current = null;
+    }, 0);
+  }, []);
+
   useEffect(() => {
-    const onOpen = (): void => setPreviewOpen(true);
+    const onOpen = (): void => {
+      previewReturnFocusRef.current =
+        document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : null;
+      setPreviewOpen(true);
+    };
     window.addEventListener("cv:open-preview", onOpen);
     return () => window.removeEventListener("cv:open-preview", onOpen);
   }, []);
@@ -356,7 +370,7 @@ export function AvatarVideoForm({
   useEffect(() => {
     if (!previewOpen) return;
     const onKey = (e: KeyboardEvent): void => {
-      if (e.key === "Escape") setPreviewOpen(false);
+      if (e.key === "Escape") closePreview();
     };
     document.addEventListener("keydown", onKey);
     const prev = document.body.style.overflow;
@@ -365,6 +379,14 @@ export function AvatarVideoForm({
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = prev;
     };
+  }, [closePreview, previewOpen]);
+
+  useEffect(() => {
+    if (!previewOpen) return;
+    const t = window.setTimeout(() => {
+      previewCloseButtonRef.current?.focus();
+    }, 50);
+    return () => window.clearTimeout(t);
   }, [previewOpen]);
 
   const selectedVoice = UGC_AVATAR_VOICES.find((voice) => voice.voiceId === selectedVoiceId);
@@ -567,7 +589,9 @@ export function AvatarVideoForm({
 
   function onGenerateVideoClick(): void {
     if (!canSubmit || isGeneratePending) return;
-    setGenerateMessage(null);
+    setGenerateMessage(
+      "Preparing your render. History will show voice, captions, video animation, and final render progress.",
+    );
     startGenerateTransition(() => {
       void (async () => {
         const result = isTalkingCharacter
@@ -619,7 +643,11 @@ export function AvatarVideoForm({
             <div className="space-y-5 sm:space-y-6">
             <FormSection
               icon={FileText}
-              title="Brief"
+              title={
+                <>
+                  Brief <span className="text-red-400">*</span>
+                </>
+              }
               description={
                 scriptMode
                   ? isTalkingCharacter
@@ -641,6 +669,7 @@ export function AvatarVideoForm({
                     value={brief}
                     onChange={(e) => setBrief(e.target.value)}
                     rows={5}
+                    required
                     aria-describedby={briefHintId}
                     placeholder={
                       scriptMode
@@ -661,12 +690,12 @@ export function AvatarVideoForm({
               <FormSection
                 icon={Sparkles}
                 title="Avatar style"
-                description="Loaded from your R2 avatars/ folder. Pick the presenter photo Pruna will animate."
+                description="Pick the presenter image to animate for this avatar clip."
               >
                 <div className="cv-scrollbar-dashboard max-h-[380px] overflow-y-auto rounded-xl border border-cv-border bg-cv-bg-deep/40 p-2 sm:p-3">
                 {isAvatarOptionsLoading ? (
                   <div className="rounded-xl border border-cv-border bg-cv-bg-elevated/50 p-4 text-sm text-cv-text-secondary">
-                    Loading avatars from R2...
+                    Loading avatar images...
                   </div>
                 ) : avatarOptionsError ? (
                   <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-100">
@@ -692,7 +721,7 @@ export function AvatarVideoForm({
                           className={cn(
                             "group overflow-hidden rounded-xl border bg-cv-bg-elevated/50 text-left transition hover:-translate-y-0.5 hover:bg-cv-bg-elevated",
                             selected
-                              ? "border-cv-border-strong shadow-[0_0_18px_var(--cv-gold-glow)] ring-1 ring-cv-gold-bright/60"
+                              ? "border-cv-border-strong ring-1 ring-cv-gold-bright/60"
                               : "border-cv-border hover:border-cv-border-strong",
                           )}
                         >
@@ -732,7 +761,7 @@ export function AvatarVideoForm({
               <FormSection
                 icon={Sparkles}
                 title="Character format"
-                description="Flux 2 Max creates the original character frame, then Pruna P-Video animates it as a talking brainrot-style presenter."
+                description="Create an original character frame, then animate it into a talking short-form presenter."
               >
                 <div className="grid gap-2 sm:grid-cols-2">
                   <div className="rounded-xl border border-cv-border bg-cv-bg-elevated/50 p-4">
@@ -762,8 +791,8 @@ export function AvatarVideoForm({
               title="Video quality"
               description={
                 isTalkingCharacter
-                  ? "Choose Pruna P-Video output resolution. The anchor image is generated with Flux 2 Max."
-                  : "Choose Pruna p-video-avatar output resolution."
+                  ? "Choose output resolution for the animated character clip."
+                  : "Choose output resolution for the avatar clip."
               }
             >
               <fieldset className="grid gap-2 sm:grid-cols-2">
@@ -778,8 +807,8 @@ export function AvatarVideoForm({
                       className={cn(
                         "flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition sm:p-4",
                         selected
-                          ? "border-cv-border-strong bg-cv-gold-subtle ring-1 ring-cv-gold-muted shadow-[0_0_22px_-10px_var(--cv-gold-glow)]"
-                          : "border-cv-border bg-cv-bg-elevated/40 hover:-translate-y-0.5 hover:border-cv-border-strong hover:bg-cv-bg-elevated/70 hover:shadow-[0_12px_30px_-18px_rgba(0,0,0,0.85)]",
+                          ? "border-cv-border-strong bg-cv-gold-subtle ring-1 ring-cv-gold-muted"
+                          : "border-cv-border bg-cv-bg-elevated/40 hover:-translate-y-0.5 hover:border-cv-border-strong hover:bg-cv-bg-elevated/70",
                       )}
                     >
                       <input
@@ -812,7 +841,7 @@ export function AvatarVideoForm({
                           {option.label}
                         </span>
                         <span className="mt-1 block text-[11px] font-medium uppercase tracking-wide text-cv-text-tertiary">
-                          {isTalkingCharacter ? "Flux 2 Max + Pruna P-Video" : option.modelLabel} / {option.resolutionLabel}
+                          {isTalkingCharacter ? "Character animation" : "Avatar animation"} / {option.resolutionLabel}
                         </span>
                         <span className="mt-1.5 block text-xs leading-relaxed text-cv-text-tertiary">
                           {option.description}
@@ -841,7 +870,7 @@ export function AvatarVideoForm({
                       className={cn(
                         "flex flex-col items-center gap-2 rounded-xl border px-2 py-3 text-center transition sm:px-3 sm:py-4",
                         selected
-                          ? "border-cv-border-strong bg-cv-gold-subtle ring-1 ring-cv-gold-muted shadow-[0_0_22px_-10px_var(--cv-gold-glow)]"
+                          ? "border-cv-border-strong bg-cv-gold-subtle ring-1 ring-cv-gold-muted"
                           : "border-cv-border bg-cv-bg-elevated/40 hover:border-cv-border-strong",
                       )}
                     >
@@ -869,7 +898,7 @@ export function AvatarVideoForm({
               title="Duration"
               description={
                 isTalkingCharacter
-                  ? "Target runtime for export. Manual voice is timed by ElevenLabs; video voice is generated by Pruna."
+                  ? "Target runtime for export. Manual voice uses your selected narrator; video voice is generated with the character."
                   : "Target runtime for export. The avatar and voice timing adapt to this length."
               }
             >
@@ -885,7 +914,7 @@ export function AvatarVideoForm({
                       className={cn(
                         "flex flex-col items-center gap-2 rounded-xl border px-2 py-3 text-center transition sm:px-3 sm:py-4",
                         selected
-                          ? "border-cv-border-strong bg-cv-gold-subtle ring-1 ring-cv-gold-muted shadow-[0_0_22px_-10px_var(--cv-gold-glow)]"
+                          ? "border-cv-border-strong bg-cv-gold-subtle ring-1 ring-cv-gold-muted"
                           : "border-cv-border bg-cv-bg-elevated/40 hover:border-cv-border-strong",
                       )}
                     >
@@ -942,7 +971,7 @@ export function AvatarVideoForm({
                           className={cn(
                             "rounded-xl border p-3.5 text-left transition",
                             selected
-                              ? "border-cv-border-strong bg-cv-gold-subtle ring-1 ring-cv-gold-muted shadow-[0_0_22px_-10px_var(--cv-gold-glow)]"
+                              ? "border-cv-border-strong bg-cv-gold-subtle ring-1 ring-cv-gold-muted"
                               : "border-cv-border bg-cv-bg-elevated/40 hover:border-cv-border-strong",
                           )}
                         >
@@ -962,7 +991,7 @@ export function AvatarVideoForm({
                   <button
                     type="button"
                     onClick={() => setPicker("voice")}
-                    className="flex w-full items-center justify-between gap-4 rounded-xl border border-cv-border bg-cv-bg-elevated/50 px-4 py-3.5 text-left transition hover:border-cv-border-strong hover:bg-cv-bg-elevated hover:shadow-[0_12px_30px_-18px_rgba(0,0,0,0.85)]"
+                    className="flex w-full items-center justify-between gap-4 rounded-xl border border-cv-border bg-cv-bg-elevated/50 px-4 py-3.5 text-left transition hover:border-cv-border-strong hover:bg-cv-bg-elevated"
                   >
                     <span className="flex min-w-0 items-center gap-3">
                       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-cv-border bg-cv-bg-deep">
@@ -986,7 +1015,7 @@ export function AvatarVideoForm({
                 <button
                   type="button"
                   onClick={() => setPicker("music")}
-                  className="flex w-full items-center justify-between gap-4 rounded-xl border border-cv-border bg-cv-bg-elevated/50 px-4 py-3.5 text-left transition hover:border-cv-border-strong hover:bg-cv-bg-elevated hover:shadow-[0_12px_30px_-18px_rgba(0,0,0,0.85)]"
+                  className="flex w-full items-center justify-between gap-4 rounded-xl border border-cv-border bg-cv-bg-elevated/50 px-4 py-3.5 text-left transition hover:border-cv-border-strong hover:bg-cv-bg-elevated"
                 >
                   <span className="flex min-w-0 items-center gap-3">
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-cv-border bg-cv-bg-deep">
@@ -1009,7 +1038,7 @@ export function AvatarVideoForm({
                 <button
                   type="button"
                   onClick={() => setPicker("caption")}
-                  className="flex w-full items-center justify-between gap-4 rounded-xl border border-cv-border bg-cv-bg-elevated/50 px-4 py-3.5 text-left transition hover:border-cv-border-strong hover:bg-cv-bg-elevated hover:shadow-[0_12px_30px_-18px_rgba(0,0,0,0.85)]"
+                  className="flex w-full items-center justify-between gap-4 rounded-xl border border-cv-border bg-cv-bg-elevated/50 px-4 py-3.5 text-left transition hover:border-cv-border-strong hover:bg-cv-bg-elevated"
                 >
                   <span className="flex min-w-0 items-center gap-3">
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-cv-border bg-cv-bg-deep">
@@ -1093,7 +1122,7 @@ export function AvatarVideoForm({
               {isGeneratePending ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-                  Starting…
+                  Sending…
                 </>
               ) : (
                 <>
@@ -1119,8 +1148,8 @@ export function AvatarVideoForm({
         title={isTalkingCharacter ? "Manual voiceover" : "UGC voice"}
         description={
           isTalkingCharacter
-            ? "Preview ElevenLabs voices before passing the MP3 into Pruna P-Video for lip-sync."
-            : "Preview avatar-ready ElevenLabs voices before choosing the lip-sync source."
+            ? "Preview narrator voices before choosing the audio for character animation."
+            : "Preview avatar-ready voices before choosing the lip-sync source."
         }
       >
         <div className="flex h-full min-h-0 flex-col">
@@ -1153,7 +1182,7 @@ export function AvatarVideoForm({
                     className={cn(
                       "flex w-full items-stretch gap-2 rounded-xl border p-3 text-left transition sm:gap-3 sm:p-3.5",
                       selected
-                        ? "border-cv-border-strong bg-cv-gold-subtle ring-1 ring-cv-gold-muted shadow-[0_0_22px_-10px_var(--cv-gold-glow)]"
+                        ? "border-cv-border-strong bg-cv-gold-subtle ring-1 ring-cv-gold-muted"
                         : "border-cv-border bg-cv-bg-elevated/50 hover:border-cv-border-strong hover:bg-cv-bg-elevated",
                     )}
                   >
@@ -1207,7 +1236,7 @@ export function AvatarVideoForm({
             <button
               type="button"
               onClick={() => setPicker(null)}
-              className="inline-flex h-10 shrink-0 items-center justify-center rounded-xl bg-cv-gold px-4 text-sm font-semibold text-cv-bg-deep shadow-[0_0_16px_var(--cv-gold-glow)] transition hover:bg-cv-gold-hover"
+              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-cv-gold px-4 text-sm font-semibold text-cv-bg-deep transition hover:bg-cv-gold-hover"
             >
               Use selection
             </button>
@@ -1312,7 +1341,7 @@ export function AvatarVideoForm({
                   className={cn(
                     "flex w-full items-center justify-between gap-3 rounded-xl border p-3 text-left transition sm:p-3.5",
                     musicId === null
-                      ? "border-cv-border-strong bg-cv-gold-subtle ring-1 ring-cv-gold-muted shadow-[0_0_22px_-10px_var(--cv-gold-glow)]"
+                      ? "border-cv-border-strong bg-cv-gold-subtle ring-1 ring-cv-gold-muted"
                       : "border-cv-border bg-cv-bg-elevated/50 hover:border-cv-border-strong hover:bg-cv-bg-elevated",
                   )}
                 >
@@ -1347,7 +1376,7 @@ export function AvatarVideoForm({
                     className={cn(
                       "flex w-full items-stretch gap-2 rounded-xl border p-3 text-left transition sm:gap-3 sm:p-3.5",
                       selected
-                        ? "border-cv-border-strong bg-cv-gold-subtle ring-1 ring-cv-gold-muted shadow-[0_0_22px_-10px_var(--cv-gold-glow)]"
+                        ? "border-cv-border-strong bg-cv-gold-subtle ring-1 ring-cv-gold-muted"
                         : "border-cv-border bg-cv-bg-elevated/50 hover:border-cv-border-strong hover:bg-cv-bg-elevated",
                     )}
                   >
@@ -1416,7 +1445,7 @@ export function AvatarVideoForm({
                 stopMusicPreview();
                 setPicker(null);
               }}
-              className="inline-flex h-10 shrink-0 items-center justify-center rounded-xl bg-cv-gold px-4 text-sm font-semibold text-cv-bg-deep shadow-[0_0_16px_var(--cv-gold-glow)] transition hover:bg-cv-gold-hover"
+              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-cv-gold px-4 text-sm font-semibold text-cv-bg-deep transition hover:bg-cv-gold-hover"
             >
               Use this track
             </button>
@@ -1495,7 +1524,7 @@ export function AvatarVideoForm({
                       textColor: e.target.value,
                     }))
                   }
-                  className="h-8 w-10 cursor-pointer rounded border border-cv-border bg-cv-bg-deep"
+                  className="h-11 w-11 cursor-pointer rounded border border-cv-border bg-cv-bg-deep"
                   aria-label="Pick custom caption color"
                 />
               </div>
@@ -1549,7 +1578,7 @@ export function AvatarVideoForm({
                       backgroundColor: e.target.value,
                     }))
                   }
-                  className="h-8 w-10 cursor-pointer rounded border border-cv-border bg-cv-bg-deep"
+                  className="h-11 w-11 cursor-pointer rounded border border-cv-border bg-cv-bg-deep"
                   aria-label="Pick custom caption background"
                 />
               </div>
@@ -1607,7 +1636,7 @@ export function AvatarVideoForm({
             <button
               type="button"
               onClick={() => setPicker(null)}
-              className="inline-flex h-10 shrink-0 items-center justify-center rounded-xl bg-cv-gold px-4 text-sm font-semibold text-cv-bg-deep shadow-[0_0_16px_var(--cv-gold-glow)] transition hover:bg-cv-gold-hover"
+              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-cv-gold px-4 text-sm font-semibold text-cv-bg-deep transition hover:bg-cv-gold-hover"
             >
               Use captions
             </button>
@@ -1616,28 +1645,17 @@ export function AvatarVideoForm({
       </PickerModal>
 
       {/* Preview slide-over — opened from the "Preview" button in the Create tabs row */}
-      <div
-        className={cn(
-          "fixed inset-0 z-[80]",
-          previewOpen ? "pointer-events-auto" : "pointer-events-none",
-        )}
-        aria-hidden={!previewOpen}
-      >
+      {previewOpen ? (
+      <div className="fixed inset-0 z-[80]">
         <div
-          className={cn(
-            "absolute inset-0 bg-cv-bg-deep/70 backdrop-blur-[3px] transition-opacity duration-300",
-            previewOpen ? "opacity-100" : "opacity-0",
-          )}
-          onClick={() => setPreviewOpen(false)}
+          className="absolute inset-0 bg-cv-bg-deep/70 backdrop-blur-[3px] transition-opacity duration-300"
+          onClick={closePreview}
         />
         <aside
           role="dialog"
           aria-modal="true"
           aria-label="Video preview"
-          className={cn(
-            "absolute inset-y-0 right-0 flex w-full max-w-[440px] flex-col border-l border-cv-border-strong/60 bg-cv-bg-surface shadow-[-24px_0_60px_-24px_rgba(0,0,0,0.85)] transition-transform duration-300 ease-out",
-            previewOpen ? "translate-x-0" : "translate-x-full",
-          )}
+          className="absolute inset-y-0 right-0 flex w-full max-w-[440px] flex-col border-l border-cv-border-strong/60 bg-cv-bg-surface shadow-[-16px_0_32px_-20px_rgba(0,0,0,0.85)] transition-transform duration-300 ease-out"
         >
           <header className="flex h-14 shrink-0 items-center justify-between border-b border-cv-border px-4 sm:px-5">
             <div className="flex items-center gap-2">
@@ -1645,10 +1663,11 @@ export function AvatarVideoForm({
               <h2 className="text-sm font-semibold text-cv-text-primary">Preview</h2>
             </div>
             <button
+              ref={previewCloseButtonRef}
               type="button"
-              onClick={() => setPreviewOpen(false)}
+              onClick={closePreview}
               aria-label="Close preview"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-cv-border bg-cv-bg-deep/60 text-cv-text-secondary transition hover:border-cv-border-strong hover:text-cv-gold-bright active:scale-95"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-cv-border bg-cv-bg-deep/60 text-cv-text-secondary transition hover:border-cv-border-strong hover:text-cv-gold-bright active:scale-95"
             >
               <X className="h-4 w-4" aria-hidden />
             </button>
@@ -1662,6 +1681,7 @@ export function AvatarVideoForm({
           </div>
         </aside>
       </div>
+      ) : null}
     </>
   );
 }

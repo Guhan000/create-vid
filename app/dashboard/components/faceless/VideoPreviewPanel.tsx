@@ -81,8 +81,8 @@ export function VideoPreviewPanel({
   const example = EXAMPLES[exampleKey];
 
   return (
-    <section className="flex h-full min-h-[260px] overflow-hidden rounded-xl border border-cv-border bg-cv-bg-deep">
-        <div className="flex h-full min-h-[260px] w-full items-center justify-center bg-cv-bg-deep">
+    <section className="flex h-full min-h-[min(72dvh,640px)] overflow-hidden rounded-xl border border-cv-border bg-cv-bg-deep">
+        <div className="flex h-full min-h-[min(72dvh,640px)] w-full items-center justify-center bg-cv-bg-deep">
           <div
             className={cn(
               "relative overflow-hidden bg-cv-bg-card",
@@ -94,6 +94,7 @@ export function VideoPreviewPanel({
               key={`${exampleKey}-${aspect}`}
               className="relative z-10 h-full w-full object-cover"
               src={example.src}
+              aria-label={example.title}
               controls
               muted
               playsInline

@@ -1,15 +1,34 @@
 "use client";
 
-import { cn } from "@/lib/utils";
 import { Eye } from "lucide-react";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-const tabs = [
-  { href: "/dashboard/create/faceless", label: "Faceless" },
-  { href: "/dashboard/create/gameplay", label: "Gameplay" },
-  { href: "/dashboard/create/avatar", label: "Avatar" },
-  { href: "/dashboard/create/talking-character", label: "Talking Character" },
+const videoModes = [
+  {
+    href: "/dashboard/create",
+    label: "Home",
+    description: "Choose the video workflow you want to start from.",
+  },
+  {
+    href: "/dashboard/create/faceless",
+    label: "Faceless",
+    description: "Script, voice, visuals, captions, and render in one flow.",
+  },
+  {
+    href: "/dashboard/create/gameplay",
+    label: "Gameplay",
+    description: "Portrait gameplay with generated narration and captions.",
+  },
+  {
+    href: "/dashboard/create/avatar",
+    label: "Avatar",
+    description: "Presenter-style avatar clips for UGC and product videos.",
+  },
+  {
+    href: "/dashboard/create/talking-character",
+    label: "Talking Character",
+    description: "Animated character clips with short-form delivery.",
+  },
 ] as const;
 
 // Routes whose form mounts a `cv:open-preview` listener (renders the preview drawer).
@@ -27,43 +46,22 @@ export function CreateVideoTabs({
 }): React.ReactElement {
   const pathname = usePathname();
   const supportsPreview = PREVIEW_ROUTES.some((route) => pathname.startsWith(route));
+  const currentMode =
+    videoModes
+      .filter((mode) => pathname === mode.href || pathname.startsWith(`${mode.href}/`))
+      .sort((a, b) => b.href.length - a.href.length)[0] ?? videoModes[0];
 
   return (
-    <div className="flex flex-col gap-3 border-b border-cv-border/70 pb-4 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
-      <div className="min-w-0">
-        <div className="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+    <div className="flex flex-col gap-3 border-b border-cv-border/70 pb-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+      <div className="min-w-0 space-y-1">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <h1 className="text-2xl font-semibold tracking-tight text-cv-text-primary">
-            Welcome
+            Create Video
           </h1>
-          <p className="text-xl text-cv-text-tertiary">
-            {userEmail}
-          </p>
         </div>
-        {/* <div
-          className="cv-scrollbar-dashboard -mx-1 flex gap-2 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible"
-          role="tablist"
-          aria-label="Video type"
-        >
-          {tabs.map(({ href, label }) => {
-            const active = pathname === href;
-            return (
-              <Link
-                key={href}
-                href={href}
-                role="tab"
-                aria-selected={active}
-                className={cn(
-                  "inline-flex shrink-0 items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-medium transition-colors duration-200 sm:px-4",
-                  active
-                    ? "border-cv-border-strong bg-cv-gold text-cv-bg-deep shadow-[0_0_16px_var(--cv-gold-glow)] transition hover:bg-cv-gold-hover"
-                    : "border-cv-border-strong bg-cv-gold-subtle text-cv-gold-bright",
-                )}
-              >
-                {label}
-              </Link>
-            );
-          })}
-        </div> */}
+        <p className="max-w-2xl truncate text-sm text-cv-text-tertiary sm:text-[0.9375rem]">
+          {currentMode.description} <span className="text-cv-text-secondary">Signed in as {userEmail}</span>
+        </p>
       </div>
 
       {supportsPreview ? (

@@ -2,26 +2,25 @@
 
 import { cn } from "@/lib/utils";
 import {
+  ChevronDown,
   Clapperboard,
   Coins,
   CreditCard,
+  Film,
+  Gamepad2,
   History,
+  House,
   Menu,
+  MessagesSquare,
   PanelLeft,
   Send,
+  UserRound,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
 const navItems = [
-  {
-    href: "/dashboard/create/faceless",
-    label: "Create Video",
-    icon: Clapperboard,
-    isActive: (path: string) =>
-      path === "/dashboard" || path.startsWith("/dashboard/create"),
-  },
   {
     href: "/dashboard/history",
     label: "History",
@@ -44,6 +43,34 @@ const navItems = [
   },
 ] as const;
 
+const createItems = [
+  {
+    href: "/dashboard/create",
+    label: "Home",
+    icon: House,
+  },
+  {
+    href: "/dashboard/create/faceless",
+    label: "Faceless",
+    icon: Film,
+  },
+  {
+    href: "/dashboard/create/avatar",
+    label: "Avatar",
+    icon: UserRound,
+  },
+  {
+    href: "/dashboard/create/talking-character",
+    label: "Talking Character",
+    icon: MessagesSquare,
+  },
+  {
+    href: "/dashboard/create/gameplay",
+    label: "Gameplay",
+    icon: Gamepad2,
+  },
+] as const;
+
 function loadCollapsed(): boolean {
   if (typeof window === "undefined") return false;
   try {
@@ -62,6 +89,24 @@ function saveCollapsed(value: boolean): void {
   }
 }
 
+function loadCreateExpanded(): boolean {
+  if (typeof window === "undefined") return true;
+  try {
+    return window.localStorage.getItem("cv.sidebar.createExpanded") !== "false";
+  } catch {
+    return true;
+  }
+}
+
+function saveCreateExpanded(value: boolean): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem("cv.sidebar.createExpanded", String(value));
+  } catch {
+    // ignore quota/private-mode errors
+  }
+}
+
 export function DashboardShell({
   userEmail,
   credits,
@@ -75,9 +120,11 @@ export function DashboardShell({
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [creditBalance, setCreditBalance] = useState(credits);
   const [collapsed, setCollapsed] = useState(false);
+  const [createExpanded, setCreateExpanded] = useState(true);
 
   useEffect(() => {
     setCollapsed(loadCollapsed());
+    setCreateExpanded(loadCreateExpanded());
   }, []);
 
   useEffect(() => {
@@ -136,6 +183,14 @@ export function DashboardShell({
     });
   }
 
+  function toggleCreateExpanded(): void {
+    setCreateExpanded((prev) => {
+      const next = !prev;
+      saveCreateExpanded(next);
+      return next;
+    });
+  }
+
   const localPart = userEmail.includes("@")
     ? userEmail.split("@")[0]
     : userEmail;
@@ -148,7 +203,7 @@ export function DashboardShell({
     <>
       <div className="flex h-14 shrink-0 items-center justify-between border-b border-cv-border px-4">
         <Link
-          href="/dashboard/create/faceless"
+          href="/dashboard/create"
           onClick={() => setMobileNavOpen(false)}
           className="flex items-center gap-2.5"
         >
@@ -165,6 +220,68 @@ export function DashboardShell({
         className="cv-scrollbar-dashboard flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto p-2"
         aria-label="Dashboard"
       >
+        <div>
+          <button
+            type="button"
+            onClick={toggleCreateExpanded}
+            className={cn(
+              "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-colors",
+              pathname === "/dashboard" || pathname.startsWith("/dashboard/create")
+                ? "bg-cv-gold-subtle text-cv-gold-bright ring-1 ring-inset ring-cv-border-strong"
+                : "text-cv-text-secondary hover:bg-cv-bg-elevated hover:text-cv-text-primary",
+            )}
+            aria-expanded={createExpanded}
+          >
+            <Clapperboard
+              className={cn(
+                "h-[1.125rem] w-[1.125rem] shrink-0",
+                pathname === "/dashboard" || pathname.startsWith("/dashboard/create")
+                  ? "text-cv-gold-bright"
+                  : "text-cv-text-tertiary",
+              )}
+              aria-hidden
+            />
+            <span className="min-w-0 flex-1">Create Video</span>
+            <ChevronDown
+              className={cn(
+                "h-4 w-4 shrink-0 text-cv-text-tertiary transition-transform duration-200",
+                createExpanded && "rotate-180",
+              )}
+              aria-hidden
+            />
+          </button>
+          {createExpanded ? (
+            <div className="mt-1 space-y-0.5 pl-6">
+              {createItems.map(({ href, label, icon: Icon }) => {
+                const active =
+                  pathname === href ||
+                  (href === "/dashboard/create" && pathname === "/dashboard");
+                return (
+                  <Link
+                    key={href}
+                    href={href}
+                    onClick={() => setMobileNavOpen(false)}
+                    className={cn(
+                      "flex min-h-9 items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors",
+                      active
+                        ? "bg-cv-gold text-cv-bg-deep"
+                        : "text-cv-text-secondary hover:bg-cv-bg-elevated hover:text-cv-text-primary",
+                    )}
+                  >
+                    <Icon
+                      className={cn(
+                        "h-4 w-4 shrink-0",
+                        active ? "text-cv-bg-deep" : "text-cv-text-tertiary",
+                      )}
+                      aria-hidden
+                    />
+                    <span className="min-w-0 truncate">{label}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          ) : null}
+        </div>
         {navItems.map(({ href, label, icon: Icon, isActive }) => {
           const active = isActive(pathname);
           return (
@@ -231,7 +348,7 @@ export function DashboardShell({
       >
         {!collapsed && (
           <Link
-            href="/dashboard/create/faceless"
+            href="/dashboard/create"
             className="group flex items-center gap-2.5"
           >
             <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-cv-gold-bright to-cv-gold-dim text-cv-bg-deep shadow-[0_0_20px_-6px_var(--cv-gold-glow)] transition-transform duration-200 group-hover:scale-105">
@@ -263,6 +380,95 @@ export function DashboardShell({
         className="cv-scrollbar-dashboard flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overflow-x-hidden p-2"
         aria-label="Dashboard"
       >
+        {collapsed ? (
+          <Link
+            href="/dashboard/create"
+            title="Create Video"
+            className={cn(
+              "group relative flex items-center justify-center rounded-xl p-2.5 transition-all duration-200",
+              pathname === "/dashboard" || pathname.startsWith("/dashboard/create")
+                ? "bg-cv-gold-subtle text-cv-gold-bright ring-1 ring-inset ring-cv-border-strong"
+                : "text-cv-text-secondary hover:bg-cv-bg-elevated hover:text-cv-text-primary",
+            )}
+          >
+            <Clapperboard
+              className={cn(
+                "h-[1.125rem] w-[1.125rem] shrink-0 transition-colors",
+                pathname === "/dashboard" || pathname.startsWith("/dashboard/create")
+                  ? "text-cv-gold-bright"
+                  : "text-cv-text-tertiary group-hover:text-cv-text-secondary",
+              )}
+              aria-hidden
+            />
+            <span className="sr-only">Create Video</span>
+          </Link>
+        ) : (
+          <div>
+            <button
+              type="button"
+              onClick={toggleCreateExpanded}
+              className={cn(
+                "group relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-all duration-200",
+                pathname === "/dashboard" || pathname.startsWith("/dashboard/create")
+                  ? "bg-cv-gold-subtle text-cv-gold-bright ring-1 ring-inset ring-cv-border-strong"
+                  : "text-cv-text-secondary hover:bg-cv-bg-elevated hover:text-cv-text-primary",
+              )}
+              aria-expanded={createExpanded}
+            >
+              <Clapperboard
+                className={cn(
+                  "h-[1.125rem] w-[1.125rem] shrink-0 transition-colors",
+                  pathname === "/dashboard" || pathname.startsWith("/dashboard/create")
+                    ? "text-cv-gold-bright"
+                    : "text-cv-text-tertiary group-hover:text-cv-text-secondary",
+                )}
+                aria-hidden
+              />
+              <span className="min-w-0 flex-1 whitespace-nowrap text-sm font-medium">
+                Create Video
+              </span>
+              <ChevronDown
+                className={cn(
+                  "h-4 w-4 shrink-0 text-cv-text-tertiary transition-transform duration-200",
+                  createExpanded && "rotate-180",
+                )}
+                aria-hidden
+              />
+            </button>
+            {createExpanded ? (
+              <div className="mt-1 space-y-0.5 pl-6">
+                {createItems.map(({ href, label, icon: Icon }) => {
+                  const active =
+                    pathname === href ||
+                    (href === "/dashboard/create" && pathname === "/dashboard");
+                  return (
+                    <Link
+                      key={href}
+                      href={href}
+                      className={cn(
+                        "group flex min-h-9 items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors",
+                        active
+                          ? "bg-cv-gold text-cv-bg-deep"
+                          : "text-cv-text-secondary hover:bg-cv-bg-elevated hover:text-cv-text-primary",
+                      )}
+                    >
+                      <Icon
+                        className={cn(
+                          "h-4 w-4 shrink-0 transition-colors",
+                          active
+                            ? "text-cv-bg-deep"
+                            : "text-cv-text-tertiary group-hover:text-cv-text-secondary",
+                        )}
+                        aria-hidden
+                      />
+                      <span className="min-w-0 truncate">{label}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            ) : null}
+          </div>
+        )}
         {navItems.map(({ href, label, icon: Icon, isActive }) => {
           const active = isActive(pathname);
           return (
@@ -386,7 +592,7 @@ export function DashboardShell({
             <Menu className="h-4 w-4" aria-hidden />
             <span className="sr-only">Toggle menu</span>
           </button>
-          <Link href="/dashboard/create/faceless" className="text-sm font-semibold text-cv-gold-bright">
+          <Link href="/dashboard/create" className="text-sm font-semibold text-cv-gold-bright">
             CreatVid
           </Link>
         </header>
