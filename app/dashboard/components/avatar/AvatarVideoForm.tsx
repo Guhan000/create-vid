@@ -112,11 +112,11 @@ function FormSection({
   children: React.ReactNode;
 }): React.ReactElement {
   return (
-    <section className="cv-animate-fade-up rounded-2xl border border-cv-border bg-gradient-to-b from-cv-bg-surface/80 to-cv-bg-surface/35 p-5 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.02),0_10px_30px_-22px_rgba(0,0,0,0.85)] transition-colors duration-200 hover:border-cv-border-strong/70 sm:p-6">
+    <section className="cv-animate-fade-up rounded-xl border border-cv-border bg-cv-bg-surface/70 p-5 transition-colors duration-200 hover:border-cv-border-strong/70 sm:p-6">
       <div className="mb-4 flex items-start gap-3">
         {Icon ? (
           <span
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-cv-border bg-cv-bg-elevated/70 text-cv-gold-bright shadow-[0_0_20px_-8px_var(--cv-gold-glow)]"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-cv-border bg-cv-bg-elevated/70 text-cv-gold-bright"
             aria-hidden
           >
             <Icon className="h-[1.05rem] w-[1.05rem]" />
@@ -613,10 +613,10 @@ export function AvatarVideoForm({
       <audio ref={voicePreviewAudioRef} className="hidden" playsInline preload="none" />
       <audio ref={musicPreviewAudioRef} className="hidden" playsInline preload="none" />
       <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <div className="grid min-h-0 flex-1 grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_360px] 2xl:grid-cols-[minmax(0,1fr)_400px]">
         <div className="cv-scrollbar-dashboard min-h-0 flex-1 basis-0 overflow-y-auto overflow-x-hidden px-1 pb-28">
-          <div className="mx-auto w-full max-w-5xl">
-            <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:items-start lg:gap-6">
-              <div className="space-y-5 sm:space-y-6">
+          <div className="mx-auto w-full max-w-4xl">
+            <div className="space-y-5 sm:space-y-6">
             <FormSection
               icon={FileText}
               title="Brief"
@@ -861,9 +861,6 @@ export function AvatarVideoForm({
                 })}
               </fieldset>
             </FormSection>
-              </div>
-
-              <div className="space-y-5 sm:space-y-6">
             <div className="grid gap-5 sm:grid-cols-2 sm:gap-6">
             <FormSection
               icon={Ratio}
@@ -1072,12 +1069,24 @@ export function AvatarVideoForm({
               </div>
             </FormSection>
               </div>
-            </div>
           </div>
         </div>
 
+        <aside className="hidden min-h-0 xl:block">
+          <div className="sticky top-0 max-h-full overflow-hidden rounded-xl border border-cv-border bg-cv-bg-deep/65">
+            <div className="cv-scrollbar-dashboard max-h-[calc(100dvh-11rem)] overflow-y-auto">
+              <VideoPreviewPanel
+                aspect={aspect}
+                durationSeconds={durationSeconds}
+                exampleKey={isTalkingCharacter ? "talking-character" : "avatar"}
+              />
+            </div>
+          </div>
+        </aside>
+        </div>
+
         {/* Floating action — centered, fixed structure, never full width */}
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex flex-col items-center gap-2 bg-gradient-to-t from-cv-bg-deep via-cv-bg-deep/85 to-transparent px-3 pb-[max(0.6rem,env(safe-area-inset-bottom))] pt-8">
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex flex-col items-center gap-2 bg-gradient-to-t from-cv-bg-deep via-cv-bg-deep/85 to-transparent px-3 pb-[max(0.6rem,env(safe-area-inset-bottom))] pt-8 xl:right-[24rem] xl:items-end xl:pr-6 2xl:right-[26rem]">
           {generateMessage || !canSubmit ? (
             <div
               role="status"
@@ -1092,7 +1101,7 @@ export function AvatarVideoForm({
             </div>
           ) : null}
 
-          <div className="cv-animate-fade-up pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-2xl border border-cv-border-strong/70 bg-cv-bg-surface/85 p-2 pl-4 shadow-[0_18px_50px_-18px_rgba(0,0,0,0.8),inset_0_1px_0_0_rgba(255,255,255,0.03)] backdrop-blur-xl sm:w-auto">
+          <div className="cv-animate-fade-up pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-xl border border-cv-border-strong/70 bg-cv-bg-surface/85 p-2 pl-4 shadow-[0_8px_8px_rgba(0,0,0,0.28),inset_0_1px_0_0_rgba(255,255,255,0.03)] backdrop-blur-xl sm:w-auto">
             <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:flex-initial">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-cv-border bg-cv-bg-deep/60 text-cv-gold-bright">
                 <Coins className="h-4 w-4" aria-hidden />
@@ -1117,7 +1126,7 @@ export function AvatarVideoForm({
               type="button"
               disabled={!canSubmit || isGeneratePending}
               onClick={onGenerateVideoClick}
-              className="group/btn inline-flex h-11 shrink-0 touch-manipulation items-center justify-center gap-2 rounded-xl bg-cv-gold px-5 text-sm font-semibold text-cv-bg-deep shadow-[0_0_24px_-4px_var(--cv-gold-glow)] transition-all duration-200 hover:bg-cv-gold-hover hover:shadow-[0_0_34px_-2px_var(--cv-gold-glow)] active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40"
+              className="group/btn inline-flex h-11 shrink-0 touch-manipulation items-center justify-center gap-2 rounded-xl bg-cv-gold px-5 text-sm font-semibold text-cv-bg-deep shadow-[0_0_8px_var(--cv-gold-glow)] transition-all duration-200 hover:bg-cv-gold-hover active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40"
             >
               {isGeneratePending ? (
                 <>
@@ -1682,8 +1691,12 @@ export function AvatarVideoForm({
               <X className="h-4 w-4" aria-hidden />
             </button>
           </header>
-          <div className="cv-scrollbar-dashboard min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
-            <VideoPreviewPanel aspect={aspect} durationSeconds={durationSeconds} />
+          <div className="cv-scrollbar-dashboard min-h-0 flex-1 overflow-y-auto">
+            <VideoPreviewPanel
+              aspect={aspect}
+              durationSeconds={durationSeconds}
+              exampleKey={isTalkingCharacter ? "talking-character" : "avatar"}
+            />
           </div>
         </aside>
       </div>

@@ -86,7 +86,7 @@ const aspectIcons = {
   "1:1": Square,
 } as const;
 
-type PickerKind = "voice" | "music" | "caption";
+type PickerKind = "voice" | "music" | "caption" | "advanced";
 type VoiceTypeFilter =
   | "all"
   | "mine"
@@ -248,11 +248,11 @@ function FormSection({
   children: React.ReactNode;
 }): React.ReactElement {
   return (
-    <section className="cv-animate-fade-up rounded-2xl border border-cv-border bg-gradient-to-b from-cv-bg-surface/80 to-cv-bg-surface/35 p-5 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.02),0_10px_30px_-22px_rgba(0,0,0,0.85)] transition-colors duration-200 hover:border-cv-border-strong/70 sm:p-6">
+    <section className="cv-animate-fade-up rounded-xl border border-cv-border bg-cv-bg-surface/70 p-5 transition-colors duration-200 hover:border-cv-border-strong/70 sm:p-6">
       <div className="mb-4 flex items-start gap-3">
         {Icon ? (
           <span
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-cv-border bg-cv-bg-elevated/70 text-cv-gold-bright shadow-[0_0_20px_-8px_var(--cv-gold-glow)]"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-cv-border bg-cv-bg-elevated/70 text-cv-gold-bright"
             aria-hidden
           >
             <Icon className="h-[1.05rem] w-[1.05rem]" />
@@ -881,21 +881,6 @@ export function FacelessVideoForm({
   }, [musicMoodFilter, musicSearch]);
   const selectedMusicTrack = getMusicTrackById(musicId) ?? null;
   const caption = CAPTION_OPTIONS.find((c) => c.id === captionId) ?? CAPTION_OPTIONS[0];
-  const selectedVideoTypeLabel =
-    VIDEO_TYPES.find((t) => t.id === videoType)?.label ?? "Video";
-  const selectedStyleLabel = isGameplay
-    ? null
-    : videoType === "stock"
-      ? null
-      : (VIDEO_STYLES.find((s) => s.id === styleId)?.label ?? null);
-  const selectedVoiceLabel = selectedVoiceId ? (voice?.name ?? selectedVoiceName) : null;
-  const selectedMusicLabel =
-    musicId && musicId !== MUSIC_NONE_ID ? (selectedMusicTrack?.title ?? null) : null;
-  const selectedCaptionLabel = captionId === "off" ? null : caption.label;
-  const selectedCaptionPlacementLabel =
-    captionId === "off"
-      ? null
-      : (CAPTION_PLACEMENTS.find((p) => p.id === captionSettings.placement)?.label ?? null);
   const selectedGameplayGame = getGameplayGameById(gameplayGameId);
   const selectedGameplayClip =
     selectedGameplayGame?.clips.find((clip) => clip.id === gameplayClipId) ??
@@ -1024,10 +1009,10 @@ export function FacelessVideoForm({
       <audio ref={voicePreviewAudioRef} className="hidden" playsInline preload="none" />
       <audio ref={musicPreviewAudioRef} className="hidden" playsInline preload="none" />
       <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <div className="grid min-h-0 flex-1 grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_360px] 2xl:grid-cols-[minmax(0,1fr)_400px]">
         <div className="cv-scrollbar-dashboard min-h-0 flex-1 basis-0 overflow-y-auto overflow-x-hidden px-1 pb-28">
-          <div className="mx-auto w-full max-w-5xl">
-            <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:items-start lg:gap-6">
-              <div className="space-y-5 sm:space-y-6">
+          <div className="mx-auto w-full max-w-4xl">
+            <div className="space-y-5 sm:space-y-6">
             <FormSection
               icon={FileText}
               title="Brief"
@@ -1057,7 +1042,7 @@ export function FacelessVideoForm({
                 description="Choose a game, then select one of its five portrait R2 gameplay videos."
               >
                 <div className="space-y-4">
-                  <fieldset className="grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
+                  <fieldset className="grid grid-cols-2 gap-2 lg:grid-cols-5">
                     <legend className="sr-only">Gameplay game</legend>
                     {GAMEPLAY_GAMES.map((game) => {
                       const selected = gameplayGameId === game.id;
@@ -1069,13 +1054,13 @@ export function FacelessVideoForm({
                           className={cn(
                             "flex min-w-0 flex-col gap-2 rounded-xl border p-2 text-left transition",
                             selected
-                              ? "border-cv-border-strong bg-cv-gold-subtle ring-1 ring-cv-gold-muted shadow-[0_0_22px_-10px_var(--cv-gold-glow)]"
-                              : "border-cv-border bg-cv-bg-elevated/40 hover:-translate-y-0.5 hover:border-cv-border-strong hover:bg-cv-bg-elevated/70 hover:shadow-[0_12px_30px_-18px_rgba(0,0,0,0.85)]",
+                              ? "border-cv-border-strong bg-cv-gold-subtle ring-1 ring-cv-gold-muted"
+                              : "border-cv-border bg-cv-bg-elevated/40 hover:border-cv-border-strong hover:bg-cv-bg-elevated/70",
                           )}
                         >
                           <GameplayClipPreview
                             clipId={game.clips[0]?.id ?? DEFAULT_GAMEPLAY_CLIP_ID}
-                            previewClassName="aspect-video"
+                            previewClassName="aspect-[9/16] h-44 w-auto max-w-full self-center sm:h-48 lg:h-52"
                           />
                           <ChoiceTitle>{game.label}</ChoiceTitle>
                         </button>
@@ -1083,7 +1068,7 @@ export function FacelessVideoForm({
                     })}
                   </fieldset>
 
-                  <fieldset className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+                  <fieldset className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
                     <legend className="sr-only">Gameplay video</legend>
                     {(selectedGameplayGame?.clips ?? []).map((clip) => {
                       const selected = gameplayClipId === clip.id;
@@ -1099,7 +1084,10 @@ export function FacelessVideoForm({
                               : "border-cv-border bg-cv-bg-elevated/40 text-cv-text-secondary hover:border-cv-border-strong hover:bg-cv-bg-elevated/70",
                           )}
                         >
-                          <GameplayClipPreview clipId={clip.id} />
+                          <GameplayClipPreview
+                            clipId={clip.id}
+                            previewClassName="aspect-[9/16] h-40 w-auto max-w-full self-center sm:h-44 lg:h-44"
+                          />
                           <ChoiceTitle>{clip.label}</ChoiceTitle>
                         </button>
                       );
@@ -1220,7 +1208,7 @@ export function FacelessVideoForm({
               </FormSection>
             ) : null}
 
-            <div className="grid gap-5 xl:grid-cols-2 xl:gap-6">
+            <div className="grid gap-5 lg:grid-cols-2 lg:gap-6">
             <FormSection
               icon={Ratio}
               title="Aspect ratio"
@@ -1303,9 +1291,6 @@ export function FacelessVideoForm({
               </fieldset>
             </FormSection>
             </div>
-              </div>
-
-              <div className="space-y-5 sm:space-y-6">
             {!isGameplay && videoType !== "stock" ? (
               <FormSection
                 icon={Wand2}
@@ -1313,7 +1298,7 @@ export function FacelessVideoForm({
                 description="Pick one visual system. The script and image prompts will carry this look across every scene."
               >
                 <div className="cv-scrollbar-dashboard max-h-[min(360px,46vh)] overflow-y-auto rounded-xl border border-cv-border bg-cv-bg-deep/40 p-2 sm:p-3">
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
                     {VIDEO_STYLES.map((style) => {
                       const selected = styleId === style.id;
                       return (
@@ -1340,7 +1325,7 @@ export function FacelessVideoForm({
 
             <FormSection
               icon={Volume2}
-              title="Audio & captions"
+              title="Audio, captions & motion"
             description="Open a picker for each. Estimates include your current picks."
           >
             <div className="flex flex-col gap-2 sm:gap-3">
@@ -1412,106 +1397,73 @@ export function FacelessVideoForm({
                 </span>
                 <span className="shrink-0 text-xs font-medium text-cv-text-tertiary">Change</span>
               </button>
+
+              {!isGameplay && (videoType === "moving" || videoType === "full_ai") ? (
+                <button
+                  type="button"
+                  onClick={() => setPicker("advanced")}
+                  className="flex w-full items-center justify-between gap-4 rounded-xl border border-cv-border bg-cv-bg-elevated/50 px-4 py-3.5 text-left transition hover:border-cv-border-strong hover:bg-cv-bg-elevated hover:shadow-[0_12px_30px_-18px_rgba(0,0,0,0.85)]"
+                >
+                  <span className="flex min-w-0 items-center gap-3">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-cv-border bg-cv-bg-deep">
+                      <Settings2 className="h-4 w-4 text-cv-gold-bright" aria-hidden />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block text-xs font-medium uppercase tracking-wide text-cv-text-tertiary">
+                        Visual motion
+                      </span>
+                      <span className="mt-0.5 block truncate text-sm font-medium text-cv-text-primary">
+                        {TRANSITION_PRESETS.find((preset) => preset.id === transitionPreset)?.label}
+                        {videoType === "moving" ? (
+                          <span className="text-cv-text-tertiary">
+                            {" "}
+                            · {TRANSFORM_PRESETS.find((preset) => preset.id === transformPreset)?.label}
+                          </span>
+                        ) : null}
+                      </span>
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-xs font-medium text-cv-text-tertiary">Change</span>
+                </button>
+              ) : null}
             </div>
             </FormSection>
-
-            {!isGameplay && (videoType === "moving" || videoType === "full_ai") ? (
-              <FormSection
-                icon={Settings2}
-                title="Advanced"
-                description={
-                  videoType === "moving"
-                    ? "Tune Remotion transitions and still-image motion for a more premium final edit."
-                    : "Choose a Remotion scene transition for generated AI video clips."
-                }
-              >
-                <div className="space-y-5">
-                  <div>
-                    <div className="mb-2 flex items-center justify-between gap-3">
-                      <p className="text-xs font-semibold uppercase tracking-wider text-cv-text-tertiary">
-                        Scene transition
-                      </p>
-                      <span className="text-[11px] text-cv-text-tertiary">
-                        Default applied
-                      </span>
-                    </div>
-                    <div className="grid gap-2 sm:grid-cols-2">
-                      {TRANSITION_PRESETS.filter((preset) => preset.id !== "off").map((preset) => {
-                        const selected = transitionPreset === preset.id;
-                        return (
-                          <button
-                            key={preset.id}
-                            type="button"
-                            onClick={() => setTransitionPreset(preset.id)}
-                            className={cn(
-                              "flex min-w-0 flex-col gap-2 rounded-xl border p-2 text-left transition",
-                              selected
-                                ? "border-cv-border-strong bg-cv-gold-subtle ring-1 ring-cv-gold-muted shadow-[0_0_22px_-10px_var(--cv-gold-glow)]"
-                                : "border-cv-border bg-cv-bg-elevated/40 hover:-translate-y-0.5 hover:border-cv-border-strong hover:bg-cv-bg-elevated/70 hover:shadow-[0_12px_30px_-18px_rgba(0,0,0,0.85)]",
-                            )}
-                          >
-                            <EmptyChoicePreview kind="video" />
-                            <ChoiceTitle>{preset.label}</ChoiceTitle>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {videoType === "moving" ? (
-                    <div>
-                      <div className="mb-2 flex items-center justify-between gap-3">
-                        <p className="text-xs font-semibold uppercase tracking-wider text-cv-text-tertiary">
-                          Image transform
-                        </p>
-                        <span className="text-[11px] text-cv-text-tertiary">
-                          Moving AI only
-                        </span>
-                      </div>
-                      <div className="grid gap-2 sm:grid-cols-2">
-                        {TRANSFORM_PRESETS.map((preset) => {
-                          const selected = transformPreset === preset.id;
-                          return (
-                            <button
-                              key={preset.id}
-                              type="button"
-                              onClick={() => setTransformPreset(preset.id)}
-                              className={cn(
-                                "flex min-w-0 flex-col gap-2 rounded-xl border p-2 text-left transition",
-                                selected
-                                  ? "border-cv-border-strong bg-cv-gold-subtle ring-1 ring-cv-gold-muted shadow-[0_0_22px_-10px_var(--cv-gold-glow)]"
-                                  : "border-cv-border bg-cv-bg-elevated/40 hover:-translate-y-0.5 hover:border-cv-border-strong hover:bg-cv-bg-elevated/70 hover:shadow-[0_12px_30px_-18px_rgba(0,0,0,0.85)]",
-                              )}
-                            >
-                              <EmptyChoicePreview kind="video" />
-                              <ChoiceTitle>{preset.label}</ChoiceTitle>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  ) : null}
-                </div>
-              </FormSection>
-            ) : null}
               </div>
             </div>
           </div>
+
+        <aside className="hidden min-h-0 xl:block">
+          <div className="sticky top-0 max-h-full overflow-hidden rounded-xl border border-cv-border bg-cv-bg-deep/65">
+            <div className="cv-scrollbar-dashboard max-h-[calc(100dvh-11rem)] overflow-y-auto">
+              <VideoPreviewPanel
+                aspect={isGameplay ? "9:16" : aspect}
+                durationSeconds={durationSeconds}
+                exampleKey={
+                  isGameplay
+                    ? "gameplay"
+                    : videoType === "full_ai"
+                      ? "faceless-full-ai"
+                      : videoType === "stock"
+                        ? "faceless-stock"
+                        : "faceless-moving"
+                }
+              />
+            </div>
+          </div>
+        </aside>
         </div>
 
         {/* Floating action — centered, fixed structure, never full width */}
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex flex-col items-center gap-2 bg-gradient-to-t from-cv-bg-deep via-cv-bg-deep/85 to-transparent px-3 pb-[max(0.6rem,env(safe-area-inset-bottom))] pt-8">
-            {generateMessage || !canSubmit ? (
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex flex-col items-center gap-2 bg-gradient-to-t from-cv-bg-deep via-cv-bg-deep/85 to-transparent px-3 pb-[max(0.6rem,env(safe-area-inset-bottom))] pt-8 xl:right-[24rem] xl:items-end xl:pr-6 2xl:right-[26rem]">
+            {generateMessage ? (
               <div
                 role="status"
-                className="cv-animate-fade-in pointer-events-auto w-full max-w-md rounded-xl border border-cv-border bg-cv-bg-surface/90 px-3.5 py-2 text-[11px] leading-snug text-cv-text-secondary shadow-[0_10px_30px_-15px_rgba(0,0,0,0.8)] backdrop-blur-md sm:w-auto sm:max-w-sm"
+                className="cv-animate-fade-in pointer-events-auto w-full max-w-md rounded-xl border border-cv-border bg-cv-bg-surface/90 px-3.5 py-2 text-[11px] leading-snug text-cv-text-secondary shadow-[0_8px_8px_rgba(0,0,0,0.24)] backdrop-blur-md sm:w-auto sm:max-w-sm"
               >
-                {generateMessage ??
-                  "Add at least 8 characters in your brief to continue."}
+                {generateMessage}
               </div>
             ) : null}
-
-            <div className="cv-animate-fade-up pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-2xl border border-cv-border-strong/70 bg-cv-bg-surface/85 p-2 pl-4 shadow-[0_18px_50px_-18px_rgba(0,0,0,0.8),inset_0_1px_0_0_rgba(255,255,255,0.03)] backdrop-blur-xl sm:w-auto">
+            <div className="cv-animate-fade-up pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-xl border border-cv-border-strong/70 bg-cv-bg-surface/85 p-2 pl-4 shadow-[0_8px_8px_rgba(0,0,0,0.28),inset_0_1px_0_0_rgba(255,255,255,0.03)] backdrop-blur-xl sm:w-auto">
               <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:flex-initial">
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-cv-border bg-cv-bg-deep/60 text-cv-gold-bright">
                   <Coins className="h-4 w-4" aria-hidden />
@@ -1536,7 +1488,7 @@ export function FacelessVideoForm({
                 type="button"
                 disabled={!canSubmit || isGeneratePending}
                 onClick={onGenerateVideoClick}
-                className="group/btn inline-flex h-11 shrink-0 touch-manipulation items-center justify-center gap-2 rounded-xl bg-cv-gold px-5 text-sm font-semibold text-cv-bg-deep shadow-[0_0_24px_-4px_var(--cv-gold-glow)] transition-all duration-200 hover:bg-cv-gold-hover hover:shadow-[0_0_34px_-2px_var(--cv-gold-glow)] active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40"
+                className="group/btn inline-flex h-11 shrink-0 touch-manipulation items-center justify-center gap-2 rounded-xl bg-cv-gold px-5 text-sm font-semibold text-cv-bg-deep shadow-[0_0_8px_var(--cv-gold-glow)] transition-all duration-200 hover:bg-cv-gold-hover active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40"
               >
                 {isGeneratePending ? (
                   <>
@@ -2269,6 +2221,110 @@ export function FacelessVideoForm({
         </div>
       </PickerModal>
 
+      <PickerModal
+        open={picker === "advanced"}
+        onClose={() => setPicker(null)}
+        size="wide"
+        title="Visual motion"
+        description={
+          videoType === "moving"
+            ? "Tune scene transitions and still-image movement for the final edit."
+            : "Choose the scene transition for generated AI video clips."
+        }
+      >
+        <div className="flex h-full min-h-0 flex-col gap-4">
+          <div>
+            <div className="mb-2 flex items-center justify-between gap-3">
+              <p className="text-xs font-semibold text-cv-text-primary">
+                Scene transition
+              </p>
+              <span className="text-[11px] text-cv-text-tertiary">
+                Applied between scenes
+              </span>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {TRANSITION_PRESETS.filter((preset) => preset.id !== "off").map((preset) => {
+                const selected = transitionPreset === preset.id;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => setTransitionPreset(preset.id)}
+                    className={cn(
+                      "flex min-w-0 flex-col gap-2 rounded-xl border p-2 text-left transition",
+                      selected
+                        ? "border-cv-border-strong bg-cv-gold-subtle ring-1 ring-cv-gold-muted"
+                        : "border-cv-border bg-cv-bg-elevated/40 hover:border-cv-border-strong hover:bg-cv-bg-elevated/70",
+                    )}
+                  >
+                    <EmptyChoicePreview kind="video" />
+                    <ChoiceTitle>{preset.label}</ChoiceTitle>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {videoType === "moving" ? (
+            <div className="border-t border-cv-border pt-4">
+              <div className="mb-2 flex items-center justify-between gap-3">
+                <p className="text-xs font-semibold text-cv-text-primary">
+                  Image transform
+                </p>
+                <span className="text-[11px] text-cv-text-tertiary">
+                  Moving AI only
+                </span>
+              </div>
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {TRANSFORM_PRESETS.map((preset) => {
+                  const selected = transformPreset === preset.id;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => setTransformPreset(preset.id)}
+                      className={cn(
+                        "flex min-w-0 flex-col gap-2 rounded-xl border p-2 text-left transition",
+                        selected
+                          ? "border-cv-border-strong bg-cv-gold-subtle ring-1 ring-cv-gold-muted"
+                          : "border-cv-border bg-cv-bg-elevated/40 hover:border-cv-border-strong hover:bg-cv-bg-elevated/70",
+                      )}
+                    >
+                      <EmptyChoicePreview kind="video" />
+                      <ChoiceTitle>{preset.label}</ChoiceTitle>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
+
+          <div className="sticky bottom-0 -mx-3 mt-auto flex items-center justify-between gap-3 border-t border-cv-border/70 bg-cv-bg-surface/95 px-3 pb-1 pt-3 backdrop-blur sm:-mx-4 sm:px-4">
+            <div className="min-w-0">
+              <p className="text-[11px] text-cv-text-tertiary">
+                Selected motion
+              </p>
+              <p className="truncate text-sm font-semibold text-cv-text-primary">
+                {TRANSITION_PRESETS.find((preset) => preset.id === transitionPreset)?.label}
+                {videoType === "moving" ? (
+                  <span className="text-cv-text-tertiary">
+                    {" "}
+                    · {TRANSFORM_PRESETS.find((preset) => preset.id === transformPreset)?.label}
+                  </span>
+                ) : null}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setPicker(null)}
+              className="inline-flex h-10 shrink-0 items-center justify-center rounded-xl bg-cv-gold px-4 text-sm font-semibold text-cv-bg-deep shadow-[0_0_16px_var(--cv-gold-glow)] transition hover:bg-cv-gold-hover"
+            >
+              Use motion
+            </button>
+          </div>
+        </div>
+      </PickerModal>
+
       {/* Preview slide-over ("slider") — the preview is a low-priority sample, so it lives here on every breakpoint rather than taking a persistent rail. Opened from the "Preview" button in the Create tabs row. */}
       <div
         className={cn(
@@ -2307,16 +2363,19 @@ export function FacelessVideoForm({
               <X className="h-4 w-4" aria-hidden />
             </button>
           </header>
-          <div className="cv-scrollbar-dashboard min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
+          <div className="cv-scrollbar-dashboard min-h-0 flex-1 overflow-y-auto">
             <VideoPreviewPanel
               aspect={isGameplay ? "9:16" : aspect}
               durationSeconds={durationSeconds}
-              videoTypeLabel={selectedVideoTypeLabel}
-              styleLabel={selectedStyleLabel}
-              voiceLabel={selectedVoiceLabel}
-              musicLabel={selectedMusicLabel}
-              captionLabel={selectedCaptionLabel}
-              captionPlacementLabel={selectedCaptionPlacementLabel}
+              exampleKey={
+                isGameplay
+                  ? "gameplay"
+                  : videoType === "full_ai"
+                    ? "faceless-full-ai"
+                    : videoType === "stock"
+                      ? "faceless-stock"
+                      : "faceless-moving"
+              }
             />
           </div>
         </aside>

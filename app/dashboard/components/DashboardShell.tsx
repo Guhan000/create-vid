@@ -263,11 +263,6 @@ export function DashboardShell({
         className="cv-scrollbar-dashboard flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overflow-x-hidden p-2"
         aria-label="Dashboard"
       >
-        {!collapsed && (
-          <p className="px-3 pb-1.5 pt-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-cv-text-tertiary">
-            Menu
-          </p>
-        )}
         {navItems.map(({ href, label, icon: Icon, isActive }) => {
           const active = isActive(pathname);
           return (
@@ -279,16 +274,10 @@ export function DashboardShell({
                 "group relative flex items-center rounded-xl transition-all duration-200",
                 collapsed ? "justify-center p-2.5" : "gap-3 px-3 py-2.5",
                 active
-                  ? "bg-cv-gold-subtle text-cv-gold-bright ring-1 ring-inset ring-cv-border-strong shadow-[0_0_20px_-8px_var(--cv-gold-glow)]"
+                  ? "bg-cv-gold-subtle text-cv-gold-bright ring-1 ring-inset ring-cv-border-strong"
                   : "text-cv-text-secondary hover:bg-cv-bg-elevated hover:text-cv-text-primary",
               )}
             >
-              {active && !collapsed ? (
-                <span
-                  className="absolute left-1 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full bg-cv-gold-bright shadow-[0_0_8px_var(--cv-gold-glow)]"
-                  aria-hidden
-                />
-              ) : null}
               <Icon
                 className={cn(
                   "h-[1.125rem] w-[1.125rem] shrink-0 transition-colors",
@@ -403,7 +392,7 @@ export function DashboardShell({
         </header>
 
         <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
-          <div className="mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col overflow-hidden px-4 py-5 sm:px-6 sm:py-6 lg:max-w-none lg:px-8 lg:py-6">
+          <div className="mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col overflow-hidden px-4 py-5 sm:px-6 sm:py-6 lg:max-w-none lg:px-8 lg:py-6">
             {children}
           </div>
         </main>
