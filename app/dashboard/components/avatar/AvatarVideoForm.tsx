@@ -34,28 +34,24 @@ import {
   type AvatarStyleOption,
 } from "./constants";
 import {
-  ArrowRight,
+  FormSection,
+  GenerateBar,
+  OptionCard,
+  SegmentedControl,
+  SettingRow,
+} from "@/app/dashboard/components/create/ui";
+import {
   AudioWaveform,
   Captions,
-  Check,
-  Clock,
-  Coins,
-  FileText,
   Gauge,
   Loader2,
   Mic,
   Music,
   Pause,
   Play,
-  Ratio,
-  RectangleHorizontal,
   Search,
-  Smartphone,
   Sparkles,
-  Square,
-  Volume2,
   X,
-  type LucideIcon,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import {
@@ -71,12 +67,6 @@ import {
 type PickerKind = "voice" | "music" | "caption";
 type FormMode = "avatar" | "talking-character";
 type VoiceSource = "manual" | "video";
-
-const aspectIcons = {
-  "9:16": Smartphone,
-  "16:9": RectangleHorizontal,
-  "1:1": Square,
-} as const;
 
 const INTENSITY_LABEL: Record<MusicIntensity, string> = {
   low: "Soft",
@@ -98,47 +88,6 @@ const CAPTION_BACKGROUND_COLORS = [
   "#7C2D12",
   "#052E16",
 ];
-
-function FormSection({
-  title,
-  description,
-  descriptionId,
-  icon: Icon,
-  children,
-}: {
-  title: React.ReactNode;
-  description?: string;
-  descriptionId?: string;
-  icon?: LucideIcon;
-  children: React.ReactNode;
-}): React.ReactElement {
-  return (
-    <section className="cv-animate-fade-up rounded-xl border border-cv-border bg-cv-bg-surface/70 p-5 transition-colors duration-200 hover:border-cv-border-strong/70 sm:p-6">
-      <div className="mb-4 flex items-start gap-3">
-        {Icon ? (
-          <span
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-cv-border bg-cv-bg-elevated/70 text-cv-gold-bright"
-            aria-hidden
-          >
-            <Icon className="h-[1.05rem] w-[1.05rem]" />
-          </span>
-        ) : null}
-        <div className="min-w-0 pt-0.5">
-          <h2 className="text-sm font-semibold tracking-tight text-cv-text-primary">{title}</h2>
-          {description ? (
-            <p
-              id={descriptionId}
-              className="mt-1 text-xs leading-relaxed text-cv-text-tertiary"
-            >
-              {description}
-            </p>
-          ) : null}
-        </div>
-      </div>
-      {children}
-    </section>
-  );
-}
 
 function PlayingBars({ label }: { label: string }): React.ReactElement {
   return (
@@ -637,72 +586,61 @@ export function AvatarVideoForm({
       <audio ref={voicePreviewAudioRef} className="hidden" playsInline preload="none" />
       <audio ref={musicPreviewAudioRef} className="hidden" playsInline preload="none" />
       <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-        <div className="grid min-h-0 flex-1 grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_360px] 2xl:grid-cols-[minmax(0,1fr)_400px]">
-        <div className="cv-scrollbar-dashboard min-h-0 flex-1 basis-0 overflow-y-auto overflow-x-hidden px-1 pb-28">
-          <div className="mx-auto w-full max-w-4xl">
-            <div className="space-y-5 sm:space-y-6">
+        <div className="grid min-h-0 flex-1 grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="cv-scrollbar-dashboard min-h-0 flex-1 basis-0 overflow-y-auto overflow-x-hidden px-1">
+          <div className="mx-auto w-full max-w-3xl">
+            <div>
             <FormSection
-              icon={FileText}
-              title={
-                <>
-                  Brief <span className="text-red-400">*</span>
-                </>
-              }
-              description={
+              title="Brief"
+              required
+              hint={
                 scriptMode
-                  ? isTalkingCharacter
-                    ? "Paste the exact talking-character script for tighter delivery."
-                    : "Paste a full avatar script for tighter timing and lip-sync."
+                  ? "Paste the exact script"
                   : isTalkingCharacter
-                    ? "Describe the 3D character, meme setup, topic, hook, voice, and CTA."
-                    : "Describe the UGC video idea, product, tone, hook, and CTA."
+                    ? "Character, meme setup, topic, hook, voice, CTA"
+                    : "Idea, product, tone, hook, and CTA"
               }
-              descriptionId={briefHintId}
+              hintId={briefHintId}
             >
-              <div className="flex flex-col gap-3.5">
-                
-
-                <label className="block" htmlFor={briefFieldId}>
-                  <span className="sr-only">{scriptMode ? "Script" : "Prompt"}</span>
-                  <textarea
-                    id={briefFieldId}
-                    value={brief}
-                    onChange={(e) => setBrief(e.target.value)}
-                    rows={5}
-                    required
-                    aria-describedby={briefHintId}
-                    placeholder={
-                      scriptMode
-                        ? isTalkingCharacter
-                          ? "Paste the exact talking-character script. Keep it close to the selected duration for best delivery..."
-                          : "Paste the exact avatar script. Keep it close to the selected duration for best lip-sync..."
-                        : isTalkingCharacter
-                          ? "Example: a chaotic 3D capybara CEO explains why this app saves creators hours, with fast meme energy and a punchy CTA..."
-                          : "Describe your avatar video: hook, product, audience, talking points, tone, and CTA..."
-                    }
-                    className="min-h-[120px] w-full resize-y rounded-xl border border-cv-border bg-cv-bg-deep/60 px-4 py-3 text-sm leading-relaxed text-cv-text-primary transition placeholder:text-cv-text-tertiary focus:border-cv-border-strong focus:outline-none focus:ring-2 focus:ring-cv-gold/25"
-                  />
-                </label>
-              </div>
+              <label className="block" htmlFor={briefFieldId}>
+                <span className="sr-only">{scriptMode ? "Script" : "Prompt"}</span>
+                <textarea
+                  id={briefFieldId}
+                  value={brief}
+                  onChange={(e) => setBrief(e.target.value)}
+                  rows={4}
+                  required
+                  aria-describedby={briefHintId}
+                  placeholder={
+                    scriptMode
+                      ? isTalkingCharacter
+                        ? "Paste the exact talking-character script. Keep it close to the selected duration for best delivery..."
+                        : "Paste the exact avatar script. Keep it close to the selected duration for best lip-sync..."
+                      : isTalkingCharacter
+                        ? "Example: a chaotic 3D capybara CEO explains why this app saves creators hours, with fast meme energy and a punchy CTA..."
+                        : "Describe your avatar video: hook, product, audience, talking points, tone, and CTA..."
+                  }
+                  className="min-h-[104px] w-full resize-y rounded-lg border border-cv-border bg-cv-bg-deep/60 px-3.5 py-2.5 text-sm leading-relaxed text-cv-text-primary transition placeholder:text-cv-text-tertiary focus:border-cv-gold focus:outline-none"
+                />
+              </label>
             </FormSection>
 
             {!isTalkingCharacter ? (
               <FormSection
-                icon={Sparkles}
-                title="Avatar style"
-                description="Pick the presenter image to animate for this avatar clip."
+                title="Avatar"
+                hint="The presenter image animated for this clip"
               >
-                <div className="cv-scrollbar-dashboard max-h-[380px] overflow-y-auto rounded-xl border border-cv-border bg-cv-bg-deep/40 p-2 sm:p-3">
+                <div className="cv-scrollbar-dashboard max-h-[min(340px,44vh)] overflow-y-auto rounded-lg border border-cv-border bg-cv-bg-deep/40 p-2">
                 {isAvatarOptionsLoading ? (
-                  <div className="rounded-xl border border-cv-border bg-cv-bg-elevated/50 p-4 text-sm text-cv-text-secondary">
+                  <div className="rounded-lg border border-cv-border bg-cv-bg-elevated/50 p-4 text-sm text-cv-text-secondary">
                     Loading avatar images...
                   </div>
                 ) : avatarOptionsError ? (
-                  <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-100">
+                  <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-100">
                     {avatarOptionsError}
                   </div>
                 ) : avatarOptions.length === 0 ? (
-                  <div className="rounded-xl border border-cv-border bg-cv-bg-elevated/50 p-4 text-sm text-cv-text-secondary">
+                  <div className="rounded-lg border border-cv-border bg-cv-bg-elevated/50 p-4 text-sm text-cv-text-secondary">
                     No avatar images found. Upload files like{" "}
                     <span className="font-semibold text-cv-text-primary">
                       avatars/Bea.webp
@@ -710,7 +648,11 @@ export function AvatarVideoForm({
                     .
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <div
+                    className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4"
+                    role="radiogroup"
+                    aria-label="Avatar"
+                  >
                     {avatarOptions.map((avatar) => {
                       const selected = avatarPresetId === avatar.id;
                       return (
@@ -718,38 +660,26 @@ export function AvatarVideoForm({
                           key={avatar.id}
                           type="button"
                           onClick={() => setAvatarPresetId(avatar.id)}
+                          aria-pressed={selected}
                           className={cn(
-                            "group overflow-hidden rounded-xl border bg-cv-bg-elevated/50 text-left transition hover:-translate-y-0.5 hover:bg-cv-bg-elevated",
+                            "group flex min-w-0 flex-col gap-1.5 rounded-lg border p-1.5 text-left transition-colors",
                             selected
-                              ? "border-cv-border-strong ring-1 ring-cv-gold-bright/60"
-                              : "border-cv-border hover:border-cv-border-strong",
+                              ? "border-cv-gold bg-cv-gold-subtle"
+                              : "border-cv-border bg-cv-bg-elevated/40 hover:border-cv-border-strong hover:bg-cv-bg-elevated",
                           )}
                         >
-                          <div className="relative aspect-square overflow-hidden bg-[radial-gradient(circle_at_center,var(--cv-gold-subtle),transparent_62%),linear-gradient(135deg,var(--cv-bg-card),var(--cv-bg-deep))]">
+                          <span className="relative block aspect-square w-full overflow-hidden rounded-md border border-cv-border bg-cv-bg-deep">
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img
                               src={avatar.imageUrl}
                               alt=""
-                              className="h-full w-full object-contain p-2 transition duration-300 group-hover:scale-[1.025]"
+                              className="absolute inset-0 h-full w-full object-contain p-1.5"
                               loading="lazy"
                             />
-                            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-cv-bg-deep/85 to-transparent" />
-                            {selected ? (
-                              <span className="absolute right-2 top-2 rounded-full border border-cv-gold-bright/50 bg-cv-bg-deep/80 px-2 py-1 text-[10px] font-semibold text-cv-gold-bright backdrop-blur">
-                                Selected
-                              </span>
-                            ) : null}
-                          </div>
-                          <div className="p-3 pt-2.5">
-                            <div className="flex items-center justify-between gap-2">
-                              <p className="truncate text-sm font-semibold text-cv-text-primary">
-                                {avatar.label}
-                              </p>
-                            </div>
-                            <p className="mt-1 truncate text-[11px] text-cv-text-tertiary">
-                              {avatar.objectKey}
-                            </p>
-                          </div>
+                          </span>
+                          <span className="min-w-0 truncate px-1 pb-1 text-[13px] font-semibold text-cv-text-primary">
+                            {avatar.label}
+                          </span>
                         </button>
                       );
                     })}
@@ -759,25 +689,24 @@ export function AvatarVideoForm({
               </FormSection>
             ) : (
               <FormSection
-                icon={Sparkles}
                 title="Character format"
-                description="Create an original character frame, then animate it into a talking short-form presenter."
+                hint="An original character frame animated into a talking presenter"
               >
                 <div className="grid gap-2 sm:grid-cols-2">
-                  <div className="rounded-xl border border-cv-border bg-cv-bg-elevated/50 p-4">
-                    <p className="text-sm font-semibold text-cv-text-primary">
+                  <div className="rounded-lg border border-cv-border bg-cv-bg-elevated/40 p-3">
+                    <p className="text-[13px] font-semibold text-cv-text-primary">
                       3D talking character
                     </p>
-                    <p className="mt-1.5 text-xs leading-relaxed text-cv-text-tertiary">
+                    <p className="mt-1 text-xs leading-relaxed text-cv-text-tertiary">
                       The prompt is shaped into a single original character with
                       readable face, mouth, and camera framing for lip-sync.
                     </p>
                   </div>
-                  <div className="rounded-xl border border-cv-border bg-cv-bg-elevated/50 p-4">
-                    <p className="text-sm font-semibold text-cv-text-primary">
+                  <div className="rounded-lg border border-cv-border bg-cv-bg-elevated/40 p-3">
+                    <p className="text-[13px] font-semibold text-cv-text-primary">
                       Brainrot social pacing
                     </p>
-                    <p className="mt-1.5 text-xs leading-relaxed text-cv-text-tertiary">
+                    <p className="mt-1 text-xs leading-relaxed text-cv-text-tertiary">
                       The driver prompt pushes expressive meme-ready delivery
                       while blocking captions, logos, watermarks, and random text.
                     </p>
@@ -787,169 +716,85 @@ export function AvatarVideoForm({
             )}
 
             <FormSection
-              icon={Gauge}
               title="Video quality"
-              description={
+              hint={
                 isTalkingCharacter
-                  ? "Choose output resolution for the animated character clip."
-                  : "Choose output resolution for the avatar clip."
+                  ? "Output resolution for the animated character clip"
+                  : "Output resolution for the avatar clip"
               }
             >
-              <fieldset className="grid gap-2 sm:grid-cols-2">
-                <legend className="sr-only">
-                  {isTalkingCharacter ? "Talking character video quality" : "Avatar video quality"}
-                </legend>
-                {AVATAR_QUALITY_OPTIONS.map((option) => {
-                  const selected = avatarQuality === option.id;
-                  return (
-                    <label
-                      key={option.id}
-                      className={cn(
-                        "flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition sm:p-4",
-                        selected
-                          ? "border-cv-border-strong bg-cv-gold-subtle ring-1 ring-cv-gold-muted"
-                          : "border-cv-border bg-cv-bg-elevated/40 hover:-translate-y-0.5 hover:border-cv-border-strong hover:bg-cv-bg-elevated/70",
-                      )}
-                    >
-                      <input
-                        type="radio"
-                        name="avatar-quality"
-                        value={option.id}
-                        checked={selected}
-                        onChange={() => setAvatarQuality(option.id)}
-                        className="sr-only"
-                      />
-                      <span
-                        className={cn(
-                          "pointer-events-none mt-0.5 flex h-[1.125rem] w-[1.125rem] shrink-0 items-center justify-center rounded border-2 transition sm:mt-1",
-                          selected
-                            ? "border-cv-gold-bright bg-cv-gold shadow-[0_0_14px_var(--cv-gold-glow)]"
-                            : "border-cv-border-strong bg-cv-bg-deep",
-                        )}
-                        aria-hidden
-                      >
-                        <Check
-                          strokeWidth={3.5}
-                          className={cn(
-                            "h-2.5 w-2.5 text-cv-bg-deep transition",
-                            selected ? "opacity-100" : "opacity-0",
-                          )}
-                        />
-                      </span>
-                      <span className="min-w-0">
-                        <span className="block text-sm font-semibold text-cv-text-primary">
-                          {option.label}
-                        </span>
-                        <span className="mt-1 block text-[11px] font-medium uppercase tracking-wide text-cv-text-tertiary">
-                          {isTalkingCharacter ? "Character animation" : "Avatar animation"} / {option.resolutionLabel}
-                        </span>
-                        <span className="mt-1.5 block text-xs leading-relaxed text-cv-text-tertiary">
-                          {option.description}
-                        </span>
-                      </span>
-                    </label>
-                  );
-                })}
-              </fieldset>
-            </FormSection>
-            <div className="grid gap-5 sm:grid-cols-2 sm:gap-6">
-            <FormSection
-              icon={Ratio}
-              title="Aspect ratio"
-              description="Framing for export. Open the preview to see the new frame."
-            >
-              <div className="grid grid-cols-3 gap-2 sm:gap-3">
-                {ASPECT_RATIOS.map((r) => {
-                  const Icon = aspectIcons[r.id];
-                  const selected = aspect === r.id;
-                  return (
-                    <button
-                      key={r.id}
-                      type="button"
-                      onClick={() => setAspect(r.id)}
-                      className={cn(
-                        "flex flex-col items-center gap-2 rounded-xl border px-2 py-3 text-center transition sm:px-3 sm:py-4",
-                        selected
-                          ? "border-cv-border-strong bg-cv-gold-subtle ring-1 ring-cv-gold-muted"
-                          : "border-cv-border bg-cv-bg-elevated/40 hover:border-cv-border-strong",
-                      )}
-                    >
-                      <Icon
-                        className={cn(
-                          "h-5 w-5 sm:h-6 sm:w-6",
-                          selected ? "text-cv-gold-bright" : "text-cv-text-tertiary",
-                        )}
-                        aria-hidden
-                      />
-                      <span className="text-xs font-semibold text-cv-text-primary sm:text-sm">
-                        {r.label}
-                      </span>
-                      <span className="hidden text-[10px] text-cv-text-tertiary sm:block">
-                        {r.hint}
-                      </span>
-                    </button>
-                  );
-                })}
+              <div
+                className="grid grid-cols-1 gap-2 sm:grid-cols-2"
+                role="radiogroup"
+                aria-label={
+                  isTalkingCharacter
+                    ? "Talking character video quality"
+                    : "Avatar video quality"
+                }
+              >
+                {AVATAR_QUALITY_OPTIONS.map((option) => (
+                  <OptionCard
+                    key={option.id}
+                    selected={avatarQuality === option.id}
+                    onSelect={() => setAvatarQuality(option.id)}
+                    title={option.label}
+                    meta={option.resolutionLabel}
+                    description={option.description}
+                    className="p-2.5"
+                  />
+                ))}
               </div>
             </FormSection>
 
             <FormSection
-              icon={Clock}
-              title="Duration"
-              description={
-                isTalkingCharacter
-                  ? "Target runtime for export. Manual voice uses your selected narrator; video voice is generated with the character."
-                  : "Target runtime for export. The avatar and voice timing adapt to this length."
-              }
+              title="Format"
+              hint="Open the preview to see the new frame"
             >
-              <fieldset className="grid grid-cols-3 gap-2 sm:gap-3">
-                <legend className="sr-only">Target duration</legend>
-                {DURATION_OPTIONS.map((d) => {
-                  const selected = durationSeconds === d.id;
-                  return (
-                    <button
-                      key={d.id}
-                      type="button"
-                      onClick={() => setDurationSeconds(d.id)}
-                      className={cn(
-                        "flex flex-col items-center gap-2 rounded-xl border px-2 py-3 text-center transition sm:px-3 sm:py-4",
-                        selected
-                          ? "border-cv-border-strong bg-cv-gold-subtle ring-1 ring-cv-gold-muted"
-                          : "border-cv-border bg-cv-bg-elevated/40 hover:border-cv-border-strong",
-                      )}
-                    >
-                      <Clock
-                        className={cn(
-                          "h-5 w-5 sm:h-6 sm:w-6",
-                          selected ? "text-cv-gold-bright" : "text-cv-text-tertiary",
-                        )}
-                        aria-hidden
-                      />
-                      <span className="text-xs font-semibold text-cv-text-primary sm:text-sm">
-                        {d.label}
-                      </span>
-                      <span className="hidden text-[10px] leading-snug text-cv-text-tertiary sm:block">
-                        {d.hint}
-                      </span>
-                    </button>
-                  );
-                })}
-              </fieldset>
+              <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
+                <div className="min-w-0 space-y-1.5">
+                  <span className="block text-xs font-medium text-cv-text-secondary">
+                    Aspect ratio
+                  </span>
+                  <SegmentedControl
+                    ariaLabel="Aspect ratio"
+                    options={ASPECT_RATIOS.map((r) => ({
+                      id: r.id,
+                      label: r.id,
+                      sublabel: r.hint,
+                    }))}
+                    value={aspect}
+                    onChange={setAspect}
+                  />
+                </div>
+                <div className="min-w-0 space-y-1.5">
+                  <span className="block text-xs font-medium text-cv-text-secondary">
+                    Duration
+                  </span>
+                  <SegmentedControl
+                    ariaLabel="Target duration"
+                    options={DURATION_OPTIONS.map((d) => ({
+                      id: d.id,
+                      label: d.label,
+                      sublabel: d.hint,
+                    }))}
+                    value={durationSeconds}
+                    onChange={setDurationSeconds}
+                  />
+                </div>
+              </div>
             </FormSection>
-            </div>
 
             <FormSection
-              icon={Volume2}
               title="Audio & captions"
-              description={
+              hint={
                 isTalkingCharacter
-                  ? "Choose whether the character speaks with generated video audio or a manual ElevenLabs voiceover."
-                  : "Use the same picker controls as faceless videos. Avatar videos require a voice for lip-sync."
+                  ? "Generated video audio or a manual voiceover"
+                  : "Avatar videos require a voice for lip-sync"
               }
             >
-              <div className="flex flex-col gap-2 sm:gap-3">
+              <div className="flex flex-col gap-2">
                 {isTalkingCharacter ? (
-                  <div className="grid gap-2 sm:grid-cols-2">
+                  <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Voice source">
                     {[
                       {
                         id: "manual" as const,
@@ -961,180 +806,107 @@ export function AvatarVideoForm({
                         label: "Voice from video",
                         description: "Let P-Video generate speech/audio from the script.",
                       },
-                    ].map((option) => {
-                      const selected = voiceSource === option.id;
-                      return (
-                        <button
-                          key={option.id}
-                          type="button"
-                          onClick={() => setVoiceSource(option.id)}
-                          className={cn(
-                            "rounded-xl border p-3.5 text-left transition",
-                            selected
-                              ? "border-cv-border-strong bg-cv-gold-subtle ring-1 ring-cv-gold-muted"
-                              : "border-cv-border bg-cv-bg-elevated/40 hover:border-cv-border-strong",
-                          )}
-                        >
-                          <span className="block text-sm font-semibold text-cv-text-primary">
-                            {option.label}
-                          </span>
-                          <span className="mt-1 block text-xs leading-relaxed text-cv-text-tertiary">
-                            {option.description}
-                          </span>
-                        </button>
-                      );
-                    })}
+                    ].map((option) => (
+                      <OptionCard
+                        key={option.id}
+                        selected={voiceSource === option.id}
+                        onSelect={() => setVoiceSource(option.id)}
+                        title={option.label}
+                        description={option.description}
+                        className="p-2.5"
+                      />
+                    ))}
                   </div>
                 ) : null}
 
-                {(!isTalkingCharacter || voiceSource === "manual") ? (
-                  <button
-                    type="button"
-                    onClick={() => setPicker("voice")}
-                    className="flex w-full items-center justify-between gap-4 rounded-xl border border-cv-border bg-cv-bg-elevated/50 px-4 py-3.5 text-left transition hover:border-cv-border-strong hover:bg-cv-bg-elevated"
-                  >
-                    <span className="flex min-w-0 items-center gap-3">
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-cv-border bg-cv-bg-deep">
-                        <Mic className="h-4 w-4 text-cv-gold-bright" aria-hidden />
-                      </span>
-                      <span className="min-w-0">
-                        <span className="block text-xs font-medium uppercase tracking-wide text-cv-text-tertiary">
-                          Voice
-                        </span>
-                        <span className="mt-0.5 block truncate text-sm font-medium text-cv-text-primary">
-                          {selectedVoice?.label ?? "Pick a UGC voice"}
-                        </span>
-                      </span>
-                    </span>
-                    <span className="shrink-0 text-xs font-medium text-cv-text-tertiary">
-                      Change
-                    </span>
-                  </button>
-                ) : null}
-
-                <button
-                  type="button"
-                  onClick={() => setPicker("music")}
-                  className="flex w-full items-center justify-between gap-4 rounded-xl border border-cv-border bg-cv-bg-elevated/50 px-4 py-3.5 text-left transition hover:border-cv-border-strong hover:bg-cv-bg-elevated"
-                >
-                  <span className="flex min-w-0 items-center gap-3">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-cv-border bg-cv-bg-deep">
-                      <Music className="h-4 w-4 text-cv-gold-bright" aria-hidden />
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block text-xs font-medium uppercase tracking-wide text-cv-text-tertiary">
-                        Background music
-                      </span>
-                      <span className="mt-0.5 block truncate text-sm font-medium text-cv-text-primary">
-                        {selectedMusicTrack ? selectedMusicTrack.title : "None"}
-                      </span>
-                    </span>
-                  </span>
-                  <span className="shrink-0 text-xs font-medium text-cv-text-tertiary">
-                    Change
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setPicker("caption")}
-                  className="flex w-full items-center justify-between gap-4 rounded-xl border border-cv-border bg-cv-bg-elevated/50 px-4 py-3.5 text-left transition hover:border-cv-border-strong hover:bg-cv-bg-elevated"
-                >
-                  <span className="flex min-w-0 items-center gap-3">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-cv-border bg-cv-bg-deep">
-                      <Captions className="h-4 w-4 text-cv-gold-bright" aria-hidden />
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block text-xs font-medium uppercase tracking-wide text-cv-text-tertiary">
-                        Captions
-                      </span>
-                      <span className="mt-0.5 block truncate text-sm font-medium text-cv-text-primary">
-                        {caption?.label}
-                      </span>
-                    </span>
-                  </span>
-                  <span className="shrink-0 text-xs font-medium text-cv-text-tertiary">
-                    Change
-                  </span>
-                </button>
+                <div className="divide-y divide-cv-border overflow-hidden rounded-lg border border-cv-border bg-cv-bg-elevated/40">
+                  {(!isTalkingCharacter || voiceSource === "manual") ? (
+                    <SettingRow
+                      icon={Mic}
+                      label="Voice"
+                      value={selectedVoice?.label ?? "Pick a UGC voice"}
+                      onClick={() => setPicker("voice")}
+                    />
+                  ) : null}
+                  <SettingRow
+                    icon={Music}
+                    label="Music"
+                    value={selectedMusicTrack ? selectedMusicTrack.title : "None"}
+                    onClick={() => setPicker("music")}
+                  />
+                  <SettingRow
+                    icon={Captions}
+                    label="Captions"
+                    value={caption?.label ?? "Off"}
+                    onClick={() => setPicker("caption")}
+                  />
+                </div>
               </div>
             </FormSection>
               </div>
+
+            <GenerateBar
+              estimateCredits={creditEstimate.total}
+              meta={`${durationSeconds}s · ${aspect}`}
+              hint={
+                generateMessage ??
+                (!canSubmit
+                  ? isTalkingCharacter
+                    ? voiceSource === "manual"
+                      ? "Add a brief and keep a manual voice selected to continue."
+                      : "Add a brief for the generated character video to continue."
+                    : "Add a brief, choose an avatar, and keep a voice selected to continue."
+                  : null)
+              }
+              pending={isGeneratePending}
+              disabled={!canSubmit}
+              onGenerate={onGenerateVideoClick}
+            />
           </div>
         </div>
 
         <aside className="hidden min-h-0 xl:block">
-          <div className="sticky top-0 max-h-full overflow-hidden rounded-xl border border-cv-border bg-cv-bg-deep/65">
-            <div className="cv-scrollbar-dashboard max-h-[calc(100dvh-11rem)] overflow-y-auto">
+          <div className="cv-scrollbar-dashboard sticky top-0 max-h-[calc(100dvh-8.5rem)] space-y-3 overflow-y-auto pr-0.5">
+            <div className="overflow-hidden rounded-lg border border-cv-border bg-cv-bg-surface">
               <VideoPreviewPanel
                 aspect={aspect}
                 durationSeconds={durationSeconds}
                 exampleKey={isTalkingCharacter ? "talking-character" : "avatar"}
               />
             </div>
+            <div className="overflow-hidden rounded-lg border border-cv-border bg-cv-bg-surface">
+              <div className="flex items-baseline justify-between border-b border-cv-border px-3 py-2">
+                <h3 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-cv-text-tertiary">
+                  Cost estimate
+                </h3>
+                <span className="text-[11px] tabular-nums text-cv-text-tertiary">
+                  {durationSeconds}s · {aspect}
+                </span>
+              </div>
+              <dl className="px-3 py-1.5">
+                {creditEstimate.lines.map((line) => (
+                  <div
+                    key={line.key}
+                    className="flex items-baseline justify-between gap-3 py-1"
+                  >
+                    <dt className="min-w-0 truncate text-xs text-cv-text-secondary" title={line.detail}>
+                      {line.label}
+                    </dt>
+                    <dd className="shrink-0 text-xs tabular-nums text-cv-text-secondary">
+                      {line.credits}
+                    </dd>
+                  </div>
+                ))}
+                <div className="mt-1 flex items-baseline justify-between gap-3 border-t border-cv-border py-2">
+                  <dt className="text-xs font-semibold text-cv-text-primary">Total</dt>
+                  <dd className="shrink-0 text-sm font-semibold tabular-nums text-cv-gold-bright">
+                    {creditEstimate.total}
+                  </dd>
+                </div>
+              </dl>
+            </div>
           </div>
         </aside>
-        </div>
-
-        {/* Floating action — centered, fixed structure, never full width */}
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex flex-col items-center gap-2 bg-gradient-to-t from-cv-bg-deep via-cv-bg-deep/85 to-transparent px-3 pb-[max(0.6rem,env(safe-area-inset-bottom))] pt-8 xl:right-[24rem] xl:items-end xl:pr-6 2xl:right-[26rem]">
-          {generateMessage || !canSubmit ? (
-            <div
-              role="status"
-              className="cv-animate-fade-in pointer-events-auto w-full max-w-md rounded-xl border border-cv-border bg-cv-bg-surface/90 px-3.5 py-2 text-[11px] leading-snug text-cv-text-secondary shadow-[0_10px_30px_-15px_rgba(0,0,0,0.8)] backdrop-blur-md sm:w-auto sm:max-w-sm"
-            >
-              {generateMessage ??
-                (isTalkingCharacter
-                  ? voiceSource === "manual"
-                    ? "Add a brief and keep a manual voice selected to continue."
-                    : "Add a brief for the generated character video to continue."
-                  : "Add a brief, choose an avatar, and keep a voice selected to continue.")}
-            </div>
-          ) : null}
-
-          <div className="cv-animate-fade-up pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-xl border border-cv-border-strong/70 bg-cv-bg-surface/85 p-2 pl-4 shadow-[0_8px_8px_rgba(0,0,0,0.28),inset_0_1px_0_0_rgba(255,255,255,0.03)] backdrop-blur-xl sm:w-auto">
-            <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:flex-initial">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-cv-border bg-cv-bg-deep/60 text-cv-gold-bright">
-                <Coins className="h-4 w-4" aria-hidden />
-              </span>
-              <div className="min-w-0 leading-tight">
-                <p className="text-[10px] font-medium uppercase tracking-wide text-cv-text-tertiary">
-                  Estimated cost
-                </p>
-                <p className="truncate text-sm font-semibold text-cv-text-primary">
-                  <span className="tabular-nums text-cv-gold-bright">
-                    {creditEstimate.total}
-                  </span>{" "}
-                  credits
-                  <span className="hidden text-cv-text-tertiary sm:inline">
-                    {" · "}
-                    {durationSeconds}s {aspect}
-                  </span>
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              disabled={!canSubmit || isGeneratePending}
-              onClick={onGenerateVideoClick}
-              className="group/btn inline-flex h-11 shrink-0 touch-manipulation items-center justify-center gap-2 rounded-xl bg-cv-gold px-5 text-sm font-semibold text-cv-bg-deep shadow-[0_0_8px_var(--cv-gold-glow)] transition-all duration-200 hover:bg-cv-gold-hover active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40"
-            >
-              {isGeneratePending ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-                  Sending…
-                </>
-              ) : (
-                <>
-                  Generate
-                  <ArrowRight
-                    className="h-4 w-4 transition-transform duration-200 group-hover/btn:translate-x-0.5"
-                    aria-hidden
-                  />
-                </>
-              )}
-            </button>
-          </div>
         </div>
       </div>
 

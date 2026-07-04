@@ -2,126 +2,117 @@
 
 import { cn } from "@/lib/utils";
 import {
-  ChevronDown,
-  ChevronRight,
   Clapperboard,
   Coins,
   CreditCard,
-  Film,
-  Gamepad2,
   History,
-  House,
   Menu,
-  MessagesSquare,
   PanelLeft,
   Send,
-  UserRound,
+  type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
-const navItems = [
-  {
-    href: "/dashboard/history",
-    label: "History",
-    icon: History,
-    isActive: (path: string) => path.startsWith("/dashboard/history"),
-  },
-  {
-    href: "/dashboard/schedule-post",
-    label: "Schedule Post",
-    icon: Send,
-    isActive: (path: string) =>
-      path.startsWith("/dashboard/schedule-post") ||
-      path.startsWith("/dashboard/auto-post"),
-  },
-  {
-    href: "/dashboard/billing",
-    label: "Billing",
-    icon: CreditCard,
-    isActive: (path: string) => path.startsWith("/dashboard/billing"),
-  },
-] as const;
+type NavEntry = {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+  isActive: (path: string) => boolean;
+};
 
-const createItems = [
+type NavGroup = {
+  label: string;
+  items: NavEntry[];
+};
+
+const navGroups: NavGroup[] = [
   {
-    href: "/dashboard/create",
-    label: "Home",
-    icon: House,
+    label: "Create",
+    items: [
+      {
+        href: "/dashboard/create",
+        label: "New video",
+        icon: Clapperboard,
+        isActive: (path) =>
+          path === "/dashboard" || path.startsWith("/dashboard/create"),
+      },
+    ],
   },
   {
-    href: "/dashboard/create/faceless",
-    label: "Faceless",
-    icon: Film,
+    label: "Library",
+    items: [
+      {
+        href: "/dashboard/history",
+        label: "History",
+        icon: History,
+        isActive: (path) => path.startsWith("/dashboard/history"),
+      },
+    ],
   },
   {
-    href: "/dashboard/create/avatar",
-    label: "Avatar",
-    icon: UserRound,
+    label: "Distribution",
+    items: [
+      {
+        href: "/dashboard/schedule-post",
+        label: "Schedule post",
+        icon: Send,
+        isActive: (path) =>
+          path.startsWith("/dashboard/schedule-post") ||
+          path.startsWith("/dashboard/auto-post"),
+      },
+    ],
   },
   {
-    href: "/dashboard/create/talking-character",
-    label: "Talking Character",
-    icon: MessagesSquare,
+    label: "Account",
+    items: [
+      {
+        href: "/dashboard/billing",
+        label: "Billing",
+        icon: CreditCard,
+        isActive: (path) => path.startsWith("/dashboard/billing"),
+      },
+    ],
   },
-  {
-    href: "/dashboard/create/gameplay",
-    label: "Gameplay",
-    icon: Gamepad2,
-  },
-] as const;
+];
 
 const routeContexts = [
   {
     match: (path: string) => path.startsWith("/dashboard/create/faceless"),
-    section: "Create",
-    title: "Faceless",
-    description: "Script, voice, visuals, captions, and render.",
+    title: "Create · Faceless",
   },
   {
     match: (path: string) => path.startsWith("/dashboard/create/avatar"),
-    section: "Create",
-    title: "Avatar",
-    description: "Presenter-led clips for social video.",
+    title: "Create · Avatar",
   },
   {
-    match: (path: string) => path.startsWith("/dashboard/create/talking-character"),
-    section: "Create",
-    title: "Talking Character",
-    description: "Character-led short-form delivery.",
+    match: (path: string) =>
+      path.startsWith("/dashboard/create/talking-character"),
+    title: "Create · Talking Character",
   },
   {
     match: (path: string) => path.startsWith("/dashboard/create/gameplay"),
-    section: "Create",
-    title: "Gameplay",
-    description: "Portrait gameplay with narration and captions.",
+    title: "Create · Gameplay",
   },
   {
-    match: (path: string) => path === "/dashboard" || path.startsWith("/dashboard/create"),
-    section: "Create",
-    title: "Video Studio",
-    description: "Choose and configure a generation workflow.",
+    match: (path: string) =>
+      path === "/dashboard" || path.startsWith("/dashboard/create"),
+    title: "Create",
   },
   {
     match: (path: string) => path.startsWith("/dashboard/history"),
-    section: "Library",
     title: "History",
-    description: "Review completed and in-progress videos.",
   },
   {
     match: (path: string) =>
       path.startsWith("/dashboard/schedule-post") ||
       path.startsWith("/dashboard/auto-post"),
-    section: "Distribution",
-    title: "Schedule Post",
-    description: "Prepare publishing and scheduling tasks.",
+    title: "Schedule post",
   },
   {
     match: (path: string) => path.startsWith("/dashboard/billing"),
-    section: "Account",
     title: "Billing",
-    description: "Manage credits, plan, and usage.",
   },
 ] as const;
 
@@ -138,24 +129,6 @@ function saveCollapsed(value: boolean): void {
   if (typeof window === "undefined") return;
   try {
     window.localStorage.setItem("cv.sidebar.collapsed", String(value));
-  } catch {
-    // ignore quota/private-mode errors
-  }
-}
-
-function loadCreateExpanded(): boolean {
-  if (typeof window === "undefined") return true;
-  try {
-    return window.localStorage.getItem("cv.sidebar.createExpanded") !== "false";
-  } catch {
-    return true;
-  }
-}
-
-function saveCreateExpanded(value: boolean): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem("cv.sidebar.createExpanded", String(value));
   } catch {
     // ignore quota/private-mode errors
   }
@@ -178,13 +151,11 @@ export function DashboardShell({
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [creditBalance, setCreditBalance] = useState(() => normalizeCredits(credits));
   const [collapsed, setCollapsed] = useState(false);
-  const [createExpanded, setCreateExpanded] = useState(true);
   const mobileMenuButtonRef = useRef<HTMLButtonElement>(null);
   const mobileDrawerRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     setCollapsed(loadCollapsed());
-    setCreateExpanded(loadCreateExpanded());
   }, []);
 
   useEffect(() => {
@@ -319,14 +290,6 @@ export function DashboardShell({
     });
   }
 
-  function toggleCreateExpanded(): void {
-    setCreateExpanded((prev) => {
-      const next = !prev;
-      saveCreateExpanded(next);
-      return next;
-    });
-  }
-
   const localPart = userEmail.includes("@")
     ? userEmail.split("@")[0]
     : userEmail;
@@ -335,200 +298,128 @@ export function DashboardShell({
     .padEnd(2, "·");
   const routeContext =
     routeContexts.find((context) => context.match(pathname)) ?? {
-      section: "Dashboard",
       title: "Overview",
-      description: "Manage your video workspace.",
     };
   const creditsLabel = creditBalance.toLocaleString();
-  const createActive =
-    pathname === "/dashboard" || pathname.startsWith("/dashboard/create");
 
-  // ── Mobile drawer (always fully expanded) ──────────────────────────────────
-  const mobileDrawer = (
-    <>
-      <div className="flex h-16 shrink-0 items-center justify-between border-b border-cv-border bg-cv-bg-deep/45 px-4">
-        <Link
-          href="/dashboard/create"
-          onClick={() => setMobileNavOpen(false)}
-          className="flex items-center gap-2.5"
-        >
-          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-cv-gold text-cv-bg-deep shadow-[0_0_18px_-8px_var(--cv-gold-glow)]">
-            <Clapperboard className="h-[1.05rem] w-[1.05rem]" aria-hidden />
-          </span>
-          <span className="min-w-0">
-            <span className="block text-sm font-semibold tracking-tight text-cv-text-primary">
-              CreatVid
-            </span>
-            <span className="block text-xs text-cv-text-tertiary">
-              Studio workspace
-            </span>
-          </span>
-        </Link>
-      </div>
-
-      <nav
-        className="cv-scrollbar-dashboard flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto p-3"
-        aria-label="Dashboard"
-      >
-        <div>
-          <p className="px-2 pb-1 text-xs font-medium text-cv-text-tertiary">
-            Create
-          </p>
-          <button
-            type="button"
-            onClick={toggleCreateExpanded}
-            className={cn(
-              "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-semibold transition-colors",
-              createActive
-                ? "bg-cv-gold text-cv-bg-deep"
-                : "text-cv-text-secondary hover:bg-cv-bg-elevated hover:text-cv-text-primary",
-            )}
-            aria-expanded={createExpanded}
-            aria-controls="dashboard-mobile-create-nav"
-          >
-            <Clapperboard
-              className={cn(
-                "h-[1.125rem] w-[1.125rem] shrink-0",
-                createActive
-                  ? "text-cv-bg-deep"
-                  : "text-cv-text-tertiary",
-              )}
-              aria-hidden
-            />
-            <span className="min-w-0 flex-1">Create Video</span>
-            <ChevronDown
-              className={cn(
-                "h-4 w-4 shrink-0 text-cv-text-tertiary transition-transform duration-200",
-                createExpanded && "rotate-180",
-              )}
-              aria-hidden
-            />
-          </button>
-          {createExpanded ? (
-            <div id="dashboard-mobile-create-nav" className="mt-1 space-y-0.5 pl-4">
-              {createItems.map(({ href, label, icon: Icon }) => {
-                const active =
-                  pathname === href ||
-                  (href === "/dashboard/create" && pathname === "/dashboard");
-                return (
-                  <Link
-                    key={href}
-                    href={href}
-                    onClick={() => setMobileNavOpen(false)}
-                    className={cn(
-                      "flex min-h-9 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
-                      active
-                        ? "bg-cv-gold-subtle text-cv-gold-bright ring-1 ring-inset ring-cv-border-strong"
-                        : "text-cv-text-secondary hover:bg-cv-bg-elevated hover:text-cv-text-primary",
-                    )}
-                  >
-                    <Icon
-                      className={cn(
-                        "h-4 w-4 shrink-0",
-                        active ? "text-cv-gold-bright" : "text-cv-text-tertiary",
-                      )}
-                      aria-hidden
-                    />
-                    <span className="min-w-0 truncate">{label}</span>
-                  </Link>
-                );
-              })}
-            </div>
+  const navList = (onNavigate?: () => void) => (
+    <nav
+      className="cv-scrollbar-dashboard flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overflow-x-hidden px-2 py-3"
+      aria-label="Dashboard"
+    >
+      {navGroups.map((group) => (
+        <div key={group.label}>
+          {!collapsed || onNavigate ? (
+            <p className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-cv-text-tertiary">
+              {group.label}
+            </p>
           ) : null}
-        </div>
-        <div className="my-1 h-px bg-cv-border/70" />
-        <p className="px-2 pb-1 text-xs font-medium text-cv-text-tertiary">
-          Manage
-        </p>
-        {navItems.map(({ href, label, icon: Icon, isActive }) => {
-          const active = isActive(pathname);
-          return (
-            <Link
-              key={href}
-              href={href}
-              onClick={() => setMobileNavOpen(false)}
-              className={cn(
-                "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
-                active
-                  ? "bg-cv-gold-subtle text-cv-gold-bright ring-1 ring-inset ring-cv-border-strong"
-                  : "text-cv-text-secondary hover:bg-cv-bg-elevated hover:text-cv-text-primary",
-              )}
-            >
-              <Icon
-                className={cn(
-                  "h-[1.125rem] w-[1.125rem] shrink-0",
-                  active ? "text-cv-gold-bright" : "text-cv-text-tertiary",
-                )}
-                aria-hidden
-              />
-              {label}
-            </Link>
-          );
-        })}
-      </nav>
-
-      <div className="shrink-0 border-t border-cv-border bg-cv-bg-deep/35 p-3">
-        <div className="rounded-lg border border-cv-border bg-cv-bg-elevated/45 p-3">
-          <div className="flex items-center gap-3">
-            <div
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-cv-border bg-cv-bg-card text-[11px] font-semibold text-cv-gold-bright"
-              aria-hidden
-            >
-              {initials}
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-xs font-semibold text-cv-text-primary">
-                {userEmail}
-              </p>
-              <p className="text-[11px] text-cv-text-tertiary">Free plan</p>
-            </div>
+          <div className="space-y-0.5">
+            {group.items.map(({ href, label, icon: Icon, isActive }) => {
+              const active = isActive(pathname);
+              const iconOnly = collapsed && !onNavigate;
+              return (
+                <Link
+                  key={href}
+                  href={href}
+                  onClick={onNavigate}
+                  title={iconOnly ? label : undefined}
+                  className={cn(
+                    "group flex items-center rounded-md text-sm transition-colors",
+                    iconOnly ? "justify-center p-2" : "gap-2.5 px-2 py-1.5",
+                    active
+                      ? "bg-cv-bg-card font-medium text-cv-text-primary"
+                      : "text-cv-text-secondary hover:bg-cv-bg-elevated hover:text-cv-text-primary",
+                  )}
+                >
+                  <Icon
+                    className={cn(
+                      "h-4 w-4 shrink-0 transition-colors",
+                      active
+                        ? "text-cv-gold-bright"
+                        : "text-cv-text-tertiary group-hover:text-cv-text-secondary",
+                    )}
+                    aria-hidden
+                  />
+                  {iconOnly ? (
+                    <span className="sr-only">{label}</span>
+                  ) : (
+                    <span className="min-w-0 truncate">{label}</span>
+                  )}
+                </Link>
+              );
+            })}
           </div>
-          <Link
-            href="/dashboard/billing"
-            onClick={() => setMobileNavOpen(false)}
-            className="mt-3 flex items-center justify-between rounded-lg border border-cv-border bg-cv-bg-deep/60 px-3 py-2 transition-colors hover:border-cv-border-strong hover:bg-cv-bg-elevated"
-          >
-            <span className="flex items-center gap-1.5 text-xs text-cv-text-secondary">
-              <Coins className="h-3.5 w-3.5 text-cv-gold-muted" aria-hidden />
-              Credits
-            </span>
-            <span className="tabular-nums text-sm font-semibold text-cv-gold-bright">
-              {creditsLabel}
-            </span>
-          </Link>
         </div>
-      </div>
-    </>
+      ))}
+    </nav>
   );
 
-  // ── Desktop sidebar ────────────────────────────────────────────────────────
-  const desktopSidebar = (
-    <>
-      {/* Header */}
-      <div
-        className={cn(
-          "flex h-16 shrink-0 items-center border-b border-cv-border bg-cv-bg-deep/35",
-          collapsed ? "justify-center px-2" : "justify-between px-3",
-        )}
-      >
-        {!collapsed && (
-          <Link
-            href="/dashboard/create"
-            className="group flex min-w-0 items-center gap-2.5 rounded-lg px-1 py-1"
+  const sidebarFooter = (onNavigate?: () => void) =>
+    collapsed && !onNavigate ? (
+      <div className="flex shrink-0 justify-center border-t border-cv-border py-3">
+        <div
+          title={`${userEmail} · ${creditsLabel} credits`}
+          className="flex h-8 w-8 cursor-default items-center justify-center rounded-full border border-cv-border bg-cv-bg-card text-[10px] font-semibold text-cv-text-secondary"
+          aria-label={`${userEmail}, ${creditsLabel} credits`}
+        >
+          {initials}
+        </div>
+      </div>
+    ) : (
+      <div className="shrink-0 space-y-2 border-t border-cv-border p-3">
+        <Link
+          href="/dashboard/billing"
+          onClick={onNavigate}
+          className="flex items-center justify-between rounded-md border border-cv-border bg-cv-bg-elevated/60 px-2.5 py-2 transition-colors hover:border-cv-border-strong"
+        >
+          <span className="flex items-center gap-1.5 text-xs text-cv-text-secondary">
+            <Coins className="h-3.5 w-3.5 text-cv-gold-bright" aria-hidden />
+            Credits
+          </span>
+          <span className="tabular-nums text-sm font-semibold text-cv-text-primary">
+            {creditsLabel}
+          </span>
+        </Link>
+        <div className="flex items-center gap-2 px-0.5">
+          <span
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-cv-border bg-cv-bg-card text-[10px] font-semibold text-cv-text-secondary"
+            aria-hidden
           >
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-cv-gold text-cv-bg-deep shadow-[0_0_18px_-8px_var(--cv-gold-glow)] transition-transform duration-200 group-hover:scale-[1.03]">
-              <Clapperboard className="h-[1.05rem] w-[1.05rem]" aria-hidden />
+            {initials}
+          </span>
+          <span className="min-w-0 leading-tight">
+            <span className="block truncate text-xs font-medium text-cv-text-primary">
+              {userEmail}
             </span>
-            <span className="min-w-0">
-              <span className="block truncate text-sm font-semibold tracking-tight text-cv-text-primary">
-                CreatVid
-              </span>
-              <span className="block truncate text-xs text-cv-text-tertiary">
-                Studio workspace
-              </span>
-            </span>
-          </Link>
-        )}
+            <span className="block text-[10px] text-cv-text-tertiary">Free plan</span>
+          </span>
+        </div>
+      </div>
+    );
+
+  const brandHeader = (onNavigate?: () => void) => (
+    <div
+      className={cn(
+        "flex h-14 shrink-0 items-center border-b border-cv-border",
+        collapsed && !onNavigate ? "justify-center px-2" : "justify-between px-3",
+      )}
+    >
+      {(!collapsed || onNavigate) && (
+        <Link
+          href="/dashboard/create"
+          onClick={onNavigate}
+          className="flex min-w-0 items-center gap-2 rounded-md px-1 py-1"
+        >
+          <span className="flex h-6 w-6 items-center justify-center rounded-md bg-cv-gold text-cv-bg-deep">
+            <Clapperboard className="h-3.5 w-3.5" aria-hidden />
+          </span>
+          <span className="truncate text-sm font-semibold tracking-tight text-cv-text-primary">
+            CreatVid
+          </span>
+        </Link>
+      )}
+      {!onNavigate ? (
         <button
           type="button"
           onClick={toggleCollapsed}
@@ -536,7 +427,7 @@ export function DashboardShell({
           aria-controls="dashboard-sidebar"
           aria-expanded={!collapsed}
           title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-cv-border/80 text-cv-text-tertiary transition hover:border-cv-border-strong hover:bg-cv-bg-elevated hover:text-cv-text-primary"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-cv-text-tertiary transition-colors hover:bg-cv-bg-elevated hover:text-cv-text-primary"
         >
           <PanelLeft
             className={cn(
@@ -546,194 +437,8 @@ export function DashboardShell({
             aria-hidden
           />
         </button>
-      </div>
-
-      {/* Nav */}
-      <nav
-        className="cv-scrollbar-dashboard flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overflow-x-hidden p-3"
-        aria-label="Dashboard"
-      >
-        {!collapsed && (
-          <p className="px-2 pb-1 text-xs font-medium text-cv-text-tertiary">
-            Create
-          </p>
-        )}
-        {collapsed ? (
-          <Link
-            href="/dashboard/create"
-            title="Create Video"
-            className={cn(
-              "group relative flex items-center justify-center rounded-lg p-2.5 transition-all duration-200",
-              createActive
-                ? "bg-cv-gold text-cv-bg-deep"
-                : "text-cv-text-secondary hover:bg-cv-bg-elevated hover:text-cv-text-primary",
-            )}
-          >
-            <Clapperboard
-              className={cn(
-                "h-[1.125rem] w-[1.125rem] shrink-0 transition-colors",
-                createActive
-                  ? "text-cv-bg-deep"
-                  : "text-cv-text-tertiary group-hover:text-cv-text-secondary",
-              )}
-              aria-hidden
-            />
-            <span className="sr-only">Create Video</span>
-          </Link>
-        ) : (
-          <div>
-            <button
-              type="button"
-              onClick={toggleCreateExpanded}
-              className={cn(
-                "group relative flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-all duration-200",
-                createActive
-                  ? "bg-cv-gold text-cv-bg-deep"
-                  : "text-cv-text-secondary hover:bg-cv-bg-elevated hover:text-cv-text-primary",
-              )}
-              aria-expanded={createExpanded}
-              aria-controls="dashboard-create-nav"
-            >
-              <Clapperboard
-                className={cn(
-                  "h-[1.125rem] w-[1.125rem] shrink-0 transition-colors",
-                  createActive
-                    ? "text-cv-bg-deep"
-                    : "text-cv-text-tertiary group-hover:text-cv-text-secondary",
-                )}
-                aria-hidden
-              />
-              <span className="min-w-0 flex-1 whitespace-nowrap text-sm font-medium">
-                Create Video
-              </span>
-              <ChevronDown
-                className={cn(
-                  "h-4 w-4 shrink-0 transition-transform duration-200",
-                  createActive ? "text-cv-bg-deep/70" : "text-cv-text-tertiary",
-                  createExpanded && "rotate-180",
-                )}
-                aria-hidden
-              />
-            </button>
-            {createExpanded ? (
-              <div id="dashboard-create-nav" className="mt-1 space-y-0.5 pl-4">
-                {createItems.map(({ href, label, icon: Icon }) => {
-                  const active =
-                    pathname === href ||
-                    (href === "/dashboard/create" && pathname === "/dashboard");
-                  return (
-                    <Link
-                      key={href}
-                      href={href}
-                      className={cn(
-                        "group flex min-h-9 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
-                        active
-                          ? "bg-cv-gold-subtle text-cv-gold-bright ring-1 ring-inset ring-cv-border-strong"
-                          : "text-cv-text-secondary hover:bg-cv-bg-elevated hover:text-cv-text-primary",
-                      )}
-                    >
-                      <Icon
-                        className={cn(
-                          "h-4 w-4 shrink-0 transition-colors",
-                          active
-                            ? "text-cv-gold-bright"
-                            : "text-cv-text-tertiary group-hover:text-cv-text-secondary",
-                        )}
-                        aria-hidden
-                      />
-                      <span className="min-w-0 truncate">{label}</span>
-                    </Link>
-                  );
-                })}
-              </div>
-            ) : null}
-          </div>
-        )}
-        <div className={cn("my-1 h-px bg-cv-border/70", collapsed && "mx-1")} />
-        {!collapsed && (
-          <p className="px-2 pb-1 text-xs font-medium text-cv-text-tertiary">
-            Manage
-          </p>
-        )}
-        {navItems.map(({ href, label, icon: Icon, isActive }) => {
-          const active = isActive(pathname);
-          return (
-            <Link
-              key={href}
-              href={href}
-              title={collapsed ? label : undefined}
-              className={cn(
-                "group relative flex items-center rounded-lg transition-all duration-200",
-                collapsed ? "justify-center p-2.5" : "gap-3 px-3 py-2.5",
-                active
-                  ? "bg-cv-gold-subtle text-cv-gold-bright ring-1 ring-inset ring-cv-border-strong"
-                  : "text-cv-text-secondary hover:bg-cv-bg-elevated hover:text-cv-text-primary",
-              )}
-            >
-              <Icon
-                className={cn(
-                  "h-[1.125rem] w-[1.125rem] shrink-0 transition-colors",
-                  active
-                    ? "text-cv-gold-bright"
-                    : "text-cv-text-tertiary group-hover:text-cv-text-secondary",
-                )}
-                aria-hidden
-              />
-              {!collapsed && (
-                <span className="whitespace-nowrap text-sm font-medium">
-                  {label}
-                </span>
-              )}
-              {collapsed && <span className="sr-only">{label}</span>}
-            </Link>
-          );
-        })}
-      </nav>
-
-      {/* User / Credits */}
-      {collapsed ? (
-        <div className="flex shrink-0 justify-center border-t border-cv-border bg-cv-bg-deep/35 py-3">
-          <div
-            title={`${userEmail} · ${creditsLabel} credits`}
-            className="flex h-9 w-9 cursor-default items-center justify-center rounded-lg border border-cv-border bg-cv-bg-card text-[11px] font-semibold text-cv-gold-bright"
-            aria-label={`${userEmail}, ${creditsLabel} credits`}
-          >
-            {initials}
-          </div>
-        </div>
-      ) : (
-        <div className="shrink-0 border-t border-cv-border bg-cv-bg-deep/35 p-3">
-          <div className="rounded-lg border border-cv-border bg-cv-bg-elevated/45 p-3">
-            <div className="flex items-center gap-3">
-              <div
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-cv-border bg-cv-bg-card text-[11px] font-semibold text-cv-gold-bright"
-                aria-hidden
-              >
-                {initials}
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-semibold text-cv-text-primary">
-                  {userEmail}
-                </p>
-                <p className="text-[11px] text-cv-text-tertiary">Free plan</p>
-              </div>
-            </div>
-            <Link
-              href="/dashboard/billing"
-              className="mt-3 flex items-center justify-between rounded-lg border border-cv-border bg-cv-bg-deep/60 px-3 py-2 transition-colors hover:border-cv-border-strong hover:bg-cv-bg-elevated"
-            >
-              <span className="flex items-center gap-1.5 text-xs text-cv-text-secondary">
-                <Coins className="h-3.5 w-3.5 text-cv-gold-muted" aria-hidden />
-                Credits
-              </span>
-              <span className="tabular-nums text-sm font-semibold text-cv-gold-bright">
-                {creditsLabel}
-              </span>
-            </Link>
-          </div>
-        </div>
-      )}
-    </>
+      ) : null}
+    </div>
   );
 
   return (
@@ -742,18 +447,20 @@ export function DashboardShell({
       <aside
         id="dashboard-sidebar"
         className={cn(
-          "relative z-30 hidden h-dvh shrink-0 flex-col overflow-hidden border-r border-cv-border bg-gradient-to-b from-cv-bg-surface to-cv-bg-deep/50 transition-[width] duration-200 ease-in-out lg:flex",
-          collapsed ? "w-16" : "w-[15rem]",
+          "relative z-30 hidden h-dvh shrink-0 flex-col overflow-hidden border-r border-cv-border bg-cv-bg-surface transition-[width] duration-200 ease-in-out lg:flex",
+          collapsed ? "w-14" : "w-[13.5rem]",
         )}
       >
-        {desktopSidebar}
+        {brandHeader()}
+        {navList()}
+        {sidebarFooter()}
       </aside>
 
       {/* Mobile backdrop */}
       {mobileNavOpen ? (
         <button
           type="button"
-          className="fixed inset-0 z-40 bg-black/60 backdrop-blur-[2px] lg:hidden"
+          className="fixed inset-0 z-40 bg-black/60 lg:hidden"
           aria-label="Close navigation"
           onClick={() => setMobileNavOpen(false)}
         />
@@ -767,60 +474,43 @@ export function DashboardShell({
         aria-modal={mobileNavOpen}
         aria-label="Dashboard navigation"
         className={cn(
-          "fixed inset-y-0 left-0 z-50 flex h-dvh w-[min(17rem,100vw-3rem)] flex-col border-r border-cv-border bg-cv-bg-surface shadow-2xl transition-transform duration-200 ease-out lg:hidden",
+          "fixed inset-y-0 left-0 z-50 flex h-dvh w-[min(16rem,100vw-3rem)] flex-col border-r border-cv-border bg-cv-bg-surface shadow-2xl transition-transform duration-200 ease-out lg:hidden",
           mobileNavOpen ? "translate-x-0" : "-translate-x-full",
         )}
         aria-hidden={!mobileNavOpen}
         inert={!mobileNavOpen}
       >
-        {mobileDrawer}
+        {brandHeader(() => setMobileNavOpen(false))}
+        {navList(() => setMobileNavOpen(false))}
+        {sidebarFooter(() => setMobileNavOpen(false))}
       </aside>
 
       {/* Main content */}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        {/* Desktop top context */}
-        <header className="hidden h-16 shrink-0 items-center justify-between border-b border-cv-border bg-cv-bg-surface/80 px-4 backdrop-blur-md lg:flex">
-          <div className="min-w-0">
-            <div className="flex min-w-0 items-center gap-1.5 text-sm">
-              <span className="text-cv-text-tertiary">Dashboard</span>
-              <ChevronRight className="h-3.5 w-3.5 shrink-0 text-cv-text-tertiary" aria-hidden />
-              <span className="text-cv-text-secondary">{routeContext.section}</span>
-              <ChevronRight className="h-3.5 w-3.5 shrink-0 text-cv-text-tertiary" aria-hidden />
-              <span className="truncate font-semibold text-cv-text-primary">
-                {routeContext.title}
-              </span>
-            </div>
-            <p className="mt-0.5 truncate text-xs text-cv-text-tertiary">
-              {routeContext.description}
-            </p>
-          </div>
-
-          <div className="flex shrink-0 items-center gap-2">
-            <Link
-              href="/dashboard/create"
-              className="inline-flex h-9 items-center gap-2 rounded-lg bg-cv-gold px-3 text-sm font-semibold text-cv-bg-deep transition-colors hover:bg-cv-gold-hover active:scale-[0.98]"
-            >
-              <Clapperboard className="h-4 w-4" aria-hidden />
-              New video
-            </Link>
-            <Link
-              href="/dashboard/billing"
-              className="inline-flex h-9 items-center gap-2 rounded-lg border border-cv-border bg-cv-bg-deep/70 px-3 text-sm font-medium text-cv-text-secondary transition-colors hover:border-cv-border-strong hover:bg-cv-bg-elevated hover:text-cv-text-primary"
-              aria-label={`${creditsLabel} credits. Open billing.`}
-            >
-              <Coins className="h-4 w-4 text-cv-gold-bright" aria-hidden />
-              <span className="tabular-nums text-cv-text-primary">{creditsLabel}</span>
-              <span className="text-xs text-cv-text-tertiary">credits</span>
-            </Link>
-          </div>
+        {/* Desktop top bar */}
+        <header className="hidden h-14 shrink-0 items-center justify-between border-b border-cv-border bg-cv-bg-surface px-4 lg:flex">
+          <p className="min-w-0 truncate text-sm font-medium text-cv-text-primary">
+            {routeContext.title}
+          </p>
+          <Link
+            href="/dashboard/billing"
+            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-cv-border px-2.5 text-sm text-cv-text-secondary transition-colors hover:border-cv-border-strong hover:text-cv-text-primary"
+            aria-label={`${creditsLabel} credits. Open billing.`}
+          >
+            <Coins className="h-3.5 w-3.5 text-cv-gold-bright" aria-hidden />
+            <span className="tabular-nums font-medium text-cv-text-primary">
+              {creditsLabel}
+            </span>
+            <span className="text-xs text-cv-text-tertiary">credits</span>
+          </Link>
         </header>
 
         {/* Mobile top bar */}
-        <header className="z-20 flex h-16 shrink-0 items-center gap-3 border-b border-cv-border bg-cv-bg-deep/90 px-4 backdrop-blur-md lg:hidden">
+        <header className="z-20 flex h-14 shrink-0 items-center gap-3 border-b border-cv-border bg-cv-bg-surface px-3 lg:hidden">
           <button
             type="button"
             ref={mobileMenuButtonRef}
-            className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-cv-border text-cv-text-secondary transition hover:bg-cv-bg-elevated hover:text-cv-text-primary"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-cv-border text-cv-text-secondary transition-colors hover:bg-cv-bg-elevated hover:text-cv-text-primary"
             aria-label={mobileNavOpen ? "Close navigation" : "Open navigation"}
             aria-expanded={mobileNavOpen}
             aria-controls="dashboard-mobile-nav"
@@ -829,17 +519,12 @@ export function DashboardShell({
             <Menu className="h-4 w-4" aria-hidden />
             <span className="sr-only">Toggle menu</span>
           </button>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-cv-text-primary">
-              {routeContext.title}
-            </p>
-            <p className="truncate text-xs text-cv-text-tertiary">
-              {routeContext.section}
-            </p>
-          </div>
+          <p className="min-w-0 flex-1 truncate text-sm font-medium text-cv-text-primary">
+            {routeContext.title}
+          </p>
           <Link
             href="/dashboard/billing"
-            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-cv-border bg-cv-bg-elevated/70 px-2.5 text-xs font-semibold text-cv-text-primary"
+            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-cv-border px-2.5 text-xs font-medium text-cv-text-primary"
             aria-label={`${creditsLabel} credits. Open billing.`}
           >
             <Coins className="h-3.5 w-3.5 text-cv-gold-bright" aria-hidden />
@@ -848,7 +533,7 @@ export function DashboardShell({
         </header>
 
         <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
-          <div className="mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col overflow-hidden px-3 py-3 sm:px-4 sm:py-4 lg:max-w-none lg:px-5 lg:py-5">
+          <div className="mx-auto flex min-h-0 w-full flex-1 flex-col overflow-hidden px-3 py-3 sm:px-4 sm:py-4 lg:px-6">
             {children}
           </div>
         </main>

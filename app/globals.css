@@ -21,14 +21,14 @@
   --cv-gold-muted:  rgba(201, 162, 39, 0.38);
   --cv-gold-glow:   rgba(201, 162, 39, 0.16);
 
-  /* Text — tuned for WCAG AAA (≥7:1) on every surface incl. gold-subtle cards */
-  --cv-text-primary:   #F4F4F5;
-  --cv-text-secondary: #C6C6CE;
-  --cv-text-tertiary:  #B6B6BF;
+  /* Text — three clearly separated tiers on dark surfaces */
+  --cv-text-primary:   #F0F1F3;
+  --cv-text-secondary: #B7BBC2;
+  --cv-text-tertiary:  #898E97;
 
-  /* Borders */
-  --cv-border:        rgba(201, 162, 39, 0.12);
-  --cv-border-strong: rgba(201, 162, 39, 0.30);
+  /* Borders — neutral so gold is reserved for actions and selection */
+  --cv-border:        rgba(255, 255, 255, 0.09);
+  --cv-border-strong: rgba(255, 255, 255, 0.18);
 
   /* Hero gradient — soft gold aura from top */
   --cv-gradient-hero:
