@@ -1347,6 +1347,16 @@ export function FacelessVideoForm({
                         >
                           <EmptyChoicePreview />
                           <ChoiceTitle>{style.label}</ChoiceTitle>
+                          <p
+                            className={cn(
+                              "px-0.5 text-xs leading-relaxed",
+                              selected
+                                ? "text-cv-text-secondary"
+                                : "text-cv-text-tertiary group-hover:text-cv-text-secondary",
+                            )}
+                          >
+                            {style.description}
+                          </p>
                         </button>
                       );
                     })}

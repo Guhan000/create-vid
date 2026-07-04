@@ -108,7 +108,7 @@ function MediaPreview({ option }: { option: CreateOption }): React.ReactElement 
   return (
     <div className="flex h-56 items-center justify-center overflow-hidden rounded-lg border border-cv-border bg-cv-bg-deep p-2 sm:h-60 xl:h-52">
       <div
-        className={`relative isolate flex overflow-hidden rounded-md border border-cv-border/80 bg-cv-bg-surface ${mediaShapeClass[option.mediaShape]}`}
+        className={`relative isolate flex overflow-hidden rounded-md border border-cv-border/80 bg-cv-bg-surface transition-transform duration-300 ease-out motion-safe:group-hover:scale-[1.015] ${mediaShapeClass[option.mediaShape]}`}
       >
         {option.mediaSrc && option.mediaType === "image" ? (
           <Image
@@ -160,7 +160,7 @@ export default function DashboardCreateHomePage(): React.ReactElement {
   return (
     <section className="cv-scrollbar-dashboard min-h-0 flex-1 overflow-y-auto px-1 pb-8">
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-4">
-        <div className="flex flex-col gap-2 rounded-lg border border-cv-border bg-cv-bg-surface/65 px-4 py-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="cv-dashboard-rise flex flex-col gap-2 rounded-lg border border-cv-border bg-cv-bg-surface/65 px-4 py-3 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0">
             <h2 className="text-lg font-semibold tracking-tight text-cv-text-primary">
               Choose a video workflow
@@ -175,14 +175,15 @@ export default function DashboardCreateHomePage(): React.ReactElement {
         </div>
 
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-          {createOptions.map((option) => {
+          {createOptions.map((option, index) => {
             const Icon = option.icon;
 
             return (
               <Link
                 key={option.href}
                 href={option.href}
-                className="group flex min-h-[27rem] flex-col overflow-hidden rounded-xl border border-cv-border bg-cv-bg-card text-left transition duration-200 hover:border-cv-border-strong hover:bg-cv-bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-gold focus-visible:ring-offset-2 focus-visible:ring-offset-cv-bg-deep"
+                style={{ animationDelay: `${80 + index * 55}ms` }}
+                className="cv-dashboard-rise group flex min-h-[27rem] flex-col overflow-hidden rounded-xl border border-cv-border bg-cv-bg-card text-left transition duration-200 ease-out hover:border-cv-border-strong hover:bg-cv-bg-elevated active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-gold focus-visible:ring-offset-2 focus-visible:ring-offset-cv-bg-deep motion-safe:hover:-translate-y-1 motion-reduce:transform-none"
               >
                 <MediaPreview option={option} />
 

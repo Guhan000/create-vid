@@ -18,34 +18,60 @@ export type VideoStyleOption = {
 
 export const VIDEO_STYLE_OPTIONS: VideoStyleOption[] = [
   {
-    id: "cinematic-editorial",
-    label: "Cinematic Editorial",
+    id: "cinematic",
+    label: "Cinematic",
     category: "cinematic",
-    description: "Premium film stills with rich lighting, depth, and story-forward framing.",
+    description: "Film-grade lighting, composed frames, rich depth, and dramatic story focus.",
     visualPrompt:
-      "cinematic editorial film still, natural but dramatic lighting, premium lensing, shallow depth of field, intentional composition, high dynamic range, realistic texture",
+      "cinematic film still, dramatic motivated lighting, premium lensing, shallow depth of field, intentional composition, high dynamic range, atmospheric depth, story-forward framing",
     continuityPrompt:
-      "Keep one film language across all scenes: same lens family, color grade, lighting contrast, camera height, and recurring environment motifs.",
+      "Keep one cinematic language across all scenes: same lens family, color grade, lighting contrast, camera height, atmosphere, and recurring environment motifs.",
     replicatePrompt:
-      "cinematic editorial film still, consistent film color grade, realistic detail, cohesive lens language, no poster design",
-    aliases: ["cinematic"],
+      "cinematic film still, consistent film color grade, realistic detail, cohesive lens language, dramatic lighting, no poster design",
+    aliases: ["cinematic-editorial", "cinematic editorial"],
   },
   {
-    id: "warm-documentary",
-    label: "Warm Documentary",
+    id: "realistic",
+    label: "Realistic",
     category: "cinematic",
-    description: "Human, grounded, observational visuals with natural light and believable spaces.",
+    description: "Natural, believable scenes with grounded people, places, and lighting.",
     visualPrompt:
-      "warm documentary photography, natural window light, handheld observational feel, realistic people and locations, gentle contrast, authentic atmosphere",
+      "realistic contemporary video frame, natural human proportions, believable locations, practical lighting, accurate materials, grounded atmosphere, authentic everyday detail",
     continuityPrompt:
-      "Maintain documentary realism across scenes: consistent time of day, believable wardrobe, recurring props, and natural camera coverage.",
+      "Maintain realism across scenes: consistent time of day, believable wardrobe, recurring props, accurate scale, natural camera coverage, and coherent location geography.",
     replicatePrompt:
-      "warm documentary still, natural light, authentic location, realistic camera coverage, cohesive color palette",
-    aliases: ["documentary", "warm documentary"],
+      "realistic video frame, natural light, believable location, accurate materials, authentic human detail, cohesive color palette",
+    aliases: ["gritty-street", "gritty street", "street gritty"],
   },
   {
-    id: "anime-cel",
-    label: "Anime Cel",
+    id: "photographic",
+    label: "Photographic",
+    category: "commercial",
+    description: "High-quality photo-real frames with crisp subject detail and polished exposure.",
+    visualPrompt:
+      "professional photographic frame, sharp subject detail, realistic lens rendering, balanced exposure, clean color science, natural skin and material texture, premium editorial photography feel",
+    continuityPrompt:
+      "Keep photographic continuity across scenes: same camera system, lens rendering, exposure style, color science, subject treatment, and depth-of-field behavior.",
+    replicatePrompt:
+      "professional photo-real image, sharp subject detail, realistic lens rendering, balanced exposure, natural texture, cohesive editorial color grade",
+    aliases: ["luxury-product", "luxury product", "luxury gold"],
+  },
+  {
+    id: "documentary",
+    label: "Documentary",
+    category: "cinematic",
+    description: "Observational, human, and factual with real-world texture and calm coverage.",
+    visualPrompt:
+      "documentary video still, observational camera coverage, natural available light, real environments, human candid moments, grounded color grade, authentic non-staged composition",
+    continuityPrompt:
+      "Maintain documentary continuity: consistent real-world setting, natural light direction, candid framing, recurring location cues, practical props, and factual visual tone.",
+    replicatePrompt:
+      "documentary video still, natural available light, candid composition, real environment, grounded color grade, authentic location texture",
+    aliases: ["warm-documentary", "warm documentary"],
+  },
+  {
+    id: "anime",
+    label: "Anime",
     category: "illustrated",
     description: "Expressive anime-inspired scenes with crisp linework and cinematic backgrounds.",
     visualPrompt:
@@ -54,24 +80,11 @@ export const VIDEO_STYLE_OPTIONS: VideoStyleOption[] = [
       "Keep character designs, hair, outfit, proportions, background palette, and line thickness consistent like frames from the same anime episode.",
     replicatePrompt:
       "anime cel animation frame, consistent character model sheet look, crisp linework, cinematic background, cohesive palette",
-    aliases: ["anime-inspired", "anime", "manga"],
+    aliases: ["anime-cel", "anime cel", "anime-inspired", "manga"],
   },
   {
-    id: "retro-vhs",
-    label: "Retro VHS",
-    category: "retro",
-    description: "Analog 80s/90s texture with scanlines, tape glow, and nostalgic color.",
-    visualPrompt:
-      "retro VHS frame, 1980s analog video look, subtle scanlines, tape grain, soft bloom, nostalgic color cast, practical lighting",
-    continuityPrompt:
-      "Preserve the same analog tape grade, era-specific props, wardrobe, signage style, grain strength, and color cast across every scene.",
-    replicatePrompt:
-      "retro VHS video frame, subtle scanlines, analog tape grain, consistent 1980s color cast, no text overlay",
-    aliases: ["retro", "vhs", "retro vhs"],
-  },
-  {
-    id: "neon-cyberpunk",
-    label: "Neon Cyberpunk",
+    id: "cyberpunk",
+    label: "Cyberpunk",
     category: "cinematic",
     description: "High-energy neon worlds with rainy reflections and futuristic atmosphere.",
     visualPrompt:
@@ -80,111 +93,59 @@ export const VIDEO_STYLE_OPTIONS: VideoStyleOption[] = [
       "Keep the same neon palette, wet street reflections, futuristic materials, wardrobe silhouettes, and night-time lighting language throughout.",
     replicatePrompt:
       "neon cyberpunk cinematic frame, magenta cyan grade, rain reflections, futuristic atmosphere, cohesive world design",
-    aliases: ["cyberpunk", "tech futuristic"],
+    aliases: ["neon-cyberpunk", "neon cyberpunk", "tech futuristic"],
   },
   {
-    id: "clean-saas",
-    label: "Clean SaaS",
-    category: "commercial",
-    description: "Bright polished product/explainer visuals with modern workspace energy.",
-    visualPrompt:
-      "clean SaaS explainer visual style, bright modern workspace, soft gradients, polished product photography feel, simple shapes, clear subject focus",
-    continuityPrompt:
-      "Use a consistent bright palette, modern workspace cues, simple geometric backgrounds, and uncluttered subject framing across scenes.",
-    replicatePrompt:
-      "clean SaaS visual, bright modern workspace, soft gradients, polished commercial lighting, minimal clutter",
-    aliases: ["corporate bright", "minimal clean", "flat illustration"],
-  },
-  {
-    id: "luxury-product",
-    label: "Luxury Product",
-    category: "commercial",
-    description: "Elegant premium visuals with controlled contrast, refined materials, and gold accents.",
-    visualPrompt:
-      "luxury product cinematic frame, refined materials, controlled highlights, deep shadows, elegant gold accents, premium editorial composition",
-    continuityPrompt:
-      "Keep the same premium material palette, gold accent language, low-key lighting, clean surfaces, and elegant camera movement cues.",
-    replicatePrompt:
-      "luxury product film still, refined material detail, gold accents, premium low-key lighting, cohesive editorial grade",
-    aliases: ["luxury gold"],
-  },
-  {
-    id: "dark-noir",
-    label: "Dark Noir",
-    category: "cinematic",
-    description: "Moody mystery visuals with strong shadows, smoke, rain, and dramatic silhouettes.",
-    visualPrompt:
-      "dark noir cinematic frame, strong chiaroscuro lighting, moody shadows, smoke or rain atmosphere, dramatic silhouettes, suspenseful composition",
-    continuityPrompt:
-      "Maintain noir contrast, shadow direction, restrained palette, recurring silhouettes, and mystery atmosphere from scene to scene.",
-    replicatePrompt:
-      "dark noir film still, chiaroscuro lighting, moody shadows, restrained color palette, cohesive mystery tone",
-    aliases: ["dark moody", "noir mystery", "high contrast b&w"],
-  },
-  {
-    id: "pastel-3d",
-    label: "Pastel 3D",
+    id: "surreal",
+    label: "Surreal",
     category: "illustrated",
-    description: "Soft tactile 3D scenes with friendly shapes and polished social-video appeal.",
+    description: "Dreamlike, unexpected imagery with coherent impossible-world logic.",
     visualPrompt:
-      "pastel 3D illustration frame, soft rounded forms, tactile materials, friendly lighting, shallow depth, playful but polished composition",
+      "surreal cinematic frame, dreamlike atmosphere, impossible but coherent environment, symbolic objects, unusual scale relationships, soft uncanny lighting, refined composition",
     continuityPrompt:
-      "Keep the same pastel palette, rounded material system, soft studio lighting, and simplified character/object proportions.",
+      "Maintain one surreal logic across scenes: recurring symbols, coherent impossible physics, consistent dream palette, repeated spatial motifs, and stable subject identity.",
     replicatePrompt:
-      "pastel 3D illustration frame, rounded tactile forms, soft studio lighting, cohesive color palette",
-    aliases: ["pastel soft", "3d glossy"],
+      "surreal cinematic image, dreamlike atmosphere, coherent impossible environment, symbolic objects, refined composition, consistent palette",
+    aliases: ["watercolor-storybook", "watercolor storybook", "watercolor art", "nature organic"],
   },
   {
-    id: "watercolor-storybook",
-    label: "Watercolor Storybook",
+    id: "vintage-film",
+    label: "Vintage Film",
+    category: "retro",
+    description: "Analog film texture, nostalgic color, grain, bloom, and era-specific mood.",
+    visualPrompt:
+      "vintage film frame, analog film grain, soft halation, nostalgic color cast, practical lighting, period-aware styling, subtle lens imperfections, cinematic archival mood",
+    continuityPrompt:
+      "Preserve vintage film continuity: same film stock look, grain strength, halation, color cast, era-specific props, wardrobe logic, and practical lighting.",
+    replicatePrompt:
+      "vintage film still, analog grain, soft halation, nostalgic color cast, practical lighting, cohesive film stock look, no text overlay",
+    aliases: ["retro-vhs", "retro vhs", "retro", "vhs"],
+  },
+  {
+    id: "minimalist",
+    label: "Minimalist",
+    category: "commercial",
+    description: "Clean, restrained frames with simple geometry, negative space, and clarity.",
+    visualPrompt:
+      "minimalist visual frame, clean composition, restrained palette, strong negative space, simple geometry, clear subject silhouette, soft controlled lighting, uncluttered background",
+    continuityPrompt:
+      "Maintain minimalism across scenes: consistent limited palette, simple geometry, restrained props, uncluttered backgrounds, repeated spacing rules, and clear subject hierarchy.",
+    replicatePrompt:
+      "minimalist clean visual frame, restrained palette, negative space, simple geometry, soft controlled lighting, uncluttered composition",
+    aliases: ["clean-saas", "clean saas", "corporate bright", "minimal clean", "flat illustration"],
+  },
+  {
+    id: "pixel-art",
+    label: "Pixel Art",
     category: "illustrated",
-    description: "Handmade watercolor frames for calm stories, wellness, and gentle explainers.",
+    description: "Retro pixel scenes with blocky detail, limited palettes, and game-like clarity.",
     visualPrompt:
-      "watercolor storybook illustration, soft paper texture, gentle washes, hand-painted edges, calm composition, organic imperfections",
+      "high-quality pixel art scene, crisp pixel grid, limited color palette, retro game-inspired composition, readable silhouettes, atmospheric pixel lighting, detailed sprite-like environment",
     continuityPrompt:
-      "Repeat the same paper texture, brush style, color wash strength, character proportions, and soft composition rules.",
+      "Keep pixel art continuity: same pixel density, palette, sprite proportions, camera angle, tile scale, lighting style, and recurring environment motifs.",
     replicatePrompt:
-      "watercolor storybook frame, paper texture, gentle wash, hand-painted look, cohesive illustration style",
-    aliases: ["watercolor art", "nature organic"],
-  },
-  {
-    id: "gritty-street",
-    label: "Gritty Street",
-    category: "social",
-    description: "Raw urban realism with handheld energy, texture, and contrast.",
-    visualPrompt:
-      "gritty street photography frame, urban texture, handheld energy, concrete, practical lighting, realistic motion, high contrast but natural",
-    continuityPrompt:
-      "Keep urban location cues, wardrobe realism, rough textures, practical lights, and handheld framing consistent.",
-    replicatePrompt:
-      "gritty street photography frame, urban texture, realistic motion, practical lighting, cohesive location language",
-    aliases: ["street gritty"],
-  },
-  {
-    id: "sports-hype",
-    label: "Sports Hype",
-    category: "social",
-    description: "Fast, energetic athletic visuals with punchy contrast and motion-ready frames.",
-    visualPrompt:
-      "sports hype cinematic frame, dynamic action composition, sweat and motion cues, stadium or training atmosphere, punchy contrast, heroic lighting",
-    continuityPrompt:
-      "Maintain athletic energy, team/color accents, motion direction, lighting contrast, and recurring training or arena motifs.",
-    replicatePrompt:
-      "sports hype frame, dynamic action composition, motion cues, punchy contrast, consistent athletic color accents",
-    aliases: ["sports energetic"],
-  },
-  {
-    id: "lofi-cozy",
-    label: "Lo-fi Cozy",
-    category: "social",
-    description: "Soft cozy interiors, warm lamps, relaxed pacing, and gentle lifestyle texture.",
-    visualPrompt:
-      "lo-fi cozy frame, warm lamp light, soft interior atmosphere, relaxed lifestyle composition, gentle grain, muted warm palette",
-    continuityPrompt:
-      "Keep warm lamp lighting, cozy props, muted palette, gentle grain, and relaxed camera framing across all scenes.",
-    replicatePrompt:
-      "lo-fi cozy video frame, warm lamp light, muted palette, gentle grain, relaxed interior atmosphere",
-    aliases: ["lo-fi cozy"],
+      "high-quality pixel art frame, crisp pixel grid, limited palette, readable silhouettes, retro game scene, consistent pixel density",
+    aliases: ["retro-game", "retro game", "minecraft", "lofi-cozy", "lo-fi cozy", "pastel-3d", "pastel 3d", "3d glossy", "pastel soft", "sports-hype", "sports hype"],
   },
 ];
 

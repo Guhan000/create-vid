@@ -211,15 +211,21 @@ body {
   0%   { opacity: 0; transform: scale(0.96); }
   100% { opacity: 1; transform: scale(1); }
 }
+@keyframes cv-dashboard-rise {
+  from { opacity: 0; transform: translateY(14px) scale(0.985); filter: blur(6px); }
+  to   { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+}
 
 .cv-animate-fade-up { animation: cv-fade-up 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; }
 .cv-animate-fade-in { animation: cv-fade-in 0.3s ease both; }
 .cv-animate-pop     { animation: cv-pop 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.cv-dashboard-rise  { animation: cv-dashboard-rise 0.42s cubic-bezier(0.22, 1, 0.36, 1) both; }
 
 @media (prefers-reduced-motion: reduce) {
   .cv-animate-fade-up,
   .cv-animate-fade-in,
-  .cv-animate-pop {
+  .cv-animate-pop,
+  .cv-dashboard-rise {
     animation: none;
   }
   html { scroll-behavior: auto; }
