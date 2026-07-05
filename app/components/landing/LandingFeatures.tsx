@@ -1,48 +1,33 @@
-import {
-  Captions,
-  Film,
-  Layers,
-  Mic2,
-  Rocket,
-  Wand2,
-} from "lucide-react";
+import { THUMB_GRADIENTS } from "./thumbnails";
 
 const items = [
   {
-    icon: Wand2,
-    title: "AI scripts that sound human",
-    description:
-      "Hooks, retention bridges, and CTAs tuned for Shorts and long-form — iterate in minutes, not hours.",
+    tag: "FACELESS",
+    cap: "WHY THE OCEAN GLOWS",
+    title: "Narrated shorts from a topic",
+    desc: "Type a topic. We write a scene-by-scene script, match visuals, and narrate it in a real voice — no camera, no editing.",
+    grad: THUMB_GRADIENTS[0],
   },
   {
-    icon: Mic2,
-    title: "Voice & pacing controls",
-    description:
-      "Match tone to your niche, lock pacing, and keep delivery consistent across every upload.",
+    tag: "AVATAR",
+    cap: "MEET YOUR PRESENTER",
+    title: "Talking-head video, no filming",
+    desc: "Pick a lifelike avatar and voice, paste your script, and get a presenter-led video in minutes.",
+    grad: THUMB_GRADIENTS[7],
   },
   {
-    icon: Film,
-    title: "B-roll & motion that fits",
-    description:
-      "Pair narration with visuals that reinforce the story — built for faceless storytelling at scale.",
+    tag: "PRODUCT VIDEO",
+    cap: "LINK IN, AD OUT",
+    title: "Turn a product link into an ad",
+    desc: "Drop a URL. We pull the images, write the hook, and cut a scroll-stopping product spot.",
+    grad: THUMB_GRADIENTS[3],
   },
   {
-    icon: Captions,
-    title: "Auto captions & safe zones",
-    description:
-      "Readable captions with styles that pop on mobile — fewer drop-offs, more rewatches.",
-  },
-  {
-    icon: Layers,
-    title: "Templates & brand presets",
-    description:
-      "Save your look: fonts, colors, intros — one click to stay on-brand across channels.",
-  },
-  {
-    icon: Rocket,
-    title: "Built for channel velocity",
-    description:
-      "From idea to export fast enough to test angles weekly and double down on what prints.",
+    tag: "AI CLIPS",
+    cap: "ONE VIDEO, TEN CLIPS",
+    title: "Long recording into viral clips",
+    desc: "Upload a long video. We find the best moments, add captions, and reframe them vertical.",
+    grad: THUMB_GRADIENTS[4],
   },
 ] as const;
 
@@ -50,42 +35,49 @@ export function LandingFeatures(): React.ReactElement {
   return (
     <section
       id="features"
-      className="scroll-mt-24 border-b border-cv-border bg-cv-bg-surface py-16 sm:py-20 lg:py-24"
+      className="mx-auto max-w-[1180px] scroll-mt-24 px-4 py-20 sm:px-6 sm:py-24 lg:px-10"
       aria-labelledby="features-heading"
     >
-      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        <div className="max-w-2xl">
-          <h2
-            id="features-heading"
-            className="text-3xl font-semibold tracking-tight text-cv-text-primary sm:text-4xl"
-          >
-            Everything you need to run a faceless content engine
-          </h2>
-          <p className="mt-4 text-lg leading-relaxed text-cv-text-secondary">
-            CreatVid is structured like the SaaS tools serious creators use:
-            modular steps, clear outputs, and a workflow you can repeat every
-            week.
-          </p>
-        </div>
-        <ul className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6">
-          {items.map(({ icon: Icon, title, description }) => (
-            <li
-              key={title}
-              className="group rounded-2xl border border-cv-border bg-cv-bg-card p-6 transition hover:border-cv-border-strong hover:shadow-[0_0_0_1px_var(--cv-border-strong)]"
-            >
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-cv-gold-subtle text-cv-gold-bright transition group-hover:bg-cv-gold/15">
-                <Icon className="h-5 w-5" aria-hidden />
-              </div>
-              <h3 className="mt-4 text-lg font-semibold text-cv-text-primary">
-                {title}
-              </h3>
-              <p className="mt-2 text-sm leading-relaxed text-cv-text-secondary">
-                {description}
-              </p>
-            </li>
-          ))}
-        </ul>
+      <div className="mb-12 text-center sm:mb-14">
+        <p className="mb-3.5 font-mono text-[11px] font-medium tracking-[0.14em] text-cv-accent">
+          ONE APP · FOUR WAYS TO MAKE VIDEO
+        </p>
+        <h2
+          id="features-heading"
+          className="mx-auto max-w-2xl font-display text-[clamp(1.9rem,4.5vw,2.6rem)] font-bold leading-tight tracking-tight text-cv-text-primary"
+        >
+          Whatever you&rsquo;re posting, there&rsquo;s a mode for it
+        </h2>
       </div>
+
+      <ul className="grid gap-5 sm:grid-cols-2">
+        {items.map((f) => (
+          <li
+            key={f.tag}
+            className="group flex flex-col overflow-hidden rounded-2xl border border-cv-border bg-cv-bg-elevated transition hover:border-cv-border-strong"
+          >
+            <div
+              className="relative flex h-[172px] items-end p-[18px]"
+              style={{ background: f.grad }}
+            >
+              <span className="absolute left-[18px] top-4 rounded-md border border-white/15 bg-black/40 px-2.5 py-[5px] font-mono text-[10px] font-semibold tracking-[0.12em] text-white">
+                {f.tag}
+              </span>
+              <div className="max-w-[70%] font-[800] text-xl text-white [text-shadow:0_2px_12px_rgba(0,0,0,0.5)]">
+                {f.cap}
+              </div>
+            </div>
+            <div className="px-6 pb-7 pt-5">
+              <h3 className="font-display text-[21px] font-semibold tracking-tight text-cv-text-primary">
+                {f.title}
+              </h3>
+              <p className="mt-2.5 text-[14.5px] leading-normal text-cv-text-secondary">
+                {f.desc}
+              </p>
+            </div>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

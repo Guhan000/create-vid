@@ -42,10 +42,10 @@ export function FormSection({
       )}
     >
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2 className="text-[13px] font-semibold tracking-tight text-cv-text-primary">
+        <h2 className="text-[15px] font-semibold tracking-tight text-cv-text-primary">
           {title}
           {required ? (
-            <span className="ml-1 text-cv-gold-bright" aria-hidden>
+            <span className="ml-1 text-cv-accent" aria-hidden>
               *
             </span>
           ) : null}
@@ -235,7 +235,7 @@ export function OptionCard({
       className={cn(
         "group flex min-w-0 flex-col gap-1.5 rounded-lg border p-1.5 text-left transition-colors",
         selected
-          ? "border-cv-gold bg-cv-gold-subtle"
+          ? "border-cv-accent bg-cv-gold-wash"
           : "border-cv-border bg-cv-bg-elevated/40 hover:border-cv-border-strong hover:bg-cv-bg-elevated",
         className,
       )}
@@ -280,30 +280,40 @@ export function SettingRow({
   label,
   value,
   detail,
+  actionLabel,
   onClick,
 }: {
   icon: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
   label: string;
   value: string;
   detail?: string;
+  actionLabel?: string;
   onClick: () => void;
 }): React.ReactElement {
+  const changeLabel = actionLabel ?? `Change ${label.toLowerCase()}`;
+
   return (
     <button
       type="button"
       onClick={onClick}
-      className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-cv-bg-elevated"
+      aria-label={`${changeLabel}: ${value}`}
+      className="group flex w-full flex-col gap-3 rounded-xl border border-cv-border bg-cv-bg-card/70 px-4 py-3.5 text-left transition-colors hover:border-cv-border-strong hover:bg-cv-bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-gold focus-visible:ring-offset-2 focus-visible:ring-offset-cv-bg-deep sm:min-h-[82px] sm:flex-row sm:items-center sm:justify-between"
     >
-      <Icon className="h-4 w-4 shrink-0 text-cv-text-tertiary" aria-hidden />
-      <span className="w-20 shrink-0 text-xs font-medium text-cv-text-secondary sm:w-24">
-        {label}
+      <span className="flex min-w-0 flex-1 items-center gap-3">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-cv-gold-subtle text-cv-gold-bright ring-1 ring-cv-gold-muted/40 sm:h-12 sm:w-12">
+          <Icon className="h-4 w-4" aria-hidden />
+        </span>
+        <span className="min-w-0">
+          <span className="block truncate text-[15px] font-semibold leading-5 text-cv-text-primary">
+            {value}
+          </span>
+          <span className="mt-0.5 block text-[13px] leading-snug text-cv-text-tertiary sm:truncate">
+            {detail ?? label}
+          </span>
+        </span>
       </span>
-      <span className="min-w-0 flex-1 truncate text-sm text-cv-text-primary">
-        {value}
-        {detail ? <span className="text-cv-text-tertiary"> · {detail}</span> : null}
-      </span>
-      <span className="shrink-0 text-xs font-medium text-cv-text-tertiary">
-        Change
+      <span className="inline-flex h-10 w-full shrink-0 items-center justify-center rounded-lg border border-cv-border-strong px-4 text-sm font-semibold text-cv-text-primary transition-colors group-hover:border-cv-gold-muted group-hover:text-cv-gold-bright sm:w-auto">
+        {changeLabel}
       </span>
     </button>
   );
@@ -317,6 +327,7 @@ export function SettingRow({
 export function GenerateBar({
   estimateCredits,
   meta,
+  balance,
   hint,
   hintTone = "muted",
   pending,
@@ -328,6 +339,8 @@ export function GenerateBar({
   estimateCredits: number;
   /** e.g. "60s · 9:16" */
   meta?: string;
+  /** Current credit balance — renders "1,240 → 1,196" like the design bar. */
+  balance?: number | null;
   /** Why Generate is disabled, or the current status message. */
   hint?: string | null;
   hintTone?: "muted" | "error";
@@ -337,6 +350,8 @@ export function GenerateBar({
   label?: string;
   pendingLabel?: string;
 }): React.ReactElement {
+  const showBalance = typeof balance === "number" && Number.isFinite(balance);
+  const afterBalance = showBalance ? Math.max(0, balance - estimateCredits) : 0;
   return (
     <div className="sticky bottom-0 z-10 -mx-1 mt-4 border-t border-cv-border bg-cv-bg-surface px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:rounded-t-lg sm:border-x">
       <div className="flex items-center gap-3 sm:gap-4">
@@ -347,7 +362,11 @@ export function GenerateBar({
           <p className="truncate text-sm font-semibold text-cv-text-primary">
             <span className="tabular-nums text-cv-gold-bright">{estimateCredits}</span>{" "}
             credits
-            {meta ? (
+            {showBalance ? (
+              <span className="ml-1 font-mono text-xs font-normal tabular-nums text-cv-text-tertiary">
+                {balance.toLocaleString()} → {afterBalance.toLocaleString()}
+              </span>
+            ) : meta ? (
               <span className="hidden font-normal text-cv-text-tertiary sm:inline">
                 {" · "}
                 {meta}
@@ -372,7 +391,7 @@ export function GenerateBar({
           type="button"
           disabled={disabled || pending}
           onClick={onGenerate}
-          className="inline-flex h-10 shrink-0 touch-manipulation items-center justify-center gap-2 rounded-lg bg-cv-gold px-4 text-sm font-semibold text-cv-bg-deep transition-colors hover:bg-cv-gold-hover active:scale-[0.98] disabled:pointer-events-none disabled:opacity-40"
+          className="inline-flex h-10 shrink-0 touch-manipulation items-center justify-center gap-2 rounded-lg bg-cv-accent px-4 text-sm font-semibold text-cv-accent-ink transition hover:bg-cv-accent-hover active:scale-[0.98] disabled:pointer-events-none disabled:opacity-40"
         >
           {pending ? (
             <>

@@ -6,12 +6,35 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const videoModes = [
-  { href: "/dashboard/create", label: "All modes", exact: true },
   { href: "/dashboard/create/faceless", label: "Faceless" },
   { href: "/dashboard/create/gameplay", label: "Gameplay" },
   { href: "/dashboard/create/avatar", label: "Avatar" },
   { href: "/dashboard/create/talking-character", label: "Talking Character" },
 ] as const;
+
+// Right-aligned one-liner describing the active mode (matches the design header).
+const MODE_SUBTITLES: { match: (path: string) => boolean; text: string }[] = [
+  {
+    match: (p) => p.startsWith("/dashboard/create/faceless"),
+    text: "Narrated shorts from a topic — no camera, no editing",
+  },
+  {
+    match: (p) => p.startsWith("/dashboard/create/gameplay"),
+    text: "Portrait gameplay with generated narration and captions",
+  },
+  {
+    match: (p) => p.startsWith("/dashboard/create/avatar"),
+    text: "Presenter-led video from a script — no filming",
+  },
+  {
+    match: (p) => p.startsWith("/dashboard/create/talking-character"),
+    text: "Character-led shorts with expressive delivery",
+  },
+  {
+    match: () => true,
+    text: "Pick the format that matches what you want to make",
+  },
+];
 
 // Routes whose form mounts a `cv:open-preview` listener (renders the preview drawer).
 const PREVIEW_ROUTES = [
@@ -24,6 +47,7 @@ const PREVIEW_ROUTES = [
 export function CreateVideoTabs(): React.ReactElement {
   const pathname = usePathname();
   const supportsPreview = PREVIEW_ROUTES.some((route) => pathname.startsWith(route));
+  const subtitle = MODE_SUBTITLES.find((s) => s.match(pathname))?.text;
 
   return (
     <div className="flex items-center justify-between gap-3 border-b border-cv-border">
@@ -34,9 +58,7 @@ export function CreateVideoTabs(): React.ReactElement {
       >
         {videoModes.map((mode) => {
           const active =
-            "exact" in mode && mode.exact
-              ? pathname === mode.href || pathname === "/dashboard"
-              : pathname === mode.href || pathname.startsWith(`${mode.href}/`);
+            pathname === mode.href || pathname.startsWith(`${mode.href}/`);
           return (
             <Link
               key={mode.href}
@@ -52,7 +74,7 @@ export function CreateVideoTabs(): React.ReactElement {
               {mode.label}
               {active ? (
                 <span
-                  className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-cv-gold"
+                  className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-cv-accent"
                   aria-hidden
                 />
               ) : null}
@@ -61,16 +83,23 @@ export function CreateVideoTabs(): React.ReactElement {
         })}
       </nav>
 
-      {supportsPreview ? (
-        <button
-          type="button"
-          onClick={() => window.dispatchEvent(new Event("cv:open-preview"))}
-          className="mb-1.5 inline-flex shrink-0 items-center gap-1.5 rounded-md border border-cv-border px-2.5 py-1.5 text-xs font-medium text-cv-text-secondary transition-colors hover:border-cv-border-strong hover:text-cv-text-primary xl:hidden"
-        >
-          <Eye className="h-3.5 w-3.5" aria-hidden />
-          Preview
-        </button>
-      ) : null}
+      <div className="flex shrink-0 items-center gap-3">
+        {subtitle ? (
+          <span className="hidden max-w-[22rem] truncate pb-1.5 text-[13px] text-cv-text-tertiary lg:block">
+            {subtitle}
+          </span>
+        ) : null}
+        {supportsPreview ? (
+          <button
+            type="button"
+            onClick={() => window.dispatchEvent(new Event("cv:open-preview"))}
+            className="mb-1.5 inline-flex shrink-0 items-center gap-1.5 rounded-md border border-cv-border px-2.5 py-1.5 text-xs font-medium text-cv-text-secondary transition-colors hover:border-cv-border-strong hover:text-cv-text-primary xl:hidden"
+          >
+            <Eye className="h-3.5 w-3.5" aria-hidden />
+            Preview
+          </button>
+        ) : null}
+      </div>
     </div>
   );
 }

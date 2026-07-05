@@ -78,7 +78,7 @@ export function GenerationPanel({
           </p>
           <button
             type="button"
-            className="inline-flex h-11 w-full shrink-0 items-center justify-center rounded-xl bg-cv-gold px-6 text-sm font-semibold text-cv-bg-deep shadow-[0_0_24px_var(--cv-gold-glow)] transition hover:bg-cv-gold-hover sm:w-auto"
+            className="inline-flex h-11 w-full shrink-0 items-center justify-center rounded-xl bg-cv-accent px-6 text-sm font-semibold text-cv-accent-ink shadow-[0_0_24px_var(--cv-gold-glow)] transition hover:bg-cv-accent-hover sm:w-auto"
           >
             Generate
           </button>

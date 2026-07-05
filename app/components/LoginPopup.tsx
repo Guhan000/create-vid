@@ -204,8 +204,8 @@ export function LoginPopup({
             type="submit"
             disabled={sendingEmail || cooldown > 0}
             className={cn(
-              "w-full rounded-xl border border-cv-border-strong bg-cv-gold px-4 py-3 text-sm font-semibold text-cv-bg-deep transition",
-              "hover:bg-cv-gold-hover",
+              "w-full rounded-xl border-0 bg-cv-accent px-4 py-3 text-sm font-semibold text-cv-accent-ink transition",
+              "hover:bg-cv-accent-hover",
               "disabled:cursor-not-allowed disabled:opacity-60",
             )}
           >

@@ -174,7 +174,7 @@ export function VideoHistoryCard({
               download={downloadName}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-cv-border-strong bg-cv-gold px-3 py-1.5 text-xs font-semibold text-cv-bg-deep shadow-[0_0_16px_var(--cv-gold-glow)] transition hover:bg-cv-gold-hover"
+              className="inline-flex items-center gap-1.5 rounded-lg border-0 bg-cv-accent px-3 py-1.5 text-xs font-semibold text-cv-accent-ink shadow-[0_0_16px_var(--cv-gold-glow)] transition hover:bg-cv-accent-hover"
               title="Download the rendered MP4"
             >
               <Download className="h-3.5 w-3.5" aria-hidden />

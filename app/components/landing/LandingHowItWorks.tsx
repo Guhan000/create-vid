@@ -1,23 +1,18 @@
 const steps = [
   {
-    step: "01",
-    title: "Drop a topic or outline",
-    body: "Tell CreatVid the niche, angle, and outcome you want — hook style, length, and platform.",
+    n: "01",
+    title: "Start from a topic or script",
+    body: "Give CreatVid a topic and audience, or paste your own script. It plans the scenes for you.",
   },
   {
-    step: "02",
-    title: "Generate script & voice",
-    body: "Get a tight narration with pacing markers. Tune tone, then lock the read that fits your brand.",
+    n: "02",
+    title: "Pick visuals, voice & format",
+    body: "Choose stock, moving image, or full AI video. Set the voice, captions, aspect ratio and length.",
   },
   {
-    step: "03",
-    title: "Match visuals & captions",
-    body: "Pull in b-roll suggestions, motion, and on-screen text that keeps viewers watching to the end.",
-  },
-  {
-    step: "04",
-    title: "Export & ship",
-    body: "Render platform-ready files, aspect ratios, and caption tracks — upload and iterate fast.",
+    n: "03",
+    title: "Generate, schedule, post",
+    body: "Render in about 90 seconds, then schedule straight to TikTok, Reels and Shorts from one place.",
   },
 ] as const;
 
@@ -25,45 +20,29 @@ export function LandingHowItWorks(): React.ReactElement {
   return (
     <section
       id="how-it-works"
-      className="scroll-mt-24 border-b border-cv-border py-16 sm:py-20 lg:py-24"
+      className="mx-auto max-w-[1180px] scroll-mt-24 px-4 pb-20 sm:px-6 sm:pb-24 lg:px-10"
       aria-labelledby="how-heading"
     >
-      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div className="max-w-xl">
-            <h2
-              id="how-heading"
-              className="text-3xl font-semibold tracking-tight text-cv-text-primary sm:text-4xl"
-            >
-              How CreatVid fits your workflow
-            </h2>
-            <p className="mt-4 text-lg leading-relaxed text-cv-text-secondary">
-              A linear pipeline from idea to publish — so you can focus on
-              packaging, thumbnails, and doubling down on winners.
-            </p>
-          </div>
-          <p className="text-sm font-medium uppercase tracking-widest text-cv-gold-muted">
-            Minutes, not all-nighters
-          </p>
-        </div>
-
-        <ol className="mt-14 grid gap-6 lg:grid-cols-2 lg:gap-8">
-          {steps.map(({ step, title, body }) => (
-            <li
-              key={step}
-              className="flex gap-5 rounded-2xl border border-cv-border bg-cv-bg-elevated/60 p-6 sm:p-7"
-            >
-              <span className="font-mono text-2xl font-semibold tabular-nums text-cv-gold">
-                {step}
-              </span>
-              <div>
-                <h3 className="text-lg font-semibold text-cv-text-primary">
-                  {title}
-                </h3>
-                <p className="mt-2 text-sm leading-relaxed text-cv-text-secondary">
-                  {body}
-                </p>
+      <div className="rounded-[20px] border border-cv-border bg-cv-bg-elevated p-8 sm:p-12">
+        <h2
+          id="how-heading"
+          className="mb-10 text-center font-display text-[clamp(1.6rem,3.5vw,2.1rem)] font-bold tracking-tight text-cv-text-primary sm:mb-11"
+        >
+          From idea to posted in three steps
+        </h2>
+        <ol className="grid gap-9 md:grid-cols-3">
+          {steps.map((s) => (
+            <li key={s.n}>
+              <div className="mb-4 font-mono text-[13px] font-semibold text-cv-accent">
+                {s.n}
               </div>
+              <div className="mb-[18px] h-px w-full bg-cv-border" />
+              <h3 className="font-display text-[19px] font-semibold text-cv-text-primary">
+                {s.title}
+              </h3>
+              <p className="mt-2 text-sm leading-normal text-cv-text-secondary">
+                {s.body}
+              </p>
             </li>
           ))}
         </ol>

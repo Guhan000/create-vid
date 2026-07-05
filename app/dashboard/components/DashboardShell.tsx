@@ -2,10 +2,12 @@
 
 import { cn } from "@/lib/utils";
 import {
+  BarChart3,
   Clapperboard,
   Coins,
   CreditCard,
   History,
+  Home,
   Menu,
   PanelLeft,
   Send,
@@ -29,14 +31,24 @@ type NavGroup = {
 
 const navGroups: NavGroup[] = [
   {
+    label: "",
+    items: [
+      {
+        href: "/dashboard",
+        label: "Home",
+        icon: Home,
+        isActive: (path) => path === "/dashboard",
+      },
+    ],
+  },
+  {
     label: "Create",
     items: [
       {
-        href: "/dashboard/create",
+        href: "/dashboard/create/faceless",
         label: "New video",
         icon: Clapperboard,
-        isActive: (path) =>
-          path === "/dashboard" || path.startsWith("/dashboard/create"),
+        isActive: (path) => path.startsWith("/dashboard/create"),
       },
     ],
   },
@@ -48,6 +60,12 @@ const navGroups: NavGroup[] = [
         label: "History",
         icon: History,
         isActive: (path) => path.startsWith("/dashboard/history"),
+      },
+      {
+        href: "/dashboard/library",
+        label: "Library",
+        icon: BarChart3,
+        isActive: (path) => path.startsWith("/dashboard/library"),
       },
     ],
   },
@@ -96,13 +114,20 @@ const routeContexts = [
     title: "Create · Gameplay",
   },
   {
-    match: (path: string) =>
-      path === "/dashboard" || path.startsWith("/dashboard/create"),
+    match: (path: string) => path.startsWith("/dashboard/create"),
     title: "Create",
+  },
+  {
+    match: (path: string) => path.startsWith("/dashboard/library"),
+    title: "Library",
   },
   {
     match: (path: string) => path.startsWith("/dashboard/history"),
     title: "History",
+  },
+  {
+    match: (path: string) => path === "/dashboard",
+    title: "Home",
   },
   {
     match: (path: string) =>
@@ -304,13 +329,13 @@ export function DashboardShell({
 
   const navList = (onNavigate?: () => void) => (
     <nav
-      className="cv-scrollbar-dashboard flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overflow-x-hidden px-2 py-3"
+      className="cv-scrollbar-dashboard flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overflow-x-hidden px-2 py-3"
       aria-label="Dashboard"
     >
       {navGroups.map((group) => (
         <div key={group.label}>
-          {!collapsed || onNavigate ? (
-            <p className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-cv-text-tertiary">
+          {group.label && (!collapsed || onNavigate) ? (
+            <p className="px-2 py-2 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-cv-text-tertiary">
               {group.label}
             </p>
           ) : null}
@@ -325,10 +350,10 @@ export function DashboardShell({
                   onClick={onNavigate}
                   title={iconOnly ? label : undefined}
                   className={cn(
-                    "group flex items-center rounded-md text-sm transition-colors",
-                    iconOnly ? "justify-center p-2" : "gap-2.5 px-2 py-1.5",
+                    "group relative flex items-center rounded-[9px] text-sm transition-colors",
+                    iconOnly ? "justify-center p-2" : "gap-2.5 px-3 py-2",
                     active
-                      ? "bg-cv-bg-card font-medium text-cv-text-primary"
+                      ? "bg-cv-gold-wash font-medium text-cv-text-primary shadow-[inset_3px_0_0_var(--cv-accent)]"
                       : "text-cv-text-secondary hover:bg-cv-bg-elevated hover:text-cv-text-primary",
                   )}
                 >
@@ -367,32 +392,34 @@ export function DashboardShell({
         </div>
       </div>
     ) : (
-      <div className="shrink-0 space-y-2 border-t border-cv-border p-3">
-        <Link
-          href="/dashboard/billing"
-          onClick={onNavigate}
-          className="flex items-center justify-between rounded-md border border-cv-border bg-cv-bg-elevated/60 px-2.5 py-2 transition-colors hover:border-cv-border-strong"
-        >
-          <span className="flex items-center gap-1.5 text-xs text-cv-text-secondary">
-            <Coins className="h-3.5 w-3.5 text-cv-gold-bright" aria-hidden />
-            Credits
-          </span>
-          <span className="tabular-nums text-sm font-semibold text-cv-text-primary">
-            {creditsLabel}
-          </span>
-        </Link>
-        <div className="flex items-center gap-2 px-0.5">
+      <div className="shrink-0 space-y-2.5 border-t border-cv-border p-3">
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-cv-border bg-cv-bg-elevated px-3.5 py-3">
+          <div className="min-w-0">
+            <div className="font-mono text-lg font-semibold tabular-nums leading-none text-cv-text-primary">
+              {creditsLabel}
+            </div>
+            <div className="mt-1 text-[11px] text-cv-text-tertiary">credits</div>
+          </div>
+          <Link
+            href="/dashboard/billing"
+            onClick={onNavigate}
+            className="shrink-0 rounded-lg border border-cv-accent bg-cv-gold-wash px-2.5 py-1.5 text-xs font-semibold text-cv-gold-bright transition hover:brightness-110"
+          >
+            Buy more
+          </Link>
+        </div>
+        <div className="flex items-center gap-2.5 px-0.5 py-1">
           <span
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-cv-border bg-cv-bg-card text-[10px] font-semibold text-cv-text-secondary"
+            className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-lg bg-cv-bg-card font-mono text-[10px] font-semibold text-cv-text-secondary"
             aria-hidden
           >
             {initials}
           </span>
           <span className="min-w-0 leading-tight">
-            <span className="block truncate text-xs font-medium text-cv-text-primary">
+            <span className="block truncate text-[12.5px] font-semibold text-cv-text-primary">
               {userEmail}
             </span>
-            <span className="block text-[10px] text-cv-text-tertiary">Free plan</span>
+            <span className="block text-[11px] text-cv-text-tertiary">Free plan</span>
           </span>
         </div>
       </div>
@@ -407,14 +434,14 @@ export function DashboardShell({
     >
       {(!collapsed || onNavigate) && (
         <Link
-          href="/dashboard/create"
+          href="/dashboard"
           onClick={onNavigate}
           className="flex min-w-0 items-center gap-2 rounded-md px-1 py-1"
         >
-          <span className="flex h-6 w-6 items-center justify-center rounded-md bg-cv-gold text-cv-bg-deep">
-            <Clapperboard className="h-3.5 w-3.5" aria-hidden />
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-cv-accent font-mono text-[11px] font-bold text-cv-accent-ink">
+            CV
           </span>
-          <span className="truncate text-sm font-semibold tracking-tight text-cv-text-primary">
+          <span className="truncate font-display text-base font-bold tracking-tight text-cv-text-primary">
             CreatVid
           </span>
         </Link>
@@ -487,24 +514,6 @@ export function DashboardShell({
 
       {/* Main content */}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        {/* Desktop top bar */}
-        <header className="hidden h-14 shrink-0 items-center justify-between border-b border-cv-border bg-cv-bg-surface px-4 lg:flex">
-          <p className="min-w-0 truncate text-sm font-medium text-cv-text-primary">
-            {routeContext.title}
-          </p>
-          <Link
-            href="/dashboard/billing"
-            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-cv-border px-2.5 text-sm text-cv-text-secondary transition-colors hover:border-cv-border-strong hover:text-cv-text-primary"
-            aria-label={`${creditsLabel} credits. Open billing.`}
-          >
-            <Coins className="h-3.5 w-3.5 text-cv-gold-bright" aria-hidden />
-            <span className="tabular-nums font-medium text-cv-text-primary">
-              {creditsLabel}
-            </span>
-            <span className="text-xs text-cv-text-tertiary">credits</span>
-          </Link>
-        </header>
-
         {/* Mobile top bar */}
         <header className="z-20 flex h-14 shrink-0 items-center gap-3 border-b border-cv-border bg-cv-bg-surface px-3 lg:hidden">
           <button

@@ -5,45 +5,33 @@ export function LandingCTA(): React.ReactElement {
   return (
     <section
       id="cta"
-      className="scroll-mt-24 py-16 sm:py-20 lg:py-24"
+      className="mx-auto max-w-[1180px] scroll-mt-24 px-4 pb-20 sm:px-6 sm:pb-24 lg:px-10"
       aria-labelledby="cta-heading"
     >
-      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        <div className="relative overflow-hidden rounded-3xl border border-cv-border-strong bg-cv-bg-card px-6 py-12 sm:px-10 sm:py-14 lg:px-14 lg:py-16">
-          <div
-            className="pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full blur-3xl"
-            style={{ background: "var(--cv-gold-glow)" }}
-            aria-hidden
-          />
-          <div
-            className="pointer-events-none absolute -bottom-32 -left-16 h-72 w-72 rounded-full blur-3xl"
-            style={{ background: "var(--cv-gold-subtle)" }}
-            aria-hidden
-          />
-          <div className="relative mx-auto max-w-2xl text-center">
-            <h2
-              id="cta-heading"
-              className="text-3xl font-semibold tracking-tight text-cv-text-primary sm:text-4xl"
-            >
-              Ready for your unfair advantage?
-            </h2>
-            <p className="mt-4 text-lg leading-relaxed text-cv-text-secondary">
-              Spin up your next faceless video in minutes. Sign in with Google,
-              pick a flow in the dashboard, and ship while the algorithm is
-              still warm.
-            </p>
-            <div className="mt-8 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">
-              <LoginButton className="h-12 w-full rounded-full border-0 bg-cv-gold px-8 text-base font-semibold text-cv-bg-deep shadow-[0_0_32px_var(--cv-gold-glow)] hover:bg-cv-gold-hover sm:w-auto">
-                Get started free
-              </LoginButton>
-              <a
-                href="#pricing"
-                className="inline-flex h-12 items-center justify-center gap-2 rounded-full px-6 text-base font-medium text-cv-gold-bright transition hover:text-cv-gold sm:w-auto"
-              >
-                Compare plans
-                <ArrowRight className="h-4 w-4" aria-hidden />
-              </a>
-            </div>
+      <div className="relative overflow-hidden rounded-[22px] border border-cv-border-strong bg-cv-bg-elevated px-6 py-14 text-center sm:px-10 sm:py-16">
+        <div
+          className="pointer-events-none absolute -bottom-40 left-1/2 h-[420px] w-[760px] max-w-[120vw] -translate-x-1/2 opacity-70 blur-[24px]"
+          style={{
+            background:
+              "radial-gradient(ellipse at center, var(--cv-gold-glow), transparent 66%)",
+          }}
+          aria-hidden
+        />
+        <div className="relative mx-auto max-w-2xl">
+          <h2
+            id="cta-heading"
+            className="font-display text-[clamp(2rem,5vw,2.75rem)] font-bold leading-[1.08] tracking-tight text-cv-text-primary"
+          >
+            Your next post is one topic away
+          </h2>
+          <p className="mx-auto mt-4 max-w-xl text-[17px] leading-relaxed text-cv-text-secondary">
+            Start with 120 free credits. No card, no watermark on your trial.
+          </p>
+          <div className="mt-8 flex justify-center">
+            <LoginButton className="h-auto w-full gap-2 rounded-[12px] border-0 bg-cv-accent px-[30px] py-[15px] text-base font-semibold text-cv-accent-ink hover:brightness-[1.08] sm:w-auto dark:border-0 dark:hover:brightness-[1.08]">
+              Create your first video
+              <ArrowRight className="h-4 w-4" aria-hidden />
+            </LoginButton>
           </div>
         </div>
       </div>

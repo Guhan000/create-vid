@@ -8,9 +8,10 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 const nav = [
-  { href: "#features", label: "Features" },
-  { href: "#how-it-works", label: "How it works" },
+  { href: "#features", label: "Product" },
+  { href: "#templates", label: "Templates" },
   { href: "#pricing", label: "Pricing" },
+  { href: "#how-it-works", label: "How it works" },
 ] as const;
 
 export function LandingHeader({
@@ -33,62 +34,53 @@ export function LandingHeader({
   return (
     <header
       className={cn(
-        "sticky top-0 z-40 border-b border-transparent transition-colors duration-300",
-        scrolled && "border-cv-border bg-cv-bg-deep/90 backdrop-blur-md",
+        "sticky top-0 z-40 border-b transition-colors duration-300",
+        scrolled
+          ? "border-cv-border bg-cv-bg-deep/80 backdrop-blur-xl"
+          : "border-transparent bg-cv-bg-deep/60 backdrop-blur-md",
       )}
     >
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-        <Link
-          href="/"
-          className="group flex items-baseline gap-1.5 text-lg font-semibold tracking-tight text-cv-text-primary"
-        >
-          <span className="bg-gradient-to-r from-cv-gold-bright to-cv-gold bg-clip-text text-transparent">
-            CreatVid
-          </span>
-        </Link>
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-10">
+        <div className="flex items-center gap-6 lg:gap-9">
+          <Link href="/" className="flex items-center gap-2.5">
+            <span className="flex h-[30px] w-[30px] items-center justify-center rounded-lg bg-cv-accent font-mono text-[13px] font-bold text-cv-accent-ink">
+              CV
+            </span>
+            <span className="font-display text-[17px] font-bold tracking-tight text-cv-text-primary">
+              CreatVid
+            </span>
+          </Link>
 
-        <nav
-          className="hidden items-center gap-8 md:flex"
-          aria-label="Primary"
-        >
-          {nav.map((item) => (
-            <a
-              key={item.href}
-              href={item.href}
-              className="text-sm font-medium text-cv-text-secondary transition hover:text-cv-gold-bright"
-            >
-              {item.label}
-            </a>
-          ))}
-        </nav>
-
-        <div className="hidden items-center gap-3 md:flex">
-          {user ? (
-            <>
-              <Link
-                href="/dashboard"
-                className="inline-flex h-10 items-center justify-center rounded-full border border-cv-border-strong bg-cv-gold-subtle px-5 text-sm font-semibold text-cv-gold-bright shadow-[0_0_20px_var(--cv-gold-glow)] transition hover:border-cv-gold-bright hover:bg-cv-gold/15"
+          <nav className="hidden items-center gap-6 md:flex" aria-label="Primary">
+            {nav.map((item) => (
+              <a
+                key={item.href}
+                href={item.href}
+                className="text-sm text-cv-text-secondary transition-colors hover:text-cv-text-primary"
               >
-                Dashboard
-              </Link>
-              {/* <div className="flex max-w-[12rem] items-center gap-2 rounded-full border border-cv-border bg-cv-bg-elevated py-1 pl-1 pr-3">
-                <Avatar.Root className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border border-cv-border bg-cv-bg-card">
-                  <Avatar.Image
-                    src={user.avatarUrl ?? undefined}
-                    alt={user.displayName}
-                    className="h-full w-full object-cover"
-                  />
-                  <Avatar.Fallback className="text-xs font-semibold text-cv-gold-bright">
-                    {user.displayName.slice(0, 2).toUpperCase()}
-                  </Avatar.Fallback>
-                </Avatar.Root>
-                <span className="truncate text-sm font-medium text-cv-text-primary">
-                  {user.displayName}
-                </span>
-              </div> */}
-            </>
+                {item.label}
+              </a>
+            ))}
+          </nav>
+        </div>
+
+        <div className="hidden items-center gap-4 md:flex">
+          {user ? (
+            <Link
+              href="/dashboard"
+              className="inline-flex h-10 items-center justify-center rounded-[10px] bg-cv-accent px-[18px] text-sm font-semibold text-cv-accent-ink transition hover:brightness-[1.08]"
+            >
+              Go to dashboard
+            </Link>
           ) : (
-            <LoginButton className="h-10 w-auto min-w-[7rem] rounded-full border-cv-border-strong bg-cv-gold px-5 text-sm font-semibold text-cv-bg-deep shadow-[0_0_24px_var(--cv-gold-glow)] hover:bg-cv-gold-hover dark:border-cv-border-strong dark:hover:bg-cv-gold-hover" />
+            <>
+              <LoginButton className="h-auto w-auto min-w-0 border-0 bg-transparent px-0 text-sm font-normal text-cv-text-secondary hover:bg-transparent hover:text-cv-text-primary md:w-auto dark:border-0 dark:hover:bg-transparent">
+                Sign in
+              </LoginButton>
+              <LoginButton className="h-10 w-auto min-w-0 rounded-[10px] border-0 bg-cv-accent px-[18px] text-sm font-semibold text-cv-accent-ink hover:brightness-[1.08] md:w-auto dark:border-0 dark:hover:brightness-[1.08]">
+                Start free
+              </LoginButton>
+            </>
           )}
         </div>
 
@@ -116,7 +108,7 @@ export function LandingHeader({
             <a
               key={item.href}
               href={item.href}
-              className="rounded-lg px-3 py-2.5 text-sm font-medium text-cv-text-secondary hover:bg-cv-bg-elevated hover:text-cv-gold-bright"
+              className="rounded-lg px-3 py-2.5 text-sm font-medium text-cv-text-secondary hover:bg-cv-bg-elevated hover:text-cv-text-primary"
               onClick={() => setOpen(false)}
             >
               {item.label}
@@ -124,32 +116,15 @@ export function LandingHeader({
           ))}
           <div className="mt-2 border-t border-cv-border pt-4">
             {user ? (
-              <div className="flex flex-col gap-3">
-                <Link
-                  href="/dashboard"
-                  className="flex h-11 w-full items-center justify-center rounded-xl border border-cv-border-strong bg-cv-gold-subtle text-sm font-semibold text-cv-gold-bright transition hover:bg-cv-gold/15"
-                  onClick={() => setOpen(false)}
-                >
-                  Dashboard
-                </Link>
-                {/* <div className="flex items-center gap-3 rounded-xl border border-cv-border bg-cv-bg-elevated px-3 py-2">
-                  <Avatar.Root className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-cv-border bg-cv-bg-card">
-                    <Avatar.Image
-                      src={user.avatarUrl ?? undefined}
-                      alt={user.displayName}
-                      className="h-full w-full object-cover"
-                    />
-                    <Avatar.Fallback className="text-sm font-semibold text-cv-gold-bright">
-                      {user.displayName.slice(0, 2).toUpperCase()}
-                    </Avatar.Fallback>
-                  </Avatar.Root>
-                  <span className="min-w-0 flex-1 truncate text-sm font-medium text-cv-text-primary">
-                    {user.displayName}
-                  </span>
-                </div> */}
-              </div>
+              <Link
+                href="/dashboard"
+                className="flex h-11 w-full items-center justify-center rounded-xl bg-cv-accent text-sm font-semibold text-cv-accent-ink transition hover:brightness-[1.08]"
+                onClick={() => setOpen(false)}
+              >
+                Go to dashboard
+              </Link>
             ) : (
-              <LoginButton className="h-11 w-full rounded-xl border-cv-border-strong bg-cv-gold text-sm font-semibold text-cv-bg-deep shadow-[0_0_20px_var(--cv-gold-glow)] hover:bg-cv-gold-hover dark:border-cv-border-strong dark:hover:bg-cv-gold-hover md:w-full" />
+              <LoginButton className="h-11 w-full rounded-xl border-0 bg-cv-accent text-sm font-semibold text-cv-accent-ink hover:brightness-[1.08] md:w-full dark:border-0 dark:hover:brightness-[1.08]" />
             )}
           </div>
         </div>

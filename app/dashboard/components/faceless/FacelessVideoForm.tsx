@@ -56,6 +56,7 @@ import {
   SegmentedControl,
   SettingRow,
 } from "@/app/dashboard/components/create/ui";
+import { useCreditBalance } from "@/app/dashboard/components/create/useCreditBalance";
 import {
   AudioWaveform,
   Captions,
@@ -136,6 +137,14 @@ function persistRecentVoiceIds(ids: string[]): void {
     // ignore quota / private-mode errors
   }
 }
+
+/** Approximate per-scene visual cost shown on the video-type cards (matches the
+ *  design's source cards). The right-rail cost estimate remains the source of truth. */
+const VIDEO_TYPE_COST_HINT: Record<VideoTypeId, string> = {
+  stock: "~10 cr",
+  moving: "~24 cr",
+  full_ai: "~60 cr",
+};
 
 const INTENSITY_LABEL: Record<MusicIntensity, string> = {
   low: "Soft",
@@ -247,6 +256,7 @@ export function FacelessVideoForm({
   mode?: "faceless" | "gameplay";
 }): React.ReactElement {
   const isGameplay = mode === "gameplay";
+  const creditBalance = useCreditBalance();
   const briefFieldId = useId();
   const briefHintId = useId();
   const [brief, setBrief] = useState("");
@@ -847,6 +857,34 @@ export function FacelessVideoForm({
   }, [musicMoodFilter, musicSearch]);
   const selectedMusicTrack = getMusicTrackById(musicId) ?? null;
   const caption = CAPTION_OPTIONS.find((c) => c.id === captionId) ?? CAPTION_OPTIONS[0];
+  const voiceMeta =
+    voice === null
+      ? "No voiceover"
+      : [
+          voice.labels.gender,
+          voice.labels.accent,
+          voice.labels.age,
+          voice.category && voice.category !== "premade" ? voice.category : "ElevenLabs",
+        ]
+          .filter(Boolean)
+          .join(" · ") ||
+        voice.description ||
+        "ElevenLabs voice";
+  const musicMeta = selectedMusicTrack
+    ? `${selectedMusicTrack.mood} · ${selectedMusicTrack.bpm} BPM · ${
+        INTENSITY_LABEL[selectedMusicTrack.intensity]
+      }`
+    : "No background music";
+  const captionMeta =
+    captionId === "off"
+      ? "Captions disabled"
+      : `${captionSettings.placement} placement · ${captionSettings.textColor}`;
+  const selectedTransition =
+    TRANSITION_PRESETS.find((preset) => preset.id === transitionPreset) ??
+    TRANSITION_PRESETS[0];
+  const selectedTransform =
+    TRANSFORM_PRESETS.find((preset) => preset.id === transformPreset) ??
+    TRANSFORM_PRESETS[0];
   const selectedGameplayGame = getGameplayGameById(gameplayGameId);
   const selectedGameplayClip =
     selectedGameplayGame?.clips.find((clip) => clip.id === gameplayClipId) ??
@@ -1083,6 +1121,7 @@ export function FacelessVideoForm({
                       />
                     }
                     title={opt.label}
+                    meta={VIDEO_TYPE_COST_HINT[opt.id]}
                     description={opt.description}
                   />
                 ))}
@@ -1207,44 +1246,40 @@ export function FacelessVideoForm({
               title="Audio, captions & motion"
               hint="Estimate includes your current picks"
             >
-              <div className="divide-y divide-cv-border overflow-hidden rounded-lg border border-cv-border bg-cv-bg-elevated/40">
+              <div className="space-y-2">
                 <SettingRow
                   icon={Mic}
                   label="Voice"
                   value={voice?.name ?? selectedVoiceName}
+                  detail={voiceMeta}
+                  actionLabel="Change voice"
                   onClick={() => setPicker("voice")}
                 />
                 <SettingRow
                   icon={Music}
                   label="Music"
                   value={selectedMusicTrack ? selectedMusicTrack.title : "None"}
-                  detail={
-                    selectedMusicTrack
-                      ? `${selectedMusicTrack.mood} · ${selectedMusicTrack.bpm} BPM`
-                      : undefined
-                  }
+                  detail={musicMeta}
+                  actionLabel="Change music"
                   onClick={() => setPicker("music")}
                 />
                 <SettingRow
                   icon={Captions}
                   label="Captions"
                   value={caption?.label ?? "Off"}
+                  detail={captionMeta}
+                  actionLabel="Change captions"
                   onClick={() => setPicker("caption")}
                 />
                 {!isGameplay && (videoType === "moving" || videoType === "full_ai") ? (
                   <SettingRow
                     icon={Settings2}
                     label="Motion"
-                    value={
-                      TRANSITION_PRESETS.find((preset) => preset.id === transitionPreset)
-                        ?.label ?? "Default"
-                    }
+                    value={selectedTransition?.label ?? "Default"}
                     detail={
-                      videoType === "moving"
-                        ? TRANSFORM_PRESETS.find((preset) => preset.id === transformPreset)
-                            ?.label
-                        : undefined
+                      videoType === "moving" ? selectedTransform?.label : "Transition preset"
                     }
+                    actionLabel="Change motion"
                     onClick={() => setPicker("advanced")}
                   />
                 ) : null}
@@ -1254,6 +1289,7 @@ export function FacelessVideoForm({
 
             <GenerateBar
               estimateCredits={creditEstimate.total}
+              balance={creditBalance}
               meta={`${durationSeconds}s · ${isGameplay ? "9:16" : aspect}`}
               hint={
                 generateMessage ??
@@ -1286,6 +1322,46 @@ export function FacelessVideoForm({
                         : "faceless-moving"
                 }
               />
+            </div>
+            <div className="overflow-hidden rounded-lg border border-cv-border bg-cv-bg-surface">
+              <div className="border-b border-cv-border px-3 py-2">
+                <h3 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-cv-text-tertiary">
+                  Output
+                </h3>
+              </div>
+              <dl className="px-3 py-1.5">
+                {(() => {
+                  const resLabel = isGameplay
+                    ? "1080×1920"
+                    : aspect === "16:9"
+                      ? "1920×1080"
+                      : aspect === "1:1"
+                        ? "1080×1080"
+                        : "1080×1920";
+                  const rows: { label: string; value: string }[] = [
+                    { label: "Resolution", value: resLabel },
+                    { label: "Length", value: `${durationSeconds}s` },
+                    {
+                      label: "Voice",
+                      value: voice === null ? "No voiceover" : voice?.name ?? selectedVoiceName,
+                    },
+                    { label: "Captions", value: caption?.label ?? "Off" },
+                  ];
+                  return rows.map((row) => (
+                    <div
+                      key={row.label}
+                      className="flex items-baseline justify-between gap-3 py-1"
+                    >
+                      <dt className="min-w-0 truncate text-xs text-cv-text-secondary">
+                        {row.label}
+                      </dt>
+                      <dd className="min-w-0 shrink-0 truncate text-xs tabular-nums text-cv-text-primary">
+                        {row.value}
+                      </dd>
+                    </div>
+                  ));
+                })()}
+              </dl>
             </div>
             <div className="overflow-hidden rounded-lg border border-cv-border bg-cv-bg-surface">
               <div className="flex items-baseline justify-between border-b border-cv-border px-3 py-2">
@@ -1607,7 +1683,7 @@ export function FacelessVideoForm({
                 }
                 setPicker(null);
               }}
-              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-cv-gold px-4 text-sm font-semibold text-cv-bg-deep transition hover:bg-cv-gold-hover"
+              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-cv-accent px-4 text-sm font-semibold text-cv-accent-ink transition hover:bg-cv-accent-hover"
             >
               Use selection
             </button>
@@ -1838,7 +1914,7 @@ export function FacelessVideoForm({
                 stopMusicPreview();
                 setPicker(null);
               }}
-              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-cv-gold px-4 text-sm font-semibold text-cv-bg-deep transition hover:bg-cv-gold-hover"
+              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-cv-accent px-4 text-sm font-semibold text-cv-accent-ink transition hover:bg-cv-accent-hover"
             >
               Use this track
             </button>
@@ -2027,7 +2103,7 @@ export function FacelessVideoForm({
             <button
               type="button"
               onClick={() => setPicker(null)}
-              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-cv-gold px-4 text-sm font-semibold text-cv-bg-deep transition hover:bg-cv-gold-hover"
+              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-cv-accent px-4 text-sm font-semibold text-cv-accent-ink transition hover:bg-cv-accent-hover"
             >
               Use captions
             </button>
@@ -2123,7 +2199,7 @@ export function FacelessVideoForm({
             <button
               type="button"
               onClick={() => setPicker(null)}
-              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-cv-gold px-4 text-sm font-semibold text-cv-bg-deep transition hover:bg-cv-gold-hover"
+              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-cv-accent px-4 text-sm font-semibold text-cv-accent-ink transition hover:bg-cv-accent-hover"
             >
               Use motion
             </button>

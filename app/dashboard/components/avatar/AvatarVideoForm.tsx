@@ -40,6 +40,7 @@ import {
   SegmentedControl,
   SettingRow,
 } from "@/app/dashboard/components/create/ui";
+import { useCreditBalance } from "@/app/dashboard/components/create/useCreditBalance";
 import {
   AudioWaveform,
   Captions,
@@ -154,6 +155,7 @@ export function AvatarVideoForm({
   mode?: FormMode;
 }): React.ReactElement {
   const isTalkingCharacter = mode === "talking-character";
+  const creditBalance = useCreditBalance();
   const briefFieldId = useId();
   const briefHintId = useId();
   const router = useRouter();
@@ -341,6 +343,18 @@ export function AvatarVideoForm({
   const selectedVoice = UGC_AVATAR_VOICES.find((voice) => voice.voiceId === selectedVoiceId);
   const selectedMusicTrack = getMusicTrackById(musicId) ?? null;
   const caption = CAPTION_OPTIONS.find((c) => c.id === captionId) ?? CAPTION_OPTIONS[0];
+  const voiceMeta = selectedVoice
+    ? `${selectedVoice.tag.replace(" - ", " · ")} · ElevenLabs`
+    : "Pick a manual voiceover";
+  const musicMeta = selectedMusicTrack
+    ? `${selectedMusicTrack.mood} · ${selectedMusicTrack.bpm} BPM · ${
+        INTENSITY_LABEL[selectedMusicTrack.intensity]
+      }`
+    : "No background music";
+  const captionMeta =
+    captionId === "off"
+      ? "Captions disabled"
+      : `${captionSettings.placement} placement · ${captionSettings.textColor}`;
   const availableMusicMoods = MUSIC_MOODS;
   const creditEstimate = useMemo(
     () =>
@@ -819,12 +833,14 @@ export function AvatarVideoForm({
                   </div>
                 ) : null}
 
-                <div className="divide-y divide-cv-border overflow-hidden rounded-lg border border-cv-border bg-cv-bg-elevated/40">
+                <div className="space-y-2">
                   {(!isTalkingCharacter || voiceSource === "manual") ? (
                     <SettingRow
                       icon={Mic}
                       label="Voice"
                       value={selectedVoice?.label ?? "Pick a UGC voice"}
+                      detail={voiceMeta}
+                      actionLabel="Change voice"
                       onClick={() => setPicker("voice")}
                     />
                   ) : null}
@@ -832,12 +848,16 @@ export function AvatarVideoForm({
                     icon={Music}
                     label="Music"
                     value={selectedMusicTrack ? selectedMusicTrack.title : "None"}
+                    detail={musicMeta}
+                    actionLabel="Change music"
                     onClick={() => setPicker("music")}
                   />
                   <SettingRow
                     icon={Captions}
                     label="Captions"
                     value={caption?.label ?? "Off"}
+                    detail={captionMeta}
+                    actionLabel="Change captions"
                     onClick={() => setPicker("caption")}
                   />
                 </div>
@@ -847,6 +867,7 @@ export function AvatarVideoForm({
 
             <GenerateBar
               estimateCredits={creditEstimate.total}
+              balance={creditBalance}
               meta={`${durationSeconds}s · ${aspect}`}
               hint={
                 generateMessage ??
@@ -1008,7 +1029,7 @@ export function AvatarVideoForm({
             <button
               type="button"
               onClick={() => setPicker(null)}
-              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-cv-gold px-4 text-sm font-semibold text-cv-bg-deep transition hover:bg-cv-gold-hover"
+              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-cv-accent px-4 text-sm font-semibold text-cv-accent-ink transition hover:bg-cv-accent-hover"
             >
               Use selection
             </button>
@@ -1217,7 +1238,7 @@ export function AvatarVideoForm({
                 stopMusicPreview();
                 setPicker(null);
               }}
-              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-cv-gold px-4 text-sm font-semibold text-cv-bg-deep transition hover:bg-cv-gold-hover"
+              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-cv-accent px-4 text-sm font-semibold text-cv-accent-ink transition hover:bg-cv-accent-hover"
             >
               Use this track
             </button>
@@ -1408,7 +1429,7 @@ export function AvatarVideoForm({
             <button
               type="button"
               onClick={() => setPicker(null)}
-              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-cv-gold px-4 text-sm font-semibold text-cv-bg-deep transition hover:bg-cv-gold-hover"
+              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-cv-accent px-4 text-sm font-semibold text-cv-accent-ink transition hover:bg-cv-accent-hover"
             >
               Use captions
             </button>

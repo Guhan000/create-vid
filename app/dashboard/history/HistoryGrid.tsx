@@ -120,7 +120,7 @@ function EmptyState(): React.ReactElement {
       </p>
       <Link
         href="/dashboard/create/faceless"
-        className="mt-5 inline-flex items-center gap-2 rounded-lg bg-cv-gold px-4 py-2 text-xs font-semibold text-cv-bg-deep shadow-[0_0_16px_var(--cv-gold-glow)] transition hover:bg-cv-gold-hover"
+        className="mt-5 inline-flex items-center gap-2 rounded-lg bg-cv-accent px-4 py-2 text-xs font-semibold text-cv-accent-ink shadow-[0_0_16px_var(--cv-gold-glow)] transition hover:bg-cv-accent-hover"
       >
         <PlusCircle className="h-4 w-4" aria-hidden />
         Create your first video
