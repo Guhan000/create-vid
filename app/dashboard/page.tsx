@@ -160,20 +160,12 @@ export default async function DashboardPage(): Promise<React.ReactElement> {
         <div>
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div className="min-w-0">
-              <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-cv-gold-bright">
-                Start a project
-              </p>
-              <h2 className="mt-2 font-display text-2xl font-bold tracking-tight text-cv-text-primary">
+              <h2 className="font-display text-2xl font-bold tracking-tight text-cv-text-primary">
                 Choose a video mode
               </h2>
               <p className="mt-1.5 text-sm text-cv-text-secondary">
-                Every mode outputs a vertical 9:16 short, ready to post.
+                Every mode outputs a short, ready to post.
               </p>
-            </div>
-            <div className="hidden items-center gap-1.5 whitespace-nowrap rounded-full border border-cv-border bg-cv-bg-surface px-3.5 py-1.5 text-xs font-semibold text-cv-text-secondary sm:flex">
-              <span className="font-mono text-cv-text-primary">9:16</span>
-              <span aria-hidden>·</span>
-              1080×1920
             </div>
           </div>
           <div className="mt-5">

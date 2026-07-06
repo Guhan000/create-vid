@@ -173,7 +173,7 @@ export function HistoryGrid({
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-[18px] pb-10">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(195px,1fr))] gap-[18px] pb-10">
           {visibleItems.map((item) => (
             <VideoHistoryCard
               key={item.id}

@@ -95,7 +95,7 @@ const createOptions: CreateOption[] = [
 ];
 
 /**
- * 9:16 sample-clip preview with the mode badge and aspect chip overlaid.
+ * Portrait sample-clip preview with the mode badge and aspect chip overlaid.
  * Falls back to the mode gradient + play disc when the clip is missing.
  */
 function ModePreview({
@@ -114,7 +114,7 @@ function ModePreview({
 
   return (
     <div
-      className="relative aspect-[9/16] overflow-hidden"
+      className="relative aspect-[2/3] overflow-hidden"
       style={{ background: gradient }}
     >
       {showVideo ? (
@@ -139,9 +139,6 @@ function ModePreview({
       )}
       <span className="absolute left-3 top-3 rounded-md border border-white/15 bg-black/45 px-2 py-1 font-mono text-[9.5px] font-semibold tracking-[0.12em] text-white">
         {badge}
-      </span>
-      <span className="absolute right-3 top-3 rounded-md border border-white/15 bg-black/45 px-1.5 py-1 font-mono text-[9.5px] font-semibold text-white/80">
-        9:16
       </span>
     </div>
   );
@@ -179,21 +176,6 @@ export function CreateModeGrid(): React.ReactElement {
               <p className="mt-2 flex-1 text-xs leading-relaxed text-cv-text-secondary">
                 {option.description}
               </p>
-
-              <div className="mt-3.5 flex flex-wrap gap-1.5">
-                {option.details.map(({ icon: DetailIcon, label }) => (
-                  <span
-                    key={label}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-cv-border bg-cv-bg-elevated px-2.5 py-1 text-[11px] font-medium text-cv-text-secondary"
-                  >
-                    <DetailIcon
-                      className="h-3 w-3 text-cv-text-tertiary"
-                      aria-hidden
-                    />
-                    {label}
-                  </span>
-                ))}
-              </div>
             </div>
           </Link>
         );

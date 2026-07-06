@@ -9,11 +9,13 @@ import {
   Loader2,
   Mic,
   Music,
+  Play,
   RotateCcw,
   Sparkles,
   Wand2,
+  X,
 } from "lucide-react";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { retryVideoGeneration } from "./actions";
 import type { VideoHistoryItem } from "./types";
 
@@ -35,17 +37,17 @@ const statusChips: Record<Variant, { label: string; className: string }> = {
   completed: {
     label: "Ready",
     className:
-      "border-[rgba(40,200,64,0.4)] bg-[rgba(40,200,64,0.16)] text-[#5fe27a]",
+      "border-[rgba(40,200,64,0.4)] bg-[#5fe27a] text-black",
   },
   running: {
     label: "Rendering",
     className:
-      "border-[rgba(232,184,75,0.4)] bg-[rgba(232,184,75,0.16)] text-[#f0c65f]",
+      "border-[rgba(232,184,75,0.4)] bg-[#f0c65f] text-black",
   },
   failed: {
     label: "Failed",
     className:
-      "border-[rgba(255,95,87,0.4)] bg-[rgba(255,95,87,0.16)] text-[#ff8a84]",
+      "border-[rgba(255,95,87,0.4)] bg-[#ff8a84] text-black",
   },
 };
 
@@ -56,9 +58,6 @@ const familyLabels: Record<string, string> = {
   gameplay: "Gameplay",
   fake_text: "Fake text",
 };
-
-/** Uniform preview stage: every aspect letterboxed into the same footprint. */
-const STAGE_FRAME_HEIGHT = 172;
 
 const aspectCss: Record<VideoHistoryItem["aspect"], string> = {
   "9:16": "9 / 16",
@@ -141,9 +140,11 @@ export function VideoHistoryCard({
     variant === "completed" && item.completedAt ? item.completedAt : item.createdAt,
   );
   const [retryMessage, setRetryMessage] = useState<string | null>(null);
+  const [playbackOpen, setPlaybackOpen] = useState(false);
   const [isRetryPending, startRetryTransition] = useTransition();
 
-  const canExport = variant === "completed" && Boolean(item.videoUrl);
+  const canPlay = variant === "completed" && Boolean(item.videoUrl);
+  const canExport = canPlay;
   const downloadName = `${(item.title ?? "creatvid").replace(/[^a-z0-9-_]/gi, "-").toLowerCase() || "creatvid"}-${item.id.slice(0, 8)}.mp4`;
   const durationLabel =
     item.videoDurationSecs && item.videoDurationSecs > 0
@@ -167,86 +168,110 @@ export function VideoHistoryCard({
   }
 
   return (
-    <article
-      data-variant={variant}
-      className={cn(
-        "group relative flex flex-col overflow-hidden rounded-[15px] border bg-cv-bg-surface transition duration-150",
-        "border-cv-border hover:-translate-y-[3px] hover:border-cv-border-strong",
-        highlight && "ring-1 ring-cv-gold-bright/60 shadow-[0_0_24px_var(--cv-gold-glow)]",
-      )}
-    >
-      <PreviewStage item={item} variant={variant} />
-
-      <div className="flex flex-1 flex-col p-[15px] pt-3.5">
-        <h3 className="truncate text-[13.5px] font-semibold text-cv-text-primary" title={title}>
-          {title}
-        </h3>
-        <p className="mt-[7px] flex items-center gap-2 font-mono text-[11px] font-medium text-cv-text-tertiary">
-          <span className="truncate">
-            {familyLabels[item.generatorFamily] ?? item.generatorFamily}
-          </span>
-          <span className="h-[3px] w-[3px] flex-none rounded-full bg-cv-text-tertiary" aria-hidden />
-          <span className="flex-none">{durationLabel}</span>
-          <span className="h-[3px] w-[3px] flex-none rounded-full bg-cv-text-tertiary" aria-hidden />
-          <span className="truncate">{relative}</span>
-        </p>
-
-        <StatusRow item={item} variant={variant} />
-        {retryMessage ? (
-          <p className="mt-2 text-[11px] leading-snug text-rose-300/80" role="alert">
-            {retryMessage}
-          </p>
-        ) : null}
-
-        <div className="min-h-3 flex-1" aria-hidden />
-
-        {variant === "failed" ? (
-          <button
-            type="button"
-            disabled={isRetryPending}
-            onClick={onRetryClick}
-            className="flex w-full items-center justify-center gap-[7px] rounded-[9px] border border-cv-border-strong bg-cv-bg-elevated py-[9px] text-[12.5px] font-semibold text-cv-text-primary transition hover:bg-cv-bg-card disabled:pointer-events-none disabled:opacity-50"
-            title="Start a fresh generation with the same settings"
-          >
-            {isRetryPending ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
-            ) : (
-              <RotateCcw className="h-3.5 w-3.5" aria-hidden />
-            )}
-            Retry
-          </button>
-        ) : canExport ? (
-          <a
-            href={item.videoUrl!}
-            download={downloadName}
-            target="_blank"
-            rel="noreferrer"
-            className="flex w-full items-center justify-center gap-[7px] rounded-[9px] bg-cv-accent py-[9px] text-[12.5px] font-semibold text-cv-accent-ink transition hover:bg-cv-accent-hover"
-            title="Download the rendered MP4"
-          >
-            <Download className="h-3.5 w-3.5" aria-hidden />
-            Export
-          </a>
-        ) : (
-          <button
-            type="button"
-            disabled
-            className="flex w-full cursor-not-allowed items-center justify-center gap-[7px] rounded-[9px] border border-cv-border bg-cv-bg-elevated/60 py-[9px] text-[12.5px] font-semibold text-cv-text-tertiary"
-            title="Available when render finishes"
-          >
-            <Download className="h-3.5 w-3.5" aria-hidden />
-            {variant === "running" ? "Rendering…" : "Export"}
-          </button>
+    <>
+      <article
+        data-variant={variant}
+        className={cn(
+          "group relative flex flex-col overflow-hidden rounded-[15px] border bg-cv-bg-surface transition duration-150",
+          "border-cv-border hover:-translate-y-[3px] hover:border-cv-border-strong",
+          highlight && "ring-1 ring-cv-gold-bright/60 shadow-[0_0_24px_var(--cv-gold-glow)]",
         )}
-      </div>
-    </article>
+      >
+        <PreviewStage item={item} variant={variant} />
+
+        <div className="flex flex-1 flex-col p-[15px] pt-3.5">
+          <h3 className="truncate text-[13.5px] font-semibold text-cv-text-primary" title={title}>
+            {title}
+          </h3>
+          <p className="mt-[7px] flex items-center gap-2 font-mono text-[11px] font-medium text-cv-text-tertiary">
+            <span className="truncate">
+              {familyLabels[item.generatorFamily] ?? item.generatorFamily}
+            </span>
+            <span className="h-[3px] w-[3px] flex-none rounded-full bg-cv-text-tertiary" aria-hidden />
+            <span className="flex-none">{durationLabel}</span>
+            <span className="h-[3px] w-[3px] flex-none rounded-full bg-cv-text-tertiary" aria-hidden />
+            <span className="truncate">{relative}</span>
+          </p>
+
+          <StatusRow item={item} variant={variant} />
+          {retryMessage ? (
+            <p className="mt-2 text-[11px] leading-snug text-rose-300/80" role="alert">
+              {retryMessage}
+            </p>
+          ) : null}
+
+          <div className="min-h-3 flex-1" aria-hidden />
+
+          {variant === "failed" ? (
+            <button
+              type="button"
+              disabled={isRetryPending}
+              onClick={onRetryClick}
+              className="flex w-full items-center justify-center gap-[7px] rounded-[9px] border border-cv-border-strong bg-cv-bg-elevated py-[9px] text-[12.5px] font-semibold text-cv-text-primary transition hover:bg-cv-bg-card disabled:pointer-events-none disabled:opacity-50"
+              title="Start a fresh generation with the same settings"
+            >
+              {isRetryPending ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+              ) : (
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden />
+              )}
+              Retry
+            </button>
+          ) : (
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                disabled={!canPlay}
+                onClick={() => setPlaybackOpen(true)}
+                className={cn(
+                  "flex items-center justify-center gap-[7px] rounded-[9px] border py-[9px] text-[12.5px] font-semibold transition",
+                  canPlay
+                    ? "border-cv-border-strong bg-cv-bg-elevated text-cv-text-primary hover:bg-cv-bg-card"
+                    : "cursor-not-allowed border-cv-border bg-cv-bg-elevated/60 text-cv-text-tertiary",
+                )}
+                title={canPlay ? "Play rendered video" : "Available when render finishes"}
+              >
+                <Play className="h-3.5 w-3.5" aria-hidden />
+                Play
+              </button>
+              {canExport ? (
+                <a
+                  href={item.videoUrl!}
+                  download={downloadName}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex items-center justify-center gap-[7px] rounded-[9px] bg-cv-accent py-[9px] text-[12.5px] font-semibold text-cv-accent-ink transition hover:bg-cv-accent-hover"
+                  title="Download the rendered MP4"
+                >
+                  <Download className="h-3.5 w-3.5" aria-hidden />
+                  Export
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  disabled
+                  className="flex cursor-not-allowed items-center justify-center gap-[7px] rounded-[9px] border border-cv-border bg-cv-bg-elevated/60 py-[9px] text-[12.5px] font-semibold text-cv-text-tertiary"
+                  title="Available when render finishes"
+                >
+                  <Download className="h-3.5 w-3.5" aria-hidden />
+                  Export
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      </article>
+
+      {playbackOpen && canPlay ? (
+        <PlaybackModal item={item} title={title} onClose={() => setPlaybackOpen(false)} />
+      ) : null}
+    </>
   );
 }
 
 /**
- * Uniform preview stage: the card footprint never changes, and each video is
- * letterboxed inside it as a frame with its true aspect ratio (9:16 pillar,
- * 16:9 wide, 1:1 square), matching the design's projects grid.
+ * History cards use a uniform 9:16 poster, like the dashboard recent grid.
+ * Playback keeps the true render aspect inside the modal.
  */
 function PreviewStage({
   item,
@@ -255,52 +280,113 @@ function PreviewStage({
   item: VideoHistoryItem;
   variant: Variant;
 }): React.ReactElement {
-  const hasVideo = variant === "completed" && Boolean(item.videoUrl);
   const chip = statusChips[variant];
 
   return (
-    <div className="relative flex h-[196px] items-center justify-center border-b border-cv-border bg-cv-bg-deep bg-[radial-gradient(circle_at_center,rgba(255,255,255,0.04),transparent_70%)] p-3">
+    <div className="relative aspect-[9/16] overflow-hidden border-b border-cv-border bg-cv-bg-elevated">
       <span
         className={`absolute left-[11px] top-[11px] z-[2] rounded-[5px] border px-[7px] py-[3px] font-mono text-[8.5px] font-semibold ${chip.className}`}
       >
         {chip.label}
       </span>
-      <span className="absolute right-[11px] top-[11px] z-[2] rounded-[5px] border border-white/15 bg-black/50 px-[7px] py-[3px] font-mono text-[8.5px] font-semibold text-white/85">
-        {item.aspect}
-      </span>
 
-      <div
-        className="relative max-w-full overflow-hidden rounded-[10px] bg-cv-bg-elevated shadow-[0_6px_20px_rgba(0,0,0,0.4)]"
-        style={{
-          height: STAGE_FRAME_HEIGHT,
-          aspectRatio: aspectCss[item.aspect],
-        }}
+      {item.thumbnailUrl ? (
+        // Plain <img> on purpose — Cloudflare R2 hosts these and we don't want
+        // Next/Image's remote-host config friction for asset URLs that change
+        // per generation. Cache headers are set at upload time.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={item.thumbnailUrl}
+          alt=""
+          className="absolute inset-0 h-full w-full object-cover"
+          loading="lazy"
+        />
+      ) : (
+        <FramePlaceholder variant={variant} item={item} />
+      )}
+    </div>
+  );
+}
+
+function modalFrameStyle(aspect: VideoHistoryItem["aspect"]) {
+  if (aspect === "16:9") {
+    return { height: "min(78vh, 560px)", aspectRatio: aspectCss[aspect] };
+  }
+  if (aspect === "1:1") {
+    return { width: "min(92vw, 78vh, 720px)", aspectRatio: aspectCss[aspect] };
+  }
+  return { height: "min(78vh, 760px)", aspectRatio: aspectCss[aspect] };
+}
+
+function PlaybackModal({
+  item,
+  title,
+  onClose,
+}: {
+  item: VideoHistoryItem;
+  title: string;
+  onClose: () => void;
+}): React.ReactElement {
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent): void {
+      if (event.key === "Escape") {
+        onClose();
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
+
+  return (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+      <button
+        type="button"
+        className="absolute inset-0 bg-black/75 backdrop-blur-sm"
+        aria-label="Close video preview"
+        onClick={onClose}
+      />
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={`history-video-title-${item.id}`}
+        className="relative z-[1] max-w-[calc(100vw-2rem)] rounded-2xl border border-cv-border-strong bg-cv-bg-surface p-3 shadow-[0_24px_80px_rgba(0,0,0,0.55)]"
       >
-        {hasVideo ? (
+        <div className="mb-3 flex items-center justify-between gap-3 px-1">
+          <div className="min-w-0">
+            <h2
+              id={`history-video-title-${item.id}`}
+              className="truncate text-sm font-semibold text-cv-text-primary"
+            >
+              {title}
+            </h2>
+            <p className="mt-0.5 font-mono text-[11px] text-cv-text-tertiary">
+              {item.aspect}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex h-9 w-9 flex-none items-center justify-center rounded-full border border-cv-border bg-cv-bg-deep text-cv-text-secondary transition hover:border-cv-border-strong hover:text-cv-text-primary"
+            aria-label="Close video preview"
+          >
+            <X className="h-4 w-4" aria-hidden />
+          </button>
+        </div>
+        <div
+          className="relative mx-auto overflow-hidden rounded-xl border border-cv-border bg-black"
+          style={modalFrameStyle(item.aspect)}
+        >
           <video
-            src={item.videoUrl!}
+            src={item.videoUrl ?? undefined}
             poster={item.thumbnailUrl ?? undefined}
-            className="absolute inset-0 h-full w-full object-cover"
-            muted
+            className="absolute inset-0 h-full w-full object-contain"
+            controls
+            autoPlay
             playsInline
             preload="metadata"
-            controls
           />
-        ) : item.thumbnailUrl ? (
-          // Plain <img> on purpose — Cloudflare R2 hosts these and we don't want
-          // Next/Image's remote-host config friction for asset URLs that change
-          // per generation. Cache headers are set at upload time.
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={item.thumbnailUrl}
-            alt=""
-            className="absolute inset-0 h-full w-full object-cover"
-            loading="lazy"
-          />
-        ) : (
-          <FramePlaceholder variant={variant} item={item} />
-        )}
-      </div>
+        </div>
+      </section>
     </div>
   );
 }
