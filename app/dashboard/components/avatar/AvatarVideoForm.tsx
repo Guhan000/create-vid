@@ -113,6 +113,9 @@ function PlayingBars({ label }: { label: string }): React.ReactElement {
   );
 }
 
+const MONO_KICKER_CLASS =
+  "font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-cv-text-tertiary";
+
 function PreviewButton({
   isPlaying,
   loading,
@@ -607,13 +610,6 @@ export function AvatarVideoForm({
             <FormSection
               title="Brief"
               required
-              hint={
-                scriptMode
-                  ? "Paste the exact script"
-                  : isTalkingCharacter
-                    ? "Character, meme setup, topic, hook, voice, CTA"
-                    : "Idea, product, tone, hook, and CTA"
-              }
               hintId={briefHintId}
             >
               <label className="block" htmlFor={briefFieldId}>
@@ -642,7 +638,6 @@ export function AvatarVideoForm({
             {!isTalkingCharacter ? (
               <FormSection
                 title="Avatar"
-                hint="The presenter image animated for this clip"
               >
                 <div className="cv-scrollbar-dashboard max-h-[min(340px,44vh)] overflow-y-auto rounded-lg border border-cv-border bg-cv-bg-deep/40 p-2">
                 {isAvatarOptionsLoading ? (
@@ -707,11 +702,6 @@ export function AvatarVideoForm({
 
             <FormSection
               title="Video quality"
-              hint={
-                isTalkingCharacter
-                  ? "Output resolution for the animated character clip"
-                  : "Output resolution for the avatar clip"
-              }
             >
               <div
                 className="grid grid-cols-1 gap-2 sm:grid-cols-2"
@@ -738,7 +728,6 @@ export function AvatarVideoForm({
 
             <FormSection
               title="Format"
-              hint="Open the preview to see the new frame"
             >
               <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
                 <div className="min-w-0 space-y-1.5">
@@ -774,11 +763,6 @@ export function AvatarVideoForm({
 
             <FormSection
               title="Audio & captions"
-              hint={
-                isTalkingCharacter
-                  ? "Generated video audio or a manual voiceover"
-                  : "Avatar videos require a voice for lip-sync"
-              }
             >
               <div className="flex flex-col gap-2">
                 {isTalkingCharacter ? (
@@ -843,16 +827,6 @@ export function AvatarVideoForm({
               estimateCredits={creditEstimate.total}
               balance={creditBalance}
               meta={`${durationSeconds}s · ${aspect}`}
-              hint={
-                generateMessage ??
-                (!canSubmit
-                  ? isTalkingCharacter
-                    ? voiceSource === "manual"
-                      ? "Add a brief and keep a manual voice selected to continue."
-                      : "Add a brief for the generated character video to continue."
-                    : "Add a brief, choose an avatar, and keep a voice selected to continue."
-                  : null)
-              }
               pending={isGeneratePending}
               disabled={!canSubmit}
               onGenerate={onGenerateVideoClick}
@@ -860,48 +834,23 @@ export function AvatarVideoForm({
           </div>
         </div>
 
-        <aside className="hidden min-h-0 xl:block">
-          <div className="cv-scrollbar-dashboard sticky top-0 max-h-[calc(100dvh-8.5rem)] space-y-3 overflow-y-auto pr-0.5">
-            <div className="overflow-hidden rounded-lg border border-cv-border bg-cv-bg-surface">
-              <VideoPreviewPanel
+         <aside className="hidden min-h-0 xl:block">
+                  <div className="cv-scrollbar-dashboard sticky top-0 max-h-[calc(100dvh-8.5rem)] space-y-3 overflow-y-auto pr-0.5">
+                    <div className={cn(MONO_KICKER_CLASS, "flex items-baseline justify-between")}>
+                      <span>Sample</span>
+                      <span className="normal-case tracking-normal text-cv-text-secondary">
+                        {isTalkingCharacter
+                          ? "Talking character"
+                          : "Avatar"}{" "}
+                      </span>
+                    </div>
+                    <VideoPreviewPanel
                 aspect={aspect}
                 durationSeconds={durationSeconds}
                 exampleKey={isTalkingCharacter ? "talking-character" : "avatar"}
               />
-            </div>
-            <div className="overflow-hidden rounded-lg border border-cv-border bg-cv-bg-surface">
-              <div className="flex items-baseline justify-between border-b border-cv-border px-3 py-2">
-                <h3 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-cv-text-tertiary">
-                  Cost estimate
-                </h3>
-                <span className="text-[11px] tabular-nums text-cv-text-tertiary">
-                  {durationSeconds}s · {aspect}
-                </span>
-              </div>
-              <dl className="px-3 py-1.5">
-                {creditEstimate.lines.map((line) => (
-                  <div
-                    key={line.key}
-                    className="flex items-baseline justify-between gap-3 py-1"
-                  >
-                    <dt className="min-w-0 truncate text-xs text-cv-text-secondary" title={line.detail}>
-                      {line.label}
-                    </dt>
-                    <dd className="shrink-0 text-xs tabular-nums text-cv-text-secondary">
-                      {line.credits}
-                    </dd>
                   </div>
-                ))}
-                <div className="mt-1 flex items-baseline justify-between gap-3 border-t border-cv-border py-2">
-                  <dt className="text-xs font-semibold text-cv-text-primary">Total</dt>
-                  <dd className="shrink-0 text-sm font-semibold tabular-nums text-cv-gold-bright">
-                    {creditEstimate.total}
-                  </dd>
-                </div>
-              </dl>
-            </div>
-          </div>
-        </aside>
+                </aside>
         </div>
       </div>
 

@@ -246,15 +246,11 @@ export function SchedulePostDashboard({
       <div className="space-y-6">
         <div className="flex flex-col gap-4 border-b border-cv-border pb-5 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-cv-text-tertiary">
-              Publishing
-            </p>
             <h1 className="mt-2 font-display text-[26px] font-bold tracking-tight text-cv-text-primary">
               Schedule Post
             </h1>
             <p className="mt-2 max-w-xl text-sm leading-relaxed text-cv-text-secondary">
-              Schedule completed CreatVid videos to YouTube. Instagram and TikTok
-              are staged here for approval and launch later.
+              Schedule completed CreatVid videos to YouTube. Instagram and TikTok.
             </p>
           </div>
           <button
@@ -296,7 +292,6 @@ export function SchedulePostDashboard({
               pending={isPending}
               onCancel={cancelPost}
             />
-            <ComingSoonPanel />
           </aside>
         </div>
 

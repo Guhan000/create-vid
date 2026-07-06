@@ -1072,7 +1072,6 @@ export function FacelessVideoForm({
             {isGameplay ? (
               <FormSection
                 title="Gameplay"
-                hint="Pick a game, then one of its portrait clips"
               >
                 <div className="space-y-4">
                   <fieldset className="grid grid-cols-2 gap-2 lg:grid-cols-5">
@@ -1133,7 +1132,6 @@ export function FacelessVideoForm({
             {!isGameplay ? (
             <FormSection
               title="Video type"
-              hint="How visuals are produced"
             >
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Video type">
                 {VIDEO_TYPES.map((opt) => (
@@ -1160,7 +1158,6 @@ export function FacelessVideoForm({
             {!isGameplay && videoType === "moving" ? (
               <FormSection
                 title="Image quality"
-                hint="Model used for Moving Image scenes"
               >
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Image quality">
                   {IMAGE_QUALITY_OPTIONS.map((option) => (
@@ -1180,7 +1177,6 @@ export function FacelessVideoForm({
             {!isGameplay && videoType === "full_ai" ? (
               <FormSection
                 title="Full AI quality"
-                hint="Image model and generated-clip resolution per scene"
               >
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Full AI quality">
                   {FULL_AI_QUALITY_OPTIONS.map((option) => (
@@ -1239,7 +1235,6 @@ export function FacelessVideoForm({
             {!isGameplay && videoType !== "stock" ? (
               <FormSection
                 title="Video style"
-                hint="One visual system carried across every scene"
               >
                 <div className="cv-scrollbar-dashboard max-h-[min(340px,44vh)] overflow-y-auto rounded-lg border border-cv-border bg-cv-bg-deep/40 p-2">
                   <div
@@ -1315,14 +1310,6 @@ export function FacelessVideoForm({
               estimateCredits={creditEstimate.total}
               balance={creditBalance}
               meta={`${durationSeconds}s · ${isGameplay ? "9:16" : aspect}`}
-              hint={
-                generateMessage ??
-                (!canSubmit
-                  ? isGameplay
-                    ? "Add a brief and choose a gameplay clip to enable Generate."
-                    : "Add a brief with at least a few words to enable Generate."
-                  : null)
-              }
               pending={isGeneratePending}
               disabled={!canSubmit}
               onGenerate={onGenerateVideoClick}
@@ -1342,11 +1329,9 @@ export function FacelessVideoForm({
                     : videoType === "stock"
                       ? "Stock"
                       : "Moving image"}{" "}
-                · {isGameplay ? "9:16" : aspect}
               </span>
             </div>
             <VideoPreviewPanel
-              variant="compact"
               aspect={isGameplay ? "9:16" : aspect}
               durationSeconds={durationSeconds}
               exampleKey={
@@ -1359,67 +1344,6 @@ export function FacelessVideoForm({
                       : "faceless-moving"
               }
             />
-            <div className="rounded-xl border border-cv-border bg-cv-bg-surface px-4 py-3.5">
-              <h3 className={cn(MONO_KICKER_CLASS, "mb-3")}>Output</h3>
-              <dl className="space-y-[9px]">
-                {(() => {
-                  const resLabel = isGameplay
-                    ? "1080×1920"
-                    : aspect === "16:9"
-                      ? "1920×1080"
-                      : aspect === "1:1"
-                        ? "1080×1080"
-                        : "1080×1920";
-                  const sceneCount = { 30: 4, 60: 8, 90: 12 }[durationSeconds];
-                  const rows: { label: string; value: string }[] = [
-                    { label: "Resolution", value: resLabel },
-                    { label: "Length", value: `${durationSeconds}s · ~${sceneCount} scenes` },
-                    {
-                      label: "Voice",
-                      value: voice === null ? "No voiceover" : voice?.name ?? selectedVoiceName,
-                    },
-                    { label: "Captions", value: caption?.label ?? "Off" },
-                  ];
-                  return rows.map((row) => (
-                    <div
-                      key={row.label}
-                      className="flex items-baseline justify-between gap-3 text-[12.5px]"
-                    >
-                      <dt className="min-w-0 truncate text-cv-text-secondary">
-                        {row.label}
-                      </dt>
-                      <dd className="min-w-0 shrink-0 truncate font-mono tabular-nums text-cv-text-primary">
-                        {row.value}
-                      </dd>
-                    </div>
-                  ));
-                })()}
-              </dl>
-            </div>
-            <div className="rounded-xl border border-cv-border bg-cv-bg-surface px-4 py-3.5">
-              <h3 className={cn(MONO_KICKER_CLASS, "mb-3")}>Cost estimate</h3>
-              <dl className="space-y-[9px]">
-                {creditEstimate.lines.map((line) => (
-                  <div
-                    key={line.key}
-                    className="flex items-baseline justify-between gap-3 text-[12.5px]"
-                  >
-                    <dt className="min-w-0 truncate text-cv-text-secondary" title={line.detail}>
-                      {line.label}
-                    </dt>
-                    <dd className="shrink-0 font-mono tabular-nums text-cv-text-primary">
-                      {line.credits}
-                    </dd>
-                  </div>
-                ))}
-                <div className="!mt-3 flex items-baseline justify-between gap-3 border-t border-cv-border pt-2.5 text-[12.5px]">
-                  <dt className="font-semibold text-cv-text-primary">Total</dt>
-                  <dd className="shrink-0 font-mono text-sm font-semibold tabular-nums text-cv-gold-bright">
-                    {creditEstimate.total}
-                  </dd>
-                </div>
-              </dl>
-            </div>
           </div>
         </aside>
         </div>
