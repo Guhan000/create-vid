@@ -8,17 +8,17 @@ export const VIDEO_TYPES: {
   {
     id: "moving",
     label: "Moving Image",
-    description: "Ken Burns–style motion over stills or light animation.",
+    description: "Bring still images to life with smooth cinematic motion.",
   },
   {
     id: "full_ai",
     label: "Full AI Video",
-    description: "Scene-level AI generation for richer, dynamic visuals.",
+    description: "Generate rich AI-made scenes with dynamic visuals and motion.",
   },
   {
     id: "stock",
     label: "Stock",
-    description: "Curated stock footage cuts—no creative style layer.",
+    description: "Create clean videos using curated stock footage matched to your topic.",
   },
 ];
 
@@ -51,21 +51,21 @@ export const IMAGE_QUALITY_OPTIONS: {
   {
     id: "low",
     label: "Low",
-    description: "Fast drafts with the current lightweight image model.",
+    description: "Fast Preview. Quick Draft.",
     modelLabel: "Flux Schnell",
     credits: 0,
   },
   {
     id: "high",
     label: "High",
-    description: "Sharper images for polished moving-image videos.",
+    description: "Sharp Detail. Balanced Quality",
     modelLabel: "Flux 2 Pro",
     credits: 6,
   },
   {
     id: "ultra_high",
     label: "Ultra High",
-    description: "Maximum image quality for premium visual scenes.",
+    description: "Premium Realism. Premium Realism",
     modelLabel: "Flux 2 Max",
     credits: 12,
   },
@@ -82,7 +82,7 @@ export const FULL_AI_QUALITY_OPTIONS: {
   {
     id: "high",
     label: "High",
-    description: "Balanced Full AI clips with polished scene images and 720p generated motion.",
+    description: "Balanced Full AI clips.",
     imageModelLabel: "Flux 2 Pro",
     videoModelLabel: "Pruna P-Video",
     resolutionLabel: "720p",
@@ -90,7 +90,7 @@ export const FULL_AI_QUALITY_OPTIONS: {
   {
     id: "ultra_high",
     label: "Ultra High",
-    description: "Sharper image foundation and 1080p generated motion for premium Full AI output.",
+    description: "Sharper Premium Quality.",
     imageModelLabel: "Flux 2 Max",
     videoModelLabel: "Pruna P-Video",
     resolutionLabel: "1080p",
@@ -128,9 +128,9 @@ export const ASPECT_RATIOS: {
   label: string;
   hint: string;
 }[] = [
-  { id: "9:16", label: "Portrait", hint: "Shorts · Reels · TikTok" },
-  { id: "16:9", label: "Landscape", hint: "YouTube · Web" },
-  { id: "1:1", label: "Square", hint: "Feed · Ads" },
+  { id: "9:16", label: "Portrait (9:16)", hint: "Shorts · Reels · TikTok" },
+  { id: "16:9", label: "Landscape (16:9)", hint: "YouTube · Web" },
+  { id: "1:1", label: "Square (1:1)", hint: "Feed · Ads" },
 ];
 
 export type DurationSecondsId = 30 | 60 | 90;

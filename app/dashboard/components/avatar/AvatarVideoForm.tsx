@@ -702,31 +702,7 @@ export function AvatarVideoForm({
                 </div>
               </FormSection>
             ) : (
-              <FormSection
-                title="Character format"
-                hint="An original character frame animated into a talking presenter"
-              >
-                <div className="grid gap-2 sm:grid-cols-2">
-                  <div className="rounded-lg border border-cv-border bg-cv-bg-elevated/40 p-3">
-                    <p className="text-[13px] font-semibold text-cv-text-primary">
-                      3D talking character
-                    </p>
-                    <p className="mt-1 text-xs leading-relaxed text-cv-text-tertiary">
-                      The prompt is shaped into a single original character with
-                      readable face, mouth, and camera framing for lip-sync.
-                    </p>
-                  </div>
-                  <div className="rounded-lg border border-cv-border bg-cv-bg-elevated/40 p-3">
-                    <p className="text-[13px] font-semibold text-cv-text-primary">
-                      Brainrot social pacing
-                    </p>
-                    <p className="mt-1 text-xs leading-relaxed text-cv-text-tertiary">
-                      The driver prompt pushes expressive meme-ready delivery
-                      while blocking captions, logos, watermarks, and random text.
-                    </p>
-                  </div>
-                </div>
-              </FormSection>
+              <></>
             )}
 
             <FormSection
@@ -773,8 +749,7 @@ export function AvatarVideoForm({
                     ariaLabel="Aspect ratio"
                     options={ASPECT_RATIOS.map((r) => ({
                       id: r.id,
-                      label: r.id,
-                      sublabel: r.hint,
+                      label: r.label,
                     }))}
                     value={aspect}
                     onChange={setAspect}
@@ -789,7 +764,6 @@ export function AvatarVideoForm({
                     options={DURATION_OPTIONS.map((d) => ({
                       id: d.id,
                       label: d.label,
-                      sublabel: d.hint,
                     }))}
                     value={durationSeconds}
                     onChange={setDurationSeconds}
@@ -813,12 +787,12 @@ export function AvatarVideoForm({
                       {
                         id: "manual" as const,
                         label: "Manual voiceover",
-                        description: "Use ElevenLabs voice preview and pass MP3 to P-Video.",
+                        description: "Use ElevenLabs voice preview and attach it with video.",
                       },
                       {
                         id: "video" as const,
                         label: "Voice from video",
-                        description: "Let P-Video generate speech/audio from the script.",
+                        description: "Let Video Model generate speech/audio from the script.",
                       },
                     ].map((option) => (
                       <OptionCard

@@ -1055,14 +1055,13 @@ export function FacelessVideoForm({
                   rows={4}
                   required
                   aria-describedby={briefHintId}
-                  placeholder="Topic, angle, and audience. Example: Why deep-sea creatures glow — fast-paced, for a science-curious TikTok audience, end with a question."
+                  placeholder="Create a cinematic video explaining why octopuses are so intelligent, using realistic underwater scenes with a surprising ending."
                   className="min-h-[140px] w-full resize-y rounded-xl border border-cv-border-strong bg-cv-bg-surface px-4 py-4 text-[14.5px] leading-[1.55] text-cv-text-primary transition placeholder:text-cv-text-tertiary focus:border-cv-accent focus:outline-none"
                 />
               </label>
               <div className="mt-2 flex items-baseline justify-between gap-3 text-xs text-cv-text-tertiary">
                 <span id={briefHintId}>
-                  We generate a scene-by-scene script from this. You can edit it
-                  before render.
+                  We generate a scene-by-scene script from this.
                 </span>
                 <span className="shrink-0 font-mono tabular-nums">
                   {brief.length.toLocaleString()} chars
@@ -1134,7 +1133,7 @@ export function FacelessVideoForm({
             {!isGameplay ? (
             <FormSection
               title="Video type"
-              hint="How visuals are produced — this drives most of the cost"
+              hint="How visuals are produced"
             >
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Video type">
                 {VIDEO_TYPES.map((opt) => (
@@ -1151,7 +1150,6 @@ export function FacelessVideoForm({
                       />
                     }
                     title={opt.label}
-                    meta={VIDEO_TYPE_COST_HINT[opt.id]}
                     description={opt.description}
                   />
                 ))}
@@ -1171,8 +1169,7 @@ export function FacelessVideoForm({
                       selected={imageQuality === option.id}
                       onSelect={() => setImageQuality(option.id)}
                       title={option.label}
-                      meta={option.credits > 0 ? `+${option.credits} cr` : "included"}
-                      description={option.modelLabel}
+                      description={option.description}
                       className="p-2.5"
                     />
                   ))}
@@ -1193,7 +1190,7 @@ export function FacelessVideoForm({
                       onSelect={() => setFullAiQuality(option.id)}
                       title={option.label}
                       meta={option.resolutionLabel}
-                      description={`${option.imageModelLabel} · ${option.videoModelLabel}`}
+                      description={`${option.description}`}
                       className="p-2.5"
                     />
                   ))}
@@ -1203,7 +1200,6 @@ export function FacelessVideoForm({
 
             <FormSection
               title="Format"
-              hint="Preview on the right updates to match"
             >
               <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
                 <div className="min-w-0 space-y-1.5">
@@ -1214,8 +1210,7 @@ export function FacelessVideoForm({
                     ariaLabel="Aspect ratio"
                     options={ASPECT_RATIOS.filter((r) => !isGameplay || r.id === "9:16").map((r) => ({
                       id: r.id,
-                      label: r.id,
-                      sublabel: r.hint,
+                      label: r.label,
                       disabled: isGameplay,
                     }))}
                     value={isGameplay ? "9:16" : aspect}
@@ -1233,7 +1228,7 @@ export function FacelessVideoForm({
                     options={DURATION_OPTIONS.map((d) => ({
                       id: d.id,
                       label: d.label,
-                      sublabel: d.hint,
+                      // sublabel: d.hint,
                     }))}
                     value={durationSeconds}
                     onChange={setDurationSeconds}
@@ -1274,7 +1269,6 @@ export function FacelessVideoForm({
 
             <FormSection
               title="Audio, captions & motion"
-              hint="Estimate includes your current picks"
             >
               <div className="space-y-2">
                 <SettingRow
