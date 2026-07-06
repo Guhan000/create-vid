@@ -23,7 +23,11 @@ export default async function DashboardLayout({
   const credits = account?.balance ?? 0;
 
   return (
-    <DashboardShell userEmail={userEmail} credits={credits}>
+    <DashboardShell
+      userEmail={userEmail}
+      credits={credits}
+      isSubscribed={Boolean(account?.plan_id)}
+    >
       {children}
     </DashboardShell>
   );

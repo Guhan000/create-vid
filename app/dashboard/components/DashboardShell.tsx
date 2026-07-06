@@ -3,18 +3,22 @@
 import { cn } from "@/lib/utils";
 import {
   BarChart3,
+  ChevronsUpDown,
   Clapperboard,
   Coins,
   CreditCard,
   History,
   Home,
+  LogOut,
   Menu,
   PanelLeft,
   Send,
+  UserRound,
   type LucideIcon,
 } from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 type NavEntry = {
@@ -139,6 +143,10 @@ const routeContexts = [
     match: (path: string) => path.startsWith("/dashboard/billing"),
     title: "Billing",
   },
+  {
+    match: (path: string) => path.startsWith("/dashboard/account"),
+    title: "Account",
+  },
 ] as const;
 
 function loadCollapsed(): boolean {
@@ -163,13 +171,202 @@ function normalizeCredits(value: number): number {
   return Number.isFinite(value) ? Math.max(0, value) : 0;
 }
 
+function AccountMenu({
+  userEmail,
+  initials,
+  isSubscribed,
+  collapsed,
+  onNavigate,
+}: {
+  userEmail: string;
+  initials: string;
+  isSubscribed: boolean;
+  collapsed: boolean;
+  onNavigate?: () => void;
+}): React.ReactElement {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+
+    function onPointerDown(event: PointerEvent): void {
+      if (menuRef.current?.contains(event.target as Node)) return;
+      setOpen(false);
+    }
+
+    function onKeyDown(event: KeyboardEvent): void {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setOpen(false);
+      }
+    }
+
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
+  async function onLogout(): Promise<void> {
+    setOpen(false);
+    onNavigate?.();
+    await createClient().auth.signOut();
+    router.push("/");
+    router.refresh();
+  }
+
+  const compact = collapsed && !onNavigate;
+
+  return (
+    <div
+      ref={menuRef}
+      className={cn(
+        "relative",
+        compact ? "flex justify-center" : "",
+      )}
+    >
+      {open ? (
+        <div
+          className={cn(
+            "absolute z-50 overflow-hidden rounded-xl border border-cv-border-strong bg-cv-bg-surface shadow-[0_18px_50px_rgba(0,0,0,0.52)]",
+            compact
+              ? "bottom-3 left-[calc(100%+0.5rem)] w-64"
+              : "bottom-[calc(100%+0.5rem)] left-3 right-3",
+          )}
+        >
+          <div className="flex items-center gap-3 border-b border-cv-border px-3.5 py-3">
+            <span
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-cv-border bg-cv-bg-deep font-mono text-[11px] font-semibold text-cv-gold-bright"
+              aria-hidden
+            >
+              {initials}
+            </span>
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-semibold text-cv-text-primary">
+                CreatVid
+              </span>
+              <span className="block truncate text-xs text-cv-text-secondary">
+                {userEmail}
+              </span>
+            </span>
+          </div>
+          <div className="border-b border-cv-border p-1.5">
+            <AccountMenuLink
+              href="/dashboard"
+              icon={Home}
+              label="Home"
+              onNavigate={() => {
+                setOpen(false);
+                onNavigate?.();
+              }}
+            />
+            <AccountMenuLink
+              href="/dashboard/account"
+              icon={UserRound}
+              label="Account"
+              onNavigate={() => {
+                setOpen(false);
+                onNavigate?.();
+              }}
+            />
+            <AccountMenuLink
+              href="/dashboard/billing"
+              icon={CreditCard}
+              label="Billing"
+              onNavigate={() => {
+                setOpen(false);
+                onNavigate?.();
+              }}
+            />
+          </div>
+          <div className="p-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                void onLogout();
+              }}
+              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm font-medium text-cv-text-secondary transition hover:bg-cv-bg-elevated hover:text-cv-text-primary"
+            >
+              <LogOut className="h-4 w-4 shrink-0 text-cv-text-tertiary" aria-hidden />
+              Log out
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        title={compact ? userEmail : undefined}
+        className={cn(
+          "group flex min-w-0 items-center rounded-xl border border-cv-border bg-cv-bg-elevated/65 text-left transition hover:border-cv-border-strong hover:bg-cv-bg-elevated",
+          compact ? "h-9 w-9 justify-center" : "w-full gap-2.5 px-2.5 py-2.5",
+        )}
+      >
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-cv-bg-deep font-mono text-[10px] font-semibold text-cv-gold-bright">
+          {initials}
+        </span>
+        {compact ? (
+          <span className="sr-only">Open account menu</span>
+        ) : (
+          <>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[12.5px] font-semibold text-cv-text-primary">
+                {userEmail}
+              </span>
+              <span className="block truncate text-[11px] text-cv-text-tertiary">
+                {isSubscribed ? "Subscribed" : "Free plan"}
+              </span>
+            </span>
+            <ChevronsUpDown
+              className="h-4 w-4 shrink-0 text-cv-text-tertiary transition group-hover:text-cv-text-secondary"
+              aria-hidden
+            />
+          </>
+        )}
+      </button>
+    </div>
+  );
+}
+
+function AccountMenuLink({
+  href,
+  icon: Icon,
+  label,
+  onNavigate,
+}: {
+  href: string;
+  icon: LucideIcon;
+  label: string;
+  onNavigate: () => void;
+}): React.ReactElement {
+  return (
+    <Link
+      href={href}
+      onClick={onNavigate}
+      className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-cv-text-secondary transition hover:bg-cv-bg-elevated hover:text-cv-text-primary"
+    >
+      <Icon className="h-4 w-4 shrink-0 text-cv-text-tertiary" aria-hidden />
+      {label}
+    </Link>
+  );
+}
+
 export function DashboardShell({
   userEmail,
   credits,
+  isSubscribed,
   children,
 }: {
   userEmail: string;
   credits: number;
+  isSubscribed: boolean;
   children: React.ReactNode;
 }): React.ReactElement {
   const pathname = usePathname();
@@ -380,50 +577,63 @@ export function DashboardShell({
     </nav>
   );
 
-  const sidebarFooter = (onNavigate?: () => void) =>
-    collapsed && !onNavigate ? (
-      <div className="flex shrink-0 justify-center border-t border-cv-border py-3">
-        <div
-          title={`${userEmail} · ${creditsLabel} credits`}
-          className="flex h-8 w-8 cursor-default items-center justify-center rounded-full border border-cv-border bg-cv-bg-card text-[10px] font-semibold text-cv-text-secondary"
-          aria-label={`${userEmail}, ${creditsLabel} credits`}
-        >
-          {initials}
-        </div>
-      </div>
-    ) : (
-      <div className="shrink-0 space-y-2.5 border-t border-cv-border p-3">
-        <div className="flex items-center justify-between gap-2 rounded-xl border border-cv-border bg-cv-bg-elevated px-3.5 py-3">
-          <div className="min-w-0">
-            <div className="font-mono text-lg font-semibold tabular-nums leading-none text-cv-text-primary">
-              {creditsLabel}
-            </div>
-            <div className="mt-1 text-[11px] text-cv-text-tertiary">credits</div>
-          </div>
+  const sidebarFooter = (onNavigate?: () => void) => (
+    <div
+      className={cn(
+        "shrink-0 border-t border-cv-border",
+        collapsed && !onNavigate ? "p-2.5" : "p-3",
+      )}
+    >
+      <div
+        className={cn(
+          "mb-2",
+          collapsed && !onNavigate ? "flex justify-center" : "",
+        )}
+      >
+        {isSubscribed ? (
           <Link
             href="/dashboard/billing"
             onClick={onNavigate}
-            className="shrink-0 rounded-lg border border-cv-accent bg-cv-gold-wash px-2.5 py-1.5 text-xs font-semibold text-cv-gold-bright transition hover:brightness-110"
+            title={`${creditsLabel} credits`}
+            className={cn(
+              "flex items-center border border-cv-gold-muted bg-cv-gold-subtle font-mono font-semibold tabular-nums text-cv-gold-bright transition hover:border-cv-border-strong hover:bg-cv-bg-elevated",
+              collapsed && !onNavigate
+                ? "h-9 w-9 justify-center rounded-lg text-[10px]"
+                : "w-full justify-between rounded-xl px-3 py-2 text-[12px]",
+            )}
           >
-            Buy more
-          </Link>
-        </div>
-        <div className="flex items-center gap-2.5 px-0.5 py-1">
-          <span
-            className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-lg bg-cv-bg-card font-mono text-[10px] font-semibold text-cv-text-secondary"
-            aria-hidden
-          >
-            {initials}
-          </span>
-          <span className="min-w-0 leading-tight">
-            <span className="block truncate text-[12.5px] font-semibold text-cv-text-primary">
-              {userEmail}
+            <span className={cn("inline-flex items-center gap-1.5", collapsed && !onNavigate ? "sr-only" : "")}>
+              <Coins className="h-3.5 w-3.5" aria-hidden />
+              Credits
             </span>
-            <span className="block text-[11px] text-cv-text-tertiary">Free plan</span>
-          </span>
-        </div>
+            <span>{collapsed && !onNavigate ? <Coins className="h-4 w-4" aria-hidden /> : creditsLabel}</span>
+          </Link>
+        ) : (
+          <Link
+            href="/dashboard/billing"
+            onClick={onNavigate}
+            className={cn(
+              "flex items-center justify-center gap-1.5 rounded-xl bg-cv-accent font-semibold text-cv-accent-ink transition hover:bg-cv-accent-hover",
+              collapsed && !onNavigate
+                ? "h-9 w-9 px-0"
+                : "w-full px-3 py-2 text-[12.5px]",
+            )}
+            title="Upgrade"
+          >
+            <CreditCard className="h-3.5 w-3.5" aria-hidden />
+            {collapsed && !onNavigate ? <span className="sr-only">Upgrade</span> : "Upgrade"}
+          </Link>
+        )}
       </div>
-    );
+      <AccountMenu
+        userEmail={userEmail}
+        initials={initials}
+        isSubscribed={isSubscribed}
+        collapsed={collapsed}
+        onNavigate={onNavigate}
+      />
+    </div>
+  );
 
   const brandHeader = (onNavigate?: () => void) => (
     <div
@@ -474,7 +684,7 @@ export function DashboardShell({
       <aside
         id="dashboard-sidebar"
         className={cn(
-          "relative z-30 hidden h-dvh shrink-0 flex-col overflow-hidden border-r border-cv-border bg-cv-bg-surface transition-[width] duration-200 ease-in-out lg:flex",
+          "relative z-30 hidden h-dvh shrink-0 flex-col overflow-visible border-r border-cv-border bg-cv-bg-surface transition-[width] duration-200 ease-in-out lg:flex",
           collapsed ? "w-14" : "w-[13.5rem]",
         )}
       >
@@ -533,11 +743,11 @@ export function DashboardShell({
           </p>
           <Link
             href="/dashboard/billing"
-            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-cv-border px-2.5 text-xs font-medium text-cv-text-primary"
+            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-cv-gold-muted bg-cv-gold-subtle px-2.5 font-mono text-[11px] font-semibold tabular-nums text-cv-gold-bright"
             aria-label={`${creditsLabel} credits. Open billing.`}
           >
-            <Coins className="h-3.5 w-3.5 text-cv-gold-bright" aria-hidden />
-            <span className="tabular-nums">{creditsLabel}</span>
+            <Coins className="h-3.5 w-3.5" aria-hidden />
+            <span>{creditsLabel}</span>
           </Link>
         </header>
 
