@@ -128,7 +128,7 @@ export default async function DashboardPage(): Promise<React.ReactElement> {
 
   return (
     <section className="cv-scrollbar-dashboard min-h-0 flex-1 overflow-y-auto px-1 pb-10">
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-8">
+      <div className=" flex w-full flex-col gap-4">
         <header className="flex flex-wrap items-center justify-between gap-4 border-b border-cv-border pb-5">
           <div className="min-w-0">
             <h1 className="font-display text-[22px] font-bold tracking-tight text-cv-text-primary">

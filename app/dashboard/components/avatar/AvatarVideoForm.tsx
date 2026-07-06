@@ -1017,9 +1017,9 @@ export function AvatarVideoForm({
             </ul>
           </div>
 
-          <div className="sticky bottom-0 -mx-3 mt-3 flex items-center justify-between gap-3 border-t border-cv-border/70 bg-cv-bg-surface/95 px-3 pb-1 pt-3 backdrop-blur sm:-mx-4 sm:px-4">
+          <div className="sticky bottom-0 -mx-4 mt-3 flex items-center justify-between gap-4 border-t border-cv-border bg-cv-bg-deep px-4 pb-2 pt-3 sm:-mx-[26px] sm:px-[26px] sm:py-4">
             <div className="min-w-0">
-              <p className="text-[11px] uppercase tracking-wider text-cv-text-tertiary">
+              <p className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-cv-text-tertiary">
                 Selected voice
               </p>
               <p className="truncate text-sm font-semibold text-cv-text-primary">
@@ -1029,7 +1029,7 @@ export function AvatarVideoForm({
             <button
               type="button"
               onClick={() => setPicker(null)}
-              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-cv-accent px-4 text-sm font-semibold text-cv-accent-ink transition hover:bg-cv-accent-hover"
+              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-[11px] bg-cv-accent px-6 text-[14.5px] font-semibold text-cv-accent-ink transition hover:bg-cv-accent-hover"
             >
               Use selection
             </button>
@@ -1223,9 +1223,9 @@ export function AvatarVideoForm({
             </ul>
           </div>
 
-          <div className="sticky bottom-0 -mx-3 mt-3 flex items-center justify-between gap-3 border-t border-cv-border/70 bg-cv-bg-surface/95 px-3 pb-1 pt-3 backdrop-blur sm:-mx-4 sm:px-4">
+          <div className="sticky bottom-0 -mx-4 mt-3 flex items-center justify-between gap-4 border-t border-cv-border bg-cv-bg-deep px-4 pb-2 pt-3 sm:-mx-[26px] sm:px-[26px] sm:py-4">
             <div className="min-w-0">
-              <p className="text-[11px] uppercase tracking-wider text-cv-text-tertiary">
+              <p className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-cv-text-tertiary">
                 Selected
               </p>
               <p className="truncate text-sm font-semibold text-cv-text-primary">
@@ -1238,7 +1238,7 @@ export function AvatarVideoForm({
                 stopMusicPreview();
                 setPicker(null);
               }}
-              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-cv-accent px-4 text-sm font-semibold text-cv-accent-ink transition hover:bg-cv-accent-hover"
+              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-[11px] bg-cv-accent px-6 text-[14.5px] font-semibold text-cv-accent-ink transition hover:bg-cv-accent-hover"
             >
               Use this track
             </button>
@@ -1417,9 +1417,9 @@ export function AvatarVideoForm({
             </ul>
           </div>
 
-          <div className="sticky bottom-0 -mx-3 flex items-center justify-between gap-3 border-t border-cv-border/70 bg-cv-bg-surface/95 px-3 pb-1 pt-3 backdrop-blur sm:-mx-4 sm:px-4">
+          <div className="sticky bottom-0 -mx-4 flex items-center justify-between gap-4 border-t border-cv-border bg-cv-bg-deep px-4 pb-2 pt-3 sm:-mx-[26px] sm:px-[26px] sm:py-4">
             <div className="min-w-0">
-              <p className="text-[11px] uppercase tracking-wider text-cv-text-tertiary">
+              <p className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-cv-text-tertiary">
                 Selected captions
               </p>
               <p className="truncate text-sm font-semibold text-cv-text-primary">
@@ -1429,7 +1429,7 @@ export function AvatarVideoForm({
             <button
               type="button"
               onClick={() => setPicker(null)}
-              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-cv-accent px-4 text-sm font-semibold text-cv-accent-ink transition hover:bg-cv-accent-hover"
+              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-[11px] bg-cv-accent px-6 text-[14.5px] font-semibold text-cv-accent-ink transition hover:bg-cv-accent-hover"
             >
               Use captions
             </button>

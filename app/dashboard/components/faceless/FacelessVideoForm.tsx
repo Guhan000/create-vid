@@ -84,7 +84,7 @@ const videoTypeMedia = (id: VideoTypeId): { video: string; image: string } => ({
   video: `/dashboard/video-types/${id}.mp4`,
   image: `/dashboard/video-types/${id}.webp`,
 });
-const styleThumbSrc = (id: string): string => `/dashboard/styles/${id}.webp`;
+const styleThumbSrc = (id: string): string => `/dashboard/video-style/${id}.webp`;
 
 type PickerKind = "voice" | "music" | "caption" | "advanced";
 type VoiceTypeFilter =
@@ -167,14 +167,40 @@ const CAPTION_BACKGROUND_COLORS = [
   "#052E16",
 ];
 
+/** Option row inside pickers, per the design's voice modal: elevated card, gold outline + wash when selected. */
 function voiceRowClass(selected: boolean): string {
   return cn(
-    "flex w-full items-stretch gap-2 rounded-xl border p-3 text-left transition sm:gap-3 sm:p-3.5",
+    "flex w-full items-center gap-3 rounded-[14px] border p-4 text-left transition sm:gap-4 sm:px-5",
     selected
-      ? "border-cv-border-strong bg-cv-gold-subtle ring-1 ring-cv-gold-muted"
-      : "border-cv-border bg-cv-bg-elevated/50 hover:border-cv-border-strong hover:bg-cv-bg-elevated",
+      ? "border-cv-gold-bright bg-cv-gold-wash ring-1 ring-cv-gold-bright"
+      : "border-cv-border bg-cv-bg-elevated hover:border-cv-border-strong",
   );
 }
+
+/** Round filter pill: active = gold outline on transparent, inactive = filled chip. */
+function filterPillClass(active: boolean, size: "md" | "sm" = "md"): string {
+  return cn(
+    "whitespace-nowrap rounded-full border transition",
+    size === "md" ? "px-[15px] py-2 text-[13px]" : "px-2.5 py-1 text-[11px]",
+    active
+      ? "border-cv-gold-bright font-semibold text-cv-gold-bright"
+      : "border-cv-border bg-cv-bg-elevated font-medium text-cv-text-secondary hover:bg-cv-bg-card hover:text-cv-text-primary",
+  );
+}
+
+/** Search field at the top of pickers: deep well, gold border on focus. */
+const MODAL_SEARCH_CLASS =
+  "flex items-center gap-2.5 rounded-xl border border-cv-border-strong bg-cv-bg-deep px-[15px] py-3 transition focus-within:border-cv-accent";
+
+/** Mono kicker labels (RECENTLY USED, SELECTED VOICE, …). */
+const MONO_KICKER_CLASS =
+  "font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-cv-text-tertiary";
+
+/** Sticky picker footer + its primary button, per the design's modal footer. */
+const MODAL_FOOTER_CLASS =
+  "sticky bottom-0 -mx-4 mt-3 flex items-center justify-between gap-4 border-t border-cv-border bg-cv-bg-deep px-4 pb-2 pt-3 sm:-mx-[26px] sm:px-[26px] sm:py-4";
+const MODAL_FOOTER_BUTTON_CLASS =
+  "inline-flex min-h-11 shrink-0 items-center justify-center rounded-[11px] bg-cv-accent px-6 text-[14.5px] font-semibold text-cv-accent-ink transition hover:bg-cv-accent-hover";
 
 function PlayingBars({ label }: { label: string }): React.ReactElement {
   return (
@@ -215,7 +241,7 @@ function VoicePreviewButton({
   selectedBadge?: boolean;
 }): React.ReactElement {
   return (
-    <div className="flex shrink-0 flex-col items-center justify-center gap-1 border-l border-cv-border/60 pl-2 sm:pl-3">
+    <div className="flex shrink-0 flex-col items-center justify-center gap-1">
       <button
         type="button"
         onClick={(e) => {
@@ -225,7 +251,7 @@ function VoicePreviewButton({
         }}
         disabled={disabled}
         aria-label={ariaLabel}
-        className="inline-flex h-11 w-11 touch-manipulation items-center justify-center rounded-lg border border-cv-border bg-cv-bg-deep/70 text-cv-gold-bright transition hover:border-cv-border-strong hover:bg-cv-bg-elevated disabled:pointer-events-none disabled:opacity-40"
+        className="inline-flex h-11 w-11 touch-manipulation items-center justify-center rounded-xl bg-cv-accent text-cv-accent-ink transition hover:bg-cv-accent-hover disabled:pointer-events-none disabled:opacity-40"
       >
         {loading ? (
           <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
@@ -1019,12 +1045,7 @@ export function FacelessVideoForm({
         <div className="cv-scrollbar-dashboard min-h-0 flex-1 basis-0 overflow-y-auto overflow-x-hidden px-1">
           <div className="mx-auto w-full max-w-3xl">
             <div>
-            <FormSection
-              title="Brief"
-              required
-              hint="Idea, audience, tone, and hook — defaults handle the rest"
-              hintId={briefHintId}
-            >
+            <FormSection title="Brief" required>
               <label className="block" htmlFor={briefFieldId}>
                 <span className="sr-only">Prompt</span>
                 <textarea
@@ -1034,10 +1055,19 @@ export function FacelessVideoForm({
                   rows={4}
                   required
                   aria-describedby={briefHintId}
-                  placeholder="Describe your video: hook, main message, tone (e.g. calm, urgent, funny), target viewer, and rough length…"
-                  className="min-h-[104px] w-full resize-y rounded-lg border border-cv-border bg-cv-bg-deep/60 px-3.5 py-2.5 text-sm leading-relaxed text-cv-text-primary transition placeholder:text-cv-text-tertiary focus:border-cv-gold focus:outline-none"
+                  placeholder="Topic, angle, and audience. Example: Why deep-sea creatures glow — fast-paced, for a science-curious TikTok audience, end with a question."
+                  className="min-h-[140px] w-full resize-y rounded-xl border border-cv-border-strong bg-cv-bg-surface px-4 py-4 text-[14.5px] leading-[1.55] text-cv-text-primary transition placeholder:text-cv-text-tertiary focus:border-cv-accent focus:outline-none"
                 />
               </label>
+              <div className="mt-2 flex items-baseline justify-between gap-3 text-xs text-cv-text-tertiary">
+                <span id={briefHintId}>
+                  We generate a scene-by-scene script from this. You can edit it
+                  before render.
+                </span>
+                <span className="shrink-0 font-mono tabular-nums">
+                  {brief.length.toLocaleString()} chars
+                </span>
+              </div>
             </FormSection>
 
             {isGameplay ? (
@@ -1231,7 +1261,7 @@ export function FacelessVideoForm({
                           <MediaThumb
                             image={styleThumbSrc(style.id)}
                             alt={`${style.label} style example`}
-                            aspectClass="aspect-[4/3]"
+                            aspectClass="aspect-square"
                           />
                         }
                         title={style.label}
@@ -1308,28 +1338,36 @@ export function FacelessVideoForm({
 
         <aside className="hidden min-h-0 xl:block">
           <div className="cv-scrollbar-dashboard sticky top-0 max-h-[calc(100dvh-8.5rem)] space-y-3 overflow-y-auto pr-0.5">
-            <div className="overflow-hidden rounded-lg border border-cv-border bg-cv-bg-surface">
-              <VideoPreviewPanel
-                aspect={isGameplay ? "9:16" : aspect}
-                durationSeconds={durationSeconds}
-                exampleKey={
-                  isGameplay
-                    ? "gameplay"
-                    : videoType === "full_ai"
-                      ? "faceless-full-ai"
-                      : videoType === "stock"
-                        ? "faceless-stock"
-                        : "faceless-moving"
-                }
-              />
+            <div className={cn(MONO_KICKER_CLASS, "flex items-baseline justify-between")}>
+              <span>Sample</span>
+              <span className="normal-case tracking-normal text-cv-text-secondary">
+                {isGameplay
+                  ? "Gameplay"
+                  : videoType === "full_ai"
+                    ? "Full AI"
+                    : videoType === "stock"
+                      ? "Stock"
+                      : "Moving image"}{" "}
+                · {isGameplay ? "9:16" : aspect}
+              </span>
             </div>
-            <div className="overflow-hidden rounded-lg border border-cv-border bg-cv-bg-surface">
-              <div className="border-b border-cv-border px-3 py-2">
-                <h3 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-cv-text-tertiary">
-                  Output
-                </h3>
-              </div>
-              <dl className="px-3 py-1.5">
+            <VideoPreviewPanel
+              variant="compact"
+              aspect={isGameplay ? "9:16" : aspect}
+              durationSeconds={durationSeconds}
+              exampleKey={
+                isGameplay
+                  ? "gameplay"
+                  : videoType === "full_ai"
+                    ? "faceless-full-ai"
+                    : videoType === "stock"
+                      ? "faceless-stock"
+                      : "faceless-moving"
+              }
+            />
+            <div className="rounded-xl border border-cv-border bg-cv-bg-surface px-4 py-3.5">
+              <h3 className={cn(MONO_KICKER_CLASS, "mb-3")}>Output</h3>
+              <dl className="space-y-[9px]">
                 {(() => {
                   const resLabel = isGameplay
                     ? "1080×1920"
@@ -1338,9 +1376,10 @@ export function FacelessVideoForm({
                       : aspect === "1:1"
                         ? "1080×1080"
                         : "1080×1920";
+                  const sceneCount = { 30: 4, 60: 8, 90: 12 }[durationSeconds];
                   const rows: { label: string; value: string }[] = [
                     { label: "Resolution", value: resLabel },
-                    { label: "Length", value: `${durationSeconds}s` },
+                    { label: "Length", value: `${durationSeconds}s · ~${sceneCount} scenes` },
                     {
                       label: "Voice",
                       value: voice === null ? "No voiceover" : voice?.name ?? selectedVoiceName,
@@ -1350,12 +1389,12 @@ export function FacelessVideoForm({
                   return rows.map((row) => (
                     <div
                       key={row.label}
-                      className="flex items-baseline justify-between gap-3 py-1"
+                      className="flex items-baseline justify-between gap-3 text-[12.5px]"
                     >
-                      <dt className="min-w-0 truncate text-xs text-cv-text-secondary">
+                      <dt className="min-w-0 truncate text-cv-text-secondary">
                         {row.label}
                       </dt>
-                      <dd className="min-w-0 shrink-0 truncate text-xs tabular-nums text-cv-text-primary">
+                      <dd className="min-w-0 shrink-0 truncate font-mono tabular-nums text-cv-text-primary">
                         {row.value}
                       </dd>
                     </div>
@@ -1363,32 +1402,25 @@ export function FacelessVideoForm({
                 })()}
               </dl>
             </div>
-            <div className="overflow-hidden rounded-lg border border-cv-border bg-cv-bg-surface">
-              <div className="flex items-baseline justify-between border-b border-cv-border px-3 py-2">
-                <h3 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-cv-text-tertiary">
-                  Cost estimate
-                </h3>
-                <span className="text-[11px] tabular-nums text-cv-text-tertiary">
-                  {durationSeconds}s · {isGameplay ? "9:16" : aspect}
-                </span>
-              </div>
-              <dl className="px-3 py-1.5">
+            <div className="rounded-xl border border-cv-border bg-cv-bg-surface px-4 py-3.5">
+              <h3 className={cn(MONO_KICKER_CLASS, "mb-3")}>Cost estimate</h3>
+              <dl className="space-y-[9px]">
                 {creditEstimate.lines.map((line) => (
                   <div
                     key={line.key}
-                    className="flex items-baseline justify-between gap-3 py-1"
+                    className="flex items-baseline justify-between gap-3 text-[12.5px]"
                   >
-                    <dt className="min-w-0 truncate text-xs text-cv-text-secondary" title={line.detail}>
+                    <dt className="min-w-0 truncate text-cv-text-secondary" title={line.detail}>
                       {line.label}
                     </dt>
-                    <dd className="shrink-0 text-xs tabular-nums text-cv-text-secondary">
+                    <dd className="shrink-0 font-mono tabular-nums text-cv-text-primary">
                       {line.credits}
                     </dd>
                   </div>
                 ))}
-                <div className="mt-1 flex items-baseline justify-between gap-3 border-t border-cv-border py-2">
-                  <dt className="text-xs font-semibold text-cv-text-primary">Total</dt>
-                  <dd className="shrink-0 text-sm font-semibold tabular-nums text-cv-gold-bright">
+                <div className="!mt-3 flex items-baseline justify-between gap-3 border-t border-cv-border pt-2.5 text-[12.5px]">
+                  <dt className="font-semibold text-cv-text-primary">Total</dt>
+                  <dd className="shrink-0 font-mono text-sm font-semibold tabular-nums text-cv-gold-bright">
                     {creditEstimate.total}
                   </dd>
                 </div>
@@ -1411,13 +1443,13 @@ export function FacelessVideoForm({
       >
         <div className="flex h-full min-h-0 flex-col">
           <div className="space-y-2.5 border-b border-cv-border/70 bg-cv-bg-surface/40 pb-3">
-            <label className="flex items-center gap-2 rounded-lg border border-cv-border bg-cv-bg-elevated/50 px-3 py-2">
-              <Search className="h-4 w-4 text-cv-text-tertiary" aria-hidden />
+            <label className={MODAL_SEARCH_CLASS}>
+              <Search className="h-4 w-4 shrink-0 text-cv-text-tertiary" aria-hidden />
               <input
                 value={voiceSearch}
                 onChange={(e) => setVoiceSearch(e.target.value)}
                 placeholder="Search by name, accent, or vibe"
-                className="w-full bg-transparent text-sm text-cv-text-primary outline-none placeholder:text-cv-text-tertiary"
+                className="w-full bg-transparent text-[14.5px] text-cv-text-primary outline-none placeholder:text-cv-text-tertiary"
               />
             </label>
             <div className="flex flex-wrap items-center gap-2">
@@ -1426,30 +1458,20 @@ export function FacelessVideoForm({
                   key={option}
                   type="button"
                   onClick={() => setVoiceTypeFilter(option)}
-                  className={cn(
-                    "rounded-full border px-3 py-1.5 text-xs font-medium transition",
-                    voiceTypeFilter === option
-                      ? "border-cv-border-strong bg-cv-gold-subtle text-cv-gold-bright"
-                      : "border-cv-border bg-cv-bg-elevated/50 text-cv-text-secondary hover:border-cv-border-strong",
-                  )}
+                  className={filterPillClass(voiceTypeFilter === option)}
                 >
                   {option === "all" ? "All voices" : option === "mine" ? "My voices" : "Premade"}
                 </button>
               ))}
               {availableGenders.length > 0 ? (
                 <>
-                  <span className="mx-0.5 h-4 w-px bg-cv-border" aria-hidden />
+                  <span className="mx-1 h-[22px] w-px self-center bg-cv-border-strong" aria-hidden />
                   {["all", ...availableGenders].map((gender) => (
                     <button
                       key={`gender-${gender}`}
                       type="button"
                       onClick={() => setVoiceGenderFilter(gender)}
-                      className={cn(
-                        "rounded-full border px-3 py-1.5 text-xs font-medium transition",
-                        voiceGenderFilter === gender
-                          ? "border-cv-border-strong bg-cv-gold-subtle text-cv-gold-bright"
-                          : "border-cv-border bg-cv-bg-elevated/50 text-cv-text-secondary hover:border-cv-border-strong",
-                      )}
+                      className={filterPillClass(voiceGenderFilter === gender)}
                     >
                       {gender === "all" ? "Any gender" : gender}
                     </button>
@@ -1459,7 +1481,7 @@ export function FacelessVideoForm({
               <button
                 type="button"
                 onClick={() => setMoreVoiceFiltersOpen((open) => !open)}
-                className="ml-auto inline-flex items-center gap-1 rounded-full border border-cv-border bg-cv-bg-elevated/50 px-3 py-1.5 text-xs font-medium text-cv-text-secondary transition hover:border-cv-border-strong hover:text-cv-text-primary"
+                className={cn("ml-auto inline-flex items-center gap-1.5", filterPillClass(false))}
                 aria-expanded={moreVoiceFiltersOpen}
               >
                 More filters
@@ -1484,12 +1506,7 @@ export function FacelessVideoForm({
                         key={`cat-${category}`}
                         type="button"
                         onClick={() => setVoiceCategoryFilter(category)}
-                        className={cn(
-                          "rounded-full border px-2.5 py-1 text-[11px] font-medium transition",
-                          voiceCategoryFilter === category
-                            ? "border-cv-border-strong bg-cv-gold-subtle text-cv-gold-bright"
-                            : "border-cv-border bg-cv-bg-elevated/50 text-cv-text-secondary hover:border-cv-border-strong",
-                        )}
+                        className={filterPillClass(voiceCategoryFilter === category, "sm")}
                       >
                         {category === "all" ? "Any" : category}
                       </button>
@@ -1506,12 +1523,7 @@ export function FacelessVideoForm({
                         key={`accent-${accent}`}
                         type="button"
                         onClick={() => setVoiceAccentFilter(accent)}
-                        className={cn(
-                          "rounded-full border px-2.5 py-1 text-[11px] font-medium transition",
-                          voiceAccentFilter === accent
-                            ? "border-cv-border-strong bg-cv-gold-subtle text-cv-gold-bright"
-                            : "border-cv-border bg-cv-bg-elevated/50 text-cv-text-secondary hover:border-cv-border-strong",
-                        )}
+                        className={filterPillClass(voiceAccentFilter === accent, "sm")}
                       >
                         {accent === "all" ? "Any" : accent}
                       </button>
@@ -1528,12 +1540,7 @@ export function FacelessVideoForm({
                         key={`age-${age}`}
                         type="button"
                         onClick={() => setVoiceAgeFilter(age)}
-                        className={cn(
-                          "rounded-full border px-2.5 py-1 text-[11px] font-medium transition",
-                          voiceAgeFilter === age
-                            ? "border-cv-border-strong bg-cv-gold-subtle text-cv-gold-bright"
-                            : "border-cv-border bg-cv-bg-elevated/50 text-cv-text-secondary hover:border-cv-border-strong",
-                        )}
+                        className={filterPillClass(voiceAgeFilter === age, "sm")}
                       >
                         {age === "all" ? "Any" : age}
                       </button>
@@ -1548,8 +1555,8 @@ export function FacelessVideoForm({
             {recentVoices.length > 0 ? (
               <div className="mb-4 space-y-2">
                 <div className="flex items-center gap-2">
-                  <Star className="h-3.5 w-3.5 text-cv-gold-bright" aria-hidden />
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-cv-text-tertiary">
+                  <Star className="h-3.5 w-3.5 text-cv-gold-bright" aria-hidden fill="currentColor" />
+                  <span className={cn(MONO_KICKER_CLASS, "text-cv-text-secondary")}>
                     Recently used
                   </span>
                 </div>
@@ -1571,8 +1578,8 @@ export function FacelessVideoForm({
                           }}
                           className="flex min-w-0 flex-1 flex-col gap-1 rounded-lg py-0.5 text-left transition hover:opacity-95"
                         >
-                          <span className="text-sm font-semibold text-cv-text-primary">{v.name}</span>
-                          <span className="text-[11px] font-medium uppercase tracking-wide text-cv-text-tertiary">
+                          <span className="text-[15px] font-semibold text-cv-text-primary">{v.name}</span>
+                          <span className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.08em] text-cv-text-tertiary">
                             {(v.labels.gender ?? "voice").trim() || "voice"}
                             {v.labels.accent ? ` · ${v.labels.accent}` : ""}
                           </span>
@@ -1595,7 +1602,11 @@ export function FacelessVideoForm({
               </div>
             ) : null}
 
-            <ul className="space-y-2 sm:space-y-2.5">
+            <div className={cn(MONO_KICKER_CLASS, "mb-3 text-cv-text-secondary")}>
+              All voices{" "}
+              <span className="text-cv-text-tertiary">{filteredVoiceOptions.length}</span>
+            </div>
+            <ul className="space-y-2.5 sm:space-y-3">
               {isVoiceOptionsLoading && filteredVoiceOptions.length === 0 ? (
                 <li className="flex items-center gap-3 rounded-lg border border-cv-border bg-cv-bg-elevated/40 px-3 py-3 text-sm text-cv-text-secondary">
                   <Loader2 className="h-4 w-4 animate-spin text-cv-gold-bright" aria-hidden />
@@ -1625,20 +1636,20 @@ export function FacelessVideoForm({
                       }}
                       className="flex min-w-0 flex-1 flex-col gap-1 rounded-lg py-0.5 text-left transition hover:opacity-95"
                     >
-                      <span className="flex items-center gap-2 text-sm font-semibold text-cv-text-primary">
+                      <span className="flex items-center gap-2 text-[15px] font-semibold text-cv-text-primary">
                         {v.name}
                         {isPlaying ? (
                           <PlayingBars label="Playing preview" />
                         ) : null}
                       </span>
-                      <span className="text-[11px] font-medium uppercase tracking-wide text-cv-text-tertiary">
+                      <span className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.08em] text-cv-text-tertiary">
                         {gender}
                         {accent ? ` · ${accent}` : ""}
                       </span>
-                      <span className="text-xs leading-relaxed text-cv-text-secondary">
+                      <span className="text-[13px] leading-normal text-cv-text-secondary">
                         {v.description ?? "No description from ElevenLabs."}
                       </span>
-                      <span className="mt-1 text-[11px] tabular-nums text-cv-text-tertiary">
+                      <span className="mt-1 font-mono text-[11px] tabular-nums text-cv-text-tertiary">
                         {v.category ?? "uncategorized"} · {v.previewUrl ? "native preview" : "generated preview"}
                       </span>
                     </button>
@@ -1666,12 +1677,10 @@ export function FacelessVideoForm({
             </p>
           ) : null}
 
-          <div className="sticky bottom-0 -mx-3 mt-3 flex items-center justify-between gap-3 border-t border-cv-border/70 bg-cv-bg-surface/95 px-3 pb-1 pt-3 backdrop-blur sm:-mx-4 sm:px-4">
+          <div className={MODAL_FOOTER_CLASS}>
             <div className="min-w-0">
-              <p className="text-[11px] uppercase tracking-wider text-cv-text-tertiary">
-                Selected voice
-              </p>
-              <p className="truncate text-sm font-semibold text-cv-text-primary">
+              <p className={MONO_KICKER_CLASS}>Selected voice</p>
+              <p className="mt-1 truncate text-[15px] font-semibold text-cv-text-primary">
                 {voice?.name ?? selectedVoiceName}
               </p>
             </div>
@@ -1683,7 +1692,7 @@ export function FacelessVideoForm({
                 }
                 setPicker(null);
               }}
-              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-cv-accent px-4 text-sm font-semibold text-cv-accent-ink transition hover:bg-cv-accent-hover"
+              className={MODAL_FOOTER_BUTTON_CLASS}
             >
               Use selection
             </button>
@@ -1703,25 +1712,20 @@ export function FacelessVideoForm({
       >
         <div className="flex h-full min-h-0 flex-col">
           <div className="space-y-2.5 border-b border-cv-border/70 bg-cv-bg-surface/40 pb-3">
-            <label className="flex items-center gap-2 rounded-lg border border-cv-border bg-cv-bg-elevated/50 px-3 py-2">
-              <Search className="h-4 w-4 text-cv-text-tertiary" aria-hidden />
+            <label className={MODAL_SEARCH_CLASS}>
+              <Search className="h-4 w-4 shrink-0 text-cv-text-tertiary" aria-hidden />
               <input
                 value={musicSearch}
                 onChange={(e) => setMusicSearch(e.target.value)}
                 placeholder="Search by title, mood, BPM, or vibe"
-                className="w-full bg-transparent text-sm text-cv-text-primary outline-none placeholder:text-cv-text-tertiary"
+                className="w-full bg-transparent text-[14.5px] text-cv-text-primary outline-none placeholder:text-cv-text-tertiary"
               />
             </label>
             <div className="flex flex-wrap gap-1.5">
               <button
                 type="button"
                 onClick={() => setMusicMoodFilter("all")}
-                className={cn(
-                  "rounded-full border px-3 py-1.5 text-xs font-medium transition",
-                  musicMoodFilter === "all"
-                    ? "border-cv-border-strong bg-cv-gold-subtle text-cv-gold-bright"
-                    : "border-cv-border bg-cv-bg-elevated/50 text-cv-text-secondary hover:border-cv-border-strong",
-                )}
+                className={filterPillClass(musicMoodFilter === "all")}
               >
                 All moods
               </button>
@@ -1730,12 +1734,7 @@ export function FacelessVideoForm({
                   key={mood}
                   type="button"
                   onClick={() => setMusicMoodFilter(mood)}
-                  className={cn(
-                    "rounded-full border px-3 py-1.5 text-xs font-medium transition",
-                    musicMoodFilter === mood
-                      ? "border-cv-border-strong bg-cv-gold-subtle text-cv-gold-bright"
-                      : "border-cv-border bg-cv-bg-elevated/50 text-cv-text-secondary hover:border-cv-border-strong",
-                  )}
+                  className={filterPillClass(musicMoodFilter === mood)}
                 >
                   {mood}
                 </button>
@@ -1785,12 +1784,7 @@ export function FacelessVideoForm({
                     setMusicId(null);
                     stopMusicPreview();
                   }}
-                  className={cn(
-                    "flex w-full items-center justify-between gap-3 rounded-xl border p-3 text-left transition sm:p-3.5",
-                    musicId === null
-                      ? "border-cv-border-strong bg-cv-gold-subtle ring-1 ring-cv-gold-muted"
-                      : "border-cv-border bg-cv-bg-elevated/50 hover:border-cv-border-strong hover:bg-cv-bg-elevated",
-                  )}
+                  className={cn("justify-between", voiceRowClass(musicId === null))}
                 >
                   <span className="flex min-w-0 items-center gap-3">
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-cv-border bg-cv-bg-deep/60 text-cv-text-tertiary">
@@ -1824,12 +1818,7 @@ export function FacelessVideoForm({
                 return (
                   <li
                     key={track.id}
-                    className={cn(
-                      "flex w-full items-stretch gap-2 rounded-xl border p-3 text-left transition sm:gap-3 sm:p-3.5",
-                      selected
-                        ? "border-cv-border-strong bg-cv-gold-subtle ring-1 ring-cv-gold-muted"
-                        : "border-cv-border bg-cv-bg-elevated/50 hover:border-cv-border-strong hover:bg-cv-bg-elevated",
-                    )}
+                    className={voiceRowClass(selected)}
                   >
                     <button
                       type="button"
@@ -1837,7 +1826,7 @@ export function FacelessVideoForm({
                       className="flex min-w-0 flex-1 flex-col gap-1.5 rounded-lg py-0.5 text-left transition hover:opacity-95"
                     >
                       <span className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-semibold text-cv-text-primary">
+                        <span className="text-[15px] font-semibold text-cv-text-primary">
                           {track.title}
                         </span>
                         {isPlaying ? <PlayingBars label="Playing music preview" /> : null}
@@ -1865,7 +1854,7 @@ export function FacelessVideoForm({
                         </span>
                       ) : null}
                     </button>
-                    <div className="flex shrink-0 flex-col items-center justify-center gap-1 border-l border-cv-border/60 pl-2 sm:pl-3">
+                    <div className="flex shrink-0 flex-col items-center justify-center gap-1">
                       <button
                         type="button"
                         onClick={(e) => {
@@ -1875,7 +1864,7 @@ export function FacelessVideoForm({
                         }}
                         aria-label={`${isPlaying ? "Pause" : "Play"} preview: ${track.title}`}
                         disabled={Boolean(musicPreviewLoadingId && !isLoading)}
-                        className="inline-flex h-11 w-11 touch-manipulation items-center justify-center rounded-lg border border-cv-border bg-cv-bg-deep/70 text-cv-gold-bright transition hover:border-cv-border-strong hover:bg-cv-bg-elevated"
+                        className="inline-flex h-11 w-11 touch-manipulation items-center justify-center rounded-xl bg-cv-accent text-cv-accent-ink transition hover:bg-cv-accent-hover disabled:pointer-events-none disabled:opacity-40"
                       >
                         {isLoading ? (
                           <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
@@ -1897,12 +1886,10 @@ export function FacelessVideoForm({
             </ul>
           </div>
 
-          <div className="sticky bottom-0 -mx-3 mt-3 flex items-center justify-between gap-3 border-t border-cv-border/70 bg-cv-bg-surface/95 px-3 pb-1 pt-3 backdrop-blur sm:-mx-4 sm:px-4">
+          <div className={MODAL_FOOTER_CLASS}>
             <div className="min-w-0">
-              <p className="text-[11px] uppercase tracking-wider text-cv-text-tertiary">
-                Selected
-              </p>
-              <p className="truncate text-sm font-semibold text-cv-text-primary">
+              <p className={MONO_KICKER_CLASS}>Selected</p>
+              <p className="mt-1 truncate text-[15px] font-semibold text-cv-text-primary">
                 {selectedMusicTrack
                   ? `${selectedMusicTrack.title} · ${selectedMusicTrack.mood}`
                   : "No background music"}
@@ -1914,7 +1901,7 @@ export function FacelessVideoForm({
                 stopMusicPreview();
                 setPicker(null);
               }}
-              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-cv-accent px-4 text-sm font-semibold text-cv-accent-ink transition hover:bg-cv-accent-hover"
+              className={MODAL_FOOTER_BUTTON_CLASS}
             >
               Use this track
             </button>
@@ -1946,12 +1933,7 @@ export function FacelessVideoForm({
                         placement: placement.id,
                       }))
                     }
-                    className={cn(
-                      "rounded-full border px-3 py-1.5 text-xs font-medium transition",
-                      captionSettings.placement === placement.id
-                        ? "border-cv-border-strong bg-cv-gold-subtle text-cv-gold-bright"
-                        : "border-cv-border bg-cv-bg-elevated/50 text-cv-text-secondary hover:border-cv-border-strong",
-                    )}
+                    className={filterPillClass(captionSettings.placement === placement.id)}
                   >
                     {placement.label}
                   </button>
@@ -2091,19 +2073,17 @@ export function FacelessVideoForm({
             </ul>
           </div>
 
-          <div className="sticky bottom-0 -mx-3 flex items-center justify-between gap-3 border-t border-cv-border/70 bg-cv-bg-surface/95 px-3 pb-1 pt-3 backdrop-blur sm:-mx-4 sm:px-4">
+          <div className={cn(MODAL_FOOTER_CLASS, "mt-0")}>
             <div className="min-w-0">
-              <p className="text-[11px] uppercase tracking-wider text-cv-text-tertiary">
-                Selected captions
-              </p>
-              <p className="truncate text-sm font-semibold text-cv-text-primary">
+              <p className={MONO_KICKER_CLASS}>Selected captions</p>
+              <p className="mt-1 truncate text-[15px] font-semibold text-cv-text-primary">
                 {caption?.label} · {captionSettings.placement}
               </p>
             </div>
             <button
               type="button"
               onClick={() => setPicker(null)}
-              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-cv-accent px-4 text-sm font-semibold text-cv-accent-ink transition hover:bg-cv-accent-hover"
+              className={MODAL_FOOTER_BUTTON_CLASS}
             >
               Use captions
             </button>
@@ -2181,12 +2161,10 @@ export function FacelessVideoForm({
             </div>
           ) : null}
 
-          <div className="sticky bottom-0 -mx-3 mt-auto flex items-center justify-between gap-3 border-t border-cv-border/70 bg-cv-bg-surface/95 px-3 pb-1 pt-3 backdrop-blur sm:-mx-4 sm:px-4">
+          <div className={cn(MODAL_FOOTER_CLASS, "mt-auto")}>
             <div className="min-w-0">
-              <p className="text-[11px] text-cv-text-tertiary">
-                Selected motion
-              </p>
-              <p className="truncate text-sm font-semibold text-cv-text-primary">
+              <p className={MONO_KICKER_CLASS}>Selected motion</p>
+              <p className="mt-1 truncate text-[15px] font-semibold text-cv-text-primary">
                 {TRANSITION_PRESETS.find((preset) => preset.id === transitionPreset)?.label}
                 {videoType === "moving" ? (
                   <span className="text-cv-text-tertiary">
@@ -2199,7 +2177,7 @@ export function FacelessVideoForm({
             <button
               type="button"
               onClick={() => setPicker(null)}
-              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-cv-accent px-4 text-sm font-semibold text-cv-accent-ink transition hover:bg-cv-accent-hover"
+              className={MODAL_FOOTER_BUTTON_CLASS}
             >
               Use motion
             </button>

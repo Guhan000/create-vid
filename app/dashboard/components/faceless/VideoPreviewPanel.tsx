@@ -9,6 +9,13 @@ const aspectClass: Record<AspectRatioId, string> = {
   "1:1": "aspect-square h-full max-h-[min(62dvh,520px)] w-auto max-w-full",
 };
 
+/** Rail-sized frames per the design's SAMPLE panel (~320px tall max). */
+const compactAspectClass: Record<AspectRatioId, string> = {
+  "9:16": "aspect-[9/16] max-h-[320px] w-auto max-w-full",
+  "16:9": "aspect-video w-full",
+  "1:1": "aspect-square max-h-[280px] w-auto max-w-full",
+};
+
 export type PreviewExampleKey =
   | "faceless-moving"
   | "faceless-full-ai"
@@ -73,20 +80,36 @@ const EXAMPLES: Record<
 export function VideoPreviewPanel({
   aspect,
   exampleKey = "faceless-moving",
+  variant = "full",
 }: {
   aspect: AspectRatioId;
   durationSeconds: DurationSecondsId;
   exampleKey?: PreviewExampleKey;
+  /** "compact" fits the sticky right rail; "full" fills the preview drawer. */
+  variant?: "full" | "compact";
 }): React.ReactElement {
   const example = EXAMPLES[exampleKey];
+  const compact = variant === "compact";
 
   return (
-    <section className="flex h-full min-h-[min(72dvh,640px)] overflow-hidden rounded-xl border border-cv-border bg-cv-bg-deep">
-        <div className="flex h-full min-h-[min(72dvh,640px)] w-full items-center justify-center bg-cv-bg-deep">
+    <section
+      className={cn(
+        "flex overflow-hidden rounded-xl border border-cv-border bg-cv-bg-deep",
+        compact ? "h-auto" : "h-full min-h-[min(72dvh,640px)]",
+      )}
+    >
+        <div
+          className={cn(
+            "flex w-full items-center justify-center bg-cv-bg-deep",
+            compact ? "p-3" : "h-full min-h-[min(72dvh,640px)]",
+          )}
+        >
           <div
             className={cn(
               "relative overflow-hidden bg-cv-bg-card",
-              aspectClass[aspect],
+              compact
+                ? cn("rounded-lg", compactAspectClass[aspect])
+                : aspectClass[aspect],
             )}
           >
             <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_15%,var(--cv-gold-subtle),transparent_42%),linear-gradient(145deg,var(--cv-bg-card),var(--cv-bg-deep))]" />

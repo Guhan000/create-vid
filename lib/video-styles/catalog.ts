@@ -41,33 +41,44 @@ export const VIDEO_STYLE_OPTIONS: VideoStyleOption[] = [
       "Maintain realism across scenes: consistent time of day, believable wardrobe, recurring props, accurate scale, natural camera coverage, and coherent location geography.",
     replicatePrompt:
       "realistic video frame, natural light, believable location, accurate materials, authentic human detail, cohesive color palette",
-    aliases: ["gritty-street", "gritty street", "street gritty"],
+    aliases: [
+      "gritty-street",
+      "gritty street",
+      "street gritty",
+      "photographic",
+      "documentary",
+      "warm-documentary",
+      "warm documentary",
+      "luxury-product",
+      "luxury product",
+      "luxury gold",
+    ],
   },
   {
-    id: "photographic",
-    label: "Photographic",
-    category: "commercial",
-    description: "High-quality photo-real frames with crisp subject detail and polished exposure.",
+    id: "digital-art",
+    label: "Digital Art",
+    category: "illustrated",
+    description: "Polished concept-art frames with painterly texture, bold shape language, and rich color.",
     visualPrompt:
-      "professional photographic frame, sharp subject detail, realistic lens rendering, balanced exposure, clean color science, natural skin and material texture, premium editorial photography feel",
+      "polished digital art frame, painterly brush texture, stylized shapes, vibrant controlled palette, designed lighting, crisp focal silhouettes, illustrative depth, concept-art composition",
     continuityPrompt:
-      "Keep photographic continuity across scenes: same camera system, lens rendering, exposure style, color science, subject treatment, and depth-of-field behavior.",
+      "Keep digital art continuity across scenes: same brush finish, edge softness, color palette, character design, shape language, lighting direction, and environmental motifs.",
     replicatePrompt:
-      "professional photo-real image, sharp subject detail, realistic lens rendering, balanced exposure, natural texture, cohesive editorial color grade",
-    aliases: ["luxury-product", "luxury product", "luxury gold"],
+      "polished digital art illustration, painterly texture, stylized shapes, designed lighting, crisp silhouettes, cohesive concept art palette, no text",
+    aliases: ["digital", "digital illustration", "concept-art", "concept art", "painterly"],
   },
   {
-    id: "documentary",
-    label: "Documentary",
-    category: "cinematic",
-    description: "Observational, human, and factual with real-world texture and calm coverage.",
+    id: "claymotion",
+    label: "Claymotion",
+    category: "illustrated",
+    description: "Handmade clay animation scenes with tactile models, miniature sets, and stop-motion charm.",
     visualPrompt:
-      "documentary video still, observational camera coverage, natural available light, real environments, human candid moments, grounded color grade, authentic non-staged composition",
+      "claymotion stop-motion animation frame, handmade clay characters and props, tactile fingerprints, miniature set design, soft studio lighting, rounded sculpted forms, charming handcrafted imperfections",
     continuityPrompt:
-      "Maintain documentary continuity: consistent real-world setting, natural light direction, candid framing, recurring location cues, practical props, and factual visual tone.",
+      "Keep claymotion continuity across scenes: same clay material texture, sculpted character proportions, handmade prop scale, miniature set style, soft studio lighting, and stop-motion framing.",
     replicatePrompt:
-      "documentary video still, natural available light, candid composition, real environment, grounded color grade, authentic location texture",
-    aliases: ["warm-documentary", "warm documentary"],
+      "claymotion stop-motion animation frame, handmade clay models, tactile fingerprints, miniature set, soft studio lighting, rounded sculpted forms, handcrafted look, no text",
+    aliases: ["claymation", "clay animation", "stop motion", "stop-motion"],
   },
   {
     id: "anime",

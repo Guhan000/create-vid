@@ -51,37 +51,41 @@ export function CreateVideoTabs(): React.ReactElement {
 
   return (
     <div className="flex items-center justify-between gap-3 border-b border-cv-border">
-      <h1 className="sr-only">Create video</h1>
-      <nav
-        aria-label="Video mode"
-        className="cv-scrollbar-dashboard -mb-px flex min-w-0 items-stretch gap-1 overflow-x-auto"
-      >
-        {videoModes.map((mode) => {
-          const active =
-            pathname === mode.href || pathname.startsWith(`${mode.href}/`);
-          return (
-            <Link
-              key={mode.href}
-              href={mode.href}
-              aria-current={active ? "page" : undefined}
-              className={cn(
-                "relative flex shrink-0 items-center whitespace-nowrap px-3 pb-2.5 pt-1.5 text-sm transition-colors",
-                active
-                  ? "font-medium text-cv-text-primary"
-                  : "text-cv-text-secondary hover:text-cv-text-primary",
-              )}
-            >
-              {mode.label}
-              {active ? (
-                <span
-                  className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-cv-accent"
-                  aria-hidden
-                />
-              ) : null}
-            </Link>
-          );
-        })}
-      </nav>
+      <div className="flex min-w-0 items-center gap-4 sm:gap-6">
+        <h1 className="hidden shrink-0 pb-3 pt-1.5 font-display text-[15px] font-bold text-cv-text-primary md:block">
+          Create video
+        </h1>
+        <nav
+          aria-label="Video mode"
+          className="cv-scrollbar-dashboard -mb-px flex min-w-0 items-stretch gap-4 overflow-x-auto sm:gap-6"
+        >
+          {videoModes.map((mode) => {
+            const active =
+              pathname === mode.href || pathname.startsWith(`${mode.href}/`);
+            return (
+              <Link
+                key={mode.href}
+                href={mode.href}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "relative flex shrink-0 items-center whitespace-nowrap pb-3 pt-1.5 text-[15px] transition-colors",
+                  active
+                    ? "font-semibold text-cv-gold-bright"
+                    : "text-cv-text-tertiary hover:text-cv-text-secondary",
+                )}
+              >
+                {mode.label}
+                {active ? (
+                  <span
+                    className="absolute inset-x-0 bottom-0 h-0.5 bg-cv-accent"
+                    aria-hidden
+                  />
+                ) : null}
+              </Link>
+            );
+          })}
+        </nav>
+      </div>
 
       <div className="flex shrink-0 items-center gap-3">
         {subtitle ? (
