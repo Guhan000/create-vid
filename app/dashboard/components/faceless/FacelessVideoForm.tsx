@@ -46,6 +46,7 @@ import {
   type GameplayGameId,
 } from "@/lib/gameplay/catalog";
 import { estimateVideoCredits } from "@/lib/billing/credits";
+import { MAX_VIDEO_PROMPT_LENGTH } from "@/lib/video-script/limits";
 import { PickerModal } from "./PickerModal";
 import { VideoPreviewPanel } from "./VideoPreviewPanel";
 import {
@@ -1052,6 +1053,7 @@ export function FacelessVideoForm({
                   id={briefFieldId}
                   value={brief}
                   onChange={(e) => setBrief(e.target.value)}
+                  maxLength={MAX_VIDEO_PROMPT_LENGTH}
                   rows={4}
                   required
                   aria-describedby={briefHintId}
@@ -1064,7 +1066,8 @@ export function FacelessVideoForm({
                   We generate a scene-by-scene script from this.
                 </span>
                 <span className="shrink-0 font-mono tabular-nums">
-                  {brief.length.toLocaleString()} chars
+                  {brief.length.toLocaleString()} /{" "}
+                  {MAX_VIDEO_PROMPT_LENGTH.toLocaleString()} chars
                 </span>
               </div>
             </FormSection>

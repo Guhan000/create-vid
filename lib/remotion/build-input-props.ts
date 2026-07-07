@@ -3,6 +3,7 @@ import {
   applyCaptionSettings,
   CAPTION_OFF_ID,
   getCaptionStyleById,
+  type CaptionRender,
   type CaptionSettings,
 } from "@/lib/captions/styles";
 import {
@@ -78,6 +79,27 @@ function resolveBackgroundMusic(
     trackId: track.id,
     url: musicAudioUrl,
     volume: settings.volume,
+  };
+}
+
+function moveCaptionBackgroundToActiveWord(render: CaptionRender): CaptionRender {
+  if (!render.background) {
+    return render;
+  }
+
+  return {
+    ...render,
+    activeWordBackground: render.background,
+    activeWordBackgroundPaddingX: render.backgroundPaddingX,
+    activeWordBackgroundPaddingY: render.backgroundPaddingY,
+    activeWordBackgroundRadius: render.backgroundRadius,
+    // Do not send a phrase-wide background to Remotion renders. Older bundles
+    // read this field as a whole-chunk box; the video should only highlight
+    // the currently spoken word.
+    background: null,
+    backgroundPaddingX: 0,
+    backgroundPaddingY: 0,
+    backgroundRadius: 0,
   };
 }
 
@@ -201,9 +223,11 @@ export function buildMainVideoInputProps(
     input.musicAudioUrl,
     input.musicSettings,
   );
-  const renderCaptionStyle = applyCaptionSettings(
-    resolvedStyle.render,
-    input.captionSettings,
+  const renderCaptionStyle = moveCaptionBackgroundToActiveWord(
+    applyCaptionSettings(
+      resolvedStyle.render,
+      input.captionSettings,
+    ),
   );
 
   const chunks: RenderCaptionChunk[] =

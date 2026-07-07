@@ -6,6 +6,18 @@ import { buildVideoStylePrompt, getVideoStyleLabel } from "@/lib/video-styles/ca
 
 const MODEL = "gpt-4o-mini";
 
+type SpokenWordBudget = {
+  min: number;
+  target: number;
+  max: number;
+};
+
+const SPOKEN_WORD_BUDGETS: Record<ScriptPackDuration, SpokenWordBudget> = {
+  30: { min: 65, target: 74, max: 82 },
+  60: { min: 130, target: 148, max: 162 },
+  90: { min: 195, target: 222, max: 242 },
+};
+
 function stripJsonFences(text: string): string {
   const t = text.trim();
   const m = /^```(?:json)?\s*\r?\n?([\s\S]*?)\r?\n?```$/i.exec(t);
@@ -15,17 +27,148 @@ function stripJsonFences(text: string): string {
   return t;
 }
 
+function countSpokenWords(text: string): number {
+  return text.match(/[A-Za-z0-9]+(?:'[A-Za-z0-9]+)?/g)?.length ?? 0;
+}
+
+function trimToSpokenWordLimit(text: string, maxWords: number): string {
+  if (countSpokenWords(text) <= maxWords) {
+    return text.trim();
+  }
+
+  const tokens = text.trim().split(/\s+/).filter(Boolean);
+  const kept: string[] = [];
+  let usedWords = 0;
+
+  for (const token of tokens) {
+    const tokenWords = countSpokenWords(token);
+    if (usedWords + tokenWords > maxWords) {
+      break;
+    }
+    kept.push(token);
+    usedWords += tokenWords;
+  }
+
+  const trimmed = kept.join(" ").replace(/[\s,;:]+$/, "");
+  if (!trimmed) {
+    return "";
+  }
+  return /[.!?]$/.test(trimmed) ? trimmed : `${trimmed}.`;
+}
+
+function spokenWordBudget(durationSeconds: ScriptPackDuration): SpokenWordBudget {
+  return SPOKEN_WORD_BUDGETS[durationSeconds];
+}
+
+function sceneWordRange(
+  durationSeconds: ScriptPackDuration,
+  sceneCount: number,
+): string {
+  const budget = spokenWordBudget(durationSeconds);
+  const min = Math.max(4, Math.floor(budget.min / sceneCount));
+  const max = Math.max(min + 2, Math.ceil(budget.max / sceneCount));
+  return `${min}-${max}`;
+}
+
+function scriptBudgetMismatch(
+  script: VideoScriptPack,
+  durationSeconds: ScriptPackDuration,
+): string | null {
+  const budget = spokenWordBudget(durationSeconds);
+  const fullScriptWords = countSpokenWords(script.fullVoiceoverScript);
+  const sceneWords = countSpokenWords(
+    script.scenes.map((scene) => scene.voiceover).join(" "),
+  );
+  const range = `${budget.min}-${budget.max}`;
+
+  if (fullScriptWords < budget.min || fullScriptWords > budget.max) {
+    return `fullVoiceoverScript has ${fullScriptWords} spoken words; required range is ${range}.`;
+  }
+  if (sceneWords < budget.min || sceneWords > budget.max) {
+    return `scene voiceovers total ${sceneWords} spoken words; required range is ${range}.`;
+  }
+  return null;
+}
+
+function normalizeScriptNarration(script: VideoScriptPack): VideoScriptPack {
+  const sceneNarration = script.scenes
+    .map((scene) => scene.voiceover.trim())
+    .filter(Boolean)
+    .join(" ");
+
+  return {
+    ...script,
+    fullVoiceoverScript: sceneNarration || script.fullVoiceoverScript,
+  };
+}
+
+function allocateSceneWordLimits(script: VideoScriptPack, maxWords: number): number[] {
+  const counts = script.scenes.map((scene) =>
+    Math.max(1, countSpokenWords(scene.voiceover)),
+  );
+  const totalWords = counts.reduce((sum, count) => sum + count, 0);
+  const limits = counts.map((count) =>
+    Math.max(1, Math.min(count, Math.floor((count / totalWords) * maxWords))),
+  );
+
+  let used = limits.reduce((sum, limit) => sum + limit, 0);
+  while (used < maxWords) {
+    let changed = false;
+    for (let i = 0; i < limits.length && used < maxWords; i++) {
+      if (limits[i] < counts[i]) {
+        limits[i] += 1;
+        used += 1;
+        changed = true;
+      }
+    }
+    if (!changed) break;
+  }
+
+  while (used > maxWords) {
+    let largestIndex = 0;
+    for (let i = 1; i < limits.length; i++) {
+      if (limits[i] > limits[largestIndex]) {
+        largestIndex = i;
+      }
+    }
+    if (limits[largestIndex] <= 1) break;
+    limits[largestIndex] -= 1;
+    used -= 1;
+  }
+
+  return limits;
+}
+
+function fitOverlongScriptToBudget(
+  script: VideoScriptPack,
+  durationSeconds: ScriptPackDuration,
+): VideoScriptPack {
+  const budget = spokenWordBudget(durationSeconds);
+  const sceneWords = countSpokenWords(
+    script.scenes.map((scene) => scene.voiceover).join(" "),
+  );
+  if (sceneWords <= budget.max) {
+    return script;
+  }
+
+  const limits = allocateSceneWordLimits(script, budget.max);
+  return normalizeScriptNarration({
+    ...script,
+    scenes: script.scenes.map((scene, index) => ({
+      ...scene,
+      voiceover: trimToSpokenWordLimit(scene.voiceover, limits[index]),
+    })),
+  });
+}
+
 function buildSystemPrompt(
   sceneCount: number,
-  durationSeconds: number,
+  durationSeconds: ScriptPackDuration,
   visualMode: "generated" | "stock",
 ): string {
-  const wordRange =
-    durationSeconds === 30
-      ? "70-85"
-      : durationSeconds === 60
-        ? "140-165"
-        : "210-240";
+  const budget = spokenWordBudget(durationSeconds);
+  const wordRange = `${budget.min}-${budget.max}`;
+  const perSceneRange = sceneWordRange(durationSeconds, sceneCount);
   return [
     "You write structured short-form vertical video (TikTok, Reels, YouTube Shorts) scripts.",
     "Output MUST be a single valid JSON object only: no markdown, no code fences, no text before or after the JSON.",
@@ -35,9 +178,12 @@ function buildSystemPrompt(
       : '{"title":string,"fullVoiceoverScript":string,"scenes":[{"index":number,"voiceover":string,"imagePrompt":string}]}',
     `Rules:`,
     `- scenes: exactly ${sceneCount} objects, with index 1 through ${sceneCount} in order.`,
-    `- fullVoiceoverScript: one continuous narration suitable for voiceover/TTS (~${durationSeconds}s when read aloud at a natural short-form pace: clear, conversational, contractions where natural).`,
-    `- Keep fullVoiceoverScript around ${wordRange} spoken words. Do not exceed this range unless the user explicitly provided a longer script in script mode.`,
-    `- Each scene voiceover is one beat of that narration; read in order they must flow naturally.`,
+    `- Runtime is selected by the user and is non-negotiable: ${durationSeconds} seconds.`,
+    `- fullVoiceoverScript: one continuous narration suitable for voiceover/TTS, ${wordRange} spoken words total, aiming near ${budget.target} words.`,
+    `- Never make the script longer because the creative brief is long. Compress, prioritize, and omit weaker details so the spoken word count stays inside ${wordRange}.`,
+    `- If the brief is short, expand only enough to reach the selected duration. Do not pad with filler.`,
+    `- Each scene voiceover is one beat of the same narration; read in order they must flow naturally and together match fullVoiceoverScript.`,
+    `- Each scene voiceover should usually be ${perSceneRange} spoken words, adjusted only for natural sentence flow.`,
     `- imagePrompt: write a rich English prompt for one cinematic video frame that supports that beat; describe subject, action, environment, lighting, lens/composition, depth, and mood; make it motion-friendly for a moving-image edit; no on-image text, captions, UI, or watermarks unless the user explicitly asked for text in frame.`,
     visualMode === "stock"
       ? `- stockSearchQuery: write 2-6 plain English keywords for stock-video search; use concrete searchable nouns/actions/places only, under 100 characters; avoid camera jargon, style words, brand names, and full sentences.`
@@ -72,12 +218,15 @@ function buildUserPrompt(params: {
     params.visualMode === "stock"
       ? "For stock mode, keep the visual plan coherent across scenes, but make stockSearchQuery broad enough to find real footage. Prefer searchable scene subjects and actions over exact generated-image details."
       : "Before writing scene prompts, mentally define a visual bible for the whole video: recurring subject traits, setting motifs, palette, lighting, lens, texture, and mood. Bake those details into each imagePrompt so generated images continue from one another.";
+  const budget = spokenWordBudget(params.durationSeconds);
+  const budgetLine = `Spoken narration budget: ${budget.min}-${budget.max} total words, target ${budget.target}. This limit overrides the length of the user's prompt.`;
 
   if (params.scriptMode) {
     return [
-      `The user already wrote their full voiceover script. Preserve their meaning and wording; you may only fix obvious typos, punctuation, and light line breaks for clarity — do not rewrite in a different voice.`,
-      `Split that script across exactly ${params.sceneCount} scenes for pacing and visuals. Each scene's "voiceover" is a segment; together they should cover the full script with no major omissions.`,
-      `Target total spoken length when read aloud: about ${params.durationSeconds} seconds (short-form pacing).`,
+      `The user provided source narration. Adapt it to the selected runtime while preserving the core meaning, hook, tone, and strongest details.`,
+      `If the source is too long, condense it. If it is too short, expand it slightly. The final spoken script must fit ${params.durationSeconds} seconds.`,
+      budgetLine,
+      `Split the final narration across exactly ${params.sceneCount} scenes for pacing and visuals.`,
       styleLine,
       continuityLine,
       "",
@@ -87,7 +236,9 @@ function buildUserPrompt(params: {
   }
 
   return [
-    `Write from this creative brief. Target spoken runtime ~${params.durationSeconds} seconds (short-form).`,
+    `Write from this creative brief for a ${params.durationSeconds}-second short-form video.`,
+    budgetLine,
+    `Treat the creative brief as source material, not as required script length. Select the best ideas and compress them into the selected runtime.`,
     `Use exactly ${params.sceneCount} scenes.`,
     styleLine,
     continuityLine,
@@ -115,39 +266,71 @@ export async function generateVideoScriptPack(params: {
   const sceneCount = requiredSceneCount(params.durationSeconds);
   const visualMode = params.visualMode ?? "generated";
   const openai = new OpenAI({ apiKey });
+  let revisionNote: string | null = null;
+  let lastParsed: VideoScriptPack | null = null;
+  let lastError: Error | null = null;
 
-  const completion = await openai.chat.completions.create({
-    model: MODEL,
-    temperature: 0.55,
-    max_tokens: 4096,
-    response_format: { type: "json_object" },
-    messages: [
-      {
-        role: "system",
-        content: buildSystemPrompt(sceneCount, params.durationSeconds, visualMode),
-      },
-      {
-        role: "user",
-        content: buildUserPrompt({
-          ...params,
-          sceneCount,
-          visualMode,
-        }),
-      },
-    ],
-  });
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const userPrompt = [
+      buildUserPrompt({
+        ...params,
+        sceneCount,
+        visualMode,
+      }),
+      revisionNote
+        ? [
+            "",
+            "REVISION REQUIREMENT:",
+            revisionNote,
+            "Return a corrected JSON object only. Keep the same duration, scene count, visual style, and visual continuity.",
+          ].join("\n")
+        : null,
+    ]
+      .filter(Boolean)
+      .join("\n");
 
-  const content = completion.choices[0]?.message?.content;
-  if (!content?.trim()) {
-    throw new Error("OpenAI returned an empty script response.");
+    const completion = await openai.chat.completions.create({
+      model: MODEL,
+      temperature: attempt === 0 ? 0.55 : 0.25,
+      max_tokens: 4096,
+      response_format: { type: "json_object" },
+      messages: [
+        {
+          role: "system",
+          content: buildSystemPrompt(sceneCount, params.durationSeconds, visualMode),
+        },
+        {
+          role: "user",
+          content: userPrompt,
+        },
+      ],
+    });
+
+    const content = completion.choices[0]?.message?.content;
+    if (!content?.trim()) {
+      lastError = new Error("OpenAI returned an empty script response.");
+      continue;
+    }
+
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(stripJsonFences(content));
+    } catch {
+      lastError = new Error("OpenAI returned non-JSON content.");
+      continue;
+    }
+
+    const script = normalizeScriptNarration(parseVideoScriptPack(parsed, sceneCount));
+    const mismatch = scriptBudgetMismatch(script, params.durationSeconds);
+    if (!mismatch) {
+      return script;
+    }
+    lastParsed = script;
+    revisionNote = `${mismatch} The final narration and the combined scene voiceovers must both fit the selected ${params.durationSeconds}-second duration.`;
   }
 
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(stripJsonFences(content));
-  } catch {
-    throw new Error("OpenAI returned non-JSON content.");
+  if (lastParsed) {
+    return fitOverlongScriptToBudget(lastParsed, params.durationSeconds);
   }
-
-  return parseVideoScriptPack(parsed, sceneCount);
+  throw lastError ?? new Error("OpenAI could not generate a valid script response.");
 }

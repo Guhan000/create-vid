@@ -1,0 +1,1 @@
+export const MAX_VIDEO_PROMPT_LENGTH = 10_000;

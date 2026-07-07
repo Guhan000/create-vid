@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/utils";
+import { CreditBalanceProvider } from "@/app/dashboard/components/create/useCreditBalance";
 import {
   BarChart3,
   ChevronsUpDown,
@@ -19,7 +20,7 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 type NavEntry = {
   href: string;
@@ -148,6 +149,8 @@ const routeContexts = [
     title: "Account",
   },
 ] as const;
+
+const CREDIT_REFRESH_STALE_MS = 60_000;
 
 function loadCollapsed(): boolean {
   if (typeof window === "undefined") return false;
@@ -375,6 +378,8 @@ export function DashboardShell({
   const [collapsed, setCollapsed] = useState(false);
   const mobileMenuButtonRef = useRef<HTMLButtonElement>(null);
   const mobileDrawerRef = useRef<HTMLElement>(null);
+  const creditRequestRef = useRef<AbortController | null>(null);
+  const lastCreditRefreshRef = useRef(0);
 
   useEffect(() => {
     setCollapsed(loadCollapsed());
@@ -384,15 +389,17 @@ export function DashboardShell({
     setCreditBalance(normalizeCredits(credits));
   }, [credits]);
 
-  useEffect(() => {
-    let cancelled = false;
-    let activeRequest: AbortController | null = null;
+  const refreshCredits = useCallback((force = false): void => {
+    const now = Date.now();
+    if (!force && now - lastCreditRefreshRef.current < CREDIT_REFRESH_STALE_MS) {
+      return;
+    }
+    lastCreditRefreshRef.current = now;
+    creditRequestRef.current?.abort();
+    const controller = new AbortController();
+    creditRequestRef.current = controller;
 
-    async function refreshCredits(): Promise<void> {
-      activeRequest?.abort();
-      const controller = new AbortController();
-      activeRequest = controller;
-
+    void (async () => {
       try {
         const response = await fetch("/api/billing/credits", {
           cache: "no-store",
@@ -401,34 +408,37 @@ export function DashboardShell({
         });
         if (!response.ok) return;
         const data = (await response.json()) as { balance?: number };
-        if (!cancelled && typeof data.balance === "number") {
+        if (typeof data.balance === "number") {
           setCreditBalance(normalizeCredits(data.balance));
         }
       } catch (error) {
         if (error instanceof DOMException && error.name === "AbortError") return;
         // Keep the last known balance if the lightweight refresh fails.
       } finally {
-        if (activeRequest === controller) activeRequest = null;
+        if (creditRequestRef.current === controller) {
+          creditRequestRef.current = null;
+        }
       }
-    }
+    })();
+  }, []);
 
-    void refreshCredits();
-    const onRefresh = (): void => { void refreshCredits(); };
+  useEffect(() => {
+    const onRefresh = (): void => refreshCredits(true);
+    const onFocus = (): void => refreshCredits(false);
     const onVisibilityChange = (): void => {
-      if (document.visibilityState === "visible") void refreshCredits();
+      if (document.visibilityState === "visible") refreshCredits(false);
     };
 
     window.addEventListener("cv:credits-refresh", onRefresh);
-    window.addEventListener("focus", onRefresh);
+    window.addEventListener("focus", onFocus);
     document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
-      cancelled = true;
-      activeRequest?.abort();
+      creditRequestRef.current?.abort();
       window.removeEventListener("cv:credits-refresh", onRefresh);
-      window.removeEventListener("focus", onRefresh);
+      window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, [pathname]);
+  }, [refreshCredits]);
 
   useEffect(() => {
     setMobileNavOpen(false);
@@ -679,6 +689,10 @@ export function DashboardShell({
   );
 
   return (
+    <CreditBalanceProvider
+      balance={creditBalance}
+      refresh={() => refreshCredits(true)}
+    >
     <div className="flex h-dvh max-h-dvh min-h-0 overflow-hidden bg-cv-bg-deep text-cv-text-primary">
       {/* Desktop sidebar */}
       <aside
@@ -758,5 +772,6 @@ export function DashboardShell({
         </main>
       </div>
     </div>
+    </CreditBalanceProvider>
   );
 }

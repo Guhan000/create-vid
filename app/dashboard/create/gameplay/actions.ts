@@ -38,6 +38,7 @@ import {
 } from "@/lib/music/catalog";
 import { createClient } from "@/lib/supabase/server";
 import { DEFAULT_STOCK_SETTINGS } from "@/lib/stock-video/types";
+import { MAX_VIDEO_PROMPT_LENGTH } from "@/lib/video-script/limits";
 
 const DURATION_IDS = new Set<DurationSecondsId>(
   DURATION_OPTIONS.map((option) => option.id),
@@ -45,7 +46,6 @@ const DURATION_IDS = new Set<DurationSecondsId>(
 const ASPECT_IDS = new Set<AspectRatioId>(
   ASPECT_RATIOS.map((option) => option.id),
 );
-const MAX_PROMPT_LENGTH = 5000;
 const DEFAULT_GAMEPLAY_CAPTION_STYLE_ID = "tiktok";
 
 export async function requestGameplayVideoGeneration(input: {
@@ -66,10 +66,10 @@ export async function requestGameplayVideoGeneration(input: {
   if (trimmed.length < 8) {
     return { ok: false, error: "Add at least 8 characters to continue." };
   }
-  if (trimmed.length > MAX_PROMPT_LENGTH) {
+  if (trimmed.length > MAX_VIDEO_PROMPT_LENGTH) {
     return {
       ok: false,
-      error: `Keep your prompt under ${MAX_PROMPT_LENGTH} characters.`,
+      error: `Keep your prompt under ${MAX_VIDEO_PROMPT_LENGTH} characters.`,
     };
   }
   if (!isGameplayGameId(input.gameId)) {

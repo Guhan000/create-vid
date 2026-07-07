@@ -43,6 +43,7 @@ import {
 } from "@/lib/music/catalog";
 import { DEFAULT_STOCK_SETTINGS } from "@/lib/stock-video/types";
 import { createClient } from "@/lib/supabase/server";
+import { MAX_VIDEO_PROMPT_LENGTH } from "@/lib/video-script/limits";
 import { normalizeVideoStyleId } from "@/lib/video-styles/catalog";
 
 const VIDEO_TYPE_IDS = new Set<VideoTypeId>(["moving", "full_ai", "stock"]);
@@ -50,7 +51,6 @@ const DURATION_IDS = new Set<DurationSecondsId>([30, 60, 90]);
 const ASPECT_IDS = new Set<AspectRatioId>(["9:16", "16:9", "1:1"]);
 const IMAGE_QUALITY_IDS = new Set<ImageQualityId>(["low", "high", "ultra_high"]);
 const FULL_AI_QUALITY_IDS = new Set<FullAiQualityId>(["high", "ultra_high"]);
-const MAX_PROMPT_LENGTH = 5000;
 
 function toGenerationMode(videoType: VideoTypeId): VideoGenerationMode {
   if (videoType === "moving") return "moving_ai";
@@ -80,10 +80,10 @@ export async function requestFacelessVideoGeneration(input: {
   if (trimmed.length < 8) {
     return { ok: false, error: "Add at least 8 characters to continue." };
   }
-  if (trimmed.length > MAX_PROMPT_LENGTH) {
+  if (trimmed.length > MAX_VIDEO_PROMPT_LENGTH) {
     return {
       ok: false,
-      error: `Keep your prompt under ${MAX_PROMPT_LENGTH} characters.`,
+      error: `Keep your prompt under ${MAX_VIDEO_PROMPT_LENGTH} characters.`,
     };
   }
   if (!VIDEO_TYPE_IDS.has(input.videoType)) {

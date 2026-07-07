@@ -1,6 +1,8 @@
 "use client";
 
 import { cn } from "@/lib/utils";
+import { Loader2, Pause, Play, Volume2, VolumeX } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import type { AspectRatioId, DurationSecondsId } from "./constants";
 
 const aspectClass: Record<AspectRatioId, string> = {
@@ -38,44 +40,159 @@ const EXAMPLES: Record<
     title: "Moving AI example",
     description:
       "Still scenes with editorial camera motion, transitions, narration, and captions.",
-    src: "/examples/faceless-moving-ai.mp4",
+    src: "/dashboard/sample-video/moving-image.mp4",
   },
   "faceless-full-ai": {
     label: "Faceless · Full AI",
     title: "Full AI example",
     description:
       "Generated scene clips with richer motion and a more cinematic visual pass.",
-    src: "/examples/faceless-full-ai.mp4",
+    src: "/dashboard/sample-video/full-ai.mp4",
   },
   "faceless-stock": {
     label: "Faceless · Stock",
     title: "Stock footage example",
     description:
       "Curated footage cuts matched to the script, voiceover, and captions.",
-    src: "/examples/faceless-stock.mp4",
+    src: "/dashboard/sample-video/stock.mp4",
   },
   avatar: {
     label: "Avatar",
     title: "Avatar example",
     description:
       "A presenter-style UGC clip with voice, music, captions, and export framing.",
-    src: "/examples/avatar.mp4",
+    src: "/dashboard/sample-video/avatar.mp4",
   },
   gameplay: {
     label: "Gameplay",
     title: "Gameplay example",
     description:
       "Portrait gameplay footage paired with generated narration and captions.",
-    src: "/examples/gameplay.mp4",
+    src: "/dashboard/sample-video/gameplay.mp4",
   },
   "talking-character": {
     label: "Talking Character",
     title: "Talking character example",
     description:
       "A generated 3D character frame animated into a short-form talking clip.",
-    src: "/examples/talking-character.mp4",
+    src: "/dashboard/sample-video/talking-character.mp4",
   },
 };
+
+function SampleVideoPlayer({
+  src,
+  title,
+}: {
+  src: string;
+  title: string;
+}): React.ReactElement {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [muted, setMuted] = useState(true);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    video.muted = true;
+    video.currentTime = 0;
+    const playPromise = video.play();
+    if (playPromise) {
+      void playPromise.catch(() => setPlaying(false));
+    }
+  }, [src]);
+
+  function togglePlay(): void {
+    const video = videoRef.current;
+    if (!video || failed) return;
+
+    if (video.paused) {
+      void video.play().catch(() => setPlaying(false));
+    } else {
+      video.pause();
+    }
+  }
+
+  function toggleMuted(): void {
+    const video = videoRef.current;
+    if (!video) return;
+    const next = !muted;
+    video.muted = next;
+    setMuted(next);
+  }
+
+  return (
+    <>
+      <video
+        ref={videoRef}
+        key={src}
+        className="relative z-10 h-full w-full object-cover"
+        src={src}
+        aria-label={title}
+        muted
+        autoPlay
+        loop
+        playsInline
+        preload="metadata"
+        onCanPlay={() => setLoading(false)}
+        onLoadedData={() => setLoading(false)}
+        onPlaying={() => {
+          setLoading(false);
+          setPlaying(true);
+        }}
+        onPause={() => setPlaying(false)}
+        onWaiting={() => setLoading(true)}
+        onError={() => {
+          setLoading(false);
+          setFailed(true);
+          setPlaying(false);
+        }}
+      />
+
+      {loading ? (
+        <span className="absolute inset-0 z-20 flex items-center justify-center bg-cv-bg-deep/55 text-cv-gold-bright">
+          <Loader2 className="h-5 w-5 animate-spin" aria-hidden />
+        </span>
+      ) : null}
+
+      {failed ? (
+        <span className="absolute inset-0 z-20 flex items-center justify-center bg-cv-bg-deep/75 px-4 text-center text-xs font-medium text-cv-text-secondary">
+          Sample video unavailable
+        </span>
+      ) : null}
+
+      <button
+        type="button"
+        onClick={togglePlay}
+        disabled={failed}
+        aria-label={playing ? "Pause sample video" : "Play sample video"}
+        className="absolute left-1/2 top-1/2 z-30 flex h-12 w-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-black/55 text-white transition hover:bg-black/70 disabled:pointer-events-none disabled:opacity-40"
+      >
+        {playing ? (
+          <Pause className="h-5 w-5" aria-hidden />
+        ) : (
+          <Play className="ml-0.5 h-5 w-5 fill-current" aria-hidden />
+        )}
+      </button>
+
+      <button
+        type="button"
+        onClick={toggleMuted}
+        disabled={failed}
+        aria-label={muted ? "Unmute sample video" : "Mute sample video"}
+        className="absolute right-3 top-3 z-30 flex h-9 w-9 items-center justify-center rounded-full border border-white/20 bg-black/55 text-white transition hover:bg-black/70 disabled:pointer-events-none disabled:opacity-40"
+      >
+        {muted ? (
+          <VolumeX className="h-4 w-4" aria-hidden />
+        ) : (
+          <Volume2 className="h-4 w-4" aria-hidden />
+        )}
+      </button>
+    </>
+  );
+}
 
 export function VideoPreviewPanel({
   aspect,
@@ -113,16 +230,7 @@ export function VideoPreviewPanel({
             )}
           >
             <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_15%,var(--cv-gold-subtle),transparent_42%),linear-gradient(145deg,var(--cv-bg-card),var(--cv-bg-deep))]" />
-            <video
-              key={`${exampleKey}-${aspect}`}
-              className="relative z-10 h-full w-full object-cover"
-              src={example.src}
-              aria-label={example.title}
-              controls
-              muted
-              playsInline
-              preload="metadata"
-            />
+            <SampleVideoPlayer key={example.src} src={example.src} title={example.title} />
           </div>
         </div>
     </section>

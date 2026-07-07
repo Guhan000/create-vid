@@ -16,17 +16,19 @@ export const CaptionChunkView: React.FC<{
   render: CaptionRender;
 }> = ({ chunk, frame, baseFontSize, render }) => {
   const localFrame = frame - chunk.startFrame;
+  const activeWordBackground =
+    render.activeWordBackground ?? render.background ?? null;
 
   let scale = 1;
   let opacity = 1;
-  if (render.animation === "pop") {
+  if (!activeWordBackground && render.animation === "pop") {
     const p = interpolate(localFrame, [0, 6], [0, 1], {
       extrapolateLeft: "clamp",
       extrapolateRight: "clamp",
     });
     scale = 0.72 + 0.28 * p + (p === 1 ? 0 : 0);
     opacity = p;
-  } else if (render.animation === "fade") {
+  } else if (!activeWordBackground && render.animation === "fade") {
     opacity = interpolate(localFrame, [0, 6], [0, 1], {
       extrapolateLeft: "clamp",
       extrapolateRight: "clamp",
@@ -60,24 +62,69 @@ export const CaptionChunkView: React.FC<{
     display: "inline-block",
     transform: `scale(${scale})`,
     opacity,
-    background: render.background ?? undefined,
-    padding: render.background
-      ? `${render.backgroundPaddingY}px ${render.backgroundPaddingX}px`
-      : undefined,
-    borderRadius: render.background ? render.backgroundRadius : undefined,
   };
 
-  if (render.animation === "karaoke" && render.highlightColor) {
+  const activeWordIndex = chunk.words.findIndex(
+    (word) => frame >= word.startFrame && frame < word.endFrame,
+  );
+  const activeWordBackgroundPaddingX =
+    render.activeWordBackgroundPaddingX ?? render.backgroundPaddingX;
+  const activeWordBackgroundPaddingY =
+    render.activeWordBackgroundPaddingY ?? render.backgroundPaddingY;
+  const activeWordBackgroundRadius =
+    render.activeWordBackgroundRadius ?? render.backgroundRadius;
+  const shouldRenderTimedWords =
+    chunk.words.length > 0 &&
+    (render.animation === "karaoke" || Boolean(activeWordBackground));
+  const displayTextStyle: React.CSSProperties = activeWordBackground
+    ? {
+        display: "inline-block",
+        padding: `${activeWordBackgroundPaddingY}px ${activeWordBackgroundPaddingX}px`,
+        borderRadius: activeWordBackgroundRadius,
+        backgroundClip: "padding-box",
+      }
+    : {};
+
+  const stableActiveWordIndex = (() => {
+    if (activeWordIndex >= 0) {
+      return activeWordIndex;
+    }
+    if (chunk.words.length === 0) {
+      return -1;
+    }
+    let previousWordIndex = -1;
+    for (let i = chunk.words.length - 1; i >= 0; i--) {
+      if (frame >= chunk.words[i].startFrame) {
+        previousWordIndex = i;
+        break;
+      }
+    }
+    if (previousWordIndex >= 0 && frame < chunk.endFrame) {
+      return previousWordIndex;
+    }
+    return frame < chunk.words[0].startFrame ? 0 : -1;
+  })();
+
+  if (shouldRenderTimedWords) {
     return (
       <span style={wrapperStyle}>
         {chunk.words.map((word, i) => {
-          const active = frame >= word.startFrame && frame < word.endFrame;
+          const active = i === stableActiveWordIndex;
           return (
             <span
               key={i}
               style={{
                 ...baseTextStyle,
-                color: active ? render.highlightColor! : baseTextStyle.color,
+                ...displayTextStyle,
+                color:
+                  active && render.animation === "karaoke" && render.highlightColor
+                    ? render.highlightColor
+                    : baseTextStyle.color,
+                background: active
+                  ? activeWordBackground ?? undefined
+                  : activeWordBackground
+                    ? "transparent"
+                    : undefined,
                 marginRight: i === chunk.words.length - 1 ? 0 : "0.3em",
               }}
             >

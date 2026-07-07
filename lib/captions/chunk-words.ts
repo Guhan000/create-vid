@@ -21,15 +21,19 @@ const PHRASE_BREAKS = /[,;:]$/;
 
 /**
  * Group transcript words into chunks for on-screen display. Optimised for
- * short-form video: 2–3 words per chunk, breaks on punctuation or audible
- * pauses so the visible chunk lines up with how the narrator phrases things.
+ * short-form video: compact chunks that can expand during fast speech, with
+ * breaks on punctuation or audible pauses so the visible text follows phrasing.
  *
  * We extend each chunk's `endSec` to just before the next chunk starts so
  * captions never go blank between chunks (no gaps).
  */
 export function chunkTranscriptWords(
   words: VideoGenerationTranscriptWord[],
-  options: { maxWordsPerChunk: number; pauseSecBreakThreshold?: number } = {
+  options: {
+    maxWordsPerChunk: number;
+    pauseSecBreakThreshold?: number;
+    minReadableDurationSec?: number;
+  } = {
     maxWordsPerChunk: 3,
   },
 ): CaptionChunk[] {
@@ -41,8 +45,11 @@ export function chunkTranscriptWords(
     return [];
   }
 
-  const maxWords = Math.max(1, Math.min(5, options.maxWordsPerChunk));
+  const softMaxWords = Math.max(1, Math.min(5, options.maxWordsPerChunk));
+  const hardMaxWords = Math.max(softMaxWords, Math.min(5, softMaxWords + 2));
   const pauseThreshold = options.pauseSecBreakThreshold ?? 0.45;
+  const minReadableDurationSec = options.minReadableDurationSec ?? 0.75;
+  const minPhraseDurationSec = Math.min(0.45, minReadableDurationSec);
 
   const chunks: CaptionChunk[] = [];
   let buffer: CaptionWord[] = [];
@@ -60,10 +67,11 @@ export function chunkTranscriptWords(
 
   for (let i = 0; i < onlyWords.length; i++) {
     const current = onlyWords[i];
-    const previous = buffer[buffer.length - 1];
     buffer.push(current);
 
-    const reachedMax = buffer.length >= maxWords;
+    const durationSec = current.endSec - buffer[0].startSec;
+    const reachedSoftMax = buffer.length >= softMaxWords;
+    const reachedHardMax = buffer.length >= hardMaxWords;
     const endsSentence = SENTENCE_BREAKS.test(current.text);
     const endsPhrase = PHRASE_BREAKS.test(current.text);
     const nextWord = onlyWords[i + 1];
@@ -72,10 +80,12 @@ export function chunkTranscriptWords(
 
     const minWords = endsSentence || endsPhrase ? 1 : 2;
     if (
-      reachedMax ||
-      (buffer.length >= minWords && (endsSentence || longPause)) ||
-      (buffer.length >= 2 && endsPhrase) ||
-      previous === undefined && false /* placeholder */
+      reachedHardMax ||
+      (reachedSoftMax && durationSec >= minReadableDurationSec) ||
+      (buffer.length >= minWords &&
+        (endsSentence || longPause) &&
+        durationSec >= minPhraseDurationSec) ||
+      (buffer.length >= 2 && endsPhrase && durationSec >= minPhraseDurationSec)
     ) {
       flush();
     }

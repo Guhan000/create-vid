@@ -59,6 +59,11 @@ export type CaptionRender = {
   backgroundPaddingX: number; // px
   backgroundPaddingY: number; // px
   backgroundRadius: number; // px
+  /** Background pill for only the currently spoken word. */
+  activeWordBackground?: string | null;
+  activeWordBackgroundPaddingX?: number;
+  activeWordBackgroundPaddingY?: number;
+  activeWordBackgroundRadius?: number;
   animation: CaptionAnimation;
   /** Max words shown at once. */
   maxWordsPerChunk: number;

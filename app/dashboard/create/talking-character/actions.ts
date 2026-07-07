@@ -31,6 +31,7 @@ import {
 } from "@/lib/music/catalog";
 import { createClient } from "@/lib/supabase/server";
 import { DEFAULT_STOCK_SETTINGS } from "@/lib/stock-video/types";
+import { MAX_VIDEO_PROMPT_LENGTH } from "@/lib/video-script/limits";
 
 const TALKING_CHARACTER_TRANSITION_PRESET = "ripple_warp";
 
@@ -51,7 +52,6 @@ const VOICE_SOURCES = new Set<TalkingCharacterVoiceSource>(["manual", "video"]);
 const ALLOWED_UGC_VOICE_IDS = new Set(
   UGC_AVATAR_VOICES.map((voice) => voice.voiceId),
 );
-const MAX_PROMPT_LENGTH = 5000;
 
 export async function requestTalkingCharacterVideoGeneration(input: {
   prompt: string;
@@ -70,10 +70,10 @@ export async function requestTalkingCharacterVideoGeneration(input: {
   if (trimmed.length < 8) {
     return { ok: false, error: "Add at least 8 characters to continue." };
   }
-  if (trimmed.length > MAX_PROMPT_LENGTH) {
+  if (trimmed.length > MAX_VIDEO_PROMPT_LENGTH) {
     return {
       ok: false,
-      error: `Keep your prompt under ${MAX_PROMPT_LENGTH} characters.`,
+      error: `Keep your prompt under ${MAX_VIDEO_PROMPT_LENGTH} characters.`,
     };
   }
   if (!TALKING_CHARACTER_QUALITY_IDS.has(input.talkingCharacterQuality)) {

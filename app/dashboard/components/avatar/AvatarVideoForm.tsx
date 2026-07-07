@@ -5,6 +5,7 @@ import { requestTalkingCharacterVideoGeneration } from "@/app/dashboard/create/t
 import { VideoPreviewPanel } from "@/app/dashboard/components/faceless/VideoPreviewPanel";
 import { PickerModal } from "@/app/dashboard/components/faceless/PickerModal";
 import { estimateVideoCredits } from "@/lib/billing/credits";
+import { MAX_VIDEO_PROMPT_LENGTH } from "@/lib/video-script/limits";
 import { cn } from "@/lib/utils";
 import {
   ASPECT_RATIOS,
@@ -618,6 +619,7 @@ export function AvatarVideoForm({
                   id={briefFieldId}
                   value={brief}
                   onChange={(e) => setBrief(e.target.value)}
+                  maxLength={MAX_VIDEO_PROMPT_LENGTH}
                   rows={4}
                   required
                   aria-describedby={briefHintId}
