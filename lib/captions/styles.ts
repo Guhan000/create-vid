@@ -86,7 +86,7 @@ export type CaptionStyle = {
 export const DEFAULT_CAPTION_SETTINGS: CaptionSettings = {
   placement: "bottom",
   textColor: "#FFFFFF",
-  backgroundColor: "transparent",
+  backgroundColor: "#7C2D12",
 };
 
 const CAPTION_POSITION_Y: Record<CaptionPlacement, number> = {

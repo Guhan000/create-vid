@@ -10,13 +10,11 @@ import {
   Mic,
   Music,
   Play,
-  RotateCcw,
   Sparkles,
   Wand2,
   X,
 } from "lucide-react";
-import { useEffect, useState, useTransition } from "react";
-import { retryVideoGeneration } from "./actions";
+import { useEffect, useState } from "react";
 import type { VideoHistoryItem } from "./types";
 
 type Variant = "running" | "completed" | "failed";
@@ -128,20 +126,16 @@ function deriveTitle(item: VideoHistoryItem): string {
 export function VideoHistoryCard({
   item,
   highlight = false,
-  onRetryStarted,
 }: {
   item: VideoHistoryItem;
   highlight?: boolean;
-  onRetryStarted?: (generationId: string) => void;
 }): React.ReactElement {
   const variant = deriveVariant(item);
   const title = deriveTitle(item);
   const relative = useRelativeTime(
     variant === "completed" && item.completedAt ? item.completedAt : item.createdAt,
   );
-  const [retryMessage, setRetryMessage] = useState<string | null>(null);
   const [playbackOpen, setPlaybackOpen] = useState(false);
-  const [isRetryPending, startRetryTransition] = useTransition();
 
   const canPlay = variant === "completed" && Boolean(item.videoUrl);
   const canExport = canPlay;
@@ -150,22 +144,6 @@ export function VideoHistoryCard({
     item.videoDurationSecs && item.videoDurationSecs > 0
       ? `${Math.round(item.videoDurationSecs)}s`
       : `${item.durationSeconds}s`;
-
-  function onRetryClick(): void {
-    if (isRetryPending) return;
-    setRetryMessage(null);
-    startRetryTransition(() => {
-      void (async () => {
-        const result = await retryVideoGeneration(item.id);
-        if (result.ok) {
-          window.dispatchEvent(new Event("cv:credits-refresh"));
-          onRetryStarted?.(result.generationId);
-        } else {
-          setRetryMessage(result.error);
-        }
-      })();
-    });
-  }
 
   return (
     <>
@@ -194,29 +172,13 @@ export function VideoHistoryCard({
           </p>
 
           <StatusRow item={item} variant={variant} />
-          {retryMessage ? (
-            <p className="mt-2 text-[11px] leading-snug text-rose-300/80" role="alert">
-              {retryMessage}
-            </p>
-          ) : null}
 
           <div className="min-h-3 flex-1" aria-hidden />
 
           {variant === "failed" ? (
-            <button
-              type="button"
-              disabled={isRetryPending}
-              onClick={onRetryClick}
-              className="flex w-full items-center justify-center gap-[7px] rounded-[9px] border border-cv-border-strong bg-cv-bg-elevated py-[9px] text-[12.5px] font-semibold text-cv-text-primary transition hover:bg-cv-bg-card disabled:pointer-events-none disabled:opacity-50"
-              title="Start a fresh generation with the same settings"
-            >
-              {isRetryPending ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
-              ) : (
-                <RotateCcw className="h-3.5 w-3.5" aria-hidden />
-              )}
-              Retry
-            </button>
+            <p className="rounded-[9px] border border-rose-400/20 bg-rose-500/10 px-3 py-[9px] text-center text-[12px] font-medium text-rose-200/90">
+              Generation failed
+            </p>
           ) : (
             <div className="grid grid-cols-2 gap-2">
               <button

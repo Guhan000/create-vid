@@ -84,10 +84,11 @@ const CAPTION_PLACEMENTS: { id: CaptionPlacement; label: string }[] = [
 
 const CAPTION_TEXT_COLORS = ["#FFFFFF", "#FDE047", "#BEF264", "#DFF7FF", "#FFEDD5"];
 const CAPTION_BACKGROUND_COLORS = [
+  "#7C2D12",
+  "#1D4ED8",
   "transparent",
   "#000000",
   "#111827",
-  "#7C2D12",
   "#052E16",
 ];
 
@@ -173,7 +174,7 @@ export function AvatarVideoForm({
   const [avatarQuality, setAvatarQuality] = useState<AvatarQualityId>("high");
   const [voiceSource, setVoiceSource] = useState<VoiceSource>("manual");
   const [aspect, setAspect] = useState<AspectRatioId>("9:16");
-  const [durationSeconds, setDurationSeconds] = useState<DurationSecondsId>(60);
+  const [durationSeconds, setDurationSeconds] = useState<DurationSecondsId>(30);
   const [selectedVoiceId, setSelectedVoiceId] = useState(
     UGC_AVATAR_VOICES[0]?.voiceId ?? "",
   );
