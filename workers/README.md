@@ -23,3 +23,54 @@ npx wrangler secret put YOUTUBE_CLIENT_ID --config wrangler.social-scheduler.jso
 npx wrangler secret put YOUTUBE_CLIENT_SECRET --config wrangler.social-scheduler.jsonc
 npx wrangler deploy --config wrangler.social-scheduler.jsonc
 ```
+
+## Video Generation Workflow
+
+`workers/video-generation-workflow.ts` orchestrates video generation with
+Cloudflare Workflows. Provider-heavy work still runs in the Next.js app through
+the protected `/api/internal/video-workflow/step` executor.
+
+Required shared secret:
+
+- `VIDEO_WORKFLOW_TRIGGER_SECRET`
+
+Required app env when using Cloudflare orchestration from Next.js:
+
+- `VIDEO_ORCHESTRATOR=cloudflare`
+- `VIDEO_WORKFLOW_URL`
+- `VIDEO_WORKFLOW_TRIGGER_SECRET`
+- optional `VIDEO_ORCHESTRATOR_FALLBACK=inngest`
+
+Required Worker env:
+
+- `VIDEO_WORKFLOW_TRIGGER_SECRET`
+- `VIDEO_WORKFLOW_EXECUTOR_URL`, or `NEXT_PUBLIC_APP_URL` so the Worker can
+  call `/api/internal/video-workflow/step`
+
+Run locally:
+
+```bash
+npm run video-workflow:dev
+```
+
+Start a local workflow instance after the Next app is also running:
+
+```bash
+curl -X POST http://localhost:8787/start \
+  -H "Authorization: Bearer $VIDEO_WORKFLOW_TRIGGER_SECRET" \
+  -H "Content-Type: application/json" \
+  -d '{"generationId":"local-demo","userId":"user-id","prompt":"Hello CreatVid","generationMode":"moving_ai","durationSeconds":30,"scriptMode":false,"videoStyle":"cinematic","elevenLabsVoiceId":null,"musicTrackId":null,"captionStyleId":null,"aspect":"9:16"}'
+```
+
+Check status with the generation id:
+
+```bash
+curl "http://localhost:8787/status?generationId=local-demo" \
+  -H "Authorization: Bearer $VIDEO_WORKFLOW_TRIGGER_SECRET"
+```
+
+Deploy:
+
+```bash
+npm run video-workflow:deploy
+```

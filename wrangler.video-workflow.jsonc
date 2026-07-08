@@ -1,0 +1,22 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "creatvid-video-workflow",
+  "main": "workers/video-generation-workflow.ts",
+  "compatibility_date": "2026-05-03",
+  "observability": {
+    "logs": {
+      "enabled": true,
+      "invocation_logs": true
+    },
+    "traces": {
+      "enabled": true
+    }
+  },
+  "workflows": [
+    {
+      "name": "creatvid-video-generation-workflow",
+      "binding": "VIDEO_GENERATION_WORKFLOW",
+      "class_name": "VideoGenerationWorkflow"
+    }
+  ]
+}

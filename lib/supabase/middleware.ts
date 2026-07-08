@@ -15,6 +15,12 @@ function isPublicPath(pathname: string): boolean {
   if (pathname === "/api/inngest" || pathname.startsWith("/api/inngest/")) {
     return true;
   }
+  if (
+    pathname === "/api/internal/video-workflow/step" ||
+    pathname.startsWith("/api/internal/video-workflow/step/")
+  ) {
+    return true;
+  }
   return false;
 }
 

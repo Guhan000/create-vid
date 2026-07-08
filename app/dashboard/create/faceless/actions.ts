@@ -16,7 +16,6 @@ import {
   type TransitionPresetId,
   type VideoTypeId,
 } from "@/app/dashboard/components/faceless/constants";
-import { inngest } from "@/inngest";
 import { estimateVideoCredits } from "@/lib/billing/credits";
 import {
   consumeGenerationCredits,
@@ -33,7 +32,8 @@ import { isElevenLabsVoiceIdAvailable } from "@/lib/elevenlabs/voices";
 import type {
   VideoGenerationAspect,
   VideoGenerationMode,
-} from "@/inngest/generateVideo";
+} from "@/lib/video-workflow/types";
+import { dispatchVideoGenerationWorkflow } from "@/lib/video-workflow/dispatch";
 import {
   DEFAULT_MUSIC_SETTINGS,
   isValidMusicSelection,
@@ -248,28 +248,25 @@ export async function requestFacelessVideoGeneration(input: {
   }
 
   try {
-    await inngest.send({
-      name: "app/video.generation.requested",
-      data: {
-        generationId,
-        userId: user.id,
-        prompt: trimmed,
-        generationMode: toGenerationMode(input.videoType),
-        durationSeconds: input.durationSeconds,
-        aspect: input.aspect satisfies VideoGenerationAspect,
-        scriptMode: Boolean(input.scriptMode),
-        videoStyle,
-        imageQuality,
-        fullAiQuality,
-        stockSettings: DEFAULT_STOCK_SETTINGS,
-        elevenLabsVoiceId,
-        musicTrackId,
-        musicSettings,
-        captionStyleId,
-        captionSettings,
-        transitionPreset,
-        transformPreset,
-      },
+    await dispatchVideoGenerationWorkflow({
+      generationId,
+      userId: user.id,
+      prompt: trimmed,
+      generationMode: toGenerationMode(input.videoType),
+      durationSeconds: input.durationSeconds,
+      aspect: input.aspect satisfies VideoGenerationAspect,
+      scriptMode: Boolean(input.scriptMode),
+      videoStyle,
+      imageQuality,
+      fullAiQuality,
+      stockSettings: DEFAULT_STOCK_SETTINGS,
+      elevenLabsVoiceId,
+      musicTrackId,
+      musicSettings,
+      captionStyleId,
+      captionSettings,
+      transitionPreset,
+      transformPreset,
     });
     return { ok: true, generationId };
   } catch (err) {
@@ -279,7 +276,7 @@ export async function requestFacelessVideoGeneration(input: {
       amount: creditEstimate.total,
       reason: "Refund: generation pipeline could not start.",
     });
-    // Inngest dispatch failed — mark the row so the user isn't stuck on "running" forever.
+    // Pipeline dispatch failed — mark the row so the user isn't stuck on "running" forever.
     await supabase
       .from("video_generations")
       .update({

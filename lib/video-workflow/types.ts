@@ -1,0 +1,319 @@
+import type { TranscriptionStepResult } from "@/lib/captions/types";
+import type { CaptionSettings } from "@/lib/captions/styles";
+import type { VoiceoverStepResult } from "@/lib/elevenlabs/voice-step-result";
+import type { MusicSettings } from "@/lib/music/catalog";
+import type { BackgroundMusicStepResult } from "@/lib/music/persist-background-music";
+import type {
+  LambdaRenderHandle,
+  LambdaRenderResult,
+} from "@/lib/remotion/render-lambda";
+import type { MainVideoInputProps } from "@/lib/remotion/types";
+import type { VisualTransitionPresetId } from "@/lib/remotion/transitions";
+import type { VisualTransformPresetId } from "@/lib/remotion/transforms";
+import type { SceneImageResult } from "@/lib/scene-images/persist-scene-image";
+import type {
+  SceneVideoResult,
+} from "@/lib/scene-videos/persist-scene-video";
+import type {
+  TalkingCharacterVoiceSource,
+} from "@/lib/scene-videos/persist-talking-character-video";
+import type { StockSearchSettings } from "@/lib/stock-video/types";
+import type {
+  VideoGenerationFullAiQualityId,
+  VideoGenerationImageQualityId,
+  VideoGenerationAvatarQualityId,
+  VideoGenerationTalkingCharacterQualityId,
+  VideoGenerationTalkingCharacterVoiceSource,
+  VideoGenerationScene,
+  VideoGenerationTranscript,
+} from "@/lib/types/database";
+import type { VideoScriptPack, VideoScriptScene } from "@/lib/video-script/types";
+
+export type VideoGenerationMode =
+  | "moving_ai"
+  | "full_ai"
+  | "stock"
+  | "avatar"
+  | "talking_character"
+  | "gameplay";
+
+export type VideoGenerationAspect = "9:16" | "16:9" | "1:1";
+export type VideoWorkflowVideoResolution = "720p" | "1080p";
+export type VideoWorkflowImageModelId =
+  | "black-forest-labs/flux-schnell"
+  | "black-forest-labs/flux-2-pro"
+  | "black-forest-labs/flux-2-max";
+
+export type VideoGenerationWorkflowPayload = {
+  generationId: string;
+  userId: string;
+  prompt: string;
+  generationMode: VideoGenerationMode;
+  durationSeconds: 30 | 60 | 90;
+  scriptMode: boolean;
+  videoStyle: string | null;
+  imageQuality?: VideoGenerationImageQualityId | null;
+  fullAiQuality?: VideoGenerationFullAiQualityId | null;
+  stockSettings?: StockSearchSettings | null;
+  avatarPresetId?: string | null;
+  avatarQuality?: VideoGenerationAvatarQualityId | null;
+  talkingCharacterQuality?: VideoGenerationTalkingCharacterQualityId | null;
+  talkingCharacterVoiceSource?: VideoGenerationTalkingCharacterVoiceSource | null;
+  gameplayGameId?: string | null;
+  gameplayClipId?: string | null;
+  elevenLabsVoiceId: string | null;
+  musicTrackId: string | null;
+  musicSettings?: MusicSettings | null;
+  captionStyleId: string | null;
+  captionSettings?: CaptionSettings | null;
+  transitionPreset?: VisualTransitionPresetId | null;
+  transformPreset?: VisualTransformPresetId | null;
+  aspect: VideoGenerationAspect;
+};
+
+export type VideoWorkflowStepCategory =
+  | "script"
+  | "voice"
+  | "image"
+  | "stock"
+  | "render";
+
+export type VideoWorkflowExecutorRequest =
+  | {
+      action: "generate_script";
+      payload: Pick<
+        VideoGenerationWorkflowPayload,
+        | "prompt"
+        | "scriptMode"
+        | "durationSeconds"
+        | "videoStyle"
+        | "generationMode"
+      >;
+    }
+  | {
+      action: "persist_script";
+      payload: {
+        generationId: string;
+        script: VideoScriptPack;
+        nextStep: "voicing" | "transcribing";
+      };
+    }
+  | {
+      action: "generate_voice";
+      payload: {
+        userId: string;
+        generationId: string;
+        text: string;
+        elevenLabsVoiceId: string;
+      };
+    }
+  | { action: "persist_voice"; payload: { generationId: string; voice: VoiceoverStepResult } }
+  | {
+      action: "transcribe_voice";
+      payload: { audioUrl: string };
+    }
+  | {
+      action: "build_synthetic_transcript";
+      payload: {
+        script: VideoScriptPack;
+        durationSeconds: 30 | 60 | 90;
+      };
+    }
+  | {
+      action: "persist_transcript";
+      payload: {
+        generationId: string;
+        transcript: TranscriptionStepResult;
+        nextStep: "music" | "imaging";
+      };
+    }
+  | {
+      action: "generate_music";
+      payload: {
+        userId: string;
+        generationId: string;
+        musicTrackId: string | null;
+        title: string | null;
+        videoPrompt: string;
+        durationSeconds: number;
+      };
+    }
+  | {
+      action: "persist_music";
+      payload: {
+        generationId: string;
+        music: BackgroundMusicStepResult | null;
+      };
+    }
+  | {
+      action: "generate_scene_image";
+      payload: {
+        userId: string;
+        generationId: string;
+        sceneIndex: number;
+        prompt: string;
+        promptMode?: "raw" | "styled" | "talking_character";
+        videoStyle?: string | null;
+        title?: string | null;
+        aspect: VideoGenerationAspect;
+        imageQuality?: VideoGenerationImageQualityId | null;
+        imageModelId?: VideoWorkflowImageModelId;
+      };
+    }
+  | {
+      action: "persist_images_start_videoing";
+      payload: {
+        generationId: string;
+        script: VideoScriptPack;
+        images: SceneImageResult[];
+      };
+    }
+  | {
+      action: "persist_images_start_rendering";
+      payload: {
+        generationId: string;
+        script: VideoScriptPack;
+        images: SceneImageResult[];
+        videos: SceneVideoResult[];
+      };
+    }
+  | {
+      action: "generate_scene_video";
+      payload: {
+        userId: string;
+        generationId: string;
+        sceneIndex: number;
+        imageUrl: string;
+        prompt: string;
+        videoStyle: string | null;
+        durationSeconds: number;
+        resolution: VideoWorkflowVideoResolution;
+      };
+    }
+  | {
+      action: "find_stock_video";
+      payload: {
+        userId: string;
+        generationId: string;
+        scene: VideoScriptScene;
+        title: string;
+        originalPrompt: string;
+        aspect: VideoGenerationAspect;
+        targetDurationSeconds: number;
+        excludeSourceIds: string[];
+        providerOrder: Array<"pexels" | "pixabay">;
+      };
+    }
+  | {
+      action: "resolve_gameplay_video";
+      payload: {
+        gameplayClipId: string | null | undefined;
+        durationSeconds: 30 | 60 | 90;
+      };
+    }
+  | {
+      action: "persist_gameplay_video_start_rendering";
+      payload: {
+        generationId: string;
+        script: VideoScriptPack;
+        video: SceneVideoResult;
+      };
+    }
+  | {
+      action: "generate_avatar_video";
+      payload: {
+        userId: string;
+        generationId: string;
+        avatarPresetId: string | null | undefined;
+        audioUrl: string;
+        audioDurationSeconds: number | null;
+        targetDurationSeconds: 30 | 60 | 90;
+        resolution: VideoWorkflowVideoResolution;
+      };
+    }
+  | {
+      action: "persist_avatar_video_start_rendering";
+      payload: {
+        generationId: string;
+        script: VideoScriptPack;
+        video: SceneVideoResult;
+      };
+    }
+  | {
+      action: "generate_talking_character_video";
+      payload: {
+        userId: string;
+        generationId: string;
+        sceneIndex?: number;
+        image: SceneImageResult;
+        prompt: string;
+        script: VideoScriptPack;
+        speechText?: string;
+        voiceSource: TalkingCharacterVoiceSource;
+        audioUrl: string | null;
+        targetDurationSeconds: number;
+        resolution: VideoWorkflowVideoResolution;
+      };
+    }
+  | {
+      action: "build_remotion_input";
+      payload: {
+        aspect: VideoGenerationAspect;
+        title: string | null;
+        voiceAudioUrl: string;
+        scenes: VideoGenerationScene[];
+        targetDurationSeconds: 30 | 60 | 90;
+        transcript: VideoGenerationTranscript;
+        musicTrackId: string | null;
+        musicAudioUrl: string | null;
+        musicSettings?: MusicSettings | null;
+        captionStyleId: string | null;
+        captionSettings?: CaptionSettings | null;
+        transitionPreset?: VisualTransitionPresetId | null;
+        transformPreset?: VisualTransformPresetId | null;
+        preferSceneVideo?: boolean;
+        syncSceneVideoToTarget?: boolean;
+        loopSceneVideo?: boolean;
+      };
+    }
+  | {
+      action: "trigger_render";
+      payload: {
+        inputProps: MainVideoInputProps;
+        outName: string;
+      };
+    }
+  | {
+      action: "persist_render_handle";
+      payload: {
+        generationId: string;
+        handle: LambdaRenderHandle;
+      };
+    }
+  | {
+      action: "wait_render";
+      payload: { handle: LambdaRenderHandle };
+    }
+  | {
+      action: "persist_complete";
+      payload: {
+        generationId: string;
+        renderResult: LambdaRenderResult;
+        durationSecs: number;
+      };
+    }
+  | {
+      action: "mark_failed";
+      payload: {
+        generationId: string;
+        errorMessage: string;
+      };
+    };
+
+export type VideoWorkflowExecutorResult =
+  | { ok: true; data: unknown }
+  | {
+      ok: false;
+      message: string;
+      retriable: boolean;
+    };

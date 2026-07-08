@@ -9,13 +9,13 @@ import {
   type AspectRatioId,
   type DurationSecondsId,
 } from "@/app/dashboard/components/faceless/constants";
-import { inngest } from "@/inngest";
 import { estimateVideoCredits } from "@/lib/billing/credits";
 import {
   consumeGenerationCredits,
   refundGenerationCredits,
 } from "@/lib/billing/server";
-import type { VideoGenerationAspect } from "@/inngest/generateVideo";
+import type { VideoGenerationAspect } from "@/lib/video-workflow/types";
+import { dispatchVideoGenerationWorkflow } from "@/lib/video-workflow/dispatch";
 import {
   CAPTION_OFF_ID,
   DEFAULT_CAPTION_SETTINGS,
@@ -200,28 +200,25 @@ export async function requestAvatarVideoGeneration(input: {
   }
 
   try {
-    await inngest.send({
-      name: "app/video.generation.requested",
-      data: {
-        generationId,
-        userId: user.id,
-        prompt: trimmed,
-        generationMode: "avatar",
-        durationSeconds: input.durationSeconds,
-        aspect: input.aspect satisfies VideoGenerationAspect,
-        scriptMode: Boolean(input.scriptMode),
-        videoStyle: null,
-        imageQuality: null,
-        fullAiQuality: null,
-        stockSettings: DEFAULT_STOCK_SETTINGS,
-        avatarPresetId: avatarPreset.id,
-        avatarQuality: input.avatarQuality,
-        elevenLabsVoiceId,
-        musicTrackId,
-        musicSettings,
-        captionStyleId,
-        captionSettings,
-      },
+    await dispatchVideoGenerationWorkflow({
+      generationId,
+      userId: user.id,
+      prompt: trimmed,
+      generationMode: "avatar",
+      durationSeconds: input.durationSeconds,
+      aspect: input.aspect satisfies VideoGenerationAspect,
+      scriptMode: Boolean(input.scriptMode),
+      videoStyle: null,
+      imageQuality: null,
+      fullAiQuality: null,
+      stockSettings: DEFAULT_STOCK_SETTINGS,
+      avatarPresetId: avatarPreset.id,
+      avatarQuality: input.avatarQuality,
+      elevenLabsVoiceId,
+      musicTrackId,
+      musicSettings,
+      captionStyleId,
+      captionSettings,
     });
     return { ok: true, generationId };
   } catch (err) {

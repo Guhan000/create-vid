@@ -4,7 +4,6 @@ import {
 } from "@/lib/avatar/presets";
 import {
   DEFAULT_CAPTION_SETTINGS,
-  type CaptionSettings,
 } from "@/lib/captions/styles";
 import { buildSyntheticTranscriptFromScript } from "@/lib/captions/synthetic-transcript";
 import { persistVoiceMp3 } from "@/lib/elevenlabs/persist-voice-audio";
@@ -21,7 +20,6 @@ import {
 } from "@/lib/music/persist-background-music";
 import {
   DEFAULT_MUSIC_SETTINGS,
-  type MusicSettings,
 } from "@/lib/music/catalog";
 import { alignScenesToTranscript } from "@/lib/remotion/scene-alignment";
 import { buildMainVideoInputProps } from "@/lib/remotion/build-input-props";
@@ -59,21 +57,16 @@ import {
   type TalkingCharacterVoiceSource,
 } from "@/lib/scene-videos/persist-talking-character-video";
 import { generateAndPersistStockSceneVideo } from "@/lib/stock-video/persist-stock-video";
-import {
-  DEFAULT_STOCK_SETTINGS,
-  type StockSearchSettings,
-} from "@/lib/stock-video/types";
+import { DEFAULT_STOCK_SETTINGS } from "@/lib/stock-video/types";
 import type {
   VideoGenerationFullAiQualityId,
   VideoGenerationImageQualityId,
-  VideoGenerationAvatarQualityId,
-  VideoGenerationTalkingCharacterQualityId,
-  VideoGenerationTalkingCharacterVoiceSource,
   VideoGenerationScene,
   VideoGenerationTranscript,
 } from "@/lib/types/database";
 import { generateVideoScriptPack } from "@/lib/video-script/generate-script-pack";
 import type { VideoScriptPack } from "@/lib/video-script/types";
+import type { VideoGenerationWorkflowPayload } from "@/lib/video-workflow/types";
 import {
   markGenerationFailed,
   persistImagesAndStartRendering,
@@ -155,39 +148,7 @@ function sceneClipDurationMap(params: {
 
 export type VideoGenerationRequestedEvent = {
   name: "app/video.generation.requested";
-  data: {
-    /** Pre-inserted DB row id. Also used as the R2 folder for every asset. */
-    generationId: string;
-    userId: string;
-    prompt: string;
-    generationMode: VideoGenerationMode;
-    durationSeconds: 30 | 60 | 90;
-    scriptMode: boolean;
-    videoStyle: string | null;
-    imageQuality?: VideoGenerationImageQualityId | null;
-    fullAiQuality?: VideoGenerationFullAiQualityId | null;
-    stockSettings?: StockSearchSettings | null;
-    avatarPresetId?: string | null;
-    avatarQuality?: VideoGenerationAvatarQualityId | null;
-    talkingCharacterQuality?: VideoGenerationTalkingCharacterQualityId | null;
-    talkingCharacterVoiceSource?: VideoGenerationTalkingCharacterVoiceSource | null;
-    gameplayGameId?: string | null;
-    gameplayClipId?: string | null;
-    elevenLabsVoiceId: string | null;
-    /**
-     * Catalog id from `lib/music/catalog.ts`, or `"none"` / null. Kept in the
-     * payload so the form keeps working — the music step is currently
-     * disabled in the pipeline.
-     */
-    musicTrackId: string | null;
-    musicSettings?: MusicSettings | null;
-    /** Catalog id from `lib/captions/styles.ts`. */
-    captionStyleId: string | null;
-    captionSettings?: CaptionSettings | null;
-    transitionPreset?: VisualTransitionPresetId | null;
-    transformPreset?: VisualTransformPresetId | null;
-    aspect: VideoGenerationAspect;
-  };
+  data: VideoGenerationWorkflowPayload;
 };
 
 function toNonRetriableVoiceError(error: unknown): NonRetriableError | null {

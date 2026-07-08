@@ -20,7 +20,6 @@ import type {
   VideoGenerationTransformPresetId,
   VideoGenerationVideoTypeId,
 } from "@/lib/types/database";
-import { inngest } from "@/inngest";
 import { estimateVideoCredits } from "@/lib/billing/credits";
 import {
   consumeGenerationCredits,
@@ -29,7 +28,8 @@ import {
 import type {
   VideoGenerationAspect,
   VideoGenerationMode,
-} from "@/inngest/generateVideo";
+} from "@/lib/video-workflow/types";
+import { dispatchVideoGenerationWorkflow } from "@/lib/video-workflow/dispatch";
 import { normalizeVideoStyleId } from "@/lib/video-styles/catalog";
 import { DEFAULT_STOCK_SETTINGS } from "@/lib/stock-video/types";
 import { getGameplayClipById } from "@/lib/gameplay/catalog";
@@ -462,41 +462,38 @@ export async function retryVideoGeneration(
   }
 
   try {
-    await inngest.send({
-      name: "app/video.generation.requested",
-      data: {
-        generationId,
-        userId: user.id,
-        prompt: source.prompt,
-        generationMode:
-          source.generator_family === "talking_character"
-            ? "talking_character"
-            : source.generator_family === "avatar"
-              ? "avatar"
-              : source.generator_family === "gameplay"
-                ? "gameplay"
-                : toGenerationMode(source.video_type),
-        durationSeconds: source.duration_seconds,
-        aspect: source.aspect satisfies VideoGenerationAspect,
-        scriptMode: source.script_mode,
-        videoStyle,
-        imageQuality,
-        fullAiQuality,
-        stockSettings: source.stock_settings ?? DEFAULT_STOCK_SETTINGS,
-        avatarPresetId,
-        avatarQuality,
-        talkingCharacterQuality,
-        talkingCharacterVoiceSource,
-        gameplayGameId,
-        gameplayClipId,
-        elevenLabsVoiceId: source.voice_id,
-        musicTrackId: source.music_track_id,
-        musicSettings: source.music_settings,
-        captionStyleId: source.caption_style_id,
-        captionSettings: source.caption_settings,
-        transitionPreset: source.transition_preset,
-        transformPreset: source.transform_preset,
-      },
+    await dispatchVideoGenerationWorkflow({
+      generationId,
+      userId: user.id,
+      prompt: source.prompt,
+      generationMode:
+        source.generator_family === "talking_character"
+          ? "talking_character"
+          : source.generator_family === "avatar"
+            ? "avatar"
+            : source.generator_family === "gameplay"
+              ? "gameplay"
+              : toGenerationMode(source.video_type),
+      durationSeconds: source.duration_seconds,
+      aspect: source.aspect satisfies VideoGenerationAspect,
+      scriptMode: source.script_mode,
+      videoStyle,
+      imageQuality,
+      fullAiQuality,
+      stockSettings: source.stock_settings ?? DEFAULT_STOCK_SETTINGS,
+      avatarPresetId,
+      avatarQuality,
+      talkingCharacterQuality,
+      talkingCharacterVoiceSource,
+      gameplayGameId,
+      gameplayClipId,
+      elevenLabsVoiceId: source.voice_id,
+      musicTrackId: source.music_track_id,
+      musicSettings: source.music_settings,
+      captionStyleId: source.caption_style_id,
+      captionSettings: source.caption_settings,
+      transitionPreset: source.transition_preset,
+      transformPreset: source.transform_preset,
     });
     return { ok: true, generationId };
   } catch (err) {

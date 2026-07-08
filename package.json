@@ -9,6 +9,8 @@
     "lint": "eslint",
     "social-scheduler:dev": "wrangler dev --config wrangler.social-scheduler.jsonc",
     "social-scheduler:deploy": "wrangler deploy --config wrangler.social-scheduler.jsonc",
+    "video-workflow:dev": "wrangler dev --config wrangler.video-workflow.jsonc",
+    "video-workflow:deploy": "wrangler deploy --config wrangler.video-workflow.jsonc",
     "remotion:studio": "remotion studio remotion/index.tsx",
     "remotion:render": "remotion render remotion/index.tsx",
     "remotion:lambda:deploy-function": "remotion lambda functions deploy --timeout=240 --memory=3008 --disk=2048",
@@ -44,6 +46,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.1.6",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "typescript": "^5",
+    "wrangler": "^4.86.0"
   }
 }

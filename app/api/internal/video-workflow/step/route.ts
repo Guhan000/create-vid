@@ -1,0 +1,418 @@
+import { avatarPresetFromObjectKey } from "@/lib/avatar/presets";
+import { buildSyntheticTranscriptFromScript } from "@/lib/captions/synthetic-transcript";
+import { persistVoiceMp3 } from "@/lib/elevenlabs/persist-voice-audio";
+import { transcribeAudioFromUrl } from "@/lib/elevenlabs/speech-to-text";
+import { ELEVEN_TTS_MODEL, synthesizeSpeechToMp3 } from "@/lib/elevenlabs/synthesize";
+import {
+  getGameplayClipById,
+  resolveGameplayClipUrl,
+} from "@/lib/gameplay/catalog";
+import { generateAndPersistBackgroundMusic } from "@/lib/music/persist-background-music";
+import { buildMainVideoInputProps } from "@/lib/remotion/build-input-props";
+import {
+  LambdaRateLimitError,
+  triggerRemotionRender,
+  waitForRemotionRender,
+} from "@/lib/remotion/render-lambda";
+import {
+  composeStyledImagePrompt,
+  generateAndPersistSceneImage,
+} from "@/lib/scene-images/persist-scene-image";
+import { generateAndPersistSceneVideo } from "@/lib/scene-videos/persist-scene-video";
+import { generateAndPersistAvatarVideo } from "@/lib/scene-videos/persist-avatar-video";
+import {
+  composeTalkingCharacterImagePrompt,
+  generateAndPersistTalkingCharacterVideo,
+} from "@/lib/scene-videos/persist-talking-character-video";
+import { generateAndPersistStockSceneVideo } from "@/lib/stock-video/persist-stock-video";
+import { generateVideoScriptPack } from "@/lib/video-script/generate-script-pack";
+import {
+  markGenerationFailed,
+  persistAvatarVideoAndStartRendering,
+  persistGameplayVideoAndStartRendering,
+  persistImagesAndStartRendering,
+  persistImagesAndStartVideoing,
+  persistMusicResult,
+  persistRenderHandle,
+  persistScriptResult,
+  persistTranscriptResult,
+  persistVideoAndComplete,
+  persistVoiceResult,
+} from "@/lib/video-generations/persist";
+import type {
+  VideoWorkflowExecutorRequest,
+  VideoWorkflowExecutorResult,
+  VideoWorkflowStepCategory,
+} from "@/lib/video-workflow/types";
+
+export const runtime = "nodejs";
+
+function json(data: VideoWorkflowExecutorResult, init?: ResponseInit): Response {
+  return Response.json(data, {
+    headers: {
+      "Cache-Control": "no-store",
+      ...init?.headers,
+    },
+    status: init?.status,
+  });
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function categoryForAction(
+  action: VideoWorkflowExecutorRequest["action"],
+): VideoWorkflowStepCategory {
+  if (action.includes("voice") || action.includes("transcribe") || action.includes("music")) {
+    return "voice";
+  }
+  if (action.includes("stock")) {
+    return "stock";
+  }
+  if (
+    action.includes("image") ||
+    action.includes("video") ||
+    action.includes("gameplay") ||
+    action.includes("avatar") ||
+    action.includes("talking_character")
+  ) {
+    return "image";
+  }
+  if (action.includes("render") || action.includes("remotion") || action.includes("complete")) {
+    return "render";
+  }
+  return "script";
+}
+
+function isNonRetriableByMessage(
+  category: VideoWorkflowStepCategory,
+  error: unknown,
+): boolean {
+  if (!(error instanceof Error)) {
+    return false;
+  }
+  const message = error.message;
+  const maybeStatusCode = error as Error & { statusCode?: number };
+
+  if (
+    message.includes("Missing ") ||
+    message.includes("R2 is not configured") ||
+    message.includes("Invalid ") ||
+    message.includes("requires a public") ||
+    message.includes("requires the original") ||
+    message.includes("requires a voice") ||
+    message.includes("missing its")
+  ) {
+    return true;
+  }
+
+  if (category === "voice" && maybeStatusCode.statusCode === 402) {
+    return true;
+  }
+
+  if (category === "image") {
+    return (
+      message.includes("Replicate request failed: 401") ||
+      message.includes("Replicate request failed: 402") ||
+      message.includes("Replicate request failed: 403") ||
+      message.includes("Replicate request failed: 422") ||
+      message.includes("Replicate P-Video request failed: 401") ||
+      message.includes("Replicate P-Video request failed: 402") ||
+      message.includes("Replicate P-Video request failed: 403") ||
+      message.includes("Replicate P-Video request failed: 422") ||
+      message.includes("Replicate P-Video Avatar request failed: 401") ||
+      message.includes("Replicate P-Video Avatar request failed: 402") ||
+      message.includes("Replicate P-Video Avatar request failed: 403") ||
+      message.includes("Replicate P-Video Avatar request failed: 422")
+    );
+  }
+
+  if (category === "stock") {
+    return (
+      message.includes("Pexels video search failed: 401") ||
+      message.includes("Pexels video search failed: 403") ||
+      message.includes("Pexels video search failed: 429") ||
+      message.includes("Pixabay video search failed: 401") ||
+      message.includes("Pixabay video search failed: 403") ||
+      message.includes("Pixabay video search failed: 429")
+    );
+  }
+
+  if (category === "render") {
+    return (
+      !(error instanceof LambdaRateLimitError) &&
+      (message.includes("Missing REMOTION_AWS_REGION") ||
+        message.includes("Missing REMOTION_FUNCTION_NAME") ||
+        message.includes("Missing REMOTION_SERVE_URL"))
+    );
+  }
+
+  return false;
+}
+
+function authorize(request: Request): Response | null {
+  const expected = process.env.VIDEO_WORKFLOW_TRIGGER_SECRET?.trim();
+  if (!expected) {
+    return json(
+      {
+        ok: false,
+        message: "Missing VIDEO_WORKFLOW_TRIGGER_SECRET.",
+        retriable: false,
+      },
+      { status: 500 },
+    );
+  }
+  const authorization = request.headers.get("authorization") ?? "";
+  if (authorization !== `Bearer ${expected}`) {
+    return json(
+      {
+        ok: false,
+        message: "Unauthorized video workflow executor request.",
+        retriable: false,
+      },
+      { status: 401 },
+    );
+  }
+  return null;
+}
+
+async function runAction(request: VideoWorkflowExecutorRequest): Promise<unknown> {
+  switch (request.action) {
+    case "generate_script":
+      return await generateVideoScriptPack({
+        prompt: request.payload.prompt,
+        scriptMode: request.payload.scriptMode,
+        durationSeconds: request.payload.durationSeconds,
+        videoStyle: request.payload.videoStyle,
+        visualMode: request.payload.generationMode === "stock" ? "stock" : "generated",
+      });
+
+    case "persist_script":
+      await persistScriptResult(
+        request.payload.generationId,
+        request.payload.script,
+        request.payload.nextStep,
+      );
+      return { ok: true };
+
+    case "generate_voice": {
+      const buffer = await synthesizeSpeechToMp3({
+        text: request.payload.text,
+        elevenLabsVoiceId: request.payload.elevenLabsVoiceId,
+      });
+      const persisted = await persistVoiceMp3({
+        userId: request.payload.userId,
+        generationId: request.payload.generationId,
+        buffer,
+      });
+      return {
+        format: "audio/mpeg",
+        audioUrl: persisted.audioUrl,
+        audioObjectKey: persisted.audioObjectKey,
+        audioMp3Base64: persisted.audioMp3Base64,
+        elevenLabsVoiceId: request.payload.elevenLabsVoiceId,
+        modelId: ELEVEN_TTS_MODEL,
+        characterCount: request.payload.text.length,
+      };
+    }
+
+    case "persist_voice":
+      await persistVoiceResult(request.payload.generationId, request.payload.voice);
+      return { ok: true };
+
+    case "transcribe_voice":
+      return await transcribeAudioFromUrl({ audioUrl: request.payload.audioUrl });
+
+    case "build_synthetic_transcript":
+      return buildSyntheticTranscriptFromScript(request.payload);
+
+    case "persist_transcript":
+      await persistTranscriptResult(
+        request.payload.generationId,
+        request.payload.transcript,
+        request.payload.nextStep,
+      );
+      return { ok: true };
+
+    case "generate_music":
+      return await generateAndPersistBackgroundMusic(request.payload);
+
+    case "persist_music":
+      await persistMusicResult(request.payload.generationId, request.payload.music);
+      return { ok: true };
+
+    case "generate_scene_image": {
+      const prompt =
+        request.payload.promptMode === "styled"
+          ? composeStyledImagePrompt(
+              request.payload.prompt,
+              request.payload.videoStyle ?? null,
+            )
+          : request.payload.promptMode === "talking_character"
+            ? composeTalkingCharacterImagePrompt({
+                prompt: request.payload.prompt,
+                title: request.payload.title ?? null,
+                aspect: request.payload.aspect,
+              })
+            : request.payload.prompt;
+      return await generateAndPersistSceneImage({
+        userId: request.payload.userId,
+        generationId: request.payload.generationId,
+        sceneIndex: request.payload.sceneIndex,
+        prompt,
+        aspectRatio: request.payload.aspect,
+        imageQuality: request.payload.imageQuality,
+        imageModelId: request.payload.imageModelId,
+      });
+    }
+
+    case "persist_images_start_videoing":
+      return await persistImagesAndStartVideoing(
+        request.payload.generationId,
+        request.payload.script,
+        request.payload.images,
+      );
+
+    case "persist_images_start_rendering":
+      return await persistImagesAndStartRendering(
+        request.payload.generationId,
+        request.payload.script,
+        request.payload.images,
+        request.payload.videos,
+      );
+
+    case "generate_scene_video":
+      return await generateAndPersistSceneVideo(request.payload);
+
+    case "find_stock_video":
+      return await generateAndPersistStockSceneVideo({
+        ...request.payload,
+        excludeSourceIds: new Set(request.payload.excludeSourceIds),
+      });
+
+    case "resolve_gameplay_video": {
+      const clip = getGameplayClipById(request.payload.gameplayClipId);
+      if (!clip) {
+        throw new Error("Invalid gameplay clip selected.");
+      }
+      return {
+        sceneIndex: 1,
+        videoUrl: resolveGameplayClipUrl(clip),
+        objectKey: clip.objectKey,
+        predictionId: clip.id,
+        modelId: "r2:gameplay",
+        contentType: "video/mp4",
+        durationSeconds: request.payload.durationSeconds,
+        resolution: "1080p",
+        sourceId: clip.id,
+        sourceUrl: resolveGameplayClipUrl(clip),
+        sourceDurationSeconds: clip.durationSeconds,
+        muted: true,
+        searchQuery: clip.gameId,
+      };
+    }
+
+    case "persist_gameplay_video_start_rendering":
+      return await persistGameplayVideoAndStartRendering(
+        request.payload.generationId,
+        request.payload.script,
+        request.payload.video,
+      );
+
+    case "generate_avatar_video": {
+      const preset = avatarPresetFromObjectKey(request.payload.avatarPresetId ?? "");
+      if (!preset) {
+        throw new Error("Invalid avatar preset selected.");
+      }
+      return await generateAndPersistAvatarVideo({
+        userId: request.payload.userId,
+        generationId: request.payload.generationId,
+        avatarImageUrl: preset.imageUrl,
+        avatarPreset: preset,
+        audioUrl: request.payload.audioUrl,
+        audioDurationSeconds: request.payload.audioDurationSeconds,
+        targetDurationSeconds: request.payload.targetDurationSeconds,
+        resolution: request.payload.resolution,
+      });
+    }
+
+    case "persist_avatar_video_start_rendering":
+      return await persistAvatarVideoAndStartRendering(
+        request.payload.generationId,
+        request.payload.script,
+        request.payload.video,
+      );
+
+    case "generate_talking_character_video":
+      return await generateAndPersistTalkingCharacterVideo(request.payload);
+
+    case "build_remotion_input":
+      return buildMainVideoInputProps(request.payload);
+
+    case "trigger_render":
+      return await triggerRemotionRender(request.payload);
+
+    case "persist_render_handle":
+      await persistRenderHandle(
+        request.payload.generationId,
+        request.payload.handle,
+      );
+      return { ok: true };
+
+    case "wait_render":
+      return await waitForRemotionRender(request.payload.handle);
+
+    case "persist_complete":
+      await persistVideoAndComplete(
+        request.payload.generationId,
+        request.payload.renderResult,
+        request.payload.durationSecs,
+      );
+      return { ok: true };
+
+    case "mark_failed":
+      await markGenerationFailed(
+        request.payload.generationId,
+        request.payload.errorMessage,
+      );
+      return { ok: true };
+  }
+}
+
+export async function POST(request: Request): Promise<Response> {
+  const authError = authorize(request);
+  if (authError) return authError;
+
+  const body = (await request.json().catch(() => null)) as
+    | VideoWorkflowExecutorRequest
+    | null;
+  if (!body?.action) {
+    return json(
+      { ok: false, message: "Invalid workflow executor request.", retriable: false },
+      { status: 400 },
+    );
+  }
+
+  try {
+    const data = await runAction(body);
+    return json({ ok: true, data });
+  } catch (error) {
+    const category = categoryForAction(body.action);
+    const retriable = !isNonRetriableByMessage(category, error);
+    console.error("Video workflow executor action failed", {
+      action: body.action,
+      category,
+      retriable,
+      message: errorMessage(error),
+    });
+    return json(
+      {
+        ok: false,
+        message: errorMessage(error),
+        retriable,
+      },
+      { status: retriable ? 500 : 200 },
+    );
+  }
+}

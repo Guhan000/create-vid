@@ -9,13 +9,13 @@ import {
   type AspectRatioId,
   type DurationSecondsId,
 } from "@/app/dashboard/components/faceless/constants";
-import { inngest } from "@/inngest";
 import { estimateVideoCredits } from "@/lib/billing/credits";
 import {
   consumeGenerationCredits,
   refundGenerationCredits,
 } from "@/lib/billing/server";
-import type { VideoGenerationAspect } from "@/inngest/generateVideo";
+import type { VideoGenerationAspect } from "@/lib/video-workflow/types";
+import { dispatchVideoGenerationWorkflow } from "@/lib/video-workflow/dispatch";
 import {
   DEFAULT_CAPTION_SETTINGS,
   isValidCaptionStyleId,
@@ -208,30 +208,27 @@ export async function requestGameplayVideoGeneration(input: {
   }
 
   try {
-    await inngest.send({
-      name: "app/video.generation.requested",
-      data: {
-        generationId,
-        userId: user.id,
-        prompt: trimmed,
-        generationMode: "gameplay",
-        durationSeconds: input.durationSeconds,
-        aspect: "9:16" satisfies VideoGenerationAspect,
-        scriptMode: Boolean(input.scriptMode),
-        videoStyle: null,
-        imageQuality: null,
-        fullAiQuality: null,
-        stockSettings: DEFAULT_STOCK_SETTINGS,
-        gameplayGameId: game.id,
-        gameplayClipId: clip.id,
-        elevenLabsVoiceId,
-        musicTrackId,
-        musicSettings,
-        captionStyleId,
-        captionSettings,
-        transitionPreset: null,
-        transformPreset: null,
-      },
+    await dispatchVideoGenerationWorkflow({
+      generationId,
+      userId: user.id,
+      prompt: trimmed,
+      generationMode: "gameplay",
+      durationSeconds: input.durationSeconds,
+      aspect: "9:16" satisfies VideoGenerationAspect,
+      scriptMode: Boolean(input.scriptMode),
+      videoStyle: null,
+      imageQuality: null,
+      fullAiQuality: null,
+      stockSettings: DEFAULT_STOCK_SETTINGS,
+      gameplayGameId: game.id,
+      gameplayClipId: clip.id,
+      elevenLabsVoiceId,
+      musicTrackId,
+      musicSettings,
+      captionStyleId,
+      captionSettings,
+      transitionPreset: null,
+      transformPreset: null,
     });
     return { ok: true, generationId };
   } catch (err) {
