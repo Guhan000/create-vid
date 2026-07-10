@@ -1,5 +1,6 @@
 "use client";
 
+import { DashboardToast } from "../components/DashboardToast";
 import {
   getBillingPlan,
   getPlanCheckoutPath,
@@ -9,7 +10,8 @@ import {
 import type { CreditAccountRow } from "@/lib/types/database";
 import { cn } from "@/lib/utils";
 import { BadgeCheck, Coins, CreditCard, Sparkles } from "lucide-react";
-import { useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
 
 const planGroups: {
   planIds: BillingPlanId[];
@@ -18,7 +20,7 @@ const planGroups: {
   { planIds: ["standard"] },
   { planIds: ["pro"], featured: true },
   { planIds: ["ultra_pro"] },
-  { planIds: ["ultra_meter_1", "ultra_meter_2", "ultra_meter_3"] },
+  { planIds: ["ultra_meter_1"] },
 ];
 
 function formatDate(iso: string | null): string {
@@ -88,10 +90,6 @@ function PlanCard({
 }): React.ReactElement | null {
   const basePlan = getBillingPlan(planIds[0]);
   if (!basePlan) return null;
-  const meterPlans = planIds
-    .slice(1)
-    .map((id) => getBillingPlan(id))
-    .filter((plan): plan is NonNullable<typeof plan> => Boolean(plan));
   const currentPlan = getBillingPlan(currentPlanId);
   const isCurrentGroup = currentPlanId !== null && planIds.includes(currentPlanId as BillingPlanId);
   const isCurrentBase = currentPlanId === basePlan.id;
@@ -138,33 +136,6 @@ function PlanCard({
         <Coins className="h-3.5 w-3.5" aria-hidden />
         {basePlan.credits.toLocaleString()} credits/mo
       </p>
-
-      {meterPlans.length > 0 ? (
-        <div className="mt-3 space-y-1.5">
-          {meterPlans.map((plan) => {
-            const isCurrentTier = currentPlanId === plan.id;
-            const tierPrice = interval === "monthly" ? plan.monthlyPrice : plan.annualMonthlyPrice;
-            return isCurrentTier ? (
-              <span
-                key={plan.id}
-                className="flex items-center justify-between rounded-lg border border-cv-gold-muted bg-cv-gold-subtle px-2.5 py-1.5 text-[11px] font-semibold text-cv-gold-bright"
-              >
-                ${tierPrice}/mo · {plan.credits.toLocaleString()} cr
-                <BadgeCheck className="h-3.5 w-3.5" aria-hidden />
-              </span>
-            ) : (
-              <a
-                key={plan.id}
-                href={getPlanCheckoutPath(plan.id, interval)}
-                className="flex items-center justify-between rounded-lg border border-cv-border bg-cv-bg-deep/45 px-2.5 py-1.5 text-[11px] font-medium text-cv-text-secondary transition hover:border-cv-border-strong hover:text-cv-text-primary"
-              >
-                ${tierPrice}/mo · {plan.credits.toLocaleString()} cr
-                <span className="text-cv-gold-bright">{ctaLabel(plan.credits)}</span>
-              </a>
-            );
-          })}
-        </div>
-      ) : null}
 
       <div className="mt-auto pt-4">
         {isCurrentBase ? (
@@ -220,6 +191,9 @@ export function BillingView({
   account: CreditAccountRow | null;
 }): React.ReactElement {
   const [interval, setInterval] = useState<BillingInterval>("monthly");
+  const searchParams = useSearchParams();
+  const noCreditsNotice = searchParams.get("notice") === "no-credits";
+  const [noCreditsToastDismissed, setNoCreditsToastDismissed] = useState(false);
   const isSubscribed = Boolean(account?.plan_id);
   const currentPlan = getBillingPlan(account?.plan_id);
   const balance = account?.balance ?? 0;
@@ -227,22 +201,38 @@ export function BillingView({
     ? Math.min(100, Math.round((balance / currentPlan.credits) * 100))
     : 0;
 
+  useEffect(() => {
+    if (!noCreditsNotice || noCreditsToastDismissed) return;
+    const timeout = window.setTimeout(() => {
+      setNoCreditsToastDismissed(true);
+    }, 4_000);
+    return () => window.clearTimeout(timeout);
+  }, [noCreditsNotice, noCreditsToastDismissed]);
+
+  const showNoCreditsToast = noCreditsNotice && !noCreditsToastDismissed;
+
   return (
-    <div className="cv-scrollbar-dashboard min-h-0 flex-1 overflow-y-auto overscroll-contain pr-1">
-      <div className="space-y-6 pb-6">
-        <div className="border-b border-cv-border pb-5">
-          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-cv-text-tertiary">
-            Billing
-          </p>
-          <h1 className="mt-2 text-2xl font-semibold tracking-tight text-cv-text-primary">
-            {isSubscribed ? "Credits & plan" : "Choose your plan"}
-          </h1>
-          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-cv-text-secondary">
-            {isSubscribed
-              ? "Your current credit balance and active subscription plan."
-              : "You're on the free plan. Pick a plan to keep generating — every plan refills credits monthly."}
-          </p>
-        </div>
+    <>
+      <DashboardToast
+        open={showNoCreditsToast}
+        message="No credits available."
+        onDismiss={() => setNoCreditsToastDismissed(true)}
+      />
+      <div className="cv-scrollbar-dashboard min-h-0 flex-1 overflow-y-auto overscroll-contain pr-1">
+        <div className="space-y-6 pb-6">
+          <div className="border-b border-cv-border pb-5">
+            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-cv-text-tertiary">
+              Billing
+            </p>
+            <h1 className="mt-2 text-2xl font-semibold tracking-tight text-cv-text-primary">
+              {isSubscribed ? "Credits & plan" : "Choose your plan"}
+            </h1>
+            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-cv-text-secondary">
+              {isSubscribed
+                ? "Your current credit balance and active subscription plan."
+                : "You're on the free plan. Pick a plan to keep generating — every plan refills credits monthly."}
+            </p>
+          </div>
 
         {isSubscribed ? (
           <section className="grid gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
@@ -347,7 +337,8 @@ export function BillingView({
             />
           </section>
         )}
+        </div>
       </div>
-    </div>
+    </>
   );
 }

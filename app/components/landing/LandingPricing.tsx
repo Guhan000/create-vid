@@ -34,7 +34,7 @@ const pricingCards: {
     description: "For heavy creators using premium AI video modes.",
   },
   {
-    planIds: ["ultra_meter_1", "ultra_meter_2", "ultra_meter_3"],
+    planIds: ["ultra_meter_1"],
     title: "Ultra Meter",
     description: "Metered scale for agencies and multi-channel teams.",
   },
@@ -158,10 +158,6 @@ export function LandingPricing({
         {pricingCards.map((card) => {
           const basePlan = getBillingPlan(card.planIds[0]);
           if (!basePlan) return null;
-          const meterPlans = card.planIds
-            .slice(1)
-            .map((id) => getBillingPlan(id))
-            .filter((plan): plan is NonNullable<typeof plan> => Boolean(plan));
           const price =
             interval === "monthly"
               ? basePlan.monthlyPrice
@@ -207,27 +203,6 @@ export function LandingPricing({
                   About {Math.floor(basePlan.credits / 125)} FLUX schnell 30s videos.
                 </p>
               </div>
-
-              {meterPlans.length > 0 ? (
-                <div className="mt-4 space-y-2 rounded-[12px] border border-cv-border bg-cv-bg-card/50 p-3">
-                  <p className="font-mono text-[11px] font-semibold uppercase tracking-wide text-cv-text-tertiary">
-                    Meter tiers
-                  </p>
-                  {meterPlans.map((plan) => (
-                    <SubscribeButton
-                      key={plan.id}
-                      href={getPlanCheckoutPath(plan.id, interval)}
-                      signedIn={signedIn}
-                    >
-                      $
-                      {interval === "monthly"
-                        ? plan.monthlyPrice
-                        : plan.annualMonthlyPrice}
-                      /mo · {plan.credits.toLocaleString()} credits
-                    </SubscribeButton>
-                  ))}
-                </div>
-              ) : null}
 
               <div className="my-5 h-px bg-cv-border" />
               <ul className="flex flex-1 flex-col gap-2.5 text-[13.5px] text-cv-text-primary">

@@ -117,6 +117,11 @@ const FALLBACK_VOICE_OPTIONS: FacelessVoiceOption[] = VOICE_OPTIONS.map(
 
 const RECENT_VOICES_STORAGE_KEY = "cv.recentVoiceIds.v1";
 const MAX_RECENT_VOICES = 5;
+const NO_CREDITS_BILLING_PATH = "/dashboard/billing?notice=no-credits";
+
+function isZeroCreditError(message: string): boolean {
+  return message.includes("you have 0");
+}
 
 function loadRecentVoiceIds(): string[] {
   if (typeof window === "undefined") return [];
@@ -987,6 +992,14 @@ export function FacelessVideoForm({
       setGenerateMessage("Pick a gameplay video to continue.");
       return;
     }
+    if (
+      creditEstimate.total > 0 &&
+      creditBalance !== null &&
+      creditBalance <= 0
+    ) {
+      router.push(NO_CREDITS_BILLING_PATH);
+      return;
+    }
     setGenerateMessage(
       "Preparing your render. History will show scripting, voice, captions, visuals, and final render progress.",
     );
@@ -1032,6 +1045,10 @@ export function FacelessVideoForm({
           // tick through scripting → voicing → captions → images.
           router.push(`/dashboard/history?new=${encodeURIComponent(result.generationId)}`);
         } else {
+          if (isZeroCreditError(result.error)) {
+            router.push(NO_CREDITS_BILLING_PATH);
+            return;
+          }
           setGenerateMessage(result.error);
         }
       })();

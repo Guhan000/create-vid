@@ -11,9 +11,7 @@ export type BillingPlanId =
   | "standard"
   | "pro"
   | "ultra_pro"
-  | "ultra_meter_1"
-  | "ultra_meter_2"
-  | "ultra_meter_3";
+  | "ultra_meter_1";
 
 export type BillingInterval = "monthly" | "yearly";
 
@@ -109,22 +107,6 @@ export const BILLING_PLANS: {
     monthlyPrice: 299,
     credits: 28900,
     description: "Metered scale for agencies and multi-channel teams.",
-  },
-  {
-    id: "ultra_meter_2",
-    name: "Ultra Meter 2",
-    annualMonthlyPrice: 489,
-    monthlyPrice: 499,
-    credits: 48900,
-    description: "Higher throughput with the same protected credit math.",
-  },
-  {
-    id: "ultra_meter_3",
-    name: "Ultra Meter 3",
-    annualMonthlyPrice: 989,
-    monthlyPrice: 999,
-    credits: 98900,
-    description: "Large-volume production for serious publishing ops.",
   },
 ];
 

@@ -1,6 +1,8 @@
 "use client";
 
+import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { LoginPopup } from "./LoginPopup";
 import { useLoginPopupContext } from "./LoginPopupProvider";
@@ -22,13 +24,46 @@ export function LoginButton({
 }: LoginButtonProps): React.ReactElement {
   const popup = useLoginPopupContext();
   const [popupOpen, setPopupOpen] = useState(false);
+  const [checkingAuth, setCheckingAuth] = useState(false);
+  const router = useRouter();
+
+  async function handleClick(): Promise<void> {
+    if (checkingAuth) return;
+    setCheckingAuth(true);
+    try {
+      const {
+        data: { user },
+      } = await createClient().auth.getUser();
+
+      if (user) {
+        router.push("/dashboard");
+        router.refresh();
+        return;
+      }
+    } catch {
+      // If the lightweight auth check fails, keep the normal login path usable.
+    } finally {
+      setCheckingAuth(false);
+    }
+
+    if (popup) {
+      popup.open(nextPath);
+    } else {
+      setPopupOpen(true);
+    }
+  }
+
   return (
     <>
       <button
         type="button"
-        onClick={() => (popup ? popup.open(nextPath) : setPopupOpen(true))}
+        onClick={() => {
+          void handleClick();
+        }}
+        disabled={checkingAuth}
         className={cn(
           "flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent  md:w-[158px]",
+          checkingAuth && "cursor-wait opacity-75",
           className,
         )}
       >

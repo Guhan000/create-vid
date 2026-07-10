@@ -117,6 +117,11 @@ function PlayingBars({ label }: { label: string }): React.ReactElement {
 
 const MONO_KICKER_CLASS =
   "font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-cv-text-tertiary";
+const NO_CREDITS_BILLING_PATH = "/dashboard/billing?notice=no-credits";
+
+function isZeroCreditError(message: string): boolean {
+  return message.includes("you have 0");
+}
 
 function PreviewButton({
   isPlaying,
@@ -557,6 +562,14 @@ export function AvatarVideoForm({
 
   function onGenerateVideoClick(): void {
     if (!canSubmit || isGeneratePending) return;
+    if (
+      creditEstimate.total > 0 &&
+      creditBalance !== null &&
+      creditBalance <= 0
+    ) {
+      router.push(NO_CREDITS_BILLING_PATH);
+      return;
+    }
     setGenerateMessage(
       "Preparing your render. History will show voice, captions, video animation, and final render progress.",
     );
@@ -594,6 +607,10 @@ export function AvatarVideoForm({
           window.dispatchEvent(new Event("cv:credits-refresh"));
           router.push(`/dashboard/history?highlight=${result.generationId}`);
         } else {
+          if (isZeroCreditError(result.error)) {
+            router.push(NO_CREDITS_BILLING_PATH);
+            return;
+          }
           setGenerateMessage(result.error);
         }
       })();
