@@ -1,7 +1,3 @@
-import { LoginButton } from "../LoginButton";
-import { SHOWCASE_VIDEOS } from "./thumbnails";
-import { ArrowRight } from "lucide-react";
-
 const logos = [
   "Fashionaire",
   "Northbeam",
@@ -32,52 +28,6 @@ export function LandingLogoStrip(): React.ReactElement {
           >
             {lg}
           </span>
-        ))}
-      </div>
-    </section>
-  );
-}
-
-export function LandingTemplates(): React.ReactElement {
-  return (
-    <section
-      id="templates"
-      className="mx-auto max-w-[1180px] scroll-mt-24 px-4 pb-20 sm:px-6 sm:pb-24 lg:px-10"
-      aria-labelledby="templates-heading"
-    >
-      <div className="mb-7 flex items-end justify-between gap-4">
-        <div>
-          <p className="mb-3 font-mono text-[11px] font-medium tracking-[0.14em] text-cv-accent">
-            START FROM A TEMPLATE
-          </p>
-          <h2
-            id="templates-heading"
-            className="font-display text-[clamp(1.6rem,3.5vw,2.1rem)] font-bold tracking-tight text-cv-text-primary"
-          >
-            Proven formats, ready to remix
-          </h2>
-        </div>
-        <LoginButton className="hidden h-auto w-auto min-w-0 shrink-0 gap-1.5 rounded-[10px] border border-cv-border-strong bg-cv-bg-card px-4 py-2.5 text-[13px] font-semibold text-cv-text-primary hover:bg-cv-bg-card hover:brightness-125 sm:inline-flex md:w-auto dark:border-cv-border-strong">
-          Browse all
-          <ArrowRight className="h-3.5 w-3.5" aria-hidden />
-        </LoginButton>
-      </div>
-
-      <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-6">
-        {SHOWCASE_VIDEOS.map((v) => (
-          <div key={v.title} className="cursor-pointer transition-transform hover:-translate-y-1">
-            <div
-              className="relative flex aspect-[9/16] flex-col justify-end overflow-hidden rounded-[12px] border border-cv-border p-2.5"
-              style={{ background: v.grad }}
-            >
-              <span className="absolute left-2.5 top-2.5 rounded-[5px] bg-black/40 px-1.5 py-[3px] font-mono text-[9px] font-semibold text-white">
-                {v.plat}
-              </span>
-              <div className="font-[800] leading-[1.15] text-white text-xs [text-shadow:0_2px_8px_rgba(0,0,0,0.6)]">
-                {v.c1} <span className="text-cv-accent">{v.c2}</span>
-              </div>
-            </div>
-          </div>
         ))}
       </div>
     </section>

@@ -3,6 +3,7 @@
 import { cn } from "@/lib/utils";
 import { useState } from "react";
 import { LoginPopup } from "./LoginPopup";
+import { useLoginPopupContext } from "./LoginPopupProvider";
 
 type LoginButtonProps = {
   className?: string;
@@ -10,29 +11,36 @@ type LoginButtonProps = {
   nextPath?: string;
 };
 
+/**
+ * The one way to open the login popup. Inside a LoginPopupProvider it opens
+ * the shared dialog; outside one it falls back to a local instance.
+ */
 export function LoginButton({
   className,
   children = "Log in",
   nextPath,
 }: LoginButtonProps): React.ReactElement {
+  const popup = useLoginPopupContext();
   const [popupOpen, setPopupOpen] = useState(false);
   return (
     <>
       <button
         type="button"
-        onClick={() => setPopupOpen(true)}
+        onClick={() => (popup ? popup.open(nextPath) : setPopupOpen(true))}
         className={cn(
-          "flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]",
+          "flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent  md:w-[158px]",
           className,
         )}
       >
         {children}
       </button>
-      <LoginPopup
-        open={popupOpen}
-        onClose={() => setPopupOpen(false)}
-        nextPath={nextPath}
-      />
+      {popup === null && (
+        <LoginPopup
+          open={popupOpen}
+          onClose={() => setPopupOpen(false)}
+          nextPath={nextPath}
+        />
+      )}
     </>
   );
 }

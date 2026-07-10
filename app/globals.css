@@ -296,21 +296,112 @@ body {
   0%, 100% { transform: translateY(0); }
   50%      { transform: translateY(-9px); }
 }
+@keyframes cv-drift {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50%      { transform: translateY(-6px) scale(1.015); }
+}
+@keyframes cv-marquee {
+  0%   { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+@keyframes cv-pulse {
+  0%, 100% { opacity: 0.45; }
+  50%      { opacity: 1; }
+}
+/* Types the prompt, holds, deletes, retypes. --cv-type-w is the target ch
+   width, set inline per instance. Reduced-motion drops the animation, so the
+   base (unset width = full text) is the accessible state. */
+@keyframes cv-typing {
+  0%       { width: 0; animation-timing-function: steps(30, end); }
+  38%      { width: var(--cv-type-w, 28ch); }
+  84%      { width: var(--cv-type-w, 28ch); animation-timing-function: steps(30, end); }
+  96%, 100% { width: 0; }
+}
+@keyframes cv-caret {
+  0%, 45%   { opacity: 1; }
+  55%, 100% { opacity: 0; }
+}
+@keyframes cv-eq {
+  0%, 100% { transform: scaleY(0.25); }
+  50%      { transform: scaleY(1); }
+}
+/* Render progress: fast start, long tail — like a real render queue.
+   Base width on the element (97%) is the reduced-motion fallback. */
+@keyframes cv-render-progress {
+  0%        { width: 3%; }
+  55%       { width: 68%; }
+  80%       { width: 88%; }
+  92%, 100% { width: 97%; }
+}
+@keyframes cv-reveal-up {
+  from { opacity: 0; transform: translateY(20px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes cv-dash-flow {
+  to { background-position: 12px 0; }
+}
 
 .cv-animate-fade-up { animation: cv-fade-up 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; }
 .cv-animate-fade-in { animation: cv-fade-in 0.3s ease both; }
 .cv-animate-pop     { animation: cv-pop 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
 .cv-dashboard-rise  { animation: cv-dashboard-rise 0.42s cubic-bezier(0.22, 1, 0.36, 1) both; }
 .animate-cv-float   { animation: cv-float 5s ease-in-out infinite; }
+.animate-cv-drift   { animation: cv-drift 4s ease-in-out infinite; }
+.animate-cv-pulse   { animation: cv-pulse 2s ease-in-out infinite; }
+/* Marquee rows: content is duplicated once inside the track, so -50% loops
+   seamlessly. Duration set per row via --cv-marquee-duration. */
+.animate-cv-marquee {
+  animation: cv-marquee var(--cv-marquee-duration, 44s) linear infinite;
+}
+.animate-cv-marquee-reverse {
+  animation: cv-marquee var(--cv-marquee-duration, 52s) linear infinite reverse;
+}
+/* Wrap a marquee track in this to let visitors pause and inspect a card. */
+.cv-marquee-pausable:hover .animate-cv-marquee,
+.cv-marquee-pausable:hover .animate-cv-marquee-reverse {
+  animation-play-state: paused;
+}
+
+.animate-cv-typing {
+  display: inline-block;
+  overflow: hidden;
+  white-space: nowrap;
+  vertical-align: bottom;
+  animation: cv-typing 9s linear infinite;
+}
+.animate-cv-caret  { animation: cv-caret 1s step-end infinite; }
+.animate-cv-eq     { animation: cv-eq 1.1s ease-in-out infinite; transform-origin: center; }
+.animate-cv-render { animation: cv-render-progress 7s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+.animate-cv-dash-flow { animation: cv-dash-flow 0.9s linear infinite; }
+
+/* Scroll reveal: JS adds .cv-pre-reveal only when the element is still below
+   the fold, then .cv-inview when it enters. Without JS (or with reduced
+   motion) neither class lands, so content is simply visible. */
+.cv-pre-reveal { opacity: 0; transform: translateY(20px); }
+.cv-pre-reveal.cv-inview {
+  animation: cv-reveal-up 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: var(--cv-reveal-delay, 0s);
+}
 
 @media (prefers-reduced-motion: reduce) {
   .cv-animate-fade-up,
   .cv-animate-fade-in,
   .cv-animate-pop,
   .cv-dashboard-rise,
-  .animate-cv-float {
+  .animate-cv-float,
+  .animate-cv-drift,
+  .animate-cv-pulse,
+  .animate-cv-marquee,
+  .animate-cv-marquee-reverse,
+  .animate-cv-typing,
+  .animate-cv-caret,
+  .animate-cv-eq,
+  .animate-cv-render,
+  .animate-cv-dash-flow,
+  .cv-pre-reveal.cv-inview {
     animation: none;
   }
+  .cv-pre-reveal { opacity: 1; transform: none; }
   html { scroll-behavior: auto; }
 }
 

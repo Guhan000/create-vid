@@ -13,7 +13,7 @@ export function LandingCTA(): React.ReactElement {
           className="pointer-events-none absolute -bottom-40 left-1/2 h-[420px] w-[760px] max-w-[120vw] -translate-x-1/2 opacity-70 blur-[24px]"
           style={{
             background:
-              "radial-gradient(ellipse at center, var(--cv-gold-glow), transparent 66%)",
+              "radial-gradient(ellipse at center, rgba(201,162,39,0.30), transparent 66%)",
           }}
           aria-hidden
         />
@@ -28,7 +28,7 @@ export function LandingCTA(): React.ReactElement {
             Start with 120 free credits. No card, no watermark on your trial.
           </p>
           <div className="mt-8 flex justify-center">
-            <LoginButton className="h-auto w-full gap-2 rounded-[12px] border-0 bg-cv-accent px-[30px] py-[15px] text-base font-semibold text-cv-accent-ink hover:brightness-[1.08] sm:w-auto dark:border-0 dark:hover:brightness-[1.08]">
+            <LoginButton className="h-auto w-full gap-2 whitespace-nowrap rounded-[12px] border-0 bg-cv-accent px-[30px] py-[15px] text-base font-semibold text-cv-accent-ink hover:brightness-[1.08] sm:w-auto md:w-auto dark:border-0 dark:hover:brightness-[1.08]">
               Create your first video
               <ArrowRight className="h-4 w-4" aria-hidden />
             </LoginButton>

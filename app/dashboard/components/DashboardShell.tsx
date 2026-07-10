@@ -14,6 +14,7 @@ import {
   Menu,
   PanelLeft,
   Send,
+  Sparkles,
   UserRound,
   type LucideIcon,
 } from "lucide-react";
@@ -178,12 +179,14 @@ function AccountMenu({
   userEmail,
   initials,
   isSubscribed,
+  creditsLabel,
   collapsed,
   onNavigate,
 }: {
   userEmail: string;
   initials: string;
   isSubscribed: boolean;
+  creditsLabel: string;
   collapsed: boolean;
   onNavigate?: () => void;
 }): React.ReactElement {
@@ -235,27 +238,49 @@ function AccountMenu({
       {open ? (
         <div
           className={cn(
-            "absolute z-50 overflow-hidden rounded-xl border border-cv-border-strong bg-cv-bg-surface shadow-[0_18px_50px_rgba(0,0,0,0.52)]",
+            "cv-animate-pop absolute z-50 overflow-hidden rounded-xl border border-cv-border-strong bg-cv-bg-surface shadow-[0_18px_50px_rgba(0,0,0,0.52)]",
             compact
-              ? "bottom-3 left-[calc(100%+0.5rem)] w-64"
-              : "bottom-[calc(100%+0.5rem)] left-3 right-3",
+              ? "bottom-3 left-[calc(100%+0.5rem)] w-64 origin-bottom-left"
+              : "bottom-[calc(100%+0.5rem)] left-3 right-3 origin-bottom",
           )}
         >
-          <div className="flex items-center gap-3 border-b border-cv-border px-3.5 py-3">
-            <span
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-cv-border bg-cv-bg-deep font-mono text-[11px] font-semibold text-cv-gold-bright"
-              aria-hidden
-            >
-              {initials}
-            </span>
-            <span className="min-w-0">
-              <span className="block truncate text-sm font-semibold text-cv-text-primary">
-                CreatVid
+          <div
+            className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-cv-gold/50 to-transparent"
+            aria-hidden
+          />
+          <div className="border-b border-cv-border px-3.5 py-3">
+            <div className="flex items-center gap-3">
+              <span
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-cv-gold-muted bg-cv-bg-deep font-mono text-[11px] font-semibold text-cv-gold-bright"
+                aria-hidden
+              >
+                {initials}
               </span>
-              <span className="block truncate text-xs text-cv-text-secondary">
-                {userEmail}
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-semibold text-cv-text-primary">
+                  CreatVid
+                </span>
+                <span className="block truncate text-xs text-cv-text-secondary">
+                  {userEmail}
+                </span>
               </span>
-            </span>
+            </div>
+            <div className="mt-2.5 flex items-center gap-1.5">
+              <span
+                className={cn(
+                  "rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold",
+                  isSubscribed
+                    ? "bg-cv-gold-wash text-cv-gold-bright"
+                    : "border border-cv-border bg-cv-bg-deep text-cv-text-tertiary",
+                )}
+              >
+                {isSubscribed ? "Subscribed" : "Free plan"}
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-full border border-cv-border bg-cv-bg-deep px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-cv-text-secondary">
+                <Coins className="h-3 w-3 text-cv-gold-bright" aria-hidden />
+                {creditsLabel}
+              </span>
+            </div>
           </div>
           <div className="border-b border-cv-border p-1.5">
             <AccountMenuLink
@@ -601,36 +626,46 @@ export function DashboardShell({
         )}
       >
         {isSubscribed ? (
-          <Link
-            href="/dashboard/billing"
-            onClick={onNavigate}
-            title={`${creditsLabel} credits`}
+          /* Status label, deliberately not interactive — billing lives in the
+             account menu below. */
+          <div
+            role="status"
+            title={`${creditsLabel} credits available`}
             className={cn(
-              "flex items-center border border-cv-gold-muted bg-cv-gold-subtle font-mono font-semibold tabular-nums text-cv-gold-bright transition hover:border-cv-border-strong hover:bg-cv-bg-elevated",
+              "flex items-center border border-cv-gold-muted bg-cv-gold-subtle font-mono font-semibold tabular-nums text-cv-gold-bright",
               collapsed && !onNavigate
-                ? "h-9 w-9 justify-center rounded-lg text-[10px]"
+                ? "h-9 w-9 justify-center rounded-lg"
                 : "w-full justify-between rounded-xl px-3 py-2 text-[12px]",
             )}
           >
-            <span className={cn("inline-flex items-center gap-1.5", collapsed && !onNavigate ? "sr-only" : "")}>
-              <Coins className="h-3.5 w-3.5" aria-hidden />
-              Credits
-            </span>
-            <span>{collapsed && !onNavigate ? <Coins className="h-4 w-4" aria-hidden /> : creditsLabel}</span>
-          </Link>
+            {collapsed && !onNavigate ? (
+              <>
+                <Coins className="h-4 w-4" aria-hidden />
+                <span className="sr-only">{creditsLabel} credits available</span>
+              </>
+            ) : (
+              <>
+                <span className="inline-flex items-center gap-1.5">
+                  <Coins className="h-3.5 w-3.5" aria-hidden />
+                  Credits
+                </span>
+                <span>{creditsLabel}</span>
+              </>
+            )}
+          </div>
         ) : (
           <Link
             href="/dashboard/billing"
             onClick={onNavigate}
             className={cn(
-              "flex items-center justify-center gap-1.5 rounded-xl bg-cv-accent font-semibold text-cv-accent-ink transition hover:bg-cv-accent-hover",
+              "flex items-center justify-center gap-1.5 rounded-xl bg-cv-accent font-semibold text-cv-accent-ink shadow-[0_6px_20px_rgba(229,184,58,0.22)] transition hover:bg-cv-accent-hover hover:shadow-[0_6px_24px_rgba(229,184,58,0.32)]",
               collapsed && !onNavigate
                 ? "h-9 w-9 px-0"
                 : "w-full px-3 py-2 text-[12.5px]",
             )}
             title="Upgrade"
           >
-            <CreditCard className="h-3.5 w-3.5" aria-hidden />
+            <Sparkles className="h-3.5 w-3.5" aria-hidden />
             {collapsed && !onNavigate ? <span className="sr-only">Upgrade</span> : "Upgrade"}
           </Link>
         )}
@@ -639,6 +674,7 @@ export function DashboardShell({
         userEmail={userEmail}
         initials={initials}
         isSubscribed={isSubscribed}
+        creditsLabel={creditsLabel}
         collapsed={collapsed}
         onNavigate={onNavigate}
       />
@@ -755,14 +791,24 @@ export function DashboardShell({
           <p className="min-w-0 flex-1 truncate text-sm font-medium text-cv-text-primary">
             {routeContext.title}
           </p>
-          <Link
-            href="/dashboard/billing"
-            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-cv-gold-muted bg-cv-gold-subtle px-2.5 font-mono text-[11px] font-semibold tabular-nums text-cv-gold-bright"
-            aria-label={`${creditsLabel} credits. Open billing.`}
-          >
-            <Coins className="h-3.5 w-3.5" aria-hidden />
-            <span>{creditsLabel}</span>
-          </Link>
+          {isSubscribed ? (
+            <div
+              role="status"
+              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-cv-gold-muted bg-cv-gold-subtle px-2.5 font-mono text-[11px] font-semibold tabular-nums text-cv-gold-bright"
+              aria-label={`${creditsLabel} credits available`}
+            >
+              <Coins className="h-3.5 w-3.5" aria-hidden />
+              <span>{creditsLabel}</span>
+            </div>
+          ) : (
+            <Link
+              href="/dashboard/billing"
+              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-cv-accent px-3 text-[11.5px] font-semibold text-cv-accent-ink transition hover:bg-cv-accent-hover"
+            >
+              <Sparkles className="h-3.5 w-3.5" aria-hidden />
+              Upgrade
+            </Link>
+          )}
         </header>
 
         <main className="flex min-h-0 flex-1 flex-col overflow-hidden">

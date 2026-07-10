@@ -1,15 +1,15 @@
+import { LoginPopupProvider } from "../LoginPopupProvider";
 import { LandingCTA } from "./LandingCTA";
+import { LandingFAQ } from "./LandingFAQ";
 import { LandingFeatures } from "./LandingFeatures";
 import { LandingFooter } from "./LandingFooter";
 import { LandingHeader } from "./LandingHeader";
-import { LandingHero } from "./LandingHero";
+import { LandingHero, LandingProductShot } from "./LandingHero";
 import { LandingHowItWorks } from "./LandingHowItWorks";
+import { LandingMarquee } from "./LandingMarquee";
 import { LandingPricing } from "./LandingPricing";
-import {
-  LandingLogoStrip,
-  LandingStatsBand,
-  LandingTemplates,
-} from "./LandingShowcase";
+import { LandingUseCases } from "./LandingUseCases";
+import { LandingLogoStrip, LandingStatsBand } from "./LandingShowcase";
 
 export type LandingUser = {
   displayName: string;
@@ -22,6 +22,7 @@ export function CreatVidLanding({
   user?: LandingUser;
 }): React.ReactElement {
   return (
+    <LoginPopupProvider>
     <div className="min-h-screen bg-cv-bg-deep text-cv-text-primary antialiased">
       <a
         href="#main"
@@ -32,15 +33,19 @@ export function CreatVidLanding({
       <LandingHeader user={user ?? null} />
       <main id="main">
         <LandingHero />
+        <LandingMarquee />
+        <LandingProductShot />
         <LandingLogoStrip />
         <LandingFeatures />
         <LandingHowItWorks />
-        <LandingTemplates />
+        <LandingUseCases />
         <LandingStatsBand />
         <LandingPricing signedIn={Boolean(user)} />
+        <LandingFAQ />
         <LandingCTA />
       </main>
       <LandingFooter />
     </div>
+    </LoginPopupProvider>
   );
 }

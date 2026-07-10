@@ -1,0 +1,67 @@
+import { Plus } from "lucide-react";
+
+const faqs = [
+  {
+    q: "Do I need to film or record anything?",
+    a: "No. You type a topic (or paste a script) and CreatVid handles the rest — it writes the scenes, generates the visuals, narrates in a lifelike voice, and adds word-level captions. There's no camera, microphone, or timeline anywhere in the flow.",
+  },
+  {
+    q: "How do credits work?",
+    a: "Every video costs credits based on the visual mode you pick — stock footage is the cheapest, moving images sit in the middle, and full AI video costs the most. You start with 120 free credits, enough for a couple of complete videos, and no card is required to try it.",
+  },
+  {
+    q: "What do the voices sound like?",
+    a: "Narration is generated with ElevenLabs' most natural voice models. You can browse a library of voices with different tones, accents and pacing, and preview any of them before you render.",
+  },
+  {
+    q: "Can I use my own script?",
+    a: "Yes. Switch the script input to \"Use my script\" and paste your copy — CreatVid keeps your words exactly as written and only plans the visuals, voice and captions around them.",
+  },
+  {
+    q: "Which platforms can I post to?",
+    a: "Videos export in 9:16, 16:9 or 1:1, ready for TikTok, Instagram Reels and YouTube Shorts. You can download the file or schedule posts straight from the dashboard calendar.",
+  },
+  {
+    q: "Who owns the videos I make?",
+    a: "You do. Everything you generate on a paid plan can be used commercially — monetized channels, client work, and ads included. Free-trial renders carry no watermark either.",
+  },
+] as const;
+
+export function LandingFAQ(): React.ReactElement {
+  return (
+    <section
+      id="faq"
+      className="mx-auto max-w-[820px] scroll-mt-24 px-4 pb-20 pt-5 sm:px-6 sm:pb-24 lg:px-10"
+      aria-labelledby="faq-heading"
+    >
+      <div className="mb-5 text-center">
+        <p className="mb-3.5 font-mono text-[11px] font-medium tracking-[0.14em] text-cv-accent">
+          FAQ
+        </p>
+        <h2
+          id="faq-heading"
+          className="font-display text-[clamp(1.7rem,4vw,2.375rem)] font-bold tracking-tight text-cv-text-primary"
+        >
+          Questions, answered
+        </h2>
+      </div>
+
+      <div className="flex flex-col">
+        {faqs.map((f) => (
+          <details key={f.q} className="group border-b border-cv-border">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-[22px] text-left text-[15.5px] font-semibold text-cv-text-primary transition-colors hover:text-cv-accent [&::-webkit-details-marker]:hidden">
+              {f.q}
+              <Plus
+                className="h-4 w-4 shrink-0 text-cv-text-tertiary transition-transform duration-200 group-open:rotate-45 group-open:text-cv-accent"
+                aria-hidden
+              />
+            </summary>
+            <p className="mb-[22px] max-w-[680px] px-1 text-[14.5px] leading-relaxed text-cv-text-secondary">
+              {f.a}
+            </p>
+          </details>
+        ))}
+      </div>
+    </section>
+  );
+}

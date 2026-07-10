@@ -9,7 +9,7 @@ import { useEffect, useState } from "react";
 
 const nav = [
   { href: "#features", label: "Product" },
-  { href: "#templates", label: "Templates" },
+  { href: "#showcase", label: "Showcase" },
   { href: "#pricing", label: "Pricing" },
   { href: "#how-it-works", label: "How it works" },
 ] as const;
@@ -74,11 +74,8 @@ export function LandingHeader({
             </Link>
           ) : (
             <>
-              <LoginButton className="h-auto w-auto min-w-0 border-0 bg-transparent px-0 text-sm font-normal text-cv-text-secondary hover:bg-transparent hover:text-cv-text-primary md:w-auto dark:border-0 dark:hover:bg-transparent">
-                Sign in
-              </LoginButton>
-              <LoginButton className="h-10 w-auto min-w-0 rounded-[10px] border-0 bg-cv-accent px-[18px] text-sm font-semibold text-cv-accent-ink hover:brightness-[1.08] md:w-auto dark:border-0 dark:hover:brightness-[1.08]">
-                Start free
+              <LoginButton className="h-10 w-auto min-w-0 rounded-[10px] border-0 bg-cv-accent px-[18px] text-sm font-semibold text-cv-accent-ink md:w-auto dark:border-0">
+                Login
               </LoginButton>
             </>
           )}

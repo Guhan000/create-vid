@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 
 type LoginPopupProps = {
   open: boolean;
@@ -61,7 +62,13 @@ export function LoginPopup({
       if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    // lock page scroll behind the dialog
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prevOverflow;
+    };
   }, [open, onClose]);
 
   useEffect(() => {
@@ -126,14 +133,16 @@ export function LoginPopup({
 
   if (!open) return null;
 
-  return (
+  // Portal to <body> so ancestor transforms (reveal animations, hover-lift
+  // cards) can't reposition or clip the fixed overlay.
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-cv-bg-deep/80 p-4 backdrop-blur-md"
+      className="cv-animate-fade-in fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-cv-bg-deep/80 p-4 backdrop-blur-md sm:p-6"
       onClick={onClose}
       role="presentation"
     >
       <div
-        className="relative w-full max-w-[400px] rounded-2xl border border-cv-border-strong bg-cv-bg-card p-6 shadow-[0_0_0_1px_var(--cv-border),0_24px_80px_-20px_rgba(0,0,0,0.75)] sm:p-8"
+        className="cv-animate-pop relative w-full max-w-[400px] rounded-2xl border border-cv-border-strong bg-cv-bg-card p-6 shadow-[0_0_0_1px_var(--cv-border),0_24px_80px_-20px_rgba(0,0,0,0.75)] sm:p-8"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
@@ -143,29 +152,24 @@ export function LoginPopup({
           className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-cv-gold/50 to-transparent"
           aria-hidden
         />
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h2
-              id="login-popup-title"
-              className="text-xl font-semibold tracking-tight text-cv-text-primary"
-            >
-              Log in to{" "}
-              <span className="bg-gradient-to-r from-cv-gold-bright to-cv-gold bg-clip-text text-transparent">
-                CreatVid
-              </span>
-            </h2>
-            <p className="mt-1.5 text-sm leading-relaxed text-cv-text-secondary">
-              Continue with Google or a magic link to open your dashboard.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="shrink-0 rounded-lg border border-cv-border p-2 text-cv-text-secondary transition hover:border-cv-border-strong hover:bg-cv-gold-subtle hover:text-cv-text-primary"
-            aria-label="Close"
+        <button
+          type="button"
+          onClick={onClose}
+          className="absolute right-4 top-4 rounded-lg border border-cv-border p-2 text-cv-text-secondary transition hover:border-cv-border-strong hover:bg-cv-gold-subtle hover:text-cv-text-primary"
+          aria-label="Close"
+        >
+          <X className="h-4 w-4" />
+        </button>
+        <div className="pr-8 text-center sm:pr-0">
+          <h2
+            id="login-popup-title"
+            className="font-display text-xl font-semibold tracking-tight text-cv-text-primary"
           >
-            <X className="h-4 w-4" />
-          </button>
+            Log in to <span className="text-cv-accent">CreatVid</span>
+          </h2>
+          <p className="mx-auto mt-1.5 max-w-[32ch] text-sm leading-relaxed text-cv-text-secondary">
+            Continue with Google or a magic link to open your dashboard.
+          </p>
         </div>
 
         {error !== null && (
@@ -194,6 +198,7 @@ export function LoginPopup({
             id="email"
             type="email"
             autoComplete="email"
+            autoFocus
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
@@ -251,6 +256,7 @@ export function LoginPopup({
           By continuing, you agree to our terms and privacy policy.
         </p>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
