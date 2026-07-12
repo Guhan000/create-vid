@@ -4,7 +4,7 @@ import { requiredSceneCount, type ScriptPackDuration } from "./scene-count";
 import type { VideoScriptPack } from "./types";
 import { buildVideoStylePrompt, getVideoStyleLabel } from "@/lib/video-styles/catalog";
 
-const MODEL = "gpt-4o-mini";
+const DEFAULT_SCRIPT_MODEL = "gpt-4.1-mini";
 
 type SpokenWordBudget = {
   min: number;
@@ -18,6 +18,15 @@ const SPOKEN_WORD_BUDGETS: Record<ScriptPackDuration, SpokenWordBudget> = {
   90: { min: 195, target: 222, max: 242 },
 };
 
+const PRESENTER_SPOKEN_WORD_BUDGETS: Record<ScriptPackDuration, SpokenWordBudget> = {
+  30: { min: 95, target: 105, max: 115 },
+  60: { min: 180, target: 198, max: 216 },
+  90: { min: 270, target: 297, max: 324 },
+};
+
+type VisualMode = "generated" | "stock" | "presenter";
+type SceneWordBudget = SpokenWordBudget & { slotSeconds: number };
+
 function stripJsonFences(text: string): string {
   const t = text.trim();
   const m = /^```(?:json)?\s*\r?\n?([\s\S]*?)\r?\n?```$/i.exec(t);
@@ -29,6 +38,10 @@ function stripJsonFences(text: string): string {
 
 function countSpokenWords(text: string): number {
   return text.match(/[A-Za-z0-9]+(?:'[A-Za-z0-9]+)?/g)?.length ?? 0;
+}
+
+function scriptModel(): string {
+  return process.env.OPENAI_SCRIPT_MODEL?.trim() || DEFAULT_SCRIPT_MODEL;
 }
 
 function trimToSpokenWordLimit(text: string, maxWords: number): string {
@@ -56,36 +69,69 @@ function trimToSpokenWordLimit(text: string, maxWords: number): string {
   return /[.!?]$/.test(trimmed) ? trimmed : `${trimmed}.`;
 }
 
-function spokenWordBudget(durationSeconds: ScriptPackDuration): SpokenWordBudget {
-  return SPOKEN_WORD_BUDGETS[durationSeconds];
+function spokenWordBudget(
+  durationSeconds: ScriptPackDuration,
+  visualMode: VisualMode = "generated",
+): SpokenWordBudget {
+  return visualMode === "presenter"
+    ? PRESENTER_SPOKEN_WORD_BUDGETS[durationSeconds]
+    : SPOKEN_WORD_BUDGETS[durationSeconds];
+}
+
+function sceneWordBudget(
+  durationSeconds: ScriptPackDuration,
+  sceneCount: number,
+  visualMode: VisualMode,
+): SceneWordBudget {
+  const budget = spokenWordBudget(durationSeconds, visualMode);
+  const slotSeconds = durationSeconds / sceneCount;
+  const min = Math.max(4, Math.floor(budget.min / sceneCount));
+  const target = Math.max(min, Math.round(budget.target / sceneCount));
+  const max = Math.max(target + 1, Math.ceil(budget.max / sceneCount));
+  return { min, target, max, slotSeconds };
 }
 
 function sceneWordRange(
   durationSeconds: ScriptPackDuration,
   sceneCount: number,
+  visualMode: VisualMode,
 ): string {
-  const budget = spokenWordBudget(durationSeconds);
-  const min = Math.max(4, Math.floor(budget.min / sceneCount));
-  const max = Math.max(min + 2, Math.ceil(budget.max / sceneCount));
-  return `${min}-${max}`;
+  const budget = sceneWordBudget(durationSeconds, sceneCount, visualMode);
+  return `${budget.min}-${budget.max}`;
 }
 
 function scriptBudgetMismatch(
   script: VideoScriptPack,
   durationSeconds: ScriptPackDuration,
+  visualMode: VisualMode,
 ): string | null {
-  const budget = spokenWordBudget(durationSeconds);
+  const budget = spokenWordBudget(durationSeconds, visualMode);
   const fullScriptWords = countSpokenWords(script.fullVoiceoverScript);
   const sceneWords = countSpokenWords(
     script.scenes.map((scene) => scene.voiceover).join(" "),
   );
   const range = `${budget.min}-${budget.max}`;
+  const perSceneBudget = sceneWordBudget(
+    durationSeconds,
+    script.scenes.length,
+    visualMode,
+  );
 
   if (fullScriptWords < budget.min || fullScriptWords > budget.max) {
     return `fullVoiceoverScript has ${fullScriptWords} spoken words; required range is ${range}.`;
   }
   if (sceneWords < budget.min || sceneWords > budget.max) {
     return `scene voiceovers total ${sceneWords} spoken words; required range is ${range}.`;
+  }
+  if (visualMode === "presenter") {
+    const badScene = script.scenes.find((scene) => {
+      const count = countSpokenWords(scene.voiceover);
+      return count < perSceneBudget.min || count > perSceneBudget.max;
+    });
+    if (badScene) {
+      const count = countSpokenWords(badScene.voiceover);
+      return `scene ${badScene.index} has ${count} spoken words; presenter scenes must each be ${perSceneBudget.min}-${perSceneBudget.max} words, target ${perSceneBudget.target}, for a ${perSceneBudget.slotSeconds.toFixed(1)}-second slot.`;
+    }
   }
   return null;
 }
@@ -142,8 +188,9 @@ function allocateSceneWordLimits(script: VideoScriptPack, maxWords: number): num
 function fitOverlongScriptToBudget(
   script: VideoScriptPack,
   durationSeconds: ScriptPackDuration,
+  visualMode: VisualMode,
 ): VideoScriptPack {
-  const budget = spokenWordBudget(durationSeconds);
+  const budget = spokenWordBudget(durationSeconds, visualMode);
   const sceneWords = countSpokenWords(
     script.scenes.map((scene) => scene.voiceover).join(" "),
   );
@@ -161,14 +208,61 @@ function fitOverlongScriptToBudget(
   });
 }
 
+function normalizePresenterScriptTiming(
+  script: VideoScriptPack,
+  durationSeconds: ScriptPackDuration,
+): VideoScriptPack {
+  const budget = spokenWordBudget(durationSeconds, "presenter");
+  const perSceneBudget = sceneWordBudget(
+    durationSeconds,
+    script.scenes.length,
+    "presenter",
+  );
+
+  let normalized = normalizeScriptNarration({
+    ...script,
+    scenes: script.scenes.map((scene) => {
+      const count = countSpokenWords(scene.voiceover);
+      return count > perSceneBudget.max
+        ? {
+            ...scene,
+            voiceover: trimToSpokenWordLimit(scene.voiceover, perSceneBudget.max),
+          }
+        : scene;
+    }),
+  });
+
+  const sceneWords = countSpokenWords(
+    normalized.scenes.map((scene) => scene.voiceover).join(" "),
+  );
+  if (sceneWords <= budget.max) {
+    return normalized;
+  }
+
+  const limits = allocateSceneWordLimits(normalized, budget.max);
+  normalized = normalizeScriptNarration({
+    ...normalized,
+    scenes: normalized.scenes.map((scene, index) => ({
+      ...scene,
+      voiceover: trimToSpokenWordLimit(
+        scene.voiceover,
+        Math.min(limits[index], perSceneBudget.max),
+      ),
+    })),
+  });
+
+  return normalized;
+}
+
 function buildSystemPrompt(
   sceneCount: number,
   durationSeconds: ScriptPackDuration,
-  visualMode: "generated" | "stock",
+  visualMode: VisualMode,
 ): string {
-  const budget = spokenWordBudget(durationSeconds);
+  const budget = spokenWordBudget(durationSeconds, visualMode);
   const wordRange = `${budget.min}-${budget.max}`;
-  const perSceneRange = sceneWordRange(durationSeconds, sceneCount);
+  const perSceneBudget = sceneWordBudget(durationSeconds, sceneCount, visualMode);
+  const perSceneRange = sceneWordRange(durationSeconds, sceneCount, visualMode);
   return [
     "You write structured short-form vertical video (TikTok, Reels, YouTube Shorts) scripts.",
     "Output MUST be a single valid JSON object only: no markdown, no code fences, no text before or after the JSON.",
@@ -179,17 +273,27 @@ function buildSystemPrompt(
     `Rules:`,
     `- scenes: exactly ${sceneCount} objects, with index 1 through ${sceneCount} in order.`,
     `- Runtime is selected by the user and is non-negotiable: ${durationSeconds} seconds.`,
-    `- fullVoiceoverScript: one continuous narration suitable for voiceover/TTS, ${wordRange} spoken words total, aiming near ${budget.target} words.`,
+    visualMode === "presenter"
+      ? `- fullVoiceoverScript: one continuous narration suitable for presenter TTS, ${wordRange} spoken words total, aiming near ${budget.target} words. This budget is intentionally denser than faceless mode so every talking-video scene has enough real speech to fill its clip.`
+      : `- fullVoiceoverScript: one continuous narration suitable for voiceover/TTS, ${wordRange} spoken words total, aiming near ${budget.target} words.`,
     `- Never make the script longer because the creative brief is long. Compress, prioritize, and omit weaker details so the spoken word count stays inside ${wordRange}.`,
     `- If the brief is short, expand only enough to reach the selected duration. Do not pad with filler.`,
     `- Each scene voiceover is one beat of the same narration; read in order they must flow naturally and together match fullVoiceoverScript.`,
-    `- Each scene voiceover should usually be ${perSceneRange} spoken words, adjusted only for natural sentence flow.`,
-    `- imagePrompt: write a rich English prompt for one cinematic video frame that supports that beat; describe subject, action, environment, lighting, lens/composition, depth, and mood; make it motion-friendly for a moving-image edit; no on-image text, captions, UI, or watermarks unless the user explicitly asked for text in frame.`,
+    visualMode === "presenter"
+      ? `- Hard presenter timing rule: each scene is exactly ${perSceneBudget.slotSeconds.toFixed(1)} seconds in the final edit. EACH scene voiceover must be ${perSceneRange} spoken words, target ${perSceneBudget.target}. Do not write a scene shorter than ${perSceneBudget.min} words or it will freeze as a still image.`
+      : `- Each scene voiceover should usually be ${perSceneRange} spoken words, adjusted only for natural sentence flow.`,
+    visualMode === "presenter"
+      ? `- imagePrompt: write a scene direction for the presenter clip that supports that beat; specify expression, gesture, head/body motion, camera energy, background/lighting cue, and the emotional shift. Keep it compatible with one recurring on-camera avatar/character. No on-image text, captions, UI, or watermarks.`
+      : `- imagePrompt: write a rich English prompt for one cinematic video frame that supports that beat; describe subject, action, environment, lighting, lens/composition, depth, and mood; make it motion-friendly for a moving-image edit; no on-image text, captions, UI, or watermarks unless the user explicitly asked for text in frame.`,
     visualMode === "stock"
       ? `- stockSearchQuery: write 2-6 plain English keywords for stock-video search; use concrete searchable nouns/actions/places only, under 100 characters; avoid camera jargon, style words, brand names, and full sentences.`
       : null,
-    `- Visual continuity is mandatory: all imagePrompts must feel like consecutive frames from one coherent video, not unrelated stock images.`,
-    `- Establish reusable continuity anchors in scene 1, then repeat them where relevant: main subject description, wardrobe, color palette, era, location motifs, lens language, lighting direction, and material/illustration style.`,
+    visualMode === "presenter"
+      ? `- Scene continuity is mandatory: each scene must feel like a deliberate cut in the same presenter video. Keep the same presenter identity, framing family, lighting direction, palette, and setting logic while changing expression, gesture, emphasis, or camera motion per beat.`
+      : `- Visual continuity is mandatory: all imagePrompts must feel like consecutive frames from one coherent video, not unrelated stock images.`,
+    visualMode === "presenter"
+      ? `- Establish a reusable presenter bible in scene 1, then repeat key identity traits and compatible production details where relevant.`
+      : `- Establish reusable continuity anchors in scene 1, then repeat them where relevant: main subject description, wardrobe, color palette, era, location motifs, lens language, lighting direction, and material/illustration style.`,
     `- If a recurring person, character, object, or place appears, describe it consistently in every relevant imagePrompt using the same key traits.`,
     `- Title: short, scroll-stopping, no clickbait lies.`,
     `- Keep language natural for spoken voiceover; avoid bullet symbols and meta stage directions unless essential.`,
@@ -204,7 +308,8 @@ function buildUserPrompt(params: {
   durationSeconds: ScriptPackDuration;
   videoStyle: string | null;
   sceneCount: number;
-  visualMode: "generated" | "stock";
+  visualMode: VisualMode;
+  generationId?: string | null;
 }): string {
   const stylePrompt = buildVideoStylePrompt(params.videoStyle);
   const styleLabel = getVideoStyleLabel(params.videoStyle);
@@ -217,27 +322,51 @@ function buildUserPrompt(params: {
   const continuityLine =
     params.visualMode === "stock"
       ? "For stock mode, keep the visual plan coherent across scenes, but make stockSearchQuery broad enough to find real footage. Prefer searchable scene subjects and actions over exact generated-image details."
+      : params.visualMode === "presenter"
+        ? "Before writing scene directions, mentally define one presenter bible: identity, silhouette, wardrobe/materials, palette, lighting direction, camera family, and speaking style. Every scene direction should preserve that bible while adding a clear beat-specific expression, gesture, motion, or camera emphasis."
       : "Before writing scene prompts, mentally define a visual bible for the whole video: recurring subject traits, setting motifs, palette, lighting, lens, texture, and mood. Bake those details into each imagePrompt so generated images continue from one another.";
-  const budget = spokenWordBudget(params.durationSeconds);
+  const budget = spokenWordBudget(params.durationSeconds, params.visualMode);
+  const perSceneBudget = sceneWordBudget(
+    params.durationSeconds,
+    params.sceneCount,
+    params.visualMode,
+  );
   const budgetLine = `Spoken narration budget: ${budget.min}-${budget.max} total words, target ${budget.target}. This limit overrides the length of the user's prompt.`;
+  const presenterTimingLine =
+    params.visualMode === "presenter"
+      ? `Presenter timing budget: ${params.sceneCount} equal scenes, ${perSceneBudget.slotSeconds.toFixed(1)} seconds each. Every scene voiceover must be ${perSceneBudget.min}-${perSceneBudget.max} spoken words, target ${perSceneBudget.target}, so the generated talking clip has continuous speech and motion for the full scene.`
+      : null;
+  const uniquenessLine = params.generationId
+    ? `Run-specific uniqueness seed: ${params.generationId}. Use it only to avoid repeated generic structure; do not mention it, invent facts from it, or include it in output.`
+    : null;
+  const analysisLine =
+    "Before writing, silently analyze the prompt for topic, audience, intended emotion, concrete entities, setting, stakes, chronology, and strongest hook. Preserve specific user details and avoid generic boilerplate.";
 
   if (params.scriptMode) {
     return [
       `The user provided source narration. Adapt it to the selected runtime while preserving the core meaning, hook, tone, and strongest details.`,
       `If the source is too long, condense it. If it is too short, expand it slightly. The final spoken script must fit ${params.durationSeconds} seconds.`,
+      analysisLine,
+      uniquenessLine,
       budgetLine,
+      presenterTimingLine,
       `Split the final narration across exactly ${params.sceneCount} scenes for pacing and visuals.`,
       styleLine,
       continuityLine,
       "",
       "USER SCRIPT (source of truth for spoken content):",
       params.prompt.trim(),
-    ].join("\n");
+    ]
+      .filter((line): line is string => line !== null)
+      .join("\n");
   }
 
   return [
     `Write from this creative brief for a ${params.durationSeconds}-second short-form video.`,
+    analysisLine,
+    uniquenessLine,
     budgetLine,
+    presenterTimingLine,
     `Treat the creative brief as source material, not as required script length. Select the best ideas and compress them into the selected runtime.`,
     `Use exactly ${params.sceneCount} scenes.`,
     styleLine,
@@ -245,18 +374,21 @@ function buildUserPrompt(params: {
     "",
     "CREATIVE BRIEF:",
     params.prompt.trim(),
-  ].join("\n");
+  ]
+    .filter((line): line is string => line !== null)
+    .join("\n");
 }
 
 /**
- * Calls OpenAI (gpt-4o-mini) and returns a validated {@link VideoScriptPack}.
+ * Calls OpenAI and returns a validated {@link VideoScriptPack}.
  */
 export async function generateVideoScriptPack(params: {
   prompt: string;
   scriptMode: boolean;
   durationSeconds: ScriptPackDuration;
   videoStyle: string | null;
-  visualMode?: "generated" | "stock";
+  visualMode?: VisualMode;
+  generationId?: string | null;
 }): Promise<VideoScriptPack> {
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey?.trim()) {
@@ -290,8 +422,18 @@ export async function generateVideoScriptPack(params: {
       .join("\n");
 
     const completion = await openai.chat.completions.create({
-      model: MODEL,
-      temperature: attempt === 0 ? 0.55 : 0.25,
+      model: scriptModel(),
+      store: false,
+      temperature:
+        visualMode === "presenter"
+          ? attempt === 0
+            ? 0.68
+            : 0.35
+          : attempt === 0
+            ? 0.62
+            : 0.3,
+      frequency_penalty: attempt === 0 ? 0.15 : 0,
+      presence_penalty: attempt === 0 ? 0.1 : 0,
       max_tokens: 4096,
       response_format: { type: "json_object" },
       messages: [
@@ -321,16 +463,32 @@ export async function generateVideoScriptPack(params: {
     }
 
     const script = normalizeScriptNarration(parseVideoScriptPack(parsed, sceneCount));
-    const mismatch = scriptBudgetMismatch(script, params.durationSeconds);
+    const mismatch = scriptBudgetMismatch(
+      script,
+      params.durationSeconds,
+      visualMode,
+    );
     if (!mismatch) {
       return script;
     }
     lastParsed = script;
-    revisionNote = `${mismatch} The final narration and the combined scene voiceovers must both fit the selected ${params.durationSeconds}-second duration.`;
+    revisionNote = `${mismatch} The final narration and the combined scene voiceovers must both fit the selected ${params.durationSeconds}-second duration. For presenter mode, fix every individual scene duration by rewriting the scene voiceovers to the exact per-scene word budget.`;
   }
 
   if (lastParsed) {
-    return fitOverlongScriptToBudget(lastParsed, params.durationSeconds);
+    const mismatch = scriptBudgetMismatch(
+      lastParsed,
+      params.durationSeconds,
+      visualMode,
+    );
+    if (visualMode === "presenter" && mismatch) {
+      return normalizePresenterScriptTiming(lastParsed, params.durationSeconds);
+    }
+    return fitOverlongScriptToBudget(
+      lastParsed,
+      params.durationSeconds,
+      visualMode,
+    );
   }
   throw lastError ?? new Error("OpenAI could not generate a valid script response.");
 }

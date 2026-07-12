@@ -16,11 +16,12 @@ export async function persistVoiceMp3(params: {
   userId: string;
   generationId: string;
   buffer: Buffer;
+  filename?: string;
 }): Promise<PersistedVoiceAudio> {
   const objectKey = buildGenerationAssetKey({
     userId: params.userId,
     generationId: params.generationId,
-    filename: "voiceover.mp3",
+    filename: params.filename ?? "voiceover.mp3",
   });
   const audioUrl = await uploadPublicMp3({
     objectKey,

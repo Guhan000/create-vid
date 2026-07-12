@@ -83,6 +83,7 @@ export type VideoWorkflowExecutorRequest =
       action: "generate_script";
       payload: Pick<
         VideoGenerationWorkflowPayload,
+        | "generationId"
         | "prompt"
         | "scriptMode"
         | "durationSeconds"
@@ -105,6 +106,8 @@ export type VideoWorkflowExecutorRequest =
         generationId: string;
         text: string;
         elevenLabsVoiceId: string;
+        audioFilename?: string;
+        targetDurationSeconds?: number;
       };
     }
   | { action: "persist_voice"; payload: { generationId: string; voice: VoiceoverStepResult } }
@@ -225,9 +228,15 @@ export type VideoWorkflowExecutorRequest =
         userId: string;
         generationId: string;
         avatarPresetId: string | null | undefined;
+        sceneIndex?: number;
+        scene?: VideoScriptScene | null;
+        sceneCount?: number | null;
+        title?: string | null;
+        userPrompt?: string | null;
+        fullScript?: string | null;
         audioUrl: string;
         audioDurationSeconds: number | null;
-        targetDurationSeconds: 30 | 60 | 90;
+        targetDurationSeconds: number;
         resolution: VideoWorkflowVideoResolution;
       };
     }
@@ -251,6 +260,7 @@ export type VideoWorkflowExecutorRequest =
         speechText?: string;
         voiceSource: TalkingCharacterVoiceSource;
         audioUrl: string | null;
+        audioDurationSeconds?: number | null;
         targetDurationSeconds: number;
         resolution: VideoWorkflowVideoResolution;
       };
@@ -274,6 +284,7 @@ export type VideoWorkflowExecutorRequest =
         preferSceneVideo?: boolean;
         syncSceneVideoToTarget?: boolean;
         loopSceneVideo?: boolean;
+        sceneTimingMode?: "transcript" | "equal" | "scene_duration";
       };
     }
   | {

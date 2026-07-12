@@ -27,9 +27,14 @@ export const MainVideo: React.FC<MainVideoInputProps> = (props) => {
       {props.scenes.map((scene) => {
         const preset = getVisualTransitionPreset(props.transitionPreset);
         const transitionFrames = preset.durationFrames;
-        const hasIntroTransition = transitionFrames > 0 && scene.index !== props.scenes[0]?.index;
+        const carriesAudio = scene.sourceType === "video" && scene.videoMuted === false;
+        const hasIntroTransition =
+          !carriesAudio &&
+          transitionFrames > 0 &&
+          scene.index !== props.scenes[0]?.index;
         const hasOutroTransition =
-          transitionFrames > 0 && scene.index !== props.scenes[props.scenes.length - 1]?.index;
+          transitionFrames > 0 &&
+          scene.index !== props.scenes[props.scenes.length - 1]?.index;
         const visualStartFrame = Math.max(
           0,
           scene.startFrame - (hasIntroTransition ? transitionFrames : 0),

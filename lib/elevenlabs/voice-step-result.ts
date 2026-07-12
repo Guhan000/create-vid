@@ -6,4 +6,6 @@ export type VoiceoverStepResult = {
   elevenLabsVoiceId: string;
   modelId: string;
   characterCount: number;
+  audioDurationSecs?: number | null;
+  voiceSpeed?: number | null;
 };

@@ -8,7 +8,11 @@ import {
 import { buildSyntheticTranscriptFromScript } from "@/lib/captions/synthetic-transcript";
 import { persistVoiceMp3 } from "@/lib/elevenlabs/persist-voice-audio";
 import { transcribeAudioFromUrl } from "@/lib/elevenlabs/speech-to-text";
-import { ELEVEN_TTS_MODEL, synthesizeSpeechToMp3 } from "@/lib/elevenlabs/synthesize";
+import {
+  ELEVEN_TTS_MODEL,
+  synthesizeSpeechToTargetDurationMp3,
+  synthesizeSpeechToMp3,
+} from "@/lib/elevenlabs/synthesize";
 import type { VoiceoverStepResult } from "@/lib/elevenlabs/voice-step-result";
 import {
   getGameplayClipById,
@@ -65,13 +69,14 @@ import type {
   VideoGenerationTranscript,
 } from "@/lib/types/database";
 import { generateVideoScriptPack } from "@/lib/video-script/generate-script-pack";
-import type { VideoScriptPack } from "@/lib/video-script/types";
+import type { VideoScriptPack, VideoScriptScene } from "@/lib/video-script/types";
 import type { VideoGenerationWorkflowPayload } from "@/lib/video-workflow/types";
+import { presenterSceneDurationMap } from "@/lib/video-workflow/presenter-timing";
 import {
   markGenerationFailed,
+  persistAvatarVideoAndStartRendering,
   persistImagesAndStartRendering,
   persistImagesAndStartVideoing,
-  persistAvatarVideoAndStartRendering,
   persistGameplayVideoAndStartRendering,
   persistMusicResult,
   persistRenderHandle,
@@ -144,6 +149,56 @@ function sceneClipDurationMap(params: {
       ),
     ]),
   );
+}
+
+function equalPresenterClipDurationSeconds(params: {
+  totalDurationSeconds: 30 | 60 | 90;
+  sceneCount: number;
+}): number {
+  const sceneCount = Math.max(1, params.sceneCount);
+  return Math.max(1, Math.min(10, params.totalDurationSeconds / sceneCount));
+}
+
+function scriptVisualMode(
+  generationMode: VideoGenerationMode,
+): "generated" | "stock" | "presenter" {
+  if (generationMode === "stock") return "stock";
+  if (generationMode === "avatar" || generationMode === "talking_character") {
+    return "presenter";
+  }
+  return "generated";
+}
+
+async function generatePresenterSceneVoice(params: {
+  userId: string;
+  generationId: string;
+  scene: VideoScriptScene;
+  elevenLabsVoiceId: string;
+  targetDurationSeconds: number;
+}): Promise<VoiceoverStepResult & { audioUrl: string }> {
+  const sceneIdPadded = String(params.scene.index).padStart(2, "0");
+  const timedSpeech = await synthesizeSpeechToTargetDurationMp3({
+    text: params.scene.voiceover,
+    elevenLabsVoiceId: params.elevenLabsVoiceId,
+    targetDurationSeconds: params.targetDurationSeconds,
+  });
+  const persisted = await persistVoiceMp3({
+    userId: params.userId,
+    generationId: params.generationId,
+    buffer: timedSpeech.buffer,
+    filename: `voiceover-scene-${sceneIdPadded}.mp3`,
+  });
+  return {
+    format: "audio/mpeg",
+    audioUrl: persisted.audioUrl,
+    audioObjectKey: persisted.audioObjectKey,
+    audioMp3Base64: persisted.audioMp3Base64,
+    elevenLabsVoiceId: params.elevenLabsVoiceId,
+    modelId: ELEVEN_TTS_MODEL,
+    characterCount: params.scene.voiceover.length,
+    audioDurationSecs: timedSpeech.audioDurationSecs,
+    voiceSpeed: timedSpeech.voiceSpeed,
+  };
 }
 
 export type VideoGenerationRequestedEvent = {
@@ -329,11 +384,16 @@ export default inngest.createFunction(
         ? transitionPreset ?? "whip_slide"
         : generationMode === "full_ai"
           ? transitionPreset ?? "dreamy_zoom"
+          : generationMode === "avatar"
+            ? transitionPreset ?? "cross_zoom"
           : generationMode === "talking_character"
             ? transitionPreset ?? "ripple_warp"
             : null;
     const renderTransformPreset: VisualTransformPresetId | null =
       generationMode === "moving_ai" ? transformPreset : null;
+    const usesPresenterSceneVoice =
+      generationMode === "talking_character" &&
+      talkingCharacterVoiceSource === "manual";
 
     const scriptResult = await step.run(
       "generate-video-script",
@@ -343,7 +403,8 @@ export default inngest.createFunction(
           scriptMode,
           durationSeconds,
           videoStyle,
-          visualMode: generationMode === "stock" ? "stock" : "generated",
+          visualMode: scriptVisualMode(generationMode),
+          generationId,
         });
       },
     );
@@ -352,21 +413,34 @@ export default inngest.createFunction(
       await persistScriptResult(
         generationId,
         scriptResult,
-        elevenLabsVoiceId ? "voicing" : "transcribing",
+        elevenLabsVoiceId && !usesPresenterSceneVoice
+          ? "voicing"
+          : "transcribing",
       );
     });
 
     // ─── 2. Voice (TTS) ───────────────────────────────────────────────────
-    const voiceResult: VoiceoverStepResult | null = elevenLabsVoiceId
-      ? await step.run(
+    const voiceResult: VoiceoverStepResult | null =
+      elevenLabsVoiceId && !usesPresenterSceneVoice
+        ? await step.run(
           "generate-voice-elevenlabs-tts",
           async (): Promise<VoiceoverStepResult> => {
             try {
               const text = scriptResult.fullVoiceoverScript;
-              const buffer = await synthesizeSpeechToMp3({
-                text,
-                elevenLabsVoiceId,
-              });
+              const timedSpeech =
+                generationMode === "avatar"
+                  ? await synthesizeSpeechToTargetDurationMp3({
+                      text,
+                      elevenLabsVoiceId,
+                      targetDurationSeconds: durationSeconds,
+                    })
+                  : null;
+              const buffer =
+                timedSpeech?.buffer ??
+                (await synthesizeSpeechToMp3({
+                  text,
+                  elevenLabsVoiceId,
+                }));
               const persisted = await persistVoiceMp3({
                 userId,
                 generationId,
@@ -380,6 +454,8 @@ export default inngest.createFunction(
                 elevenLabsVoiceId,
                 modelId: ELEVEN_TTS_MODEL,
                 characterCount: text.length,
+                audioDurationSecs: timedSpeech?.audioDurationSecs ?? null,
+                voiceSpeed: timedSpeech?.voiceSpeed ?? null,
               };
             } catch (error) {
               const nonRetriable = toNonRetriableVoiceError(error);
@@ -732,18 +808,19 @@ export default inngest.createFunction(
                 if (!preset) {
                   throw new NonRetriableError("Invalid avatar preset selected.");
                 }
-                if (!voiceResult?.audioUrl) {
-                  throw new NonRetriableError(
-                    "Avatar video generation requires a public ElevenLabs audio URL.",
-                  );
-                }
-
                 const resolution = avatarQualityToResolution(
                   avatarQuality as AvatarQualityId,
                 );
                 const avatarImageUrl = preset.imageUrl;
+                if (!voiceResult?.audioUrl) {
+                  throw new NonRetriableError(
+                    "Avatar video generation requires a public voiceover URL.",
+                  );
+                }
+                const avatarAudioUrl = voiceResult.audioUrl;
+
                 const avatarVideo = await step.run(
-                  "generate-avatar-video-from-voice",
+                  "generate-avatar-video",
                   async (): Promise<SceneVideoResult> => {
                     try {
                       return await generateAndPersistAvatarVideo({
@@ -751,13 +828,19 @@ export default inngest.createFunction(
                         generationId,
                         avatarImageUrl,
                         avatarPreset: preset,
-                        audioUrl: voiceResult.audioUrl!,
-                        audioDurationSeconds: transcriptResult.audioDurationSecs,
+                        userPrompt: prompt,
+                        title: scriptResult.title,
+                        fullScript: scriptResult.fullVoiceoverScript,
+                        audioUrl: avatarAudioUrl,
+                        audioDurationSeconds:
+                          voiceResult.audioDurationSecs ?? durationSeconds,
                         targetDurationSeconds: durationSeconds,
                         resolution,
                       });
                     } catch (error) {
-                      const nonRetriable = toNonRetriableImageError(error);
+                      const nonRetriable =
+                        toNonRetriableVoiceError(error) ??
+                        toNonRetriableImageError(error);
                       if (nonRetriable) {
                         throw nonRetriable;
                       }
@@ -777,12 +860,6 @@ export default inngest.createFunction(
                     );
                   });
 
-                  if (talkingCharacterVoiceSource === "manual" && !voiceResult?.audioUrl) {
-                    throw new NonRetriableError(
-                      "Manual talking-character generation requires a public ElevenLabs audio URL.",
-                    );
-                  }
-
                   const resolution = talkingCharacterQualityToResolution(
                     talkingCharacterQuality as TalkingCharacterQualityId,
                   );
@@ -791,13 +868,12 @@ export default inngest.createFunction(
                       "manual") as TalkingCharacterVoiceSource;
 
                   if (resolvedVoiceSource === "video") {
-                    const clipDurationSeconds = fullAiClipDurationSeconds({
+                    const clipDurationSeconds = equalPresenterClipDurationSeconds({
                       totalDurationSeconds: durationSeconds,
                       sceneCount: scriptResult.scenes.length,
                     });
-                    const clipDurationBySceneIndex = sceneClipDurationMap({
+                    const clipDurationBySceneIndex = presenterSceneDurationMap({
                       script: scriptResult,
-                      transcript: transcriptResult,
                       totalDurationSeconds: durationSeconds,
                     });
                     const imageBySceneIndex = new Map(
@@ -806,6 +882,9 @@ export default inngest.createFunction(
                     return await Promise.all(
                       scriptResult.scenes.map((scene) => {
                         const sceneIdPadded = String(scene.index).padStart(2, "0");
+                        const targetDurationSeconds =
+                          clipDurationBySceneIndex.get(scene.index) ??
+                          clipDurationSeconds;
                         return step.run(
                           `generate-talking-character-video-scene-${sceneIdPadded}`,
                           async (): Promise<SceneVideoResult> => {
@@ -826,9 +905,7 @@ export default inngest.createFunction(
                                 speechText: scene.voiceover,
                                 voiceSource: resolvedVoiceSource,
                                 audioUrl: null,
-                                targetDurationSeconds:
-                                  clipDurationBySceneIndex.get(scene.index) ??
-                                  clipDurationSeconds,
+                                targetDurationSeconds,
                                 resolution,
                               });
                             } catch (error) {
@@ -850,60 +927,96 @@ export default inngest.createFunction(
                       "Talking-character generation is missing its Flux character image.",
                     );
                   }
-                  const characterVideo = await step.run(
-                    "generate-talking-character-video-from-image",
-                    async (): Promise<SceneVideoResult> => {
-                      try {
-                        return await generateAndPersistTalkingCharacterVideo({
-                          userId,
-                          generationId,
-                          image,
-                          prompt,
-                          script: scriptResult,
-                          voiceSource: resolvedVoiceSource,
-                          audioUrl: voiceResult?.audioUrl ?? null,
-                          targetDurationSeconds: durationSeconds,
-                          resolution,
-                        });
-                      } catch (error) {
-                        const nonRetriable = toNonRetriableImageError(error);
-                        if (nonRetriable) {
-                          throw nonRetriable;
-                        }
-                        throw error;
-                      }
-                    },
+                  const clipDurationSeconds = equalPresenterClipDurationSeconds({
+                    totalDurationSeconds: durationSeconds,
+                    sceneCount: scriptResult.scenes.length,
+                  });
+                  const clipDurationBySceneIndex = presenterSceneDurationMap({
+                    script: scriptResult,
+                    totalDurationSeconds: durationSeconds,
+                  });
+
+                  return await Promise.all(
+                    scriptResult.scenes.map((scene) => {
+                      const sceneIdPadded = String(scene.index).padStart(2, "0");
+                      const targetDurationSeconds =
+                        clipDurationBySceneIndex.get(scene.index) ??
+                        clipDurationSeconds;
+                      return step.run(
+                        `generate-talking-character-video-scene-${sceneIdPadded}`,
+                        async (): Promise<SceneVideoResult> => {
+                          try {
+                            const sceneVoice = await generatePresenterSceneVoice({
+                              userId,
+                              generationId,
+                              scene,
+                              elevenLabsVoiceId: elevenLabsVoiceId!,
+                              targetDurationSeconds,
+                            });
+                            return await generateAndPersistTalkingCharacterVideo({
+                              userId,
+                              generationId,
+                              sceneIndex: scene.index,
+                              image,
+                              prompt,
+                              script: scriptResult,
+                              speechText: scene.voiceover,
+                              voiceSource: resolvedVoiceSource,
+                              audioUrl: sceneVoice.audioUrl,
+                              audioDurationSeconds:
+                                sceneVoice.audioDurationSecs ?? targetDurationSeconds,
+                              targetDurationSeconds,
+                              resolution,
+                            });
+                          } catch (error) {
+                            const nonRetriable =
+                              toNonRetriableVoiceError(error) ??
+                              toNonRetriableImageError(error);
+                            if (nonRetriable) {
+                              throw nonRetriable;
+                            }
+                            throw error;
+                          }
+                        },
+                      );
+                    }),
                   );
-                  return [characterVideo];
                 })()
         : [];
 
     const persistedScenes =
       generationMode === "avatar"
-        ? await step.run("persist-avatar-video-and-mark-rendering", async () => {
-            const avatarVideo = videoResults[0];
-            if (!avatarVideo) {
-              throw new Error("Missing generated avatar video.");
+        ? await step.run("persist-avatar-scenes-and-mark-rendering", async () => {
+            if (videoResults.length === 0) {
+              throw new Error("Missing generated avatar videos.");
             }
-            return await persistAvatarVideoAndStartRendering(
+            if (videoResults.length === 1) {
+              return await persistAvatarVideoAndStartRendering(
+                generationId,
+                scriptResult,
+                videoResults[0]!,
+              );
+            }
+            return await persistImagesAndStartRendering(
               generationId,
               scriptResult,
-              avatarVideo,
+              imageResults,
+              videoResults,
             );
           })
         : generationMode === "talking_character" &&
             talkingCharacterVoiceSource === "manual"
           ? await step.run(
-              "persist-talking-character-video-and-mark-rendering",
+              "persist-talking-character-scenes-and-mark-rendering",
               async () => {
-                const characterVideo = videoResults[0];
-                if (!characterVideo) {
-                  throw new Error("Missing generated talking-character video.");
+                if (videoResults.length === 0) {
+                  throw new Error("Missing generated talking-character videos.");
                 }
-                return await persistAvatarVideoAndStartRendering(
+                return await persistImagesAndStartRendering(
                   generationId,
                   scriptResult,
-                  characterVideo,
+                  imageResults,
+                  videoResults,
                 );
               },
             )
@@ -934,10 +1047,15 @@ export default inngest.createFunction(
         generationMode === "gameplay" && (!captionStyleId || captionStyleId === "off")
           ? "tiktok"
           : captionStyleId;
+      const useSceneVideoAudio =
+        generationMode === "avatar" ||
+        ((generationMode === "talking_character" &&
+          talkingCharacterVoiceSource === "manual") &&
+          persistedScenes.length > 1);
       return buildMainVideoInputProps({
         aspect,
         title: scriptResult.title,
-        voiceAudioUrl: voiceResult?.audioUrl ?? "",
+        voiceAudioUrl: useSceneVideoAudio ? "" : voiceResult?.audioUrl ?? "",
         scenes: persistedScenes,
         targetDurationSeconds: durationSeconds,
         transcript: {
@@ -966,10 +1084,14 @@ export default inngest.createFunction(
           generationMode === "talking_character" ||
           generationMode === "gameplay",
         syncSceneVideoToTarget:
-          generationMode === "avatar" ||
-          (generationMode === "talking_character" &&
-            talkingCharacterVoiceSource === "manual"),
+          generationMode === "talking_character" &&
+            talkingCharacterVoiceSource === "manual" &&
+            persistedScenes.length === 1,
         loopSceneVideo: generationMode === "gameplay" && durationSeconds > 30,
+        sceneTimingMode:
+          generationMode === "avatar" || generationMode === "talking_character"
+            ? "scene_duration"
+            : "transcript",
       });
     });
 

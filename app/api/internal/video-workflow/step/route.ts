@@ -2,7 +2,12 @@ import { avatarPresetFromObjectKey } from "@/lib/avatar/presets";
 import { buildSyntheticTranscriptFromScript } from "@/lib/captions/synthetic-transcript";
 import { persistVoiceMp3 } from "@/lib/elevenlabs/persist-voice-audio";
 import { transcribeAudioFromUrl } from "@/lib/elevenlabs/speech-to-text";
-import { ELEVEN_TTS_MODEL, synthesizeSpeechToMp3 } from "@/lib/elevenlabs/synthesize";
+import {
+  ELEVEN_TTS_MODEL,
+  estimateElevenLabsMp3DurationSeconds,
+  synthesizeSpeechToTargetDurationMp3,
+  synthesizeSpeechToMp3,
+} from "@/lib/elevenlabs/synthesize";
 import {
   getGameplayClipById,
   resolveGameplayClipUrl,
@@ -40,6 +45,7 @@ import {
   persistVoiceResult,
 } from "@/lib/video-generations/persist";
 import type {
+  VideoGenerationMode,
   VideoWorkflowExecutorRequest,
   VideoWorkflowExecutorResult,
   VideoWorkflowStepCategory,
@@ -151,6 +157,16 @@ function isNonRetriableByMessage(
   return false;
 }
 
+function scriptVisualMode(
+  generationMode: VideoGenerationMode,
+): "generated" | "stock" | "presenter" {
+  if (generationMode === "stock") return "stock";
+  if (generationMode === "avatar" || generationMode === "talking_character") {
+    return "presenter";
+  }
+  return "generated";
+}
+
 function authorize(request: Request): Response | null {
   const expected = process.env.VIDEO_WORKFLOW_TRIGGER_SECRET?.trim();
   if (!expected) {
@@ -185,7 +201,8 @@ async function runAction(request: VideoWorkflowExecutorRequest): Promise<unknown
         scriptMode: request.payload.scriptMode,
         durationSeconds: request.payload.durationSeconds,
         videoStyle: request.payload.videoStyle,
-        visualMode: request.payload.generationMode === "stock" ? "stock" : "generated",
+        visualMode: scriptVisualMode(request.payload.generationMode),
+        generationId: request.payload.generationId,
       });
 
     case "persist_script":
@@ -197,14 +214,26 @@ async function runAction(request: VideoWorkflowExecutorRequest): Promise<unknown
       return { ok: true };
 
     case "generate_voice": {
-      const buffer = await synthesizeSpeechToMp3({
-        text: request.payload.text,
-        elevenLabsVoiceId: request.payload.elevenLabsVoiceId,
-      });
+      const speech = request.payload.targetDurationSeconds
+        ? await synthesizeSpeechToTargetDurationMp3({
+            text: request.payload.text,
+            elevenLabsVoiceId: request.payload.elevenLabsVoiceId,
+            targetDurationSeconds: request.payload.targetDurationSeconds,
+          })
+        : null;
+      const buffer =
+        speech?.buffer ??
+        (await synthesizeSpeechToMp3({
+          text: request.payload.text,
+          elevenLabsVoiceId: request.payload.elevenLabsVoiceId,
+        }));
+      const audioDurationSecs =
+        speech?.audioDurationSecs ?? estimateElevenLabsMp3DurationSeconds(buffer);
       const persisted = await persistVoiceMp3({
         userId: request.payload.userId,
         generationId: request.payload.generationId,
         buffer,
+        filename: request.payload.audioFilename,
       });
       return {
         format: "audio/mpeg",
@@ -214,6 +243,8 @@ async function runAction(request: VideoWorkflowExecutorRequest): Promise<unknown
         elevenLabsVoiceId: request.payload.elevenLabsVoiceId,
         modelId: ELEVEN_TTS_MODEL,
         characterCount: request.payload.text.length,
+        audioDurationSecs,
+        voiceSpeed: speech?.voiceSpeed ?? null,
       };
     }
 
@@ -328,8 +359,14 @@ async function runAction(request: VideoWorkflowExecutorRequest): Promise<unknown
       return await generateAndPersistAvatarVideo({
         userId: request.payload.userId,
         generationId: request.payload.generationId,
+        sceneIndex: request.payload.sceneIndex,
         avatarImageUrl: preset.imageUrl,
         avatarPreset: preset,
+        scene: request.payload.scene,
+        sceneCount: request.payload.sceneCount,
+        title: request.payload.title,
+        userPrompt: request.payload.userPrompt,
+        fullScript: request.payload.fullScript,
         audioUrl: request.payload.audioUrl,
         audioDurationSeconds: request.payload.audioDurationSeconds,
         targetDurationSeconds: request.payload.targetDurationSeconds,

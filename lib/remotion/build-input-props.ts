@@ -12,7 +12,10 @@ import {
   type MusicSettings,
 } from "@/lib/music/catalog";
 import { secondsToFrames, VIDEO_FPS } from "@/lib/remotion/composition-config";
-import { alignScenesToTranscript } from "@/lib/remotion/scene-alignment";
+import {
+  alignScenesToTranscript,
+  type AlignedScene,
+} from "@/lib/remotion/scene-alignment";
 import {
   normalizeVisualTransitionPreset,
   type VisualTransitionPresetId,
@@ -62,6 +65,7 @@ export type BuildInputPropsInput = {
   preferSceneVideo?: boolean;
   syncSceneVideoToTarget?: boolean;
   loopSceneVideo?: boolean;
+  sceneTimingMode?: "transcript" | "equal" | "scene_duration";
 };
 
 function resolveBackgroundMusic(
@@ -139,6 +143,66 @@ function fitVideoPlaybackRate(params: {
   return clampPlaybackRate(params.videoDurationSeconds / params.sceneDurationSeconds);
 }
 
+function alignScenesEqually(
+  scenes: VideoGenerationScene[],
+  totalSeconds: number,
+): AlignedScene[] {
+  const sorted = [...scenes].sort((a, b) => a.index - b.index);
+  const segment = totalSeconds / Math.max(1, sorted.length);
+  return sorted.map((scene, index) => ({
+    index: scene.index,
+    voiceover: scene.voiceover,
+    imagePrompt: scene.imagePrompt,
+    imageUrl: scene.image?.url ?? null,
+    videoUrl: scene.video?.url ?? null,
+    videoDurationSeconds:
+      scene.video?.sourceDurationSeconds ?? scene.video?.durationSeconds ?? null,
+    videoMuted: scene.video?.muted ?? true,
+    startSec: segment * index,
+    endSec: index === sorted.length - 1 ? totalSeconds : segment * (index + 1),
+  }));
+}
+
+function alignScenesToSceneDurations(
+  scenes: VideoGenerationScene[],
+  totalSeconds: number,
+): AlignedScene[] {
+  const sorted = [...scenes].sort((a, b) => a.index - b.index);
+  const fallbackSegment = totalSeconds / Math.max(1, sorted.length);
+  const rawDurations = sorted.map((scene) => {
+    const duration =
+      scene.video?.durationSeconds ??
+      scene.video?.sourceDurationSeconds ??
+      fallbackSegment;
+    return Number.isFinite(duration) && duration > 0 ? duration : fallbackSegment;
+  });
+  const rawTotal =
+    rawDurations.reduce((sum, duration) => sum + duration, 0) || totalSeconds;
+  const scale = totalSeconds / rawTotal;
+  let cursor = 0;
+
+  return sorted.map((scene, index) => {
+    const startSec = cursor;
+    const endSec =
+      index === sorted.length - 1
+        ? totalSeconds
+        : Math.min(totalSeconds, cursor + rawDurations[index] * scale);
+    cursor = endSec;
+    return {
+      index: scene.index,
+      voiceover: scene.voiceover,
+      imagePrompt: scene.imagePrompt,
+      imageUrl: scene.image?.url ?? null,
+      videoUrl: scene.video?.url ?? null,
+      videoDurationSeconds:
+        scene.video?.sourceDurationSeconds ?? scene.video?.durationSeconds ?? null,
+      videoMuted: scene.video?.muted ?? true,
+      startSec,
+      endSec: Math.max(startSec + 0.1, endSec),
+    };
+  });
+}
+
 /**
  * Pure orchestrator that turns the persisted generation data into a ready-to-
  * render Remotion input payload. Runs in the Inngest function (server side)
@@ -147,15 +211,25 @@ function fitVideoPlaybackRate(params: {
 export function buildMainVideoInputProps(
   input: BuildInputPropsInput,
 ): MainVideoInputProps {
-  const aligned = alignScenesToTranscript(input.scenes, input.transcript);
   const totalSec = input.targetDurationSeconds;
-  const sourceDurationSec = Math.max(
-    0.1,
-    transcriptDurationSeconds(input.transcript) ||
-      aligned[aligned.length - 1]?.endSec ||
-      totalSec,
-  );
-  const timingScale = totalSec / sourceDurationSec;
+  const usesFixedSceneTiming =
+    input.sceneTimingMode === "equal" ||
+    input.sceneTimingMode === "scene_duration";
+  const aligned =
+    input.sceneTimingMode === "equal"
+      ? alignScenesEqually(input.scenes, totalSec)
+      : input.sceneTimingMode === "scene_duration"
+        ? alignScenesToSceneDurations(input.scenes, totalSec)
+      : alignScenesToTranscript(input.scenes, input.transcript);
+  const sourceDurationSec = usesFixedSceneTiming
+    ? totalSec
+    : Math.max(
+        0.1,
+        transcriptDurationSeconds(input.transcript) ||
+          aligned[aligned.length - 1]?.endSec ||
+          totalSec,
+      );
+  const timingScale = usesFixedSceneTiming ? 1 : totalSec / sourceDurationSec;
   const voicePlaybackRate = input.voiceAudioUrl
     ? clampPlaybackRate(sourceDurationSec / totalSec)
     : 1;

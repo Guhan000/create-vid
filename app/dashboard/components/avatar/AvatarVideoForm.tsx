@@ -176,7 +176,9 @@ export function AvatarVideoForm({
   const [avatarPresetId, setAvatarPresetId] = useState("");
   const [isAvatarOptionsLoading, setIsAvatarOptionsLoading] = useState(true);
   const [avatarOptionsError, setAvatarOptionsError] = useState<string | null>(null);
-  const [avatarQuality, setAvatarQuality] = useState<AvatarQualityId>("high");
+  const [avatarQuality, setAvatarQuality] = useState<AvatarQualityId>(
+    isTalkingCharacter ? "high" : "ultra_high",
+  );
   const [voiceSource, setVoiceSource] = useState<VoiceSource>("manual");
   const [aspect, setAspect] = useState<AspectRatioId>("9:16");
   const [durationSeconds, setDurationSeconds] = useState<DurationSecondsId>(30);
@@ -431,6 +433,18 @@ export function AvatarVideoForm({
     (isTalkingCharacter
       ? voiceSource === "video" || Boolean(selectedVoiceId)
       : Boolean(avatarPresetId) && Boolean(selectedVoiceId));
+  const disabledHint = brief.trim().length < 8
+    ? "Add a short brief to generate."
+    : isTalkingCharacter && voiceSource === "manual" && !selectedVoiceId
+      ? "Pick a manual voice."
+      : !isTalkingCharacter && !avatarPresetId
+        ? "Pick an avatar image."
+        : !isTalkingCharacter && !selectedVoiceId
+          ? "Pick an avatar voice."
+          : null;
+  const generateHint = generateMessage ?? disabledHint;
+  const generateHintTone =
+    generateMessage && !generateMessage.startsWith("Preparing") ? "error" : "muted";
 
   async function toggleVoicePreview(voice: (typeof UGC_AVATAR_VOICES)[number]): Promise<void> {
     setVoicePreviewError(null);
@@ -847,6 +861,8 @@ export function AvatarVideoForm({
               estimateCredits={creditEstimate.total}
               balance={creditBalance}
               meta={`${durationSeconds}s · ${aspect}`}
+              hint={generateHint}
+              hintTone={generateHintTone}
               pending={isGeneratePending}
               disabled={!canSubmit}
               onGenerate={onGenerateVideoClick}
