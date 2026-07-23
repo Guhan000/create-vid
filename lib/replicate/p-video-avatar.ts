@@ -33,116 +33,23 @@ function getApiToken(): string {
 
 const POLL_INTERVAL_MS = 1500;
 const MAX_TOTAL_WAIT_MS = 900_000;
-const TEXT_FREE_AVATAR_NEGATIVE_PROMPT = [
-  "burned-in subtitles",
-  "subtitles",
-  "captions",
-  "French captions",
-  "English captions",
-  "open captions",
-  "closed captions",
-  "auto captions",
-  "foreign language subtitles",
-  "foreign captions",
-  "French subtitles",
-  "French text",
-  "texte français",
-  "sous-titres",
-  "sous titres",
-  "paroles",
-  "Spanish subtitles",
-  "German subtitles",
-  "Italian subtitles",
-  "Portuguese subtitles",
-  "Japanese subtitles",
-  "Korean subtitles",
-  "Hindi subtitles",
-  "translated subtitles",
-  "non-English text",
-  "karaoke lyrics",
-  "lower thirds",
-  "text overlay",
-  "words on screen",
-  "any text",
-  "visible text",
-  "bottom text",
-  "top text",
-  "white subtitle text",
-  "yellow subtitle text",
-  "caption bar",
-  "black caption bar",
-  "transcript on screen",
-  "speech transcript",
-  "random words",
-  "letters",
-  "numbers",
-  "symbols",
-  "glyphs",
-  "fake language",
-  "nonsense text",
-  "Chinese characters",
-  "Japanese characters",
-  "Korean Hangul",
-  "Arabic script",
-  "Devanagari script",
-  "Tamil script",
-  "Telugu script",
-  "Malayalam script",
-  "Cyrillic text",
-  "Latin text",
-  "handwriting",
-  "signs",
-  "posters",
-  "labels",
-  "typography",
-  "title card",
-  "end card",
-  "intro card",
-  "watermark",
-  "logo",
-  "UI",
-  "interface",
-  "speech bubble",
-  "comic bubble",
-  "generated text",
-  "blurred text",
-  "scene change",
-  "split screen",
-  "extra people",
-  "duplicate face",
-  "warped face",
-  "distorted mouth",
-  "deformed lips",
-  "broken teeth",
-  "lazy eye",
-  "crossed eyes",
-  "melting skin",
-  "face morphing",
-  "identity drift",
-  "jitter",
-  "flicker",
-  "frozen frame",
-  "jump cut",
-  "mouth jitter",
-  "lip jitter",
-  "bad lip sync",
-  "unsynced mouth",
-  "blurry",
-  "low quality",
-].join(", ");
 
 export async function generatePVideoAvatarUrl(params: {
   imageUrl: string;
-  audioUrl: string;
+  audioUrl?: string | null;
   resolution: PVideoAvatarResolution;
   videoPrompt?: string | null;
+  voice?: string | null;
+  voiceLanguage?: string | null;
   voiceScript?: string | null;
   voicePrompt?: string | null;
   negativePrompt?: string | null;
   strengthNegativePrompt?: number;
   disableSafetyFilter?: boolean;
   disablePromptUpsampling?: boolean;
+  noOp?: boolean;
   seed?: number;
+  maxWaitMs?: number;
   signal?: AbortSignal;
 }): Promise<{
   videoUrl: string;
@@ -161,16 +68,18 @@ export async function generatePVideoAvatarUrl(params: {
     body: JSON.stringify({
       input: {
         image: params.imageUrl,
-        audio: params.audioUrl,
+        ...(params.audioUrl ? { audio: params.audioUrl } : {}),
+        no_op: params.noOp ?? false,
+        voice: params.voice?.trim() || "Zephyr (Female)",
+        voice_language: params.voiceLanguage?.trim() || "English (US)",
+        ...(params.voiceScript?.trim()
+          ? { voice_script: params.voiceScript.trim() }
+          : {}),
+        voice_prompt: params.voicePrompt?.trim() || "Say the following.",
         resolution: params.resolution,
-        video_prompt: [
-          params.videoPrompt?.trim() ||
-            "The person is talking directly to camera with natural lip-sync, stable facial detail, expressive eyes, and subtle presenter gestures.",
-          "STRICT TEXT-FREE OUTPUT: keep the entire frame free of visible written characters in every language. Do not add subtitles, captions, labels, title cards, signs, posters, handwriting, glyphs, random characters, logos, watermarks, UI, or text overlays anywhere in the video. Do not translate the speech into on-screen text. If an area would contain text, leave it as plain clean background.",
-        ].join(" "),
-        negative_prompt:
-          params.negativePrompt?.trim() || TEXT_FREE_AVATAR_NEGATIVE_PROMPT,
-        strength_negative_prompt: params.strengthNegativePrompt ?? 4,
+        video_prompt: params.videoPrompt?.trim() || "The person is talking.",
+        negative_prompt: params.negativePrompt?.trim() ?? "",
+        strength_negative_prompt: params.strengthNegativePrompt ?? 0.5,
         disable_safety_filter: params.disableSafetyFilter ?? true,
         disable_prompt_upsampling: params.disablePromptUpsampling ?? false,
         ...(typeof params.seed === "number" ? { seed: params.seed } : {}),
@@ -194,7 +103,7 @@ export async function generatePVideoAvatarUrl(params: {
   let prediction: ReplicatePrediction = initialBody;
   const startedAt = Date.now();
   while (prediction.status === "starting" || prediction.status === "processing") {
-    if (Date.now() - startedAt > MAX_TOTAL_WAIT_MS) {
+    if (Date.now() - startedAt > (params.maxWaitMs ?? MAX_TOTAL_WAIT_MS)) {
       throw new Error("Replicate P-Video Avatar prediction timed out after 15 minutes.");
     }
     await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));

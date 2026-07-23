@@ -20,7 +20,7 @@ import type {
   VideoGenerationTranscript,
 } from "../lib/types/database";
 import type { VideoScriptPack } from "../lib/video-script/types";
-import { presenterSceneDurationMap } from "../lib/video-workflow/presenter-timing";
+import { presenterSpeechTargetDurationSeconds } from "../lib/video-workflow/presenter-timing";
 import type {
   VideoGenerationWorkflowPayload,
   VideoWorkflowExecutorRequest,
@@ -533,10 +533,6 @@ async function generateVideos(params: {
     totalDurationSeconds: durationSeconds,
     sceneCount: script.scenes.length,
   });
-  const presenterClipDurationBySceneIndex = presenterSceneDurationMap({
-    script,
-    totalDurationSeconds: durationSeconds,
-  });
   const clipDurationBySceneIndex = sceneClipDurationMap({
     script,
     transcript,
@@ -663,9 +659,7 @@ async function generateVideos(params: {
       return await Promise.all(
         script.scenes.map((scene) => {
           const image = imageBySceneIndex.get(scene.index);
-          const targetDurationSeconds =
-            presenterClipDurationBySceneIndex.get(scene.index) ??
-            presenterClipDuration;
+          const targetDurationSeconds = presenterClipDuration;
           if (!image?.imageUrl) {
             throw new Error(
               `Missing talking-character image for scene ${scene.index}.`,
@@ -705,9 +699,9 @@ async function generateVideos(params: {
     return await Promise.all(
       script.scenes.map(async (scene) => {
         const sceneIdPadded = String(scene.index).padStart(2, "0");
-        const targetDurationSeconds =
-          presenterClipDurationBySceneIndex.get(scene.index) ??
-          presenterClipDuration;
+        const targetDurationSeconds = presenterClipDuration;
+        const speechTargetDurationSeconds =
+          presenterSpeechTargetDurationSeconds(targetDurationSeconds);
         const sceneVoice = await executorStep<VoiceoverStepResult>(
           step,
           env,
@@ -720,7 +714,7 @@ async function generateVideos(params: {
               text: scene.voiceover,
               elevenLabsVoiceId: payload.elevenLabsVoiceId!,
               audioFilename: `voiceover-scene-${sceneIdPadded}.mp3`,
-              targetDurationSeconds,
+              targetDurationSeconds: speechTargetDurationSeconds,
             },
           },
         );
@@ -1072,10 +1066,11 @@ export class VideoGenerationWorkflow extends WorkflowEntrypoint<
               payload.generationMode === "gameplay" &&
               payload.durationSeconds > 30,
             sceneTimingMode:
-              payload.generationMode === "avatar" ||
               payload.generationMode === "talking_character"
-                ? "scene_duration"
-                : "transcript",
+                ? "equal"
+                : payload.generationMode === "avatar"
+                  ? "scene_duration"
+                  : "transcript",
           },
         },
         PERSIST_RETRY,

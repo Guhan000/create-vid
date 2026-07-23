@@ -171,8 +171,8 @@ function alignScenesToSceneDurations(
   const fallbackSegment = totalSeconds / Math.max(1, sorted.length);
   const rawDurations = sorted.map((scene) => {
     const duration =
-      scene.video?.durationSeconds ??
       scene.video?.sourceDurationSeconds ??
+      scene.video?.durationSeconds ??
       fallbackSegment;
     return Number.isFinite(duration) && duration > 0 ? duration : fallbackSegment;
   });

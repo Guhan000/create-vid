@@ -70,8 +70,8 @@ import type {
 } from "@/lib/types/database";
 import { generateVideoScriptPack } from "@/lib/video-script/generate-script-pack";
 import type { VideoScriptPack, VideoScriptScene } from "@/lib/video-script/types";
+import { presenterSpeechTargetDurationSeconds } from "@/lib/video-workflow/presenter-timing";
 import type { VideoGenerationWorkflowPayload } from "@/lib/video-workflow/types";
-import { presenterSceneDurationMap } from "@/lib/video-workflow/presenter-timing";
 import {
   markGenerationFailed,
   persistAvatarVideoAndStartRendering,
@@ -161,11 +161,10 @@ function equalPresenterClipDurationSeconds(params: {
 
 function scriptVisualMode(
   generationMode: VideoGenerationMode,
-): "generated" | "stock" | "presenter" {
+): "generated" | "stock" | "presenter" | "talking_character" {
   if (generationMode === "stock") return "stock";
-  if (generationMode === "avatar" || generationMode === "talking_character") {
-    return "presenter";
-  }
+  if (generationMode === "talking_character") return "talking_character";
+  if (generationMode === "avatar") return "presenter";
   return "generated";
 }
 
@@ -180,7 +179,9 @@ async function generatePresenterSceneVoice(params: {
   const timedSpeech = await synthesizeSpeechToTargetDurationMp3({
     text: params.scene.voiceover,
     elevenLabsVoiceId: params.elevenLabsVoiceId,
-    targetDurationSeconds: params.targetDurationSeconds,
+    targetDurationSeconds: presenterSpeechTargetDurationSeconds(
+      params.targetDurationSeconds,
+    ),
   });
   const persisted = await persistVoiceMp3({
     userId: params.userId,
@@ -872,19 +873,13 @@ export default inngest.createFunction(
                       totalDurationSeconds: durationSeconds,
                       sceneCount: scriptResult.scenes.length,
                     });
-                    const clipDurationBySceneIndex = presenterSceneDurationMap({
-                      script: scriptResult,
-                      totalDurationSeconds: durationSeconds,
-                    });
                     const imageBySceneIndex = new Map(
                       imageResults.map((image) => [image.sceneIndex, image]),
                     );
                     return await Promise.all(
                       scriptResult.scenes.map((scene) => {
                         const sceneIdPadded = String(scene.index).padStart(2, "0");
-                        const targetDurationSeconds =
-                          clipDurationBySceneIndex.get(scene.index) ??
-                          clipDurationSeconds;
+                        const targetDurationSeconds = clipDurationSeconds;
                         return step.run(
                           `generate-talking-character-video-scene-${sceneIdPadded}`,
                           async (): Promise<SceneVideoResult> => {
@@ -931,17 +926,11 @@ export default inngest.createFunction(
                     totalDurationSeconds: durationSeconds,
                     sceneCount: scriptResult.scenes.length,
                   });
-                  const clipDurationBySceneIndex = presenterSceneDurationMap({
-                    script: scriptResult,
-                    totalDurationSeconds: durationSeconds,
-                  });
 
                   return await Promise.all(
                     scriptResult.scenes.map((scene) => {
                       const sceneIdPadded = String(scene.index).padStart(2, "0");
-                      const targetDurationSeconds =
-                        clipDurationBySceneIndex.get(scene.index) ??
-                        clipDurationSeconds;
+                      const targetDurationSeconds = clipDurationSeconds;
                       return step.run(
                         `generate-talking-character-video-scene-${sceneIdPadded}`,
                         async (): Promise<SceneVideoResult> => {
@@ -1089,9 +1078,11 @@ export default inngest.createFunction(
             persistedScenes.length === 1,
         loopSceneVideo: generationMode === "gameplay" && durationSeconds > 30,
         sceneTimingMode:
-          generationMode === "avatar" || generationMode === "talking_character"
-            ? "scene_duration"
-            : "transcript",
+          generationMode === "talking_character"
+            ? "equal"
+            : generationMode === "avatar"
+              ? "scene_duration"
+              : "transcript",
       });
     });
 

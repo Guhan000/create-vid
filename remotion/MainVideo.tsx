@@ -33,6 +33,7 @@ export const MainVideo: React.FC<MainVideoInputProps> = (props) => {
           transitionFrames > 0 &&
           scene.index !== props.scenes[0]?.index;
         const hasOutroTransition =
+          !carriesAudio &&
           transitionFrames > 0 &&
           scene.index !== props.scenes[props.scenes.length - 1]?.index;
         const visualStartFrame = Math.max(

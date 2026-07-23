@@ -1,4 +1,7 @@
-import { generatePVideoUrl, type PVideoResolution } from "@/lib/replicate/p-video";
+import {
+  generatePVideoAvatarUrl,
+  type PVideoAvatarResolution,
+} from "@/lib/replicate/p-video-avatar";
 import { buildGenerationAssetKey } from "@/lib/r2/object-keys";
 import { uploadPublicVideo } from "@/lib/r2/upload-public-video";
 import type { VideoScriptPack } from "@/lib/video-script/types";
@@ -10,7 +13,7 @@ export type TalkingCharacterVoiceSource = "manual" | "video";
 
 export function talkingCharacterQualityToResolution(
   quality: TalkingCharacterQualityId | null | undefined,
-): PVideoResolution {
+): PVideoAvatarResolution {
   return quality === "ultra_high" ? "1080p" : "720p";
 }
 
@@ -44,30 +47,67 @@ export function composeTalkingCharacterVideoPrompt(params: {
   voiceSource: TalkingCharacterVoiceSource;
   durationSeconds: number;
 }): string {
-  const speechDirection =
-    params.voiceSource === "manual"
-      ? "Use the supplied audio as the only speech source. Match mouth shapes, jaw movement, facial expression, and head motion tightly to the audio timing."
-      : `Generate expressive native speech for this script and keep the delivery clear: "${params.speechText ?? params.script.fullVoiceoverScript}"`;
-
   return [
-    "Animate the provided character image into a polished talking-character video.",
-    `Target runtime: ${params.durationSeconds} seconds.`,
+    "The character is talking directly to camera with natural lip sync.",
     params.sceneIndex && params.sceneCount
-      ? `This is scene ${params.sceneIndex} of ${params.sceneCount}; it will be cut together with the other scenes in the final edit.`
+      ? `Scene ${params.sceneIndex} of ${params.sceneCount}.`
       : null,
-    speechDirection,
     params.sceneDirection?.trim()
       ? `Scene direction: ${params.sceneDirection.trim()}.`
       : null,
-    "The character should speak directly to camera with energetic brainrot/UGC pacing, crisp facial acting, believable blinking, subtle body movement, and natural micro-expressions.",
-    "Keep identity, proportions, outfit/materials, lighting, camera angle, background, and color palette consistent with the source image.",
-    "The clip must maintain continuous speaking performance and character motion for the full target runtime. Do not finish early, freeze, or hold a still frame before the scene ends.",
-    "Start the beat immediately and end cleanly; no intro pause, outro pause, fade to black, title card, or internal scene cut.",
-    `Original user concept: ${params.prompt.trim()}.`,
-    "No subtitles, no captions, no lower thirds, no UI, no logos, no watermarks, no random text, no extra speakers, no scene cuts, no malformed mouth, no frozen face.",
+    "Use subtle head motion, blinking, expressive facial acting, and a clean final mouth closure after the last word.",
+    "Keep the same identity, framing, lighting, camera angle, and background from the source image.",
+    "No subtitles, captions, lower thirds, UI, logos, watermarks, random text, extra speakers, scene cuts, frozen face, or abrupt ending.",
   ]
     .filter(Boolean)
     .join(" ");
+}
+
+function parseMp4DurationSeconds(buffer: Buffer): number | null {
+  function readBoxSize(offset: number, end: number): { size: number; header: number } | null {
+    if (offset + 8 > end) return null;
+    const size32 = buffer.readUInt32BE(offset);
+    if (size32 === 0) return { size: end - offset, header: 8 };
+    if (size32 === 1) {
+      if (offset + 16 > end) return null;
+      const size64 = buffer.readBigUInt64BE(offset + 8);
+      if (size64 > BigInt(Number.MAX_SAFE_INTEGER)) return null;
+      return { size: Number(size64), header: 16 };
+    }
+    return { size: size32, header: 8 };
+  }
+
+  function findMvhd(start: number, end: number): number | null {
+    let offset = start;
+    while (offset + 8 <= end) {
+      const box = readBoxSize(offset, end);
+      if (!box || box.size < box.header || offset + box.size > end) return null;
+      const type = buffer.toString("ascii", offset + 4, offset + 8);
+      if (type === "mvhd") return offset + box.header;
+      if (type === "moov") {
+        const nested = findMvhd(offset + box.header, offset + box.size);
+        if (nested != null) return nested;
+      }
+      offset += box.size;
+    }
+    return null;
+  }
+
+  const mvhd = findMvhd(0, buffer.length);
+  if (mvhd == null || mvhd + 20 > buffer.length) return null;
+  const version = buffer.readUInt8(mvhd);
+  const timingOffset = version === 1 ? mvhd + 20 : mvhd + 12;
+  if (version !== 0 && version !== 1) return null;
+  if (timingOffset + (version === 1 ? 12 : 8) > buffer.length) return null;
+
+  const timescale = buffer.readUInt32BE(timingOffset);
+  if (!Number.isFinite(timescale) || timescale <= 0) return null;
+  const duration =
+    version === 1
+      ? Number(buffer.readBigUInt64BE(timingOffset + 4))
+      : buffer.readUInt32BE(timingOffset + 4);
+  const seconds = duration / timescale;
+  return Number.isFinite(seconds) && seconds > 0 ? seconds : null;
 }
 
 export async function generateAndPersistTalkingCharacterVideo(params: {
@@ -82,13 +122,18 @@ export async function generateAndPersistTalkingCharacterVideo(params: {
   audioUrl: string | null;
   audioDurationSeconds?: number | null;
   targetDurationSeconds: number;
-  resolution: PVideoResolution;
+  resolution: PVideoAvatarResolution;
 }): Promise<SceneVideoResult> {
-  const pVideoResult = await generatePVideoUrl({
-    prompt: composeTalkingCharacterVideoPrompt({
+  const speechText =
+    params.speechText?.trim() || params.script.fullVoiceoverScript.trim();
+  const pVideoResult = await generatePVideoAvatarUrl({
+    imageUrl: params.image.imageUrl,
+    audioUrl: params.voiceSource === "manual" ? params.audioUrl : null,
+    resolution: params.resolution,
+    videoPrompt: composeTalkingCharacterVideoPrompt({
       prompt: params.prompt,
       script: params.script,
-      speechText: params.speechText,
+      speechText,
       sceneIndex: params.sceneIndex,
       sceneCount: params.script.scenes.length,
       sceneDirection:
@@ -99,13 +144,14 @@ export async function generateAndPersistTalkingCharacterVideo(params: {
       voiceSource: params.voiceSource,
       durationSeconds: params.targetDurationSeconds,
     }),
-    imageUrl: params.image.imageUrl,
-    audioUrl: params.voiceSource === "manual" ? params.audioUrl : null,
-    durationSeconds: params.targetDurationSeconds,
-    resolution: params.resolution,
-    fps: 24,
-    draft: false,
-    promptUpsampling: true,
+    voiceScript: params.voiceSource === "video" ? speechText : null,
+    voicePrompt: "Say the following.",
+    voiceLanguage: "English (US)",
+    voice: "Zephyr (Female)",
+    negativePrompt: "",
+    strengthNegativePrompt: 0.5,
+    disableSafetyFilter: true,
+    disablePromptUpsampling: false,
     maxWaitMs: params.voiceSource === "manual" ? 900_000 : 360_000,
   });
 
@@ -119,6 +165,8 @@ export async function generateAndPersistTalkingCharacterVideo(params: {
   if (arrayBuffer.byteLength === 0) {
     throw new Error("P-Video returned an empty talking-character video body.");
   }
+  const videoBuffer = Buffer.from(arrayBuffer);
+  const actualDurationSeconds = parseMp4DurationSeconds(videoBuffer);
 
   const sceneIndex = params.sceneIndex ?? 1;
   const sceneIdPadded = String(sceneIndex).padStart(2, "0");
@@ -132,7 +180,7 @@ export async function generateAndPersistTalkingCharacterVideo(params: {
   });
   const videoUrl = await uploadPublicVideo({
     objectKey,
-    body: Buffer.from(arrayBuffer),
+    body: videoBuffer,
     contentType: "video/mp4",
   });
 
@@ -149,11 +197,12 @@ export async function generateAndPersistTalkingCharacterVideo(params: {
     sourceUrl: params.image.imageUrl,
     thumbnailUrl: params.image.imageUrl,
     sourceDurationSeconds:
-      params.voiceSource === "manual"
+      actualDurationSeconds ??
+      (params.voiceSource === "manual"
         ? params.audioDurationSeconds && params.audioDurationSeconds > 0
           ? params.audioDurationSeconds
           : params.targetDurationSeconds
-        : Math.max(1, Math.min(10, Math.round(params.targetDurationSeconds))),
+        : params.targetDurationSeconds),
     searchQuery: params.script.title,
     muted: params.voiceSource === "manual" && params.sceneIndex == null,
   };

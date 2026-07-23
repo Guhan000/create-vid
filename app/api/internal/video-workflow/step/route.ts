@@ -159,11 +159,10 @@ function isNonRetriableByMessage(
 
 function scriptVisualMode(
   generationMode: VideoGenerationMode,
-): "generated" | "stock" | "presenter" {
+): "generated" | "stock" | "presenter" | "talking_character" {
   if (generationMode === "stock") return "stock";
-  if (generationMode === "avatar" || generationMode === "talking_character") {
-    return "presenter";
-  }
+  if (generationMode === "talking_character") return "talking_character";
+  if (generationMode === "avatar") return "presenter";
   return "generated";
 }
 

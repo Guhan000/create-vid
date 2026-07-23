@@ -176,10 +176,10 @@ export function AvatarVideoForm({
   const [avatarPresetId, setAvatarPresetId] = useState("");
   const [isAvatarOptionsLoading, setIsAvatarOptionsLoading] = useState(true);
   const [avatarOptionsError, setAvatarOptionsError] = useState<string | null>(null);
-  const [avatarQuality, setAvatarQuality] = useState<AvatarQualityId>(
-    isTalkingCharacter ? "high" : "ultra_high",
+  const [avatarQuality, setAvatarQuality] = useState<AvatarQualityId>("high");
+  const [voiceSource, setVoiceSource] = useState<VoiceSource>(
+    isTalkingCharacter ? "video" : "manual",
   );
-  const [voiceSource, setVoiceSource] = useState<VoiceSource>("manual");
   const [aspect, setAspect] = useState<AspectRatioId>("9:16");
   const [durationSeconds, setDurationSeconds] = useState<DurationSecondsId>(30);
   const [selectedVoiceId, setSelectedVoiceId] = useState(

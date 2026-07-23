@@ -24,8 +24,18 @@ const PRESENTER_SPOKEN_WORD_BUDGETS: Record<ScriptPackDuration, SpokenWordBudget
   90: { min: 270, target: 297, max: 324 },
 };
 
-type VisualMode = "generated" | "stock" | "presenter";
+const TALKING_CHARACTER_SPOKEN_WORD_BUDGETS: Record<ScriptPackDuration, SpokenWordBudget> = {
+  30: { min: 55, target: 62, max: 70 },
+  60: { min: 110, target: 122, max: 135 },
+  90: { min: 165, target: 183, max: 202 },
+};
+
+type VisualMode = "generated" | "stock" | "presenter" | "talking_character";
 type SceneWordBudget = SpokenWordBudget & { slotSeconds: number };
+
+function isPresenterVisualMode(visualMode: VisualMode): boolean {
+  return visualMode === "presenter" || visualMode === "talking_character";
+}
 
 function stripJsonFences(text: string): string {
   const t = text.trim();
@@ -73,7 +83,9 @@ function spokenWordBudget(
   durationSeconds: ScriptPackDuration,
   visualMode: VisualMode = "generated",
 ): SpokenWordBudget {
-  return visualMode === "presenter"
+  return visualMode === "talking_character"
+    ? TALKING_CHARACTER_SPOKEN_WORD_BUDGETS[durationSeconds]
+    : visualMode === "presenter"
     ? PRESENTER_SPOKEN_WORD_BUDGETS[durationSeconds]
     : SPOKEN_WORD_BUDGETS[durationSeconds];
 }
@@ -123,7 +135,7 @@ function scriptBudgetMismatch(
   if (sceneWords < budget.min || sceneWords > budget.max) {
     return `scene voiceovers total ${sceneWords} spoken words; required range is ${range}.`;
   }
-  if (visualMode === "presenter") {
+  if (isPresenterVisualMode(visualMode)) {
     const badScene = script.scenes.find((scene) => {
       const count = countSpokenWords(scene.voiceover);
       return count < perSceneBudget.min || count > perSceneBudget.max;
@@ -273,25 +285,25 @@ function buildSystemPrompt(
     `Rules:`,
     `- scenes: exactly ${sceneCount} objects, with index 1 through ${sceneCount} in order.`,
     `- Runtime is selected by the user and is non-negotiable: ${durationSeconds} seconds.`,
-    visualMode === "presenter"
-      ? `- fullVoiceoverScript: one continuous narration suitable for presenter TTS, ${wordRange} spoken words total, aiming near ${budget.target} words. This budget is intentionally denser than faceless mode so every talking-video scene has enough real speech to fill its clip.`
+    isPresenterVisualMode(visualMode)
+      ? `- fullVoiceoverScript: one continuous narration suitable for presenter TTS, ${wordRange} spoken words total, aiming near ${budget.target} words. This budget leaves a small end buffer so every talking-video scene can finish its final word cleanly.`
       : `- fullVoiceoverScript: one continuous narration suitable for voiceover/TTS, ${wordRange} spoken words total, aiming near ${budget.target} words.`,
     `- Never make the script longer because the creative brief is long. Compress, prioritize, and omit weaker details so the spoken word count stays inside ${wordRange}.`,
     `- If the brief is short, expand only enough to reach the selected duration. Do not pad with filler.`,
     `- Each scene voiceover is one beat of the same narration; read in order they must flow naturally and together match fullVoiceoverScript.`,
-    visualMode === "presenter"
-      ? `- Hard presenter timing rule: each scene is exactly ${perSceneBudget.slotSeconds.toFixed(1)} seconds in the final edit. EACH scene voiceover must be ${perSceneRange} spoken words, target ${perSceneBudget.target}. Do not write a scene shorter than ${perSceneBudget.min} words or it will freeze as a still image.`
+    isPresenterVisualMode(visualMode)
+      ? `- Hard presenter timing rule: each scene is exactly ${perSceneBudget.slotSeconds.toFixed(1)} seconds in the final edit. EACH scene voiceover must be ${perSceneRange} spoken words, target ${perSceneBudget.target}. End each scene on a complete sentence with no trailing conjunction, cliffhanger fragment, or unfinished phrase.`
       : `- Each scene voiceover should usually be ${perSceneRange} spoken words, adjusted only for natural sentence flow.`,
-    visualMode === "presenter"
+    isPresenterVisualMode(visualMode)
       ? `- imagePrompt: write a scene direction for the presenter clip that supports that beat; specify expression, gesture, head/body motion, camera energy, background/lighting cue, and the emotional shift. Keep it compatible with one recurring on-camera avatar/character. No on-image text, captions, UI, or watermarks.`
       : `- imagePrompt: write a rich English prompt for one cinematic video frame that supports that beat; describe subject, action, environment, lighting, lens/composition, depth, and mood; make it motion-friendly for a moving-image edit; no on-image text, captions, UI, or watermarks unless the user explicitly asked for text in frame.`,
     visualMode === "stock"
       ? `- stockSearchQuery: write 2-6 plain English keywords for stock-video search; use concrete searchable nouns/actions/places only, under 100 characters; avoid camera jargon, style words, brand names, and full sentences.`
       : null,
-    visualMode === "presenter"
+    isPresenterVisualMode(visualMode)
       ? `- Scene continuity is mandatory: each scene must feel like a deliberate cut in the same presenter video. Keep the same presenter identity, framing family, lighting direction, palette, and setting logic while changing expression, gesture, emphasis, or camera motion per beat.`
       : `- Visual continuity is mandatory: all imagePrompts must feel like consecutive frames from one coherent video, not unrelated stock images.`,
-    visualMode === "presenter"
+    isPresenterVisualMode(visualMode)
       ? `- Establish a reusable presenter bible in scene 1, then repeat key identity traits and compatible production details where relevant.`
       : `- Establish reusable continuity anchors in scene 1, then repeat them where relevant: main subject description, wardrobe, color palette, era, location motifs, lens language, lighting direction, and material/illustration style.`,
     `- If a recurring person, character, object, or place appears, describe it consistently in every relevant imagePrompt using the same key traits.`,
@@ -322,7 +334,7 @@ function buildUserPrompt(params: {
   const continuityLine =
     params.visualMode === "stock"
       ? "For stock mode, keep the visual plan coherent across scenes, but make stockSearchQuery broad enough to find real footage. Prefer searchable scene subjects and actions over exact generated-image details."
-      : params.visualMode === "presenter"
+      : isPresenterVisualMode(params.visualMode)
         ? "Before writing scene directions, mentally define one presenter bible: identity, silhouette, wardrobe/materials, palette, lighting direction, camera family, and speaking style. Every scene direction should preserve that bible while adding a clear beat-specific expression, gesture, motion, or camera emphasis."
       : "Before writing scene prompts, mentally define a visual bible for the whole video: recurring subject traits, setting motifs, palette, lighting, lens, texture, and mood. Bake those details into each imagePrompt so generated images continue from one another.";
   const budget = spokenWordBudget(params.durationSeconds, params.visualMode);
@@ -333,8 +345,8 @@ function buildUserPrompt(params: {
   );
   const budgetLine = `Spoken narration budget: ${budget.min}-${budget.max} total words, target ${budget.target}. This limit overrides the length of the user's prompt.`;
   const presenterTimingLine =
-    params.visualMode === "presenter"
-      ? `Presenter timing budget: ${params.sceneCount} equal scenes, ${perSceneBudget.slotSeconds.toFixed(1)} seconds each. Every scene voiceover must be ${perSceneBudget.min}-${perSceneBudget.max} spoken words, target ${perSceneBudget.target}, so the generated talking clip has continuous speech and motion for the full scene.`
+    isPresenterVisualMode(params.visualMode)
+      ? `Presenter timing budget: ${params.sceneCount} equal scenes, ${perSceneBudget.slotSeconds.toFixed(1)} seconds each. Every scene voiceover must be ${perSceneBudget.min}-${perSceneBudget.max} spoken words, target ${perSceneBudget.target}, with a clean complete-sentence ending before the scene boundary.`
       : null;
   const uniquenessLine = params.generationId
     ? `Run-specific uniqueness seed: ${params.generationId}. Use it only to avoid repeated generic structure; do not mention it, invent facts from it, or include it in output.`
@@ -425,7 +437,7 @@ export async function generateVideoScriptPack(params: {
       model: scriptModel(),
       store: false,
       temperature:
-        visualMode === "presenter"
+        isPresenterVisualMode(visualMode)
           ? attempt === 0
             ? 0.68
             : 0.35
@@ -481,7 +493,7 @@ export async function generateVideoScriptPack(params: {
       params.durationSeconds,
       visualMode,
     );
-    if (visualMode === "presenter" && mismatch) {
+    if (isPresenterVisualMode(visualMode) && mismatch) {
       return normalizePresenterScriptTiming(lastParsed, params.durationSeconds);
     }
     return fitOverlongScriptToBudget(
