@@ -49,12 +49,49 @@ function filesForVideo(video: PixabayVideo): PixabayVideoFile[] {
   ].filter((file): file is PixabayVideoFile => Boolean(file?.url));
 }
 
-function bestFileForVideo(video: PixabayVideo): PixabayVideoFile | null {
-  const sorted = filesForVideo(video).sort((a, b) => {
-    const aPixels = a.width * a.height;
-    const bPixels = b.width * b.height;
-    return bPixels - aPixels;
-  });
+function fileScore(
+  file: PixabayVideoFile,
+  input: StockVideoSearchInput,
+): number {
+  const orientation = input.aspect === "16:9"
+    ? "landscape"
+    : input.aspect === "1:1"
+      ? "square"
+      : "portrait";
+  const isPortrait = file.height > file.width;
+  const isLandscape = file.width > file.height;
+  const isSquare =
+    Math.abs(file.width - file.height) <= Math.max(file.width, file.height) * 0.15;
+  const orientationScore =
+    orientation === "portrait" && isPortrait
+      ? 40
+      : orientation === "landscape" && isLandscape
+        ? 40
+        : orientation === "square" && isSquare
+          ? 40
+          : -20;
+  const longEdge = Math.max(file.width, file.height);
+  const shortEdge = Math.min(file.width, file.height);
+  const resolutionScore =
+    shortEdge >= 1080 || longEdge >= 1920
+      ? 24
+      : shortEdge >= 720 || longEdge >= 1280
+        ? 22
+        : shortEdge >= 480 || longEdge >= 854
+          ? 10
+          : -20;
+  const oversizePenalty = longEdge > 2200 ? 18 : 0;
+  const bytePenalty = file.size && file.size > 120 * 1024 * 1024 ? 16 : 0;
+  return orientationScore + resolutionScore - oversizePenalty - bytePenalty;
+}
+
+function bestFileForVideo(
+  video: PixabayVideo,
+  input: StockVideoSearchInput,
+): PixabayVideoFile | null {
+  const sorted = filesForVideo(video).sort(
+    (a, b) => fileScore(b, input) - fileScore(a, input),
+  );
   return sorted[0] ?? null;
 }
 
@@ -85,7 +122,7 @@ export async function searchPixabayStockVideo(
   const data = (await res.json()) as PixabaySearchResponse;
   const candidates: StockVideoCandidate[] = [];
   for (const video of data.hits ?? []) {
-    const file = bestFileForVideo(video);
+    const file = bestFileForVideo(video, input);
     if (!file) continue;
     candidates.push({
       provider: "pixabay",

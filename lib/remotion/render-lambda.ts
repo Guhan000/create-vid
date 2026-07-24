@@ -15,8 +15,9 @@ const DEFAULT_MAX_WAIT_MS = 45 * 60 * 1000;
  * "Rate Exceeded"), but each worker is busy longer and must fit inside the
  * function's timeout.
  *
- * Your deployed function is `mem2048mb-disk2048mb-120sec` → 120s worker
- * timeout. At 30fps, 240 frames = 8s of video; well under the 120s timeout.
+ * Deploy with enough ephemeral disk for OffthreadVideo source caching. Stock
+ * renders can touch multiple hosted MP4s in one chunk, so the package script
+ * uses 8192MB disk instead of the low 2048MB default.
  */
 const DEFAULT_FRAMES_PER_LAMBDA = 120;
 

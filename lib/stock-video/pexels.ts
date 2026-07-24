@@ -51,9 +51,17 @@ function fileScore(file: PexelsVideoFile, input: StockVideoSearchInput): number 
           ? 40
           : -20;
   const longEdge = Math.max(file.width, file.height);
-  const resolutionScore = longEdge >= 1920 ? 20 : longEdge >= 1280 ? 14 : 6;
+  const resolutionScore =
+    longEdge >= 1920
+      ? 20
+      : longEdge >= 1280
+        ? 18
+        : longEdge >= 854
+          ? 8
+          : -12;
+  const oversizePenalty = longEdge > 2200 ? 16 : 0;
   const qualityScore = file.quality === "hd" ? 10 : 0;
-  return orientationScore + resolutionScore + qualityScore;
+  return orientationScore + resolutionScore + qualityScore - oversizePenalty;
 }
 
 function bestFileForVideo(
