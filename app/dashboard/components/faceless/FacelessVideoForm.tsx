@@ -86,6 +86,8 @@ const videoTypeMedia = (id: VideoTypeId): { video: string; image: string } => ({
   image: `/dashboard/video-types/${id}.webp`,
 });
 const styleThumbSrc = (id: string): string => `/dashboard/video-style/${id}.webp`;
+const transitionPreviewSrc = (id: string): string => `/dashboard/transitions/${id}.gif`;
+const transformPreviewSrc = (id: string): string => `/dashboard/transforms/${id}.gif`;
 
 type PickerKind = "voice" | "music" | "caption" | "advanced";
 type VoiceTypeFilter =
@@ -2059,7 +2061,7 @@ export function FacelessVideoForm({
                   onSelect={() => setTransitionPreset(preset.id)}
                   media={
                     <MediaThumb
-                      video={`/dashboard/transitions/${preset.id}.mp4`}
+                      image={transitionPreviewSrc(preset.id)}
                       alt={`${preset.label} transition example`}
                       kind="video"
                     />
@@ -2088,7 +2090,7 @@ export function FacelessVideoForm({
                     onSelect={() => setTransformPreset(preset.id)}
                     media={
                       <MediaThumb
-                        video={`/dashboard/transforms/${preset.id}.mp4`}
+                        image={transformPreviewSrc(preset.id)}
                         alt={`${preset.label} motion example`}
                         kind="video"
                       />
