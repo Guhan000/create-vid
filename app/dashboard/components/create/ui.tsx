@@ -137,8 +137,7 @@ export function SegmentedControl<T extends string | number>({
 
 /**
  * Image or looping-video thumbnail with a graceful placeholder while the
- * asset doesn't exist yet. Drop files into /public at the paths the callers
- * pass and the real media shows up without code changes.
+ * asset doesn't exist yet. Callers pass static R2 URLs or generated media URLs.
  */
 export function MediaThumb({
   image,

@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/utils";
+import { dashboardAssetUrl } from "@/app/dashboard/components/create/dashboard-assets";
 import { Loader2, Pause, Play, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { AspectRatioId, DurationSecondsId } from "./constants";
@@ -40,42 +41,42 @@ const EXAMPLES: Record<
     title: "Moving AI example",
     description:
       "Still scenes with editorial camera motion, transitions, narration, and captions.",
-    src: "/dashboard/sample-video/moving-image.mp4",
+    src: dashboardAssetUrl("sample-video/moving-image.mp4"),
   },
   "faceless-full-ai": {
     label: "Faceless · Full AI",
     title: "Full AI example",
     description:
       "Generated scene clips with richer motion and a more cinematic visual pass.",
-    src: "/dashboard/sample-video/full-ai.mp4",
+    src: dashboardAssetUrl("sample-video/full-ai.mp4"),
   },
   "faceless-stock": {
     label: "Faceless · Stock",
     title: "Stock footage example",
     description:
       "Curated footage cuts matched to the script, voiceover, and captions.",
-    src: "/dashboard/sample-video/stock.mp4",
+    src: dashboardAssetUrl("sample-video/stock.mp4"),
   },
   avatar: {
     label: "Avatar",
     title: "Avatar example",
     description:
       "A presenter-style UGC clip with voice, music, captions, and export framing.",
-    src: "/dashboard/sample-video/avatar.mp4",
+    src: dashboardAssetUrl("sample-video/avatar.mp4"),
   },
   gameplay: {
     label: "Gameplay",
     title: "Gameplay example",
     description:
       "Portrait gameplay footage paired with generated narration and captions.",
-    src: "/dashboard/sample-video/gameplay.mp4",
+    src: dashboardAssetUrl("sample-video/gameplay.mp4"),
   },
   "talking-character": {
     label: "Talking Character",
     title: "Talking character example",
     description:
       "A generated 3D character frame animated into a short-form talking clip.",
-    src: "/dashboard/sample-video/talking-character.mp4",
+    src: dashboardAssetUrl("sample-video/talking-character.mp4"),
   },
 };
 

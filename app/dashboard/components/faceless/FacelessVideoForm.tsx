@@ -58,6 +58,7 @@ import {
   SettingRow,
 } from "@/app/dashboard/components/create/ui";
 import { useCreditBalance } from "@/app/dashboard/components/create/useCreditBalance";
+import { dashboardAssetUrl } from "@/app/dashboard/components/create/dashboard-assets";
 import {
   AudioWaveform,
   Captions,
@@ -77,17 +78,18 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
 
 /**
- * Catalog media conventions — drop assets into /public at these paths and
- * the pickers render them automatically (MediaThumb falls back to a neutral
- * placeholder until the file exists).
+ * Catalog media conventions — static dashboard previews live in R2 under
+ * the shared assets folder.
  */
 const videoTypeMedia = (id: VideoTypeId): { video: string; image: string } => ({
-  video: `/dashboard/video-types/${id}.mp4`,
-  image: `/dashboard/video-types/${id}.webp`,
+  video: dashboardAssetUrl(`video-types/${id}.mp4`),
+  image: dashboardAssetUrl(`video-types/${id}.webp`),
 });
-const styleThumbSrc = (id: string): string => `/dashboard/video-style/${id}.webp`;
-const transitionPreviewSrc = (id: string): string => `/dashboard/transitions/${id}.gif`;
-const transformPreviewSrc = (id: string): string => `/dashboard/transforms/${id}.gif`;
+const styleThumbSrc = (id: string): string => dashboardAssetUrl(`video-style/${id}.webp`);
+const transitionPreviewSrc = (id: string): string =>
+  dashboardAssetUrl(`transitions/${id}.gif`);
+const transformPreviewSrc = (id: string): string =>
+  dashboardAssetUrl(`transforms/${id}.gif`);
 
 type PickerKind = "voice" | "music" | "caption" | "advanced";
 type VoiceTypeFilter =

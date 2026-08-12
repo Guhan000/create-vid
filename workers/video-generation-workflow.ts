@@ -39,6 +39,7 @@ const RENDER_RETRY: WorkflowStepConfig = {
 const PERSIST_RETRY: WorkflowStepConfig = {
   retries: { limit: 2, delay: "5 seconds", backoff: "exponential" },
 };
+const REPLICATE_P_VIDEO_CREATE_PACE = "12 seconds";
 
 type Env = {
   VIDEO_GENERATION_WORKFLOW: Workflow<VideoGenerationWorkflowPayload>;
@@ -543,16 +544,21 @@ async function generateVideos(params: {
     const imageBySceneIndex = new Map(
       images.map((image) => [image.sceneIndex, image]),
     );
-    return await Promise.all(
-      script.scenes.map((scene) => {
-        const image = imageBySceneIndex.get(scene.index);
-        if (!image?.imageUrl) {
-          throw new Error(`Missing image anchor for Full AI scene ${scene.index}.`);
-        }
-        return executorStep<SceneVideoResult>(
+    const results: SceneVideoResult[] = [];
+
+    for (let i = 0; i < script.scenes.length; i += 1) {
+      const scene = script.scenes[i];
+      const sceneIdPadded = String(scene.index).padStart(2, "0");
+      const image = imageBySceneIndex.get(scene.index);
+      if (!image?.imageUrl) {
+        throw new Error(`Missing image anchor for Full AI scene ${scene.index}.`);
+      }
+
+      results.push(
+        await executorStep<SceneVideoResult>(
           step,
           env,
-          `develop-video-from-image-scene-${String(scene.index).padStart(2, "0")}`,
+          `develop-video-from-image-scene-${sceneIdPadded}`,
           {
             action: "generate_scene_video",
             payload: {
@@ -567,9 +573,18 @@ async function generateVideos(params: {
               resolution: fullAiQualityToResolution(payload.fullAiQuality),
             },
           },
+        ),
+      );
+
+      if (i < script.scenes.length - 1) {
+        await step.sleep(
+          `pace-p-video-create-after-scene-${sceneIdPadded}`,
+          REPLICATE_P_VIDEO_CREATE_PACE,
         );
-      }),
-    );
+      }
+    }
+
+    return results;
   }
 
   if (generationMode === "stock") {
