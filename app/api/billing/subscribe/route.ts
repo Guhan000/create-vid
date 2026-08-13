@@ -1,4 +1,5 @@
 import {
+  BILLING_UPGRADES_ENABLED,
   getBillingPlan,
   type BillingInterval,
   type BillingPlanId,
@@ -27,8 +28,16 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) {
+    if (!BILLING_UPGRADES_ENABLED) {
+      return redirectUrl(request, "/?billing=upgrades-paused#pricing");
+    }
+
     const next = `/api/billing/subscribe?plan=${plan.id}&interval=${interval}`;
     return redirectUrl(request, `/?subscribe=${plan.id}&next=${encodeURIComponent(next)}#pricing`);
+  }
+
+  if (!BILLING_UPGRADES_ENABLED) {
+    return redirectUrl(request, "/dashboard/billing?billing=upgrades-paused");
   }
 
   const result = await grantPlanCredits({

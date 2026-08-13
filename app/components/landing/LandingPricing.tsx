@@ -2,6 +2,7 @@
 
 import { LoginButton } from "../LoginButton";
 import {
+  BILLING_UPGRADES_ENABLED,
   getBillingPlan,
   getPlanCheckoutPath,
   type BillingInterval,
@@ -54,6 +55,18 @@ function SubscribeButton({
   const className = primary
     ? "h-auto w-full rounded-[10px] border-0 bg-cv-accent px-3 py-3 text-sm font-semibold text-cv-accent-ink hover:brightness-[1.08] md:w-full dark:border-0 dark:hover:brightness-[1.08]"
     : "h-auto w-full rounded-[10px] border border-cv-border-strong bg-cv-bg-card px-3 py-2.5 text-[13px] font-semibold text-cv-text-primary hover:bg-cv-bg-card hover:brightness-125 md:w-full dark:border-cv-border-strong";
+
+  if (!BILLING_UPGRADES_ENABLED) {
+    return (
+      <button
+        type="button"
+        disabled
+        className={`flex cursor-not-allowed items-center justify-center opacity-70 transition ${className}`}
+      >
+        Payments opening soon
+      </button>
+    );
+  }
 
   if (signedIn) {
     return (

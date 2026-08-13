@@ -2,6 +2,7 @@
 
 import { DashboardToast } from "../components/DashboardToast";
 import {
+  BILLING_UPGRADES_ENABLED,
   getBillingPlan,
   getPlanCheckoutPath,
   type BillingInterval,
@@ -143,7 +144,7 @@ function PlanCard({
             <BadgeCheck className="h-3.5 w-3.5" aria-hidden />
             Active
           </span>
-        ) : (
+        ) : BILLING_UPGRADES_ENABLED ? (
           <a
             href={getPlanCheckoutPath(basePlan.id, interval)}
             className={cn(
@@ -155,6 +156,14 @@ function PlanCard({
           >
             {ctaLabel(basePlan.credits)}
           </a>
+        ) : (
+          <button
+            type="button"
+            disabled
+            className="flex w-full cursor-not-allowed items-center justify-center rounded-[10px] border border-cv-border bg-cv-bg-card px-3 py-2 text-xs font-semibold text-cv-text-tertiary opacity-75"
+          >
+            Payments paused
+          </button>
         )}
       </div>
     </li>
@@ -193,7 +202,9 @@ export function BillingView({
   const [interval, setInterval] = useState<BillingInterval>("monthly");
   const searchParams = useSearchParams();
   const noCreditsNotice = searchParams.get("notice") === "no-credits";
+  const upgradesPausedNotice = searchParams.get("billing") === "upgrades-paused";
   const [noCreditsToastDismissed, setNoCreditsToastDismissed] = useState(false);
+  const [upgradesPausedToastDismissed, setUpgradesPausedToastDismissed] = useState(false);
   const isSubscribed = Boolean(account?.plan_id);
   const currentPlan = getBillingPlan(account?.plan_id);
   const balance = account?.balance ?? 0;
@@ -209,7 +220,16 @@ export function BillingView({
     return () => window.clearTimeout(timeout);
   }, [noCreditsNotice, noCreditsToastDismissed]);
 
+  useEffect(() => {
+    if (!upgradesPausedNotice || upgradesPausedToastDismissed) return;
+    const timeout = window.setTimeout(() => {
+      setUpgradesPausedToastDismissed(true);
+    }, 4_000);
+    return () => window.clearTimeout(timeout);
+  }, [upgradesPausedNotice, upgradesPausedToastDismissed]);
+
   const showNoCreditsToast = noCreditsNotice && !noCreditsToastDismissed;
+  const showUpgradesPausedToast = upgradesPausedNotice && !upgradesPausedToastDismissed;
 
   return (
     <>
@@ -217,6 +237,11 @@ export function BillingView({
         open={showNoCreditsToast}
         message="No credits available."
         onDismiss={() => setNoCreditsToastDismissed(true)}
+      />
+      <DashboardToast
+        open={showUpgradesPausedToast}
+        message="Plan upgrades are paused until payments are enabled."
+        onDismiss={() => setUpgradesPausedToastDismissed(true)}
       />
       <div className="cv-scrollbar-dashboard min-h-0 flex-1 overflow-y-auto overscroll-contain pr-1">
         <div className="space-y-6 pb-6">
@@ -230,7 +255,9 @@ export function BillingView({
             <p className="mt-2 max-w-2xl text-sm leading-relaxed text-cv-text-secondary">
               {isSubscribed
                 ? "Your current credit balance and active subscription plan."
-                : "You're on the free plan. Pick a plan to keep generating — every plan refills credits monthly."}
+                : BILLING_UPGRADES_ENABLED
+                  ? "You're on the free plan. Pick a plan to keep generating — every plan refills credits monthly."
+                  : "You're on the free plan. Paid credit upgrades are temporarily paused while payments are being connected."}
             </p>
           </div>
 

@@ -15,6 +15,8 @@ export type BillingPlanId =
 
 export type BillingInterval = "monthly" | "yearly";
 
+export const BILLING_UPGRADES_ENABLED = false;
+
 export type CreditLine = {
   key: string;
   label: string;
