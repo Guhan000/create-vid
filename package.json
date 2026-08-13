@@ -5,6 +5,8 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
+    "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
     "start": "next start",
     "lint": "eslint",
     "social-scheduler:dev": "wrangler dev --config wrangler.social-scheduler.jsonc",
@@ -31,7 +33,7 @@
     "clsx": "^2.1.1",
     "inngest": "^4.2.4",
     "lucide-react": "^0.577.0",
-    "next": "16.1.6",
+    "next": "^16.2.11",
     "openai": "^6.34.0",
     "react": "19.2.3",
     "react-dom": "19.2.3",
@@ -39,6 +41,7 @@
     "tailwind-merge": "^3.5.0"
   },
   "devDependencies": {
+    "@opennextjs/cloudflare": "^1.20.2",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",
@@ -47,6 +50,6 @@
     "eslint-config-next": "16.1.6",
     "tailwindcss": "^4",
     "typescript": "^5",
-    "wrangler": "^4.86.0"
+    "wrangler": "^4.122.0"
   }
 }
