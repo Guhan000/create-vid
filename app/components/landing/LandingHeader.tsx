@@ -1,5 +1,6 @@
 "use client";
 
+import { BrandLogo } from "@/app/components/BrandLogo";
 import { LoginButton } from "../LoginButton";
 import type { LandingUser } from "./CreatVidLanding";
 import { cn } from "@/lib/utils";
@@ -42,13 +43,8 @@ export function LandingHeader({
     >
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-10">
         <div className="flex items-center gap-6 lg:gap-9">
-          <Link href="/" className="flex items-center gap-2.5">
-            <span className="flex h-[30px] w-[30px] items-center justify-center rounded-lg bg-cv-accent font-mono text-[13px] font-bold text-cv-accent-ink">
-              CV
-            </span>
-            <span className="font-display text-[17px] font-bold tracking-tight text-cv-text-primary">
-              CreatVid
-            </span>
+          <Link href="/" className="relative flex items-center rounded-lg px-1 py-1">
+            <BrandLogo variant="header" />
           </Link>
 
           <nav className="hidden items-center gap-6 md:flex" aria-label="Primary">

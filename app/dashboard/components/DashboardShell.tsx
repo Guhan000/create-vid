@@ -1,5 +1,6 @@
 "use client";
 
+import { BrandLogo } from "@/app/components/BrandLogo";
 import { cn } from "@/lib/utils";
 import { CreditBalanceProvider } from "@/app/dashboard/components/create/useCreditBalance";
 import {
@@ -694,12 +695,7 @@ export function DashboardShell({
           onClick={onNavigate}
           className="flex min-w-0 items-center gap-2 rounded-md px-1 py-1"
         >
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-cv-accent font-mono text-[11px] font-bold text-cv-accent-ink">
-            CV
-          </span>
-          <span className="truncate font-display text-base font-bold tracking-tight text-cv-text-primary">
-            CreatVid
-          </span>
+          <BrandLogo variant="sidebar" glow={!collapsed || Boolean(onNavigate)} />
         </Link>
       )}
       {!onNavigate ? (
