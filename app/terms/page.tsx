@@ -1,0 +1,93 @@
+import { LegalPage } from "@/app/components/legal/LegalPage";
+import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+  title: "Terms of Service - CreatVid",
+  description: "Terms for using CreatVid's AI video generation and social scheduling features.",
+};
+
+const lastUpdated = "August 17, 2026";
+
+export default function TermsPage(): React.ReactElement {
+  return (
+    <LegalPage
+      title="Terms of Service"
+      description="These terms describe the basic rules for using CreatVid. If you use CreatVid, you agree to use the service responsibly and only for lawful purposes."
+      lastUpdated={lastUpdated}
+      sections={[
+        {
+          title: "Use Of The Service",
+          body: (
+            <p>
+              CreatVid provides tools for generating scripts, voiceovers, images, videos, captions, rendered exports, and social scheduling workflows. You are responsible for the prompts, instructions, uploaded materials, generated outputs, and scheduled posts you create through the service.
+            </p>
+          ),
+        },
+        {
+          title: "Accounts",
+          body: (
+            <p>
+              You must provide accurate account information and keep your login credentials secure. You are responsible for activity under your account, including connected YouTube accounts and scheduled uploads.
+            </p>
+          ),
+        },
+        {
+          title: "Acceptable Use",
+          body: (
+            <p>
+              Do not use CreatVid to create, upload, or distribute unlawful, infringing, deceptive, abusive, harmful, or platform-violating content. You must follow applicable laws and the terms of any third-party platform you connect, including YouTube.
+            </p>
+          ),
+        },
+        {
+          title: "Content And Outputs",
+          body: (
+            <p>
+              You retain responsibility for reviewing generated content before publishing it. AI outputs may be inaccurate, incomplete, similar to other outputs, or unsuitable for a particular use. You should verify claims, rights, and platform compliance before posting.
+            </p>
+          ),
+        },
+        {
+          title: "Connected Platforms",
+          body: (
+            <p>
+              If you connect YouTube or another social platform, you authorize CreatVid to use the granted permissions to perform actions you request, such as scheduling or uploading videos. You can disconnect connected accounts from the dashboard or revoke access through the platform provider.
+            </p>
+          ),
+        },
+        {
+          title: "Credits And Payments",
+          body: (
+            <p>
+              CreatVid may use credits to estimate and limit generation usage. Paid upgrades are temporarily paused while payment processing is being connected. Future paid plans, renewals, refunds, and billing terms may be added before public launch.
+            </p>
+          ),
+        },
+        {
+          title: "Third-Party Services",
+          body: (
+            <p>
+              CreatVid depends on third-party providers for authentication, storage, rendering, AI generation, voice generation, transcription, social APIs, and infrastructure. Their availability, terms, and policies may affect CreatVid features.
+            </p>
+          ),
+        },
+        {
+          title: "Availability And Changes",
+          body: (
+            <p>
+              CreatVid is an evolving product. Features may change, pause, fail, or be removed. We may update these terms as the product, billing model, social platform access, or compliance requirements evolve.
+            </p>
+          ),
+        },
+        {
+          title: "Disclaimer",
+          body: (
+            <p>
+              CreatVid is provided as-is and as available. To the fullest extent permitted by law, we disclaim warranties of merchantability, fitness for a particular purpose, non-infringement, and uninterrupted or error-free operation.
+            </p>
+          ),
+        },
+      ]}
+    />
+  );
+}
