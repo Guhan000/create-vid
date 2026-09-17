@@ -3,11 +3,44 @@ import Image from "next/image";
 
 type BrandLogoVariant = "header" | "footer" | "sidebar" | "icon";
 
-const sizing: Record<BrandLogoVariant, { className: string; sizes: string }> = {
-  header: { className: "h-[30px] w-[106px]", sizes: "106px" },
-  footer: { className: "h-[28px] w-[99px]", sizes: "99px" },
-  sidebar: { className: "h-[25px] w-[88px]", sizes: "88px" },
-  icon: { className: "h-8 w-8", sizes: "32px" },
+const sizing: Record<
+  BrandLogoVariant,
+  {
+    container: string;
+    icon: string;
+    iconWidth: number;
+    iconHeight: number;
+    text: string;
+  }
+> = {
+  header: {
+    container: "h-10 ",
+    icon: "h-10 w-11",
+    iconWidth: 44,
+    iconHeight: 32,
+    text: "text-[21px]",
+  },
+  footer: {
+    container: "h-9 ",
+    icon: "h-9 w-10",
+    iconWidth: 40,
+    iconHeight: 36,
+    text: "text-[19px]",
+  },
+  sidebar: {
+    container: "h-8",
+    icon: "h-8 w-9",
+    iconWidth: 36,
+    iconHeight: 32,
+    text: "text-[17px]",
+  },
+  icon: {
+    container: "h-10 w-11",
+    icon: "h-10 w-11",
+    iconWidth: 44,
+    iconHeight: 40,
+    text: "",
+  },
 };
 
 export function BrandLogo({
@@ -24,24 +57,46 @@ export function BrandLogo({
 
   return (
     <span
+      aria-label="CREATVID"
+      role="img"
       className={cn(
-        "relative isolate inline-flex shrink-0 items-center justify-center",
-        size.className,
-        glow &&
-          "before:absolute before:inset-[-9px] before:-z-10 before:rounded-xl before:bg-cv-accent/14 before:blur-xl before:content-[''] after:absolute after:inset-[-2px] after:-z-10 after:rounded-lg after:bg-cv-gold/5 after:content-['']",
-        iconOnly &&
-          "rounded-lg bg-cv-accent/10 shadow-[0_0_22px_rgba(229,184,58,0.18)] ring-1 ring-cv-gold-muted/45",
+        "inline-flex shrink-0 select-none items-center whitespace-nowrap leading-none",
+        size.container,
         className,
       )}
     >
-      <Image
-        src={iconOnly ? "/logo.png" : "/logo2.png"}
-        alt="CreatVid"
-        fill
-        sizes={size.sizes}
-        priority={variant === "header"}
-        className="object-contain"
-      />
+      <span
+        aria-hidden="true"
+        className={cn(
+          "relative isolate inline-flex shrink-0 items-center justify-center",
+          size.icon,
+          glow &&
+            "before:absolute before:inset-0 before:-z-10 before:rounded-lg before:bg-cv-accent/15 before:blur-md before:content-['']",
+        )}
+      >
+        <Image
+          src="/logo.png"
+          alt=""
+          width={size.iconWidth}
+          height={size.iconHeight}
+          sizes={`${size.iconWidth}px`}
+          priority={variant === "header"}
+          unoptimized
+          className="block h-full w-full object-contain"
+        />
+      </span>
+
+      {iconOnly ? null : (
+        <span
+          aria-hidden="true"
+          className={cn(
+            "font-display font-bold tracking-[-0.025em] text-cv-text-primary",
+            size.text,
+          )}
+        >
+          Creat<span className="text-cv-accent">Vid</span>
+        </span>
+      )}
     </span>
   );
 }
