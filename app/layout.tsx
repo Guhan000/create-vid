@@ -7,6 +7,7 @@ export const metadata: Metadata = {
     "Create viral faceless videos in minutes. Script, voice, visuals, and export — built for channels that scale your brand.",
   icons: {
     icon: [
+      { url: "/favicons.svg", type: "image/svg+xml", sizes: "any" },
       { url: "/favicon-32.png", type: "image/png", sizes: "32x32" },
       { url: "/favicon-16.png", type: "image/png", sizes: "16x16" },
     ],

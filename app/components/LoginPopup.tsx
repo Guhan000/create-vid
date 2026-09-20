@@ -1,5 +1,6 @@
 "use client";
 
+import { FullLogo } from "./BrandLogo";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import { X } from "lucide-react";
@@ -163,9 +164,9 @@ export function LoginPopup({
         <div className="pr-8 text-center sm:pr-0">
           <h2
             id="login-popup-title"
-            className="font-display text-xl font-semibold tracking-tight text-cv-text-primary"
+            className="flex items-center justify-center gap-1.5 font-display text-xl font-semibold tracking-tight text-cv-text-primary"
           >
-            Log in to <span className="text-cv-accent">CreatVid</span>
+            <span>Log in to</span> <FullLogo variant="footer" />
           </h2>
           <p className="mx-auto mt-1.5 max-w-[32ch] text-sm leading-relaxed text-cv-text-secondary">
             Continue with Google or a magic link to open your dashboard.
