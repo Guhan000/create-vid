@@ -287,6 +287,7 @@ export type SocialAccountRow = {
   scopes: string[];
   status: SocialAccountStatus;
   metadata: Json;
+  last_verified_at: string;
   created_at: string;
   updated_at: string;
 };
@@ -308,6 +309,7 @@ export type SocialAccountInsert = Pick<
       | "display_name"
       | "refresh_token_encrypted"
       | "expires_at"
+      | "last_verified_at"
     >
   >;
 

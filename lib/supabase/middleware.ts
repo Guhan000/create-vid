@@ -5,8 +5,14 @@ import type { Database } from "@/lib/types/database";
 
 type CookieSet = { name: string; value: string; options: CookieOptions };
 
+const publicLegalPaths = new Set(["/privacy", "/terms", "/data-deletion"]);
+
+function isPublicLegalPath(pathname: string): boolean {
+  return publicLegalPaths.has(pathname.replace(/\/$/, "") || "/");
+}
+
 function isPublicPath(pathname: string): boolean {
-  if (pathname === "/") {
+  if (pathname === "/" || isPublicLegalPath(pathname)) {
     return true;
   }
   if (pathname === "/auth/callback" || pathname.startsWith("/auth/callback/")) {
@@ -26,6 +32,12 @@ function isPublicPath(pathname: string): boolean {
 
 export async function updateSession(request: NextRequest): Promise<NextResponse> {
   const response = NextResponse.next({ request });
+  // Legal disclosures must render for signed-out visitors and crawlers even
+  // when the authentication service is unavailable.
+  if (isPublicLegalPath(request.nextUrl.pathname)) {
+    return response;
+  }
+
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !key) {

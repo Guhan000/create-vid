@@ -70,7 +70,11 @@ type YouTubeUploadResult = {
 };
 
 const YOUTUBE_TOKEN_URL = "https://oauth2.googleapis.com/token";
+const GOOGLE_USERINFO_URL = "https://www.googleapis.com/oauth2/v2/userinfo";
+const ACCOUNT_RECHECK_INTERVAL_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_ERROR_LENGTH = 2000;
+
+class RevokedGoogleAuthorizationError extends Error {}
 
 function supabase(env: Env): SupabaseClient<Database> {
   return createClient<Database>(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
@@ -167,13 +171,14 @@ async function decryptSecret(value: string, env: Env): Promise<string> {
   return new TextDecoder().decode(decrypted);
 }
 
-async function refreshYouTubeToken(
-  client: SupabaseClient<Database>,
+async function requestRefreshedYouTubeToken(
   account: SocialAccountRow,
   env: Env,
-): Promise<string> {
+): Promise<{ accessToken: string; expiresAt: string | null }> {
   if (!account.refresh_token_encrypted) {
-    throw new Error("YouTube account needs reconnecting; no refresh token was stored.");
+    throw new RevokedGoogleAuthorizationError(
+      "YouTube account has no refresh token.",
+    );
   }
 
   const refreshToken = await decryptSecret(account.refresh_token_encrypted, env);
@@ -196,6 +201,9 @@ async function refreshYouTubeToken(
       }
     | null;
   if (!response.ok || !data?.access_token) {
+    if (data?.error === "invalid_grant") {
+      throw new RevokedGoogleAuthorizationError("Google access was revoked.");
+    }
     throw new Error(
       data?.error_description || data?.error || "Could not refresh YouTube token.",
     );
@@ -204,10 +212,19 @@ async function refreshYouTubeToken(
   const expiresAt = data.expires_in
     ? new Date(Date.now() + data.expires_in * 1000).toISOString()
     : null;
+  return { accessToken: data.access_token, expiresAt };
+}
+
+async function refreshYouTubeToken(
+  client: SupabaseClient<Database>,
+  account: SocialAccountRow,
+  env: Env,
+): Promise<string> {
+  const { accessToken, expiresAt } = await requestRefreshedYouTubeToken(account, env);
   const { error } = await client
     .from("social_accounts")
     .update({
-      access_token_encrypted: await encryptSecret(data.access_token, env),
+      access_token_encrypted: await encryptSecret(accessToken, env),
       expires_at: expiresAt,
       status: "connected",
     })
@@ -215,7 +232,7 @@ async function refreshYouTubeToken(
   if (error) {
     throw new Error(`Could not persist refreshed YouTube token: ${error.message}`);
   }
-  return data.access_token;
+  return accessToken;
 }
 
 async function getValidYouTubeAccessToken(
@@ -228,6 +245,96 @@ async function getValidYouTubeAccessToken(
     return decryptSecret(account.access_token_encrypted, env);
   }
   return refreshYouTubeToken(client, account, env);
+}
+
+async function removeRevokedYouTubeAccount(
+  client: SupabaseClient<Database>,
+  account: SocialAccountRow,
+): Promise<void> {
+  const { error: targetError } = await client
+    .from("scheduled_post_targets")
+    .update({
+      social_account_id: null,
+      external_post_id: null,
+      external_url: null,
+      error_message: null,
+      metadata: {},
+    })
+    .eq("social_account_id", account.id)
+    .eq("user_id", account.user_id);
+  if (targetError) throw new Error(targetError.message);
+
+  const { error: accountError } = await client
+    .from("social_accounts")
+    .delete()
+    .eq("id", account.id);
+  if (accountError) throw new Error(accountError.message);
+}
+
+async function recheckYouTubeAccounts(env: Env): Promise<void> {
+  const client = supabase(env);
+  const cutoff = new Date(Date.now() - ACCOUNT_RECHECK_INTERVAL_MS).toISOString();
+  const { data, error } = await client
+    .from("social_accounts")
+    .select("*")
+    .eq("platform", "youtube")
+    .in("status", ["connected", "needs_reauth"])
+    .lte("last_verified_at", cutoff)
+    .order("last_verified_at", { ascending: true })
+    .limit(100);
+  if (error) throw new Error(`Could not load YouTube accounts: ${error.message}`);
+
+  for (const account of (data ?? []) as SocialAccountRow[]) {
+    try {
+      const { accessToken, expiresAt } =
+        await requestRefreshedYouTubeToken(account, env);
+      const profileResponse = await fetch(GOOGLE_USERINFO_URL, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+        cache: "no-store",
+      });
+      if (!profileResponse.ok) {
+        throw new Error(`Could not refresh Google profile (${profileResponse.status}).`);
+      }
+      const profile = (await profileResponse.json()) as {
+        id?: string;
+        email?: string;
+        name?: string;
+        picture?: string;
+      };
+      if (!profile.id || (account.platform_account_id && profile.id !== account.platform_account_id)) {
+        throw new Error("Google account identity could not be confirmed.");
+      }
+      const previousMetadata =
+        account.metadata && typeof account.metadata === "object" &&
+        !Array.isArray(account.metadata) ? account.metadata : {};
+      const { error: updateError } = await client
+        .from("social_accounts")
+        .update({
+          access_token_encrypted: await encryptSecret(accessToken, env),
+          expires_at: expiresAt,
+          platform_account_id: profile.id,
+          display_name: profile.name ?? profile.email ?? "YouTube account",
+          last_verified_at: new Date().toISOString(),
+          status: "connected",
+          metadata: {
+            ...previousMetadata,
+            email: profile.email ?? null,
+            picture: profile.picture ?? null,
+          },
+        })
+        .eq("id", account.id);
+      if (updateError) throw new Error(updateError.message);
+    } catch (checkError) {
+      if (checkError instanceof RevokedGoogleAuthorizationError) {
+        await removeRevokedYouTubeAccount(client, account);
+      } else {
+        console.error("Could not recheck a YouTube connection", {
+          accountId: account.id,
+          error: errorMessage(checkError),
+        });
+      }
+    }
+  }
 }
 
 function cleanTags(title: string): string[] {
@@ -504,6 +611,9 @@ async function publishQueuedPost(env: Env, message: SocialPostQueueMessage): Pro
 export default {
   async scheduled(_controller, env, ctx) {
     ctx.waitUntil(dispatchDuePosts(env));
+    if (new Date(_controller.scheduledTime).getUTCMinutes() === 0) {
+      ctx.waitUntil(recheckYouTubeAccounts(env));
+    }
   },
 
   async queue(batch, env) {

@@ -19,7 +19,7 @@ export default function DataDeletionPage(): React.ReactElement {
           title: "Disconnect YouTube",
           body: (
             <p>
-              Sign in to CreatVid, open the Schedule Post dashboard, find your connected YouTube account, and select Disconnect. This removes the stored connected-account record and encrypted YouTube tokens from CreatVid.
+              Sign in to CreatVid, open the Schedule Post dashboard, find your connected YouTube account, and select Disconnect. CreatVid revokes the connection with Google and removes the connected-account record, encrypted tokens, and stored YouTube upload identifiers and links.
             </p>
           ),
         },
@@ -27,7 +27,7 @@ export default function DataDeletionPage(): React.ReactElement {
           title: "Revoke Google Access",
           body: (
             <p>
-              You can also revoke CreatVid from your <a href="https://security.google.com/settings/security/permissions" className="text-cv-accent underline underline-offset-2">Google Account security settings</a>. This stops future access to your Google account. Email <a href="mailto:support@creatvid.com" className="text-cv-accent underline underline-offset-2">support@creatvid.com</a> from your account email to request removal of any related data still stored in CreatVid.
+              You can also revoke CreatVid from your <a href="https://security.google.com/settings/security/permissions" className="text-cv-accent underline underline-offset-2">Google Account security settings</a>. This stops future access to your Google account. CreatVid periodically checks for revoked access and removes the related stored Google data. Email <a href="mailto:support@creatvid.com" className="text-cv-accent underline underline-offset-2">support@creatvid.com</a> from your account email if you want an immediate review or to request deletion of other CreatVid data.
             </p>
           ),
         },
@@ -51,7 +51,7 @@ export default function DataDeletionPage(): React.ReactElement {
           title: "Processing Time",
           body: (
             <p>
-              We aim to respond to deletion requests within a reasonable period. Some records may be retained where required for security, abuse prevention, legal compliance, accounting, backups, or dispute resolution.
+              We process requests to delete stored YouTube API data as soon as possible and within seven calendar days of your request. We aim to respond to other deletion requests within a reasonable period. Some non-Google records may be retained where required for security, abuse prevention, legal compliance, accounting, backups, or dispute resolution.
             </p>
           ),
         },

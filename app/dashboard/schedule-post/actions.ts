@@ -1,6 +1,7 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
+import { revokeYouTubeConnection } from "@/lib/social/youtube";
 import type {
   ScheduledPostStatus,
   ScheduledPostTargetStatus,
@@ -244,6 +245,38 @@ export async function disconnectYouTubeAccountById(
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: "You must be signed in." };
+
+  const { data: account, error: lookupError } = await supabase
+    .from("social_accounts")
+    .select("access_token_encrypted, refresh_token_encrypted")
+    .eq("id", accountId)
+    .eq("user_id", user.id)
+    .eq("platform", "youtube")
+    .maybeSingle();
+  if (lookupError) return { ok: false, error: lookupError.message };
+  if (!account) return { ok: false, error: "YouTube account was not found." };
+
+  try {
+    await revokeYouTubeConnection(account);
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : "Could not revoke Google access.",
+    };
+  }
+
+  const { error: targetError } = await supabase
+    .from("scheduled_post_targets")
+    .update({
+      social_account_id: null,
+      external_post_id: null,
+      external_url: null,
+      error_message: null,
+      metadata: {},
+    })
+    .eq("social_account_id", accountId)
+    .eq("user_id", user.id);
+  if (targetError) return { ok: false, error: targetError.message };
 
   const { error } = await supabase
     .from("social_accounts")

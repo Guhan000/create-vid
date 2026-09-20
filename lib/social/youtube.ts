@@ -5,6 +5,7 @@ import { decryptSecret, encryptSecret } from "./encryption";
 
 const YOUTUBE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 const YOUTUBE_TOKEN_URL = "https://oauth2.googleapis.com/token";
+const GOOGLE_REVOKE_URL = "https://oauth2.googleapis.com/revoke";
 const YOUTUBE_UPLOAD_SCOPE = "https://www.googleapis.com/auth/youtube.upload";
 const GOOGLE_PROFILE_SCOPES = "openid email profile";
 
@@ -172,6 +173,30 @@ export async function getValidYouTubeAccessToken(
   }
   const refreshed = await refreshYouTubeToken(account);
   return refreshed.accessToken;
+}
+
+export async function revokeYouTubeConnection(
+  account: Pick<SocialAccountRow, "access_token_encrypted" | "refresh_token_encrypted">,
+): Promise<void> {
+  const encryptedToken =
+    account.refresh_token_encrypted ?? account.access_token_encrypted;
+  const token = decryptSecret(encryptedToken);
+  let response: Response;
+  try {
+    response = await fetch(GOOGLE_REVOKE_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ token }),
+      cache: "no-store",
+    });
+  } catch {
+    throw new Error("Could not revoke Google access. Please retry or revoke CreatVid in your Google Account settings.");
+  }
+  if (response.ok) return;
+
+  const data = (await response.json().catch(() => null)) as { error?: string } | null;
+  if (data?.error === "invalid_token") return;
+  throw new Error("Could not revoke Google access. Please retry or revoke CreatVid in your Google Account settings.");
 }
 
 function shouldUseNativeSchedule(scheduledAt: string): boolean {

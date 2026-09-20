@@ -13,6 +13,7 @@ const nav = [
   { href: "#showcase", label: "Showcase" },
   { href: "#pricing", label: "Pricing" },
   { href: "#how-it-works", label: "How it works" },
+  { href: "/privacy", label: "Privacy" },
 ] as const;
 
 export function LandingHeader({

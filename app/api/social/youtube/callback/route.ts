@@ -62,6 +62,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       expires_at: expiresAt,
       scopes: token.scope?.split(/\s+/).filter(Boolean) ?? [],
       status: "connected" as const,
+      last_verified_at: new Date().toISOString(),
       metadata: {
         tokenType: token.token_type,
         email: profile?.email ?? null,
