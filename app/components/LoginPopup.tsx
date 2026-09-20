@@ -254,7 +254,15 @@ export function LoginPopup({
         </button>
 
         <p className="mt-4 text-center text-xs leading-relaxed text-cv-text-tertiary">
-          By continuing, you agree to our terms and privacy policy.
+          By continuing, you agree to our{" "}
+          <a href="/terms" target="_blank" rel="noopener noreferrer" className="text-cv-accent underline underline-offset-2">
+            Terms of Service
+          </a>{" "}
+          and{" "}
+          <a href="/privacy" target="_blank" rel="noopener noreferrer" className="text-cv-accent underline underline-offset-2">
+            Privacy Policy
+          </a>
+          .
         </p>
       </div>
     </div>,

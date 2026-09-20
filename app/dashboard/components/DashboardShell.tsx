@@ -15,6 +15,7 @@ import {
   Menu,
   PanelLeft,
   Send,
+  ShieldCheck,
   Sparkles,
   UserRound,
   type LucideIcon,
@@ -306,6 +307,15 @@ function AccountMenu({
               href="/dashboard/billing"
               icon={CreditCard}
               label="Billing"
+              onNavigate={() => {
+                setOpen(false);
+                onNavigate?.();
+              }}
+            />
+            <AccountMenuLink
+              href="/privacy"
+              icon={ShieldCheck}
+              label="Privacy policy"
               onNavigate={() => {
                 setOpen(false);
                 onNavigate?.();

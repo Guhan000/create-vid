@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   description: "How to disconnect YouTube and request deletion of CreatVid account, content, and social scheduling data.",
 };
 
-const lastUpdated = "August 17, 2026";
+const lastUpdated = "September 20, 2026";
 
 export default function DataDeletionPage(): React.ReactElement {
   return (
@@ -27,7 +27,7 @@ export default function DataDeletionPage(): React.ReactElement {
           title: "Revoke Google Access",
           body: (
             <p>
-              You can also revoke CreatVid from your Google Account permissions page. After revocation, CreatVid can no longer refresh YouTube access tokens, and future scheduled uploads for that account may fail until you reconnect.
+              You can also revoke CreatVid from your <a href="https://security.google.com/settings/security/permissions" className="text-cv-accent underline underline-offset-2">Google Account security settings</a>. This stops future access to your Google account. Email <a href="mailto:support@creatvid.com" className="text-cv-accent underline underline-offset-2">support@creatvid.com</a> from your account email to request removal of any related data still stored in CreatVid.
             </p>
           ),
         },
@@ -35,7 +35,7 @@ export default function DataDeletionPage(): React.ReactElement {
           title: "Delete Scheduled Posts",
           body: (
             <p>
-              Scheduled posts can be cancelled from the Schedule Post dashboard before they are processed. Published YouTube videos should be managed from YouTube Studio after upload.
+              Scheduled posts can be cancelled from the Schedule Post dashboard before they are processed. Cancelling a post does not erase its CreatVid history record. Published YouTube videos should be managed from YouTube Studio after upload; deleting CreatVid data does not remove videos from YouTube.
             </p>
           ),
         },

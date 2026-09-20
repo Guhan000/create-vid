@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   description: "Terms for using CreatVid's AI video generation and social scheduling features.",
 };
 
-const lastUpdated = "August 17, 2026";
+const lastUpdated = "September 20, 2026";
 
 export default function TermsPage(): React.ReactElement {
   return (
@@ -51,7 +51,7 @@ export default function TermsPage(): React.ReactElement {
           title: "Connected Platforms",
           body: (
             <p>
-              If you connect YouTube or another social platform, you authorize CreatVid to use the granted permissions to perform actions you request, such as scheduling or uploading videos. You can disconnect connected accounts from the dashboard or revoke access through the platform provider.
+              If you connect YouTube or another social platform, you authorize CreatVid to use the granted permissions to perform actions you request, such as scheduling or uploading videos. By using CreatVid&apos;s YouTube features, you agree to be bound by the <a href="https://www.youtube.com/t/terms" className="text-cv-accent underline underline-offset-2">YouTube Terms of Service</a>. You can disconnect connected accounts from the dashboard or revoke access through the platform provider.
             </p>
           ),
         },
