@@ -1,6 +1,6 @@
 "use client";
 
-import { BrandLogo } from "@/app/components/BrandLogo";
+import { FullLogo, LogoIcon } from "@/app/components/BrandLogo";
 import { cn } from "@/lib/utils";
 import { CreditBalanceProvider } from "@/app/dashboard/components/create/useCreditBalance";
 import {
@@ -685,19 +685,23 @@ export function DashboardShell({
   const brandHeader = (onNavigate?: () => void) => (
     <div
       className={cn(
-        "flex h-14 shrink-0 items-center border-b border-cv-border",
-        collapsed && !onNavigate ? "justify-center px-2" : "justify-between px-3",
+        "flex shrink-0 items-center border-b border-cv-border",
+        collapsed && !onNavigate
+          ? "h-[88px] flex-col justify-center gap-1 px-2"
+          : "h-14 justify-between px-3",
       )}
     >
-      {(!collapsed || onNavigate) && (
-        <Link
-          href="/dashboard"
-          onClick={onNavigate}
-          className="flex min-w-0 items-center gap-2 rounded-md px-1 py-1"
-        >
-          <BrandLogo variant="sidebar" glow={!collapsed || Boolean(onNavigate)} />
-        </Link>
-      )}
+      <Link
+        href="/dashboard"
+        onClick={onNavigate}
+        className="flex min-w-0 items-center rounded-md px-1 py-1"
+      >
+        {collapsed && !onNavigate ? (
+          <LogoIcon size={28} />
+        ) : (
+          <FullLogo variant="sidebar" />
+        )}
+      </Link>
       {!onNavigate ? (
         <button
           type="button"

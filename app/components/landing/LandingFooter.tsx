@@ -1,4 +1,4 @@
-import { BrandLogo } from "@/app/components/BrandLogo";
+import { FullLogo } from "@/app/components/BrandLogo";
 import Link from "next/link";
 
 const columns = [
@@ -53,7 +53,7 @@ export function LandingFooter(): React.ReactElement {
       <div className="mx-auto grid max-w-[1180px] gap-8 pb-9 sm:grid-cols-2 lg:grid-cols-[1.4fr_repeat(4,1fr)]">
         <div>
           <Link href="/" className="mb-3.5 inline-flex items-center rounded-lg px-1 py-1">
-            <BrandLogo variant="footer" />
+            <FullLogo variant="footer" />
           </Link>
           <p className="max-w-[220px] text-[13px] leading-relaxed text-cv-text-secondary">
             Type a topic. Get a video ready to post &mdash; for founders,

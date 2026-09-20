@@ -1,47 +1,83 @@
 import { cn } from "@/lib/utils";
 import Image from "next/image";
 
-type BrandLogoVariant = "header" | "footer" | "sidebar" | "icon";
+type FullLogoVariant = "header" | "footer" | "sidebar";
 
-const sizing: Record<BrandLogoVariant, { className: string; sizes: string }> = {
-  header: { className: "h-[30px] w-[106px]", sizes: "106px" },
-  footer: { className: "h-[28px] w-[99px]", sizes: "99px" },
-  sidebar: { className: "h-[25px] w-[88px]", sizes: "88px" },
-  icon: { className: "h-8 w-8", sizes: "32px" },
+const sizes: Record<
+  FullLogoVariant,
+  { height: string; icon: number; gap: string; text: string }
+> = {
+  header: { height: "h-10", icon: 32, gap: "gap-[5px]", text: "text-[21px]" },
+  footer: { height: "h-9", icon: 30, gap: "gap-[5px]", text: "text-[19px]" },
+  sidebar: { height: "h-8", icon: 28, gap: "gap-1", text: "text-[17px]" },
 };
 
-export function BrandLogo({
-  variant = "header",
-  glow = true,
+export function LogoIcon({
+  size = 32,
+  decorative = false,
+  priority = false,
   className,
 }: {
-  variant?: BrandLogoVariant;
-  glow?: boolean;
+  size?: number;
+  decorative?: boolean;
+  priority?: boolean;
   className?: string;
 }): React.ReactElement {
-  const size = sizing[variant];
-  const iconOnly = variant === "icon";
+  return (
+    <span
+      className={cn("inline-flex shrink-0 items-center justify-center", className)}
+      style={{ width: size, height: size }}
+      role={decorative ? undefined : "img"}
+      aria-label={decorative ? undefined : "CreatVid"}
+      aria-hidden={decorative || undefined}
+    >
+      <Image
+        src="/logo-mark.svg"
+        alt=""
+        width={size}
+        height={size}
+        priority={priority}
+        unoptimized
+        className="block h-full w-full object-contain"
+      />
+    </span>
+  );
+}
+
+export function FullLogo({
+  variant = "header",
+  className,
+}: {
+  variant?: FullLogoVariant;
+  className?: string;
+}): React.ReactElement {
+  const size = sizes[variant];
 
   return (
     <span
+      role="img"
+      aria-label="CreatVid"
       className={cn(
-        "relative isolate inline-flex shrink-0 items-center justify-center",
-        size.className,
-        glow &&
-          "before:absolute before:inset-[-9px] before:-z-10 before:rounded-xl before:bg-cv-accent/14 before:blur-xl before:content-[''] after:absolute after:inset-[-2px] after:-z-10 after:rounded-lg after:bg-cv-gold/5 after:content-['']",
-        iconOnly &&
-          "rounded-lg bg-cv-accent/10 shadow-[0_0_22px_rgba(229,184,58,0.18)] ring-1 ring-cv-gold-muted/45",
+        "inline-flex shrink-0 select-none items-center whitespace-nowrap leading-none",
+        size.height,
+        size.gap,
         className,
       )}
     >
-      <Image
-        src={iconOnly ? "/logo.png" : "/logo2.png"}
-        alt="CreatVid"
-        fill
-        sizes={size.sizes}
+      <LogoIcon
+        size={size.icon}
+        decorative
         priority={variant === "header"}
-        className="object-contain"
       />
+      <span
+        aria-hidden="true"
+        className={cn(
+          "font-display font-bold tracking-[-0.025em] text-[#F5F5F5]",
+          size.text,
+        )}
+      >
+        Creat<span className="text-cv-accent">Vid</span>
+      </span>
     </span>
   );
 }
