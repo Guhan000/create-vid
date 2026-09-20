@@ -1,91 +1,108 @@
-import { SHOWCASE_VIDEOS, type ShowcaseVideo } from "./thumbnails";
-import { Eye, Play } from "lucide-react";
+"use client";
 
-function MarqueeCard({
-  v,
-  progress,
+import { useRef, useState } from "react";
+import { Pause, Play } from "lucide-react";
+
+function SampleVideo({
+  url,
+  label,
+  duplicate = false,
 }: {
-  v: ShowcaseVideo;
-  progress: number;
+  url: string;
+  label: string;
+  duplicate?: boolean;
 }): React.ReactElement {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [isPlaying, setIsPlaying] = useState(false);
+
+  const play = (): void => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    video.muted = true;
+    setIsPlaying(true);
+    void video.play().catch(() => setIsPlaying(false));
+  };
+
+  const pause = (): void => {
+    videoRef.current?.pause();
+    setIsPlaying(false);
+  };
+
   return (
-    <div className="w-[240px] flex-none sm:w-[272px] lg:w-[296px]">
-      <div
-        className="group relative flex aspect-[9/16] flex-col justify-end overflow-hidden rounded-[18px] border border-cv-border-strong p-[18px] shadow-[0_24px_60px_rgba(0,0,0,0.45)] transition-transform duration-300 ease-out hover:-translate-y-2 hover:border-cv-gold-muted motion-reduce:transition-none motion-reduce:hover:translate-y-0"
-        style={{ background: v.grad }}
+    <div
+      className="group relative aspect-[9/16] w-[156px] flex-none overflow-hidden rounded-[14px] bg-cv-bg-card shadow-[0_8px_26px_rgba(0,0,0,0.36)] ring-1 ring-white/15 transition-transform duration-300 ease-out hover:-translate-y-1 hover:ring-cv-gold-muted motion-reduce:transition-none motion-reduce:hover:translate-y-0 sm:w-[196px] lg:w-[224px] xl:w-[244px]"
+      data-playing={isPlaying}
+      onPointerEnter={(event) => {
+        if (event.pointerType === "mouse") play();
+      }}
+      onPointerLeave={(event) => {
+        if (event.pointerType === "mouse") pause();
+      }}
+    >
+      <video
+        ref={videoRef}
+        className="h-full w-full object-cover"
+        src={`${url}#t=0.1`}
+        preload="metadata"
+        muted
+        loop
+        playsInline
+        disablePictureInPicture
+        aria-hidden="true"
+      />
+      <button
+        type="button"
+        className="group/control absolute inset-0 flex items-center justify-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-cv-accent"
+        aria-label={`${isPlaying ? "Pause" : "Play"} ${label}${duplicate ? " (repeated)" : ""}`}
+        onClick={() => (isPlaying ? pause() : play())}
       >
-        {/* legibility scrim behind the caption block */}
-        <div
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-[46%] bg-gradient-to-t from-black/70 to-transparent"
-          aria-hidden
-        />
-        <span className="absolute left-3.5 top-3.5 rounded-md border border-white/15 bg-black/45 px-2 py-1 font-mono text-[10px] font-semibold text-white">
-          {v.plat}
-        </span>
-        <span className="absolute right-3.5 top-3.5 rounded-md border border-white/15 bg-black/45 px-2 py-1 font-mono text-[10px] font-semibold text-white/85">
-          {v.dur}
-        </span>
         <span
-          className="absolute left-1/2 top-1/2 flex h-[52px] w-[52px] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white/[0.14] text-white backdrop-blur-[3px] transition duration-300 ease-out group-hover:scale-110 group-hover:bg-cv-accent group-hover:text-cv-accent-ink motion-reduce:transition-none motion-reduce:group-hover:scale-100"
-          aria-hidden
+          className={`flex h-12 w-12 items-center justify-center rounded-full bg-cv-accent text-cv-accent-ink shadow-[0_4px_16px_rgba(0,0,0,0.45)] transition-all duration-200 sm:h-14 sm:w-14 ${isPlaying ? "scale-90 opacity-0 group-focus-visible/control:opacity-100" : "opacity-95 group-hover:scale-105"}`}
+          aria-hidden="true"
         >
-          <Play className="h-4 w-4 translate-x-px" fill="currentColor" />
+          {isPlaying ? (
+            <Pause className="h-5 w-5" fill="currentColor" />
+          ) : (
+            <Play className="ml-0.5 h-5 w-5" fill="currentColor" />
+          )}
         </span>
-
-        <div className="relative">
-          <div className="font-[800] text-[17.5px] leading-[1.16] text-white [text-shadow:0_2px_8px_rgba(0,0,0,0.6)]">
-            {v.c1} <span className="text-cv-accent">{v.c2}</span>
-          </div>
-          <div className="mt-2.5 flex items-center gap-1.5 overflow-hidden font-mono text-[10.5px] font-medium text-white/75">
-            <Eye className="h-3 w-3 shrink-0" aria-hidden />
-            <span className="shrink-0 whitespace-nowrap">{v.views} views</span>
-            <span className="shrink-0 text-white/40">·</span>
-            <span className="truncate">{v.title}</span>
-          </div>
-        </div>
-
-        {/* faux playback scrubber */}
-        <div className="relative mt-3 h-[3px] overflow-hidden rounded-full bg-white/20" aria-hidden>
-          <div
-            className="h-full rounded-full bg-cv-accent"
-            style={{ width: `${progress}%` }}
-          />
-        </div>
-      </div>
+      </button>
     </div>
   );
 }
 
-export function LandingMarquee(): React.ReactElement {
+export function LandingMarquee({
+  videos,
+}: {
+  videos: readonly { url: string; label: string }[];
+}): React.ReactElement {
   return (
     <section
       id="showcase"
-      className="scroll-mt-24 overflow-hidden pb-20 pt-4 sm:pt-4"
-      aria-labelledby="showcase-heading"
+      className="scroll-mt-24 overflow-hidden pb-16 pt-5 sm:pb-20 sm:pt-7"
+      aria-label="Videos made with CreatVid"
     >
-
       <div className="cv-marquee-pausable relative">
         <div
-          className="pointer-events-none absolute inset-y-0 left-0 z-[2] w-16 bg-gradient-to-r from-cv-bg-deep to-transparent sm:w-36"
-          aria-hidden
+          className="pointer-events-none absolute inset-y-0 left-0 z-[2] w-8 bg-gradient-to-r from-cv-bg-deep to-transparent sm:w-28"
+          aria-hidden="true"
         />
         <div
-          className="pointer-events-none absolute inset-y-0 right-0 z-[2] w-16 bg-gradient-to-l from-cv-bg-deep to-transparent sm:w-36"
-          aria-hidden
+          className="pointer-events-none absolute inset-y-0 right-0 z-[2] w-8 bg-gradient-to-l from-cv-bg-deep to-transparent sm:w-28"
+          aria-hidden="true"
         />
         <div
-          className="animate-cv-marquee flex w-max gap-6 px-6 py-3"
-          style={{ "--cv-marquee-duration": "80s" } as React.CSSProperties}
+          className="animate-cv-marquee flex w-max"
+          style={{ "--cv-marquee-duration": `${videos.length * 8}s` } as React.CSSProperties}
         >
-          {SHOWCASE_VIDEOS.map((v, i) => (
-            <MarqueeCard key={v.title} v={v} progress={22 + ((i * 23) % 61)} />
+          {[false, true].map((duplicate) => (
+            <div key={String(duplicate)} className="flex shrink-0 gap-3 px-1.5 py-3 sm:gap-4 sm:px-2">
+              {videos.map((video) => (
+                <SampleVideo key={video.url} {...video} duplicate={duplicate} />
+              ))}
+            </div>
           ))}
-          {/* duplicate pass makes the -50% translate loop seamless */}
-          <div aria-hidden className="contents">
-            {SHOWCASE_VIDEOS.map((v, i) => (
-              <MarqueeCard key={`${v.title}-dup`} v={v} progress={22 + ((i * 23) % 61)} />
-            ))}
-          </div>
         </div>
       </div>
     </section>

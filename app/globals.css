@@ -301,8 +301,8 @@ body {
   50%      { transform: translateY(-6px) scale(1.015); }
 }
 @keyframes cv-marquee {
-  0%   { transform: translateX(0); }
-  100% { transform: translateX(-50%); }
+  0%   { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(-50%, 0, 0); }
 }
 @keyframes cv-pulse {
   0%, 100% { opacity: 0.45; }
@@ -352,13 +352,16 @@ body {
    seamlessly. Duration set per row via --cv-marquee-duration. */
 .animate-cv-marquee {
   animation: cv-marquee var(--cv-marquee-duration, 44s) linear infinite;
+  will-change: transform;
 }
 .animate-cv-marquee-reverse {
   animation: cv-marquee var(--cv-marquee-duration, 52s) linear infinite reverse;
 }
 /* Wrap a marquee track in this to let visitors pause and inspect a card. */
 .cv-marquee-pausable:hover .animate-cv-marquee,
-.cv-marquee-pausable:hover .animate-cv-marquee-reverse {
+.cv-marquee-pausable:hover .animate-cv-marquee-reverse,
+.cv-marquee-pausable:has(button:focus-visible) .animate-cv-marquee,
+.cv-marquee-pausable:has([data-playing="true"]) .animate-cv-marquee {
   animation-play-state: paused;
 }
 

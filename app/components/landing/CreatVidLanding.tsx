@@ -6,7 +6,7 @@ import { LandingFooter } from "./LandingFooter";
 import { LandingHeader } from "./LandingHeader";
 import { LandingHero, LandingProductShot } from "./LandingHero";
 import { LandingHowItWorks } from "./LandingHowItWorks";
-import { LandingMarquee } from "./LandingMarquee";
+import { LandingMarqueeSection } from "./LandingMarqueeSection";
 import { LandingPricing } from "./LandingPricing";
 import { LandingUseCases } from "./LandingUseCases";
 import { LandingLogoStrip, LandingStatsBand } from "./LandingShowcase";
@@ -33,7 +33,7 @@ export function CreatVidLanding({
       <LandingHeader user={user ?? null} />
       <main id="main">
         <LandingHero />
-        <LandingMarquee />
+        <LandingMarqueeSection />
         <LandingProductShot />
         <LandingLogoStrip />
         <LandingFeatures />

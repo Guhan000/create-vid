@@ -28,6 +28,7 @@ import type {
   VideoGenerationTranscript,
 } from "@/lib/types/database";
 import type { VideoScriptPack, VideoScriptScene } from "@/lib/video-script/types";
+import type { VoiceStorySegment } from "@/lib/elevenlabs/story-director";
 
 export type VideoGenerationMode =
   | "moving_ai"
@@ -105,6 +106,8 @@ export type VideoWorkflowExecutorRequest =
         userId: string;
         generationId: string;
         text: string;
+        /** Existing script beats used only to direct expressive full-story narration. */
+        storySegments?: VoiceStorySegment[];
         elevenLabsVoiceId: string;
         audioFilename?: string;
         targetDurationSeconds?: number;

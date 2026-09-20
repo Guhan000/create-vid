@@ -10,6 +10,7 @@ import { persistVoiceMp3 } from "@/lib/elevenlabs/persist-voice-audio";
 import { transcribeAudioFromUrl } from "@/lib/elevenlabs/speech-to-text";
 import {
   ELEVEN_TTS_MODEL,
+  synthesizeExpressiveStoryToMp3,
   synthesizeSpeechToTargetDurationMp3,
   synthesizeSpeechToMp3,
 } from "@/lib/elevenlabs/synthesize";
@@ -436,8 +437,21 @@ export default inngest.createFunction(
                       targetDurationSeconds: durationSeconds,
                     })
                   : null;
+              const expressiveSpeech =
+                !timedSpeech
+                  ? await synthesizeExpressiveStoryToMp3({
+                      text,
+                      storySegments: scriptResult.scenes.map((scene) => ({
+                        index: scene.index,
+                        text: scene.voiceover,
+                      })),
+                      elevenLabsVoiceId,
+                      generationId,
+                    })
+                  : null;
               const buffer =
                 timedSpeech?.buffer ??
+                expressiveSpeech?.buffer ??
                 (await synthesizeSpeechToMp3({
                   text,
                   elevenLabsVoiceId,
@@ -453,7 +467,7 @@ export default inngest.createFunction(
                 audioObjectKey: persisted.audioObjectKey,
                 audioMp3Base64: persisted.audioMp3Base64,
                 elevenLabsVoiceId,
-                modelId: ELEVEN_TTS_MODEL,
+                modelId: expressiveSpeech?.modelId ?? ELEVEN_TTS_MODEL,
                 characterCount: text.length,
                 audioDurationSecs: timedSpeech?.audioDurationSecs ?? null,
                 voiceSpeed: timedSpeech?.voiceSpeed ?? null,

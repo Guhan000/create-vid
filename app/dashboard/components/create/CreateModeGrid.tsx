@@ -6,12 +6,12 @@ import {
   Gamepad2,
   MessagesSquare,
   Mic2,
-  Play,
   UserRound,
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { dashboardAssetUrl } from "./dashboard-assets";
 
 type CreateOption = {
   href: string;
@@ -22,7 +22,7 @@ type CreateOption = {
   gradient: string;
   description: string;
   icon: LucideIcon;
-  /** Sample media — drop files at these /public paths to light the card up. */
+  /** Public R2 sample clip for the card preview. */
   mediaVideo?: string;
   mediaAlt: string;
   details: {
@@ -40,7 +40,7 @@ const createOptions: CreateOption[] = [
     description:
       "Narrated shorts from a brief — voice, visuals, captions, and music.",
     icon: Film,
-    mediaVideo: "/examples/faceless-moving-ai.mp4",
+    mediaVideo: dashboardAssetUrl("landing-sample/full-ai-3.mp4"),
     mediaAlt: "Faceless video workflow preview",
     details: [
       { icon: Mic2, label: "Voiceover" },
@@ -55,7 +55,7 @@ const createOptions: CreateOption[] = [
     description:
       "Presenter-led clips for product explainers, UGC, and direct-response ads.",
     icon: UserRound,
-    mediaVideo: "/examples/avatar.mp4",
+    mediaVideo: dashboardAssetUrl("landing-sample/avatar.mp4"),
     mediaAlt: "Avatar video workflow preview",
     details: [
       { icon: UserRound, label: "Presenter" },
@@ -70,7 +70,7 @@ const createOptions: CreateOption[] = [
     description:
       "Character-led shorts with expressive delivery and a social-first frame.",
     icon: MessagesSquare,
-    mediaVideo: "/examples/talking-character.mp4",
+    mediaVideo: dashboardAssetUrl("landing-sample/talking-character.mp4"),
     mediaAlt: "Talking character workflow preview",
     details: [
       { icon: MessagesSquare, label: "Dialogue" },
@@ -85,7 +85,7 @@ const createOptions: CreateOption[] = [
     description:
       "Portrait gameplay footage paired with generated narration and captions.",
     icon: Gamepad2,
-    mediaVideo: "/examples/gameplay.mp4",
+    mediaVideo: dashboardAssetUrl("landing-sample/gameplay-sample.mp4"),
     mediaAlt: "Gameplay video workflow preview",
     details: [
       { icon: Gamepad2, label: "Portrait clip" },
@@ -95,8 +95,8 @@ const createOptions: CreateOption[] = [
 ];
 
 /**
- * Portrait sample-clip preview with the mode badge and aspect chip overlaid.
- * Falls back to the mode gradient + play disc when the clip is missing.
+ * Portrait sample-clip preview with the mode badge overlaid.
+ * Falls back to the mode gradient when the clip is unavailable.
  */
 function ModePreview({
   video,
@@ -114,7 +114,7 @@ function ModePreview({
 
   return (
     <div
-      className="relative aspect-[2/3] overflow-hidden"
+      className="relative aspect-[9/16] overflow-hidden lg:aspect-auto lg:h-[min(50vh,540px)]"
       style={{ background: gradient }}
     >
       {showVideo ? (
@@ -126,17 +126,11 @@ function ModePreview({
           playsInline
           autoPlay
           preload="metadata"
+          disablePictureInPicture
           aria-label={alt}
           onError={() => setVideoFailed(true)}
         />
-      ) : (
-        <span
-          className="absolute left-1/2 top-1/2 flex h-[54px] w-[54px] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-white/25 bg-white/10 text-white backdrop-blur-sm"
-          aria-hidden
-        >
-          <Play className="h-[18px] w-[18px] fill-current" />
-        </span>
-      )}
+      ) : null}
       <span className="absolute left-3 top-3 rounded-md border border-white/15 bg-black/45 px-2 py-1 font-mono text-[9.5px] font-semibold tracking-[0.12em] text-white">
         {badge}
       </span>
@@ -146,7 +140,7 @@ function ModePreview({
 
 export function CreateModeGrid(): React.ReactElement {
   return (
-    <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+    <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
       {createOptions.map((option) => {
         const Icon = option.icon;
 

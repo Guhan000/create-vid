@@ -5,6 +5,7 @@ import { transcribeAudioFromUrl } from "@/lib/elevenlabs/speech-to-text";
 import {
   ELEVEN_TTS_MODEL,
   estimateElevenLabsMp3DurationSeconds,
+  synthesizeExpressiveStoryToMp3,
   synthesizeSpeechToTargetDurationMp3,
   synthesizeSpeechToMp3,
 } from "@/lib/elevenlabs/synthesize";
@@ -213,21 +214,31 @@ async function runAction(request: VideoWorkflowExecutorRequest): Promise<unknown
       return { ok: true };
 
     case "generate_voice": {
-      const speech = request.payload.targetDurationSeconds
+      const timedSpeech = request.payload.targetDurationSeconds
         ? await synthesizeSpeechToTargetDurationMp3({
             text: request.payload.text,
             elevenLabsVoiceId: request.payload.elevenLabsVoiceId,
             targetDurationSeconds: request.payload.targetDurationSeconds,
           })
         : null;
+      const expressiveSpeech =
+        !timedSpeech && request.payload.storySegments?.length
+          ? await synthesizeExpressiveStoryToMp3({
+              text: request.payload.text,
+              storySegments: request.payload.storySegments,
+              elevenLabsVoiceId: request.payload.elevenLabsVoiceId,
+              generationId: request.payload.generationId,
+            })
+          : null;
       const buffer =
-        speech?.buffer ??
+        timedSpeech?.buffer ??
+        expressiveSpeech?.buffer ??
         (await synthesizeSpeechToMp3({
           text: request.payload.text,
           elevenLabsVoiceId: request.payload.elevenLabsVoiceId,
         }));
       const audioDurationSecs =
-        speech?.audioDurationSecs ?? estimateElevenLabsMp3DurationSeconds(buffer);
+        timedSpeech?.audioDurationSecs ?? estimateElevenLabsMp3DurationSeconds(buffer);
       const persisted = await persistVoiceMp3({
         userId: request.payload.userId,
         generationId: request.payload.generationId,
@@ -240,10 +251,10 @@ async function runAction(request: VideoWorkflowExecutorRequest): Promise<unknown
         audioObjectKey: persisted.audioObjectKey,
         audioMp3Base64: persisted.audioMp3Base64,
         elevenLabsVoiceId: request.payload.elevenLabsVoiceId,
-        modelId: ELEVEN_TTS_MODEL,
+        modelId: expressiveSpeech?.modelId ?? ELEVEN_TTS_MODEL,
         characterCount: request.payload.text.length,
         audioDurationSecs,
-        voiceSpeed: speech?.voiceSpeed ?? null,
+        voiceSpeed: timedSpeech?.voiceSpeed ?? null,
       };
     }
 

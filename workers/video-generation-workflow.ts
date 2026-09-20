@@ -920,6 +920,13 @@ export class VideoGenerationWorkflow extends WorkflowEntrypoint<
                 userId: payload.userId,
                 generationId: payload.generationId,
                 text: script.fullVoiceoverScript,
+                storySegments:
+                  payload.generationMode === "avatar"
+                    ? undefined
+                    : script.scenes.map((scene) => ({
+                        index: scene.index,
+                        text: scene.voiceover,
+                      })),
                 elevenLabsVoiceId: payload.elevenLabsVoiceId,
                 targetDurationSeconds:
                   payload.generationMode === "avatar"

@@ -1,4 +1,8 @@
 import { ElevenLabsClient } from "@elevenlabs/elevenlabs-js";
+import {
+  directStoryForSpeech,
+  type VoiceStorySegment,
+} from "./story-director";
 import { readableStreamToBuffer } from "./stream-to-buffer";
 
 type SpeechVoiceSettings = {
@@ -9,8 +13,10 @@ type SpeechVoiceSettings = {
   speed?: number;
 };
 
-/** Fast, cost-effective model for narration (see [ElevenLabs models](https://elevenlabs.io/docs/models)). */
+/** Proven timing-compatible model retained for presenter speech and safe fallback. */
 export const ELEVEN_TTS_MODEL = "eleven_turbo_v2_5";
+/** Expressive narration model. Duration-locked presenter speech stays on the timed model above. */
+export const ELEVEN_EXPRESSIVE_TTS_MODEL = "eleven_v3";
 
 export const ELEVEN_TTS_OUTPUT_FORMAT = "mp3_44100_128" as const;
 const ELEVEN_TTS_BITRATE_BITS_PER_SECOND = 128_000;
@@ -76,6 +82,8 @@ export async function synthesizeSpeechToMp3(params: {
   text: string;
   elevenLabsVoiceId: string;
   voiceSettings?: SpeechVoiceSettings;
+  modelId?: string;
+  seed?: number;
 }): Promise<Buffer> {
   const apiKey = process.env.ELEVENLABS_API_KEY?.trim();
   if (!apiKey) {
@@ -85,12 +93,77 @@ export async function synthesizeSpeechToMp3(params: {
   const client = new ElevenLabsClient({ apiKey });
   const stream = await client.textToSpeech.convert(params.elevenLabsVoiceId, {
     text: params.text,
-    modelId: ELEVEN_TTS_MODEL,
+    modelId: params.modelId ?? ELEVEN_TTS_MODEL,
     outputFormat: ELEVEN_TTS_OUTPUT_FORMAT,
     voiceSettings: params.voiceSettings,
+    seed: params.seed,
   });
 
   return readableStreamToBuffer(stream);
+}
+
+function stableSpeechSeed(value: string): number {
+  let hash = 2166136261;
+  for (let i = 0; i < value.length; i++) {
+    hash ^= value.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+
+/**
+ * Generates a full story narration with Eleven v3. Direction is best-effort:
+ * if the directing pass fails, the original narration is still synthesized so
+ * a temporary OpenAI failure cannot break the video workflow.
+ */
+export async function synthesizeExpressiveStoryToMp3(params: {
+  text: string;
+  storySegments: VoiceStorySegment[];
+  elevenLabsVoiceId: string;
+  generationId: string;
+}): Promise<{
+  buffer: Buffer;
+  modelId: string;
+  directed: boolean;
+}> {
+  let speechText = params.text;
+  let directed = false;
+
+  try {
+    speechText = await directStoryForSpeech({
+      fullText: params.text,
+      segments: params.storySegments,
+    });
+    directed = true;
+  } catch (error) {
+    console.warn("Voice direction failed; using clean narration with Eleven v3.", {
+      generationId: params.generationId,
+      message: error instanceof Error ? error.message : String(error),
+    });
+  }
+
+  try {
+    const buffer = await synthesizeSpeechToMp3({
+      text: speechText,
+      elevenLabsVoiceId: params.elevenLabsVoiceId,
+      modelId: ELEVEN_EXPRESSIVE_TTS_MODEL,
+      // Natural v3 stability balances tag adherence with repeatable narration.
+      voiceSettings: { stability: 0.5 },
+      seed: stableSpeechSeed(params.generationId),
+    });
+    return { buffer, modelId: ELEVEN_EXPRESSIVE_TTS_MODEL, directed };
+  } catch (error) {
+    console.warn("Expressive ElevenLabs synthesis failed; using timed-model fallback.", {
+      generationId: params.generationId,
+      message: error instanceof Error ? error.message : String(error),
+    });
+    const buffer = await synthesizeSpeechToMp3({
+      text: params.text,
+      elevenLabsVoiceId: params.elevenLabsVoiceId,
+      modelId: ELEVEN_TTS_MODEL,
+    });
+    return { buffer, modelId: ELEVEN_TTS_MODEL, directed: false };
+  }
 }
 
 export async function synthesizeSpeechToTargetDurationMp3(params: {
