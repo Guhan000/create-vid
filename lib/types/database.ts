@@ -387,6 +387,8 @@ export type ScheduledPostTargetUpdate = Partial<
 export type CreditAccountRow = {
   user_id: string;
   balance: number;
+  subscription_balance: number;
+  credit_period_id: string | null;
   plan_id: string | null;
   billing_interval: "monthly" | "yearly" | null;
   current_period_started_at: string | null;
@@ -403,6 +405,7 @@ export type CreditAccountUpdate = Partial<
 >;
 
 export type CreditTransactionRow = {
+  charge_state: "reserved" | "settled" | "refunded" | null;
   id: string;
   user_id: string;
   amount: number;
@@ -425,15 +428,58 @@ export type CreditTransactionInsert = Pick<
   | "description"
   | "metadata"
 > &
-  Partial<Pick<CreditTransactionRow, "id" | "reference_id">>;
+  Partial<Pick<CreditTransactionRow, "id" | "reference_id" | "charge_state">>;
 
 export type CreditTransactionUpdate = Partial<
   Omit<CreditTransactionRow, "id" | "user_id" | "created_at">
 >;
 
+export type BillingPaidTermRow = {
+  id: string; user_id: string; provider: string; payment_reference: string;
+  plan_id: string; billing_interval: "monthly" | "yearly";
+  starts_at: string; ends_at: string; monthly_credits: number;
+  revoked_at: string | null; created_at: string;
+};
+export type CreditPeriodRow = {
+  id: string; user_id: string; term_id: string; starts_at: string;
+  ends_at: string; allowance: number; granted_at: string | null;
+};
+
+type BillingCustomerRow = { provider: string; user_id: string; customer_id: string; created_at: string };
+type BillingCheckoutRow = { provider: string; user_id: string; request_id: string; product_id: string; session_id: string | null; checkout_url: string | null; expires_at: string };
+export type BillingSubscriptionRow = { plan_id: string | null; billing_interval: "monthly" | "yearly" | null; last_paid_at: string | null; last_failed_at: string | null; provider: string; subscription_id: string; user_id: string; customer_id: string; product_id: string; status: string; cancel_at_period_end: boolean; period_start: string; period_end: string; observed_at: string };
+export type BillingPlanChangeRow = {
+  id: string; provider: string; subscription_id: string; user_id: string; term_id: string;
+  from_plan_id: string; to_plan_id: string; product_id: string; billing_interval: "monthly" | "yearly";
+  amount: number; status: "pending" | "applied" | "closed"; payment_id: string | null;
+  provider_period_start: string | null; provider_period_end: string | null;
+  payment_url: string | null; expires_at: string; created_at: string; applied_at: string | null;
+};
+type BillingWebhookRow = { provider: string; event_id: string; event_type: string; processed_at: string };
+type BillingReversalRow = { provider: string; payment_id: string; reason: string; created_at: string };
+type BillingTable<T, K extends keyof T> = { Row: T; Insert: Omit<T, K> & Partial<Pick<T, K>>; Update: Partial<T>; Relationships: [] };
+
 export type Database = {
   public: {
     Tables: {
+      billing_customers: BillingTable<BillingCustomerRow, "created_at">;
+      billing_checkout_attempts: BillingTable<BillingCheckoutRow, "request_id" | "session_id" | "checkout_url" | "expires_at">;
+      billing_subscriptions: BillingTable<BillingSubscriptionRow, "observed_at" | "cancel_at_period_end" | "plan_id" | "billing_interval" | "last_paid_at" | "last_failed_at">;
+      billing_plan_changes: BillingTable<BillingPlanChangeRow, "id" | "status" | "payment_id" | "payment_url" | "expires_at" | "created_at" | "applied_at" | "provider_period_start" | "provider_period_end">;
+      billing_webhook_events: BillingTable<BillingWebhookRow, "processed_at">;
+      billing_payment_reversals: BillingTable<BillingReversalRow, "created_at">;
+      billing_paid_terms: {
+        Row: BillingPaidTermRow;
+        Insert: Omit<BillingPaidTermRow, "id" | "created_at" | "revoked_at"> & Partial<Pick<BillingPaidTermRow, "id" | "created_at" | "revoked_at">>;
+        Update: Partial<BillingPaidTermRow>;
+        Relationships: [];
+      };
+      credit_periods: {
+        Row: CreditPeriodRow;
+        Insert: Omit<CreditPeriodRow, "id" | "granted_at"> & Partial<Pick<CreditPeriodRow, "id" | "granted_at">>;
+        Update: Partial<CreditPeriodRow>;
+        Relationships: [];
+      };
       profiles: {
         Row: Profile;
         Insert: Omit<
@@ -484,7 +530,35 @@ export type Database = {
       };
     };
     Views: Record<never, never>;
-    Functions: Record<never, never>;
+    Functions: {
+      get_billing_access: { Args: { p_user_id: string }; Returns: Json };
+      sync_billing_subscription: { Args: { p_snapshot: Json }; Returns: string };
+      record_subscription_payment_state: { Args: { p_provider: string; p_subscription_id: string; p_payment_id: string; p_created_at: string; p_success: boolean }; Returns: undefined };
+      begin_subscription_upgrade: { Args: { p_provider: string; p_subscription_id: string; p_user_id: string; p_plan_id: string; p_interval: string; p_product_id: string }; Returns: BillingPlanChangeRow };
+      apply_native_subscription_upgrade: { Args: { p_request_id: string; p_payment_id: string; p_amount: number; p_starts_at: string; p_ends_at: string }; Returns: undefined };
+      apply_paid_subscription_upgrade: { Args: { p_request_id: string; p_payment_id: string; p_amount: number }; Returns: undefined };
+      billing_plan_credits: { Args: { p_plan: string }; Returns: number | null };
+      begin_billing_checkout: { Args: { p_provider: string; p_user_id: string; p_product_id: string }; Returns: BillingCheckoutRow };
+      apply_provider_paid_term: { Args: { p_user_id: string; p_provider: string; p_payment_reference: string; p_plan_id: string; p_interval: string; p_starts_at: string; p_ends_at: string }; Returns: string | null };
+      reverse_provider_payment: { Args: { p_provider: string; p_payment_id: string; p_reason: string }; Returns: undefined };
+      refresh_credit_account: { Args: { p_user_id: string }; Returns: CreditAccountRow };
+      record_paid_credit_term: {
+        Args: { p_user_id: string; p_provider: string; p_payment_reference: string; p_plan_id: string;
+          p_interval: string; p_starts_at: string; p_ends_at: string };
+        Returns: string;
+      };
+      revoke_paid_credit_term: { Args: { p_provider: string; p_payment_reference: string }; Returns: undefined };
+      reserve_generation_credits: {
+        Args: { p_user_id: string; p_generation_id: string; p_amount: number; p_lines: Json }; Returns: Json;
+      };
+      create_generation_with_credits: {
+        Args: { p_user_id: string; p_generation_id: string; p_amount: number; p_lines: Json; p_generation: Json; p_rate_version?: string }; Returns: Json;
+      };
+      refund_generation_credits: {
+        Args: { p_user_id: string; p_generation_id: string; p_reason: string }; Returns: undefined;
+      };
+      refresh_due_credit_accounts: { Args: { p_limit?: number }; Returns: number };
+    };
     Enums: Record<never, never>;
     CompositeTypes: Record<never, never>;
   };

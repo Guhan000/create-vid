@@ -8,8 +8,8 @@ let cached: SupabaseClient<Database> | null = null;
  *
  * Use ONLY in server-only paths (Inngest functions, cron, internal admin
  * tooling). It bypasses RLS, so never expose it to the browser. The Next.js
- * server-action / RSC paths must keep using `lib/supabase/server.ts` so RLS
- * stays enforced for user-driven requests.
+ * paths authenticate with `lib/supabase/server.ts` first. Privileged billing
+ * and generation writes must explicitly bind ownership to that verified user.
  */
 export function createAdminClient(): SupabaseClient<Database> {
   if (cached) {

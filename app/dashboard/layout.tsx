@@ -1,5 +1,6 @@
 import { DashboardShell } from "./components/DashboardShell";
-import { getCreditAccount } from "@/lib/billing/server";
+import { BillingAccessBoundary } from "./components/BillingAccessBoundary";
+import { getCreditAccount, getBillingAccess } from "@/lib/billing/server";
 import { createClient } from "@/lib/supabase/server";
 import type { Metadata } from "next";
 
@@ -21,6 +22,7 @@ export default async function DashboardLayout({
   const userEmail = user?.email ?? "—";
   const account = user ? await getCreditAccount(supabase, user.id) : null;
   const credits = account?.balance ?? 0;
+  const access = user ? await getBillingAccess(user.id) : { blocked: false };
 
   return (
     <DashboardShell
@@ -28,7 +30,7 @@ export default async function DashboardLayout({
       credits={credits}
       isSubscribed={Boolean(account?.plan_id)}
     >
-      {children}
+      <BillingAccessBoundary access={access}>{children}</BillingAccessBoundary>
     </DashboardShell>
   );
 }

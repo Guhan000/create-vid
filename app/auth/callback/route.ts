@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { ensureAuthProfile } from "@/lib/auth/profile";
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 
@@ -57,6 +58,16 @@ export async function GET(request: Request): Promise<NextResponse> {
 
   if (!user) {
     return buildRedirect(origin, "/", "auth_session_missing");
+  }
+
+  try {
+    await ensureAuthProfile(user);
+  } catch (error) {
+    console.error(
+      "Auth profile synchronization failed",
+      error instanceof Error ? error.message : "Database request failed",
+    );
+    return buildRedirect(origin, "/", "profile_sync_failed");
   }
 
   const provider = user.app_metadata?.provider;

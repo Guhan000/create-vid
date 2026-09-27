@@ -10,10 +10,7 @@ import {
   type DurationSecondsId,
 } from "@/app/dashboard/components/faceless/constants";
 import { estimateVideoCredits } from "@/lib/billing/credits";
-import {
-  consumeGenerationCredits,
-  refundGenerationCredits,
-} from "@/lib/billing/server";
+import { createGenerationWithCredits } from "@/lib/billing/server";
 import type { VideoGenerationAspect } from "@/lib/video-workflow/types";
 import { dispatchVideoGenerationWorkflow } from "@/lib/video-workflow/dispatch";
 import {
@@ -32,6 +29,7 @@ import {
   type MusicSettings,
 } from "@/lib/music/catalog";
 import { createClient } from "@/lib/supabase/server";
+import { markGenerationFailed } from "@/lib/video-generations/persist";
 import { DEFAULT_STOCK_SETTINGS } from "@/lib/stock-video/types";
 import { MAX_VIDEO_PROMPT_LENGTH } from "@/lib/video-script/limits";
 import { avatarPresetFromObjectKey, isAvatarObjectKey } from "@/lib/avatar/presets";
@@ -149,21 +147,12 @@ export async function requestAvatarVideoGeneration(input: {
     hasMusic: Boolean(musicTrackId),
     hasCaptions: Boolean(captionStyleId && captionStyleId !== CAPTION_OFF_ID),
   });
-  const charge = await consumeGenerationCredits({
+  const charge = await createGenerationWithCredits({
     userId: user.id,
     generationId,
     amount: creditEstimate.total,
     lines: creditEstimate.lines,
-  });
-  if (!charge.ok) {
-    return { ok: false, error: charge.error };
-  }
-
-  const { error: insertError } = await supabase
-    .from("video_generations")
-    .insert({
-      id: generationId,
-      user_id: user.id,
+    generation: {
       status: "running",
       current_step: "scripting",
       prompt: trimmed,
@@ -183,21 +172,9 @@ export async function requestAvatarVideoGeneration(input: {
       music_settings: musicSettings,
       caption_style_id: captionStyleId,
       caption_settings: captionSettings,
-      credit_cost: creditEstimate.total,
-      credit_transaction_id: charge.transactionId,
-    });
-  if (insertError) {
-    await refundGenerationCredits({
-      userId: user.id,
-      generationId,
-      amount: creditEstimate.total,
-      reason: "Refund: avatar generation could not be recorded.",
-    });
-    return {
-      ok: false,
-      error: `Could not record this generation: ${insertError.message}`,
-    };
-  }
+    },
+  });
+  if (!charge.ok) return { ok: false, error: charge.error };
 
   try {
     await dispatchVideoGenerationWorkflow({
@@ -222,23 +199,10 @@ export async function requestAvatarVideoGeneration(input: {
     });
     return { ok: true, generationId };
   } catch (err) {
-    await refundGenerationCredits({
-      userId: user.id,
+    await markGenerationFailed(
       generationId,
-      amount: creditEstimate.total,
-      reason: "Refund: avatar pipeline could not start.",
-    });
-    await supabase
-      .from("video_generations")
-      .update({
-        status: "failed",
-        current_step: null,
-        error_message:
-          err instanceof Error
-            ? `Could not start avatar pipeline: ${err.message}`
-            : "Could not start avatar pipeline.",
-      })
-      .eq("id", generationId);
+      err instanceof Error ? `Could not start pipeline: ${err.message}` : "Could not start pipeline.",
+    );
 
     return {
       ok: false,

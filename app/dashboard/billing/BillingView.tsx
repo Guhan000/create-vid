@@ -1,17 +1,17 @@
 "use client";
 
+import type { BillingAccess } from "@/lib/billing/access";
+import { PaymentButton } from "./PaymentButton";
 import { DashboardToast } from "../components/DashboardToast";
 import {
-  BILLING_UPGRADES_ENABLED,
   getBillingPlan,
-  getPlanCheckoutPath,
   type BillingInterval,
   type BillingPlanId,
 } from "@/lib/billing/credits";
 import type { CreditAccountRow } from "@/lib/types/database";
 import { cn } from "@/lib/utils";
 import { BadgeCheck, Coins, CreditCard, Sparkles } from "lucide-react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
 const planGroups: {
@@ -69,7 +69,7 @@ function IntervalToggle({
                   : "bg-cv-gold-wash text-cv-gold-bright",
               )}
             >
-              −20%
+              Up to 18% off
             </span>
           ) : null}
         </button>
@@ -83,24 +83,24 @@ function PlanCard({
   featured,
   interval,
   currentPlanId,
+  upgradesBlocked,
+  pendingPlanId,
 }: {
   planIds: BillingPlanId[];
   featured?: boolean;
   interval: BillingInterval;
   currentPlanId: string | null;
+  upgradesBlocked: boolean;
+  pendingPlanId?: string | null;
 }): React.ReactElement | null {
   const basePlan = getBillingPlan(planIds[0]);
   if (!basePlan) return null;
-  const currentPlan = getBillingPlan(currentPlanId);
   const isCurrentGroup = currentPlanId !== null && planIds.includes(currentPlanId as BillingPlanId);
   const isCurrentBase = currentPlanId === basePlan.id;
+  const currentPlan = getBillingPlan(currentPlanId);
+  const isLower = currentPlan !== null && basePlan.credits < currentPlan.credits;
   const price = interval === "monthly" ? basePlan.monthlyPrice : basePlan.annualMonthlyPrice;
   const title = basePlan.id === "ultra_meter_1" ? "Ultra Meter" : basePlan.name;
-
-  const ctaLabel = (planCredits: number): string => {
-    if (currentPlan === null) return "Choose plan";
-    return planCredits > currentPlan.credits ? "Upgrade" : "Switch";
-  };
 
   return (
     <li
@@ -137,33 +137,20 @@ function PlanCard({
         <Coins className="h-3.5 w-3.5" aria-hidden />
         {basePlan.credits.toLocaleString()} credits/mo
       </p>
+      <p className="mt-1 text-xs text-cv-text-tertiary">
+        {interval === "yearly" ? `$${(basePlan.annualMonthlyPrice * 12).toLocaleString()} billed yearly. ` : ""}
+        Credits refresh monthly and do not roll over.
+      </p>
 
       <div className="mt-auto pt-4">
         {isCurrentBase ? (
-          <span className="flex w-full items-center justify-center gap-1.5 rounded-[10px] border border-cv-gold-muted px-3 py-2 text-xs font-semibold text-cv-gold-bright">
-            <BadgeCheck className="h-3.5 w-3.5" aria-hidden />
-            Active
-          </span>
-        ) : BILLING_UPGRADES_ENABLED ? (
-          <a
-            href={getPlanCheckoutPath(basePlan.id, interval)}
-            className={cn(
-              "flex w-full items-center justify-center rounded-[10px] px-3 py-2 text-xs font-semibold transition",
-              featured && !isCurrentGroup
-                ? "bg-cv-accent text-cv-accent-ink hover:bg-cv-accent-hover"
-                : "border border-cv-border-strong bg-cv-bg-card text-cv-text-primary hover:border-cv-gold-muted hover:bg-cv-bg-elevated",
-            )}
-          >
-            {ctaLabel(basePlan.credits)}
-          </a>
+          <PaymentButton portal className="flex w-full items-center justify-center rounded-[10px] border border-cv-gold-muted px-3 py-2 text-xs font-semibold text-cv-gold-bright" />
+        ) : isLower ? (
+          <p className="py-2 text-center text-xs text-cv-text-tertiary">Downgrades unavailable</p>
         ) : (
-          <button
-            type="button"
-            disabled
-            className="flex w-full cursor-not-allowed items-center justify-center rounded-[10px] border border-cv-border bg-cv-bg-card px-3 py-2 text-xs font-semibold text-cv-text-tertiary opacity-75"
-          >
-            Payments paused
-          </button>
+          <PaymentButton plan={basePlan.id} interval={interval} upgradeFrom={currentPlan?.id}
+            disabled={upgradesBlocked || Boolean(pendingPlanId && pendingPlanId !== basePlan.id)} resume={pendingPlanId === basePlan.id}
+            className="flex w-full items-center justify-center rounded-[10px] bg-cv-accent px-3 py-2 text-xs font-semibold text-cv-accent-ink disabled:opacity-60" />
         )}
       </div>
     </li>
@@ -174,10 +161,14 @@ function PlanGrid({
   interval,
   currentPlanId,
   columnsClassName,
+  upgradesBlocked = false,
+  pendingPlanId,
 }: {
   interval: BillingInterval;
   currentPlanId: string | null;
   columnsClassName: string;
+  upgradesBlocked?: boolean;
+  pendingPlanId?: string | null;
 }): React.ReactElement {
   return (
     <ul className={cn("grid items-stretch gap-4 pt-2", columnsClassName)}>
@@ -188,6 +179,8 @@ function PlanGrid({
           featured={group.featured}
           interval={interval}
           currentPlanId={currentPlanId}
+          upgradesBlocked={upgradesBlocked}
+          pendingPlanId={pendingPlanId}
         />
       ))}
     </ul>
@@ -196,17 +189,25 @@ function PlanGrid({
 
 export function BillingView({
   account,
+  access,
+  pendingPlanId = null,
+  syncError = null,
 }: {
   account: CreditAccountRow | null;
+  access: BillingAccess;
+  pendingPlanId?: string | null;
+  syncError?: string | null;
 }): React.ReactElement {
-  const [interval, setInterval] = useState<BillingInterval>("monthly");
   const searchParams = useSearchParams();
+  const router = useRouter();
+  const [selectedInterval, setInterval] = useState<BillingInterval>(searchParams.get("interval") === "yearly" ? "yearly" : "monthly");
+  const interval = access.interval ?? account?.billing_interval ?? selectedInterval;
+  const currentPlanId = access.planId ?? account?.plan_id ?? null;
   const noCreditsNotice = searchParams.get("notice") === "no-credits";
-  const upgradesPausedNotice = searchParams.get("billing") === "upgrades-paused";
+  const confirming = searchParams.get("billing") === "confirming";
   const [noCreditsToastDismissed, setNoCreditsToastDismissed] = useState(false);
-  const [upgradesPausedToastDismissed, setUpgradesPausedToastDismissed] = useState(false);
-  const isSubscribed = Boolean(account?.plan_id);
-  const currentPlan = getBillingPlan(account?.plan_id);
+  const isSubscribed = Boolean(access.subscriptionId || account?.plan_id);
+  const currentPlan = getBillingPlan(currentPlanId);
   const balance = account?.balance ?? 0;
   const usagePct = currentPlan
     ? Math.min(100, Math.round((balance / currentPlan.credits) * 100))
@@ -221,15 +222,16 @@ export function BillingView({
   }, [noCreditsNotice, noCreditsToastDismissed]);
 
   useEffect(() => {
-    if (!upgradesPausedNotice || upgradesPausedToastDismissed) return;
-    const timeout = window.setTimeout(() => {
-      setUpgradesPausedToastDismissed(true);
-    }, 4_000);
-    return () => window.clearTimeout(timeout);
-  }, [upgradesPausedNotice, upgradesPausedToastDismissed]);
-
+    const expectedUpgrade = searchParams.get("upgrade");
+    if ((!confirming && !pendingPlanId) || (!pendingPlanId && !access.blocked && (expectedUpgrade ? currentPlanId === expectedUpgrade : isSubscribed))) return;
+    let attempts = 0;
+    const timer = window.setInterval(() => {
+      router.refresh();
+      if (++attempts >= 24) window.clearInterval(timer);
+    }, 5_000);
+    return () => window.clearInterval(timer);
+  }, [confirming, isSubscribed, router, access.blocked, currentPlanId, searchParams, pendingPlanId]);
   const showNoCreditsToast = noCreditsNotice && !noCreditsToastDismissed;
-  const showUpgradesPausedToast = upgradesPausedNotice && !upgradesPausedToastDismissed;
 
   return (
     <>
@@ -237,11 +239,6 @@ export function BillingView({
         open={showNoCreditsToast}
         message="No credits available."
         onDismiss={() => setNoCreditsToastDismissed(true)}
-      />
-      <DashboardToast
-        open={showUpgradesPausedToast}
-        message="Plan upgrades are paused until payments are enabled."
-        onDismiss={() => setUpgradesPausedToastDismissed(true)}
       />
       <div className="cv-scrollbar-dashboard min-h-0 flex-1 overflow-y-auto overscroll-contain pr-1">
         <div className="space-y-6 pb-6">
@@ -255,10 +252,17 @@ export function BillingView({
             <p className="mt-2 max-w-2xl text-sm leading-relaxed text-cv-text-secondary">
               {isSubscribed
                 ? "Your current credit balance and active subscription plan."
-                : BILLING_UPGRADES_ENABLED
-                  ? "You're on the free plan. Pick a plan to keep generating — every plan refills credits monthly."
-                  : "You're on the free plan. Paid credit upgrades are temporarily paused while payments are being connected."}
+                : "Pick a plan to keep generating. Every plan refills credits monthly. Secure checkout is provided by Dodo Payments."}
             </p>
+            {syncError && <div role="alert" className="mt-3 rounded-lg border border-cv-border p-3 text-sm text-cv-text-secondary"><p>{syncError}</p><button type="button" onClick={() => router.refresh()} className="mt-2 font-semibold underline">Refresh billing status</button></div>}
+            {pendingPlanId && <p role="status" className="mt-3 text-sm text-cv-gold-bright">Upgrade to {getBillingPlan(pendingPlanId)?.name ?? "your selected plan"} pending. Complete its checkout, or refresh if payment already succeeded. Credits update after verification.</p>}
+            {access.blocked && <p role="alert" className="mt-3 text-sm text-red-500">{access.message}</p>}
+            {access.subscriptionId && !currentPlan && <div className="mt-4"><PaymentButton portal /></div>}
+            {access.cancelAtPeriodEnd && <p className="mt-3 text-sm text-cv-text-secondary">Cancellation is scheduled. Your paid access continues until {formatDate(access.renewalAt ?? null)}. Resume renewal in Manage billing before upgrading.</p>}
+            {confirming && <p role="status" className="mt-3 text-sm text-cv-text-secondary">
+              {!access.blocked && (searchParams.get("upgrade") ? currentPlanId === searchParams.get("upgrade") : Boolean(account?.plan_id)) ? "Your paid plan is active." : "We’re waiting for payment confirmation. Credits appear after your payment is verified; this can take several minutes. You can refresh this page later."}
+            </p>}
+            {searchParams.get("billing") === "cancelled" && <p role="status" className="mt-3 text-sm text-cv-text-secondary">Checkout was closed. No new credits have been added.</p>}
           </div>
 
         {isSubscribed ? (
@@ -298,21 +302,22 @@ export function BillingView({
                   <dt className="text-cv-text-tertiary">Plan</dt>
                   <dd className="flex items-center gap-1.5 font-medium text-cv-gold-bright">
                     <BadgeCheck className="h-3.5 w-3.5" aria-hidden />
-                    {currentPlan?.name ?? account?.plan_id}
+                    {currentPlan?.name ?? currentPlanId}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-3">
                   <dt className="text-cv-text-tertiary">Interval</dt>
                   <dd className="font-medium capitalize text-cv-text-secondary">
-                    {account?.billing_interval ?? "-"}
+                    {interval}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-3">
-                  <dt className="text-cv-text-tertiary">Renews</dt>
+                  <dt className="text-cv-text-tertiary">Credit period ends</dt>
                   <dd className="text-right font-medium text-cv-text-secondary">
                     {formatDate(account?.current_period_ends_at ?? null)}
                   </dd>
                 </div>
+                {access.renewalAt && <div className="flex justify-between gap-3"><dt className="text-cv-text-tertiary">{access.cancelAtPeriodEnd ? "Paid access ends" : "Payment renewal"}</dt><dd className="text-right text-cv-text-secondary">{formatDate(access.renewalAt)}</dd></div>}
               </dl>
             </div>
 
@@ -322,14 +327,16 @@ export function BillingView({
                 <div className="flex items-center gap-2">
                   <CreditCard className="h-4 w-4 text-cv-gold-bright" aria-hidden />
                   <h2 className="text-sm font-semibold text-cv-text-primary">
-                    Upgrade or add credits
+                    Plans
                   </h2>
                 </div>
-                <IntervalToggle interval={interval} onChange={setInterval} />
+                <span className="text-xs text-cv-text-secondary">{interval === "yearly" ? "Yearly billing" : "Monthly billing"} · upgrades start a new billing cycle</span>
               </div>
               <PlanGrid
                 interval={interval}
-                currentPlanId={account?.plan_id ?? null}
+                currentPlanId={currentPlanId}
+                pendingPlanId={pendingPlanId}
+                upgradesBlocked={Boolean(syncError) || access.blocked || Boolean(access.cancelAtPeriodEnd) || (Boolean(access.subscriptionId) && access.status !== "active")}
                 columnsClassName="sm:grid-cols-2 2xl:grid-cols-4"
               />
             </div>
