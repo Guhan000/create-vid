@@ -1,6 +1,8 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
+import { markGenerationFailed } from "@/lib/video-generations/persist";
+import { createAdminClient } from "@/lib/supabase/admin";
 import type {
   VideoGenerationScene,
   VideoGenerationStatus,
@@ -21,10 +23,7 @@ import type {
   VideoGenerationVideoTypeId,
 } from "@/lib/types/database";
 import { estimateVideoCredits } from "@/lib/billing/credits";
-import {
-  consumeGenerationCredits,
-  refundGenerationCredits,
-} from "@/lib/billing/server";
+import { createGenerationWithCredits } from "@/lib/billing/server";
 import type {
   VideoGenerationAspect,
   VideoGenerationMode,
@@ -199,14 +198,17 @@ export async function deleteVideoGeneration(
   if (!user) {
     return { ok: false, error: "You must be signed in." };
   }
-  const { error } = await supabase
+  const { data: deleted, error } = await createAdminClient()
     .from("video_generations")
     .delete()
+    .neq("status", "running")
     .eq("id", id)
-    .eq("user_id", user.id);
+    .eq("user_id", user.id)
+    .select("id");
   if (error) {
     return { ok: false, error: error.message };
   }
+  if (!deleted?.length) return { ok: false, error: "Only your finished generations can be deleted." };
   return { ok: true };
 }
 
@@ -404,21 +406,12 @@ export async function retryVideoGeneration(
               hasMusic: Boolean(source.music_track_id),
               hasCaptions: Boolean(source.caption_style_id && source.caption_style_id !== "off"),
             });
-  const charge = await consumeGenerationCredits({
+  const charge = await createGenerationWithCredits({
     userId: user.id,
     generationId,
     amount: creditEstimate.total,
     lines: creditEstimate.lines,
-  });
-  if (!charge.ok) {
-    return { ok: false, error: charge.error };
-  }
-
-  const { error: insertError } = await supabase
-    .from("video_generations")
-    .insert({
-      id: generationId,
-      user_id: user.id,
+    generation: {
       status: "running",
       current_step: "scripting",
       prompt: source.prompt,
@@ -444,22 +437,9 @@ export async function retryVideoGeneration(
       caption_settings: source.caption_settings,
       transition_preset: source.transition_preset,
       transform_preset: source.transform_preset,
-      credit_cost: creditEstimate.total,
-      credit_transaction_id: charge.transactionId,
-    });
-
-  if (insertError) {
-    await refundGenerationCredits({
-      userId: user.id,
-      generationId,
-      amount: creditEstimate.total,
-      reason: "Refund: retry generation could not be recorded.",
-    });
-    return {
-      ok: false,
-      error: `Could not create retry generation: ${insertError.message}`,
-    };
-  }
+    },
+  });
+  if (!charge.ok) return { ok: false, error: charge.error };
 
   try {
     await dispatchVideoGenerationWorkflow({
@@ -497,23 +477,10 @@ export async function retryVideoGeneration(
     });
     return { ok: true, generationId };
   } catch (err) {
-    await refundGenerationCredits({
-      userId: user.id,
+    await markGenerationFailed(
       generationId,
-      amount: creditEstimate.total,
-      reason: "Refund: retry pipeline could not start.",
-    });
-    await supabase
-      .from("video_generations")
-      .update({
-        status: "failed",
-        current_step: null,
-        error_message:
-          err instanceof Error
-            ? `Could not restart pipeline: ${err.message}`
-            : "Could not restart pipeline.",
-      })
-      .eq("id", generationId);
+      err instanceof Error ? `Could not start pipeline: ${err.message}` : "Could not start pipeline.",
+    );
 
     return {
       ok: false,

@@ -17,10 +17,7 @@ import {
   type VideoTypeId,
 } from "@/app/dashboard/components/faceless/constants";
 import { estimateVideoCredits } from "@/lib/billing/credits";
-import {
-  consumeGenerationCredits,
-  refundGenerationCredits,
-} from "@/lib/billing/server";
+import { createGenerationWithCredits } from "@/lib/billing/server";
 import {
   CAPTION_OFF_ID,
   DEFAULT_CAPTION_SETTINGS,
@@ -43,6 +40,7 @@ import {
 } from "@/lib/music/catalog";
 import { DEFAULT_STOCK_SETTINGS } from "@/lib/stock-video/types";
 import { createClient } from "@/lib/supabase/server";
+import { markGenerationFailed } from "@/lib/video-generations/persist";
 import { MAX_VIDEO_PROMPT_LENGTH } from "@/lib/video-script/limits";
 import { normalizeVideoStyleId } from "@/lib/video-styles/catalog";
 
@@ -183,8 +181,8 @@ export async function requestFacelessVideoGeneration(input: {
     return { ok: false, error: "Pick a visual style to continue." };
   }
 
-  // Pre-insert the row using the user's session (RLS check `auth.uid() = user_id`).
-  // The same id becomes the R2 folder for every asset.
+  // The authenticated user's ID owns both the atomic reservation and generation.
+  // The generation ID also becomes the R2 folder for every asset.
   const generationId = crypto.randomUUID();
   const creditEstimate = estimateVideoCredits({
     family: "faceless",
@@ -197,21 +195,12 @@ export async function requestFacelessVideoGeneration(input: {
     hasMusic: Boolean(musicTrackId),
     hasCaptions: Boolean(captionStyleId && captionStyleId !== CAPTION_OFF_ID),
   });
-  const charge = await consumeGenerationCredits({
+  const charge = await createGenerationWithCredits({
     userId: user.id,
     generationId,
     amount: creditEstimate.total,
     lines: creditEstimate.lines,
-  });
-  if (!charge.ok) {
-    return { ok: false, error: charge.error };
-  }
-
-  const { error: insertError } = await supabase
-    .from("video_generations")
-    .insert({
-      id: generationId,
-      user_id: user.id,
+    generation: {
       status: "running",
       current_step: "scripting",
       prompt: trimmed,
@@ -231,21 +220,9 @@ export async function requestFacelessVideoGeneration(input: {
       caption_settings: captionSettings,
       transition_preset: transitionPreset,
       transform_preset: transformPreset,
-      credit_cost: creditEstimate.total,
-      credit_transaction_id: charge.transactionId,
-    });
-  if (insertError) {
-    await refundGenerationCredits({
-      userId: user.id,
-      generationId,
-      amount: creditEstimate.total,
-      reason: "Refund: generation could not be recorded.",
-    });
-    return {
-      ok: false,
-      error: `Could not record this generation: ${insertError.message}`,
-    };
-  }
+    },
+  });
+  if (!charge.ok) return { ok: false, error: charge.error };
 
   try {
     await dispatchVideoGenerationWorkflow({
@@ -270,24 +247,10 @@ export async function requestFacelessVideoGeneration(input: {
     });
     return { ok: true, generationId };
   } catch (err) {
-    await refundGenerationCredits({
-      userId: user.id,
+    await markGenerationFailed(
       generationId,
-      amount: creditEstimate.total,
-      reason: "Refund: generation pipeline could not start.",
-    });
-    // Pipeline dispatch failed — mark the row so the user isn't stuck on "running" forever.
-    await supabase
-      .from("video_generations")
-      .update({
-        status: "failed",
-        current_step: null,
-        error_message:
-          err instanceof Error
-            ? `Could not start pipeline: ${err.message}`
-            : "Could not start pipeline.",
-      })
-      .eq("id", generationId);
+      err instanceof Error ? `Could not start pipeline: ${err.message}` : "Could not start pipeline.",
+    );
 
     const message =
       err instanceof Error ? err.message : "Could not start video generation.";

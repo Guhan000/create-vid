@@ -32,9 +32,9 @@ function isPublicPath(pathname: string): boolean {
 
 export async function updateSession(request: NextRequest): Promise<NextResponse> {
   const response = NextResponse.next({ request });
-  // Legal disclosures must render for signed-out visitors and crawlers even
-  // when the authentication service is unavailable.
-  if (isPublicLegalPath(request.nextUrl.pathname)) {
+  // Legal pages need no session; Dodo authenticates its webhook with a signature.
+  // Neither path should depend on Supabase authentication availability.
+  if (isPublicLegalPath(request.nextUrl.pathname) || request.nextUrl.pathname === "/api/billing/webhook") {
     return response;
   }
 

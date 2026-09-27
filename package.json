@@ -16,7 +16,12 @@
     "remotion:studio": "remotion studio remotion/index.tsx",
     "remotion:render": "remotion render remotion/index.tsx",
     "remotion:lambda:deploy-function": "remotion lambda functions deploy --timeout=240 --memory=3008 --disk=8192",
-    "remotion:lambda:deploy-site": "remotion lambda sites create remotion/index.tsx --site-name creat-vid"
+    "remotion:lambda:deploy-site": "remotion lambda sites create remotion/index.tsx --site-name creat-vid",
+    "test:billing": "node tests/billing/lifecycle.test.mjs && node --experimental-strip-types tests/billing/economics.test.mjs && node --experimental-strip-types tests/billing/dodo.test.mjs && node --experimental-strip-types tests/billing/scheduler.test.mjs && node tests/billing/provider-flow.test.mjs && node tests/billing/ui.test.mjs",
+    "billing:margin": "node --experimental-strip-types scripts/billing-margin.mjs",
+    "credits-scheduler:dev": "wrangler dev --config wrangler.credit-scheduler.jsonc --test-scheduled",
+    "credits-scheduler:deploy": "wrangler deploy --config wrangler.credit-scheduler.jsonc --env=\"\"",
+    "credits-scheduler:types": "wrangler types workers/credit-scheduler-env.d.ts --config wrangler.credit-scheduler.jsonc --env-interface CreditSchedulerEnv --include-runtime=false && node scripts/scope-credit-scheduler-types.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1032.0",
@@ -31,6 +36,7 @@
     "@supabase/ssr": "^0.9.0",
     "@supabase/supabase-js": "^2.99.1",
     "clsx": "^2.1.1",
+    "dodopayments": "^2.52.0",
     "inngest": "^4.2.4",
     "lucide-react": "^0.577.0",
     "next": "^16.2.11",
@@ -41,11 +47,13 @@
     "tailwind-merge": "^3.5.0"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.5.8",
     "@opennextjs/cloudflare": "^1.20.2",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "esbuild": "0.25.0",
     "eslint": "^9",
     "eslint-config-next": "16.1.6",
     "tailwindcss": "^4",

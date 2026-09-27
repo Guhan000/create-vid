@@ -15,7 +15,12 @@ export type BillingPlanId =
 
 export type BillingInterval = "monthly" | "yearly";
 
-export const BILLING_UPGRADES_ENABLED = false;
+// Credit enforcement is always active; only verified payments grant paid terms.
+
+export const CREDIT_RATE_VERSION = "2026-09-27";
+export const MIN_GENERATION_CREDITS: Record<VideoGenerationDuration, number> = {
+  30: 100, 60: 180, 90: 260,
+};
 
 export type CreditLine = {
   key: string;
@@ -80,16 +85,16 @@ export const BILLING_PLANS: {
   {
     id: "standard",
     name: "Standard",
-    annualMonthlyPrice: 39,
-    monthlyPrice: 49,
+    annualMonthlyPrice: 32,
+    monthlyPrice: 39,
     credits: 3900,
     description: "For creators testing weekly short-form ideas.",
   },
   {
     id: "pro",
     name: "Pro",
-    annualMonthlyPrice: 89,
-    monthlyPrice: 99,
+    annualMonthlyPrice: 82,
+    monthlyPrice: 89,
     credits: 8900,
     featured: true,
     description: "For channels publishing several videos every week.",
@@ -97,17 +102,17 @@ export const BILLING_PLANS: {
   {
     id: "ultra_pro",
     name: "Ultra Pro",
-    annualMonthlyPrice: 189,
+    annualMonthlyPrice: 192,
     monthlyPrice: 199,
-    credits: 18900,
+    credits: 19900,
     description: "For heavy creators using premium AI video modes.",
   },
   {
     id: "ultra_meter_1",
     name: "Ultra Meter 1",
-    annualMonthlyPrice: 289,
+    annualMonthlyPrice: 282,
     monthlyPrice: 299,
-    credits: 28900,
+    credits: 29900,
     description: "Metered scale for agencies and multi-channel teams.",
   },
 ];
@@ -155,7 +160,7 @@ export function getPlanCheckoutPath(
   planId: BillingPlanId,
   interval: BillingInterval,
 ): string {
-  return `/api/billing/subscribe?plan=${planId}&interval=${interval}`;
+  return `/dashboard/billing?plan=${planId}&interval=${interval}`;
 }
 
 function pushCommonLines(
@@ -260,16 +265,23 @@ export function estimateVideoCredits(input: CreditEstimateInput): CreditEstimate
       lines,
       "Character video model",
       input.talkingCharacterQuality === "high"
-        ? "FLUX 2 Max character image plus Pruna P-Video 720p."
-        : "FLUX 2 Max character image plus Pruna P-Video 1080p.",
+        ? "FLUX 2 Max character images plus Pruna P-Video Avatar 720p."
+        : "FLUX 2 Max character images plus Pruna P-Video Avatar 1080p.",
       VISUAL_CREDITS.talking_character[input.talkingCharacterQuality][
         input.durationSeconds
       ],
     );
   }
 
-  return {
-    total: lines.reduce((sum, line) => sum + line.credits, 0),
-    lines,
-  };
+  const subtotal = lines.reduce((sum, line) => sum + line.credits, 0);
+  const minimum = MIN_GENERATION_CREDITS[input.durationSeconds];
+  if (subtotal < minimum) {
+    lines.push({
+      key: "processing_minimum",
+      label: "Minimum processing charge",
+      detail: `${input.durationSeconds}s generation minimum, including rendering and job processing.`,
+      credits: minimum - subtotal,
+    });
+  }
+  return { total: Math.max(subtotal, minimum), lines };
 }
