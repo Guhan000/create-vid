@@ -194,10 +194,25 @@ test('browser roles cannot forge charges, paid terms, profile plans, or generati
     await assert.rejects(query('update video_generations set credit_cost=99999 where id=$1',[gen]),/permission denied/);
     await assert.rejects(query("update video_generations set status='failed' where id=$1",[gen]),/permission denied/);
     await assert.rejects(query("update profiles set current_plan_id='pro' where id=$1",[id]),/permission denied/);
-    await query("update profiles set full_name='Allowed' where id=$1",[id]);
+    await assert.rejects(query("update profiles set full_name='Blocked' where id=$1",[id]),/permission denied/);
     const rows=(await query('select * from credit_accounts')).rows;
     assert.equal(rows.length,1);
     assert.equal(rows[0].user_id,id);
+  } finally { await db.exec('reset role'); }
+});
+test('auth trigger creates profiles while browser profile writes stay revoked', async()=>{
+  const id=randomUUID();
+  await query(`insert into auth.users(id,raw_user_meta_data) values($1,$2)`,[id,{
+    email:'new@example.test',full_name:'New User',avatar_url:'https://example.test/avatar.png'
+  }]);
+  const profile=(await query('select * from profiles where id=$1',[id])).rows[0];
+  assert.equal(profile.email,'new@example.test');
+  assert.equal(profile.full_name,'New User');
+  assert.equal(profile.current_plan_id,null);
+  await db.exec('set role authenticated');
+  try {
+    await assert.rejects(query("insert into profiles(id,email) values($1,'forged@example.test')",[randomUUID()]),/permission denied/);
+    await assert.rejects(query("update profiles set full_name='Forged' where id=$1",[id]),/permission denied/);
   } finally { await db.exec('reset role'); }
 });
 test('service role can run full lifecycle and scheduler with least privileges', async()=>{
