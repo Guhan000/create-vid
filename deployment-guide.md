@@ -509,9 +509,13 @@ Never point local workflow or scheduler at production Supabase unless intentiona
 
 # deployment after editing variables
 npx wrangler secret bulk .env.prod --config wrangler.jsonc
-npx wrangler secret bulk .env.video-workflow.prod --config wrangler.video-workflow.jsonc
-npx wrangler secret bulk .env.social-scheduler.prod --config wrangler.social-scheduler.jsonc
-
-npm run video-workflow:deploy
-npm run social-scheduler:deploy
 npm run deploy
+
+npm run credits-scheduler:secrets:prod
+npm run credits-scheduler:deploy
+
+npm run social-scheduler:secrets:prod
+npm run social-scheduler:deploy
+
+npm run video-workflow:secrets:prod
+npm run video-workflow:deploy

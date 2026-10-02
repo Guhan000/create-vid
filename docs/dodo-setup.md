@@ -49,6 +49,26 @@ npm run credits-scheduler:deploy
 
 Use the Supabase project URL and service-role key for the same database as the production app. This Worker calls Supabase's HTTPS RPC API, not a direct PostgreSQL connection. It has no public HTTP handler; `workers_dev` and preview URLs are disabled. Dodo and video-provider credentials are unnecessary here.
 
+For the production environment, keep the following ignored local file:
+
+```dotenv
+# .env.credits-workflow.prod
+SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+SUPABASE_SERVICE_ROLE_KEY=YOUR_PRODUCTION_SERVICE_ROLE_KEY
+```
+
+Upload that file to Cloudflare as encrypted Worker secrets, then deploy and tail the explicitly named production environment:
+
+```sh
+npm run credits-scheduler:secrets:prod
+npm run credits-scheduler:deploy
+npm run credits-scheduler:tail
+```
+
+The secrets command validates that both values are present and rejects unrelated keys before contacting Cloudflare.
+
+The env file is only an input to `wrangler secret bulk`; `wrangler deploy` does not publish it as plaintext. The file remains ignored by Git. Keep only these two keys in it. Do not add Dodo, R2, AWS, video, browser, or public Supabase keys to this Worker.
+
 For staging, append `--env staging` to both secret commands and deploy with `npx wrangler deploy --config wrangler.credit-scheduler.jsonc --env staging`. Use a separate staging database and test-mode Dodo products. Cron Trigger changes can take time to propagate; verify the deployed Trigger and invocation logs in the Cloudflare dashboard. [Cloudflare Cron Triggers](https://developers.cloudflare.com/workers/configuration/cron-triggers/).
 
 For local testing, `npm run credits-scheduler:dev` enables scheduled-event testing. Trigger `/__scheduled` only with local/test database credentials configured. `npm run test:billing` tests scheduler behavior using mocked HTTP and an in-memory SQL database, with no remote writes.

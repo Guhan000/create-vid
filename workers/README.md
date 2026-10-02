@@ -24,6 +24,15 @@ npx wrangler secret put YOUTUBE_CLIENT_SECRET --config wrangler.social-scheduler
 npx wrangler deploy --config wrangler.social-scheduler.jsonc
 ```
 
+For production, keep only the five credentials above in
+`.env.social-scheduler.prod`. `SOCIAL_SCHEDULER_BATCH_SIZE` is a normal
+`vars` binding in `wrangler.social-scheduler.jsonc`; it must not be uploaded as
+a secret. Validate and upload the secret file with:
+
+```bash
+npm run social-scheduler:secrets:prod
+```
+
 ## Video Generation Workflow
 
 `workers/video-generation-workflow.ts` orchestrates video generation with
@@ -46,6 +55,14 @@ Required Worker env:
 - `VIDEO_WORKFLOW_TRIGGER_SECRET`
 - `VIDEO_WORKFLOW_EXECUTOR_URL`, or `NEXT_PUBLIC_APP_URL` so the Worker can
   call `/api/internal/video-workflow/step`
+
+The production executor URLs are normal `vars` bindings in
+`wrangler.video-workflow.jsonc`. Keep only `VIDEO_WORKFLOW_TRIGGER_SECRET` in
+`.env.video-workflow.prod`, then upload it with:
+
+```bash
+npm run video-workflow:secrets:prod
+```
 
 Run locally:
 
