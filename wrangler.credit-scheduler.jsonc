@@ -24,6 +24,20 @@
     "head_sampling_rate": 1
   },
   "env": {
+    "production": {
+      "name": "creatvid-credit-scheduler",
+      "triggers": {
+        "crons": [
+          "*/15 * * * *"
+        ]
+      },
+      "secrets": {
+        "required": [
+          "SUPABASE_URL",
+          "SUPABASE_SERVICE_ROLE_KEY"
+        ]
+      }
+    },
     "staging": {
       "name": "creatvid-credit-scheduler-staging",
       "triggers": {

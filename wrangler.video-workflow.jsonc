@@ -12,6 +12,10 @@
       "enabled": true
     }
   },
+  "vars": {
+    "VIDEO_WORKFLOW_EXECUTOR_URL": "https://creatvid.com/api/internal/video-workflow/step",
+    "NEXT_PUBLIC_APP_URL": "https://creatvid.com"
+  },
   "workflows": [
     {
       "name": "creatvid-video-generation-workflow",
