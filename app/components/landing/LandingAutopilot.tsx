@@ -115,7 +115,7 @@ export function LandingAutopilot(): React.ReactElement {
           </h2>
           <p className="mt-4 text-base leading-relaxed text-cv-text-secondary">
             Drop finished videos onto the calendar and CreatVid publishes them
-            at the time you pick &mdash; no reminders, no phone in hand at 6PM.
+            at the time you pick &mdash; no reminders needed.
           </p>
           <ul className="mt-6 flex flex-col gap-3">
             {[

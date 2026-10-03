@@ -160,7 +160,7 @@ export function LandingHero(): React.ReactElement {
           className="cv-animate-fade-up mx-auto mt-5 max-w-[600px] text-lg leading-normal text-cv-text-secondary"
           style={enter(0.16)}
         >
-          Script, visuals, AI voice, editing, and publishing—all in one platform. Create faceless videos people watch, share, and monetize faster.
+          Script, visuals, AI voice, editing, and publishing - all in one platform. Create videos people watch, share, and monetize faster.
         </p>
 
         <div

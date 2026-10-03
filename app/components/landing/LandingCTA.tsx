@@ -99,9 +99,6 @@ export function LandingCTA(): React.ReactElement {
           >
             Your next post is one topic away
           </h2>
-          <p className="mx-auto mt-4 max-w-xl text-lg leading-relaxed text-cv-text-secondary">
-            Start with 120 free credits. No card, no watermark on your trial.
-          </p>
           <div className="mt-8 flex justify-center">
             <LoginButton className="h-auto w-auto gap-2 whitespace-nowrap rounded-md border-0 bg-cv-accent px-[30px] py-[15px] text-base font-semibold text-cv-accent-ink shadow-glow hover:brightness-[1.08] sm:w-auto md:w-auto dark:border-0 dark:hover:brightness-[1.08]">
               Create your first video

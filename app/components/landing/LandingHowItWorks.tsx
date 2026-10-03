@@ -219,9 +219,6 @@ export function LandingHowItWorks(): React.ReactElement {
           Start with your first topic
           <ArrowRight className="h-4 w-4" aria-hidden />
         </LoginButton>
-        <p className="mt-3 font-mono text-caption font-medium text-cv-text-tertiary">
-          120 free credits · no card needed
-        </p>
       </Reveal>
     </section>
   );
