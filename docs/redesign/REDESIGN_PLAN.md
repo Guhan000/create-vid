@@ -92,16 +92,24 @@ server actions, confirm dialogs, toasts). Library redirects. Removed `HistoryGri
 | D3 | **Projects** (was History + Library) | `/dashboard/history` · `HistoryGrid`, `VideoHistoryCard` | Two pages with overlapping content, 29 hex colors in card | Toolbar (search, mode filter, status filter, sort) + responsive VideoTile grid `auto-fill minmax(180px,1fr)`. Row actions in DropdownMenu (Download, Schedule, Duplicate, Delete with confirm). Skeleton + empty + no-results states. | P0 | 🟨 built, needs signed-in visual check |
 | D4 | Library redirect | `/dashboard/library` | Separate page | `redirect('/dashboard/history')`; delete `LibraryHome.tsx` after D3 ships | P1 | 🟨 built, needs signed-in visual check |
 
-### Phase 2 · Create flows (the money path)
+### Phase 2 · Create flows (the money path) — restyled 2026-10-03
+
+**Scope rule from here on: UI only.** No changes to state, handlers, validation, server actions, credit logic,
+or interaction model (modals stay modals). Verified by diffing each form: outside class strings, the only changes are
+one import and lint-ignore comments on caption color constants.
+
+Known issue found (not fixed, functional): `FacelessVideoForm` sets `generateMessage` (including server errors from
+Generate) but never renders it, so on Faceless/Gameplay a failed Generate shows no message. Avatar passes its hint to
+`GenerateBar`. One-line fix (`hint={generateMessage}`) when you approve a functional change.
 
 | ID | Page | Route / file | Today | Target | Pri | Status |
 |---|---|---|---|---|---|---|
-| C1 | **Create · Faceless** | `/dashboard/create/faceless` · `FacelessVideoForm` (2,275), `VideoPreviewPanel`, `PickerModal`, `GenerateBar` | One giant form, pickers in modals | `SplitWorkspace`: left = form in clear sections (Topic → Style → Voice → Music → Captions → Format), each a `FormSection` file; right = sticky 9:16 live preview + cost estimate + Generate. Voice/music pickers become inline OptionCard lists with preview play (modal only on mobile). After submit: preview panel becomes PipelineSteps with live status. | P0 | ⬜ |
-| C2 | Create · Avatar / Talking Character | `/dashboard/create/avatar`, `/talking-character` · `AvatarVideoForm` (1,480) | Separate long form | Same `SplitWorkspace` and section components as C1; share Voice, Captions, Format sections. | P1 | ⬜ |
-| C3 | Create · Gameplay | `/dashboard/create/gameplay` · `GameplayVideoForm` | Separate styling | Same template; clip picker as OptionCard grid. | P1 | ⬜ |
-| C4 | Mode switcher | `CreateVideoTabs.tsx` | Custom tabs | Underline Tabs in the topbar breadcrumb area, or a compact mode select on mobile. | P1 | ⬜ |
-| C5 | Credit estimate + upgrade | `CreditEstimateCard`, `BillingAccessBoundary`, upgrade popup | Separate card styles | Inline estimate row above Generate ("Uses 12 credits · 188 left"). Not-enough-credits = inline warning Alert + "Get credits" button; Dialog only if user clicks it. | P1 | ⬜ |
-| C6 | Generation status | `GenerationPanel.tsx`, toasts | Ad-hoc panel | `PipelineSteps` + success toast with "Open project" action; failure = danger Alert with retry. | P0 | ⬜ |
+| C1 | **Create · Faceless** | `/dashboard/create/faceless` · `FacelessVideoForm` (2,275), `VideoPreviewPanel`, `PickerModal`, `GenerateBar` | One giant form, pickers in modals | `SplitWorkspace`: left = form in clear sections (Topic → Style → Voice → Music → Captions → Format), each a `FormSection` file; right = sticky 9:16 live preview + cost estimate + Generate. Voice/music pickers become inline OptionCard lists with preview play (modal only on mobile). After submit: preview panel becomes PipelineSteps with live status. | P0 | 🟨 restyled in place (UI-only rule). File split + inline pickers deferred: they would move logic |
+| C2 | Create · Avatar / Talking Character | `/dashboard/create/avatar`, `/talking-character` · `AvatarVideoForm` (1,480) | Separate long form | Same `SplitWorkspace` and section components as C1; share Voice, Captions, Format sections. | P1 | 🟨 restyled in place |
+| C3 | Create · Gameplay | `/dashboard/create/gameplay` · `GameplayVideoForm` | Separate styling | Same template; clip picker as OptionCard grid. | P1 | 🟨 restyled (shares the Faceless form) |
+| C4 | Mode switcher | `CreateVideoTabs.tsx` | Custom tabs | Underline Tabs in the topbar breadcrumb area, or a compact mode select on mobile. | P1 | 🟨 restyled |
+| C5 | Credit estimate + upgrade | `CreditEstimateCard`, `BillingAccessBoundary`, upgrade popup | Separate card styles | Inline estimate row above Generate ("Uses 12 credits · 188 left"). Not-enough-credits = inline warning Alert + "Get credits" button; Dialog only if user clicks it. | P1 | 🟨 GenerateBar restyled; credit flow untouched. `CreditEstimateCard` is unused |
+| C6 | Generation status | `GenerationPanel.tsx`, toasts | Ad-hoc panel | `PipelineSteps` + success toast with "Open project" action; failure = danger Alert with retry. | P0 | 🟨 covered by Projects/Home PipelineSteps (Phase 1); submit flow untouched |
 
 ### Phase 3 · Distribution and account
 

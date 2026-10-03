@@ -1,5 +1,6 @@
 "use client";
 
+import { buttonClasses } from "@/app/components/ui/Button";
 import { cn } from "@/lib/utils";
 import { ArrowRight, ImageIcon, Loader2, Play } from "lucide-react";
 import { useState } from "react";
@@ -37,27 +38,27 @@ export function FormSection({
   return (
     <section
       className={cn(
-        "border-b border-cv-border py-5 last:border-b-0 sm:py-6",
+        "border-b border-cv-border py-6 first:pt-0 last:border-b-0",
         className,
       )}
     >
-      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2 className="text-[15px] font-semibold tracking-tight text-cv-text-primary">
+      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2 className="font-sans text-title font-semibold tracking-normal text-cv-text-primary">
           {title}
           {required ? (
-            <span className="ml-1 text-cv-accent" aria-hidden>
+            <span className="ml-1 text-cv-text-tertiary" aria-hidden>
               *
             </span>
           ) : null}
         </h2>
         {hint ? (
-          <span id={hintId} className="text-xs text-cv-text-tertiary">
+          <span id={hintId} className="text-caption text-cv-text-tertiary">
             {hint}
           </span>
         ) : null}
       </div>
       {description ? (
-        <p id={descriptionId} className="-mt-2 mb-3 text-xs leading-relaxed text-cv-text-tertiary">
+        <p id={descriptionId} className="-mt-2 mb-4 text-body text-cv-text-secondary">
           {description}
         </p>
       ) : null}
@@ -92,7 +93,7 @@ export function SegmentedControl<T extends string | number>({
       role="group"
       aria-label={ariaLabel}
       className={cn(
-        "flex w-full gap-0.5 rounded-md border border-cv-border bg-cv-bg-elevated p-[3px]",
+        "flex w-full gap-0.5 rounded-md border border-cv-border bg-cv-bg-deep p-[3px]",
         className,
       )}
     >
@@ -108,11 +109,12 @@ export function SegmentedControl<T extends string | number>({
               if (!selected) onChange(option.id);
             }}
             className={cn(
-              "flex min-h-9 flex-1 items-baseline justify-center gap-1.5 rounded-xs px-2 py-2 text-[12.5px] transition-colors",
+              "flex min-h-8 flex-1 items-baseline justify-center gap-1.5 rounded-sm px-2 py-1.5 text-label font-medium transition-colors duration-fast ease-cv",
+              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
               selected
-                ? "bg-cv-bg-card font-semibold text-cv-text-primary shadow-[inset_0_0_0_1px_rgba(255,255,255,0.1)]"
-                : "font-medium text-cv-text-secondary hover:text-cv-text-primary",
-              option.disabled && "cursor-default opacity-50",
+                ? "bg-cv-bg-elevated text-cv-text-primary shadow-[inset_0_0_0_1px_var(--cv-border-strong)]"
+                : "text-cv-text-secondary hover:text-cv-text-primary",
+              option.disabled && "cursor-default opacity-45",
             )}
           >
             <span className="self-center whitespace-nowrap leading-tight">
@@ -121,7 +123,7 @@ export function SegmentedControl<T extends string | number>({
             {option.sublabel ? (
               <span
                 className={cn(
-                  "hidden self-center whitespace-nowrap text-[11px] font-normal leading-tight sm:inline",
+                  "hidden self-center whitespace-nowrap text-caption font-normal sm:inline",
                   selected ? "text-cv-text-secondary" : "text-cv-text-tertiary",
                 )}
               >
@@ -162,7 +164,7 @@ export function MediaThumb({
   return (
     <span
       className={cn(
-        "relative block w-full overflow-hidden rounded-md border border-cv-border bg-cv-bg-deep",
+        "relative block w-full overflow-hidden rounded-sm border border-cv-border bg-cv-bg-deep",
         aspectClass,
         className,
       )}
@@ -234,24 +236,25 @@ export function OptionCard({
       onClick={onSelect}
       aria-pressed={selected}
       className={cn(
-        "group flex min-w-0 flex-col gap-1.5 rounded-xl border p-1.5 text-left transition-colors",
+        "group flex min-w-0 flex-col gap-2 rounded-lg border p-2 text-left transition-colors duration-fast ease-cv",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cv-bg-deep",
         selected
-          ? "border-cv-gold-bright bg-cv-gold-wash"
-          : "border-cv-border bg-cv-bg-surface hover:border-cv-border-strong hover:bg-cv-bg-elevated",
+          ? "border-cv-gold-muted bg-cv-accent-wash"
+          : "border-cv-border bg-cv-bg-card hover:border-cv-border-strong",
         className,
       )}
     >
       {media}
       <span className="min-w-0 px-1 pb-1">
         <span className="flex items-baseline justify-between gap-2">
-          <span className="block truncate text-[13px] font-semibold text-cv-text-primary">
+          <span className="block truncate text-body font-semibold text-cv-text-primary">
             {title}
           </span>
           {meta ? (
             <span
               className={cn(
-                "shrink-0 font-mono text-[11px] font-medium tabular-nums",
-                selected ? "text-cv-gold-bright" : "text-cv-text-tertiary",
+                "shrink-0 font-mono text-caption font-medium tabular-nums",
+                selected ? "text-cv-accent" : "text-cv-text-tertiary",
               )}
             >
               {meta}
@@ -261,7 +264,7 @@ export function OptionCard({
         {description ? (
           <span
             className={cn(
-              "mt-0.5 block text-xs leading-snug",
+              "mt-0.5 block text-caption",
               selected
                 ? "text-cv-text-secondary"
                 : "text-cv-text-tertiary group-hover:text-cv-text-secondary",
@@ -298,22 +301,25 @@ export function SettingRow({
       type="button"
       onClick={onClick}
       aria-label={`${changeLabel}: ${value}`}
-      className="group flex w-full flex-col gap-3.5 rounded-xl border border-cv-border bg-cv-bg-surface px-4 py-3.5 text-left transition-colors hover:border-cv-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-gold focus-visible:ring-offset-2 focus-visible:ring-offset-cv-bg-deep sm:flex-row sm:items-center sm:justify-between"
+      className="group flex w-full flex-col gap-3 rounded-lg border border-cv-border bg-cv-bg-card p-4 text-left transition-colors duration-fast ease-cv hover:border-cv-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cv-bg-deep sm:flex-row sm:items-center sm:justify-between"
     >
-      <span className="flex min-w-0 flex-1 items-center gap-3.5">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-cv-gold-wash text-cv-gold-bright">
+      <span className="flex min-w-0 flex-1 items-center gap-3">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-md border border-cv-border bg-cv-bg-deep text-cv-text-secondary">
           <Icon className="h-4 w-4" aria-hidden />
         </span>
         <span className="min-w-0">
-          <span className="block truncate text-sm font-semibold leading-5 text-cv-text-primary">
+          <span className="block text-caption text-cv-text-tertiary">{label}</span>
+          <span className="block truncate text-body font-semibold text-cv-text-primary">
             {value}
           </span>
-          <span className="mt-0.5 block font-mono text-xs leading-snug text-cv-text-secondary sm:truncate">
-            {detail ?? label}
-          </span>
+          {detail ? (
+            <span className="block text-caption text-cv-text-secondary sm:truncate">
+              {detail}
+            </span>
+          ) : null}
         </span>
       </span>
-      <span className="inline-flex h-9 w-full shrink-0 items-center justify-center rounded-md border border-cv-border-strong bg-cv-bg-elevated px-3.5 text-[13px] font-semibold text-cv-text-primary transition-colors group-hover:bg-cv-bg-card sm:w-auto">
+      <span className={buttonClasses({ variant: "secondary", size: "sm", className: "pointer-events-none w-full sm:w-auto" })}>
         {changeLabel}
       </span>
     </button>
@@ -354,15 +360,16 @@ export function GenerateBar({
   const showBalance = typeof balance === "number" && Number.isFinite(balance);
   const afterBalance = showBalance ? Math.max(0, balance - estimateCredits) : 0;
   return (
-    <div className="sticky bottom-0 z-10 -mx-1 mt-4 border-t border-cv-border bg-cv-bg-surface px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:rounded-t-lg sm:border-x">
+    <div className="sticky bottom-0 z-sticky -mx-1 mt-6 border-t border-cv-border bg-cv-bg-surface px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:rounded-t-lg sm:border-x sm:px-5">
       <div className="flex items-center gap-3 sm:gap-4">
-        <div className="min-w-0 leading-tight">
-          <p className="truncate font-mono text-[13px] font-medium tabular-nums text-cv-text-secondary">
-            <span className="font-semibold text-cv-gold-bright">
+        <div className="min-w-0">
+          <p className="text-caption text-cv-text-tertiary">Estimated cost</p>
+          <p className="truncate font-mono text-label font-medium tabular-nums text-cv-text-secondary">
+            <span className="font-semibold text-cv-accent">
               {estimateCredits} credits
             </span>
             {showBalance ? (
-              <span className="ml-2.5 text-cv-text-tertiary">
+              <span className="ml-2 text-cv-text-tertiary">
                 {balance.toLocaleString()} → {afterBalance.toLocaleString()}
               </span>
             ) : meta ? (
@@ -377,8 +384,8 @@ export function GenerateBar({
           <p
             role="status"
             className={cn(
-              "ml-auto hidden max-w-[18rem] text-right text-xs leading-snug sm:block",
-              hintTone === "error" ? "text-red-300" : "text-cv-text-tertiary",
+              "ml-auto hidden max-w-[18rem] text-right text-caption sm:block",
+              hintTone === "error" ? "text-cv-danger" : "text-cv-text-tertiary",
             )}
           >
             {hint}
@@ -390,7 +397,7 @@ export function GenerateBar({
           type="button"
           disabled={disabled || pending}
           onClick={onGenerate}
-          className="inline-flex h-11 shrink-0 touch-manipulation items-center justify-center gap-2 rounded-md bg-cv-accent px-5 text-[15px] font-semibold text-cv-accent-ink transition hover:bg-cv-accent-hover active:scale-[0.98] disabled:pointer-events-none disabled:opacity-40 sm:px-6"
+          className={buttonClasses({ variant: "primary", size: "lg", className: "touch-manipulation px-5 sm:px-6" })}
         >
           {pending ? (
             <>
@@ -408,8 +415,8 @@ export function GenerateBar({
       {hint ? (
         <p
           className={cn(
-            "mt-1.5 text-xs leading-snug sm:hidden",
-            hintTone === "error" ? "text-red-300" : "text-cv-text-tertiary",
+            "mt-1.5 text-caption sm:hidden",
+            hintTone === "error" ? "text-cv-danger" : "text-cv-text-tertiary",
           )}
         >
           {hint}
