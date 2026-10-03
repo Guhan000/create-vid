@@ -1,5 +1,6 @@
 "use client";
 
+import { buttonClasses } from "@/app/components/ui/Button";
 import { cn } from "@/lib/utils";
 import {
   CalendarDays,
@@ -47,27 +48,27 @@ const statusTone: Record<
 > = {
   scheduled: {
     dot: "bg-cv-accent",
-    badge: "bg-cv-gold-wash text-cv-gold-bright",
+    badge: "border-cv-gold-muted bg-cv-accent-wash text-cv-accent",
   },
   queued: {
-    dot: "bg-[#4cc6e6]",
-    badge: "bg-[rgba(76,198,230,0.16)] text-[#7ad6ee]",
+    dot: "bg-cv-info",
+    badge: "border-cv-info/30 bg-cv-info/12 text-cv-info",
   },
   uploading: {
-    dot: "bg-[#4cc6e6]",
-    badge: "bg-[rgba(76,198,230,0.16)] text-[#7ad6ee]",
+    dot: "bg-cv-info",
+    badge: "border-cv-info/30 bg-cv-info/12 text-cv-info",
   },
   published: {
-    dot: "bg-[#28c840]",
-    badge: "bg-[rgba(40,200,64,0.16)] text-[#5fe27a]",
+    dot: "bg-cv-success",
+    badge: "border-cv-success/30 bg-cv-success/12 text-cv-success",
   },
   failed: {
-    dot: "bg-[#ff5f57]",
-    badge: "bg-[rgba(255,95,87,0.16)] text-[#ff8a84]",
+    dot: "bg-cv-danger",
+    badge: "border-cv-danger/30 bg-cv-danger/12 text-cv-danger",
   },
   cancelled: {
     dot: "bg-cv-text-tertiary",
-    badge: "bg-cv-bg-elevated text-cv-text-secondary",
+    badge: "border-cv-border bg-white/4 text-cv-text-tertiary",
   },
 };
 
@@ -242,30 +243,30 @@ export function SchedulePostDashboard({
   }
 
   return (
-    <div className="cv-scrollbar-dashboard min-h-0 flex-1 overflow-y-auto overscroll-contain pr-1">
-      <div className="space-y-6">
-        <div className="flex flex-col gap-4 border-b border-cv-border pb-5 sm:flex-row sm:items-start sm:justify-between">
-          <div>
-            <h1 className="mt-2 font-display text-[26px] font-bold tracking-tight text-cv-text-primary">
-              Schedule Post
+    <div className="cv-scrollbar-dashboard -mx-[var(--cv-gutter,0px)] -mt-[var(--cv-gutter,0px)] min-h-0 flex-1 overflow-y-auto overscroll-contain px-[var(--cv-gutter,0px)] pt-[var(--cv-gutter,0px)]">
+      <div className="mx-auto flex w-full max-w-page flex-col gap-8 pb-12">
+        <div className="flex flex-col gap-4 border-b border-cv-border pb-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <h1 className="font-display text-page-title font-semibold tracking-[-0.02em] text-cv-text-primary">
+              Schedule post
             </h1>
-            <p className="mt-2 max-w-xl text-sm leading-relaxed text-cv-text-secondary">
-              Schedule completed CreatVid videos to YouTube. Instagram and TikTok.
+            <p className="mt-1 max-w-[60ch] text-body-lg text-cv-text-secondary">
+              Schedule completed CreatVid videos to YouTube. Instagram and TikTok are coming soon.
             </p>
           </div>
           <button
             type="button"
             onClick={openPostModal}
             disabled={data.youtubeAccounts.length === 0 || data.videos.length === 0}
-            className="inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-md bg-cv-accent px-[18px] text-sm font-semibold text-cv-accent-ink transition hover:bg-cv-accent-hover disabled:pointer-events-none disabled:opacity-45"
+            className={buttonClasses({ variant: "primary", size: "md" })}
           >
             <Plus className="h-4 w-4" aria-hidden />
             Post video
           </button>
         </div>
 
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
-          <div className="space-y-5">
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+          <div className="space-y-6">
             <PlatformPanel
               youtubeAccounts={data.youtubeAccounts}
               onDisconnect={disconnectYouTube}
@@ -286,7 +287,7 @@ export function SchedulePostDashboard({
               }
             />
           </div>
-          <aside className="space-y-5">
+          <aside className="space-y-6">
             <QueuePanel
               posts={data.scheduledPosts}
               pending={isPending}
@@ -296,27 +297,27 @@ export function SchedulePostDashboard({
         </div>
 
         {message ? (
-          <p className="rounded-xl border border-rose-400/25 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
+          <p role="alert" className="rounded-lg border border-cv-danger/30 bg-cv-danger/8 px-4 py-3 text-body text-cv-danger">
             {message}
           </p>
         ) : null}
       </div>
 
       {modalOpen ? (
-        <div className="fixed inset-0 z-[100] flex items-end justify-center p-0 sm:items-center sm:p-4">
+        <div className="fixed inset-0 z-modal flex items-end justify-center p-0 sm:items-center sm:p-4">
           <button
             type="button"
-            className="absolute inset-0 bg-cv-bg-deep/80 backdrop-blur-[4px]"
+            className="cv-animate-overlay-in absolute inset-0 bg-cv-backdrop backdrop-blur-[4px]"
             aria-label="Close dialog"
             onClick={() => setModalOpen(false)}
           />
-          <div className="relative z-10 flex max-h-[86dvh] w-full max-w-4xl flex-col overflow-hidden rounded-t-lg border border-cv-border-strong bg-cv-bg-surface shadow-2xl sm:rounded-lg">
-            <div className="flex items-start justify-between gap-4 border-b border-cv-border bg-cv-bg-elevated/30 px-5 py-4">
-              <div>
-                <h2 className="font-display text-lg font-semibold tracking-tight text-cv-text-primary">
+          <div className="cv-animate-dialog-in relative flex max-h-[86dvh] w-full max-w-4xl flex-col overflow-hidden rounded-t-xl border border-cv-border-strong bg-cv-bg-elevated shadow-modal sm:rounded-xl">
+            <div className="flex items-start justify-between gap-4 border-b border-cv-border px-5 py-4 sm:px-6">
+              <div className="min-w-0">
+                <h2 className="font-sans text-section font-semibold tracking-[-0.01em] text-cv-text-primary">
                   Post video to YouTube
                 </h2>
-                <p className="mt-1 text-sm text-cv-text-tertiary">
+                <p className="mt-1 text-body text-cv-text-secondary">
                   {modalStep === "pick"
                     ? "Choose a completed rendered video."
                     : "Add YouTube details and schedule the publish time."}
@@ -325,13 +326,13 @@ export function SchedulePostDashboard({
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="rounded-lg border border-cv-border px-3 py-2 text-sm text-cv-text-secondary transition hover:bg-cv-bg-elevated"
+                className={buttonClasses({ variant: "ghost", size: "sm" })}
               >
                 Close
               </button>
             </div>
 
-            <div className="cv-scrollbar-dashboard min-h-0 flex-1 overflow-y-auto p-4">
+            <div className="cv-scrollbar-dashboard min-h-0 flex-1 overflow-y-auto p-5 sm:p-6">
               {modalStep === "pick" ? (
                 <VideoPicker
                   videos={data.videos}
@@ -357,13 +358,13 @@ export function SchedulePostDashboard({
               )}
             </div>
 
-            <div className="flex items-center justify-between gap-3 border-t border-cv-border bg-cv-bg-surface/95 px-5 py-4">
+            <div className="flex items-center justify-between gap-3 border-t border-cv-border px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6">
               <button
                 type="button"
                 onClick={() =>
                   modalStep === "details" ? setModalStep("pick") : setModalOpen(false)
                 }
-                className="rounded-xl border border-cv-border px-4 py-2 text-sm font-semibold text-cv-text-secondary transition hover:bg-cv-bg-elevated"
+                className={buttonClasses({ variant: "ghost", size: "md" })}
               >
                 {modalStep === "details" ? "Back" : "Cancel"}
               </button>
@@ -372,7 +373,7 @@ export function SchedulePostDashboard({
                   type="button"
                   disabled={!selectedVideo}
                   onClick={() => setModalStep("details")}
-                  className="inline-flex items-center gap-2 rounded-xl bg-cv-accent px-4 py-2 text-sm font-semibold text-cv-accent-ink transition hover:bg-cv-accent-hover disabled:pointer-events-none disabled:opacity-45"
+                  className={buttonClasses({ variant: "primary", size: "md" })}
                 >
                   Continue
                 </button>
@@ -381,7 +382,7 @@ export function SchedulePostDashboard({
                   type="button"
                   disabled={isPending}
                   onClick={submitSchedule}
-                  className="inline-flex items-center gap-2 rounded-xl bg-cv-accent px-4 py-2 text-sm font-semibold text-cv-accent-ink transition hover:bg-cv-accent-hover disabled:pointer-events-none disabled:opacity-45"
+                  className={buttonClasses({ variant: "primary", size: "md" })}
                 >
                   {isPending ? (
                     <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
@@ -412,21 +413,21 @@ function PlatformPanel({
     <section className="rounded-lg border border-cv-border bg-cv-bg-surface p-5 sm:p-6">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="font-display text-[17px] font-semibold tracking-tight text-cv-text-primary">
+          <h2 className="font-sans text-section font-semibold tracking-[-0.01em] text-cv-text-primary">
             Connected apps
           </h2>
-          <p className="mt-1 text-[13px] text-cv-text-secondary">
+          <p className="mt-1 text-body text-cv-text-secondary">
             YouTube is available now. Other channels are staged for launch.
           </p>
         </div>
         <a
           href="/api/social/youtube/connect"
-          className="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-md bg-cv-accent px-3.5 text-[13px] font-semibold text-cv-accent-ink transition hover:bg-cv-accent-hover"
+          className={buttonClasses({ variant: "secondary", size: "sm" })}
         >
           Add YouTube
         </a>
       </div>
-      <div className="grid gap-3.5 [grid-template-columns:repeat(auto-fit,minmax(210px,1fr))]">
+      <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(210px,1fr))]">
         {youtubeAccounts.length > 0 ? (
           youtubeAccounts.map((account) => (
             <YouTubeAccountCard
@@ -437,23 +438,23 @@ function PlatformPanel({
             />
           ))
         ) : (
-          <div className="rounded-lg border border-cv-border-strong bg-cv-bg-elevated p-4">
+          <div className="flex flex-col rounded-lg border border-cv-border bg-cv-bg-card p-4">
             <div className="flex items-center gap-3">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-[rgba(255,60,60,0.14)] text-[#ff4d4d]">
-                <Youtube className="h-[22px] w-[22px]" aria-hidden />
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-md bg-cv-channel-youtube/14 text-cv-channel-youtube">
+                <Youtube className="size-5" aria-hidden />
               </span>
               <div className="min-w-0">
-                <p className="font-display text-base font-bold text-cv-text-primary">
+                <p className="font-sans text-title font-semibold text-cv-text-primary">
                   YouTube
                 </p>
-                <p className="truncate text-xs text-cv-text-secondary">
+                <p className="truncate text-caption text-cv-text-secondary">
                   Not connected
                 </p>
               </div>
             </div>
             <a
               href="/api/social/youtube/connect"
-              className="mt-3.5 inline-flex h-10 w-full items-center justify-center rounded-md bg-cv-accent text-[13px] font-semibold text-cv-accent-ink transition hover:bg-cv-accent-hover"
+              className={buttonClasses({ variant: "primary", size: "md", className: "mt-4 w-full" })}
             >
               Connect YouTube
             </a>
@@ -461,7 +462,7 @@ function PlatformPanel({
         )}
 
         <ComingSoonCard
-          icon={<Instagram className="h-[22px] w-[22px]" aria-hidden />}
+          icon={<Instagram className="size-5" aria-hidden />}
           title="Instagram"
         />
         <ComingSoonCard
@@ -483,36 +484,36 @@ function YouTubeAccountCard({
   onDisconnect: (accountId: string) => void;
 }): React.ReactElement {
   return (
-    <div className="rounded-lg border border-cv-border-strong bg-cv-bg-elevated p-4">
+    <div className="flex flex-col rounded-lg border border-cv-border bg-cv-bg-card p-4">
       <div className="flex items-center gap-3">
         {account.picture ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={account.picture}
             alt=""
-            className="h-11 w-11 shrink-0 rounded-md border border-cv-border object-cover"
+            className="size-11 shrink-0 rounded-md border border-cv-border object-cover"
           />
         ) : (
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-[rgba(255,60,60,0.14)] text-[#ff4d4d]">
-            <Youtube className="h-[22px] w-[22px]" aria-hidden />
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-md bg-cv-channel-youtube/14 text-cv-channel-youtube">
+            <Youtube className="size-5" aria-hidden />
           </span>
         )}
         <div className="min-w-0">
-          <p className="font-display text-base font-bold text-cv-text-primary">
+          <p className="font-sans text-title font-semibold text-cv-text-primary">
             YouTube
           </p>
-          <p className="truncate text-xs text-cv-text-secondary">
+          <p className="truncate text-caption text-cv-text-secondary">
             {account.displayName ?? "Connected account"}
           </p>
-          <p className="mt-0.5 truncate text-xs text-cv-text-tertiary">
+          <p className="mt-0.5 truncate text-caption text-cv-text-tertiary">
             {account.email ?? "Email unavailable"}
           </p>
         </div>
       </div>
-      <dl className="mt-3.5 space-y-1.5 rounded-lg border border-cv-border bg-cv-bg-deep/45 p-3 text-xs">
+      <dl className="mt-4 space-y-1.5 rounded-sm border border-cv-border bg-cv-bg-deep/50 p-3 text-caption">
         <div className="flex justify-between gap-3">
           <dt className="text-cv-text-tertiary">Status</dt>
-          <dd className="font-medium capitalize text-[#5fe27a]">
+          <dd className="font-medium capitalize text-cv-success">
             {account.status.replace("_", " ")}
           </dd>
         </div>
@@ -535,7 +536,7 @@ function YouTubeAccountCard({
         type="button"
         onClick={() => onDisconnect(account.id)}
         disabled={pending}
-        className="mt-3.5 inline-flex h-9 w-full items-center justify-center rounded-md border border-cv-border text-xs font-semibold text-cv-text-secondary transition hover:bg-cv-bg-card disabled:pointer-events-none disabled:opacity-50"
+        className={buttonClasses({ variant: "secondary", size: "sm", className: "mt-4 w-full" })}
       >
         Disconnect
       </button>
@@ -551,19 +552,19 @@ function ComingSoonCard({
   title: string;
 }): React.ReactElement {
   return (
-    <div className="rounded-lg border border-dashed border-cv-border-strong bg-cv-bg-surface p-4 opacity-70">
+    <div className="flex flex-col rounded-lg border border-dashed border-cv-border-strong p-4">
       <div className="flex items-center gap-3">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-cv-bg-card text-cv-text-secondary">
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-md bg-cv-bg-card text-cv-text-tertiary">
           {icon}
         </span>
         <div className="min-w-0">
-          <p className="font-display text-base font-bold text-cv-text-primary">
+          <p className="font-sans text-title font-semibold text-cv-text-primary">
             {title}
           </p>
-          <p className="text-xs text-cv-text-secondary">Coming soon</p>
+          <p className="text-caption text-cv-text-tertiary">Coming soon</p>
         </div>
       </div>
-      <div className="mt-3.5 rounded-md border border-cv-border py-2.5 text-center font-mono text-xs font-semibold tracking-[0.08em] text-cv-text-tertiary">
+      <div className="mt-4 rounded-md border border-cv-border py-2 text-center text-caption font-medium uppercase tracking-[0.06em] text-cv-text-tertiary">
         STAGED
       </div>
     </div>
@@ -594,9 +595,9 @@ function CalendarPanel({
   return (
     <section className="rounded-lg border border-cv-border bg-cv-bg-surface p-5 sm:p-6">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <CalendarDays className="h-[18px] w-[18px] text-cv-gold-bright" aria-hidden />
-          <h2 className="font-display text-[17px] font-semibold tracking-tight text-cv-text-primary">
+        <div className="flex items-center gap-2">
+          <CalendarDays className="size-[18px] text-cv-text-tertiary" aria-hidden />
+          <h2 className="font-sans text-section font-semibold tracking-[-0.01em] text-cv-text-primary">
             Calendar
           </h2>
         </div>
@@ -604,17 +605,17 @@ function CalendarPanel({
           <button
             type="button"
             onClick={onPrev}
-            className="rounded-full border border-cv-border-strong bg-cv-bg-elevated px-3.5 py-1.5 text-[13px] text-cv-text-primary transition hover:bg-cv-bg-card"
+            className={buttonClasses({ variant: "secondary", size: "sm" })}
           >
             Prev
           </button>
-          <span className="min-w-[7.5rem] text-center font-display text-[15px] font-semibold text-cv-text-primary">
+          <span className="min-w-[7.5rem] text-center text-body font-semibold tabular-nums text-cv-text-primary">
             {monthLabel}
           </span>
           <button
             type="button"
             onClick={onNext}
-            className="rounded-full border border-cv-border-strong bg-cv-bg-elevated px-3.5 py-1.5 text-[13px] text-cv-text-primary transition hover:bg-cv-bg-card"
+            className={buttonClasses({ variant: "secondary", size: "sm" })}
           >
             Next
           </button>
@@ -624,7 +625,7 @@ function CalendarPanel({
         {["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"].map((day) => (
           <div
             key={day}
-            className="bg-cv-bg-elevated px-1 py-2.5 text-center font-mono text-[10.5px] font-semibold tracking-[0.1em] text-cv-text-secondary"
+            className="bg-cv-bg-elevated px-1 py-2 text-center text-caption font-medium tracking-[0.06em] text-cv-text-tertiary"
           >
             {day}
           </div>
@@ -638,7 +639,7 @@ function CalendarPanel({
             <div
               key={day.toISOString()}
               className={cn(
-                "min-h-[86px] bg-cv-bg-surface p-2",
+                "min-h-[88px] bg-cv-bg-surface p-2",
                 !inMonth && "bg-cv-bg-deep/70",
                 isToday &&
                   "[background-image:linear-gradient(var(--cv-gold-wash),var(--cv-gold-wash))]",
@@ -647,14 +648,14 @@ function CalendarPanel({
               <div className="flex items-center justify-between gap-1">
                 <span
                   className={cn(
-                    "font-mono text-xs",
+                    "font-mono text-caption tabular-nums",
                     inMonth ? "text-cv-text-primary" : "text-cv-text-tertiary",
                   )}
                 >
                   {day.getDate()}
                 </span>
                 {isToday ? (
-                  <span className="rounded border border-cv-accent px-1 py-px font-mono text-[8px] font-semibold tracking-[0.08em] text-cv-gold-bright">
+                  <span className="hidden rounded-xs border border-cv-gold-muted px-1 text-caption font-medium text-cv-accent sm:inline">
                     TODAY
                   </span>
                 ) : null}
@@ -663,20 +664,20 @@ function CalendarPanel({
                 {posts.slice(0, 3).map((post) => (
                   <div
                     key={post.id}
-                    className="flex items-center gap-1.5 rounded-xs border border-[rgba(255,77,77,0.34)] bg-[rgba(255,77,77,0.14)] px-1.5 py-0.5"
+                    className="flex items-center gap-1.5 rounded-xs border border-cv-border bg-cv-bg-card px-1.5 py-0.5"
                     title={post.title}
                   >
                     <span
-                      className="h-[5px] w-[5px] shrink-0 rounded-full bg-[#ff4d4d]"
+                      className="size-1.5 shrink-0 rounded-full bg-cv-channel-youtube"
                       aria-hidden
                     />
-                    <span className="truncate text-[10px] font-semibold leading-tight text-cv-text-primary">
+                    <span className="truncate text-caption font-medium text-cv-text-primary">
                       {chipTime(post.scheduledAt)} {post.title}
                     </span>
                   </div>
                 ))}
                 {posts.length > 3 ? (
-                  <div className="px-1 font-mono text-[10px] text-cv-text-tertiary">
+                  <div className="px-1 text-caption text-cv-text-tertiary">
                     +{posts.length - 3} more
                   </div>
                 ) : null}
@@ -686,16 +687,16 @@ function CalendarPanel({
         })}
       </div>
       <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2">
-        <div className="flex items-center gap-2 text-xs text-cv-text-secondary">
-          <span className="h-2 w-2 rounded-full bg-[#ff4d4d]" aria-hidden />
+        <div className="flex items-center gap-2 text-caption text-cv-text-secondary">
+          <span className="size-2 rounded-full bg-cv-channel-youtube" aria-hidden />
           YouTube · live
         </div>
-        <div className="flex items-center gap-2 text-xs text-cv-text-secondary">
-          <span className="h-2 w-2 rounded-full bg-[#d6417f]" aria-hidden />
+        <div className="flex items-center gap-2 text-caption text-cv-text-secondary">
+          <span className="size-2 rounded-full bg-cv-channel-instagram" aria-hidden />
           Instagram · staged
         </div>
-        <div className="flex items-center gap-2 text-xs text-cv-text-secondary">
-          <span className="h-2 w-2 rounded-full bg-[#4cc6e6]" aria-hidden />
+        <div className="flex items-center gap-2 text-caption text-cv-text-secondary">
+          <span className="size-2 rounded-full bg-cv-channel-tiktok" aria-hidden />
           TikTok · staged
         </div>
       </div>
@@ -715,15 +716,15 @@ function QueuePanel({
   const upcoming = posts.filter((post) => post.status !== "cancelled");
   return (
     <section className="rounded-lg border border-cv-border bg-cv-bg-surface p-5 sm:p-6">
-      <h2 className="font-display text-[17px] font-semibold tracking-tight text-cv-text-primary">
+      <h2 className="font-sans text-section font-semibold tracking-[-0.01em] text-cv-text-primary">
         Publishing history
       </h2>
-      <p className="mt-1 text-[13px] text-cv-text-secondary">
+      <p className="mt-1 text-body text-cv-text-secondary">
         Videos scheduled, uploading, published, or failed.
       </p>
       <div className="mt-4">
         {upcoming.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-cv-border px-4 py-8 text-center text-sm text-cv-text-tertiary">
+          <div className="rounded-lg border border-dashed border-cv-border-strong px-4 py-8 text-center text-body text-cv-text-secondary">
             No scheduled posts yet.
           </div>
         ) : (
@@ -744,16 +745,16 @@ function QueuePanel({
                     aria-hidden
                   />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[13px] font-semibold text-cv-text-primary">
+                    <p className="truncate text-body font-semibold text-cv-text-primary">
                       {post.title}
                     </p>
-                    <p className="mt-0.5 truncate font-mono text-[10.5px] text-cv-text-tertiary">
+                    <p className="mt-0.5 truncate text-caption tabular-nums text-cv-text-tertiary">
                       YouTube · {formatDateTime(post.scheduledAt, post.timezone)}
                     </p>
                   </div>
                   <span
                     className={cn(
-                      "shrink-0 rounded-xs px-[7px] py-[3px] font-mono text-[9.5px] font-semibold uppercase tracking-[0.06em]",
+                      "inline-flex h-[22px] shrink-0 items-center rounded-full border px-2 text-caption font-medium",
                       tone.badge,
                     )}
                   >
@@ -765,7 +766,7 @@ function QueuePanel({
                       target="_blank"
                       rel="noreferrer"
                       title="Open on YouTube"
-                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-cv-border text-cv-text-tertiary transition hover:bg-cv-bg-elevated hover:text-cv-text-primary"
+                      className="flex size-8 shrink-0 items-center justify-center rounded-md text-cv-text-tertiary transition-colors duration-fast hover:bg-cv-bg-elevated hover:text-cv-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent"
                     >
                       <ExternalLink className="h-3.5 w-3.5" aria-hidden />
                       <span className="sr-only">Open on YouTube</span>
@@ -777,7 +778,7 @@ function QueuePanel({
                       disabled={pending}
                       onClick={() => onCancel(post.id)}
                       title="Cancel post"
-                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-cv-border text-cv-text-tertiary transition hover:bg-cv-bg-elevated hover:text-cv-text-primary disabled:pointer-events-none disabled:opacity-50"
+                      className="flex size-8 shrink-0 items-center justify-center rounded-md text-cv-text-tertiary transition-colors duration-fast hover:bg-cv-danger/10 hover:text-cv-danger disabled:pointer-events-none disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent"
                     >
                       <Trash2 className="h-3.5 w-3.5" aria-hidden />
                       <span className="sr-only">Cancel post</span>
@@ -785,7 +786,7 @@ function QueuePanel({
                   ) : null}
                 </div>
                 {post.errorMessage || post.target?.error_message ? (
-                  <p className="ml-5 mt-2 rounded-lg border border-rose-400/25 bg-rose-500/10 px-2 py-1.5 text-xs text-rose-200">
+                  <p className="ml-5 mt-2 rounded-lg border border-cv-danger/30 bg-cv-danger/8 px-3 py-2 text-caption text-cv-danger">
                     {post.errorMessage ?? post.target?.error_message}
                   </p>
                 ) : null}
@@ -801,26 +802,26 @@ function QueuePanel({
 function ComingSoonPanel(): React.ReactElement {
   return (
     <section className="rounded-lg border border-cv-border bg-cv-bg-surface p-5 sm:p-6">
-      <h2 className="font-display text-[17px] font-semibold tracking-tight text-cv-text-primary">
+      <h2 className="font-sans text-section font-semibold tracking-[-0.01em] text-cv-text-primary">
         Next channels
       </h2>
-      <div className="mt-3.5 space-y-3.5">
+      <div className="mt-4 space-y-3">
         <div className="flex gap-3">
           <span
-            className="mt-1.5 h-[7px] w-[7px] shrink-0 rounded-full bg-[#d6417f]"
+            className="mt-1.5 size-2 shrink-0 rounded-full bg-cv-channel-instagram"
             aria-hidden
           />
-          <p className="text-[13px] leading-relaxed text-cv-text-secondary">
+          <p className="text-body text-cv-text-secondary">
             <span className="font-semibold text-cv-text-primary">Instagram:</span>{" "}
             waiting for Meta app review and content publishing approval.
           </p>
         </div>
         <div className="flex gap-3">
           <span
-            className="mt-1.5 h-[7px] w-[7px] shrink-0 rounded-full bg-[#4cc6e6]"
+            className="mt-1.5 size-2 shrink-0 rounded-full bg-cv-channel-tiktok"
             aria-hidden
           />
-          <p className="text-[13px] leading-relaxed text-cv-text-secondary">
+          <p className="text-body text-cv-text-secondary">
             <span className="font-semibold text-cv-text-primary">TikTok:</span>{" "}
             waiting for Content Posting API direct-post approval.
           </p>
@@ -841,7 +842,7 @@ function VideoPicker({
 }): React.ReactElement {
   if (videos.length === 0) {
     return (
-      <div className="rounded-xl border border-dashed border-cv-border px-6 py-12 text-center text-sm text-cv-text-tertiary">
+      <div className="rounded-lg border border-dashed border-cv-border-strong px-6 py-12 text-center text-body text-cv-text-secondary">
         No completed videos are ready to schedule yet.
       </div>
     );
@@ -856,10 +857,10 @@ function VideoPicker({
             type="button"
             onClick={() => onSelect(video)}
             className={cn(
-              "overflow-hidden rounded-xl border bg-cv-bg-elevated/40 text-left transition",
+              "overflow-hidden rounded-lg border text-left transition-colors duration-fast ease-cv focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
               selected
-                ? "border-cv-accent bg-cv-gold-wash"
-                : "border-cv-border hover:border-cv-border-strong",
+                ? "border-cv-gold-muted bg-cv-accent-wash"
+                : "border-cv-border bg-cv-bg-card hover:border-cv-border-strong",
             )}
           >
             <div className="relative aspect-video bg-cv-bg-deep">
@@ -886,10 +887,10 @@ function VideoPicker({
               ) : null}
             </div>
             <div className="p-3">
-              <p className="line-clamp-2 text-sm font-semibold text-cv-text-primary">
+              <p className="line-clamp-2 text-body font-semibold text-cv-text-primary">
                 {video.title}
               </p>
-              <p className="mt-1 font-mono text-[11px] text-cv-text-tertiary">
+              <p className="mt-1 font-mono text-caption tabular-nums text-cv-text-tertiary">
                 {video.durationSecs ? `${Math.round(video.durationSecs)}s` : "Rendered"} · {video.aspect}
               </p>
             </div>
@@ -941,8 +942,8 @@ function ScheduleDetailsForm({
 
   return (
     <div className="grid gap-5 lg:grid-cols-[220px_minmax(0,1fr)]">
-      <div className="rounded-xl border border-cv-border bg-cv-bg-elevated/40 p-3">
-        <div className="aspect-video overflow-hidden rounded-lg bg-cv-bg-deep">
+      <div className="self-start rounded-lg border border-cv-border bg-cv-bg-card p-3">
+        <div className="aspect-video overflow-hidden rounded-sm bg-cv-bg-deep">
           {video ? (
             <video
               src={video.videoUrl}
@@ -954,19 +955,19 @@ function ScheduleDetailsForm({
             />
           ) : null}
         </div>
-        <p className="mt-3 line-clamp-2 text-sm font-semibold text-cv-text-primary">
+        <p className="mt-3 line-clamp-2 text-body font-semibold text-cv-text-primary">
           {video?.title ?? "No video selected"}
         </p>
       </div>
       <div className="space-y-4">
         <label className="block">
-          <span className="text-xs font-semibold uppercase tracking-wide text-cv-text-tertiary">
+          <span className="text-label font-medium text-cv-text-primary">
             YouTube account
           </span>
           <select
             value={selectedAccount?.id ?? ""}
             onChange={(e) => onAccountChange(e.target.value)}
-            className="mt-2 w-full rounded-xl border border-cv-border bg-cv-bg-deep/70 px-4 py-3 text-sm text-cv-text-primary outline-none transition focus:border-cv-border-strong focus:ring-2 focus:ring-cv-gold/25"
+            className="mt-2 h-10 px-3 w-full rounded-md border border-cv-border bg-cv-bg-deep text-body text-cv-text-primary outline-none transition-[border-color,box-shadow] duration-fast ease-cv placeholder:text-cv-text-tertiary hover:border-cv-border-strong focus:border-cv-border-strong focus:ring-3 focus:ring-cv-accent/35"
           >
             {youtubeAccounts.map((account) => (
               <option key={account.id} value={account.id}>
@@ -976,7 +977,7 @@ function ScheduleDetailsForm({
             ))}
           </select>
           {selectedAccount ? (
-            <span className="mt-2 flex items-center gap-2 rounded-lg border border-cv-border bg-cv-bg-deep/45 px-3 py-2 text-xs text-cv-text-secondary">
+            <span className="mt-2 flex items-center gap-2 rounded-md border border-cv-border bg-cv-bg-deep/50 px-3 py-2 text-caption text-cv-text-secondary">
               {selectedAccount.picture ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
@@ -985,7 +986,7 @@ function ScheduleDetailsForm({
                   className="h-6 w-6 rounded-md object-cover"
                 />
               ) : (
-                <Youtube className="h-4 w-4 text-[#ff4d4d]" aria-hidden />
+                <Youtube className="size-4 text-cv-channel-youtube" aria-hidden />
               )}
               <span className="min-w-0 truncate">
                 {selectedAccount.displayName ?? "Connected account"}
@@ -995,21 +996,21 @@ function ScheduleDetailsForm({
           ) : null}
         </label>
         <label className="block">
-          <span className="text-xs font-semibold uppercase tracking-wide text-cv-text-tertiary">
+          <span className="text-label font-medium text-cv-text-primary">
             YouTube title
           </span>
           <input
             value={title}
             onChange={(e) => onTitleChange(e.target.value)}
             maxLength={100}
-            className="mt-2 w-full rounded-xl border border-cv-border bg-cv-bg-deep/70 px-4 py-3 text-sm text-cv-text-primary outline-none transition focus:border-cv-border-strong focus:ring-2 focus:ring-cv-gold/25"
+            className="mt-2 h-10 px-3 w-full rounded-md border border-cv-border bg-cv-bg-deep text-body text-cv-text-primary outline-none transition-[border-color,box-shadow] duration-fast ease-cv placeholder:text-cv-text-tertiary hover:border-cv-border-strong focus:border-cv-border-strong focus:ring-3 focus:ring-cv-accent/35"
           />
-          <span className="mt-1 block text-right font-mono text-[11px] tabular-nums text-cv-text-tertiary">
+          <span className="mt-1 block text-right font-mono text-caption tabular-nums text-cv-text-tertiary">
             {title.length}/100
           </span>
         </label>
         <label className="block">
-          <span className="text-xs font-semibold uppercase tracking-wide text-cv-text-tertiary">
+          <span className="text-label font-medium text-cv-text-primary">
             Description
           </span>
           <textarea
@@ -1018,12 +1019,12 @@ function ScheduleDetailsForm({
             rows={5}
             maxLength={5000}
             placeholder="Add description, links, and hashtags..."
-            className="mt-2 w-full resize-y rounded-xl border border-cv-border bg-cv-bg-deep/70 px-4 py-3 text-sm leading-relaxed text-cv-text-primary outline-none transition placeholder:text-cv-text-tertiary focus:border-cv-border-strong focus:ring-2 focus:ring-cv-gold/25"
+            className="mt-2 resize-y px-3 py-2.5 w-full rounded-md border border-cv-border bg-cv-bg-deep text-body text-cv-text-primary outline-none transition-[border-color,box-shadow] duration-fast ease-cv placeholder:text-cv-text-tertiary hover:border-cv-border-strong focus:border-cv-border-strong focus:ring-3 focus:ring-cv-accent/35"
           />
         </label>
         <div className="grid gap-3 sm:grid-cols-2">
-          <div className="rounded-xl border border-cv-border bg-cv-bg-deep/45 p-3">
-            <span className="text-xs font-semibold uppercase tracking-wide text-cv-text-tertiary">
+          <div className="rounded-lg border border-cv-border bg-cv-bg-deep/50 p-3">
+            <span className="text-label font-medium text-cv-text-primary">
               Publish schedule
             </span>
             <label className="mt-2 block">
@@ -1032,7 +1033,7 @@ function ScheduleDetailsForm({
                 type="datetime-local"
                 value={scheduledAt}
                 onChange={(e) => onScheduledAtChange(e.target.value)}
-                className="w-full rounded-lg border border-cv-border bg-cv-bg-deep/70 px-3 py-2.5 text-sm text-cv-text-primary outline-none transition focus:border-cv-border-strong focus:ring-2 focus:ring-cv-gold/25"
+                className="h-10 px-3 w-full rounded-md border border-cv-border bg-cv-bg-deep text-body text-cv-text-primary outline-none transition-[border-color,box-shadow] duration-fast ease-cv placeholder:text-cv-text-tertiary hover:border-cv-border-strong focus:border-cv-border-strong focus:ring-3 focus:ring-cv-accent/35"
               />
             </label>
             <div className="mt-2 grid grid-cols-[minmax(0,1fr)_120px] gap-2">
@@ -1046,7 +1047,7 @@ function ScheduleDetailsForm({
                       combineLocalDateTime(e.target.value, scheduleTime || "09:00"),
                     )
                   }
-                  className="w-full rounded-lg border border-cv-border bg-cv-bg-deep/70 px-3 py-2.5 text-sm text-cv-text-primary outline-none transition focus:border-cv-border-strong focus:ring-2 focus:ring-cv-gold/25"
+                  className="h-10 px-3 w-full rounded-md border border-cv-border bg-cv-bg-deep text-body text-cv-text-primary outline-none transition-[border-color,box-shadow] duration-fast ease-cv placeholder:text-cv-text-tertiary hover:border-cv-border-strong focus:border-cv-border-strong focus:ring-3 focus:ring-cv-accent/35"
                 />
               </label>
               <label className="block">
@@ -1059,7 +1060,7 @@ function ScheduleDetailsForm({
                       combineLocalDateTime(scheduleDate, e.target.value || "09:00"),
                     )
                   }
-                  className="w-full rounded-lg border border-cv-border bg-cv-bg-deep/70 px-3 py-2.5 text-sm text-cv-text-primary outline-none transition focus:border-cv-border-strong focus:ring-2 focus:ring-cv-gold/25"
+                  className="h-10 px-3 w-full rounded-md border border-cv-border bg-cv-bg-deep text-body text-cv-text-primary outline-none transition-[border-color,box-shadow] duration-fast ease-cv placeholder:text-cv-text-tertiary hover:border-cv-border-strong focus:border-cv-border-strong focus:ring-3 focus:ring-cv-accent/35"
                 />
               </label>
             </div>
@@ -1073,21 +1074,21 @@ function ScheduleDetailsForm({
                   key={option.label}
                   type="button"
                   onClick={() => setQuickTime(option.minutes)}
-                  className="rounded-full border border-cv-border bg-cv-bg-elevated/50 px-2.5 py-1 text-[11px] font-medium text-cv-text-secondary transition hover:border-cv-border-strong hover:text-cv-text-primary"
+                  className="inline-flex h-7 items-center rounded-full border border-cv-border bg-cv-bg-card px-2.5 text-caption font-medium text-cv-text-secondary transition-colors duration-fast hover:border-cv-border-strong hover:text-cv-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent"
                 >
                   {option.label}
                 </button>
               ))}
             </div>
-            <span className="mt-2 block text-[11px] text-cv-text-tertiary">
+            <span className="mt-2 block text-caption text-cv-text-tertiary">
               Timezone: {timezone}
             </span>
           </div>
           <div>
-            <span className="text-xs font-semibold uppercase tracking-wide text-cv-text-tertiary">
+            <span className="text-label font-medium text-cv-text-primary">
               YouTube visibility
             </span>
-            <div className="mt-2 rounded-xl border border-cv-border bg-cv-bg-deep/70 px-4 py-3 text-sm font-medium text-cv-text-primary">
+            <div className="mt-2 flex h-10 items-center rounded-md border border-cv-border bg-cv-bg-deep/50 px-3 text-body text-cv-text-secondary">
               Public when published
             </div>
             <input
@@ -1097,7 +1098,7 @@ function ScheduleDetailsForm({
             />
           </div>
         </div>
-        <p className="rounded-xl border border-cv-border bg-cv-bg-deep/50 px-3 py-2 text-xs leading-relaxed text-cv-text-tertiary">
+        <p className="rounded-md border border-cv-border bg-cv-bg-deep/50 px-3 py-2 text-caption text-cv-text-tertiary">
           Future YouTube posts are uploaded as private with a native YouTube
           publish time. The post moves to published in CreatVid after that window.
         </p>

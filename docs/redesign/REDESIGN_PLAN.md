@@ -111,13 +111,17 @@ Generate) but never renders it, so on Faceless/Gameplay a failed Generate shows 
 | C5 | Credit estimate + upgrade | `CreditEstimateCard`, `BillingAccessBoundary`, upgrade popup | Separate card styles | Inline estimate row above Generate ("Uses 12 credits · 188 left"). Not-enough-credits = inline warning Alert + "Get credits" button; Dialog only if user clicks it. | P1 | 🟨 GenerateBar restyled; credit flow untouched. `CreditEstimateCard` is unused |
 | C6 | Generation status | `GenerationPanel.tsx`, toasts | Ad-hoc panel | `PipelineSteps` + success toast with "Open project" action; failure = danger Alert with retry. | P0 | 🟨 covered by Projects/Home PipelineSteps (Phase 1); submit flow untouched |
 
-### Phase 3 · Distribution and account
+### Phase 3 · Distribution and account — restyled 2026-10-03 (UI-only)
+
+Schedule, Billing (+ upgrade confirmation, access banner, toast) and Settings restyled. `npm run test:billing` passes.
+Copy-only edits: "Schedule Post" → "Schedule post", fixed the truncated Schedule description, plan ribbons in sentence
+case ("Current plan", "Most popular"), removed the "BILLING" eyebrow, Profile page titled "Settings".
 
 | ID | Page | Route / file | Today | Target | Pri | Status |
 |---|---|---|---|---|---|---|
-| S1 | **Schedule** | `/dashboard/schedule-post` · `SchedulePostDashboard` (1,107) | Calendar + history + modal composer, rose-* errors | Split into `Calendar`, `UpcomingList`, `PublishHistory`, `ComposerPanel`. Composer opens as a right-side panel (sheet), not a centered modal. Channel connect state as a clear banner when no channel is connected. | P1 | ⬜ |
-| B1 | **Billing & credits** | `/dashboard/billing` · `BillingView`, `PaymentButton` | Pricing cards with 9.5px mono ribbons | Current plan card (plan, renewal date, manage button) + credit balance with usage history table + plan comparison with Monthly/Yearly SegmentedControl. Recommended plan uses gold-muted border, not a floating ribbon. | P1 | ⬜ |
-| A1 | **Settings** (was Profile) | `/dashboard/account` | 2 cards, uppercase labels | Tabs: Profile · Connected accounts (YouTube etc.) · Notifications (later) · Danger zone (delete account → links to data deletion). `max-w 720` form layout. | P2 | ⬜ |
+| S1 | **Schedule** | `/dashboard/schedule-post` · `SchedulePostDashboard` (1,107) | Calendar + history + modal composer, rose-* errors | Split into `Calendar`, `UpcomingList`, `PublishHistory`, `ComposerPanel`. Composer opens as a right-side panel (sheet), not a centered modal. Channel connect state as a clear banner when no channel is connected. | P1 | 🟨 restyled in place (composer stays a modal; split deferred) |
+| B1 | **Billing & credits** | `/dashboard/billing` · `BillingView`, `PaymentButton` | Pricing cards with 9.5px mono ribbons | Current plan card (plan, renewal date, manage button) + credit balance with usage history table + plan comparison with Monthly/Yearly SegmentedControl. Recommended plan uses gold-muted border, not a floating ribbon. | P1 | 🟨 restyled; billing tests pass |
+| A1 | **Settings** (was Profile) | `/dashboard/account` | 2 cards, uppercase labels | Tabs: Profile · Connected accounts (YouTube etc.) · Notifications (later) · Danger zone (delete account → links to data deletion). `max-w 720` form layout. | P2 | 🟨 restyled as Settings › Profile (new tabs need functional work) |
 
 ### Phase 4 · Public surfaces
 
