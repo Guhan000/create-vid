@@ -1339,6 +1339,10 @@ export function FacelessVideoForm({
               estimateCredits={creditEstimate.total}
               balance={creditBalance}
               meta={`${durationSeconds}s · ${isGameplay ? "9:16" : aspect}`}
+              hint={generateMessage}
+              hintTone={
+                generateMessage && !generateMessage.startsWith("Preparing") ? "error" : "muted"
+              }
               pending={isGeneratePending}
               disabled={!canSubmit}
               onGenerate={onGenerateVideoClick}
