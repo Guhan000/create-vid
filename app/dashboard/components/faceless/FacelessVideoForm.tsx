@@ -80,7 +80,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
 
 /**
- * Catalog media conventions — static dashboard previews live in R2 under
+ * Catalog media conventions - static dashboard previews live in R2 under
  * the shared assets folder.
  */
 const videoTypeMedia = (id: VideoTypeId): { video: string; image: string } => ({
@@ -204,6 +204,18 @@ function filterPillClass(active: boolean, size: "md" | "sm" = "md"): string {
 /** Search field at the top of pickers: deep well, gold border on focus. */
 const MODAL_SEARCH_CLASS =
   "flex h-10 items-center gap-2.5 rounded-md border border-cv-border bg-cv-bg-deep px-3 transition-[border-color,box-shadow] duration-fast hover:border-cv-border-strong focus-within:border-cv-border-strong focus-within:ring-3 focus-within:ring-cv-accent/35";
+
+/** Brief example per output format, so the hint matches what each mode renders. */
+const BRIEF_PLACEHOLDER: Record<VideoTypeId, string> = {
+  moving:
+    "Tell the story of the lost city of Petra - sweeping desert vistas and ancient stone carvings brought to life, ending on an unsolved mystery.",
+  full_ai:
+    "Create a cinematic video explaining why octopuses are so intelligent, using realistic underwater scenes with a surprising ending.",
+  stock:
+    "5 morning habits of highly productive people - real-life city, office and workout footage, upbeat pace, end with a quick challenge.",
+};
+const GAMEPLAY_BRIEF_PLACEHOLDER =
+  "A wild Reddit-style story: my roommate secretly ran a business from our apartment - fast storytelling with a twist ending, narrated over the gameplay.";
 
 /** Small group labels inside pickers ("Recently used", "Selected voice", …). */
 const MONO_KICKER_CLASS = "text-caption font-medium text-cv-text-tertiary";
@@ -680,7 +692,7 @@ export function FacelessVideoForm({
     setActiveVoiceId(elevenLabsVoiceId);
     void audio.play().catch(() => {
       setActiveVoiceId(null);
-      setVoicePreviewError("Tap Play again — your browser needs a direct tap to start audio.");
+      setVoicePreviewError("Tap Play again - your browser needs a direct tap to start audio.");
     });
   }
 
@@ -1084,7 +1096,7 @@ export function FacelessVideoForm({
                   rows={4}
                   required
                   aria-describedby={briefHintId}
-                  placeholder="Create a cinematic video explaining why octopuses are so intelligent, using realistic underwater scenes with a surprising ending."
+                  placeholder={isGameplay ? GAMEPLAY_BRIEF_PLACEHOLDER : BRIEF_PLACEHOLDER[videoType]}
                   className="min-h-[140px] w-full resize-y rounded-md border border-cv-border bg-cv-bg-deep px-4 py-3 text-body-lg text-cv-text-primary transition-[border-color,box-shadow] duration-fast ease-cv placeholder:text-cv-text-tertiary hover:border-cv-border-strong focus:border-cv-border-strong focus:shadow-glow focus:outline-none"
                 />
               </label>
@@ -1345,6 +1357,7 @@ export function FacelessVideoForm({
               pending={isGeneratePending}
               disabled={!canSubmit}
               onGenerate={onGenerateVideoClick}
+              onPreview={() => window.dispatchEvent(new Event("cv:open-preview"))}
             />
             </div>
           </div>
@@ -1745,7 +1758,7 @@ export function FacelessVideoForm({
                         No background music
                       </span>
                       <span className="text-caption text-cv-text-tertiary">
-                        Voice only — ducks out cleanly under captions.
+                        Voice only - ducks out cleanly under captions.
                       </span>
                     </span>
                   </span>
@@ -2140,7 +2153,7 @@ export function FacelessVideoForm({
         </div>
       </PickerModal>
 
-      {/* Preview slide-over ("slider") — the preview is a low-priority sample, so it lives here on every breakpoint rather than taking a persistent rail. Opened from the "Preview" button in the Create tabs row. */}
+      {/* Preview slide-over ("slider") - the preview is a low-priority sample, so it lives here on every breakpoint rather than taking a persistent rail. Opened from the "Preview" button in the Create tabs row. */}
       {previewOpen ? (
       <div className="fixed inset-0 z-modal">
         <div

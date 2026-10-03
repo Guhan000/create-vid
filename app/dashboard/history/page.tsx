@@ -6,7 +6,7 @@ import { ProjectsView } from "./ProjectsView";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Projects — CreatVid",
+  title: "Projects - CreatVid",
 };
 
 export default async function ProjectsPage(): Promise<React.ReactElement> {

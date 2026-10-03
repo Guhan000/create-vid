@@ -159,15 +159,15 @@ export type VoiceOption = {
 export const VOICE_OPTIONS: VoiceOption[] = [
   {
     id: "v1",
-    label: "Avery — Neutral US",
+    label: "Avery - Neutral US",
     tag: "Female",
     credits: 2,
     elevenLabsVoiceId: "21m00Tcm4TlvDq8ikWAM",
-    description: "Warm, conversational American — great for explainers and hooks.",
+    description: "Warm, conversational American - great for explainers and hooks.",
   },
   {
     id: "v2",
-    label: "Jordan — Warm US",
+    label: "Jordan - Warm US",
     tag: "Male",
     credits: 2,
     elevenLabsVoiceId: "pNInz6obpgDQGcFmaJgB",
@@ -175,7 +175,7 @@ export const VOICE_OPTIONS: VoiceOption[] = [
   },
   {
     id: "v3",
-    label: "Riley — Upbeat US",
+    label: "Riley - Upbeat US",
     tag: "Non-binary",
     credits: 2,
     elevenLabsVoiceId: "TxTHwcPrLiqJP7ALd0yt",
@@ -183,15 +183,15 @@ export const VOICE_OPTIONS: VoiceOption[] = [
   },
   {
     id: "v4",
-    label: "Morgan — Calm UK",
+    label: "Morgan - Calm UK",
     tag: "Female",
     credits: 3,
     elevenLabsVoiceId: "EXAVITQu4vr4xnSDxMaL",
-    description: "British clarity with a soft presence — ideal for premium or lifestyle topics.",
+    description: "British clarity with a soft presence - ideal for premium or lifestyle topics.",
   },
   {
     id: "v5",
-    label: "Casey — Deep US",
+    label: "Casey - Deep US",
     tag: "Male",
     credits: 3,
     elevenLabsVoiceId: "VR6AewLTigWG4xSOukaG",
@@ -199,7 +199,7 @@ export const VOICE_OPTIONS: VoiceOption[] = [
   },
   {
     id: "v6",
-    label: "Sky — Young US",
+    label: "Sky - Young US",
     tag: "Female",
     credits: 2,
     elevenLabsVoiceId: "AZnzlk1XvdvUeBnXmlld",
@@ -207,7 +207,7 @@ export const VOICE_OPTIONS: VoiceOption[] = [
   },
   {
     id: "v7",
-    label: "Alex — Narration US",
+    label: "Alex - Narration US",
     tag: "Male",
     credits: 2,
     elevenLabsVoiceId: "ErXwobaYiN019PkySvj",
@@ -215,23 +215,23 @@ export const VOICE_OPTIONS: VoiceOption[] = [
   },
   {
     id: "v8",
-    label: "Sam — Soft AU",
+    label: "Sam - Soft AU",
     tag: "Neutral",
     credits: 3,
     elevenLabsVoiceId: "MF3mGyEYCl7XYWbV9V6O",
-    description: "Gentle, airy delivery — strong for mindfulness, ASMR-adjacent, or soft sells.",
+    description: "Gentle, airy delivery - strong for mindfulness, ASMR-adjacent, or soft sells.",
   },
   {
     id: "v9",
-    label: "George — Storyteller US",
+    label: "George - Storyteller US",
     tag: "Male",
     credits: 2,
     elevenLabsVoiceId: "JBFqnCBsd6RMkjVDRZzb",
-    description: "Warm, rounded American storyteller — great for hooks and friendly explainers.",
+    description: "Warm, rounded American storyteller - great for hooks and friendly explainers.",
   },
   {
     id: "v10",
-    label: "Charlotte — Expressive UK",
+    label: "Charlotte - Expressive UK",
     tag: "Female",
     credits: 2,
     elevenLabsVoiceId: "XB0fDUnXU5powFXDhCwa",
@@ -239,7 +239,7 @@ export const VOICE_OPTIONS: VoiceOption[] = [
   },
   {
     id: "v11",
-    label: "Matilda — Knowledgeable UK",
+    label: "Matilda - Knowledgeable UK",
     tag: "Female",
     credits: 2,
     elevenLabsVoiceId: "XrExE9yKIg1WjnnlVkGX",
@@ -247,7 +247,7 @@ export const VOICE_OPTIONS: VoiceOption[] = [
   },
   {
     id: "v12",
-    label: "Will — Casual US",
+    label: "Will - Casual US",
     tag: "Male",
     credits: 2,
     elevenLabsVoiceId: "bIHbv24MWmeRgasZH58o",
@@ -255,15 +255,15 @@ export const VOICE_OPTIONS: VoiceOption[] = [
   },
   {
     id: "v13",
-    label: "Jessica — Newsroom US",
+    label: "Jessica - Newsroom US",
     tag: "Female",
     credits: 2,
     elevenLabsVoiceId: "cgSgspJ2msm6clMCkdW9",
-    description: "Bright, broadcast-ready American read — good for headlines and fast updates.",
+    description: "Bright, broadcast-ready American read - good for headlines and fast updates.",
   },
   {
     id: "v14",
-    label: "Lily — Warm Story US",
+    label: "Lily - Warm Story US",
     tag: "Female",
     credits: 2,
     elevenLabsVoiceId: "pFZP5JQG7iQjIQuC4Bku",
@@ -271,7 +271,7 @@ export const VOICE_OPTIONS: VoiceOption[] = [
   },
   {
     id: "v15",
-    label: "Callum — Steady UK",
+    label: "Callum - Steady UK",
     tag: "Male",
     credits: 2,
     elevenLabsVoiceId: "N2lVS1w4EtoT3dr4eOWO",
@@ -279,11 +279,11 @@ export const VOICE_OPTIONS: VoiceOption[] = [
   },
   {
     id: "v16",
-    label: "River — Relaxed US",
+    label: "River - Relaxed US",
     tag: "Neutral",
     credits: 2,
     elevenLabsVoiceId: "SAz9YHcvj6GT2YYXdXww",
-    description: "Laid-back American delivery with modern cadence — fits trends and soft CTAs.",
+    description: "Laid-back American delivery with modern cadence - fits trends and soft CTAs.",
   },
 ];
 
