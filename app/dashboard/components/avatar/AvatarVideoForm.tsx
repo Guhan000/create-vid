@@ -870,6 +870,7 @@ export function AvatarVideoForm({
               pending={isGeneratePending}
               disabled={!canSubmit}
               onGenerate={onGenerateVideoClick}
+              onPreview={() => window.dispatchEvent(new Event("cv:open-preview"))}
             />
           </div>
         </div>
@@ -1400,7 +1401,7 @@ export function AvatarVideoForm({
         </div>
       </PickerModal>
 
-      {/* Preview slide-over — opened from the "Preview" button in the Create tabs row */}
+      {/* Preview slide-over - opened from the "Preview" button in the Create tabs row */}
       {previewOpen ? (
       <div className="fixed inset-0 z-modal">
         <div

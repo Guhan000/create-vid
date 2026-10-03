@@ -2,7 +2,7 @@
 
 import { buttonClasses } from "@/app/components/ui/Button";
 import { cn } from "@/lib/utils";
-import { ArrowRight, Check, ChevronRight, ImageIcon, Loader2, Play } from "lucide-react";
+import { ArrowRight, Check, ChevronRight, Eye, ImageIcon, Loader2, Play } from "lucide-react";
 import { useState } from "react";
 
 /**
@@ -359,7 +359,7 @@ export function SettingGrid({ children }: { children: React.ReactNode }): React.
 /**
  * Sticky bar at the bottom of the scrolling form column: estimate on the
  * left, the reason Generate is disabled in the middle, primary action right.
- * Solid background + hairline — no gradient scrim, no blur.
+ * Solid background + hairline - no gradient scrim, no blur.
  */
 export function GenerateBar({
   estimateCredits,
@@ -372,11 +372,12 @@ export function GenerateBar({
   onGenerate,
   label = "Generate video",
   pendingLabel = "Sending…",
+  onPreview,
 }: {
   estimateCredits: number;
   /** e.g. "60s · 9:16" */
   meta?: string;
-  /** Current credit balance — renders "1,240 → 1,196" like the design bar. */
+  /** Current credit balance - renders "1,240 → 1,196" like the design bar. */
   balance?: number | null;
   /** Why Generate is disabled, or the current status message. */
   hint?: string | null;
@@ -386,6 +387,8 @@ export function GenerateBar({
   onGenerate: () => void;
   label?: string;
   pendingLabel?: string;
+  /** Opens the sample preview drawer. Shown below xl, where the preview rail is hidden. */
+  onPreview?: () => void;
 }): React.ReactElement {
   const showBalance = typeof balance === "number" && Number.isFinite(balance);
   const afterBalance = showBalance ? Math.max(0, balance - estimateCredits) : 0;
@@ -423,6 +426,18 @@ export function GenerateBar({
         ) : (
           <span className="ml-auto" aria-hidden />
         )}
+        {onPreview ? (
+          <button
+            type="button"
+            onClick={onPreview}
+            aria-label="Preview sample"
+            title="Preview sample"
+            className={buttonClasses({ variant: "secondary", size: "lg", className: "touch-manipulation px-3.5 xl:hidden" })}
+          >
+            <Eye className="h-4 w-4" aria-hidden />
+            <span className="hidden sm:inline">Preview</span>
+          </button>
+        ) : null}
         <button
           type="button"
           disabled={disabled || pending}

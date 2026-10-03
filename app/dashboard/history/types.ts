@@ -16,7 +16,7 @@ import type {
 
 /**
  * Narrow projection of `video_generations` for the History page. The page does
- * not need the full script, captions, or every scene — only what a card needs.
+ * not need the full script, captions, or every scene - only what a card needs.
  * Keeping this type small means the server action ships a tiny payload and the
  * polling loop stays cheap.
  */

@@ -10,10 +10,10 @@ import { useEffect, useState } from "react";
 
 const nav = [
   { href: "#features", label: "Product" },
-  { href: "#showcase", label: "Showcase" },
-  { href: "#pricing", label: "Pricing" },
+  { href: "#styles", label: "Styles" },
   { href: "#how-it-works", label: "How it works" },
-  { href: "/privacy", label: "Privacy" },
+  { href: "#pricing", label: "Pricing" },
+  { href: "#faq", label: "FAQ" },
 ] as const;
 
 export function LandingHeader({
@@ -42,6 +42,11 @@ export function LandingHeader({
           : "border-transparent bg-cv-bg-deep/60 backdrop-blur-md",
       )}
     >
+      {/* reading progress - CSS scroll timeline, hidden where unsupported */}
+      <div
+        className="cv-scroll-progress pointer-events-none absolute inset-x-0 bottom-[-1px] h-px bg-cv-accent"
+        aria-hidden
+      />
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-10">
         <div className="flex items-center gap-6 lg:gap-9">
           <Link href="/" className="relative flex items-center rounded-lg px-1 py-1">
@@ -53,9 +58,13 @@ export function LandingHeader({
               <a
                 key={item.href}
                 href={item.href}
-                className="text-sm text-cv-text-secondary transition-colors hover:text-cv-text-primary"
+                className="group/nav relative py-1 text-sm text-cv-text-secondary transition-colors hover:text-cv-text-primary"
               >
                 {item.label}
+                <span
+                  className="absolute inset-x-0 -bottom-0.5 h-px origin-left scale-x-0 bg-cv-text-primary transition-transform duration-slow ease-cv group-hover/nav:scale-x-100"
+                  aria-hidden
+                />
               </a>
             ))}
           </nav>

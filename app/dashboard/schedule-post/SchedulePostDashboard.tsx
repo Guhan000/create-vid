@@ -101,7 +101,7 @@ function formatDateTime(iso: string, timeZone = "UTC"): string {
   }).format(new Date(iso));
 }
 
-/** Local HH:MM for a calendar chip — matches the local-day bucketing below. */
+/** Local HH:MM for a calendar chip - matches the local-day bucketing below. */
 function chipTime(iso: string): string {
   const date = new Date(iso);
   const pad = (value: number) => String(value).padStart(2, "0");
@@ -243,7 +243,7 @@ export function SchedulePostDashboard({
   }
 
   return (
-    <div className="cv-scrollbar-dashboard -mx-[var(--cv-gutter,0px)] -mt-[var(--cv-gutter-top,0px)] min-h-0 flex-1 overflow-y-auto overscroll-contain px-[var(--cv-gutter,0px)] pt-[var(--cv-gutter-top,0px)]">
+    <div className="cv-scrollbar-dashboard -mx-[var(--cv-gutter,0px)] -mt-[var(--cv-gutter-top,0px)] min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-[var(--cv-gutter,0px)] pt-[var(--cv-gutter-top,0px)]">
       <div className="mx-auto flex w-full max-w-page flex-col gap-6 pb-12">
         <div className="flex flex-col gap-3 border-b border-cv-border pb-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0">
@@ -265,8 +265,8 @@ export function SchedulePostDashboard({
           </button>
         </div>
 
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
-          <div className="space-y-6">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+          <div className="min-w-0 space-y-6">
             <PlatformPanel
               youtubeAccounts={data.youtubeAccounts}
               onDisconnect={disconnectYouTube}
@@ -287,7 +287,7 @@ export function SchedulePostDashboard({
               }
             />
           </div>
-          <aside className="space-y-6">
+          <aside className="min-w-0 space-y-6">
             <QueuePanel
               posts={data.scheduledPosts}
               pending={isPending}
@@ -621,11 +621,11 @@ function CalendarPanel({
           </button>
         </div>
       </div>
-      <div className="grid grid-cols-7 gap-px overflow-hidden rounded-md border border-cv-border bg-cv-border">
+      <div className="grid grid-cols-[repeat(7,minmax(0,1fr))] gap-px overflow-hidden rounded-md border border-cv-border bg-cv-border">
         {["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"].map((day) => (
           <div
             key={day}
-            className="bg-cv-bg-elevated px-1 py-2 text-center text-caption font-medium tracking-[0.06em] text-cv-text-tertiary"
+            className="truncate bg-cv-bg-elevated px-0.5 py-2 text-center text-caption font-medium tracking-[0.06em] text-cv-text-tertiary"
           >
             {day}
           </div>
@@ -639,7 +639,7 @@ function CalendarPanel({
             <div
               key={day.toISOString()}
               className={cn(
-                "min-h-[88px] bg-cv-bg-surface p-2",
+                "min-h-[64px] min-w-0 bg-cv-bg-surface p-1 sm:min-h-[88px] sm:p-2",
                 !inMonth && "bg-cv-bg-deep/70",
                 isToday &&
                   "[background-image:linear-gradient(var(--cv-gold-wash),var(--cv-gold-wash))]",
@@ -664,21 +664,21 @@ function CalendarPanel({
                 {posts.slice(0, 3).map((post) => (
                   <div
                     key={post.id}
-                    className="flex items-center gap-1.5 rounded-xs border border-cv-border bg-cv-bg-card px-1.5 py-0.5"
-                    title={post.title}
+                    className="flex min-w-0 items-center justify-center gap-1.5 rounded-xs border border-cv-border bg-cv-bg-card px-1 py-1 sm:justify-start sm:px-1.5 sm:py-0.5"
+                    title={`${chipTime(post.scheduledAt)} ${post.title}`}
                   >
                     <span
                       className="size-1.5 shrink-0 rounded-full bg-cv-channel-youtube"
                       aria-hidden
                     />
-                    <span className="truncate text-caption font-medium text-cv-text-primary">
+                    <span className="hidden min-w-0 truncate text-caption font-medium text-cv-text-primary sm:inline">
                       {chipTime(post.scheduledAt)} {post.title}
                     </span>
                   </div>
                 ))}
                 {posts.length > 3 ? (
-                  <div className="px-1 text-caption text-cv-text-tertiary">
-                    +{posts.length - 3} more
+                  <div className="truncate px-0.5 text-center text-caption text-cv-text-tertiary sm:px-1 sm:text-left">
+                    +{posts.length - 3}<span className="hidden sm:inline"> more</span>
                   </div>
                 ) : null}
               </div>
@@ -786,7 +786,7 @@ function QueuePanel({
                   ) : null}
                 </div>
                 {post.errorMessage || post.target?.error_message ? (
-                  <p className="ml-5 mt-2 rounded-lg border border-cv-danger/30 bg-cv-danger/8 px-3 py-2 text-caption text-cv-danger">
+                  <p className="ml-5 mt-2 break-words rounded-lg border border-cv-danger/30 bg-cv-danger/8 px-3 py-2 text-caption text-cv-danger">
                     {post.errorMessage ?? post.target?.error_message}
                   </p>
                 ) : null}

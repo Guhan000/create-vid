@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Dashboard — CreatVid",
+  title: "Dashboard - CreatVid",
   description: "Create and manage your CreatVid projects.",
 };
 
@@ -19,7 +19,7 @@ export default async function DashboardLayout({
     data: { user },
   } = await supabase.auth.getUser();
 
-  const userEmail = user?.email ?? "—";
+  const userEmail = user?.email ?? "-";
   const metadata = (user?.user_metadata ?? {}) as Record<string, unknown>;
   const userAvatarUrl =
     [metadata.avatar_url, metadata.picture].find(

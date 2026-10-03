@@ -40,14 +40,14 @@ export type CaptionAnimation =
 export type CaptionRender = {
   /** Vertical position as fraction of video height (0=top, 1=bottom). */
   positionY: number;
-  /** Tailwind-free, raw CSS bag — used in both the Remotion bundle and the picker preview. */
+  /** Tailwind-free, raw CSS bag - used in both the Remotion bundle and the picker preview. */
   fontFamily: string;
   fontWeight: number;
   fontSizeFactor: number; // multiplier of base size (base = video height / 18)
   letterSpacing: number; // em
   textTransform: "uppercase" | "none";
   color: string;
-  /** Stroke (text outline) — colour + width in px. */
+  /** Stroke (text outline) - colour + width in px. */
   strokeColor: string | null;
   strokeWidth: number; // px
   /** Per-word highlight tint when animation is "karaoke". */
@@ -312,7 +312,7 @@ export const CAPTION_STYLES: CaptionStyle[] = [
     label: "Off",
     description: "No on-screen captions.",
     credits: 0,
-    preview: { sample: "—", background: "transparent" },
+    preview: { sample: "-", background: "transparent" },
     render: {
       ...minimalRender,
       animation: "none",

@@ -1,8 +1,6 @@
 "use client";
 
-import { buttonClasses } from "@/app/components/ui/Button";
 import { cn } from "@/lib/utils";
-import { Eye } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -17,7 +15,7 @@ const videoModes = [
 const MODE_SUBTITLES: { match: (path: string) => boolean; text: string }[] = [
   {
     match: (p) => p.startsWith("/dashboard/create/faceless"),
-    text: "Narrated shorts from a topic — no camera, no editing",
+    text: "Narrated shorts from a topic - no camera, no editing",
   },
   {
     match: (p) => p.startsWith("/dashboard/create/gameplay"),
@@ -25,7 +23,7 @@ const MODE_SUBTITLES: { match: (path: string) => boolean; text: string }[] = [
   },
   {
     match: (p) => p.startsWith("/dashboard/create/avatar"),
-    text: "Presenter-led video from a script — no filming",
+    text: "Presenter-led video from a script - no filming",
   },
   {
     match: (p) => p.startsWith("/dashboard/create/talking-character"),
@@ -37,17 +35,8 @@ const MODE_SUBTITLES: { match: (path: string) => boolean; text: string }[] = [
   },
 ];
 
-// Routes whose form mounts a `cv:open-preview` listener (renders the preview drawer).
-const PREVIEW_ROUTES = [
-  "/dashboard/create/faceless",
-  "/dashboard/create/gameplay",
-  "/dashboard/create/avatar",
-  "/dashboard/create/talking-character",
-];
-
 export function CreateVideoTabs(): React.ReactElement {
   const pathname = usePathname();
-  const supportsPreview = PREVIEW_ROUTES.some((route) => pathname.startsWith(route));
   const subtitle = MODE_SUBTITLES.find((s) => s.match(pathname))?.text;
 
   return (
@@ -89,23 +78,11 @@ export function CreateVideoTabs(): React.ReactElement {
         </nav>
       </div>
 
-      <div className="flex h-10 shrink-0 items-center gap-3 pb-1">
-        {subtitle ? (
-          <span className="hidden max-w-[22rem] truncate text-label text-cv-text-tertiary lg:block">
-            {subtitle}
-          </span>
-        ) : null}
-        {supportsPreview ? (
-          <button
-            type="button"
-            onClick={() => window.dispatchEvent(new Event("cv:open-preview"))}
-            className={buttonClasses({ variant: "secondary", size: "sm", className: "xl:hidden" })}
-          >
-            <Eye className="h-3.5 w-3.5" aria-hidden />
-            Preview
-          </button>
-        ) : null}
-      </div>
+      {subtitle ? (
+        <div className="hidden h-10 shrink-0 items-center pb-1 lg:flex">
+          <span className="max-w-[22rem] truncate text-label text-cv-text-tertiary">{subtitle}</span>
+        </div>
+      ) : null}
     </div>
   );
 }

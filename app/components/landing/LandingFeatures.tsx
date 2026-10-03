@@ -1,17 +1,9 @@
 import { LoginButton } from "../LoginButton";
 import { Reveal } from "./Reveal";
-import { THUMB_GRADIENTS } from "./thumbnails";
-import {
-  ArrowRight,
-  Check,
-  Gamepad2,
-  Link2,
-  MessagesSquare,
-  Play,
-  Scissors,
-  ShoppingBag,
-  UserRound,
-} from "lucide-react";
+import { SpotlightLayer } from "./SpotlightLayer";
+import { HoverVideo } from "./HoverVideo";
+import { SAMPLES, type Sample } from "./landing-samples";
+import { ArrowRight, Check } from "lucide-react";
 
 function FormatBadges({ formats }: { formats: string[] }): React.ReactElement {
   return (
@@ -43,200 +35,83 @@ function CreateLink({ label }: { label: string }): React.ReactElement {
 const cardShell =
   "group relative flex flex-col overflow-hidden rounded-lg border border-cv-border bg-cv-bg-elevated transition duration-slow ease-cv hover:-translate-y-1 hover:border-cv-border-strong hover:shadow-lg motion-reduce:transition-none motion-reduce:hover:translate-y-0";
 
-/* ── Per-mode preview vignettes — each one is a miniature of the actual
-      output format, so the aspect ratio itself communicates the mode. ── */
-
-function FacelessPhone(): React.ReactElement {
+function ModePhone({
+  sample,
+  tag,
+  className,
+}: {
+  sample: Sample;
+  tag: string;
+  className?: string;
+}): React.ReactElement {
   return (
-    <div
-      className="bg-cv-mode-faceless relative flex aspect-[9/16] w-[164px] flex-col justify-end overflow-hidden rounded-lg border border-white/15 p-3.5 shadow-md"
-      aria-hidden
+    <HoverVideo
+      sample={sample}
+      className={`aspect-[9/16] rounded-lg border border-white/12 shadow-md ${className ?? "w-[150px]"}`}
     >
-      <span className="absolute left-3 top-3 rounded-md border border-white/15 bg-black/45 px-1.5 py-0.5 font-mono text-caption font-semibold text-white">
-        TikTok
+      <span className="pointer-events-none absolute left-2.5 top-2.5 z-1 rounded-xs border border-white/15 bg-black/55 px-1.5 py-0.5 font-mono text-caption font-semibold text-white">
+        {tag}
       </span>
-      <span className="absolute left-1/2 top-1/2 flex h-9 w-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white/[0.14] text-white backdrop-blur-[3px]">
-        <Play className="h-3 w-3 translate-x-px" fill="currentColor" />
-      </span>
-      <div className="font-[800] text-caption leading-[1.2] text-white [text-shadow:0_2px_8px_rgba(0,0,0,0.6)]">
-        WHY THE OCEAN <span className="text-cv-accent">GLOWS AT NIGHT</span>
-      </div>
-      <div className="mt-2 h-[3px] overflow-hidden rounded-full bg-white/20">
-        <div className="animate-cv-render h-full w-[97%] rounded-full bg-cv-accent" />
-      </div>
-    </div>
+    </HoverVideo>
   );
 }
 
-function AvatarPreview(): React.ReactElement {
+type SmallMode = {
+  title: string;
+  body: string;
+  sample: Sample;
+  tag: string;
+  formats: string[];
+  delay: number;
+};
+
+const smallModes: SmallMode[] = [
+  {
+    title: "Stock footage",
+    body: "Real b-roll matched to every line of the script - the fastest, cheapest faceless look.",
+    sample: SAMPLES.stock,
+    tag: "Stock",
+    formats: ["9:16", "16:9"],
+    delay: 0,
+  },
+  {
+    title: "Talking character",
+    body: "Character-led shorts with expressive delivery, framed for the feed.",
+    sample: SAMPLES.talking2,
+    tag: "Character",
+    formats: ["9:16", "1:1"],
+    delay: 0.06,
+  },
+  {
+    title: "Gameplay",
+    body: "Story on top, portrait gameplay underneath - the retention format.",
+    sample: SAMPLES.gameplay,
+    tag: "Gameplay",
+    formats: ["9:16"],
+    delay: 0.12,
+  },
+];
+
+function ModeCardBody({
+  title,
+  body,
+  formats,
+}: {
+  title: string;
+  body: string;
+  formats: string[];
+}): React.ReactElement {
   return (
-    <div
-      className="bg-cv-mode-avatar relative flex aspect-[9/16] h-full max-h-[300px] flex-col items-center justify-center overflow-hidden rounded-lg border border-white/15 shadow-md"
-      aria-hidden
-    >
-      <span className="flex h-16 w-16 items-center justify-center rounded-full border border-white/25 bg-white/10 text-white">
-        <UserRound className="h-8 w-8" strokeWidth={1.6} />
-      </span>
-      <div className="mt-3 rounded-full border border-white/15 bg-black/45 px-2.5 py-1 font-mono text-caption font-semibold text-white">
-        Maya · UGC creator
+    <>
+      <h3 className="font-display text-lg font-bold tracking-tight text-cv-text-primary">{title}</h3>
+      <p className="mt-1.5 text-label leading-normal text-cv-text-secondary">{body}</p>
+      <div className="mt-auto flex items-center justify-between pt-3.5">
+        <CreateLink label="Create" />
+        <FormatBadges formats={formats} />
       </div>
-      {/* speaking indicator */}
-      <div className="mt-3 flex h-5 items-center gap-[3px]">
-        {[0.5, 0.9, 0.7, 1, 0.6].map((h, i) => (
-          <span
-            key={i}
-            className="animate-cv-eq w-[3px] rounded-full bg-cv-accent"
-            style={{ height: `${h * 20}px`, animationDelay: `${i * 0.13}s` }}
-          />
-        ))}
-      </div>
-      <div className="absolute bottom-3 left-3 right-3 rounded-lg bg-black/45 px-2.5 py-1.5 text-center text-caption font-bold text-white">
-        &ldquo;I tried it for 30 days&hellip;&rdquo;
-      </div>
-    </div>
+    </>
   );
 }
-
-function TalkingPreview(): React.ReactElement {
-  return (
-    <div
-      className="bg-cv-mode-talking-character relative flex aspect-square h-[190px] flex-col items-center justify-center overflow-hidden rounded-lg border border-white/15 shadow-md"
-      aria-hidden
-    >
-      <span className="flex h-14 w-14 items-center justify-center rounded-full border border-white/25 bg-white/10 text-white">
-        <MessagesSquare className="h-6 w-6" strokeWidth={1.6} />
-      </span>
-      <div className="absolute bottom-3 left-3 right-3 rounded-lg bg-black/45 px-2.5 py-1.5 text-center text-caption font-bold text-white">
-        POV: your dog <span className="text-cv-accent">explains Mondays</span>
-      </div>
-      <span className="absolute right-3 top-3 rounded-md border border-white/15 bg-black/45 px-1.5 py-0.5 font-mono text-caption font-semibold text-white">
-        1:1
-      </span>
-    </div>
-  );
-}
-
-function GameplayPreview(): React.ReactElement {
-  return (
-    <div
-      className="relative flex aspect-[9/16] h-[190px] flex-col overflow-hidden rounded-lg border border-white/15 shadow-md"
-      aria-hidden
-    >
-      {/* caption half */}
-      <div
-        className="bg-cv-mode-gameplay flex flex-1 items-center justify-center px-2 text-center"
-      >
-        <span className="text-caption font-bold leading-[1.3] text-white">
-          THE INTERVIEW THAT <span className="text-cv-accent">WENT WRONG</span>
-        </span>
-      </div>
-      {/* gameplay half */}
-      <div
-        className="relative flex flex-1 items-center justify-center"
-        style={{
-          background:
-            `repeating-linear-gradient(115deg, rgba(255,255,255,0.07) 0 10px, transparent 10px 20px), ${THUMB_GRADIENTS[3]}`,
-        }}
-      >
-        <Gamepad2 className="h-5 w-5 text-white/80" strokeWidth={1.6} />
-      </div>
-    </div>
-  );
-}
-
-function ProductPreview(): React.ReactElement {
-  return (
-    <div className="flex h-[190px] w-full max-w-[240px] flex-col justify-center gap-2.5" aria-hidden>
-      {/* link-in mini UI */}
-      <div className="flex items-center gap-2 rounded-md border border-cv-border-strong bg-cv-bg-deep px-3 py-2">
-        <Link2 className="h-3.5 w-3.5 shrink-0 text-cv-text-secondary" />
-        <span className="flex-1 truncate font-mono text-caption text-cv-text-secondary">
-          store.com/products/glow-mug
-        </span>
-        <span className="rounded-md bg-cv-accent px-2 py-1 font-mono text-caption font-bold text-cv-accent-ink">
-          FETCH
-        </span>
-      </div>
-      {/* 1:1 ad-out */}
-      <div
-        className="relative flex aspect-square w-full flex-col items-center justify-center overflow-hidden rounded-lg border border-white/15"
-        style={{ background: THUMB_GRADIENTS[3] }}
-      >
-        <span className="flex h-12 w-12 items-center justify-center rounded-full border border-white/25 bg-white/10 text-white">
-          <ShoppingBag className="h-5 w-5" strokeWidth={1.6} />
-        </span>
-        <span className="absolute bottom-2.5 left-2.5 rounded-md bg-cv-accent px-2 py-1 font-mono text-caption font-bold text-cv-accent-ink">
-          $29 · SHOP NOW
-        </span>
-      </div>
-    </div>
-  );
-}
-
-function ClipsPreview(): React.ReactElement {
-  const clips = [
-    { t: "0:42", score: 94 },
-    { t: "12:08", score: 88 },
-    { t: "31:56", score: 91 },
-  ];
-  return (
-    <div
-      className="flex flex-col items-center gap-5 md:flex-row md:justify-center md:gap-8"
-      aria-hidden
-    >
-      {/* long-form source */}
-      <div className="w-full max-w-[340px]">
-        <div
-          className="relative flex aspect-video items-center justify-center overflow-hidden rounded-lg border border-white/15"
-          style={{ background: THUMB_GRADIENTS[5] }}
-        >
-          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white/[0.12] text-white">
-            <Play className="h-3.5 w-3.5 translate-x-px" fill="currentColor" />
-          </span>
-          <span className="absolute left-2.5 top-2.5 rounded-md border border-white/15 bg-black/45 px-1.5 py-0.5 font-mono text-caption font-semibold text-white">
-            podcast_ep42.mp4 · 48:12
-          </span>
-        </div>
-        {/* timeline with detected highlights */}
-        <div className="relative mt-2.5 h-2 rounded-full bg-cv-bg-card">
-          {[8, 32, 68].map((left, i) => (
-            <span
-              key={left}
-              className="animate-cv-pulse absolute top-0 h-full rounded-full bg-cv-accent"
-              style={{ left: `${left}%`, width: "11%", animationDelay: `${i * 0.4}s` }}
-            />
-          ))}
-        </div>
-        <div className="mt-1.5 font-mono text-caption text-cv-text-tertiary">
-          3 viral moments detected
-        </div>
-      </div>
-
-      <ArrowRight className="h-5 w-5 rotate-90 text-cv-accent md:rotate-0" strokeWidth={2.2} />
-
-      {/* clip outs */}
-      <div className="flex gap-3">
-        {clips.map((c, i) => (
-          <div key={c.t} className="w-[86px]">
-            <div
-              className="relative flex aspect-[9/16] items-end overflow-hidden rounded-md border border-white/15 p-1.5"
-              style={{ background: THREE_CLIP_GRADS[i] }}
-            >
-              <span className="rounded-xs bg-black/50 px-1 py-0.5 font-mono text-caption font-semibold text-white">
-                {c.t}
-              </span>
-            </div>
-            <div className="mt-1.5 text-center font-mono text-caption font-semibold text-cv-accent">
-              {c.score} viral score
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-const THREE_CLIP_GRADS = [THUMB_GRADIENTS[1], THUMB_GRADIENTS[2], THUMB_GRADIENTS[4]];
 
 /* ── Section ─────────────────────────────────────────────────────────── */
 
@@ -255,15 +130,16 @@ export function LandingFeatures(): React.ReactElement {
           Whatever you&rsquo;re posting, there&rsquo;s a mode for it
         </h2>
         <p className="mx-auto max-w-[620px] text-base text-cv-text-secondary">
-          Six ways to make video, one app. Every mode outputs a ready-to-post
-          short in the format its platform expects &mdash; vertical, square or wide.
+          Five ways to make video, one app. Hover or tap any sample to watch a
+          real render - every mode exports ready to post.
         </p>
       </Reveal>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
-        {/* Faceless — flagship */}
+        {/* Faceless - flagship */}
         <Reveal className={`${cardShell} sm:col-span-2 lg:col-span-4`}>
-          <div className="flex h-full flex-col gap-6 p-6 sm:p-8 md:flex-row md:items-center">
+          <SpotlightLayer />
+          <div className="flex h-full flex-col gap-7 p-6 sm:p-8 md:flex-row md:items-center">
             <div className="flex-1">
               <h3 className="font-display text-2xl font-bold tracking-tight text-cv-text-primary">
                 Faceless video
@@ -271,7 +147,7 @@ export function LandingFeatures(): React.ReactElement {
               <p className="mt-2 max-w-[46ch] text-body leading-relaxed text-cv-text-secondary">
                 Narrated shorts from a one-line brief. The pipeline writes the
                 script, records the voice, times the captions and scores the
-                music &mdash; no camera required.
+                music - no camera required.
               </p>
               <ul className="mt-4 flex flex-wrap gap-2">
                 {["Script", "Voice", "Captions", "Music"].map((s) => (
@@ -289,115 +165,39 @@ export function LandingFeatures(): React.ReactElement {
                 <FormatBadges formats={["9:16", "1:1", "16:9"]} />
               </div>
             </div>
-            <div className="relative mx-auto shrink-0 md:mx-0">
-              <div
-                className="pointer-events-none absolute -inset-8 rounded-full opacity-70 blur-2xl"
-                style={{ background: "radial-gradient(circle, rgba(201,162,39,0.16), transparent 70%)" }}
-                aria-hidden
-              />
-              <FacelessPhone />
+            <div className="flex justify-center gap-3 md:shrink-0">
+              <ModePhone sample={SAMPLES.facelessAi2} tag="Full AI" className="w-[140px] sm:w-[150px]" />
+              <ModePhone sample={SAMPLES.facelessAi} tag="Full AI" className="mt-8 w-[140px] sm:w-[150px]" />
             </div>
           </div>
         </Reveal>
 
         {/* Avatar */}
         <Reveal delay={0.08} className={`${cardShell} lg:col-span-2`}>
+          <SpotlightLayer />
           <div className="flex h-full flex-col p-6">
-            <div className="flex flex-1 items-center justify-center pb-5">
-              <AvatarPreview />
+            <div className="flex justify-center pb-5">
+              <ModePhone sample={SAMPLES.avatar} tag="Avatar" />
             </div>
-            <h3 className="font-display text-lg font-bold tracking-tight text-cv-text-primary">
-              Avatar
-            </h3>
-            <p className="mt-1.5 text-label leading-normal text-cv-text-secondary">
-              Presenter-led clips for explainers, UGC and direct-response ads.
-            </p>
-            <div className="mt-3.5 flex items-center justify-between">
-              <CreateLink label="Create" />
-              <FormatBadges formats={["9:16"]} />
-            </div>
+            <ModeCardBody
+              title="Avatar"
+              body="Presenter-led clips for explainers, UGC and direct-response ads."
+              formats={["9:16"]}
+            />
           </div>
         </Reveal>
 
-        {/* Talking character */}
-        <Reveal className={`${cardShell} lg:col-span-2`}>
-          <div className="flex h-full flex-col p-6">
-            <div className="flex h-[210px] items-center justify-center pb-5">
-              <TalkingPreview />
-            </div>
-            <h3 className="font-display text-lg font-bold tracking-tight text-cv-text-primary">
-              Talking character
-            </h3>
-            <p className="mt-1.5 text-label leading-normal text-cv-text-secondary">
-              Character-led shorts with expressive delivery, framed for the feed.
-            </p>
-            <div className="mt-3.5 flex items-center justify-between">
-              <CreateLink label="Create" />
-              <FormatBadges formats={["1:1", "9:16"]} />
-            </div>
-          </div>
-        </Reveal>
-
-        {/* Product video */}
-        <Reveal delay={0.06} className={`${cardShell} lg:col-span-2`}>
-          <div className="flex h-full flex-col p-6">
-            <div className="flex h-[210px] items-center justify-center pb-5">
-              <ProductPreview />
-            </div>
-            <h3 className="font-display text-lg font-bold tracking-tight text-cv-text-primary">
-              Product video
-            </h3>
-            <p className="mt-1.5 text-label leading-normal text-cv-text-secondary">
-              Drop a product link &mdash; we pull the images, write the hook, cut the ad.
-            </p>
-            <div className="mt-3.5 flex items-center justify-between">
-              <CreateLink label="Create" />
-              <FormatBadges formats={["1:1", "9:16"]} />
-            </div>
-          </div>
-        </Reveal>
-
-        {/* Gameplay */}
-        <Reveal delay={0.12} className={`${cardShell} lg:col-span-2`}>
-          <div className="flex h-full flex-col p-6">
-            <div className="flex h-[210px] items-center justify-center pb-5">
-              <GameplayPreview />
-            </div>
-            <h3 className="font-display text-lg font-bold tracking-tight text-cv-text-primary">
-              Gameplay
-            </h3>
-            <p className="mt-1.5 text-label leading-normal text-cv-text-secondary">
-              Story on top, portrait gameplay underneath &mdash; the retention format.
-            </p>
-            <div className="mt-3.5 flex items-center justify-between">
-              <CreateLink label="Create" />
-              <FormatBadges formats={["9:16"]} />
-            </div>
-          </div>
-        </Reveal>
-
-        {/* AI Clips — full width */}
-        <Reveal className={`${cardShell} sm:col-span-2 lg:col-span-6`}>
-          <div className="flex h-full flex-col gap-7 p-6 sm:p-8 lg:flex-row lg:items-center">
-            <div className="lg:w-[300px] lg:shrink-0">
-              <h3 className="flex items-center gap-2 font-display text-2xl font-bold tracking-tight text-cv-text-primary">
-                <Scissors className="h-5 w-5 text-cv-accent" strokeWidth={1.8} aria-hidden />
-                AI Clips
-              </h3>
-              <p className="mt-2 text-body leading-relaxed text-cv-text-secondary">
-                Upload one long recording. We find the moments worth posting,
-                reframe them vertical and caption every word.
-              </p>
-              <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3">
-                <CreateLink label="Clip a recording" />
-                <FormatBadges formats={["9:16"]} />
+        {smallModes.map((m) => (
+          <Reveal key={m.title} delay={m.delay} className={`${cardShell} lg:col-span-2`}>
+            <SpotlightLayer />
+            <div className="flex h-full flex-col p-6">
+              <div className="flex justify-center pb-5">
+                <ModePhone sample={m.sample} tag={m.tag} />
               </div>
+              <ModeCardBody title={m.title} body={m.body} formats={m.formats} />
             </div>
-            <div className="flex-1">
-              <ClipsPreview />
-            </div>
-          </div>
-        </Reveal>
+          </Reveal>
+        ))}
       </div>
     </section>
   );

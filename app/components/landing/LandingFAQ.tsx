@@ -1,13 +1,14 @@
+import { Reveal } from "./Reveal";
 import { Plus } from "lucide-react";
 
 const faqs = [
   {
     q: "Do I need to film or record anything?",
-    a: "No. You type a topic (or paste a script) and CreatVid handles the rest — it writes the scenes, generates the visuals, narrates in a lifelike voice, and adds word-level captions. There's no camera, microphone, or timeline anywhere in the flow.",
+    a: "No. You type a topic (or paste a script) and CreatVid handles the rest - it writes the scenes, generates the visuals, narrates in a lifelike voice, and adds word-level captions. There's no camera, microphone, or timeline anywhere in the flow.",
   },
   {
     q: "How do credits work?",
-    a: "Every video costs credits based on the visual mode you pick — stock footage is the cheapest, moving images sit in the middle, and full AI video costs the most. You start with 120 free credits, enough for a couple of complete videos, and no card is required to try it.",
+    a: "Every video costs credits based on the visual mode you pick - stock footage is the cheapest, moving images sit in the middle, and full AI video costs the most. You start with 120 free credits, enough for a couple of complete videos, and no card is required to try it.",
   },
   {
     q: "What do the voices sound like?",
@@ -15,15 +16,23 @@ const faqs = [
   },
   {
     q: "Can I use my own script?",
-    a: "Yes. Switch the script input to \"Use my script\" and paste your copy — CreatVid keeps your words exactly as written and only plans the visuals, voice and captions around them.",
+    a: "Yes. Switch the script input to \"Use my script\" and paste your copy - CreatVid keeps your words exactly as written and only plans the visuals, voice and captions around them.",
   },
   {
     q: "Which platforms can I post to?",
     a: "Videos export in 9:16, 16:9 or 1:1, ready for TikTok, Instagram Reels and YouTube Shorts. You can download the file or schedule posts straight from the dashboard calendar.",
   },
   {
+    q: "Can I change the look of the visuals and captions?",
+    a: "Yes. Pick from ten visual styles - Cinematic, Anime, Claymotion, Pixel Art and more - and eight caption styles like TikTok bold, Karaoke highlight and Neon glow. The style you choose is applied to every scene so the video stays consistent.",
+  },
+  {
+    q: "Can CreatVid post for me?",
+    a: "You can schedule finished videos on the dashboard calendar and CreatVid publishes them at the time you pick. YouTube is live today; TikTok and Instagram auto-posting are on the way.",
+  },
+  {
     q: "Who owns the videos I make?",
-    a: "You do. Everything you generate on a paid plan can be used commercially — monetized channels, client work, and ads included. Free-trial renders carry no watermark either.",
+    a: "You do. Everything you generate on a paid plan can be used commercially - monetized channels, client work, and ads included. Free-trial renders carry no watermark either.",
   },
 ] as const;
 
@@ -34,18 +43,18 @@ export function LandingFAQ(): React.ReactElement {
       className="mx-auto max-w-[820px] scroll-mt-24 px-4 pb-20 pt-5 sm:px-6 sm:pb-24 lg:px-10"
       aria-labelledby="faq-heading"
     >
-      <div className="mb-5 text-center">
+      <Reveal className="mb-5 text-center">
         <h2
           id="faq-heading"
           className="font-display text-[clamp(1.7rem,4vw,2.375rem)] font-bold tracking-tight text-cv-text-primary"
         >
           Questions, answered
         </h2>
-      </div>
+      </Reveal>
 
       <div className="flex flex-col">
         {faqs.map((f) => (
-          <details key={f.q} className="group border-b border-cv-border">
+          <details key={f.q} className="cv-details group border-b border-cv-border">
             <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-[22px] text-left text-body-lg font-semibold text-cv-text-primary transition-colors hover:text-cv-accent [&::-webkit-details-marker]:hidden">
               {f.q}
               <Plus
@@ -53,7 +62,7 @@ export function LandingFAQ(): React.ReactElement {
                 aria-hidden
               />
             </summary>
-            <p className="mb-[22px] max-w-[680px] px-1 text-body leading-relaxed text-cv-text-secondary">
+            <p className="max-w-[680px] px-1 pb-[22px] text-body leading-relaxed text-cv-text-secondary">
               {f.a}
             </p>
           </details>

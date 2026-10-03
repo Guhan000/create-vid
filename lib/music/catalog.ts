@@ -42,7 +42,7 @@ export type MusicTrack = {
   id: string;
   title: string;
   mood: MusicMood;
-  /** Beats per minute — surfaces in the picker UI and helps fallback synth preview. */
+  /** Beats per minute - surfaces in the picker UI and helps fallback synth preview. */
   bpm: number;
   /** Seconds of master audio (the render step will loop or tail-fade to fit). */
   durationSeconds: number;
@@ -84,7 +84,7 @@ export const MUSIC_LIBRARY: MusicTrack[] = [
     bpm: 88,
     durationSeconds: 42,
     intensity: "mid",
-    description: "Slow-build orchestral swell — strong cold-open for serious hooks.",
+    description: "Slow-build orchestral swell - strong cold-open for serious hooks.",
     tags: ["build", "orchestral", "trailer", "epic"],
     creditCost: 0,
     assetKey: "music/cinematic-rise.mp3",
@@ -108,7 +108,7 @@ export const MUSIC_LIBRARY: MusicTrack[] = [
     bpm: 140,
     durationSeconds: 32,
     intensity: "high",
-    description: "Punchy 808s with a clean drop — perfect for product reveals.",
+    description: "Punchy 808s with a clean drop - perfect for product reveals.",
     tags: ["edm", "drop", "808", "reveal"],
     creditCost: 0,
     assetKey: "music/hype-drop.mp3",
@@ -132,7 +132,7 @@ export const MUSIC_LIBRARY: MusicTrack[] = [
     bpm: 124,
     durationSeconds: 30,
     intensity: "mid",
-    description: "Bright synth pluck on a four-on-the-floor — feels like the FYP.",
+    description: "Bright synth pluck on a four-on-the-floor - feels like the FYP.",
     tags: ["fyp", "tiktok", "synth", "pop"],
     creditCost: 0,
     assetKey: "music/pop-pulse.mp3",
@@ -156,7 +156,7 @@ export const MUSIC_LIBRARY: MusicTrack[] = [
     bpm: 96,
     durationSeconds: 45,
     intensity: "low",
-    description: "Soft piano arpeggios with warm pads — wellness, finance, story.",
+    description: "Soft piano arpeggios with warm pads - wellness, finance, story.",
     tags: ["piano", "warm", "wellness"],
     creditCost: 0,
     assetKey: "music/soft-horizon.mp3",
@@ -168,7 +168,7 @@ export const MUSIC_LIBRARY: MusicTrack[] = [
     bpm: 118,
     durationSeconds: 40,
     intensity: "mid",
-    description: "Uplifting synth lead with claps — motivational montage.",
+    description: "Uplifting synth lead with claps - motivational montage.",
     tags: ["uplifting", "claps", "motivation"],
     creditCost: 0,
     assetKey: "music/bright-future.mp3",
@@ -180,7 +180,7 @@ export const MUSIC_LIBRARY: MusicTrack[] = [
     bpm: 112,
     durationSeconds: 36,
     intensity: "mid",
-    description: "Clean pluck pattern, polished low end — explainers and SaaS.",
+    description: "Clean pluck pattern, polished low end - explainers and SaaS.",
     tags: ["explainer", "saas", "clean"],
     creditCost: 0,
     assetKey: "music/corporate-pulse.mp3",
@@ -204,7 +204,7 @@ export const MUSIC_LIBRARY: MusicTrack[] = [
     bpm: 80,
     durationSeconds: 50,
     intensity: "low",
-    description: "Vinyl-warmed beats — study tips, journaling, productivity.",
+    description: "Vinyl-warmed beats - study tips, journaling, productivity.",
     tags: ["chill", "study", "vinyl"],
     creditCost: 0,
     assetKey: "music/lofi-study.mp3",
@@ -216,7 +216,7 @@ export const MUSIC_LIBRARY: MusicTrack[] = [
     bpm: 84,
     durationSeconds: 42,
     intensity: "low",
-    description: "Fingerpicked acoustic with brushed drums — soft lifestyle.",
+    description: "Fingerpicked acoustic with brushed drums - soft lifestyle.",
     tags: ["acoustic", "warm", "lifestyle"],
     creditCost: 0,
     assetKey: "music/window-light.mp3",
@@ -228,7 +228,7 @@ export const MUSIC_LIBRARY: MusicTrack[] = [
     bpm: 76,
     durationSeconds: 40,
     intensity: "mid",
-    description: "Dissonant pad with low strings — true-crime, reveals.",
+    description: "Dissonant pad with low strings - true-crime, reveals.",
     tags: ["tension", "true-crime", "reveal"],
     creditCost: 0,
     assetKey: "music/slow-tension.mp3",
@@ -240,7 +240,7 @@ export const MUSIC_LIBRARY: MusicTrack[] = [
     bpm: 92,
     durationSeconds: 38,
     intensity: "mid",
-    description: "Heartbeat sub with sparse percussion — psychology, mystery.",
+    description: "Heartbeat sub with sparse percussion - psychology, mystery.",
     tags: ["mystery", "heartbeat", "sparse"],
     creditCost: 0,
     assetKey: "music/pulse-in-the-dark.mp3",
@@ -252,7 +252,7 @@ export const MUSIC_LIBRARY: MusicTrack[] = [
     bpm: 132,
     durationSeconds: 34,
     intensity: "high",
-    description: "Driving rock drums plus synth bass — sports, gaming clips.",
+    description: "Driving rock drums plus synth bass - sports, gaming clips.",
     tags: ["drums", "sports", "gaming"],
     creditCost: 0,
     assetKey: "music/drive.mp3",
@@ -264,7 +264,7 @@ export const MUSIC_LIBRARY: MusicTrack[] = [
     bpm: 144,
     durationSeconds: 32,
     intensity: "high",
-    description: "Fast arpeggios and tight kick — montages and challenges.",
+    description: "Fast arpeggios and tight kick - montages and challenges.",
     tags: ["fast", "challenge", "edit"],
     creditCost: 0,
     assetKey: "music/rush-hour.mp3",
@@ -276,7 +276,7 @@ export const MUSIC_LIBRARY: MusicTrack[] = [
     bpm: 118,
     durationSeconds: 28,
     intensity: "mid",
-    description: "Bouncy bass and whistle melody — comedy beats and skits.",
+    description: "Bouncy bass and whistle melody - comedy beats and skits.",
     tags: ["comedy", "whistle", "playful"],
     creditCost: 0,
     assetKey: "music/tiny-bounce.mp3",
@@ -288,7 +288,7 @@ export const MUSIC_LIBRARY: MusicTrack[] = [
     bpm: 108,
     durationSeconds: 30,
     intensity: "low",
-    description: "Plucked strings with light claps — DIY, reaction, blooper.",
+    description: "Plucked strings with light claps - DIY, reaction, blooper.",
     tags: ["reaction", "blooper", "plucked"],
     creditCost: 0,
     assetKey: "music/pizzicato-goof.mp3",
@@ -389,7 +389,7 @@ export function isValidMusicSelection(id: string | null | undefined): boolean {
  * Resolve a track's playable HTTPS URL using `MUSIC_LIBRARY_BASE_URL` (preferred)
  * or `R2_PUBLIC_BASE_URL` as fallback. Returns null when neither env is set.
  *
- * Pure helper — safe to call on the server. The browser does not need this:
+ * Pure helper - safe to call on the server. The browser does not need this:
  * the picker UI hits {@link buildMusicPreviewPath} which routes through a
  * server-rendered URL.
  */

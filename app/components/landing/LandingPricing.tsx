@@ -20,7 +20,7 @@ const pricingCards: {
   {
     planIds: ["standard"],
     title: "Standard",
-    description: "For creators testing weekly short-form ideas.",
+    description: "For creators posting weekly short-form ideas.",
   },
   {
     planIds: ["pro"],
@@ -159,10 +159,10 @@ export function LandingPricing({
           return (
             <li
               key={card.title}
-              className={`relative flex flex-col rounded-lg border p-6 ${
+              className={`relative flex flex-col rounded-lg border p-6 transition duration-slow ease-cv hover:-translate-y-1 hover:shadow-lg motion-reduce:transition-none motion-reduce:hover:translate-y-0 ${
                 card.featured
                   ? "border-cv-gold-muted bg-cv-accent-wash"
-                  : "border-cv-border bg-cv-bg-elevated"
+                  : "border-cv-border bg-cv-bg-elevated hover:border-cv-border-strong"
               }`}
             >
               {card.featured ? (
@@ -193,9 +193,8 @@ export function LandingPricing({
                   <Coins className="h-4 w-4 text-cv-accent" aria-hidden />
                   <span className="font-mono tabular-nums">{basePlan.credits.toLocaleString()}</span> credits/mo
                 </p>
-                <p className="mt-1 text-caption leading-relaxed text-cv-text-tertiary">
-                  About {Math.floor(basePlan.credits / 125)} 30-second videos at standard image quality.
-                  Credits refresh monthly and do not roll over.
+                <p className="mt-1 text-caption leading-relaxed text-cv-text-secondary">
+                  About {Math.floor(basePlan.credits / 100)} short videos per month.
                 </p>
               </div>
 
@@ -205,6 +204,8 @@ export function LandingPricing({
                   "Voiceover, music, captions",
                   "HD rendering included",
                   "Cloud storage for your videos",
+                  "Publish to all platforms",
+                  "Priority Support"
                 ].map((feature) => (
                   <li key={feature} className="flex items-center gap-2.5">
                     <Check className="h-3.5 w-3.5 shrink-0 text-cv-accent" aria-hidden />

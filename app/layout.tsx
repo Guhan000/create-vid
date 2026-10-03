@@ -8,9 +8,9 @@ const bodyFont = Hanken_Grotesk({ subsets: ["latin"], variable: "--font-hanken-g
 const monoFont = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains-mono", display: "swap" });
 
 export const metadata: Metadata = {
-  title: "CreatVid — Faceless viral videos in minutes",
+  title: "CreatVid - Create viral videos in minutes",
   description:
-    "Create viral faceless videos in minutes. Script, voice, visuals, and export — built for channels that scale your brand.",
+    "Create viral faceless videos in minutes. Script, voice, visuals, and export - built for channels that scale your brand.",
   icons: {
     icon: [
       { url: "/favicons.svg", type: "image/svg+xml", sizes: "any" },

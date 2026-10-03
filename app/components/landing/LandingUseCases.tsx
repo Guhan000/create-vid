@@ -1,9 +1,10 @@
 "use client";
 
 import { LoginButton } from "../LoginButton";
-import { THUMB_GRADIENTS } from "./thumbnails";
+import { HoverVideo } from "./HoverVideo";
+import { SAMPLES, type Sample } from "./landing-samples";
 import { cn } from "@/lib/utils";
-import { ArrowRight, Check, Play } from "lucide-react";
+import { ArrowRight, Check } from "lucide-react";
 import { useState } from "react";
 
 type UseCaseId = "founders" | "marketers" | "brands";
@@ -17,27 +18,21 @@ const useCases: Record<
     pain: string;
     bullets: string[];
     tplPlat: string;
-    tplName: React.ReactNode;
-    grad: string;
+    sample: Sample;
   }
 > = {
   founders: {
     tab: "Faceless founders",
     label: "FACELESS FOUNDERS",
     title: "Grow a channel without ever showing your face",
-    pain: "You have the ideas but not the hours — scripting, recording, editing and posting is a second job. CreatVid turns tonight's topic into a finished short while you run the business.",
+    pain: "You have the ideas but not the hours - scripting, recording, editing and posting is a second job. CreatVid turns tonight's topic into a finished short while you run the business.",
     bullets: [
       "Publish daily without filming or editing anything",
       "Consistent voice and caption style across every video",
       "Schedule a week of posts in one sitting",
     ],
-    tplPlat: "TikTok",
-    tplName: (
-      <>
-        3 HABITS THAT <span className="text-cv-accent">REWIRE YOUR BRAIN</span>
-      </>
-    ),
-    grad: THUMB_GRADIENTS[0],
+    tplPlat: "Faceless",
+    sample: SAMPLES.facelessAi2,
   },
   marketers: {
     tab: "Marketers",
@@ -49,13 +44,8 @@ const useCases: Record<
       "Every export sized for TikTok, Reels and Shorts",
       "Captions, voice and CTA stay on-brand automatically",
     ],
-    tplPlat: "Reels",
-    tplName: (
-      <>
-        THE $12 GADGET <span className="text-cv-accent">THAT WENT VIRAL</span>
-      </>
-    ),
-    grad: THUMB_GRADIENTS[3],
+    tplPlat: "Avatar",
+    sample: SAMPLES.avatar,
   },
   brands: {
     tab: "Brands & agencies",
@@ -67,13 +57,8 @@ const useCases: Record<
       "Approve, schedule and auto-post from a shared calendar",
       "Predictable per-video cost with credit pricing",
     ],
-    tplPlat: "Shorts",
-    tplName: (
-      <>
-        WHAT NASA FOUND <span className="text-cv-accent">ON EUROPA</span>
-      </>
-    ),
-    grad: THUMB_GRADIENTS[7],
+    tplPlat: "Stock",
+    sample: SAMPLES.stock,
   },
 };
 
@@ -129,7 +114,7 @@ export function LandingUseCases(): React.ReactElement {
         aria-labelledby={`use-case-tab-${active}`}
         className="grid items-center gap-10 rounded-xl border border-cv-border bg-cv-bg-elevated p-7 sm:p-11 md:grid-cols-[1fr_300px]"
       >
-        <div>
+        <div key={active} className="cv-animate-fade-up">
           <p className="mb-3 text-label font-medium text-cv-text-tertiary">
             {c.label}
           </p>
@@ -153,30 +138,21 @@ export function LandingUseCases(): React.ReactElement {
               </li>
             ))}
           </ul>
-          <LoginButton className="h-auto w-full gap-1.5 rounded-md border-0 bg-cv-accent px-[22px] py-3 text-sm font-semibold text-cv-accent-ink hover:brightness-[1.08] sm:w-auto md:w-auto dark:border-0 dark:hover:brightness-[1.08]">
+          <LoginButton className="h-auto w-auto gap-1.5 rounded-md border-0 bg-cv-accent px-[22px] py-3 text-sm font-semibold text-cv-accent-ink hover:brightness-[1.08] sm:w-auto md:w-auto dark:border-0 dark:hover:brightness-[1.08]">
             Try this template
             <ArrowRight className="h-3.5 w-3.5" aria-hidden />
           </LoginButton>
         </div>
 
-        <div className="mx-auto w-full max-w-[240px] md:max-w-none">
-          <div
-            className="relative flex aspect-[9/16] flex-col justify-end overflow-hidden rounded-lg border border-cv-border-strong p-4 shadow-[0_30px_70px_rgba(0,0,0,0.5)]"
-            style={{ background: c.grad }}
+        <div key={`${active}-preview`} className="cv-animate-pop mx-auto w-full max-w-[240px] md:max-w-none">
+          <HoverVideo
+            sample={c.sample}
+            className="aspect-[9/16] rounded-lg border border-cv-border-strong shadow-[0_30px_70px_rgba(0,0,0,0.5)]"
           >
-            <span className="absolute left-3.5 top-3.5 rounded-md border border-white/15 bg-black/40 px-2 py-1 font-mono text-caption font-semibold text-white">
+            <span className="pointer-events-none absolute left-3.5 top-3.5 z-1 rounded-md border border-white/15 bg-black/55 px-2 py-1 font-mono text-caption font-semibold text-white">
               {c.tplPlat}
             </span>
-            <span
-              className="absolute left-1/2 top-1/2 flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white/[0.12] text-white backdrop-blur-[3px]"
-              aria-hidden
-            >
-              <Play className="h-3.5 w-3.5 translate-x-px" fill="currentColor" />
-            </span>
-            <div className="font-[800] text-body-lg leading-[1.2] text-white [text-shadow:0_2px_10px_rgba(0,0,0,0.6)]">
-              {c.tplName}
-            </div>
-          </div>
+          </HoverVideo>
         </div>
       </div>
     </section>
