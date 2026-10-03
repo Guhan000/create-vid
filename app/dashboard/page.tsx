@@ -137,7 +137,7 @@ export default async function DashboardPage(): Promise<React.ReactElement> {
             <p className="mt-1 text-[13px] text-cv-text-secondary">{subtitle}</p>
           </div>
           <div className="flex flex-none items-center gap-2.5">
-            <div className="hidden items-center gap-2 rounded-[10px] border border-cv-border bg-cv-bg-surface px-3.5 py-2 sm:flex">
+            <div className="hidden items-center gap-2 rounded-md border border-cv-border bg-cv-bg-surface px-3.5 py-2 sm:flex">
               <span
                 className="h-[7px] w-[7px] rounded-full bg-cv-accent"
                 aria-hidden
@@ -149,7 +149,7 @@ export default async function DashboardPage(): Promise<React.ReactElement> {
             </div>
             <Link
               href="/dashboard/create/faceless"
-              className="inline-flex h-10 items-center gap-1.5 rounded-[10px] bg-cv-accent px-4 text-sm font-semibold text-cv-accent-ink transition hover:bg-cv-accent-hover"
+              className="inline-flex h-10 items-center gap-1.5 rounded-md bg-cv-accent px-4 text-sm font-semibold text-cv-accent-ink transition hover:bg-cv-accent-hover"
             >
               <Plus className="h-4 w-4" aria-hidden />
               New video
@@ -218,7 +218,7 @@ export default async function DashboardPage(): Promise<React.ReactElement> {
                         </span>
                       )}
                       <span
-                        className={`absolute left-2 top-2 rounded-[5px] border px-1.5 py-0.5 font-mono text-[8.5px] font-semibold ${chip.className}`}
+                        className={`absolute left-2 top-2 rounded-xs border px-1.5 py-0.5 font-mono text-[8.5px] font-semibold ${chip.className}`}
                       >
                         {chip.label}
                       </span>

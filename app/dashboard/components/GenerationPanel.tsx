@@ -50,7 +50,7 @@ export function GenerationPanel({
   const { eyebrow, title, description, placeholder } = copy[variant];
 
   return (
-    <div className="rounded-2xl border border-cv-border bg-cv-bg-surface/80 p-6 shadow-[0_0_0_1px_rgba(0,0,0,0.04)] sm:p-8">
+    <div className="rounded-lg border border-cv-border bg-cv-bg-surface/80 p-6 shadow-[0_0_0_1px_rgba(0,0,0,0.04)] sm:p-8">
       <div className="mx-auto max-w-2xl">
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-cv-gold-muted">
           {eyebrow}

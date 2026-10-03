@@ -6,7 +6,7 @@ export function PlaceholderPanel({
   description: string;
 }): React.ReactElement {
   return (
-    <div className="rounded-2xl border border-cv-border bg-cv-bg-surface/80 p-6 sm:p-8">
+    <div className="rounded-lg border border-cv-border bg-cv-bg-surface/80 p-6 sm:p-8">
       <h1 className="text-2xl font-semibold tracking-tight text-cv-text-primary sm:text-3xl">
         {title}
       </h1>

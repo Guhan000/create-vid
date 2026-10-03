@@ -143,7 +143,7 @@ export function LoginPopup({
       role="presentation"
     >
       <div
-        className="cv-animate-pop relative w-full max-w-[400px] rounded-2xl border border-cv-border-strong bg-cv-bg-card p-6 shadow-[0_0_0_1px_var(--cv-border),0_24px_80px_-20px_rgba(0,0,0,0.75)] sm:p-8"
+        className="cv-animate-pop relative w-full max-w-[400px] rounded-lg border border-cv-border-strong bg-cv-bg-card p-6 shadow-[0_0_0_1px_var(--cv-border),0_24px_80px_-20px_rgba(0,0,0,0.75)] sm:p-8"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"

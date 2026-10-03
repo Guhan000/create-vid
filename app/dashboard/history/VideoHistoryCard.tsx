@@ -150,7 +150,7 @@ export function VideoHistoryCard({
       <article
         data-variant={variant}
         className={cn(
-          "group relative flex flex-col overflow-hidden rounded-[15px] border bg-cv-bg-surface transition duration-150",
+          "group relative flex flex-col overflow-hidden rounded-lg border bg-cv-bg-surface transition duration-150",
           "border-cv-border hover:-translate-y-[3px] hover:border-cv-border-strong",
           highlight && "ring-1 ring-cv-gold-bright/60 shadow-[0_0_24px_var(--cv-gold-glow)]",
         )}
@@ -176,7 +176,7 @@ export function VideoHistoryCard({
           <div className="min-h-3 flex-1" aria-hidden />
 
           {variant === "failed" ? (
-            <p className="rounded-[9px] border border-rose-400/20 bg-rose-500/10 px-3 py-[9px] text-center text-[12px] font-medium text-rose-200/90">
+            <p className="rounded-md border border-rose-400/20 bg-rose-500/10 px-3 py-[9px] text-center text-[12px] font-medium text-rose-200/90">
               Generation failed
             </p>
           ) : (
@@ -186,7 +186,7 @@ export function VideoHistoryCard({
                 disabled={!canPlay}
                 onClick={() => setPlaybackOpen(true)}
                 className={cn(
-                  "flex items-center justify-center gap-[7px] rounded-[9px] border py-[9px] text-[12.5px] font-semibold transition",
+                  "flex items-center justify-center gap-[7px] rounded-md border py-[9px] text-[12.5px] font-semibold transition",
                   canPlay
                     ? "border-cv-border-strong bg-cv-bg-elevated text-cv-text-primary hover:bg-cv-bg-card"
                     : "cursor-not-allowed border-cv-border bg-cv-bg-elevated/60 text-cv-text-tertiary",
@@ -202,7 +202,7 @@ export function VideoHistoryCard({
                   download={downloadName}
                   target="_blank"
                   rel="noreferrer"
-                  className="flex items-center justify-center gap-[7px] rounded-[9px] bg-cv-accent py-[9px] text-[12.5px] font-semibold text-cv-accent-ink transition hover:bg-cv-accent-hover"
+                  className="flex items-center justify-center gap-[7px] rounded-md bg-cv-accent py-[9px] text-[12.5px] font-semibold text-cv-accent-ink transition hover:bg-cv-accent-hover"
                   title="Download the rendered MP4"
                 >
                   <Download className="h-3.5 w-3.5" aria-hidden />
@@ -212,7 +212,7 @@ export function VideoHistoryCard({
                 <button
                   type="button"
                   disabled
-                  className="flex cursor-not-allowed items-center justify-center gap-[7px] rounded-[9px] border border-cv-border bg-cv-bg-elevated/60 py-[9px] text-[12.5px] font-semibold text-cv-text-tertiary"
+                  className="flex cursor-not-allowed items-center justify-center gap-[7px] rounded-md border border-cv-border bg-cv-bg-elevated/60 py-[9px] text-[12.5px] font-semibold text-cv-text-tertiary"
                   title="Available when render finishes"
                 >
                   <Download className="h-3.5 w-3.5" aria-hidden />
@@ -247,7 +247,7 @@ function PreviewStage({
   return (
     <div className="relative aspect-[9/16] overflow-hidden border-b border-cv-border bg-cv-bg-elevated">
       <span
-        className={`absolute left-[11px] top-[11px] z-[2] rounded-[5px] border px-[7px] py-[3px] font-mono text-[8.5px] font-semibold ${chip.className}`}
+        className={`absolute left-[11px] top-[11px] z-[2] rounded-xs border px-[7px] py-[3px] font-mono text-[8.5px] font-semibold ${chip.className}`}
       >
         {chip.label}
       </span>
@@ -311,7 +311,7 @@ function PlaybackModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby={`history-video-title-${item.id}`}
-        className="relative z-[1] max-w-[calc(100vw-2rem)] rounded-2xl border border-cv-border-strong bg-cv-bg-surface p-3 shadow-[0_24px_80px_rgba(0,0,0,0.55)]"
+        className="relative z-[1] max-w-[calc(100vw-2rem)] rounded-lg border border-cv-border-strong bg-cv-bg-surface p-3 shadow-[0_24px_80px_rgba(0,0,0,0.55)]"
       >
         <div className="mb-3 flex items-center justify-between gap-3 px-1">
           <div className="min-w-0">

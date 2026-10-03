@@ -148,7 +148,7 @@ export function CreateModeGrid(): React.ReactElement {
           <Link
             key={option.href}
             href={option.href}
-            className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-cv-border bg-cv-bg-surface transition-[transform,border-color,box-shadow] duration-200 hover:border-cv-gold-muted hover:shadow-[0_22px_50px_rgba(0,0,0,0.45)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-gold focus-visible:ring-offset-2 focus-visible:ring-offset-cv-bg-deep motion-safe:hover:-translate-y-1"
+            className="group flex min-w-0 flex-col overflow-hidden rounded-lg border border-cv-border bg-cv-bg-surface transition-[transform,border-color,box-shadow] duration-200 hover:border-cv-gold-muted hover:shadow-[0_22px_50px_rgba(0,0,0,0.45)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-gold focus-visible:ring-offset-2 focus-visible:ring-offset-cv-bg-deep motion-safe:hover:-translate-y-1"
           >
             <ModePreview
               video={option.mediaVideo}

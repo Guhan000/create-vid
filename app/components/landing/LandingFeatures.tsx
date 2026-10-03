@@ -40,7 +40,7 @@ function CreateLink({ label }: { label: string }): React.ReactElement {
 }
 
 const cardShell =
-  "group relative flex flex-col overflow-hidden rounded-[20px] border border-cv-border bg-cv-bg-elevated transition duration-300 ease-out hover:-translate-y-1.5 hover:border-cv-gold-muted hover:shadow-[0_24px_60px_rgba(0,0,0,0.45)] motion-reduce:transition-none motion-reduce:hover:translate-y-0";
+  "group relative flex flex-col overflow-hidden rounded-xl border border-cv-border bg-cv-bg-elevated transition duration-300 ease-out hover:-translate-y-1.5 hover:border-cv-gold-muted hover:shadow-[0_24px_60px_rgba(0,0,0,0.45)] motion-reduce:transition-none motion-reduce:hover:translate-y-0";
 
 /* ── Per-mode preview vignettes — each one is a miniature of the actual
       output format, so the aspect ratio itself communicates the mode. ── */
@@ -48,7 +48,7 @@ const cardShell =
 function FacelessPhone(): React.ReactElement {
   return (
     <div
-      className="relative flex aspect-[9/16] w-[164px] flex-col justify-end overflow-hidden rounded-[16px] border border-white/15 p-3.5 shadow-[0_20px_50px_rgba(0,0,0,0.5)]"
+      className="relative flex aspect-[9/16] w-[164px] flex-col justify-end overflow-hidden rounded-lg border border-white/15 p-3.5 shadow-[0_20px_50px_rgba(0,0,0,0.5)]"
       style={{ background: "linear-gradient(165deg,#1b2b4d 0%,#0b1120 100%)" }}
       aria-hidden
     >
@@ -71,7 +71,7 @@ function FacelessPhone(): React.ReactElement {
 function AvatarPreview(): React.ReactElement {
   return (
     <div
-      className="relative flex aspect-[9/16] h-full max-h-[300px] flex-col items-center justify-center overflow-hidden rounded-[16px] border border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.5)]"
+      className="relative flex aspect-[9/16] h-full max-h-[300px] flex-col items-center justify-center overflow-hidden rounded-lg border border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.5)]"
       style={{ background: "linear-gradient(165deg,#2e1c4a 0%,#160c26 100%)" }}
       aria-hidden
     >
@@ -101,7 +101,7 @@ function AvatarPreview(): React.ReactElement {
 function TalkingPreview(): React.ReactElement {
   return (
     <div
-      className="relative flex aspect-square h-[190px] flex-col items-center justify-center overflow-hidden rounded-[16px] border border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.5)]"
+      className="relative flex aspect-square h-[190px] flex-col items-center justify-center overflow-hidden rounded-lg border border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.5)]"
       style={{ background: "linear-gradient(165deg,#123a33 0%,#0a201b 100%)" }}
       aria-hidden
     >
@@ -121,7 +121,7 @@ function TalkingPreview(): React.ReactElement {
 function GameplayPreview(): React.ReactElement {
   return (
     <div
-      className="relative flex aspect-[9/16] h-[190px] flex-col overflow-hidden rounded-[16px] border border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.5)]"
+      className="relative flex aspect-[9/16] h-[190px] flex-col overflow-hidden rounded-lg border border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.5)]"
       aria-hidden
     >
       {/* caption half */}
@@ -151,7 +151,7 @@ function ProductPreview(): React.ReactElement {
   return (
     <div className="flex h-[190px] w-full max-w-[240px] flex-col justify-center gap-2.5" aria-hidden>
       {/* link-in mini UI */}
-      <div className="flex items-center gap-2 rounded-[10px] border border-cv-border-strong bg-cv-bg-deep px-3 py-2">
+      <div className="flex items-center gap-2 rounded-md border border-cv-border-strong bg-cv-bg-deep px-3 py-2">
         <Link2 className="h-3.5 w-3.5 shrink-0 text-cv-text-secondary" />
         <span className="flex-1 truncate font-mono text-[10px] text-cv-text-secondary">
           store.com/products/glow-mug
@@ -162,7 +162,7 @@ function ProductPreview(): React.ReactElement {
       </div>
       {/* 1:1 ad-out */}
       <div
-        className="relative flex aspect-square w-full flex-col items-center justify-center overflow-hidden rounded-[14px] border border-white/15"
+        className="relative flex aspect-square w-full flex-col items-center justify-center overflow-hidden rounded-lg border border-white/15"
         style={{ background: "linear-gradient(165deg,#33220f 0%,#160c05 100%)" }}
       >
         <span className="flex h-12 w-12 items-center justify-center rounded-full border border-white/25 bg-white/10 text-white">
@@ -190,7 +190,7 @@ function ClipsPreview(): React.ReactElement {
       {/* long-form source */}
       <div className="w-full max-w-[340px]">
         <div
-          className="relative flex aspect-video items-center justify-center overflow-hidden rounded-[14px] border border-white/15"
+          className="relative flex aspect-video items-center justify-center overflow-hidden rounded-lg border border-white/15"
           style={{ background: "linear-gradient(165deg,#301a1a 0%,#150808 100%)" }}
         >
           <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white/[0.12] text-white">
@@ -222,7 +222,7 @@ function ClipsPreview(): React.ReactElement {
         {clips.map((c, i) => (
           <div key={c.t} className="w-[86px]">
             <div
-              className="relative flex aspect-[9/16] items-end overflow-hidden rounded-[10px] border border-white/15 p-1.5"
+              className="relative flex aspect-[9/16] items-end overflow-hidden rounded-md border border-white/15 p-1.5"
               style={{ background: THREE_CLIP_GRADS[i] }}
             >
               <span className="rounded bg-black/50 px-1 py-0.5 font-mono text-[8.5px] font-semibold text-white">

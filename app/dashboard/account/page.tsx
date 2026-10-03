@@ -22,7 +22,7 @@ export default async function AccountPage(): Promise<React.ReactElement> {
         </div>
 
         <section className="grid gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
-          <div className="rounded-2xl border border-cv-border bg-cv-bg-surface/80 p-5">
+          <div className="rounded-lg border border-cv-border bg-cv-bg-surface/80 p-5">
             <div className="flex items-center gap-3">
               <span className="flex h-11 w-11 items-center justify-center rounded-xl border border-cv-border bg-cv-gold-subtle text-cv-gold-bright">
                 <UserRound className="h-5 w-5" aria-hidden />
@@ -36,7 +36,7 @@ export default async function AccountPage(): Promise<React.ReactElement> {
             </div>
           </div>
 
-          <div className="rounded-2xl border border-cv-border bg-cv-bg-surface/80 p-5">
+          <div className="rounded-lg border border-cv-border bg-cv-bg-surface/80 p-5">
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="rounded-xl border border-cv-border bg-cv-bg-deep/45 p-4">
                 <div className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-cv-text-tertiary">

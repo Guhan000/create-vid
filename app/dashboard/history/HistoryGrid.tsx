@@ -144,7 +144,7 @@ export function HistoryGrid({
             );
           })}
         </div>
-        <label className="flex min-w-[220px] items-center gap-2 rounded-[10px] border border-cv-border-strong bg-cv-bg-surface px-[13px] py-[9px] transition focus-within:border-cv-gold-muted">
+        <label className="flex min-w-[220px] items-center gap-2 rounded-md border border-cv-border-strong bg-cv-bg-surface px-[13px] py-[9px] transition focus-within:border-cv-gold-muted">
           <Search className="h-3.5 w-3.5 text-cv-text-tertiary" aria-hidden />
           <input
             type="search"
@@ -157,7 +157,7 @@ export function HistoryGrid({
       </div>
 
       {visibleItems.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-cv-border bg-cv-bg-surface/50 px-6 py-14 text-center">
+        <div className="rounded-lg border border-dashed border-cv-border bg-cv-bg-surface/50 px-6 py-14 text-center">
           <p className="text-sm font-medium text-cv-text-secondary">
             No videos match this filter.
           </p>
@@ -182,7 +182,7 @@ export function HistoryGrid({
 
 function EmptyState(): React.ReactElement {
   return (
-    <div className="mt-6 rounded-2xl border border-dashed border-cv-border bg-cv-bg-surface/50 px-6 py-16 text-center">
+    <div className="mt-6 rounded-lg border border-dashed border-cv-border bg-cv-bg-surface/50 px-6 py-16 text-center">
       <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-cv-gold-subtle text-cv-gold-bright">
         <Clapperboard className="h-6 w-6" aria-hidden />
       </div>
@@ -195,7 +195,7 @@ function EmptyState(): React.ReactElement {
       </p>
       <Link
         href="/dashboard/create/faceless"
-        className="mt-5 inline-flex items-center gap-2 rounded-[10px] bg-cv-accent px-4 py-2 text-xs font-semibold text-cv-accent-ink transition hover:bg-cv-accent-hover"
+        className="mt-5 inline-flex items-center gap-2 rounded-md bg-cv-accent px-4 py-2 text-xs font-semibold text-cv-accent-ink transition hover:bg-cv-accent-hover"
       >
         <PlusCircle className="h-4 w-4" aria-hidden />
         Create your first video

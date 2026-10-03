@@ -87,7 +87,7 @@ export default function VerifyEmailPage(): React.ReactElement {
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-cv-bg-deep px-6 text-cv-text-primary">
-      <div className="w-full max-w-md rounded-2xl border border-cv-border bg-cv-bg-card p-6 shadow-[0_0_0_1px_var(--cv-border),0_24px_80px_-20px_rgba(0,0,0,0.75)]">
+      <div className="w-full max-w-md rounded-lg border border-cv-border bg-cv-bg-card p-6 shadow-[0_0_0_1px_var(--cv-border),0_24px_80px_-20px_rgba(0,0,0,0.75)]">
         <h1 className="text-2xl font-semibold tracking-tight">
           Verify your email
         </h1>

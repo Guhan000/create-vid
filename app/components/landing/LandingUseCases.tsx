@@ -130,7 +130,7 @@ export function LandingUseCases(): React.ReactElement {
         id="use-case-panel"
         role="tabpanel"
         aria-labelledby={`use-case-tab-${active}`}
-        className="grid items-center gap-10 rounded-[20px] border border-cv-border bg-cv-bg-elevated p-7 sm:p-11 md:grid-cols-[1fr_300px]"
+        className="grid items-center gap-10 rounded-xl border border-cv-border bg-cv-bg-elevated p-7 sm:p-11 md:grid-cols-[1fr_300px]"
       >
         <div>
           <p className="mb-3.5 font-mono text-[11px] font-semibold tracking-[0.14em] text-cv-accent">
@@ -156,7 +156,7 @@ export function LandingUseCases(): React.ReactElement {
               </li>
             ))}
           </ul>
-          <LoginButton className="h-auto w-full gap-1.5 rounded-[11px] border-0 bg-cv-accent px-[22px] py-3 text-sm font-semibold text-cv-accent-ink hover:brightness-[1.08] sm:w-auto md:w-auto dark:border-0 dark:hover:brightness-[1.08]">
+          <LoginButton className="h-auto w-full gap-1.5 rounded-md border-0 bg-cv-accent px-[22px] py-3 text-sm font-semibold text-cv-accent-ink hover:brightness-[1.08] sm:w-auto md:w-auto dark:border-0 dark:hover:brightness-[1.08]">
             Try this template
             <ArrowRight className="h-3.5 w-3.5" aria-hidden />
           </LoginButton>
@@ -164,7 +164,7 @@ export function LandingUseCases(): React.ReactElement {
 
         <div className="mx-auto w-full max-w-[240px] md:max-w-none">
           <div
-            className="relative flex aspect-[9/16] flex-col justify-end overflow-hidden rounded-[14px] border border-cv-border-strong p-4 shadow-[0_30px_70px_rgba(0,0,0,0.5)]"
+            className="relative flex aspect-[9/16] flex-col justify-end overflow-hidden rounded-lg border border-cv-border-strong p-4 shadow-[0_30px_70px_rgba(0,0,0,0.5)]"
             style={{ background: c.grad }}
           >
             <span className="absolute left-3.5 top-3.5 rounded-md border border-white/15 bg-black/40 px-2 py-1 font-mono text-[9.5px] font-semibold text-white">

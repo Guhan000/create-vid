@@ -1,0 +1,583 @@
+<title>CreatVid Design System v2</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Space+Grotesk:wght@600;700&display=swap">
+<style>
+/* Layout: a spec sheet on the product's own obsidian ground; left rail index, right column of specimens.
+   Single dark theme on purpose: CreatVid is a dark-only brand, so every color is set explicitly. */
+:root {
+  color-scheme: dark;
+  --cv-bg-deep: #06060A; --cv-bg-surface: #0D0D12; --cv-bg-elevated: #14141A; --cv-bg-card: #1C1C24;
+  --cv-accent: #E5B83A; --cv-accent-hover: #EFC24A; --cv-accent-pressed: #C9A227; --cv-accent-ink: #17130A;
+  --cv-accent-wash: rgba(229,184,58,.12); --cv-gold-muted: rgba(201,162,39,.38);
+  --cv-text-primary: #F0F1F3; --cv-text-secondary: #B7BBC2; --cv-text-tertiary: #898E97; --cv-text-disabled: #5B5F68;
+  --cv-border: rgba(255,255,255,.09); --cv-border-strong: rgba(255,255,255,.18);
+  --cv-success: #5FE27A; --cv-danger: #FF8A84; --cv-warning: #F2A65A; --cv-info: #8AB4FF;
+  --cv-yt: #FF4D4D; --cv-ig: #D6417F; --cv-tt: #4CC6E6;
+  --cv-mode-faceless: linear-gradient(165deg,#1b2b4d 0%,#0b1120 62%,#080a12 100%);
+  --cv-mode-avatar: linear-gradient(165deg,#2e1c4a 0%,#160c26 62%,#0d0716 100%);
+  --cv-mode-talking: linear-gradient(165deg,#123a33 0%,#0a201b 62%,#06140f 100%);
+  --cv-mode-gameplay: linear-gradient(165deg,#3d2712 0%,#20130a 62%,#140b05 100%);
+  --font-display: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-ui: "Hanken Grotesk", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  --r-xs: 6px; --r-sm: 8px; --r-md: 10px; --r-lg: 14px; --r-xl: 20px; --r-2xl: 28px;
+  --ease: cubic-bezier(.25,1,.5,1);
+}
+* { box-sizing: border-box; }
+html, body { background: var(--cv-bg-deep); }
+body {
+  margin: 0; color: var(--cv-text-primary); font: 400 14px/22px var(--font-ui);
+  padding-inline: 16px; -webkit-font-smoothing: antialiased;
+}
+:focus-visible { outline: 2px solid var(--cv-accent); outline-offset: 2px; }
+h1, h2, h3 { text-wrap: balance; margin: 0; }
+p { margin: 0; color: var(--cv-text-secondary); text-wrap: pretty; }
+.wrap { max-width: 1200px; margin-inline: auto; display: grid; grid-template-columns: 200px minmax(0,1fr); gap: 48px; padding-block: 40px 96px; }
+@media (max-width: 900px) { .wrap { grid-template-columns: minmax(0,1fr); gap: 24px; } .rail { position: static !important; } }
+
+/* Rail */
+.rail { position: sticky; top: calc(24px + env(safe-area-inset-top, 0px)); align-self: start; display: flex; flex-direction: column; gap: 24px; }
+.brand { display: flex; align-items: center; gap: 8px; font: 700 19px/1 var(--font-display); letter-spacing: -.025em; }
+.brand b { color: var(--cv-accent); font-weight: 700; }
+.rail nav { display: flex; flex-direction: column; gap: 2px; }
+.rail nav a { color: var(--cv-text-secondary); text-decoration: none; font-size: 13px; font-weight: 500; padding: 6px 10px; border-radius: var(--r-sm); transition: background 120ms var(--ease), color 120ms var(--ease); }
+.rail nav a:hover { background: var(--cv-bg-elevated); color: var(--cv-text-primary); }
+.rail .meta { font: 500 12px/16px var(--font-mono); color: var(--cv-text-tertiary); }
+@media (max-width: 900px) { .rail nav { flex-direction: row; flex-wrap: wrap; } }
+
+/* Sections */
+main { display: flex; flex-direction: column; gap: 64px; min-width: 0; }
+.intro h1 { font: 600 30px/36px var(--font-display); letter-spacing: -.02em; }
+.intro p { margin-top: 12px; font-size: 16px; line-height: 26px; max-width: 64ch; }
+section { display: flex; flex-direction: column; gap: 20px; scroll-margin-top: 24px; }
+.sec-head { display: flex; flex-direction: column; gap: 6px; padding-bottom: 16px; border-bottom: 1px solid var(--cv-border); }
+.sec-head h2 { font: 600 24px/32px var(--font-display); letter-spacing: -.02em; }
+.sec-head p { max-width: 68ch; }
+h3.sub { font: 600 16px/24px var(--font-ui); }
+.note { font-size: 12px; line-height: 16px; color: var(--cv-text-tertiary); }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.board { background: var(--cv-bg-surface); border: 1px solid var(--cv-border); border-radius: var(--r-lg); padding: 24px; display: flex; flex-direction: column; gap: 20px; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.grid-auto { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+
+/* Swatches */
+.sw { display: flex; flex-direction: column; gap: 8px; }
+.sw i { display: block; height: 64px; border-radius: var(--r-md); border: 1px solid var(--cv-border); }
+.sw b { font-weight: 600; font-size: 13px; }
+.sw span { font: 500 12px/16px var(--font-mono); color: var(--cv-text-tertiary); }
+.ladder { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); border-radius: var(--r-lg); overflow: hidden; border: 1px solid var(--cv-border); }
+.ladder div { padding: 20px 16px 16px; min-height: 120px; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; }
+.ladder b { font-size: 13px; font-weight: 600; } .ladder span { font: 500 12px/16px var(--font-mono); color: var(--cv-text-tertiary); }
+@media (max-width: 560px) { .ladder { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+
+/* Type ramp */
+.ramp { display: flex; flex-direction: column; }
+.ramp > div { display: grid; grid-template-columns: 170px minmax(0,1fr); gap: 16px; align-items: baseline; padding-block: 14px; border-top: 1px solid var(--cv-border); }
+.ramp > div:first-child { border-top: 0; }
+.ramp code { font: 500 12px/16px var(--font-mono); color: var(--cv-text-tertiary); }
+@media (max-width: 560px) { .ramp > div { grid-template-columns: minmax(0,1fr); gap: 4px; } }
+
+/* Scales */
+.spacing { display: flex; flex-direction: column; gap: 8px; }
+.spacing div { display: grid; grid-template-columns: 48px minmax(0,1fr); align-items: center; gap: 12px; }
+.spacing i { display: block; height: 10px; background: var(--cv-accent-wash); border: 1px solid var(--cv-gold-muted); border-radius: 3px; }
+.radii { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px,1fr)); gap: 12px; }
+.radii div { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.radii i { width: 72px; height: 72px; background: var(--cv-bg-card); border: 1px solid var(--cv-border-strong); }
+
+/* Components */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding-inline: 16px; border-radius: var(--r-md); border: 1px solid transparent; font: 600 14px/1 var(--font-ui); cursor: pointer; transition: background 120ms var(--ease), border-color 120ms var(--ease), color 120ms var(--ease); white-space: nowrap; }
+.btn svg { width: 16px; height: 16px; }
+.btn.sm { height: 32px; padding-inline: 12px; font-size: 13px; }
+.btn.lg { height: 48px; padding-inline: 20px; font-size: 16px; }
+.btn.primary { background: var(--cv-accent); color: var(--cv-accent-ink); }
+.btn.primary:hover { background: var(--cv-accent-hover); }
+.btn.primary:active { background: var(--cv-accent-pressed); }
+.btn.secondary { background: var(--cv-bg-elevated); border-color: var(--cv-border-strong); color: var(--cv-text-primary); }
+.btn.secondary:hover { background: var(--cv-bg-card); }
+.btn.ghost { background: transparent; color: var(--cv-text-secondary); }
+.btn.ghost:hover { background: var(--cv-bg-elevated); color: var(--cv-text-primary); }
+.btn.danger { background: rgba(255,138,132,.12); border-color: rgba(255,138,132,.28); color: var(--cv-danger); }
+.btn[disabled] { opacity: .45; pointer-events: none; }
+.btn.icon { width: 40px; padding: 0; }
+.spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.field { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.field label { font-size: 13px; font-weight: 500; line-height: 18px; color: var(--cv-text-primary); }
+.field label em { font-style: normal; color: var(--cv-text-tertiary); font-weight: 400; }
+.input { height: 40px; width: 100%; background: var(--cv-bg-deep); border: 1px solid var(--cv-border); border-radius: var(--r-md); padding-inline: 12px; color: var(--cv-text-primary); font: 400 14px/1 var(--font-ui); transition: border-color 120ms var(--ease), box-shadow 120ms var(--ease); }
+.input::placeholder { color: var(--cv-text-tertiary); }
+.input:hover { border-color: var(--cv-border-strong); }
+.input:focus, .input.is-focus { outline: none; border-color: var(--cv-border-strong); box-shadow: 0 0 0 3px rgba(229,184,58,.35); }
+.input.is-error { border-color: rgba(255,138,132,.6); }
+.input[disabled] { color: var(--cv-text-disabled); background: var(--cv-bg-surface); }
+.help { font-size: 12px; line-height: 16px; color: var(--cv-text-tertiary); margin-top: -2px; }
+.help.err { color: var(--cv-danger); }
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px,1fr)); gap: 20px; }
+
+.seg { display: inline-flex; padding: 3px; gap: 2px; background: var(--cv-bg-deep); border: 1px solid var(--cv-border); border-radius: var(--r-md); }
+.seg button { height: 30px; padding-inline: 12px; border: 0; border-radius: 7px; background: transparent; color: var(--cv-text-secondary); font: 500 13px/1 var(--font-ui); cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--cv-bg-elevated); color: var(--cv-text-primary); box-shadow: inset 0 0 0 1px var(--cv-border-strong); }
+
+.tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--cv-border); }
+.tabs a { padding-block: 10px; color: var(--cv-text-secondary); text-decoration: none; font-size: 14px; font-weight: 500; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.tabs a[aria-current="page"] { color: var(--cv-text-primary); border-bottom-color: var(--cv-accent); }
+
+.badge { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding-inline: 8px; border-radius: 999px; font: 500 12px/1 var(--font-ui); border: 1px solid; }
+.badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.b-success { color: var(--cv-success); background: rgba(95,226,122,.12); border-color: rgba(95,226,122,.28); }
+.b-danger { color: var(--cv-danger); background: rgba(255,138,132,.12); border-color: rgba(255,138,132,.28); }
+.b-warning { color: var(--cv-warning); background: rgba(242,166,90,.12); border-color: rgba(242,166,90,.28); }
+.b-info { color: var(--cv-info); background: rgba(138,180,255,.12); border-color: rgba(138,180,255,.28); }
+.b-running { color: var(--cv-accent); background: var(--cv-accent-wash); border-color: var(--cv-gold-muted); }
+.b-running::before { animation: pulse 1.6s ease-in-out infinite; }
+.b-idle { color: var(--cv-text-tertiary); background: rgba(255,255,255,.04); border-color: var(--cv-border); }
+@keyframes pulse { 50% { opacity: .35; } }
+
+.opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px,1fr)); gap: 12px; }
+.opt { position: relative; display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: var(--r-lg); border: 1px solid var(--cv-border); background: var(--cv-bg-card); cursor: pointer; transition: border-color 120ms var(--ease); }
+.opt:hover { border-color: var(--cv-border-strong); }
+.opt[aria-checked="true"] { border-color: var(--cv-gold-muted); background: linear-gradient(var(--cv-accent-wash), var(--cv-accent-wash)), var(--cv-bg-card); }
+.opt .play { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--cv-bg-deep); border: 1px solid var(--cv-border); color: var(--cv-text-secondary); }
+.opt .play svg { width: 14px; height: 14px; }
+.opt b { display: block; font-size: 14px; font-weight: 600; }
+.opt small { display: block; font-size: 12px; line-height: 16px; color: var(--cv-text-tertiary); }
+.opt .check { position: absolute; top: 10px; right: 10px; width: 18px; height: 18px; border-radius: 50%; background: var(--cv-accent); color: var(--cv-accent-ink); display: grid; place-items: center; }
+.opt .check svg { width: 12px; height: 12px; }
+
+.pipe { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 8px; }
+.step { display: flex; flex-direction: column; gap: 8px; }
+.step i { display: block; height: 4px; border-radius: 999px; background: var(--cv-border); overflow: hidden; position: relative; }
+.step.done i { background: var(--cv-success); }
+.step.now i::after { content: ""; position: absolute; inset: 0; width: 55%; background: var(--cv-accent); border-radius: inherit; }
+.step span { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; color: var(--cv-text-tertiary); }
+.step.done span { color: var(--cv-text-secondary); }
+.step.now span { color: var(--cv-text-primary); }
+.step span svg { width: 14px; height: 14px; }
+.step.done span svg { color: var(--cv-success); }
+@media (max-width: 560px) { .pipe { grid-template-columns: repeat(3, minmax(0,1fr)); row-gap: 16px; } }
+
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px,1fr)); gap: 16px; }
+.tile { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.tile .media { position: relative; aspect-ratio: 9/16; max-width: 100%; border-radius: var(--r-lg); border: 1px solid var(--cv-border); overflow: hidden; }
+.tile .media .badge { position: absolute; top: 8px; left: 8px; backdrop-filter: none; background-color: rgba(6,6,10,.78); }
+.tile .media .dur { position: absolute; bottom: 8px; right: 8px; font: 500 12px/1 var(--font-mono); padding: 4px 6px; border-radius: var(--r-xs); background: rgba(6,6,10,.78); color: var(--cv-text-primary); }
+.tile .media .cap { position: absolute; left: 12px; right: 12px; bottom: 40%; text-align: center; font: 700 15px/1.2 var(--font-ui); color: #fff; text-shadow: 0 2px 8px rgba(0,0,0,.6); }
+.tile .media .cap em { font-style: normal; color: var(--cv-accent); }
+.tile b { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tile small { font-size: 12px; color: var(--cv-text-tertiary); }
+
+.empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px; padding: 40px 24px; border: 1px dashed var(--cv-border-strong); border-radius: var(--r-lg); }
+.empty .well { width: 40px; height: 40px; border-radius: var(--r-md); background: var(--cv-bg-card); border: 1px solid var(--cv-border); display: grid; place-items: center; color: var(--cv-text-secondary); }
+.empty .well svg { width: 20px; height: 20px; }
+.empty h3 { font: 600 16px/24px var(--font-ui); }
+.empty p { max-width: 44ch; }
+
+.toast { display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 16px; border-radius: var(--r-lg); background: var(--cv-bg-elevated); border: 1px solid var(--cv-border-strong); box-shadow: 0 8px 24px rgba(0,0,0,.45); max-width: 420px; }
+.toast svg { width: 16px; height: 16px; color: var(--cv-success); flex: none; }
+.toast p { color: var(--cv-text-primary); flex: 1; }
+.toast a { color: var(--cv-accent); font-weight: 600; text-decoration: none; font-size: 13px; }
+
+.dialog-stage { position: relative; border-radius: var(--r-lg); overflow: hidden; background: rgba(6,6,10,.72); padding: 32px 16px; display: grid; place-items: center; border: 1px solid var(--cv-border); }
+.dialog { width: 100%; max-width: 440px; background: var(--cv-bg-elevated); border: 1px solid var(--cv-border-strong); border-radius: var(--r-xl); box-shadow: 0 24px 60px rgba(0,0,0,.55); }
+.dialog header { padding: 20px 20px 0; display: flex; flex-direction: column; gap: 6px; }
+.dialog header h3 { font: 600 16px/24px var(--font-ui); }
+.dialog footer { display: flex; justify-content: flex-end; gap: 8px; padding: 20px; }
+
+.credit { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding-inline: 12px; border-radius: 999px; background: var(--cv-bg-surface); border: 1px solid var(--cv-border); font: 600 13px/1 var(--font-mono); color: var(--cv-accent); }
+.credit svg { width: 14px; height: 14px; }
+
+/* Page template */
+.app { display: grid; grid-template-columns: 220px minmax(0,1fr); border: 1px solid var(--cv-border); border-radius: var(--r-xl); overflow: hidden; background: var(--cv-bg-deep); min-height: 560px; }
+.side { background: var(--cv-bg-surface); border-right: 1px solid var(--cv-border); padding: 16px 12px; display: flex; flex-direction: column; gap: 4px; }
+.side .brand { padding: 4px 8px 16px; font-size: 17px; }
+.nav-i { display: flex; align-items: center; gap: 10px; height: 36px; padding-inline: 10px; border-radius: var(--r-sm); color: var(--cv-text-secondary); font-size: 14px; font-weight: 500; position: relative; }
+.nav-i svg { width: 18px; height: 18px; flex: none; }
+.nav-i.on { background: var(--cv-bg-elevated); color: var(--cv-text-primary); }
+.nav-i.on svg { color: var(--cv-accent); }
+.side hr { border: 0; border-top: 1px solid var(--cv-border); margin: 8px 4px; }
+.side .spacer { flex: 1; }
+.acct { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: var(--r-md); border: 1px solid var(--cv-border); }
+.av { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--cv-bg-deep); border: 1px solid var(--cv-gold-muted); font: 600 12px/1 var(--font-mono); color: var(--cv-accent); flex: none; }
+.acct b { font-size: 13px; font-weight: 600; display: block; } .acct small { font-size: 12px; color: var(--cv-text-tertiary); display: block; }
+.mainp { display: flex; flex-direction: column; min-width: 0; }
+.top { height: 56px; display: flex; align-items: center; gap: 12px; padding-inline: 24px; border-bottom: 1px solid var(--cv-border); }
+.top .crumb { flex: 1; font-size: 13px; color: var(--cv-text-tertiary); } .top .crumb b { color: var(--cv-text-primary); font-weight: 500; }
+.content { padding: 32px 24px; display: flex; flex-direction: column; gap: 32px; }
+.ph { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding-bottom: 20px; border-bottom: 1px solid var(--cv-border); }
+.ph h1 { font: 600 24px/32px var(--font-display); letter-spacing: -.02em; }
+.ph p { margin-top: 4px; }
+.modes { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 16px; }
+.mode { aspect-ratio: 9/14; max-width: 100%; border-radius: var(--r-lg); border: 1px solid var(--cv-border); padding: 16px; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; transition: border-color 120ms var(--ease); }
+.mode:hover { border-color: var(--cv-border-strong); }
+.mode b { font: 600 16px/24px var(--font-ui); } .mode small { font-size: 12px; line-height: 16px; color: var(--cv-text-secondary); }
+.mode .tag { align-self: flex-start; margin-bottom: auto; font: 500 12px/1 var(--font-mono); color: var(--cv-text-secondary); padding: 4px 8px; border-radius: 999px; background: rgba(6,6,10,.5); border: 1px solid var(--cv-border); }
+.secrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.secrow h2 { font: 600 18px/26px var(--font-ui); }
+.secrow a { color: var(--cv-text-secondary); font-size: 13px; text-decoration: none; }
+@media (max-width: 900px) { .app { grid-template-columns: minmax(0,1fr); } .side { display: none; } .modes { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+
+/* Do / Don't */
+.dd { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px,1fr)); gap: 16px; }
+.dd > div { border: 1px solid var(--cv-border); border-radius: var(--r-lg); background: var(--cv-bg-surface); overflow: hidden; display: flex; flex-direction: column; }
+.dd .stage { padding: 24px 20px; min-height: 120px; display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; border-bottom: 1px solid var(--cv-border); background: var(--cv-bg-deep); }
+.dd .cap { padding: 12px 16px; display: flex; gap: 8px; align-items: flex-start; font-size: 13px; line-height: 20px; color: var(--cv-text-secondary); }
+.dd .cap strong { flex: none; font: 600 12px/20px var(--font-mono); }
+.dd .yes strong { color: var(--cv-success); } .dd .no strong { color: var(--cv-danger); }
+.bad-chip { font: 600 8.5px/1 var(--font-mono); padding: 3px 5px; border-radius: 5px; border: 1px solid #e11d48; color: #fda4af; background: rgba(225,29,72,.15); }
+.bad-btn { height: 44px; padding-inline: 18px; border-radius: 11px; background: var(--cv-accent-pressed); color: var(--cv-accent-ink); font: 700 15px/1 var(--font-display); border: 0; }
+.bad-card { width: 160px; padding: 14px; border-radius: 22px; background: var(--cv-bg-card); border: 1px solid var(--cv-border); }
+.bad-card div { padding: 10px; border-radius: 16px; background: var(--cv-bg-card); border: 1px solid var(--cv-border-strong); font-size: 12px; color: var(--cv-text-secondary); }
+.dlist { columns: 2 320px; column-gap: 32px; margin: 0; padding: 0; list-style: none; }
+.dlist li { break-inside: avoid; display: flex; gap: 10px; padding-block: 10px; border-top: 1px solid var(--cv-border); color: var(--cv-text-secondary); }
+.dlist li svg { flex: none; width: 16px; height: 16px; margin-top: 3px; }
+.dlist.do svg { color: var(--cv-success); } .dlist.dont svg { color: var(--cv-danger); }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="logo" viewBox="0 0 60 64"><path d="M8 14.5C4.1 16.7 2 20 2 24.3v16.2c0 4.3 2.1 7.6 6 9.8L28.3 62c1.9 1.1 4 1.1 5.9 0l5.4-3.1-18.4-10.6c-3-1.7-4.6-4.4-4.6-7.8V25c0-3.6 1.6-6.2 4.6-7.9L12 12.2 8 14.5Z" fill="#BD8E29"/><path d="M28.3 2C30.2.9 32.3.9 34.2 2L54 13.4c4.9 2.8 4.9 8.2 0 11l-5.7 3.3c-2 1.2-4.1 1.2-6.2 0L20.5 15.2c-2.9-1.7-5.7-1.7-8.5 0L8 14.5 28.3 2Z" fill="#E5B83A"/><path d="M16.6 40.5c0 5.8 4.4 8.4 9.4 5.5l16.1-9.3c2.1-1.2 4.2-1.2 6.2 0L54 40c4.9 2.8 4.9 8.2 0 11L34.2 62c-1.9 1.1-4 1.1-5.9 0L8 50.3l8.6-9.8Z" fill="#D4A42F"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"><path d="M4 10.5 12 4l8 6.5V20h-5v-6H9v6H4z"/></symbol>
+    <symbol id="i-clap" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"><path d="M4 10h16v10H4zM4 10l1.5-5 15 3.5L20 10M9 5.8 8 10M14.5 7l-1 3"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"><path d="M20 4 10 14M20 4l-6 16-4-6-6-4z"/></symbol>
+    <symbol id="i-card" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/></symbol>
+    <symbol id="i-coin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="12" cy="12" r="8"/><path d="M12 8v8M9.5 10h4a1.5 1.5 0 0 1 0 3h-3a1.5 1.5 0 0 0 0 3h4"/></symbol>
+    <symbol id="i-film" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M5 8h14M5 16h14"/></symbol>
+  </defs>
+</svg>
+
+<div class="wrap">
+  <aside class="rail">
+    <div class="brand"><svg width="26" height="28" aria-hidden="true"><use href="#logo"/></svg><span>Creat<b>Vid</b></span></div>
+    <nav aria-label="Sections">
+      <a href="#color">Color</a>
+      <a href="#type">Typography</a>
+      <a href="#scale">Space &amp; radius</a>
+      <a href="#components">Components</a>
+      <a href="#template">Page template</a>
+      <a href="#rules">Do &amp; don't</a>
+    </nav>
+    <p class="meta">v2.0 · Oct 2026<br>Mirrors DESIGN.md</p>
+  </aside>
+
+  <main>
+    <div class="intro">
+      <h1>CreatVid design system v2</h1>
+      <p>Same obsidian and gold, same logo. Stricter everything else: seven radii, eight product type sizes, one button, one page template. Every value on this sheet maps to a token in <span class="mono">app/globals.css</span>; anything not shown here is out of system.</p>
+    </div>
+
+    <!-- COLOR -->
+    <section id="color">
+      <div class="sec-head"><h2>Color</h2><p>Depth comes from the four-step tonal ladder. Gold is the single key light: primary actions, selection, focus, credits, and in-progress jobs. Nothing else.</p></div>
+      <div class="ladder" role="list">
+        <div role="listitem" style="background:var(--cv-bg-deep)"><b>bg-deep</b><span>#06060A · page, inputs</span></div>
+        <div role="listitem" style="background:var(--cv-bg-surface)"><b>bg-surface</b><span>#0D0D12 · sidebar, panels</span></div>
+        <div role="listitem" style="background:var(--cv-bg-elevated)"><b>bg-elevated</b><span>#14141A · menus, modals</span></div>
+        <div role="listitem" style="background:var(--cv-bg-card)"><b>bg-card</b><span>#1C1C24 · cards</span></div>
+      </div>
+      <div class="board">
+        <h3 class="sub">Accent and text</h3>
+        <div class="grid-auto">
+          <div class="sw"><i style="background:var(--cv-accent)"></i><b>accent</b><span>#E5B83A</span></div>
+          <div class="sw"><i style="background:var(--cv-accent-hover)"></i><b>accent-hover</b><span>#EFC24A</span></div>
+          <div class="sw"><i style="background:var(--cv-accent-pressed)"></i><b>accent-pressed</b><span>#C9A227</span></div>
+          <div class="sw"><i style="background:var(--cv-accent-wash);border-color:var(--cv-gold-muted)"></i><b>accent-wash</b><span>selected fill 12%</span></div>
+          <div class="sw"><i style="background:var(--cv-text-primary)"></i><b>text-primary</b><span>#F0F1F3 · 15.6:1</span></div>
+          <div class="sw"><i style="background:var(--cv-text-secondary)"></i><b>text-secondary</b><span>#B7BBC2 · 8.8:1</span></div>
+          <div class="sw"><i style="background:var(--cv-text-tertiary)"></i><b>text-tertiary</b><span>#898E97 · 5.1:1</span></div>
+          <div class="sw"><i style="background:var(--cv-text-disabled)"></i><b>text-disabled</b><span>#5B5F68 · controls only</span></div>
+        </div>
+        <p class="note">Contrast measured against bg-card, the lightest ground. Accent-ink on accent is 9.9:1.</p>
+      </div>
+      <div class="board">
+        <h3 class="sub">Semantic status (new) and categories</h3>
+        <div class="row">
+          <span class="badge b-success">Ready</span>
+          <span class="badge b-running">Rendering</span>
+          <span class="badge b-idle">Queued</span>
+          <span class="badge b-warning">Low credits</span>
+          <span class="badge b-danger">Failed</span>
+          <span class="badge b-info">Tip</span>
+        </div>
+        <div class="grid-auto">
+          <div class="sw"><i style="background:var(--cv-mode-faceless)"></i><b>mode-faceless</b><span>mode cards only</span></div>
+          <div class="sw"><i style="background:var(--cv-mode-avatar)"></i><b>mode-avatar</b><span>mode cards only</span></div>
+          <div class="sw"><i style="background:var(--cv-mode-talking)"></i><b>mode-talking</b><span>mode cards only</span></div>
+          <div class="sw"><i style="background:var(--cv-mode-gameplay)"></i><b>mode-gameplay</b><span>mode cards only</span></div>
+        </div>
+        <div class="row note">
+          <span class="row" style="gap:6px"><i style="width:8px;height:8px;border-radius:50%;background:var(--cv-yt)"></i>YouTube #FF4D4D</span>
+          <span class="row" style="gap:6px"><i style="width:8px;height:8px;border-radius:50%;background:var(--cv-ig)"></i>Instagram #D6417F</span>
+          <span class="row" style="gap:6px"><i style="width:8px;height:8px;border-radius:50%;background:var(--cv-tt)"></i>TikTok #4CC6E6</span>
+          <span>Channel colors: 8px dots only.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- TYPE -->
+    <section id="type">
+      <div class="sec-head"><h2>Typography</h2><p>Space Grotesk is reserved for page titles and marketing headlines. Hanken Grotesk carries all UI. JetBrains Mono appears only on numbers. Minimum size is 12px; no half pixels.</p></div>
+      <div class="board ramp">
+        <div><code>page-title · 24/32 · 600<br>Space Grotesk</code><span style="font:600 24px/32px var(--font-display);letter-spacing:-.02em">Your projects</span></div>
+        <div><code>section · 18/26 · 600</code><span style="font:600 18px/26px var(--font-ui)">Recent projects</span></div>
+        <div><code>title · 16/24 · 600</code><span style="font:600 16px/24px var(--font-ui)">Why octopuses have three hearts</span></div>
+        <div><code>body-lg · 16/26 · 400</code><span style="font:400 16px/26px var(--font-ui);color:var(--cv-text-secondary)">Pick a format, give it a topic, and CreatVid writes, voices, and renders the video.</span></div>
+        <div><code>body · 14/22 · 400</code><span style="color:var(--cv-text-secondary)">Narration is generated with ElevenLabs and timed to word-level captions.</span></div>
+        <div><code>label · 13/18 · 500</code><span style="font:500 13px/18px var(--font-ui)">Voice</span></div>
+        <div><code>caption · 12/16 · 500</code><span style="font:500 12px/16px var(--font-ui);color:var(--cv-text-tertiary)">Updated 2 hours ago · 1080×1920</span></div>
+        <div><code>num · mono tabular</code><span class="mono" style="font-weight:600;font-size:14px">00:58 · 1,240 credits · 12 scenes</span></div>
+        <div><code>stat · 30/36 mono</code><span class="mono" style="font-weight:600;font-size:30px;line-height:36px;color:var(--cv-accent)">1,240</span></div>
+      </div>
+      <div class="board ramp">
+        <div><code>marketing h1<br>clamp(40 → 72px) · 700</code><span style="font:700 clamp(2.5rem,4vw + 1rem,4.5rem)/1.05 var(--font-display);letter-spacing:-.035em">Faceless shorts, finished.</span></div>
+        <div><code>marketing h2<br>clamp(32 → 48px) · 700</code><span style="font:700 clamp(2rem,2.5vw + 1rem,3rem)/1.1 var(--font-display);letter-spacing:-.03em">From topic to upload in one pass</span></div>
+      </div>
+    </section>
+
+    <!-- SCALE -->
+    <section id="scale">
+      <div class="sec-head"><h2>Space &amp; radius</h2><p>A 4px grid with eleven steps, and seven radii that replace the twenty-one in use today. Inner radius equals outer radius minus padding.</p></div>
+      <div class="board">
+        <h3 class="sub">Spacing</h3>
+        <div class="spacing">
+          <div><span class="mono note">4</span><i style="width:4px"></i></div>
+          <div><span class="mono note">8</span><i style="width:8px"></i></div>
+          <div><span class="mono note">12</span><i style="width:12px"></i></div>
+          <div><span class="mono note">16</span><i style="width:16px"></i></div>
+          <div><span class="mono note">20</span><i style="width:20px"></i></div>
+          <div><span class="mono note">24</span><i style="width:24px"></i></div>
+          <div><span class="mono note">32</span><i style="width:32px"></i></div>
+          <div><span class="mono note">40</span><i style="width:40px"></i></div>
+          <div><span class="mono note">48</span><i style="width:48px"></i></div>
+          <div><span class="mono note">64</span><i style="width:64px"></i></div>
+          <div><span class="mono note">96</span><i style="width:96px"></i></div>
+        </div>
+        <p class="note">Page header → first section 32 · between sections 40 · section title → content 16 · card padding 20 · field gap 20 · label → control 8.</p>
+      </div>
+      <div class="board">
+        <h3 class="sub">Radius</h3>
+        <div class="radii">
+          <div><i style="border-radius:6px"></i><span class="mono note">xs 6 · badges</span></div>
+          <div><i style="border-radius:8px"></i><span class="mono note">sm 8 · menu items</span></div>
+          <div><i style="border-radius:10px"></i><span class="mono note">md 10 · controls</span></div>
+          <div><i style="border-radius:14px"></i><span class="mono note">lg 14 · cards</span></div>
+          <div><i style="border-radius:20px"></i><span class="mono note">xl 20 · modals</span></div>
+          <div><i style="border-radius:28px"></i><span class="mono note">2xl 28 · hero</span></div>
+          <div><i style="border-radius:999px"></i><span class="mono note">full · pills</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- COMPONENTS -->
+    <section id="components">
+      <div class="sec-head"><h2>Components</h2><p>Built once in <span class="mono">app/components/ui/</span>. Pages compose them and never restyle them.</p></div>
+
+      <div class="board">
+        <h3 class="sub">Button</h3>
+        <div class="row">
+          <button class="btn primary" type="button"><svg aria-hidden="true"><use href="#i-plus"/></svg>New video</button>
+          <button class="btn secondary" type="button">Duplicate</button>
+          <button class="btn ghost" type="button">Cancel</button>
+          <button class="btn danger" type="button">Delete project</button>
+          <button class="btn secondary icon" type="button" aria-label="Settings"><svg aria-hidden="true"><use href="#i-gear"/></svg></button>
+        </div>
+        <div class="row">
+          <button class="btn primary sm" type="button">Small 32</button>
+          <button class="btn primary" type="button">Medium 40</button>
+          <button class="btn primary lg" type="button">Large 48</button>
+          <button class="btn primary" type="button" aria-busy="true"><span class="spin" aria-hidden="true"></span>Generating</button>
+          <button class="btn primary" type="button" disabled>Disabled</button>
+        </div>
+        <p class="note">One primary per view. Loading keeps the button width. Hover 120ms, no lift, no glow.</p>
+      </div>
+
+      <div class="board">
+        <h3 class="sub">Fields</h3>
+        <div class="fields">
+          <div class="field"><label for="f1">Topic</label><input id="f1" class="input" placeholder="e.g. The deepest point in the ocean"><span class="help">One sentence works best.</span></div>
+          <div class="field"><label for="f2">Video title <em>(optional)</em></label><input id="f2" class="input is-focus" value="Mariana Trench in 60 seconds"><span class="help">Focus: stronger border + gold ring.</span></div>
+          <div class="field"><label for="f3">Duration</label><input id="f3" class="input is-error mono" value="240" aria-invalid="true" aria-describedby="f3e"><span class="help err" id="f3e">Shorts must be 60 seconds or less.</span></div>
+          <div class="field"><label for="f4">Aspect ratio</label><input id="f4" class="input" value="9:16 (locked for Shorts)" disabled></div>
+        </div>
+        <div class="row">
+          <div class="seg" role="group" aria-label="Billing period"><button type="button" aria-pressed="true">Monthly</button><button type="button" aria-pressed="false">Yearly</button></div>
+          <span class="note">SegmentedControl: selected is neutral, not gold.</span>
+        </div>
+        <nav class="tabs" aria-label="Settings tabs"><a href="#components" aria-current="page">Profile</a><a href="#components">Connected accounts</a><a href="#components">Danger zone</a></nav>
+      </div>
+
+      <div class="board">
+        <h3 class="sub">OptionCard (voice, music, style)</h3>
+        <div class="opts" role="radiogroup" aria-label="Voice">
+          <div class="opt" role="radio" aria-checked="true" tabindex="0"><span class="play"><svg aria-hidden="true"><use href="#i-play"/></svg></span><span><b>Adam</b><small>Deep · documentary</small></span><span class="check" aria-hidden="true"><svg><use href="#i-check"/></svg></span></div>
+          <div class="opt" role="radio" aria-checked="false" tabindex="-1"><span class="play"><svg aria-hidden="true"><use href="#i-play"/></svg></span><span><b>Rachel</b><small>Warm · storytelling</small></span></div>
+          <div class="opt" role="radio" aria-checked="false" tabindex="-1"><span class="play"><svg aria-hidden="true"><use href="#i-play"/></svg></span><span><b>Josh</b><small>Energetic · hype</small></span></div>
+        </div>
+        <p class="note">Selected: gold-muted border + accent wash + check. Never a left stripe.</p>
+      </div>
+
+      <div class="board">
+        <h3 class="sub">PipelineSteps (always visible while a job runs)</h3>
+        <div class="pipe" role="list" aria-label="Generation progress">
+          <div class="step done" role="listitem"><i></i><span><svg aria-hidden="true"><use href="#i-check"/></svg>Script</span></div>
+          <div class="step done" role="listitem"><i></i><span><svg aria-hidden="true"><use href="#i-check"/></svg>Voice</span></div>
+          <div class="step now" role="listitem" aria-current="step"><i></i><span><span class="spin" style="width:12px;height:12px;color:var(--cv-accent)" aria-hidden="true"></span>Visuals 7/12</span></div>
+          <div class="step" role="listitem"><i></i><span>Render</span></div>
+          <div class="step" role="listitem"><i></i><span>Ready</span></div>
+        </div>
+      </div>
+
+      <div class="board">
+        <h3 class="sub">VideoTile</h3>
+        <div class="tiles">
+          <div class="tile"><div class="media" style="background:var(--cv-mode-faceless)"><span class="badge b-success">Ready</span><span class="cap">The ocean is <em>36,000 ft</em> deep here</span><span class="dur">00:58</span></div><b>Mariana Trench in 60 seconds</b><small>Faceless · 2h ago</small></div>
+          <div class="tile"><div class="media" style="background:var(--cv-mode-gameplay)"><span class="badge b-running">Rendering</span><span class="dur">00:45</span></div><b>Reddit story: the neighbor's fence</b><small>Gameplay · just now</small></div>
+          <div class="tile"><div class="media" style="background:var(--cv-mode-avatar)"><span class="badge b-idle">Queued</span><span class="dur">00:32</span></div><b>3 money habits for your 20s</b><small>Avatar · 5m ago</small></div>
+          <div class="tile"><div class="media" style="background:var(--cv-mode-talking)"><span class="badge b-danger">Failed</span><span class="dur">00:40</span></div><b>Why cats knock things over</b><small>Talking Character · yesterday</small></div>
+        </div>
+        <p class="note">9:16 via aspect-ratio, radius lg, status top-left, mono duration bottom-right. Grid: auto-fill minmax(150px, 1fr).</p>
+      </div>
+
+      <div class="board">
+        <h3 class="sub">Feedback</h3>
+        <div class="empty">
+          <span class="well"><svg aria-hidden="true"><use href="#i-film"/></svg></span>
+          <h3>No projects yet</h3>
+          <p>Your first video takes about three minutes. Pick a topic and CreatVid writes, voices, and renders it.</p>
+          <button class="btn primary" type="button"><svg aria-hidden="true"><use href="#i-plus"/></svg>Create first video</button>
+        </div>
+        <div class="row" style="align-items:flex-start;gap:20px">
+          <div class="toast" role="status"><svg aria-hidden="true"><use href="#i-check"/></svg><p>Video ready: Mariana Trench in 60 seconds</p><a href="#components">Open</a></div>
+          <span class="credit"><svg aria-hidden="true"><use href="#i-coin"/></svg>1,240</span>
+        </div>
+        <div class="dialog-stage">
+          <div class="dialog" role="dialog" aria-labelledby="dlg-t" aria-describedby="dlg-d">
+            <header><h3 id="dlg-t">Delete this project?</h3><p id="dlg-d">“Why cats knock things over” and its rendered file will be removed. Credits used are not refunded.</p></header>
+            <footer><button class="btn ghost" type="button">Cancel</button><button class="btn danger" type="button">Delete project</button></footer>
+          </div>
+        </div>
+        <p class="note">Dialogs are for confirmations and focused pickers. Backdrop rgba(6,6,10,.72) is the only sanctioned blur.</p>
+      </div>
+    </section>
+
+    <!-- TEMPLATE -->
+    <section id="template">
+      <div class="sec-head"><h2>Page template</h2><p>Every dashboard page: sidebar 240, topbar 56, content max 1200 with 24–32px gutters, PageHeader, then sections 40px apart. Shown here as Home.</p></div>
+      <div class="app">
+        <div class="side">
+          <div class="brand"><svg width="22" height="24" aria-hidden="true"><use href="#logo"/></svg><span>Creat<b>Vid</b></span></div>
+          <span class="nav-i on"><svg aria-hidden="true"><use href="#i-home"/></svg>Home</span>
+          <span class="nav-i"><svg aria-hidden="true"><use href="#i-clap"/></svg>Create</span>
+          <span class="nav-i"><svg aria-hidden="true"><use href="#i-grid"/></svg>Projects</span>
+          <span class="nav-i"><svg aria-hidden="true"><use href="#i-send"/></svg>Schedule</span>
+          <hr>
+          <span class="nav-i"><svg aria-hidden="true"><use href="#i-card"/></svg>Billing</span>
+          <span class="nav-i"><svg aria-hidden="true"><use href="#i-gear"/></svg>Settings</span>
+          <span class="spacer"></span>
+          <div class="acct"><span class="av">GU</span><span><b>Guhan</b><small>Creator plan</small></span></div>
+        </div>
+        <div class="mainp">
+          <div class="top">
+            <span class="crumb"><b>Home</b></span>
+            <span class="credit"><svg aria-hidden="true"><use href="#i-coin"/></svg>1,240</span>
+            <button class="btn primary sm" type="button"><svg aria-hidden="true"><use href="#i-plus"/></svg>New video</button>
+          </div>
+          <div class="content">
+            <div class="ph">
+              <div><h1>Good evening, Guhan</h1><p>Pick a format to start a new video.</p></div>
+            </div>
+            <div>
+              <div class="modes">
+                <div class="mode" style="background:var(--cv-mode-faceless)"><span class="tag">Faceless</span><b>Faceless</b><small>Voiceover + AI visuals</small></div>
+                <div class="mode" style="background:var(--cv-mode-avatar)"><span class="tag">Avatar</span><b>Avatar</b><small>Presenter reads your script</small></div>
+                <div class="mode" style="background:var(--cv-mode-talking)"><span class="tag">Dialogue</span><b>Talking Character</b><small>Two voices, subtitles</small></div>
+                <div class="mode" style="background:var(--cv-mode-gameplay)"><span class="tag">Gameplay</span><b>Gameplay</b><small>Story over game footage</small></div>
+              </div>
+            </div>
+            <div>
+              <div class="secrow"><h2>In progress</h2></div>
+              <div class="board" style="padding:20px;gap:16px;background:var(--cv-bg-surface)">
+                <div class="row" style="justify-content:space-between"><b style="font-size:14px">Reddit story: the neighbor's fence</b><span class="badge b-running">Rendering</span></div>
+                <div class="pipe">
+                  <div class="step done"><i></i><span>Script</span></div>
+                  <div class="step done"><i></i><span>Voice</span></div>
+                  <div class="step done"><i></i><span>Visuals</span></div>
+                  <div class="step now"><i></i><span>Render</span></div>
+                  <div class="step"><i></i><span>Ready</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RULES -->
+    <section id="rules">
+      <div class="sec-head"><h2>Do &amp; don't</h2><p>The patterns below exist in the codebase today. Each one has a single replacement.</p></div>
+      <div class="dd">
+        <div>
+          <div class="stage"><span class="bad-chip">READY</span><span class="bad-chip" style="font-size:9.5px">QUEUED</span></div>
+          <div class="cap no"><strong>DON'T</strong>8.5px mono chips in Tailwind rose. Unreadable, off-palette.</div>
+        </div>
+        <div>
+          <div class="stage"><span class="badge b-success">Ready</span><span class="badge b-idle">Queued</span></div>
+          <div class="cap yes"><strong>DO</strong>Badge primitive: 12px, dot + label, semantic token.</div>
+        </div>
+        <div>
+          <div class="stage"><button class="bad-btn" type="button">Create</button><button class="btn primary" type="button" style="height:40px;border-radius:9px;padding-inline:16px">Create</button></div>
+          <div class="cap no"><strong>DON'T</strong>Each page re-declares its button: h-11 vs h-10, 11px vs 9px radius, display font.</div>
+        </div>
+        <div>
+          <div class="stage"><button class="btn primary" type="button">Create</button><button class="btn secondary" type="button">Preview</button></div>
+          <div class="cap yes"><strong>DO</strong>One Button: 40px, radius md, Hanken 600.</div>
+        </div>
+        <div>
+          <div class="stage"><div class="bad-card"><div>Card inside a card, 22px outside, 16px inside.</div></div></div>
+          <div class="cap no"><strong>DON'T</strong>Nest bg-card in bg-card, or use radii that don't step down.</div>
+        </div>
+        <div>
+          <div class="stage"><div style="width:160px;padding:8px;border-radius:14px;background:var(--cv-bg-card);border:1px solid var(--cv-border)"><div style="padding:10px;border-radius:6px;background:rgba(6,6,10,.5);font-size:12px;color:var(--cv-text-secondary)">Inner drops to bg-deep. 14 − 8 = 6.</div></div></div>
+          <div class="cap yes"><strong>DO</strong>Nested content steps down the ladder; inner radius = outer − padding.</div>
+        </div>
+      </div>
+
+      <div class="board">
+        <h3 class="sub">Do</h3>
+        <ul class="dlist do">
+          <li><svg aria-hidden="true"><use href="#i-check"/></svg>Use ui/ primitives before writing any className for a control.</li>
+          <li><svg aria-hidden="true"><use href="#i-check"/></svg>Start every dashboard page with PageContainer + PageHeader.</li>
+          <li><svg aria-hidden="true"><use href="#i-check"/></svg>Type from the scale: 12, 13, 14, 16, 18, 20, 24, 30.</li>
+          <li><svg aria-hidden="true"><use href="#i-check"/></svg>One gold primary button per view.</li>
+          <li><svg aria-hidden="true"><use href="#i-check"/></svg>Ship skeleton, empty, and error states with every list.</li>
+          <li><svg aria-hidden="true"><use href="#i-check"/></svg>Show PipelineSteps wherever a generation job appears.</li>
+          <li><svg aria-hidden="true"><use href="#i-check"/></svg>Check 360px width and keyboard-only before calling a page done.</li>
+          <li><svg aria-hidden="true"><use href="#i-check"/></svg>Write buttons as verbs: “Generate video”, “Schedule post”.</li>
+        </ul>
+      </div>
+      <div class="board">
+        <h3 class="sub">Don't</h3>
+        <ul class="dlist dont">
+          <li><svg aria-hidden="true"><use href="#i-x"/></svg>No text-[Npx], rounded-[Npx], off-grid padding, or hex literals in components.</li>
+          <li><svg aria-hidden="true"><use href="#i-x"/></svg>No type under 12px, no half pixels, no display font in controls.</li>
+          <li><svg aria-hidden="true"><use href="#i-x"/></svg>No gold on headings, decoration, or inactive states.</li>
+          <li><svg aria-hidden="true"><use href="#i-x"/></svg>No rose-, emerald-, red- palette classes; use semantic tokens.</li>
+          <li><svg aria-hidden="true"><use href="#i-x"/></svg>No nested cards, side-stripe accents, gradient text, or glass panels.</li>
+          <li><svg aria-hidden="true"><use href="#i-x"/></svg>No eyebrow label above every section; no 01/02/03 unless it's a real sequence.</li>
+          <li><svg aria-hidden="true"><use href="#i-x"/></svg>No invented metrics like “40M+ videos generated”.</li>
+          <li><svg aria-hidden="true"><use href="#i-x"/></svg>No modal when inline content or a side panel works.</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+</div>

@@ -988,7 +988,7 @@ export function AvatarVideoForm({
             <button
               type="button"
               onClick={() => setPicker(null)}
-              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-[11px] bg-cv-accent px-6 text-[14.5px] font-semibold text-cv-accent-ink transition hover:bg-cv-accent-hover"
+              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-md bg-cv-accent px-6 text-[14.5px] font-semibold text-cv-accent-ink transition hover:bg-cv-accent-hover"
             >
               Use selection
             </button>
@@ -1197,7 +1197,7 @@ export function AvatarVideoForm({
                 stopMusicPreview();
                 setPicker(null);
               }}
-              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-[11px] bg-cv-accent px-6 text-[14.5px] font-semibold text-cv-accent-ink transition hover:bg-cv-accent-hover"
+              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-md bg-cv-accent px-6 text-[14.5px] font-semibold text-cv-accent-ink transition hover:bg-cv-accent-hover"
             >
               Use this track
             </button>
@@ -1213,7 +1213,7 @@ export function AvatarVideoForm({
         description="Choose a caption preset, then tune placement and colors for the final render."
       >
         <div className="flex h-full min-h-0 flex-col gap-4">
-          <div className="grid gap-3 rounded-2xl border border-cv-border/70 bg-cv-bg-surface/45 p-3 sm:grid-cols-3">
+          <div className="grid gap-3 rounded-lg border border-cv-border/70 bg-cv-bg-surface/45 p-3 sm:grid-cols-3">
             <div>
               <p className="mb-2 text-xs font-semibold text-cv-text-primary">
                 Placement
@@ -1388,7 +1388,7 @@ export function AvatarVideoForm({
             <button
               type="button"
               onClick={() => setPicker(null)}
-              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-[11px] bg-cv-accent px-6 text-[14.5px] font-semibold text-cv-accent-ink transition hover:bg-cv-accent-hover"
+              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-md bg-cv-accent px-6 text-[14.5px] font-semibold text-cv-accent-ink transition hover:bg-cv-accent-hover"
             >
               Use captions
             </button>

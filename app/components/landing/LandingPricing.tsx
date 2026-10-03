@@ -52,8 +52,8 @@ function SubscribeButton({
   primary?: boolean;
 }): React.ReactElement {
   const className = primary
-    ? "h-auto w-full rounded-[10px] border-0 bg-cv-accent px-3 py-3 text-sm font-semibold text-cv-accent-ink hover:brightness-[1.08] md:w-full dark:border-0 dark:hover:brightness-[1.08]"
-    : "h-auto w-full rounded-[10px] border border-cv-border-strong bg-cv-bg-card px-3 py-2.5 text-[13px] font-semibold text-cv-text-primary hover:bg-cv-bg-card hover:brightness-125 md:w-full dark:border-cv-border-strong";
+    ? "h-auto w-full rounded-md border-0 bg-cv-accent px-3 py-3 text-sm font-semibold text-cv-accent-ink hover:brightness-[1.08] md:w-full dark:border-0 dark:hover:brightness-[1.08]"
+    : "h-auto w-full rounded-md border border-cv-border-strong bg-cv-bg-card px-3 py-2.5 text-[13px] font-semibold text-cv-text-primary hover:bg-cv-bg-card hover:brightness-125 md:w-full dark:border-cv-border-strong";
 
   if (signedIn) {
     return (
@@ -165,7 +165,7 @@ export function LandingPricing({
           return (
             <li
               key={card.title}
-              className={`relative flex flex-col rounded-[18px] border p-6 ${
+              className={`relative flex flex-col rounded-xl border p-6 ${
                 card.featured
                   ? "border-cv-accent bg-cv-gold-wash"
                   : "border-cv-border bg-cv-bg-elevated"
@@ -194,7 +194,7 @@ export function LandingPricing({
                 {card.description}
               </p>
 
-              <div className="mt-4 rounded-[12px] border border-cv-border bg-cv-bg-deep/55 p-3">
+              <div className="mt-4 rounded-md border border-cv-border bg-cv-bg-deep/55 p-3">
                 <p className="flex items-center gap-2 text-sm font-semibold text-cv-accent">
                   <Coins className="h-4 w-4" aria-hidden />
                   {basePlan.credits.toLocaleString()} credits/mo

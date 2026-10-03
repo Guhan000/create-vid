@@ -71,7 +71,7 @@ function StatCard({
   subTone?: "muted" | "accent" | "positive";
 }): React.ReactElement {
   return (
-    <div className="rounded-[14px] border border-cv-border bg-cv-bg-elevated p-4 sm:p-5">
+    <div className="rounded-lg border border-cv-border bg-cv-bg-elevated p-4 sm:p-5">
       <div className="text-xs text-cv-text-secondary">{label}</div>
       <div className="mt-2 font-mono text-[clamp(1.5rem,3vw,1.875rem)] font-bold tracking-tight tabular-nums text-cv-text-primary">
         {value}
@@ -109,7 +109,7 @@ function ProjectPoster({
       className="group block"
     >
       <div
-        className="relative flex aspect-[9/16] flex-col justify-end overflow-hidden rounded-[11px] border border-cv-border p-2.5 transition-transform group-hover:-translate-y-1"
+        className="relative flex aspect-[9/16] flex-col justify-end overflow-hidden rounded-md border border-cv-border p-2.5 transition-transform group-hover:-translate-y-1"
         style={{ background: grad }}
       >
         {item.thumbnailUrl ? (
@@ -123,7 +123,7 @@ function ProjectPoster({
         ) : null}
         <span
           className={cn(
-            "absolute left-2 top-2 z-10 rounded-[5px] border px-1.5 py-[3px] font-mono text-[8px] font-semibold",
+            "absolute left-2 top-2 z-10 rounded-xs border px-1.5 py-[3px] font-mono text-[8px] font-semibold",
             tone.chip
           )}
         >
@@ -193,7 +193,7 @@ export function LibraryHome({
         </div>
         <Link
           href="/dashboard/create/faceless"
-          className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-[10px] bg-cv-accent px-[18px] text-sm font-semibold text-cv-accent-ink transition hover:bg-cv-accent-hover"
+          className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-md bg-cv-accent px-[18px] text-sm font-semibold text-cv-accent-ink transition hover:bg-cv-accent-hover"
         >
           <Plus className="h-4 w-4" aria-hidden />
           New video
@@ -254,7 +254,7 @@ export function LibraryHome({
           ) : (
             <Link
               href="/dashboard/create/faceless"
-              className="flex flex-col items-center justify-center gap-2 rounded-[14px] border border-dashed border-cv-border-strong bg-cv-bg-elevated/50 px-6 py-14 text-center transition hover:border-cv-accent hover:bg-cv-bg-elevated"
+              className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-cv-border-strong bg-cv-bg-elevated/50 px-6 py-14 text-center transition hover:border-cv-accent hover:bg-cv-bg-elevated"
             >
               <span className="flex h-11 w-11 items-center justify-center rounded-full bg-cv-gold-wash text-cv-gold-bright">
                 <Plus className="h-5 w-5" aria-hidden />
@@ -269,7 +269,7 @@ export function LibraryHome({
           )}
 
           {/* activity */}
-          <div className="mt-6 rounded-[14px] border border-cv-border bg-cv-bg-elevated p-5">
+          <div className="mt-6 rounded-lg border border-cv-border bg-cv-bg-elevated p-5">
             <div className="mb-4 flex items-center justify-between">
               <h3 className="font-display text-[15px] font-semibold text-cv-text-primary">
                 Videos created · last 7 days
@@ -286,7 +286,7 @@ export function LibraryHome({
                 >
                   <div
                     className={cn(
-                      "w-full rounded-t-[6px]",
+                      "w-full rounded-t-xs",
                       d.count > 0 ? "bg-cv-accent" : "bg-cv-bg-card"
                     )}
                     style={{
@@ -305,7 +305,7 @@ export function LibraryHome({
 
         {/* side rail */}
         <div className="flex flex-col gap-4">
-          <div className="rounded-[14px] border border-cv-border bg-cv-bg-elevated p-5">
+          <div className="rounded-lg border border-cv-border bg-cv-bg-elevated p-5">
             <h3 className="mb-3 font-display text-[15px] font-semibold text-cv-text-primary">
               Render queue
             </h3>
@@ -337,7 +337,7 @@ export function LibraryHome({
             )}
           </div>
 
-          <div className="rounded-[14px] border border-cv-border bg-cv-bg-elevated p-5">
+          <div className="rounded-lg border border-cv-border bg-cv-bg-elevated p-5">
             <h3 className="mb-3 font-display text-[15px] font-semibold text-cv-text-primary">
               Recently completed
             </h3>

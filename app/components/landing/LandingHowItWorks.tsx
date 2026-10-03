@@ -7,7 +7,7 @@ import { ArrowRight, Check, Play } from "lucide-react";
 function TopicVignette(): React.ReactElement {
   return (
     <div className="flex h-full flex-col justify-center gap-3 p-5" aria-hidden>
-      <div className="rounded-[12px] border border-cv-border-strong bg-cv-bg-deep p-3.5">
+      <div className="rounded-md border border-cv-border-strong bg-cv-bg-deep p-3.5">
         <div className="mb-2 font-mono text-[9.5px] font-semibold tracking-[0.14em] text-cv-text-tertiary">
           TOPIC
         </div>
@@ -48,8 +48,8 @@ function StyleVignette(): React.ReactElement {
             key={s.name}
             className={
               s.active
-                ? "rounded-[9px] border border-cv-accent bg-cv-gold-wash px-2 py-2 text-center"
-                : "rounded-[9px] border border-cv-border bg-cv-bg-deep px-2 py-2 text-center"
+                ? "rounded-md border border-cv-accent bg-cv-gold-wash px-2 py-2 text-center"
+                : "rounded-md border border-cv-border bg-cv-bg-deep px-2 py-2 text-center"
             }
           >
             <span
@@ -64,7 +64,7 @@ function StyleVignette(): React.ReactElement {
           </div>
         ))}
       </div>
-      <div className="flex items-center gap-2.5 rounded-[10px] border border-cv-border bg-cv-bg-deep px-3 py-2">
+      <div className="flex items-center gap-2.5 rounded-md border border-cv-border bg-cv-bg-deep px-3 py-2">
         <span className="flex h-6 w-6 flex-none items-center justify-center rounded-full bg-cv-gold-wash text-cv-accent">
           <Play className="h-2 w-2 translate-x-px" fill="currentColor" />
         </span>
@@ -80,7 +80,7 @@ function StyleVignette(): React.ReactElement {
           ))}
         </span>
       </div>
-      <div className="flex rounded-[9px] border border-cv-border bg-cv-bg-deep p-[3px] font-mono text-[9.5px] font-semibold">
+      <div className="flex rounded-md border border-cv-border bg-cv-bg-deep p-[3px] font-mono text-[9.5px] font-semibold">
         <span className="flex-1 rounded-md bg-cv-gold-wash py-1 text-center text-cv-accent">9:16</span>
         <span className="flex-1 py-1 text-center text-cv-text-tertiary">16:9</span>
         <span className="flex-1 py-1 text-center text-cv-text-tertiary">1:1</span>
@@ -92,7 +92,7 @@ function StyleVignette(): React.ReactElement {
 function RenderVignette(): React.ReactElement {
   return (
     <div className="flex h-full flex-col justify-center gap-3 p-5" aria-hidden>
-      <div className="rounded-[12px] border border-cv-border-strong bg-cv-bg-deep p-3.5">
+      <div className="rounded-md border border-cv-border-strong bg-cv-bg-deep p-3.5">
         <div className="flex items-center justify-between font-mono text-[9.5px] font-semibold">
           <span className="tracking-[0.14em] text-cv-text-tertiary">RENDERING</span>
           <span className="text-cv-accent">scene 7 / 8</span>
@@ -199,7 +199,7 @@ export function LandingHowItWorks(): React.ReactElement {
                 </h3>
               </div>
               <div
-                className="group relative mb-4 h-[218px] overflow-hidden rounded-2xl border border-cv-border transition duration-300 ease-out hover:border-cv-gold-muted motion-reduce:transition-none"
+                className="group relative mb-4 h-[218px] overflow-hidden rounded-lg border border-cv-border transition duration-300 ease-out hover:border-cv-gold-muted motion-reduce:transition-none"
                 style={{ background: grad }}
               >
                 <Vignette />
@@ -213,7 +213,7 @@ export function LandingHowItWorks(): React.ReactElement {
       </ol>
 
       <Reveal delay={0.3} className="mt-12 text-center">
-        <LoginButton className="h-auto w-full gap-2 whitespace-nowrap rounded-[11px] border-0 bg-cv-accent px-6 py-[13px] text-[15px] font-semibold text-cv-accent-ink hover:brightness-[1.08] sm:w-auto md:w-auto dark:border-0 dark:hover:brightness-[1.08]">
+        <LoginButton className="h-auto w-full gap-2 whitespace-nowrap rounded-md border-0 bg-cv-accent px-6 py-[13px] text-[15px] font-semibold text-cv-accent-ink hover:brightness-[1.08] sm:w-auto md:w-auto dark:border-0 dark:hover:brightness-[1.08]">
           Start with your first topic
           <ArrowRight className="h-4 w-4" aria-hidden />
         </LoginButton>

@@ -593,7 +593,7 @@ export function DashboardShell({
                   onClick={onNavigate}
                   title={iconOnly ? label : undefined}
                   className={cn(
-                    "group relative flex items-center rounded-[9px] text-sm transition-colors",
+                    "group relative flex items-center rounded-md text-sm transition-colors",
                     iconOnly ? "justify-center p-2" : "gap-2.5 px-3 py-2",
                     active
                       ? "bg-cv-gold-wash font-medium text-cv-text-primary shadow-[inset_3px_0_0_var(--cv-accent)]"

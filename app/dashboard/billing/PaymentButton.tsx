@@ -92,7 +92,7 @@ export function PaymentButton({ plan, interval, portal = false, upgradeFrom, dis
           aria-modal="true"
           aria-labelledby={titleId}
           aria-describedby={descriptionId}
-          className="cv-animate-pop relative z-10 w-full rounded-t-2xl border border-cv-border-strong bg-cv-bg-elevated p-5 shadow-xl sm:max-w-md sm:rounded-2xl sm:p-6"
+          className="cv-animate-pop relative z-10 w-full rounded-t-lg border border-cv-border-strong bg-cv-bg-elevated p-5 shadow-xl sm:max-w-md sm:rounded-lg sm:p-6"
         >
           <button
             type="button"

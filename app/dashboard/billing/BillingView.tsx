@@ -105,7 +105,7 @@ function PlanCard({
   return (
     <li
       className={cn(
-        "relative flex flex-col rounded-2xl border p-4",
+        "relative flex flex-col rounded-lg border p-4",
         isCurrentGroup
           ? "border-cv-gold-muted bg-cv-gold-subtle"
           : featured
@@ -144,13 +144,13 @@ function PlanCard({
 
       <div className="mt-auto pt-4">
         {isCurrentBase ? (
-          <PaymentButton portal className="flex w-full items-center justify-center rounded-[10px] border border-cv-gold-muted px-3 py-2 text-xs font-semibold text-cv-gold-bright" />
+          <PaymentButton portal className="flex w-full items-center justify-center rounded-md border border-cv-gold-muted px-3 py-2 text-xs font-semibold text-cv-gold-bright" />
         ) : isLower ? (
           <p className="py-2 text-center text-xs text-cv-text-tertiary">Downgrades unavailable</p>
         ) : (
           <PaymentButton plan={basePlan.id} interval={interval} upgradeFrom={currentPlan?.id}
             disabled={upgradesBlocked || Boolean(pendingPlanId && pendingPlanId !== basePlan.id)} resume={pendingPlanId === basePlan.id}
-            className="flex w-full items-center justify-center rounded-[10px] bg-cv-accent px-3 py-2 text-xs font-semibold text-cv-accent-ink disabled:opacity-60" />
+            className="flex w-full items-center justify-center rounded-md bg-cv-accent px-3 py-2 text-xs font-semibold text-cv-accent-ink disabled:opacity-60" />
         )}
       </div>
     </li>
@@ -268,7 +268,7 @@ export function BillingView({
         {isSubscribed ? (
           <section className="grid gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
             {/* Balance + plan details */}
-            <div className="flex flex-col rounded-2xl border border-cv-border bg-cv-bg-surface/80 p-5">
+            <div className="flex flex-col rounded-lg border border-cv-border bg-cv-bg-surface/80 p-5">
               <div className="flex items-center gap-3">
                 <span className="flex h-11 w-11 items-center justify-center rounded-xl border border-cv-border bg-cv-gold-subtle text-cv-gold-bright">
                   <Coins className="h-5 w-5" aria-hidden />
@@ -322,7 +322,7 @@ export function BillingView({
             </div>
 
             {/* Upgrade / add credits */}
-            <div className="rounded-2xl border border-cv-border bg-cv-bg-surface/80 p-5">
+            <div className="rounded-lg border border-cv-border bg-cv-bg-surface/80 p-5">
               <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-center gap-2">
                   <CreditCard className="h-4 w-4 text-cv-gold-bright" aria-hidden />
@@ -344,7 +344,7 @@ export function BillingView({
         ) : (
           <section className="space-y-5">
             {/* Free plan summary */}
-            <div className="flex flex-col gap-3 rounded-2xl border border-cv-border bg-cv-bg-surface/80 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-3 rounded-lg border border-cv-border bg-cv-bg-surface/80 p-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-3">
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-cv-border bg-cv-gold-subtle text-cv-gold-bright">
                   <Sparkles className="h-4 w-4" aria-hidden />

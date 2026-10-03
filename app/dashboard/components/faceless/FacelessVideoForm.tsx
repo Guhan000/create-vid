@@ -181,7 +181,7 @@ const CAPTION_BACKGROUND_COLORS = [
 /** Option row inside pickers, per the design's voice modal: elevated card, gold outline + wash when selected. */
 function voiceRowClass(selected: boolean): string {
   return cn(
-    "flex w-full items-center gap-3 rounded-[14px] border p-4 text-left transition sm:gap-4 sm:px-5",
+    "flex w-full items-center gap-3 rounded-lg border p-4 text-left transition sm:gap-4 sm:px-5",
     selected
       ? "border-cv-gold-bright bg-cv-gold-wash ring-1 ring-cv-gold-bright"
       : "border-cv-border bg-cv-bg-elevated hover:border-cv-border-strong",
@@ -211,7 +211,7 @@ const MONO_KICKER_CLASS =
 const MODAL_FOOTER_CLASS =
   "sticky bottom-0 -mx-4 mt-3 flex items-center justify-between gap-4 border-t border-cv-border bg-cv-bg-deep px-4 pb-2 pt-3 sm:-mx-[26px] sm:px-[26px] sm:py-4";
 const MODAL_FOOTER_BUTTON_CLASS =
-  "inline-flex min-h-11 shrink-0 items-center justify-center rounded-[11px] bg-cv-accent px-6 text-[14.5px] font-semibold text-cv-accent-ink transition hover:bg-cv-accent-hover";
+  "inline-flex min-h-11 shrink-0 items-center justify-center rounded-md bg-cv-accent px-6 text-[14.5px] font-semibold text-cv-accent-ink transition hover:bg-cv-accent-hover";
 
 function PlayingBars({ label }: { label: string }): React.ReactElement {
   return (
@@ -1860,7 +1860,7 @@ export function FacelessVideoForm({
         description="Choose a caption preset, then tune placement and colors for the final render."
       >
         <div className="flex h-full min-h-0 flex-col gap-4">
-          <div className="grid gap-3 rounded-2xl border border-cv-border/70 bg-cv-bg-surface/45 p-3 sm:grid-cols-3">
+          <div className="grid gap-3 rounded-lg border border-cv-border/70 bg-cv-bg-surface/45 p-3 sm:grid-cols-3">
             <div>
               <p className="mb-2 text-xs font-semibold text-cv-text-primary">
                 Placement

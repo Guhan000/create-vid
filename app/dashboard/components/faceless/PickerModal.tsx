@@ -65,12 +65,12 @@ export function PickerModal({
         aria-modal="true"
         aria-labelledby="picker-modal-title"
         className={cn(
-          "relative z-10 mx-0 flex w-full max-w-full flex-col overflow-hidden rounded-t-2xl border border-cv-border-strong bg-cv-bg-surface",
+          "relative z-10 mx-0 flex w-full max-w-full flex-col overflow-hidden rounded-t-lg border border-cv-border-strong bg-cv-bg-surface",
           "shadow-[0_-12px_48px_rgba(0,0,0,0.55)]",
           "max-h-[min(78dvh,600px)] pb-[max(0.75rem,env(safe-area-inset-bottom))]",
           size === "wide"
-            ? "sm:mx-auto sm:max-h-[88dvh] sm:max-w-[860px] sm:rounded-[18px] sm:pb-0 sm:shadow-[0_40px_120px_rgba(0,0,0,0.6)]"
-            : "sm:mx-auto sm:max-h-[min(82dvh,640px)] sm:max-w-lg sm:rounded-[18px] sm:pb-0 sm:shadow-[0_40px_120px_rgba(0,0,0,0.6)]",
+            ? "sm:mx-auto sm:max-h-[88dvh] sm:max-w-[860px] sm:rounded-xl sm:pb-0 sm:shadow-[0_40px_120px_rgba(0,0,0,0.6)]"
+            : "sm:mx-auto sm:max-h-[min(82dvh,640px)] sm:max-w-lg sm:rounded-xl sm:pb-0 sm:shadow-[0_40px_120px_rgba(0,0,0,0.6)]",
           "lg:max-h-[min(88dvh,760px)]",
         )}
       >
@@ -98,7 +98,7 @@ export function PickerModal({
             type="button"
             data-autofocus
             onClick={onClose}
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] border border-cv-border bg-cv-bg-elevated text-cv-text-secondary transition-colors hover:bg-cv-bg-card hover:text-cv-text-primary"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-cv-border bg-cv-bg-elevated text-cv-text-secondary transition-colors hover:bg-cv-bg-card hover:text-cv-text-primary"
             aria-label="Close"
           >
             <X className="h-4 w-4" />

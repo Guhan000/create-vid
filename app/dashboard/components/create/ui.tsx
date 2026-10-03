@@ -92,7 +92,7 @@ export function SegmentedControl<T extends string | number>({
       role="group"
       aria-label={ariaLabel}
       className={cn(
-        "flex w-full gap-0.5 rounded-[10px] border border-cv-border bg-cv-bg-elevated p-[3px]",
+        "flex w-full gap-0.5 rounded-md border border-cv-border bg-cv-bg-elevated p-[3px]",
         className,
       )}
     >
@@ -108,7 +108,7 @@ export function SegmentedControl<T extends string | number>({
               if (!selected) onChange(option.id);
             }}
             className={cn(
-              "flex min-h-9 flex-1 items-baseline justify-center gap-1.5 rounded-[7px] px-2 py-2 text-[12.5px] transition-colors",
+              "flex min-h-9 flex-1 items-baseline justify-center gap-1.5 rounded-xs px-2 py-2 text-[12.5px] transition-colors",
               selected
                 ? "bg-cv-bg-card font-semibold text-cv-text-primary shadow-[inset_0_0_0_1px_rgba(255,255,255,0.1)]"
                 : "font-medium text-cv-text-secondary hover:text-cv-text-primary",
@@ -313,7 +313,7 @@ export function SettingRow({
           </span>
         </span>
       </span>
-      <span className="inline-flex h-9 w-full shrink-0 items-center justify-center rounded-[9px] border border-cv-border-strong bg-cv-bg-elevated px-3.5 text-[13px] font-semibold text-cv-text-primary transition-colors group-hover:bg-cv-bg-card sm:w-auto">
+      <span className="inline-flex h-9 w-full shrink-0 items-center justify-center rounded-md border border-cv-border-strong bg-cv-bg-elevated px-3.5 text-[13px] font-semibold text-cv-text-primary transition-colors group-hover:bg-cv-bg-card sm:w-auto">
         {changeLabel}
       </span>
     </button>
@@ -390,7 +390,7 @@ export function GenerateBar({
           type="button"
           disabled={disabled || pending}
           onClick={onGenerate}
-          className="inline-flex h-11 shrink-0 touch-manipulation items-center justify-center gap-2 rounded-[11px] bg-cv-accent px-5 text-[15px] font-semibold text-cv-accent-ink transition hover:bg-cv-accent-hover active:scale-[0.98] disabled:pointer-events-none disabled:opacity-40 sm:px-6"
+          className="inline-flex h-11 shrink-0 touch-manipulation items-center justify-center gap-2 rounded-md bg-cv-accent px-5 text-[15px] font-semibold text-cv-accent-ink transition hover:bg-cv-accent-hover active:scale-[0.98] disabled:pointer-events-none disabled:opacity-40 sm:px-6"
         >
           {pending ? (
             <>

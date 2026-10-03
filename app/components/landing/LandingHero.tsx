@@ -38,7 +38,7 @@ export function LandingHero(): React.ReactElement {
         </p>
 
         <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-          <LoginButton className="h-auto w-full gap-2 whitespace-nowrap rounded-[11px] border-0 bg-cv-accent px-6 py-[13px] text-[15px] font-semibold text-cv-accent-ink hover:brightness-[1.08] sm:w-auto md:w-auto dark:border-0 dark:hover:brightness-[1.08]">
+          <LoginButton className="h-auto w-full gap-2 whitespace-nowrap rounded-md border-0 bg-cv-accent px-6 py-[13px] text-[15px] font-semibold text-cv-accent-ink hover:brightness-[1.08] sm:w-auto md:w-auto dark:border-0 dark:hover:brightness-[1.08]">
             Create Video Now
             <ArrowRight className="h-4 w-4" aria-hidden />
           </LoginButton>
@@ -73,7 +73,7 @@ export function LandingProductShot(): React.ReactElement {
       </Reveal>
 
       <Reveal delay={0.12} className="relative mx-auto max-w-[1080px] pb-6">
-        <div className="overflow-hidden rounded-[18px] border border-cv-border-strong bg-cv-bg-elevated text-left shadow-[0_40px_120px_rgba(0,0,0,0.6)]">
+        <div className="overflow-hidden rounded-xl border border-cv-border-strong bg-cv-bg-elevated text-left shadow-[0_40px_120px_rgba(0,0,0,0.6)]">
           {/* window bar */}
           <div className="flex items-center gap-2 border-b border-cv-border bg-cv-bg-deep px-4 py-3">
             <div className="flex gap-[7px]">
@@ -100,7 +100,7 @@ export function LandingProductShot(): React.ReactElement {
               <div className="mb-2 text-xs font-semibold text-cv-text-primary">
                 Script <span className="text-cv-accent">*</span>
               </div>
-              <div className="min-h-[78px] rounded-[11px] border border-cv-border-strong bg-cv-bg-deep p-[15px] text-sm leading-normal text-cv-text-primary">
+              <div className="min-h-[78px] rounded-md border border-cv-border-strong bg-cv-bg-deep p-[15px] text-sm leading-normal text-cv-text-primary">
                 Why deep-sea creatures glow at night — fast-paced, science-curious
                 TikTok audience, end with a question.
               </div>
@@ -108,15 +108,15 @@ export function LandingProductShot(): React.ReactElement {
                 VISUALS
               </div>
               <div className="grid grid-cols-3 gap-2.5">
-                <div className="rounded-[10px] border border-cv-border bg-cv-bg-card p-3">
+                <div className="rounded-md border border-cv-border bg-cv-bg-card p-3">
                   <div className="text-[12.5px] font-semibold text-cv-text-primary">Stock</div>
                   <div className="mt-1 font-mono text-[10px] text-cv-text-tertiary">~10 cr</div>
                 </div>
-                <div className="rounded-[10px] border border-cv-accent bg-cv-gold-wash p-3">
+                <div className="rounded-md border border-cv-accent bg-cv-gold-wash p-3">
                   <div className="text-[12.5px] font-semibold text-cv-text-primary">Moving image</div>
                   <div className="mt-1 font-mono text-[10px] text-cv-accent">~24 cr</div>
                 </div>
-                <div className="rounded-[10px] border border-cv-border bg-cv-bg-card p-3">
+                <div className="rounded-md border border-cv-border bg-cv-bg-card p-3">
                   <div className="text-[12.5px] font-semibold text-cv-text-primary">Full AI</div>
                   <div className="mt-1 font-mono text-[10px] text-cv-text-tertiary">~60 cr</div>
                 </div>
@@ -126,7 +126,7 @@ export function LandingProductShot(): React.ReactElement {
                   <div className="mb-2 font-mono text-[11px] font-semibold tracking-wide text-cv-text-secondary">
                     ASPECT
                   </div>
-                  <div className="flex rounded-[9px] border border-cv-border bg-cv-bg-card p-[3px] text-[11.5px] font-semibold">
+                  <div className="flex rounded-md border border-cv-border bg-cv-bg-card p-[3px] text-[11.5px] font-semibold">
                     <span className="flex-1 rounded-md bg-cv-bg-elevated py-1.5 text-center text-cv-text-primary">
                       9:16
                     </span>
@@ -138,7 +138,7 @@ export function LandingProductShot(): React.ReactElement {
                   <div className="mb-2 font-mono text-[11px] font-semibold tracking-wide text-cv-text-secondary">
                     DURATION
                   </div>
-                  <div className="flex rounded-[9px] border border-cv-border bg-cv-bg-card p-[3px] text-[11.5px] font-semibold">
+                  <div className="flex rounded-md border border-cv-border bg-cv-bg-card p-[3px] text-[11.5px] font-semibold">
                     <span className="flex-1 py-1.5 text-center text-cv-text-secondary">30s</span>
                     <span className="flex-1 rounded-md bg-cv-bg-elevated py-1.5 text-center text-cv-text-primary">
                       60s
@@ -148,7 +148,7 @@ export function LandingProductShot(): React.ReactElement {
                 </div>
               </div>
 
-              <div className="mt-4 flex items-center gap-3 rounded-[11px] border border-cv-border bg-cv-bg-deep px-3.5 py-[11px]">
+              <div className="mt-4 flex items-center gap-3 rounded-md border border-cv-border bg-cv-bg-deep px-3.5 py-[11px]">
                 <span className="flex h-8 w-8 flex-none items-center justify-center rounded-full bg-cv-gold-wash text-cv-accent">
                   <Play className="h-3 w-3 translate-x-px" fill="currentColor" aria-hidden />
                 </span>
@@ -163,7 +163,7 @@ export function LandingProductShot(): React.ReactElement {
                 </LoginButton>
               </div>
 
-              <LoginButton className="mt-5 h-auto w-full gap-1.5 rounded-[10px] border-0 bg-cv-accent px-3 py-3 text-sm font-semibold text-cv-accent-ink hover:brightness-[1.08] md:w-full dark:border-0 dark:hover:bg-cv-accent">
+              <LoginButton className="mt-5 h-auto w-full gap-1.5 rounded-md border-0 bg-cv-accent px-3 py-3 text-sm font-semibold text-cv-accent-ink hover:brightness-[1.08] md:w-full dark:border-0 dark:hover:bg-cv-accent">
                 Generate video <ArrowRight className="h-3.5 w-3.5" aria-hidden />
               </LoginButton>
             </div>
@@ -173,7 +173,7 @@ export function LandingProductShot(): React.ReactElement {
               <div className="mb-3 font-mono text-[10px] font-semibold tracking-[0.14em] text-cv-text-tertiary">
                 SAMPLE · 9:16
               </div>
-              <div className="relative mx-auto flex aspect-[9/16] max-h-[280px] max-w-[200px] flex-col justify-end overflow-hidden rounded-[12px] p-4 md:mx-0 md:w-full md:max-w-none"
+              <div className="relative mx-auto flex aspect-[9/16] max-h-[280px] max-w-[200px] flex-col justify-end overflow-hidden rounded-md p-4 md:mx-0 md:w-full md:max-w-none"
                 style={{ background: "linear-gradient(160deg,#1a2740,#0a0f1c)" }}
               >
                 <div className="absolute left-1/2 top-1/2 flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white/[0.14] text-white backdrop-blur-sm">
@@ -183,7 +183,7 @@ export function LandingProductShot(): React.ReactElement {
                   WHY THE OCEAN <span className="text-cv-accent">GLOWS AT NIGHT</span>
                 </div>
               </div>
-              <div className="mt-4 flex flex-col gap-2.5 rounded-[11px] border border-cv-border px-[15px] py-[13px] text-xs">
+              <div className="mt-4 flex flex-col gap-2.5 rounded-md border border-cv-border px-[15px] py-[13px] text-xs">
                 <div className="flex justify-between">
                   <span className="text-cv-text-secondary">Resolution</span>
                   <span className="font-mono text-cv-text-primary">1080×1920</span>
@@ -207,7 +207,7 @@ export function LandingProductShot(): React.ReactElement {
         </div>
 
         {/* floating chip */}
-        <div className="animate-cv-float absolute -bottom-1 left-2 flex items-center gap-3 rounded-[13px] border border-cv-border-strong bg-cv-bg-card px-4 py-3 shadow-[0_18px_50px_rgba(0,0,0,0.5)] sm:-left-2.5 sm:-bottom-5">
+        <div className="animate-cv-float absolute -bottom-1 left-2 flex items-center gap-3 rounded-lg border border-cv-border-strong bg-cv-bg-card px-4 py-3 shadow-[0_18px_50px_rgba(0,0,0,0.5)] sm:-left-2.5 sm:-bottom-5">
           <span className="h-[9px] w-[9px] rounded-full bg-[#28c840]" />
           <div>
             <div className="text-[13px] font-semibold text-cv-text-primary">Render complete</div>

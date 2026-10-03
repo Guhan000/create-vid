@@ -31,7 +31,7 @@ function SampleVideo({
 
   return (
     <div
-      className="group relative aspect-[9/16] w-[156px] flex-none overflow-hidden rounded-[14px] bg-cv-bg-card shadow-[0_8px_26px_rgba(0,0,0,0.36)] ring-1 ring-white/15 transition-transform duration-300 ease-out hover:-translate-y-1 hover:ring-cv-gold-muted motion-reduce:transition-none motion-reduce:hover:translate-y-0 sm:w-[196px] lg:w-[224px] xl:w-[244px]"
+      className="group relative aspect-[9/16] w-[156px] flex-none overflow-hidden rounded-lg bg-cv-bg-card shadow-[0_8px_26px_rgba(0,0,0,0.36)] ring-1 ring-white/15 transition-transform duration-300 ease-out hover:-translate-y-1 hover:ring-cv-gold-muted motion-reduce:transition-none motion-reduce:hover:translate-y-0 sm:w-[196px] lg:w-[224px] xl:w-[244px]"
       data-playing={isPlaying}
       onPointerEnter={(event) => {
         if (event.pointerType === "mouse") play();
