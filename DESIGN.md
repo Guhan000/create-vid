@@ -124,7 +124,10 @@ Semantic colors appear as text + tinted fill inside a Badge, Alert, or field mes
 - **Avatar identity palette** (`--cv-avatar-1…5`: indigo, rose, teal, amber, violet): only as the background of a
   profile picture when the user has no photo, with a white person glyph. Picked deterministically from the email.
 - **Brand glyphs** (`app/components/icons/BrandIcons.tsx`): filled gold `CoinIcon` wherever credits appear and
-  `CrownIcon` for plans/upgrade. Every other icon stays Lucide outline.
+  `CrownIcon` for plans/upgrade.
+- **Sidebar nav icons** (`app/dashboard/components/shell/nav.tsx`): Phosphor, `regular` at rest and `fill` + accent
+  when active (the only filled/outline pair in the product). Import per icon (`@phosphor-icons/react/dist/csr/<Name>`).
+  Every other icon stays Lucide outline.
 
 ## 3. Typography
 

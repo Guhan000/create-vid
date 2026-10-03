@@ -28,7 +28,7 @@ function NavLink({
       aria-current={active ? "page" : undefined}
       aria-label={compact ? item.label : undefined}
       className={cn(
-        "flex h-9 items-center rounded-sm text-body font-medium transition-colors duration-fast ease-cv",
+        "group flex h-9 items-center rounded-sm text-body font-medium transition-colors duration-fast ease-cv",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
         compact ? "w-10 justify-center" : "gap-3 px-2.5",
         active
@@ -37,8 +37,11 @@ function NavLink({
       )}
     >
       <Icon
-        className={cn("size-[18px] shrink-0", active ? "text-cv-accent" : "text-cv-text-tertiary")}
-        strokeWidth={1.75}
+        weight={active ? "fill" : "regular"}
+        className={cn(
+          "size-5 shrink-0 transition-colors duration-fast",
+          active ? "text-cv-accent" : "text-cv-text-tertiary group-hover:text-cv-text-secondary",
+        )}
         aria-hidden
       />
       {compact ? null : <span className="min-w-0 truncate">{item.label}</span>}
