@@ -7,8 +7,11 @@ const columns = [
     links: [
       { label: "Faceless video", href: "#features" },
       { label: "Avatar video", href: "#features" },
-      { label: "Product video", href: "#features" },
-      { label: "AI Clips", href: "#features" },
+      { label: "Stock video", href: "#features" },
+      { label: "Gameplay", href: "#features" },
+      { label: "Visual styles", href: "#styles" },
+      { label: "Captions", href: "#captions" },
+      { label: "Scheduling", href: "#schedule" },
       { label: "Showcase", href: "#showcase" },
     ],
   },

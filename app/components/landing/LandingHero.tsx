@@ -1,17 +1,130 @@
+import { InstagramIcon, TikTokIcon, YouTubeIcon } from "../icons/BrandIcons";
 import { LoginButton } from "../LoginButton";
-import { Reveal } from "./Reveal";
-import { THUMB_GRADIENTS } from "./thumbnails";
-import { ArrowRight, Play } from "lucide-react";
+import { HoverVideo } from "./HoverVideo";
+import { SAMPLES, type Sample } from "./landing-samples";
+import { cn } from "@/lib/utils";
+import { ArrowRight } from "lucide-react";
+
+const PLATFORMS = [
+  { label: "TikTok", Icon: TikTokIcon, tint: "text-cv-channel-tiktok" },
+  { label: "Instagram", Icon: InstagramIcon, tint: "text-cv-channel-instagram" },
+  { label: "YouTube", Icon: YouTubeIcon, tint: "text-cv-channel-youtube" },
+] as const;
+
+/** Staggered load sequence for the hero — one orchestrated entrance (DESIGN.md §7). */
+function enter(delay: number): React.CSSProperties {
+  return { animationDelay: `${delay}s` };
+}
+
+/* ── Phone fan — the hero visual. Poster first, video on hover / tap. ── */
+
+type FanPhone = {
+  sample: Sample;
+  mode: string;
+  /** Badge text on narrow phones (<640px). */
+  short: string;
+  rot: number;
+  y: number;
+  /** Width from sm up; mobile uses one fixed width in a straight row. */
+  w: string;
+  center?: boolean;
+};
+
+// One per generator type (two for faceless), outer → centre → outer.
+const FAN: readonly FanPhone[] = [
+  { sample: SAMPLES.talking, mode: "Talking character", short: "Character", rot: -14, y: 46, w: "sm:w-[150px] lg:w-[172px]" },
+  { sample: SAMPLES.stock, mode: "Faceless · Stock", short: "Stock", rot: -7, y: 14, w: "sm:w-[164px] lg:w-[190px]" },
+  { sample: SAMPLES.facelessAi, mode: "Faceless · Full AI", short: "Faceless", rot: 0, y: 0, w: "sm:w-[190px] lg:w-[222px]", center: true },
+  { sample: SAMPLES.avatar, mode: "Avatar", short: "Avatar", rot: 7, y: 14, w: "sm:w-[164px] lg:w-[190px]" },
+  { sample: SAMPLES.gameplay, mode: "Gameplay", short: "Gameplay", rot: 14, y: 46, w: "sm:w-[150px] lg:w-[172px]" },
+];
+
+function HeroPhone({ phone }: { phone: FanPhone }): React.ReactElement {
+  return (
+    <HoverVideo
+      sample={phone.sample}
+      priority={phone.center}
+      className={cn(
+        "aspect-[9/16] w-full rounded-xl border",
+        phone.center
+          ? "border-cv-gold-muted shadow-[0_24px_60px_rgba(0,0,0,0.55),0_0_0_1px_var(--cv-gold-muted)]"
+          : "border-white/12 shadow-lg",
+      )}
+    >
+      <span className="pointer-events-none absolute left-2.5 top-2.5 z-1 max-w-[calc(100%-1.25rem)] truncate rounded-xs border border-white/15 bg-black/55 px-1.5 py-0.5 font-mono text-caption font-semibold text-white">
+        <span className="sm:hidden">{phone.short}</span>
+        <span className="hidden sm:inline">{phone.mode}</span>
+      </span>
+    </HoverVideo>
+  );
+}
+
+/**
+ * Mobile: a straight, swipeable row (snap). From sm up: the tilted fan.
+ * The tilt lives in --fan-t so mobile can simply ignore it.
+ */
+function HeroFan(): React.ReactElement {
+  return (
+    <div
+      id="showcase"
+      className="cv-animate-fade-up relative -mx-4 mt-12 scroll-mt-24 sm:mx-auto sm:mt-16 sm:max-w-[1000px]"
+      style={enter(0.4)}
+      aria-label="Sample videos: faceless, avatar, gameplay and talking character"
+    >
+      {/* floor glow under the fan (gradient only — no filter cost) */}
+      <div
+        className="pointer-events-none absolute -bottom-10 left-1/2 hidden h-48 w-[80%] -translate-x-1/2 sm:block"
+        style={{ background: "radial-gradient(ellipse at center, rgba(201,162,39,0.18), transparent 70%)" }}
+        aria-hidden
+      />
+      <ul className="cv-scrollbar-none flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-4 sm:snap-none sm:justify-center sm:gap-0 sm:overflow-visible sm:px-0 sm:pb-0">
+        {FAN.map((f, i) => (
+          <li
+            key={f.mode}
+            className={cn(
+              "cv-fan-item relative w-[150px] flex-none snap-center sm:-mx-1.5 lg:mx-0",
+              f.w,
+              f.center ? "z-2" : "z-1",
+            )}
+            style={{ "--fan-t": `translateY(${f.y}px) rotate(${f.rot}deg)` } as React.CSSProperties}
+          >
+            <div
+              className="cv-float-sm"
+              style={{ animationDelay: `${i * 0.7}s`, animationDuration: `${5 + (i % 2)}s` }}
+            >
+              <HeroPhone phone={f} />
+            </div>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-3 font-mono text-caption text-cv-text-tertiary sm:hidden">
+        Swipe · tap a video to play
+      </p>
+    </div>
+  );
+}
+
+/* ── Section ─────────────────────────────────────────────────────────── */
 
 export function LandingHero(): React.ReactElement {
   return (
     <section
-      className="relative overflow-hidden px-4 pb-6 pt-16 text-center sm:px-6 sm:pb-8 sm:pt-20 lg:px-10"
+      className="relative overflow-hidden px-4 pb-16 pt-16 text-center sm:px-6 sm:pb-20 sm:pt-20 lg:px-10"
       aria-labelledby="hero-heading"
     >
+      {/* faint grid, faded out toward the edges */}
+      <div
+        className="pointer-events-none absolute inset-0 [mask-image:radial-gradient(ellipse_70%_60%_at_50%_30%,black,transparent)]"
+        style={{
+          backgroundImage:
+            "linear-gradient(var(--cv-grid-line) 1px, transparent 1px), linear-gradient(90deg, var(--cv-grid-line) 1px, transparent 1px)",
+          backgroundSize: "56px 56px",
+        }}
+        aria-hidden
+      />
       {/* soft gold aura */}
       <div
-        className="pointer-events-none absolute -top-40 left-1/2 h-[540px] w-[1000px] max-w-[120vw] -translate-x-1/2 opacity-85 blur-[34px]"
+        className="pointer-events-none absolute -top-40 left-1/2 h-[540px] w-[1000px] max-w-[120vw] -translate-x-1/2 opacity-85"
         style={{
           background:
             "radial-gradient(ellipse at center, rgba(201,162,39,0.30), transparent 66%)",
@@ -19,205 +132,63 @@ export function LandingHero(): React.ReactElement {
         aria-hidden
       />
 
-      <div className="relative mx-auto max-w-[860px]">
-        <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-cv-border-strong bg-cv-bg-elevated px-3.5 py-1.5 text-caption text-cv-text-secondary">
-          <span className="animate-cv-pulse h-1.5 w-1.5 rounded-full bg-cv-accent" />
-          New · AI Clips turns one recording into ten shorts
-        </div>
+      <div className="relative mx-auto max-w-[900px]">
+        <a
+          href="#features"
+          className="cv-animate-fade-up group mb-6 inline-flex items-center gap-2 rounded-full border border-cv-border-strong bg-cv-bg-elevated py-1.5 pl-1.5 pr-3.5 text-caption text-cv-text-secondary transition-colors hover:border-cv-gold-muted hover:text-cv-text-primary"
+          style={enter(0)}
+        >
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-cv-accent-wash px-2 py-0.5 font-semibold text-cv-accent">
+            <span className="animate-cv-pulse h-1.5 w-1.5 rounded-full bg-cv-accent" />
+            New
+          </span>
+          Five video modes, one studio
+          <ArrowRight className="h-3 w-3 transition-transform duration-base group-hover:translate-x-0.5" aria-hidden />
+        </a>
 
         <h1
           id="hero-heading"
-          className="font-display text-[clamp(2.35rem,7vw,3.9rem)] font-bold leading-[1.03] tracking-tight text-cv-text-primary"
+          className="cv-animate-fade-up font-display text-[clamp(2.35rem,7vw,4.25rem)] font-bold leading-[1.03] tracking-tight text-cv-text-primary"
+          style={enter(0.08)}
         >
           Create <span className="text-cv-accent">Viral Videos</span> That
           <br />
           <span className="text-cv-accent">Make Money</span>
         </h1>
 
-        <p className="mx-auto mt-5 max-w-[600px] text-lg leading-normal text-cv-text-secondary">
+        <p
+          className="cv-animate-fade-up mx-auto mt-5 max-w-[600px] text-lg leading-normal text-cv-text-secondary"
+          style={enter(0.16)}
+        >
           Script, visuals, AI voice, editing, and publishing—all in one platform. Create faceless videos people watch, share, and monetize faster.
         </p>
 
-        <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-          <LoginButton className="h-auto w-full gap-2 whitespace-nowrap rounded-md border-0 bg-cv-accent px-6 py-[13px] text-body-lg font-semibold text-cv-accent-ink hover:brightness-[1.08] sm:w-auto md:w-auto dark:border-0 dark:hover:brightness-[1.08]">
+        <div
+          className="cv-animate-fade-up mt-8 flex justify-center"
+          style={enter(0.24)}
+        >
+          <LoginButton className="h-11 w-auto gap-2 whitespace-nowrap rounded-md border-0 bg-cv-accent px-6 text-body font-semibold text-cv-accent-ink shadow-glow hover:brightness-[1.08] sm:h-12 sm:px-7 sm:text-body-lg md:w-auto dark:border-0 dark:hover:brightness-[1.08]">
             Create Video Now
             <ArrowRight className="h-4 w-4" aria-hidden />
           </LoginButton>
         </div>
 
-        <div className="mt-4 font-mono text-caption font-medium text-cv-text-tertiary">
-          Publish on Tiktok, Instagram, Youtube, & more
+        <div
+          className="cv-animate-fade-up mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-caption font-medium text-cv-text-tertiary"
+          style={enter(0.32)}
+        >
+          <span className="hidden sm:inline">Publish to</span>
+          {PLATFORMS.map(({ label, Icon, tint }) => (
+            <span key={label} className="inline-flex items-center gap-1.5 text-cv-text-secondary">
+              <Icon className={cn("size-4", tint)} />
+              {label}
+            </span>
+          ))}
+          <span className="hidden sm:inline">&amp; more</span>
         </div>
       </div>
-    </section>
-  );
-}
 
-export function LandingProductShot(): React.ReactElement {
-  return (
-    <section
-      id="product"
-      className="relative scroll-mt-24 overflow-hidden px-4 pb-24 pt-4 sm:px-6 lg:px-10"
-      aria-labelledby="product-heading"
-    >
-      <Reveal className="mx-auto mb-10 max-w-[640px] text-center">
-        <h2
-          id="product-heading"
-          className="mb-3 font-display text-[clamp(1.9rem,4.5vw,2.5rem)] font-bold leading-[1.12] tracking-tight text-cv-text-primary [text-wrap:balance]"
-        >
-          The whole studio on one screen
-        </h2>
-        <p className="text-base text-cv-text-secondary">
-          Script, visuals, voice, format &mdash; one form and a Generate button.
-          Everything above came out of this exact screen.
-        </p>
-      </Reveal>
-
-      <Reveal delay={0.12} className="relative mx-auto max-w-[1080px] pb-6">
-        <div className="overflow-hidden rounded-2xl border border-cv-border-strong bg-cv-bg-elevated text-left shadow-xl">
-          {/* window bar */}
-          <div className="flex items-center gap-2 border-b border-cv-border bg-cv-bg-deep px-4 py-3">
-            <div className="flex gap-[7px]">
-              {/* macOS window controls — fixed system colors */}
-              <span className="size-[11px] rounded-full bg-[#ff5f57]" /> {/* design-tokens-ignore */}
-              <span className="size-[11px] rounded-full bg-[#febc2e]" /> {/* design-tokens-ignore */}
-              <span className="size-[11px] rounded-full bg-[#28c840]" /> {/* design-tokens-ignore */}
-            </div>
-            <div className="flex-1 text-center font-mono text-xs text-cv-text-tertiary">
-              app.creatvid.com/new
-            </div>
-          </div>
-
-          {/* mini create UI */}
-          <div className="grid grid-cols-1 md:grid-cols-[1fr_320px]">
-            <div className="p-6 sm:p-7">
-              <div className="mb-5 flex gap-6 overflow-x-auto border-b border-cv-border text-body font-medium">
-                <span className="-mb-px whitespace-nowrap border-b-2 border-cv-accent pb-3 text-cv-text-primary">
-                  Faceless
-                </span>
-                <span className="whitespace-nowrap pb-3 text-cv-text-secondary">Gameplay</span>
-                <span className="whitespace-nowrap pb-3 text-cv-text-secondary">Avatar</span>
-                <span className="whitespace-nowrap pb-3 text-cv-text-secondary">Talking Character</span>
-              </div>
-              <div className="mb-2 text-label font-medium text-cv-text-primary">
-                Brief <span className="text-cv-text-tertiary">*</span>
-              </div>
-              <div className="min-h-[78px] rounded-md border border-cv-border bg-cv-bg-deep px-4 py-3 text-body text-cv-text-primary">
-                Why deep-sea creatures glow at night — fast-paced, science-curious
-                TikTok audience, end with a question.
-              </div>
-              <div className="mb-2 mt-5 text-label font-medium text-cv-text-primary">
-                Video type
-              </div>
-              <div className="grid grid-cols-3 gap-2.5">
-                <div className="rounded-lg border border-cv-border bg-cv-bg-card p-3">
-                  <div className="text-caption font-semibold text-cv-text-primary">Stock</div>
-                  <div className="mt-1 font-mono text-caption text-cv-text-tertiary">~10 cr</div>
-                </div>
-                <div className="rounded-lg border border-cv-gold-muted bg-cv-accent-wash p-3">
-                  <div className="text-caption font-semibold text-cv-text-primary">Moving image</div>
-                  <div className="mt-1 font-mono text-caption text-cv-accent">~24 cr</div>
-                </div>
-                <div className="rounded-lg border border-cv-border bg-cv-bg-card p-3">
-                  <div className="text-caption font-semibold text-cv-text-primary">Full AI</div>
-                  <div className="mt-1 font-mono text-caption text-cv-text-tertiary">~60 cr</div>
-                </div>
-              </div>
-              <div className="mt-4 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-                <div>
-                  <div className="mb-2 text-label font-medium text-cv-text-primary">
-                    Aspect ratio
-                  </div>
-                  <div className="flex rounded-md border border-cv-border bg-cv-bg-deep p-[3px] text-label font-medium">
-                    <span className="flex-1 rounded-sm bg-cv-bg-elevated py-1.5 text-center text-cv-text-primary shadow-[inset_0_0_0_1px_var(--cv-border-strong)]">
-                      9:16
-                    </span>
-                    <span className="flex-1 py-1.5 text-center text-cv-text-secondary">16:9</span>
-                    <span className="flex-1 py-1.5 text-center text-cv-text-secondary">1:1</span>
-                  </div>
-                </div>
-                <div>
-                  <div className="mb-2 text-label font-medium text-cv-text-primary">
-                    Duration
-                  </div>
-                  <div className="flex rounded-md border border-cv-border bg-cv-bg-deep p-[3px] text-label font-medium">
-                    <span className="flex-1 py-1.5 text-center text-cv-text-secondary">30s</span>
-                    <span className="flex-1 rounded-sm bg-cv-bg-elevated py-1.5 text-center text-cv-text-primary shadow-[inset_0_0_0_1px_var(--cv-border-strong)]">
-                      60s
-                    </span>
-                    <span className="flex-1 py-1.5 text-center text-cv-text-secondary">90s</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-4 flex items-center gap-3 rounded-lg border border-cv-border bg-cv-bg-card p-3">
-                <span className="flex size-8 flex-none items-center justify-center rounded-md border border-cv-border bg-cv-bg-deep text-cv-text-secondary">
-                  <Play className="h-3 w-3 translate-x-px" fill="currentColor" aria-hidden />
-                </span>
-                <div className="flex-1">
-                  <div className="text-label font-semibold text-cv-text-primary">Adam</div>
-                  <div className="font-mono text-caption text-cv-text-secondary">
-                    Deep, narrative · American
-                  </div>
-                </div>
-                <LoginButton className="h-8 w-auto rounded-md border border-cv-border-strong bg-cv-bg-elevated px-3 text-label font-semibold text-cv-text-primary transition hover:bg-cv-bg-card md:w-auto dark:border-cv-border-strong dark:hover:bg-cv-bg-card">
-                  Change voice
-                </LoginButton>
-              </div>
-
-              <LoginButton className="mt-5 h-12 w-full gap-2 rounded-md border-0 bg-cv-accent px-5 text-body-lg font-semibold text-cv-accent-ink hover:bg-cv-accent-hover md:w-full dark:border-0 dark:hover:bg-cv-accent-hover">
-                Generate video <ArrowRight className="h-3.5 w-3.5" aria-hidden />
-              </LoginButton>
-            </div>
-
-            {/* preview column */}
-            <div className="border-t border-cv-border bg-cv-bg-deep p-[22px] md:border-l md:border-t-0">
-              <div className="mb-3 flex items-baseline justify-between text-caption font-medium text-cv-text-tertiary">
-                <span>Sample</span>
-                <span className="font-mono">9:16</span>
-              </div>
-              <div className="relative mx-auto flex aspect-[9/16] max-h-[280px] max-w-[200px] flex-col justify-end overflow-hidden rounded-md p-4 md:mx-0 md:w-full md:max-w-none"
-                style={{ background: THUMB_GRADIENTS[0] }}
-              >
-                <div className="absolute left-1/2 top-1/2 flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white/[0.14] text-white backdrop-blur-sm">
-                  <Play className="h-3.5 w-3.5 translate-x-px" fill="currentColor" aria-hidden />
-                </div>
-                <div className="font-[800] leading-[1.15] text-white [text-shadow:0_2px_12px_rgba(0,0,0,0.6)]">
-                  WHY THE OCEAN <span className="text-cv-accent">GLOWS AT NIGHT</span>
-                </div>
-              </div>
-              <div className="mt-4 flex flex-col gap-2.5 rounded-lg border border-cv-border p-4 text-caption">
-                <div className="flex justify-between">
-                  <span className="text-cv-text-secondary">Resolution</span>
-                  <span className="font-mono text-cv-text-primary">1080×1920</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-cv-text-secondary">Length</span>
-                  <span className="font-mono text-cv-text-primary">60s · ~8 scenes</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-cv-text-secondary">Voice</span>
-                  <span className="font-mono text-cv-text-primary">Adam</span>
-                </div>
-                <div className="my-0.5 h-px bg-cv-border" />
-                <div className="flex justify-between font-semibold">
-                  <span className="text-cv-text-primary">Total</span>
-                  <span className="font-mono text-cv-accent">40 cr</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* floating chip */}
-        <div className="animate-cv-float absolute -bottom-1 left-2 flex items-center gap-3 rounded-lg border border-cv-border-strong bg-cv-bg-card px-4 py-3 shadow-lg sm:-left-2.5 sm:-bottom-5">
-          <span className="size-2 rounded-full bg-cv-success" />
-          <div>
-            <div className="text-label font-semibold text-cv-text-primary">Render complete</div>
-            <div className="font-mono text-caption text-cv-text-tertiary">8 scenes · 62s · 1080p</div>
-          </div>
-        </div>
-      </Reveal>
+      <HeroFan />
     </section>
   );
 }

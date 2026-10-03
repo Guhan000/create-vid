@@ -1,5 +1,6 @@
 import { LoginButton } from "../LoginButton";
 import { Reveal } from "./Reveal";
+import { SpotlightLayer } from "./SpotlightLayer";
 import { ArrowRight, Check, Play } from "lucide-react";
 
 /* ── Step vignettes — live miniatures of the real flow, not icons ────── */
@@ -202,6 +203,7 @@ export function LandingHowItWorks(): React.ReactElement {
                 className="group relative mb-4 h-[218px] overflow-hidden rounded-lg border border-cv-border transition duration-300 ease-out hover:border-cv-gold-muted motion-reduce:transition-none"
                 style={{ background: grad }}
               >
+                <SpotlightLayer />
                 <Vignette />
               </div>
               <p className="text-sm leading-normal text-cv-text-secondary">
@@ -213,7 +215,7 @@ export function LandingHowItWorks(): React.ReactElement {
       </ol>
 
       <Reveal delay={0.3} className="mt-12 text-center">
-        <LoginButton className="h-auto w-full gap-2 whitespace-nowrap rounded-md border-0 bg-cv-accent px-6 py-[13px] text-body-lg font-semibold text-cv-accent-ink hover:brightness-[1.08] sm:w-auto md:w-auto dark:border-0 dark:hover:brightness-[1.08]">
+        <LoginButton className="h-auto w-auto gap-2 whitespace-nowrap rounded-md border-0 bg-cv-accent px-6 py-[13px] text-body-lg font-semibold text-cv-accent-ink hover:brightness-[1.08] sm:w-auto md:w-auto dark:border-0 dark:hover:brightness-[1.08]">
           Start with your first topic
           <ArrowRight className="h-4 w-4" aria-hidden />
         </LoginButton>

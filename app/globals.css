@@ -513,6 +513,136 @@ body {
 .cv-animate-overlay-in { animation: cv-overlay-in var(--cv-duration-slow) var(--cv-ease-out) both; }
 .cv-animate-dialog-in  { animation: cv-dialog-in var(--cv-duration-slow) var(--cv-ease-out) both; }
 
+/* ── Landing motion graphics (landing-only, DESIGN.md §7) ───────────────── */
+
+/* Vertical reel (CTA backdrop). Content is duplicated once, so -50% loops. */
+@keyframes cv-marquee-y {
+  from { transform: translate3d(0, 0, 0); }
+  to   { transform: translate3d(0, -50%, 0); }
+}
+.animate-cv-marquee-y { animation: cv-marquee-y var(--cv-marquee-duration, 40s) linear infinite; }
+
+/* Light pulse travelling along a horizontal track (pipeline). */
+@keyframes cv-beam {
+  from { transform: translateX(-100%); }
+  to   { transform: translateX(400%); }
+}
+.animate-cv-beam { animation: cv-beam 6s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
+
+/* Pipeline node lights up as the beam reaches it. Delay set inline. */
+@keyframes cv-node-lit {
+  0%, 100% { border-color: var(--cv-border); box-shadow: none; }
+  8%, 30%  { border-color: var(--cv-gold-muted); box-shadow: 0 0 0 4px var(--cv-gold-subtle), 0 8px 30px var(--cv-gold-glow); }
+  42%      { border-color: var(--cv-border); box-shadow: none; }
+}
+.animate-cv-node-lit { animation: cv-node-lit 6s ease-out infinite; }
+
+/* Word-by-word caption highlight (karaoke). --cv-kara-steps / delay inline. */
+@keyframes cv-karaoke {
+  0%        { color: var(--cv-kara-base, #fff); transform: scale(1); }
+  3%, 11%   { color: var(--cv-kara-hl, var(--cv-accent)); transform: scale(1.08); }
+  14%, 100% { color: var(--cv-kara-base, #fff); transform: scale(1); }
+}
+.animate-cv-karaoke {
+  display: inline-block;
+  animation: cv-karaoke 6s var(--cv-ease-out) infinite;
+}
+
+/* Caption-style variants of the karaoke step: boxed word and neon glow. */
+@keyframes cv-karaoke-box {
+  0%        { background-color: transparent; color: #fff; }
+  3%, 11%   { background-color: var(--cv-accent); color: var(--cv-accent-ink); }
+  14%, 100% { background-color: transparent; color: #fff; }
+}
+.animate-cv-karaoke-box {
+  display: inline-block;
+  border-radius: var(--radius-xs);
+  padding: 0 0.18em;
+  animation: cv-karaoke-box 6s var(--cv-ease-out) infinite;
+}
+@keyframes cv-karaoke-neon {
+  0%        { color: rgba(255, 255, 255, 0.55); text-shadow: none; }
+  3%, 11%   { color: var(--cv-channel-tiktok); text-shadow: 0 0 10px var(--cv-channel-tiktok), 0 0 26px var(--cv-channel-tiktok); }
+  14%, 100% { color: rgba(255, 255, 255, 0.55); text-shadow: none; }
+}
+.animate-cv-karaoke-neon {
+  display: inline-block;
+  animation: cv-karaoke-neon 6s var(--cv-ease-out) infinite;
+}
+
+/* Caption "fade" styles: breathe in and out, never fully invisible. */
+@keyframes cv-caption-fade {
+  0%, 100% { opacity: 0.35; transform: translateY(3px); }
+  18%, 78% { opacity: 1; transform: translateY(0); }
+}
+.animate-cv-caption-fade { animation: cv-caption-fade 4.5s var(--cv-ease-out) infinite; }
+
+/* Pop a chip in, hold, fade out — loops (scheduler calendar). */
+@keyframes cv-chip-cycle {
+  0%        { opacity: 0; transform: translateY(6px) scale(0.94); }
+  6%, 82%   { opacity: 1; transform: translateY(0) scale(1); }
+  92%, 100% { opacity: 0; transform: translateY(0) scale(0.98); }
+}
+.animate-cv-chip-cycle { animation: cv-chip-cycle 9s var(--cv-ease-out) infinite both; }
+
+/* Slow conic sheen on a border ring. */
+@keyframes cv-spin {
+  to { transform: rotate(360deg); }
+}
+.animate-cv-spin-slow { animation: cv-spin 14s linear infinite; }
+
+/* Pointer spotlight on landing cards. SpotlightLayer writes --cv-spot-x/y. */
+.cv-spotlight {
+  background: radial-gradient(
+    420px circle at var(--cv-spot-x, 50%) var(--cv-spot-y, 0%),
+    rgba(255, 255, 255, 0.055),
+    transparent 60%
+  );
+}
+
+/* Header reading-progress line, driven by the scroll timeline where supported. */
+@keyframes cv-scroll-progress {
+  from { transform: scaleX(0); }
+  to   { transform: scaleX(1); }
+}
+.cv-scroll-progress { display: none; }
+@supports (animation-timeline: scroll()) {
+  .cv-scroll-progress {
+    display: block;
+    transform-origin: 0 50%;
+    animation: cv-scroll-progress linear both;
+    animation-timeline: scroll(root);
+  }
+}
+
+/* Hero phone fan: straight swipe row on mobile, tilted + floating from sm. */
+.cv-scrollbar-none { scrollbar-width: none; }
+.cv-scrollbar-none::-webkit-scrollbar { display: none; }
+@media (min-width: 640px) {
+  .cv-fan-item { transform: var(--fan-t); }
+  .cv-float-sm { animation: cv-float 5s ease-in-out infinite; }
+}
+@media (min-width: 640px) and (prefers-reduced-motion: reduce) {
+  .cv-float-sm { animation: none; }
+}
+
+/* Below-the-fold landing sections: skip layout/paint until near the viewport.
+   `auto` in the intrinsic size remembers the real height once rendered. */
+.cv-defer {
+  content-visibility: auto;
+  contain-intrinsic-size: auto var(--cv-defer-h, 900px);
+}
+
+/* Smooth <details> expansion where the browser supports it. */
+.cv-details { interpolate-size: allow-keywords; }
+.cv-details::details-content {
+  block-size: 0;
+  overflow: clip;
+  transition: block-size var(--cv-duration-slow) var(--cv-ease-out),
+    content-visibility var(--cv-duration-slow) allow-discrete;
+}
+.cv-details[open]::details-content { block-size: auto; }
+
 /* Scroll reveal: JS adds .cv-pre-reveal only when the element is still below
    the fold, then .cv-inview when it enters. Without JS (or with reduced
    motion) neither class lands, so content is simply visible. */
@@ -540,9 +670,20 @@ body {
   .cv-pre-reveal.cv-inview,
   .cv-skeleton,
   .cv-animate-overlay-in,
-  .cv-animate-dialog-in {
+  .cv-animate-dialog-in,
+  .animate-cv-beam,
+  .animate-cv-marquee-y,
+  .animate-cv-node-lit,
+  .animate-cv-karaoke,
+  .animate-cv-karaoke-box,
+  .animate-cv-karaoke-neon,
+  .animate-cv-chip-cycle,
+  .animate-cv-caption-fade,
+  .animate-cv-spin-slow {
     animation: none;
   }
+  .animate-cv-beam { opacity: 0; }
+  .cv-details::details-content { transition: none; }
   .cv-pre-reveal { opacity: 1; transform: none; }
   html { scroll-behavior: auto; }
 }

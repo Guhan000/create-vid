@@ -159,10 +159,10 @@ export function LandingPricing({
           return (
             <li
               key={card.title}
-              className={`relative flex flex-col rounded-lg border p-6 ${
+              className={`relative flex flex-col rounded-lg border p-6 transition duration-slow ease-cv hover:-translate-y-1 hover:shadow-lg motion-reduce:transition-none motion-reduce:hover:translate-y-0 ${
                 card.featured
                   ? "border-cv-gold-muted bg-cv-accent-wash"
-                  : "border-cv-border bg-cv-bg-elevated"
+                  : "border-cv-border bg-cv-bg-elevated hover:border-cv-border-strong"
               }`}
             >
               {card.featured ? (
