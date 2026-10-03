@@ -9,7 +9,9 @@
  *   npm run lint:design -- --summary         # per-file counts only
  *
  * Suppress a single line only when the value is genuinely content (e.g. a
- * user-chosen caption color) with a trailing comment: `// design-tokens-ignore`.
+ * user-chosen caption color, a third-party brand mark) with a trailing comment:
+ * `// design-tokens-ignore`. An illustration palette file may opt out entirely
+ * with `design-tokens-ignore-file: <reason>` in its header.
  */
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -83,7 +85,10 @@ const findings = [];
 for (const file of files) {
   const rel = relative(ROOT, file).split("\\").join("/");
   if (SKIP.some((re) => re.test(rel))) continue;
-  const lines = readFileSync(file, "utf8").split("\n");
+  const source = readFileSync(file, "utf8");
+  // Whole-file waiver for art/illustration palettes: `design-tokens-ignore-file: <reason>`
+  if (source.includes("design-tokens-ignore-file")) continue;
+  const lines = source.split("\n");
   lines.forEach((line, i) => {
     if (line.includes("design-tokens-ignore")) return;
     const trimmed = line.trim();

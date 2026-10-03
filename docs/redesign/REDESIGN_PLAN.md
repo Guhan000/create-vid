@@ -123,23 +123,30 @@ case ("Current plan", "Most popular"), removed the "BILLING" eyebrow, Profile pa
 | B1 | **Billing & credits** | `/dashboard/billing` · `BillingView`, `PaymentButton` | Pricing cards with 9.5px mono ribbons | Current plan card (plan, renewal date, manage button) + credit balance with usage history table + plan comparison with Monthly/Yearly SegmentedControl. Recommended plan uses gold-muted border, not a floating ribbon. | P1 | 🟨 restyled; billing tests pass |
 | A1 | **Settings** (was Profile) | `/dashboard/account` | 2 cards, uppercase labels | Tabs: Profile · Connected accounts (YouTube etc.) · Notifications (later) · Danger zone (delete account → links to data deletion). `max-w 720` form layout. | P2 | 🟨 restyled as Settings › Profile (new tabs need functional work) |
 
-### Phase 4 · Public surfaces
+### Phase 4 · Public surfaces — restyled 2026-10-03 (UI-only)
+
+Verified with headless screenshots at 1440px and 390px (landing) and 1280px (privacy). Guardrail now supports a
+file-level waiver (`design-tokens-ignore-file`) used only by `thumbnails.ts`, the illustration palette.
+App-wide token violations: **452 → 3** (all in the unused `CreditEstimateCard`).
+
+Open content questions: the hero badge "New · AI Clips…" and the Product video / AI Clips feature cards describe modes
+that don't exist in the app; showcase tiles show view counts ("2.4M") on mock videos.
 
 | ID | Page / section | File | Target | Pri | Status |
 |---|---|---|---|---|---|
-| L1 | Header | `LandingHeader` | 64px, sticky with backdrop only after scroll, nav: Features · How it works · Pricing · FAQ, Login (ghost) + Start free (primary). Mobile drawer. | P1 | ⬜ |
-| L2 | Hero + product shot | `LandingHero` | Merge hero and `LandingProductShot` into one fold: headline ≤ 2 lines, one sentence, one primary CTA + secondary "See examples", real dashboard screenshot or a live 9:16 output beside it. | P0 | ⬜ |
-| L3 | Output showcase | `LandingMarqueeSection`, `LandingMarquee` | Keep the marquee of real outputs (it's the proof). Pause on hover/focus (already), add mode label on each tile. | P2 | ⬜ |
-| L4 | **Stats band** | `LandingShowcase › LandingStatsBand` | **Remove** until numbers are real. Replace with testimonial quotes or nothing. | P0 | ⬜ |
-| L5 | Logo strip | `LandingLogoStrip` | Keep only if these are platforms you publish to ("Publish to YouTube, TikTok, Instagram"), not implied customers. | P1 | ⬜ |
-| L6 | Modes / features | `LandingFeatures` (20 hex literals) | 4 modes as an asymmetric layout (Faceless large, the rest smaller), gradients from tokens, each with a real sample clip. Avoid 4 identical icon cards. | P1 | ⬜ |
-| L7 | How it works | `LandingHowItWorks` | Real 3-step sequence (numbers allowed here): Topic → Customize → Publish, each with a UI crop. | P2 | ⬜ |
-| L8 | Use cases | `LandingUseCases` | Tighten to 3 creator types with sample outputs. | P2 | ⬜ |
-| L9 | Pricing | `LandingPricing` | Shares plan data + PlanCard component with Billing (B1). One source of truth for prices. | P1 | ⬜ |
-| L10 | FAQ / CTA / Footer | `LandingFAQ`, `LandingCTA`, `LandingFooter` | Accessible accordion (button + aria-expanded), final CTA single line + button, footer 4 columns → 2 on mobile. | P2 | ⬜ |
-| P1 | Legal pages | `/privacy`, `/terms`, `/data-deletion` · `LegalPage` | Prose layout 68ch, sticky table of contents on desktop, last-updated date, same header/footer as landing. | P2 | ⬜ |
+| L1 | Header | `LandingHeader` | 64px, sticky with backdrop only after scroll, nav: Features · How it works · Pricing · FAQ, Login (ghost) + Start free (primary). Mobile drawer. | P1 | 🟨 restyled |
+| L2 | Hero + product shot | `LandingHero` | Merge hero and `LandingProductShot` into one fold: headline ≤ 2 lines, one sentence, one primary CTA + secondary "See examples", real dashboard screenshot or a live 9:16 output beside it. | P0 | 🟨 restyled; mock now mirrors real create tabs |
+| L3 | Output showcase | `LandingMarqueeSection`, `LandingMarquee` | Keep the marquee of real outputs (it's the proof). Pause on hover/focus (already), add mode label on each tile. | P2 | 🟨 restyled |
+| L4 | **Stats band** | `LandingShowcase › LandingStatsBand` | **Remove** until numbers are real. Replace with testimonial quotes or nothing. | P0 | ✅ removed from page (component kept) |
+| L5 | Logo strip | `LandingLogoStrip` | Keep only if these are platforms you publish to ("Publish to YouTube, TikTok, Instagram"), not implied customers. | P1 | ✅ removed from page: "Trusted by 40,000+" + names incl. a real company |
+| L6 | Modes / features | `LandingFeatures` (20 hex literals) | 4 modes as an asymmetric layout (Faceless large, the rest smaller), gradients from tokens, each with a real sample clip. Avoid 4 identical icon cards. | P1 | 🟨 restyled; mode gradients on tokens. ⚠ Product video + AI Clips cards advertise modes not in the app |
+| L7 | How it works | `LandingHowItWorks` | Real 3-step sequence (numbers allowed here): Topic → Customize → Publish, each with a UI crop. | P2 | 🟨 restyled |
+| L8 | Use cases | `LandingUseCases` | Tighten to 3 creator types with sample outputs. | P2 | 🟨 restyled |
+| L9 | Pricing | `LandingPricing` | Shares plan data + PlanCard component with Billing (B1). One source of truth for prices. | P1 | 🟨 restyled; plain-language copy; only featured plan uses gold button |
+| L10 | FAQ / CTA / Footer | `LandingFAQ`, `LandingCTA`, `LandingFooter` | Accessible accordion (button + aria-expanded), final CTA single line + button, footer 4 columns → 2 on mobile. | P2 | 🟨 restyled |
+| P1 | Legal pages | `/privacy`, `/terms`, `/data-deletion` · `LegalPage` | Prose layout 68ch, sticky table of contents on desktop, last-updated date, same header/footer as landing. | P2 | ✅ restyled (68ch column, verified by screenshot) |
 | P3 | 404 for logged-out users | `middleware.ts` / `lib/supabase/middleware.ts` | Unknown URLs currently redirect logged-out visitors to `/`; only signed-in users see the branded 404. Decide whether unknown public paths should 404. | P2 | ⬜ |
-| P2 | Auth | `LoginPopup`, `/auth/verify` | Login dialog uses Dialog primitive: Google button, divider, email magic link, clear sent/error states. Verify page = centered card with resend + "wrong email?" | P1 | ⬜ |
+| P2 | Auth | `LoginPopup`, `/auth/verify` | Login dialog uses Dialog primitive: Google button, divider, email magic link, clear sent/error states. Verify page = centered card with resend + "wrong email?" | P1 | 🟨 popup + verify restyled; `/login` page not built (functional) |
 
 ### Phase 5 · QA and polish (per page, then whole app)
 

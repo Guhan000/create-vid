@@ -1,3 +1,4 @@
+// design-tokens-ignore-file: illustration palette for mock video thumbnails (art, not UI chrome).
 // Shared gradient palette + mock showcase data for the marketing surfaces.
 // Kept deterministic so the landing renders identically on server and client.
 

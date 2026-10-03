@@ -85,11 +85,11 @@ export function LandingMarquee({
     >
       <div className="cv-marquee-pausable relative">
         <div
-          className="pointer-events-none absolute inset-y-0 left-0 z-[2] w-8 bg-gradient-to-r from-cv-bg-deep to-transparent sm:w-28"
+          className="pointer-events-none absolute inset-y-0 left-0 z-2 w-8 bg-gradient-to-r from-cv-bg-deep to-transparent sm:w-28"
           aria-hidden="true"
         />
         <div
-          className="pointer-events-none absolute inset-y-0 right-0 z-[2] w-8 bg-gradient-to-l from-cv-bg-deep to-transparent sm:w-28"
+          className="pointer-events-none absolute inset-y-0 right-0 z-2 w-8 bg-gradient-to-l from-cv-bg-deep to-transparent sm:w-28"
           aria-hidden="true"
         />
         <div

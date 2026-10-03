@@ -5,7 +5,7 @@ export function LandingCTA(): React.ReactElement {
   return (
     <section
       id="cta"
-      className="mx-auto max-w-[1180px] scroll-mt-24 px-4 pb-20 sm:px-6 sm:pb-24 lg:px-10"
+      className="mx-auto max-w-page scroll-mt-24 px-4 pb-20 sm:px-6 sm:pb-24 lg:px-10"
       aria-labelledby="cta-heading"
     >
       <div className="relative overflow-hidden rounded-xl border border-cv-border-strong bg-cv-bg-elevated px-6 py-14 text-center sm:px-10 sm:py-16">
@@ -24,7 +24,7 @@ export function LandingCTA(): React.ReactElement {
           >
             Your next post is one topic away
           </h2>
-          <p className="mx-auto mt-4 max-w-xl text-[17px] leading-relaxed text-cv-text-secondary">
+          <p className="mx-auto mt-4 max-w-xl text-lg leading-relaxed text-cv-text-secondary">
             Start with 120 free credits. No card, no watermark on your trial.
           </p>
           <div className="mt-8 flex justify-center">

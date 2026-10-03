@@ -35,9 +35,6 @@ export function LandingFAQ(): React.ReactElement {
       aria-labelledby="faq-heading"
     >
       <div className="mb-5 text-center">
-        <p className="mb-3.5 font-mono text-[11px] font-medium tracking-[0.14em] text-cv-accent">
-          FAQ
-        </p>
         <h2
           id="faq-heading"
           className="font-display text-[clamp(1.7rem,4vw,2.375rem)] font-bold tracking-tight text-cv-text-primary"
@@ -49,14 +46,14 @@ export function LandingFAQ(): React.ReactElement {
       <div className="flex flex-col">
         {faqs.map((f) => (
           <details key={f.q} className="group border-b border-cv-border">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-[22px] text-left text-[15.5px] font-semibold text-cv-text-primary transition-colors hover:text-cv-accent [&::-webkit-details-marker]:hidden">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-[22px] text-left text-body-lg font-semibold text-cv-text-primary transition-colors hover:text-cv-accent [&::-webkit-details-marker]:hidden">
               {f.q}
               <Plus
                 className="h-4 w-4 shrink-0 text-cv-text-tertiary transition-transform duration-200 group-open:rotate-45 group-open:text-cv-accent"
                 aria-hidden
               />
             </summary>
-            <p className="mb-[22px] max-w-[680px] px-1 text-[14.5px] leading-relaxed text-cv-text-secondary">
+            <p className="mb-[22px] max-w-[680px] px-1 text-body leading-relaxed text-cv-text-secondary">
               {f.a}
             </p>
           </details>
