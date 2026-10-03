@@ -11,7 +11,8 @@ import {
 import type { CreditAccountRow } from "@/lib/types/database";
 import { buttonClasses } from "@/app/components/ui/Button";
 import { cn } from "@/lib/utils";
-import { BadgeCheck, Coins, CreditCard, Sparkles } from "lucide-react";
+import { CoinIcon, CrownIcon } from "@/app/components/icons/BrandIcons";
+import { BadgeCheck, CreditCard } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -132,7 +133,7 @@ function PlanCard({
         </span>
       </div>
       <p className="mt-3 flex items-center gap-1.5 text-label font-medium text-cv-text-primary">
-        <Coins className="h-3.5 w-3.5 text-cv-accent" aria-hidden />
+        <CoinIcon className="size-4" />
         <span className="font-mono tabular-nums">{basePlan.credits.toLocaleString()}</span> credits/mo
       </p>
       <p className="mt-1 text-caption text-cv-text-tertiary">
@@ -266,7 +267,7 @@ export function BillingView({
             <div className="flex flex-col self-start rounded-lg border border-cv-border bg-cv-bg-surface p-5">
               <div className="flex items-center gap-3">
                 <span className="flex size-10 items-center justify-center rounded-md border border-cv-border bg-cv-bg-deep text-cv-accent">
-                  <Coins className="h-5 w-5" aria-hidden />
+                  <CoinIcon className="size-6" />
                 </span>
                 <div>
                   <p className="text-caption text-cv-text-tertiary">
@@ -296,7 +297,7 @@ export function BillingView({
                 <div className="flex justify-between gap-3">
                   <dt className="text-cv-text-tertiary">Plan</dt>
                   <dd className="flex items-center gap-1.5 font-medium text-cv-text-primary">
-                    <BadgeCheck className="h-3.5 w-3.5" aria-hidden />
+                    <CrownIcon className="size-3.5" />
                     {currentPlan?.name ?? currentPlanId}
                   </dd>
                 </div>
@@ -342,7 +343,7 @@ export function BillingView({
             <div className="flex flex-col gap-4 rounded-lg border border-cv-border bg-cv-bg-surface p-5 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-3">
                 <span className="flex size-10 items-center justify-center rounded-md border border-cv-border bg-cv-bg-deep text-cv-text-secondary">
-                  <Sparkles className="h-4 w-4" aria-hidden />
+                  <CrownIcon className="size-5" />
                 </span>
                 <div>
                   <p className="text-title font-semibold text-cv-text-primary">

@@ -67,6 +67,14 @@
   --cv-mode-talking-character: linear-gradient(165deg, #123a33 0%, #0a201b 62%, #06140f 100%);
   --cv-mode-gameplay:          linear-gradient(165deg, #3d2712 0%, #20130a 62%, #140b05 100%);
 
+  /* Avatar identity palette — profile pictures without a photo ONLY.
+     Vivid on purpose so people are recognisable at a glance. */
+  --cv-avatar-1: linear-gradient(135deg, #818cf8 0%, #4f46e5 100%);
+  --cv-avatar-2: linear-gradient(135deg, #fb7185 0%, #e11d48 100%);
+  --cv-avatar-3: linear-gradient(135deg, #2dd4bf 0%, #0f766e 100%);
+  --cv-avatar-4: linear-gradient(135deg, #fbbf24 0%, #d97706 100%);
+  --cv-avatar-5: linear-gradient(135deg, #c084fc 0%, #7e22ce 100%);
+
   /* Modal backdrop — the only sanctioned blur in the product */
   --cv-backdrop: rgba(6, 6, 10, 0.72);
 
@@ -233,6 +241,11 @@
 @utility bg-cv-mode-talking-character { background-image: var(--cv-mode-talking-character); }
 @utility bg-cv-mode-gameplay { background-image: var(--cv-mode-gameplay); }
 @utility bg-cv-backdrop { background-color: var(--cv-backdrop); }
+@utility bg-cv-avatar-1 { background-image: var(--cv-avatar-1); }
+@utility bg-cv-avatar-2 { background-image: var(--cv-avatar-2); }
+@utility bg-cv-avatar-3 { background-image: var(--cv-avatar-3); }
+@utility bg-cv-avatar-4 { background-image: var(--cv-avatar-4); }
+@utility bg-cv-avatar-5 { background-image: var(--cv-avatar-5); }
 
 /* Semantic z-index scale — never z-[999] */
 @utility z-sticky { z-index: 10; }
@@ -280,6 +293,15 @@ body {
 }
 
 @layer base {
+  /* Tailwind v4 resets buttons to cursor:default; interactive controls should
+     read as clickable. Disabled controls keep the not-allowed/default cursor. */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  summary,
+  label:has(> input.sr-only:not(:disabled)) {
+    cursor: pointer;
+  }
+
   /* Keyboard focus baseline. No :focus-visible ring existed before, so keyboard
      users saw nothing on Tab. Gold outline (not the browser default blue) keeps
      it on-brand. Components that manage their own focus ring set

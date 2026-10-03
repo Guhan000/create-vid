@@ -9,15 +9,18 @@ import {
 } from "@/app/components/ui/DropdownMenu";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
-import { ChevronsUpDown, CreditCard, LogOut, Settings, ShieldCheck } from "lucide-react";
+import { CoinIcon, CrownIcon } from "@/app/components/icons/BrandIcons";
+import { ChevronsUpDown, LogOut, Settings, ShieldCheck } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 export function AccountMenu({
   userEmail,
+  avatarUrl = null,
   isSubscribed,
   compact,
 }: {
   userEmail: string;
+  avatarUrl?: string | null;
   isSubscribed: boolean;
   /** Avatar-only trigger (top bar). */
   compact: boolean;
@@ -41,12 +44,14 @@ export function AccountMenu({
           type="button"
           aria-label={compact ? `Account menu for ${userEmail}` : undefined}
           className={cn(
-            "group flex min-w-0 items-center rounded-md text-left transition-colors duration-fast ease-cv",
-            "hover:bg-cv-bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent data-[state=open]:bg-cv-bg-elevated",
-            compact ? "size-9 justify-center rounded-full" : "w-full gap-3 p-2",
+            "group flex min-w-0 cursor-pointer items-center rounded-md text-left transition-[background-color,box-shadow] duration-fast ease-cv",
+            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
+            compact
+              ? "size-9 justify-center rounded-full hover:ring-2 hover:ring-cv-accent/60 data-[state=open]:ring-2 data-[state=open]:ring-cv-accent"
+              : "w-full gap-3 p-2 hover:bg-cv-bg-elevated data-[state=open]:bg-cv-bg-elevated",
           )}
         >
-          <Avatar name={userEmail} />
+          <Avatar name={userEmail} src={avatarUrl} size={compact ? "lg" : "md"} className={compact ? "size-9" : undefined} />
           {compact ? null : (
             <>
               <span className="min-w-0 flex-1">
@@ -62,17 +67,20 @@ export function AccountMenu({
       }
     >
       <div className="flex items-center gap-3 px-2 pb-2 pt-1.5">
-        <Avatar name={userEmail} size="lg" />
+        <Avatar name={userEmail} src={avatarUrl} size="lg" />
         <div className="min-w-0">
           <p className="truncate text-body font-semibold text-cv-text-primary">{userEmail}</p>
-          <p className="text-caption text-cv-text-tertiary">{planLabel}</p>
+          <p className="mt-0.5 inline-flex items-center gap-1 text-caption text-cv-text-secondary">
+            {isSubscribed ? <CrownIcon className="size-3.5" /> : null}
+            {planLabel}
+          </p>
         </div>
       </div>
       <DropdownMenuSeparator />
       <DropdownMenuLinkItem href="/dashboard/account" icon={<Settings />}>
         Settings
       </DropdownMenuLinkItem>
-      <DropdownMenuLinkItem href="/dashboard/billing" icon={<CreditCard />}>
+      <DropdownMenuLinkItem href="/dashboard/billing" icon={<CoinIcon />}>
         Billing &amp; credits
       </DropdownMenuLinkItem>
       <DropdownMenuLinkItem href="/privacy" icon={<ShieldCheck />}>

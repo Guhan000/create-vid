@@ -2,7 +2,7 @@
 
 import { useCreditBalance } from "@/app/dashboard/components/create/useCreditBalance";
 import { cn } from "@/lib/utils";
-import { Coins } from "lucide-react";
+import { CoinIcon } from "@/app/components/icons/BrandIcons";
 import Link from "next/link";
 
 /**
@@ -30,7 +30,7 @@ export function CreditPill({
         className,
       )}
     >
-      <Coins className="size-3.5" aria-hidden />
+      <CoinIcon className="size-4" />
       {credits.toLocaleString()}
     </Link>
   );

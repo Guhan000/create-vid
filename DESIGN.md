@@ -121,6 +121,10 @@ Semantic colors appear as text + tinted fill inside a Badge, Alert, or field mes
 - **Mode gradients** (Faceless blue, Avatar violet, Talking Character teal, Gameplay amber): only on 9:16 mode cards and
   mode thumbnails. Move them into tokens (`--cv-mode-*`); no hex literals in components.
 - **Channel colors** (YouTube, Instagram, TikTok): only a 8px dot or a platform glyph. Never fills or text.
+- **Avatar identity palette** (`--cv-avatar-1…5`: indigo, rose, teal, amber, violet): only as the background of a
+  profile picture when the user has no photo, with a white person glyph. Picked deterministically from the email.
+- **Brand glyphs** (`app/components/icons/BrandIcons.tsx`): filled gold `CoinIcon` wherever credits appear and
+  `CrownIcon` for plans/upgrade. Every other icon stays Lucide outline.
 
 ## 3. Typography
 

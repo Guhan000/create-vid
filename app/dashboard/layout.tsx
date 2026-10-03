@@ -20,6 +20,11 @@ export default async function DashboardLayout({
   } = await supabase.auth.getUser();
 
   const userEmail = user?.email ?? "—";
+  const metadata = (user?.user_metadata ?? {}) as Record<string, unknown>;
+  const userAvatarUrl =
+    [metadata.avatar_url, metadata.picture].find(
+      (value): value is string => typeof value === "string" && value.trim() !== "",
+    ) ?? null;
   const account = user ? await getCreditAccount(supabase, user.id) : null;
   const credits = account?.balance ?? 0;
   const access = user ? await getBillingAccess(user.id) : { blocked: false };
@@ -27,6 +32,7 @@ export default async function DashboardLayout({
   return (
     <DashboardShell
       userEmail={userEmail}
+      userAvatarUrl={userAvatarUrl}
       credits={credits}
       isSubscribed={Boolean(account?.plan_id)}
     >

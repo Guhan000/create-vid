@@ -4,7 +4,8 @@ import { FullLogo, LogoIcon } from "@/app/components/BrandLogo";
 import { buttonClasses, IconButton } from "@/app/components/ui/Button";
 import { Tooltip } from "@/app/components/ui/Tooltip";
 import { cn } from "@/lib/utils";
-import { PanelLeftClose, PanelLeftOpen, Sparkles } from "lucide-react";
+import { CrownIcon } from "@/app/components/icons/BrandIcons";
+import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import Link from "next/link";
 import { accountNav, primaryNav, type NavItem } from "./nav";
 
@@ -149,18 +150,18 @@ export function SidebarContent({
             <Link
               href="/dashboard/billing"
               aria-label="Upgrade plan"
-              className={buttonClasses({ variant: "secondary", size: "md", iconOnly: true, className: "[&_svg]:text-cv-accent" })}
+              className={buttonClasses({ variant: "secondary", size: "md", iconOnly: true, className: "[&_svg]:size-[18px]" })}
             >
-              <Sparkles />
+              <CrownIcon />
             </Link>
           </Tooltip>
         ) : (
           <Link
             href="/dashboard/billing"
             onClick={onNavigate}
-            className={buttonClasses({ variant: "secondary", size: "sm", className: "w-full [&_svg]:text-cv-accent" })}
+            className={buttonClasses({ variant: "secondary", size: "sm", className: "w-full [&_svg]:size-[18px]" })}
           >
-            <Sparkles />
+            <CrownIcon />
             Upgrade plan
           </Link>
         )}

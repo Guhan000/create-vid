@@ -3,7 +3,8 @@
 import { ButtonLink, IconButton } from "@/app/components/ui/Button";
 import { useCreditBalance } from "@/app/dashboard/components/create/useCreditBalance";
 import { cn } from "@/lib/utils";
-import { ChevronRight, Coins, Menu, Plus } from "lucide-react";
+import { CoinIcon } from "@/app/components/icons/BrandIcons";
+import { ChevronRight, Menu, Plus } from "lucide-react";
 import Link from "next/link";
 import { AccountMenu } from "./AccountMenu";
 import { breadcrumbFor, SectionIcon } from "./nav";
@@ -17,12 +18,12 @@ function CreditsPill({ fallback }: { fallback: number }): React.ReactElement {
       href="/dashboard/billing"
       aria-label={`${credits.toLocaleString()} credits. Open billing`}
       className={cn(
-        "group inline-flex h-8 items-center gap-2 rounded-full border bg-cv-bg-deep pl-2.5 pr-3 transition-colors duration-fast ease-cv",
+        "group inline-flex h-8 items-center gap-2 rounded-full border bg-cv-bg-deep pl-1.5 pr-3 transition-colors duration-fast ease-cv",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
         low ? "border-cv-warning/40 hover:border-cv-warning/70" : "border-cv-border hover:border-cv-border-strong",
       )}
     >
-      <Coins className={cn("size-3.5", low ? "text-cv-warning" : "text-cv-accent")} aria-hidden />
+      <CoinIcon className={cn("size-[18px]", low && "opacity-60 grayscale")} />
       <span className="font-mono text-label font-semibold tabular-nums text-cv-text-primary">
         {credits.toLocaleString()}
       </span>
@@ -40,6 +41,7 @@ export function Topbar({
   pathname,
   credits,
   userEmail,
+  userAvatarUrl,
   isSubscribed,
   onOpenMobileNav,
   mobileNavOpen,
@@ -47,6 +49,7 @@ export function Topbar({
   pathname: string;
   credits: number;
   userEmail: string;
+  userAvatarUrl: string | null;
   isSubscribed: boolean;
   onOpenMobileNav: () => void;
   mobileNavOpen: boolean;
@@ -104,7 +107,7 @@ export function Topbar({
           </ButtonLink>
         ) : null}
         <span aria-hidden className="hidden h-6 w-px bg-cv-border sm:block" />
-        <AccountMenu userEmail={userEmail} isSubscribed={isSubscribed} compact />
+        <AccountMenu userEmail={userEmail} avatarUrl={userAvatarUrl} isSubscribed={isSubscribed} compact />
       </div>
     </header>
   );

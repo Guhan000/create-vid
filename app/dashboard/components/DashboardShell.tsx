@@ -41,11 +41,13 @@ function normalizeCredits(value: number): number {
  */
 export function DashboardShell({
   userEmail,
+  userAvatarUrl = null,
   credits,
   isSubscribed,
   children,
 }: {
   userEmail: string;
+  userAvatarUrl?: string | null;
   credits: number;
   isSubscribed: boolean;
   children: React.ReactNode;
@@ -174,6 +176,7 @@ export function DashboardShell({
                 pathname={pathname}
                 credits={creditBalance}
                 userEmail={userEmail}
+                userAvatarUrl={userAvatarUrl}
                 isSubscribed={isSubscribed}
                 mobileNavOpen={mobileNavOpen}
                 onOpenMobileNav={() => setMobileNavOpen(true)}

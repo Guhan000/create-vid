@@ -14,7 +14,10 @@ const twMerge = extendTailwindMerge({
       shadow: ["popover", "modal", "glow"],
     },
     classGroups: {
-      "bg-image": [{ "bg-cv-mode": ["faceless", "avatar", "talking-character", "gameplay"] }],
+      "bg-image": [
+        { "bg-cv-mode": ["faceless", "avatar", "talking-character", "gameplay"] },
+        { "bg-cv-avatar": ["1", "2", "3", "4", "5"] },
+      ],
     },
   },
 });

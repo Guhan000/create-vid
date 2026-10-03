@@ -2,7 +2,7 @@
 
 import type { CreditEstimate } from "@/lib/billing/credits";
 import { cn } from "@/lib/utils";
-import { Coins } from "lucide-react";
+import { CoinIcon } from "@/app/components/icons/BrandIcons";
 
 export function CreditEstimateCard({
   estimate,
@@ -25,7 +25,7 @@ export function CreditEstimateCard({
             Estimated credits
           </p>
           <p className="mt-1 flex items-center gap-2 font-mono text-2xl font-semibold tabular-nums text-cv-accent">
-            <Coins className="h-5 w-5" aria-hidden />
+            <CoinIcon className="size-5" />
             {estimate.total.toLocaleString()}
           </p>
         </div>
