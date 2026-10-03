@@ -40,6 +40,7 @@ import {
   GenerateBar,
   OptionCard,
   SegmentedControl,
+  SettingGrid,
   SettingRow,
 } from "@/app/dashboard/components/create/ui";
 import { useCreditBalance } from "@/app/dashboard/components/create/useCreditBalance";
@@ -712,8 +713,8 @@ export function AvatarVideoForm({
                           className={cn(
                             "group flex min-w-0 flex-col gap-2 rounded-lg border p-2 text-left transition-colors duration-fast ease-cv focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
                             selected
-                              ? "border-cv-gold-muted bg-cv-accent-wash"
-                              : "border-cv-border bg-cv-bg-card hover:border-cv-border-strong",
+                              ? "border-cv-accent/70 bg-cv-accent/6 shadow-[0_0_0_1px_var(--cv-gold-muted)]"
+                              : "border-cv-border bg-cv-bg-card hover:border-cv-border-strong hover:bg-cv-bg-elevated",
                           )}
                         >
                           <span className="relative block aspect-square w-full overflow-hidden rounded-sm border border-cv-border bg-cv-bg-deep">
@@ -759,7 +760,6 @@ export function AvatarVideoForm({
                     title={option.label}
                     meta={option.resolutionLabel}
                     description={option.description}
-                    className="p-2.5"
                   />
                 ))}
               </div>
@@ -824,13 +824,12 @@ export function AvatarVideoForm({
                         onSelect={() => setVoiceSource(option.id)}
                         title={option.label}
                         description={option.description}
-                        className="p-2.5"
                       />
                     ))}
                   </div>
                 ) : null}
 
-                <div className="space-y-2">
+                <SettingGrid>
                   {(!isTalkingCharacter || voiceSource === "manual") ? (
                     <SettingRow
                       icon={Mic}
@@ -857,7 +856,7 @@ export function AvatarVideoForm({
                     actionLabel="Change captions"
                     onClick={() => setPicker("caption")}
                   />
-                </div>
+                </SettingGrid>
               </div>
             </FormSection>
               </div>
@@ -939,8 +938,8 @@ export function AvatarVideoForm({
                     className={cn(
                       "flex w-full items-stretch gap-3 rounded-lg border p-4 text-left transition-colors duration-fast ease-cv sm:gap-4",
                       selected
-                        ? "border-cv-gold-muted bg-cv-accent-wash"
-                        : "border-cv-border bg-cv-bg-card hover:border-cv-border-strong",
+                        ? "border-cv-accent/70 bg-cv-accent/6 shadow-[0_0_0_1px_var(--cv-gold-muted)]"
+                        : "border-cv-border bg-cv-bg-card hover:border-cv-border-strong hover:bg-cv-bg-elevated",
                     )}
                   >
                     <button
@@ -1029,7 +1028,7 @@ export function AvatarVideoForm({
                 className={cn(
                   "inline-flex h-8 items-center rounded-full border px-3 text-label font-medium transition-colors duration-fast ease-cv focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
                   musicMoodFilter === "all"
-                    ? "border-cv-gold-muted bg-cv-accent-wash text-cv-text-primary"
+                    ? "border-cv-accent/70 bg-cv-accent/6 shadow-[0_0_0_1px_var(--cv-gold-muted)] text-cv-text-primary"
                     : "border-cv-border bg-cv-bg-card text-cv-text-secondary hover:border-cv-border-strong hover:text-cv-text-primary",
                 )}
               >
@@ -1043,7 +1042,7 @@ export function AvatarVideoForm({
                   className={cn(
                     "inline-flex h-8 items-center rounded-full border px-3 text-label font-medium transition-colors duration-fast ease-cv focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
                     musicMoodFilter === mood
-                      ? "border-cv-gold-muted bg-cv-accent-wash text-cv-text-primary"
+                      ? "border-cv-accent/70 bg-cv-accent/6 shadow-[0_0_0_1px_var(--cv-gold-muted)] text-cv-text-primary"
                       : "border-cv-border bg-cv-bg-card text-cv-text-secondary hover:border-cv-border-strong hover:text-cv-text-primary",
                   )}
                 >
@@ -1098,8 +1097,8 @@ export function AvatarVideoForm({
                   className={cn(
                     "flex w-full items-center justify-between gap-3 rounded-lg border p-4 text-left transition-colors duration-fast ease-cv focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
                     musicId === null
-                      ? "border-cv-gold-muted bg-cv-accent-wash"
-                      : "border-cv-border bg-cv-bg-card hover:border-cv-border-strong",
+                      ? "border-cv-accent/70 bg-cv-accent/6 shadow-[0_0_0_1px_var(--cv-gold-muted)]"
+                      : "border-cv-border bg-cv-bg-card hover:border-cv-border-strong hover:bg-cv-bg-elevated",
                   )}
                 >
                   <span className="flex min-w-0 items-center gap-3">
@@ -1133,8 +1132,8 @@ export function AvatarVideoForm({
                     className={cn(
                       "flex w-full items-stretch gap-3 rounded-lg border p-4 text-left transition-colors duration-fast ease-cv sm:gap-4",
                       selected
-                        ? "border-cv-gold-muted bg-cv-accent-wash"
-                        : "border-cv-border bg-cv-bg-card hover:border-cv-border-strong",
+                        ? "border-cv-accent/70 bg-cv-accent/6 shadow-[0_0_0_1px_var(--cv-gold-muted)]"
+                        : "border-cv-border bg-cv-bg-card hover:border-cv-border-strong hover:bg-cv-bg-elevated",
                     )}
                   >
                     <button
@@ -1237,7 +1236,7 @@ export function AvatarVideoForm({
                     className={cn(
                       "inline-flex h-8 items-center rounded-full border px-3 text-label font-medium transition-colors duration-fast ease-cv focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
                       captionSettings.placement === placement.id
-                        ? "border-cv-gold-muted bg-cv-accent-wash text-cv-text-primary"
+                        ? "border-cv-accent/70 bg-cv-accent/6 shadow-[0_0_0_1px_var(--cv-gold-muted)] text-cv-text-primary"
                         : "border-cv-border bg-cv-bg-card text-cv-text-secondary hover:border-cv-border-strong hover:text-cv-text-primary",
                     )}
                   >
@@ -1354,8 +1353,8 @@ export function AvatarVideoForm({
                       className={cn(
                         "flex w-full flex-col gap-3 overflow-hidden rounded-lg border p-2 text-left transition-colors duration-fast ease-cv focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
                         selected
-                          ? "border-cv-gold-muted bg-cv-accent-wash"
-                          : "border-cv-border bg-cv-bg-card hover:border-cv-border-strong",
+                          ? "border-cv-accent/70 bg-cv-accent/6 shadow-[0_0_0_1px_var(--cv-gold-muted)]"
+                          : "border-cv-border bg-cv-bg-card hover:border-cv-border-strong hover:bg-cv-bg-elevated",
                       )}
                     >
                       <CaptionPreview style={c} settings={captionSettings} />

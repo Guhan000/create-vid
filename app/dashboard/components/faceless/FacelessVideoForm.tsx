@@ -56,6 +56,7 @@ import {
   MediaThumb,
   OptionCard,
   SegmentedControl,
+  SettingGrid,
   SettingRow,
 } from "@/app/dashboard/components/create/ui";
 import { useCreditBalance } from "@/app/dashboard/components/create/useCreditBalance";
@@ -184,8 +185,8 @@ function voiceRowClass(selected: boolean): string {
   return cn(
     "flex w-full items-center gap-3 rounded-lg border p-4 text-left transition-colors duration-fast ease-cv sm:gap-4",
     selected
-      ? "border-cv-gold-muted bg-cv-accent-wash"
-      : "border-cv-border bg-cv-bg-card hover:border-cv-border-strong",
+      ? "border-cv-accent/70 bg-cv-accent/6 shadow-[0_0_0_1px_var(--cv-gold-muted)]"
+      : "border-cv-border bg-cv-bg-card hover:border-cv-border-strong hover:bg-cv-bg-elevated",
   );
 }
 
@@ -195,7 +196,7 @@ function filterPillClass(active: boolean, size: "md" | "sm" = "md"): string {
     "inline-flex items-center whitespace-nowrap rounded-full border font-medium transition-colors duration-fast ease-cv focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
     size === "md" ? "h-8 px-3 text-label" : "h-7 px-2.5 text-caption",
     active
-      ? "border-cv-gold-muted bg-cv-accent-wash text-cv-text-primary"
+      ? "border-cv-accent/70 bg-cv-accent/6 shadow-[0_0_0_1px_var(--cv-gold-muted)] text-cv-text-primary"
       : "border-cv-border bg-cv-bg-card text-cv-text-secondary hover:border-cv-border-strong hover:text-cv-text-primary",
   );
 }
@@ -1115,8 +1116,8 @@ export function FacelessVideoForm({
                           className={cn(
                             "flex min-w-0 flex-col gap-2 rounded-lg border p-2 text-left transition-colors duration-fast ease-cv focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
                             selected
-                              ? "border-cv-gold-muted bg-cv-accent-wash"
-                              : "border-cv-border bg-cv-bg-card hover:border-cv-border-strong",
+                              ? "border-cv-accent/70 bg-cv-accent/6 shadow-[0_0_0_1px_var(--cv-gold-muted)]"
+                              : "border-cv-border bg-cv-bg-card hover:border-cv-border-strong hover:bg-cv-bg-elevated",
                           )}
                         >
                           <GameplayClipPreview
@@ -1141,7 +1142,7 @@ export function FacelessVideoForm({
                           className={cn(
                             "group flex min-w-0 flex-col gap-2 rounded-lg border p-2 text-left transition-colors duration-fast ease-cv focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
                             selected
-                              ? "border-cv-gold-muted bg-cv-accent-wash text-cv-text-primary"
+                              ? "border-cv-accent/70 bg-cv-accent/6 shadow-[0_0_0_1px_var(--cv-gold-muted)] text-cv-text-primary"
                               : "border-cv-border bg-cv-bg-card text-cv-text-secondary hover:border-cv-border-strong",
                           )}
                         >
@@ -1196,7 +1197,6 @@ export function FacelessVideoForm({
                       onSelect={() => setImageQuality(option.id)}
                       title={option.label}
                       description={option.description}
-                      className="p-2.5"
                     />
                   ))}
                 </div>
@@ -1216,7 +1216,6 @@ export function FacelessVideoForm({
                       title={option.label}
                       meta={option.resolutionLabel}
                       description={`${option.description}`}
-                      className="p-2.5"
                     />
                   ))}
                 </div>
@@ -1294,7 +1293,7 @@ export function FacelessVideoForm({
             <FormSection
               title="Audio, captions & motion"
             >
-              <div className="space-y-2">
+              <SettingGrid>
                 <SettingRow
                   icon={Mic}
                   label="Voice"
@@ -1331,7 +1330,7 @@ export function FacelessVideoForm({
                     onClick={() => setPicker("advanced")}
                   />
                 ) : null}
-              </div>
+              </SettingGrid>
             </FormSection>
               </div>
 
@@ -2002,8 +2001,8 @@ export function FacelessVideoForm({
                       className={cn(
                         "flex w-full flex-col gap-3 overflow-hidden rounded-lg border p-2 text-left transition-colors duration-fast ease-cv focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
                         selected
-                          ? "border-cv-gold-muted bg-cv-accent-wash"
-                          : "border-cv-border bg-cv-bg-card hover:border-cv-border-strong",
+                          ? "border-cv-accent/70 bg-cv-accent/6 shadow-[0_0_0_1px_var(--cv-gold-muted)]"
+                          : "border-cv-border bg-cv-bg-card hover:border-cv-border-strong hover:bg-cv-bg-elevated",
                       )}
                     >
                       <CaptionPreview style={c} settings={captionSettings} />

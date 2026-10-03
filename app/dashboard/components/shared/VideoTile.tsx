@@ -164,7 +164,7 @@ export function VideoTileSkeleton({ aspect = "9:16" }: { aspect?: keyof typeof a
 /** Responsive gallery grid for VideoTiles. */
 export function VideoTileGrid({ className, children }: { className?: string; children: React.ReactNode }): React.ReactElement {
   return (
-    <div className={cn("grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-4 sm:gap-5", className)}>
+    <div className={cn("grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-4 sm:gap-5 lg:grid-cols-[repeat(auto-fill,minmax(210px,1fr))]", className)}>
       {children}
     </div>
   );

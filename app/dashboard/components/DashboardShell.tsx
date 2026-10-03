@@ -145,7 +145,6 @@ export function DashboardShell({
                 pathname={pathname}
                 collapsed={collapsed}
                 onToggleCollapsed={toggleCollapsed}
-                userEmail={userEmail}
                 isSubscribed={isSubscribed}
               />
             </aside>
@@ -164,7 +163,6 @@ export function DashboardShell({
                     pathname={pathname}
                     collapsed={false}
                     onNavigate={() => setMobileNavOpen(false)}
-                    userEmail={userEmail}
                     isSubscribed={isSubscribed}
                   />
                 </RadixDialog.Content>
@@ -175,12 +173,14 @@ export function DashboardShell({
               <Topbar
                 pathname={pathname}
                 credits={creditBalance}
+                userEmail={userEmail}
+                isSubscribed={isSubscribed}
                 mobileNavOpen={mobileNavOpen}
                 onOpenMobileNav={() => setMobileNavOpen(true)}
               />
               <main
                 id="main"
-                className="flex min-h-0 flex-1 flex-col overflow-hidden px-[var(--cv-gutter)] pt-[var(--cv-gutter)] [--cv-gutter:1rem] sm:[--cv-gutter:1.5rem] lg:[--cv-gutter:2rem]"
+                className="flex min-h-0 flex-1 flex-col overflow-hidden px-[var(--cv-gutter)] pt-[var(--cv-gutter-top)] [--cv-gutter-top:1rem] [--cv-gutter:1rem] sm:[--cv-gutter:1.5rem] lg:[--cv-gutter-top:1.5rem] lg:[--cv-gutter:2rem]"
               >
                 {children}
               </main>

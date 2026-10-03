@@ -1,3 +1,4 @@
+import { createElement } from "react";
 import {
   Clapperboard,
   CreditCard,
@@ -69,4 +70,14 @@ const crumbs: { match: (p: string) => boolean; trail: string[] }[] = [
 
 export function breadcrumbFor(path: string): string[] {
   return crumbs.find((c) => c.match(path))?.trail ?? ["Home"];
+}
+
+/** Icon of the nav section the path belongs to (for the top-bar breadcrumb). */
+export function sectionIconFor(path: string): LucideIcon {
+  return [...primaryNav, ...accountNav].find((item) => item.isActive(path))?.icon ?? Home;
+}
+
+/** Renders the section icon for a path (keeps the lookup out of render-time component creation). */
+export function SectionIcon({ path, className }: { path: string; className?: string }): React.ReactElement {
+  return createElement(sectionIconFor(path), { className, strokeWidth: 1.75 });
 }

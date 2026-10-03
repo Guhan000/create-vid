@@ -238,13 +238,13 @@ export function BillingView({
         message="No credits available."
         onDismiss={() => setNoCreditsToastDismissed(true)}
       />
-      <div className="cv-scrollbar-dashboard -mx-[var(--cv-gutter,0px)] -mt-[var(--cv-gutter,0px)] min-h-0 flex-1 overflow-y-auto overscroll-contain px-[var(--cv-gutter,0px)] pt-[var(--cv-gutter,0px)]">
-        <div className="mx-auto flex w-full max-w-page flex-col gap-8 pb-12">
-          <div className="border-b border-cv-border pb-5">
+      <div className="cv-scrollbar-dashboard -mx-[var(--cv-gutter,0px)] -mt-[var(--cv-gutter-top,0px)] min-h-0 flex-1 overflow-y-auto overscroll-contain px-[var(--cv-gutter,0px)] pt-[var(--cv-gutter-top,0px)]">
+        <div className="mx-auto flex w-full max-w-page flex-col gap-6 pb-12">
+          <div className="border-b border-cv-border pb-4">
             <h1 className="font-display text-page-title font-semibold tracking-[-0.02em] text-cv-text-primary">
               {isSubscribed ? "Credits & plan" : "Choose your plan"}
             </h1>
-            <p className="mt-1 max-w-[60ch] text-body-lg text-cv-text-secondary">
+            <p className="mt-0.5 max-w-[60ch] text-body text-cv-text-secondary">
               {isSubscribed
                 ? "Your current credit balance and active subscription plan."
                 : "Pick a plan to keep generating. Every plan refills credits monthly. Secure checkout is provided by Dodo Payments."}

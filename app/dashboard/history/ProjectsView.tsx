@@ -6,22 +6,18 @@ import {
   DropdownMenu,
   DropdownMenuItem,
   DropdownMenuLinkItem,
-  DropdownMenuSeparator,
 } from "@/app/components/ui/DropdownMenu";
 import { EmptyState } from "@/app/components/ui/EmptyState";
 import { Input, Select } from "@/app/components/ui/Input";
 import { Toolbar } from "@/app/components/ui/layout/Page";
 import { SegmentedControl } from "@/app/components/ui/SegmentedControl";
-import { useToast } from "@/app/components/ui/Toast";
 import { modeMeta } from "@/app/dashboard/components/shared/modes";
 import { stageLabelFor } from "@/app/dashboard/components/shared/PipelineSteps";
 import { VideoTile, VideoTileGrid } from "@/app/dashboard/components/shared/VideoTile";
-import { useRefreshCreditBalance } from "@/app/dashboard/components/create/useCreditBalance";
 import type { VideoGenerationFamilyId } from "@/lib/types/database";
-import { Download, Film, MoreHorizontal, Play, Plus, RotateCcw, Search, Send, Trash2 } from "lucide-react";
+import { Download, Film, MoreHorizontal, Play, Plus, Search, Send } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState, useTransition } from "react";
-import { deleteVideoGeneration, retryVideoGeneration } from "./actions";
+import { useEffect, useMemo, useState } from "react";
 import type { VideoHistoryItem } from "./types";
 import { displayTitle, formatRelative, useVideoHistory } from "./useVideoHistory";
 
@@ -42,12 +38,9 @@ function downloadNameFor(item: VideoHistoryItem): string {
  *   ?new=<id> | ?highlight=<id> ring the just-created tile
  */
 export function ProjectsView({ initialItems }: { initialItems: VideoHistoryItem[] }): React.ReactElement {
-  const { items, setItems, refresh } = useVideoHistory(initialItems);
+  const { items, refresh } = useVideoHistory(initialItems);
   const searchParams = useSearchParams();
   const router = useRouter();
-  const toast = useToast();
-  const refreshCredits = useRefreshCreditBalance();
-  const [pending, startTransition] = useTransition();
 
   const [status, setStatus] = useState<StatusFilter>("all");
   const [family, setFamily] = useState<VideoGenerationFamilyId | "all">("all");
@@ -55,8 +48,6 @@ export function ProjectsView({ initialItems }: { initialItems: VideoHistoryItem[
   const [query, setQuery] = useState("");
 
   const [playing, setPlaying] = useState<VideoHistoryItem | null>(null);
-  const [deleting, setDeleting] = useState<VideoHistoryItem | null>(null);
-  const [retrying, setRetrying] = useState<VideoHistoryItem | null>(null);
 
   const highlightParam = searchParams.get("new") ?? searchParams.get("highlight");
   const [highlightId, setHighlightId] = useState<string | null>(highlightParam);
@@ -113,38 +104,6 @@ export function ProjectsView({ initialItems }: { initialItems: VideoHistoryItem[
     setStatus("all");
     setFamily("all");
     setQuery("");
-  }
-
-  function confirmDelete(): void {
-    const item = deleting;
-    if (!item) return;
-    startTransition(async () => {
-      const result = await deleteVideoGeneration(item.id);
-      setDeleting(null);
-      if (!result.ok) {
-        toast({ tone: "danger", message: result.error });
-        return;
-      }
-      setItems((prev) => prev.filter((it) => it.id !== item.id));
-      toast({ tone: "success", message: `Deleted "${displayTitle(item)}"` });
-    });
-  }
-
-  function confirmRetry(): void {
-    const item = retrying;
-    if (!item) return;
-    startTransition(async () => {
-      const result = await retryVideoGeneration(item.id);
-      setRetrying(null);
-      if (!result.ok) {
-        toast({ tone: "danger", message: result.error });
-        return;
-      }
-      refreshCredits();
-      await refresh();
-      setHighlightId(result.generationId);
-      toast({ tone: "success", message: "Retry started. Progress shows on the new tile." });
-    });
   }
 
   if (items.length === 0) {
@@ -241,7 +200,7 @@ export function ProjectsView({ initialItems }: { initialItems: VideoHistoryItem[
                 highlight={item.id === highlightId}
                 onOpen={canPlay ? () => setPlaying(item) : undefined}
                 actions={
-                  item.status === "running" ? null : (
+                  !canPlay ? null : (
                     <DropdownMenu
                       trigger={
                         <IconButton size="sm" aria-label={`Actions for ${title}`}>
@@ -249,9 +208,7 @@ export function ProjectsView({ initialItems }: { initialItems: VideoHistoryItem[
                         </IconButton>
                       }
                     >
-                      {canPlay ? (
-                        <>
-                          <DropdownMenuItem icon={<Play />} onSelect={() => setPlaying(item)}>
+                      <DropdownMenuItem icon={<Play />} onSelect={() => setPlaying(item)}>
                             Play
                           </DropdownMenuItem>
                           <DropdownMenuItem
@@ -270,17 +227,6 @@ export function ProjectsView({ initialItems }: { initialItems: VideoHistoryItem[
                           <DropdownMenuLinkItem href="/dashboard/schedule-post" icon={<Send />}>
                             Schedule post
                           </DropdownMenuLinkItem>
-                        </>
-                      ) : null}
-                      {item.status === "failed" ? (
-                        <DropdownMenuItem icon={<RotateCcw />} onSelect={() => setRetrying(item)}>
-                          Retry generation
-                        </DropdownMenuItem>
-                      ) : null}
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem tone="danger" icon={<Trash2 />} onSelect={() => setDeleting(item)}>
-                        Delete project
-                      </DropdownMenuItem>
                     </DropdownMenu>
                   )
                 }
@@ -291,44 +237,6 @@ export function ProjectsView({ initialItems }: { initialItems: VideoHistoryItem[
       )}
 
       <PlaybackDialog item={playing} onClose={() => setPlaying(null)} />
-
-      <Dialog
-        open={deleting !== null}
-        onOpenChange={(open) => !open && !pending && setDeleting(null)}
-        title="Delete this project?"
-        description={
-          deleting
-            ? `"${displayTitle(deleting)}" and its rendered video will be removed. Credits already used are not refunded.`
-            : undefined
-        }
-        footer={
-          <>
-            <Button variant="ghost" onClick={() => setDeleting(null)} disabled={pending}>
-              Cancel
-            </Button>
-            <Button variant="danger" onClick={confirmDelete} loading={pending}>
-              Delete project
-            </Button>
-          </>
-        }
-      />
-
-      <Dialog
-        open={retrying !== null}
-        onOpenChange={(open) => !open && !pending && setRetrying(null)}
-        title="Retry this generation?"
-        description="CreatVid starts a new generation with the same settings. It uses credits again, at the same estimate as the original."
-        footer={
-          <>
-            <Button variant="ghost" onClick={() => setRetrying(null)} disabled={pending}>
-              Cancel
-            </Button>
-            <Button onClick={confirmRetry} loading={pending} icon={<RotateCcw />}>
-              Retry generation
-            </Button>
-          </>
-        }
-      />
     </div>
   );
 }

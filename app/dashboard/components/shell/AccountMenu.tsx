@@ -19,7 +19,7 @@ export function AccountMenu({
 }: {
   userEmail: string;
   isSubscribed: boolean;
-  /** Icon-only trigger for the collapsed sidebar. */
+  /** Avatar-only trigger (top bar). */
   compact: boolean;
 }): React.ReactElement {
   const router = useRouter();
@@ -33,7 +33,7 @@ export function AccountMenu({
 
   return (
     <DropdownMenu
-      side={compact ? "right" : "top"}
+      side={compact ? "bottom" : "top"}
       align={compact ? "end" : "start"}
       className="w-[240px]"
       trigger={
@@ -43,7 +43,7 @@ export function AccountMenu({
           className={cn(
             "group flex min-w-0 items-center rounded-md text-left transition-colors duration-fast ease-cv",
             "hover:bg-cv-bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent data-[state=open]:bg-cv-bg-elevated",
-            compact ? "size-10 justify-center" : "w-full gap-3 p-2",
+            compact ? "size-9 justify-center rounded-full" : "w-full gap-3 p-2",
           )}
         >
           <Avatar name={userEmail} />

@@ -243,14 +243,14 @@ export function SchedulePostDashboard({
   }
 
   return (
-    <div className="cv-scrollbar-dashboard -mx-[var(--cv-gutter,0px)] -mt-[var(--cv-gutter,0px)] min-h-0 flex-1 overflow-y-auto overscroll-contain px-[var(--cv-gutter,0px)] pt-[var(--cv-gutter,0px)]">
-      <div className="mx-auto flex w-full max-w-page flex-col gap-8 pb-12">
-        <div className="flex flex-col gap-4 border-b border-cv-border pb-5 sm:flex-row sm:items-center sm:justify-between">
+    <div className="cv-scrollbar-dashboard -mx-[var(--cv-gutter,0px)] -mt-[var(--cv-gutter-top,0px)] min-h-0 flex-1 overflow-y-auto overscroll-contain px-[var(--cv-gutter,0px)] pt-[var(--cv-gutter-top,0px)]">
+      <div className="mx-auto flex w-full max-w-page flex-col gap-6 pb-12">
+        <div className="flex flex-col gap-3 border-b border-cv-border pb-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0">
             <h1 className="font-display text-page-title font-semibold tracking-[-0.02em] text-cv-text-primary">
               Schedule post
             </h1>
-            <p className="mt-1 max-w-[60ch] text-body-lg text-cv-text-secondary">
+            <p className="mt-0.5 max-w-[60ch] text-body text-cv-text-secondary">
               Schedule completed CreatVid videos to YouTube. Instagram and TikTok are coming soon.
             </p>
           </div>

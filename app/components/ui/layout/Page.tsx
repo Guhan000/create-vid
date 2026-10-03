@@ -24,7 +24,7 @@ export function PageContainer({
   children: React.ReactNode;
 }): React.ReactElement {
   const inner = (
-    <div className={cn("mx-auto flex w-full flex-col gap-8 pb-12", widths[width], className)}>
+    <div className={cn("mx-auto flex w-full flex-col gap-6 pb-12", widths[width], className)}>
       {children}
     </div>
   );
@@ -33,7 +33,7 @@ export function PageContainer({
   // scrollbar sits at the window edge and content scrolls under the top bar
   // line instead of being clipped inside an inset box.
   return (
-    <div className="cv-scrollbar-dashboard -mx-[var(--cv-gutter,0px)] -mt-[var(--cv-gutter,0px)] min-h-0 flex-1 overflow-y-auto overscroll-contain px-[var(--cv-gutter,0px)] pt-[var(--cv-gutter,0px)]">
+    <div className="cv-scrollbar-dashboard -mx-[var(--cv-gutter,0px)] -mt-[var(--cv-gutter-top,0px)] min-h-0 flex-1 overflow-y-auto overscroll-contain px-[var(--cv-gutter,0px)] pt-[var(--cv-gutter-top,0px)]">
       {inner}
     </div>
   );
@@ -54,7 +54,7 @@ export function PageHeader({
   return (
     <header
       className={cn(
-        "flex flex-col gap-4 border-b border-cv-border pb-5 sm:flex-row sm:items-center sm:justify-between",
+        "flex flex-col gap-3 border-b border-cv-border pb-4 sm:flex-row sm:items-end sm:justify-between",
         className,
       )}
     >
@@ -63,7 +63,7 @@ export function PageHeader({
           {title}
         </h1>
         {description ? (
-          <p className="mt-1 max-w-[60ch] text-body-lg text-cv-text-secondary">{description}</p>
+          <p className="mt-0.5 max-w-[60ch] text-body text-cv-text-secondary">{description}</p>
         ) : null}
       </div>
       {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}

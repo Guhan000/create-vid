@@ -6,7 +6,6 @@ import { Tooltip } from "@/app/components/ui/Tooltip";
 import { cn } from "@/lib/utils";
 import { PanelLeftClose, PanelLeftOpen, Sparkles } from "lucide-react";
 import Link from "next/link";
-import { AccountMenu } from "./AccountMenu";
 import { accountNav, primaryNav, type NavItem } from "./nav";
 
 function NavLink({
@@ -62,7 +61,6 @@ export function SidebarContent({
   collapsed,
   onToggleCollapsed,
   onNavigate,
-  userEmail,
   isSubscribed,
 }: {
   pathname: string;
@@ -70,7 +68,6 @@ export function SidebarContent({
   /** Omit in the mobile drawer. */
   onToggleCollapsed?: () => void;
   onNavigate?: () => void;
-  userEmail: string;
   isSubscribed: boolean;
 }): React.ReactElement {
   const compact = collapsed && !onNavigate;
@@ -145,8 +142,9 @@ export function SidebarContent({
         ))}
       </nav>
 
+      {isSubscribed ? null : (
       <div className={cn("flex shrink-0 flex-col gap-2 border-t border-cv-border p-3", compact && "items-center")}>
-        {isSubscribed ? null : compact ? (
+        {compact ? (
           <Tooltip content="Upgrade plan" side="right">
             <Link
               href="/dashboard/billing"
@@ -166,8 +164,8 @@ export function SidebarContent({
             Upgrade plan
           </Link>
         )}
-        <AccountMenu userEmail={userEmail} isSubscribed={isSubscribed} compact={compact} />
       </div>
+      )}
     </div>
   );
 }

@@ -2,13 +2,13 @@
 
 import { buttonClasses } from "@/app/components/ui/Button";
 import { cn } from "@/lib/utils";
-import { ArrowRight, ImageIcon, Loader2, Play } from "lucide-react";
+import { ArrowRight, Check, ChevronRight, ImageIcon, Loader2, Play } from "lucide-react";
 import { useState } from "react";
 
 /**
  * Shared building blocks for the create-video forms (faceless, gameplay,
  * avatar, talking character). Design rules:
- * - Sections are flat and separated by hairlines, not boxed cards.
+ * - Each section is one surface panel; options inside step up to bg-card.
  * - Gold appears only on primary actions, selection states, and focus.
  * - Numeric values render with tabular figures.
  */
@@ -38,7 +38,7 @@ export function FormSection({
   return (
     <section
       className={cn(
-        "border-b border-cv-border py-6 first:pt-0 last:border-b-0",
+        "mb-4 rounded-lg border border-cv-border bg-cv-bg-surface p-4 last:mb-0 sm:p-5",
         className,
       )}
     >
@@ -164,7 +164,7 @@ export function MediaThumb({
   return (
     <span
       className={cn(
-        "relative block w-full overflow-hidden rounded-sm border border-cv-border bg-cv-bg-deep",
+        "relative block w-full overflow-hidden rounded-sm bg-cv-bg-deep",
         aspectClass,
         className,
       )}
@@ -209,8 +209,10 @@ export function MediaThumb({
 }
 
 /**
- * Selectable card with a media preview — used where the option genuinely
- * needs showing (video type, visual style), not for plain 3-way toggles.
+ * Selectable card. Two layouts from the same props:
+ * - with `media`: thumbnail on top (video type, visual style, motion presets)
+ * - without: a radio row with an indicator (quality tiers, voice source)
+ * Selected = accent border + wash + check; never a side stripe.
  */
 export function OptionCard({
   selected,
@@ -230,46 +232,71 @@ export function OptionCard({
   meta?: string;
   className?: string;
 }): React.ReactElement {
-  return (
-    <button
-      type="button"
-      onClick={onSelect}
-      aria-pressed={selected}
+  const frame = cn(
+    "group relative flex min-w-0 rounded-lg border text-left transition-[border-color,background-color,box-shadow] duration-fast ease-cv",
+    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cv-bg-surface",
+    selected
+      ? "border-cv-accent/70 bg-cv-accent/6 shadow-[0_0_0_1px_var(--cv-gold-muted)]"
+      : "border-cv-border bg-cv-bg-card hover:border-cv-border-strong hover:bg-cv-bg-elevated",
+  );
+  const metaChip = meta ? (
+    <span
       className={cn(
-        "group flex min-w-0 flex-col gap-2 rounded-lg border p-2 text-left transition-colors duration-fast ease-cv",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cv-bg-deep",
-        selected
-          ? "border-cv-gold-muted bg-cv-accent-wash"
-          : "border-cv-border bg-cv-bg-card hover:border-cv-border-strong",
-        className,
+        "shrink-0 rounded-xs border px-1.5 py-0.5 font-mono text-caption font-medium tabular-nums",
+        selected ? "border-cv-gold-muted text-cv-accent" : "border-cv-border text-cv-text-tertiary",
       )}
     >
-      {media}
-      <span className="min-w-0 px-1 pb-1">
-        <span className="flex items-baseline justify-between gap-2">
-          <span className="block truncate text-body font-semibold text-cv-text-primary">
-            {title}
-          </span>
-          {meta ? (
+      {meta}
+    </span>
+  ) : null;
+
+  if (media) {
+    return (
+      <button type="button" onClick={onSelect} aria-pressed={selected} className={cn(frame, "flex-col gap-2 p-1.5", className)}>
+        <span className="relative block">
+          {media}
+          {selected ? (
             <span
-              className={cn(
-                "shrink-0 font-mono text-caption font-medium tabular-nums",
-                selected ? "text-cv-accent" : "text-cv-text-tertiary",
-              )}
+              aria-hidden
+              className="absolute right-1.5 top-1.5 flex size-5 items-center justify-center rounded-full bg-cv-accent text-cv-accent-ink shadow-sm"
             >
-              {meta}
+              <Check className="size-3" strokeWidth={3} />
             </span>
           ) : null}
         </span>
+        <span className="flex min-w-0 flex-col gap-0.5 px-1.5 pb-1.5">
+          <span className="flex items-center justify-between gap-2">
+            <span className="truncate text-label font-semibold text-cv-text-primary">{title}</span>
+            {metaChip}
+          </span>
+          {description ? (
+            <span className="text-caption text-cv-text-tertiary group-hover:text-cv-text-secondary">
+              {description}
+            </span>
+          ) : null}
+        </span>
+      </button>
+    );
+  }
+
+  return (
+    <button type="button" onClick={onSelect} aria-pressed={selected} className={cn(frame, "items-start gap-3 p-3.5", className)}>
+      <span
+        aria-hidden
+        className={cn(
+          "mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border transition-colors duration-fast",
+          selected ? "border-cv-accent bg-cv-accent" : "border-cv-border-strong bg-cv-bg-deep",
+        )}
+      >
+        {selected ? <span className="size-1.5 rounded-full bg-cv-accent-ink" /> : null}
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="flex items-center justify-between gap-2">
+          <span className="truncate text-body font-semibold text-cv-text-primary">{title}</span>
+          {metaChip}
+        </span>
         {description ? (
-          <span
-            className={cn(
-              "mt-0.5 block text-caption",
-              selected
-                ? "text-cv-text-secondary"
-                : "text-cv-text-tertiary group-hover:text-cv-text-secondary",
-            )}
-          >
+          <span className={cn("text-caption", selected ? "text-cv-text-secondary" : "text-cv-text-tertiary")}>
             {description}
           </span>
         ) : null}
@@ -278,7 +305,10 @@ export function OptionCard({
   );
 }
 
-/** Settings-table row: icon, label column, current value, and a Change affordance. */
+/**
+ * Audio / captions / motion tile: the whole tile opens its picker. Lay several
+ * out in a 2-column grid (SettingGrid).
+ */
 export function SettingRow({
   icon: Icon,
   label,
@@ -301,29 +331,29 @@ export function SettingRow({
       type="button"
       onClick={onClick}
       aria-label={`${changeLabel}: ${value}`}
-      className="group flex w-full flex-col gap-3 rounded-lg border border-cv-border bg-cv-bg-card p-4 text-left transition-colors duration-fast ease-cv hover:border-cv-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cv-bg-deep sm:flex-row sm:items-center sm:justify-between"
+      className="group flex w-full min-w-0 items-center gap-3 rounded-lg border border-cv-border bg-cv-bg-card p-3.5 text-left transition-colors duration-fast ease-cv hover:border-cv-border-strong hover:bg-cv-bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cv-bg-surface"
     >
-      <span className="flex min-w-0 flex-1 items-center gap-3">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-md border border-cv-border bg-cv-bg-deep text-cv-text-secondary">
-          <Icon className="h-4 w-4" aria-hidden />
-        </span>
-        <span className="min-w-0">
-          <span className="block text-caption text-cv-text-tertiary">{label}</span>
-          <span className="block truncate text-body font-semibold text-cv-text-primary">
-            {value}
-          </span>
-          {detail ? (
-            <span className="block text-caption text-cv-text-secondary sm:truncate">
-              {detail}
-            </span>
-          ) : null}
-        </span>
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-md border border-cv-border bg-cv-bg-deep text-cv-text-secondary transition-colors duration-fast group-hover:text-cv-accent">
+        <Icon className="h-4 w-4" aria-hidden />
       </span>
-      <span className={buttonClasses({ variant: "secondary", size: "sm", className: "pointer-events-none w-full sm:w-auto" })}>
-        {changeLabel}
+      <span className="min-w-0 flex-1">
+        <span className="block text-caption text-cv-text-tertiary">{label}</span>
+        <span className="block truncate text-body font-semibold text-cv-text-primary">{value}</span>
+        {detail ? (
+          <span className="block truncate text-caption text-cv-text-secondary">{detail}</span>
+        ) : null}
+      </span>
+      <span className="flex shrink-0 items-center gap-0.5 text-label font-medium text-cv-text-tertiary transition-colors duration-fast group-hover:text-cv-text-primary">
+        <span className="hidden sm:inline">Change</span>
+        <ChevronRight className="size-4 transition-transform duration-fast ease-cv group-hover:translate-x-0.5" aria-hidden />
       </span>
     </button>
   );
+}
+
+/** Grid wrapper for SettingRow tiles. */
+export function SettingGrid({ children }: { children: React.ReactNode }): React.ReactElement {
+  return <div className="grid gap-3 sm:grid-cols-2">{children}</div>;
 }
 
 /**
