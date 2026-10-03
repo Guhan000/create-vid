@@ -1,4 +1,11 @@
-import { InstagramIcon, TikTokIcon, YouTubeIcon } from "../icons/BrandIcons";
+import {
+  FacebookIcon,
+  InstagramIcon,
+  ThreadsIcon,
+  TikTokIcon,
+  XIcon,
+  YouTubeIcon,
+} from "../icons/BrandIcons";
 import { LoginButton } from "../LoginButton";
 import { HoverVideo } from "./HoverVideo";
 import { SAMPLES, type Sample } from "./landing-samples";
@@ -9,14 +16,17 @@ const PLATFORMS = [
   { label: "TikTok", Icon: TikTokIcon, tint: "text-cv-channel-tiktok" },
   { label: "Instagram", Icon: InstagramIcon, tint: "text-cv-channel-instagram" },
   { label: "YouTube", Icon: YouTubeIcon, tint: "text-cv-channel-youtube" },
+  { label: "Facebook", Icon: FacebookIcon, tint: "text-cv-channel-facebook" },
+  { label: "Threads", Icon: ThreadsIcon, tint: "text-cv-text-primary" },
+  { label: "X", Icon: XIcon, tint: "text-cv-text-primary" },
 ] as const;
 
-/** Staggered load sequence for the hero — one orchestrated entrance (DESIGN.md §7). */
+/** Staggered load sequence for the hero - one orchestrated entrance (DESIGN.md §7). */
 function enter(delay: number): React.CSSProperties {
   return { animationDelay: `${delay}s` };
 }
 
-/* ── Phone fan — the hero visual. Poster first, video on hover / tap. ── */
+/* ── Phone fan - the hero visual. Poster first, video on hover / tap. ── */
 
 type FanPhone = {
   sample: Sample;
@@ -71,7 +81,7 @@ function HeroFan(): React.ReactElement {
       style={enter(0.4)}
       aria-label="Sample videos: faceless, avatar, gameplay and talking character"
     >
-      {/* floor glow under the fan (gradient only — no filter cost) */}
+      {/* floor glow under the fan (gradient only - no filter cost) */}
       <div
         className="pointer-events-none absolute -bottom-10 left-1/2 hidden h-48 w-[80%] -translate-x-1/2 sm:block"
         style={{ background: "radial-gradient(ellipse at center, rgba(201,162,39,0.18), transparent 70%)" }}
@@ -140,9 +150,9 @@ export function LandingHero(): React.ReactElement {
         >
           <span className="inline-flex items-center gap-1.5 rounded-full bg-cv-accent-wash px-2 py-0.5 font-semibold text-cv-accent">
             <span className="animate-cv-pulse h-1.5 w-1.5 rounded-full bg-cv-accent" />
-            New
+            #1
           </span>
-          Five video modes, one studio
+          AI Video Creation, From Prompt to Publish
           <ArrowRight className="h-3 w-3 transition-transform duration-base group-hover:translate-x-0.5" aria-hidden />
         </a>
 
@@ -174,14 +184,15 @@ export function LandingHero(): React.ReactElement {
         </div>
 
         <div
-          className="cv-animate-fade-up mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-caption font-medium text-cv-text-tertiary"
+          className="cv-animate-fade-up mt-6 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 sm:gap-x-3.5 text-caption font-medium text-cv-text-tertiary"
           style={enter(0.32)}
         >
           <span className="hidden sm:inline">Publish to</span>
           {PLATFORMS.map(({ label, Icon, tint }) => (
-            <span key={label} className="inline-flex items-center gap-1.5 text-cv-text-secondary">
+            <span key={label} className="inline-flex items-center gap-1 text-cv-text-secondary" title={label}>
               <Icon className={cn("size-4", tint)} />
-              {label}
+              {/* icons only on phones so all six fit on one line */}
+              <span className="sr-only sm:not-sr-only">{label}</span>
             </span>
           ))}
           <span className="hidden sm:inline">&amp; more</span>

@@ -138,7 +138,6 @@ function PlanCard({
       </p>
       <p className="mt-1 text-caption text-cv-text-tertiary">
         {interval === "yearly" ? `$${(basePlan.annualMonthlyPrice * 12).toLocaleString()} billed yearly. ` : ""}
-        Credits refresh monthly and do not roll over.
       </p>
 
       <div className="mt-auto pt-5">

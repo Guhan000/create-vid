@@ -19,7 +19,7 @@ export function LandingProductShot(): React.ReactElement {
           The whole studio on one screen
         </h2>
         <p className="text-base text-cv-text-secondary">
-          Script, visuals, voice, format &mdash; one form and a Generate button.
+          Script, visuals, voice, format - one form and a Generate button.
           Everything above came out of this exact screen.
         </p>
       </Reveal>
@@ -30,7 +30,7 @@ export function LandingProductShot(): React.ReactElement {
           {/* window bar */}
           <div className="flex items-center gap-2 border-b border-cv-border bg-cv-bg-deep px-4 py-3">
             <div className="flex gap-[7px]">
-              {/* macOS window controls — fixed system colors */}
+              {/* macOS window controls - fixed system colors */}
               <span className="size-[11px] rounded-full bg-[#ff5f57]" /> {/* design-tokens-ignore */}
               <span className="size-[11px] rounded-full bg-[#febc2e]" /> {/* design-tokens-ignore */}
               <span className="size-[11px] rounded-full bg-[#28c840]" /> {/* design-tokens-ignore */}
@@ -55,7 +55,7 @@ export function LandingProductShot(): React.ReactElement {
                 Brief <span className="text-cv-text-tertiary">*</span>
               </div>
               <div className="min-h-[78px] rounded-md border border-cv-border bg-cv-bg-deep px-4 py-3 text-body text-cv-text-primary">
-                Why deep-sea creatures glow at night — fast-paced, science-curious
+                Why deep-sea creatures glow at night - fast-paced, science-curious
                 TikTok audience, end with a question.
               </div>
               <div className="mb-2 mt-5 text-label font-medium text-cv-text-primary">

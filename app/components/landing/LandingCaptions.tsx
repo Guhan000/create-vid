@@ -3,7 +3,7 @@ import { CAPTION_STYLES, type CaptionStyle } from "@/lib/captions/styles";
 import { Fragment } from "react";
 
 /* Caption specimens rendered from the real render config in
-   lib/captions/styles.ts — colour, weight, stroke, shadow and pill all come
+   lib/captions/styles.ts - colour, weight, stroke, shadow and pill all come
    from there, so the landing shows what the renderer will draw. */
 
 const SAMPLE_TEXT: Record<string, string> = {
@@ -99,7 +99,7 @@ export function LandingCaptions(): React.ReactElement {
           </h2>
           <p className="max-w-[400px] text-base leading-relaxed text-cv-text-secondary">
             Every word is transcribed and timed to the voiceover. Pick one of
-            eight looks &mdash; switch any time before you render.
+            eight looks - switch any time before you render.
           </p>
         </Reveal>
 

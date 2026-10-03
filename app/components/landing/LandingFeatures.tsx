@@ -68,7 +68,7 @@ type SmallMode = {
 const smallModes: SmallMode[] = [
   {
     title: "Stock footage",
-    body: "Real b-roll matched to every line of the script — the fastest, cheapest faceless look.",
+    body: "Real b-roll matched to every line of the script - the fastest, cheapest faceless look.",
     sample: SAMPLES.stock,
     tag: "Stock",
     formats: ["9:16", "16:9"],
@@ -84,7 +84,7 @@ const smallModes: SmallMode[] = [
   },
   {
     title: "Gameplay",
-    body: "Story on top, portrait gameplay underneath — the retention format.",
+    body: "Story on top, portrait gameplay underneath - the retention format.",
     sample: SAMPLES.gameplay,
     tag: "Gameplay",
     formats: ["9:16"],
@@ -131,12 +131,12 @@ export function LandingFeatures(): React.ReactElement {
         </h2>
         <p className="mx-auto max-w-[620px] text-base text-cv-text-secondary">
           Five ways to make video, one app. Hover or tap any sample to watch a
-          real render &mdash; every mode exports ready to post.
+          real render - every mode exports ready to post.
         </p>
       </Reveal>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
-        {/* Faceless — flagship */}
+        {/* Faceless - flagship */}
         <Reveal className={`${cardShell} sm:col-span-2 lg:col-span-4`}>
           <SpotlightLayer />
           <div className="flex h-full flex-col gap-7 p-6 sm:p-8 md:flex-row md:items-center">
@@ -147,7 +147,7 @@ export function LandingFeatures(): React.ReactElement {
               <p className="mt-2 max-w-[46ch] text-body leading-relaxed text-cv-text-secondary">
                 Narrated shorts from a one-line brief. The pipeline writes the
                 script, records the voice, times the captions and scores the
-                music &mdash; no camera required.
+                music - no camera required.
               </p>
               <ul className="mt-4 flex flex-wrap gap-2">
                 {["Script", "Voice", "Captions", "Music"].map((s) => (

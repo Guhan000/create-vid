@@ -42,7 +42,7 @@ export function LandingHeader({
           : "border-transparent bg-cv-bg-deep/60 backdrop-blur-md",
       )}
     >
-      {/* reading progress — CSS scroll timeline, hidden where unsupported */}
+      {/* reading progress - CSS scroll timeline, hidden where unsupported */}
       <div
         className="cv-scroll-progress pointer-events-none absolute inset-x-0 bottom-[-1px] h-px bg-cv-accent"
         aria-hidden

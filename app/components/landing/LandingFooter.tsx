@@ -59,8 +59,7 @@ export function LandingFooter(): React.ReactElement {
             <FullLogo variant="footer" />
           </Link>
           <p className="max-w-[220px] text-label leading-relaxed text-cv-text-secondary">
-            Type a topic. Get a video ready to post &mdash; for founders,
-            marketers and brand teams.
+            Create Viral Faceless Videos in minutes.
           </p>
         </div>
 
@@ -87,7 +86,7 @@ export function LandingFooter(): React.ReactElement {
 
       <div className="mx-auto flex max-w-page flex-wrap items-center justify-between gap-3.5 border-t border-cv-border pt-[22px]">
         <span className="font-mono text-xs text-cv-text-tertiary">
-          © {new Date().getFullYear()} CreatVid, Inc.
+          © {new Date().getFullYear()} CreatVid
         </span>
         <div className="flex flex-wrap gap-5 text-label text-cv-text-secondary">
           {socials.map((s) => (

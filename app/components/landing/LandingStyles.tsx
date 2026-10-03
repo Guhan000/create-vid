@@ -1,7 +1,7 @@
 import { STYLE_IMAGES } from "./landing-samples";
 import { Reveal } from "./Reveal";
 
-/** Square style thumbnails — the same 1:1 images the dashboard style picker shows. */
+/** Square style thumbnails - the same 1:1 images the dashboard style picker shows. */
 export function LandingStyles(): React.ReactElement {
   return (
     <section
@@ -17,7 +17,7 @@ export function LandingStyles(): React.ReactElement {
           Ten looks. Pick one, every scene follows.
         </h2>
         <p className="max-w-[380px] text-base text-cv-text-secondary">
-          Choose a visual style once and the whole video stays consistent &mdash;
+          Choose a visual style once and the whole video stays consistent -
           same palette, same lighting, scene after scene.
         </p>
       </Reveal>

@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from "react";
  * Poster-first sample clip. Only the small poster loads up front; the video
  * element is created on first hover (mouse) or tap (touch) and plays muted
  * while hovered / until tapped again. `inViewAutoplay` instead plays while the
- * tile is on screen (used by the CTA reel) — still never before it is visible.
+ * tile is on screen (used by the CTA reel) - still never before it is visible.
  */
 export function HoverVideo({
   sample,

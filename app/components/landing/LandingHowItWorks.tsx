@@ -3,7 +3,7 @@ import { Reveal } from "./Reveal";
 import { SpotlightLayer } from "./SpotlightLayer";
 import { ArrowRight, Check, Play } from "lucide-react";
 
-/* ── Step vignettes — live miniatures of the real flow, not icons ────── */
+/* ── Step vignettes - live miniatures of the real flow, not icons ────── */
 
 function TopicVignette(): React.ReactElement {
   return (
@@ -170,7 +170,7 @@ export function LandingHowItWorks(): React.ReactElement {
           From idea to posted in three steps
         </h2>
         <p className="mx-auto mt-3 max-w-[520px] text-base text-cv-text-secondary">
-          The whole pipeline runs itself &mdash; you only make the three calls
+          The whole pipeline runs itself - you only make the three calls
           that matter.
         </p>
       </Reveal>

@@ -14,7 +14,7 @@ const channelDot: Record<Channel, string> = {
   instagram: "bg-cv-channel-instagram",
 };
 
-// [day, channel, time, title] — chips pop in one after another, then loop.
+// [day, channel, time, title] - chips pop in one after another, then loop.
 const events: Array<[number, Channel, string, string]> = [
   [0, "youtube", "9:00", "Ocean glow"],
   [1, "tiktok", "18:00", "3 brain habits"],
@@ -115,7 +115,7 @@ export function LandingAutopilot(): React.ReactElement {
           </h2>
           <p className="mt-4 text-base leading-relaxed text-cv-text-secondary">
             Drop finished videos onto the calendar and CreatVid publishes them
-            at the time you pick &mdash; no reminders needed.
+            at the time you pick - no reminders needed.
           </p>
           <ul className="mt-6 flex flex-col gap-3">
             {[

@@ -93,3 +93,27 @@ export function YouTubeIcon({ className }: { className?: string }): React.ReactE
     </svg>
   );
 }
+
+export function FacebookIcon({ className }: { className?: string }): React.ReactElement {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" className={cn("size-4", className)} aria-hidden>
+      <path d="M9.1 23.69v-7.98H6.63v-3.67H9.1v-1.58c0-4.09 1.85-5.98 5.86-5.98.4 0 .96.04 1.47.1.5.06.9.12 1.14.2v3.32a8.6 8.6 0 0 0-.65-.03c-.27-.01-.5-.01-.73-.01-.71 0-1.26.1-1.68.31a1.7 1.7 0 0 0-.68.62c-.26.42-.37 1-.37 1.75v1.3h3.92l-.39 2.1-.29 1.56h-3.24v8.25C19.4 23.24 24 18.18 24 12.04c0-6.63-5.37-12-12-12S0 5.42 0 12.04c0 5.63 3.87 10.35 9.1 11.65Z" />
+    </svg>
+  );
+}
+
+export function ThreadsIcon({ className }: { className?: string }): React.ReactElement {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className={cn("size-4", className)} aria-hidden>
+      <path d="M17.6 8.4C16.7 5.5 14.6 3.5 12 3.5 7.6 3.5 4.75 7.2 4.75 12S7.6 20.5 12 20.5c3.6 0 6.25-2.3 6.25-5.3 0-2.7-2.1-4.3-5-4.3-2.5 0-4.1 1.3-4.1 3.1 0 1.6 1.3 2.7 3 2.7 2.7 0 3.9-2.3 3.9-5.6" />
+    </svg>
+  );
+}
+
+export function XIcon({ className }: { className?: string }): React.ReactElement {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" className={cn("size-4", className)} aria-hidden>
+      <path d="M18.9 1.15h3.68l-8.04 9.19L24 22.85h-7.41l-5.8-7.59-6.64 7.59H.47l8.6-9.83L0 1.15h7.59l5.24 6.93 6.07-6.93Zm-1.29 19.5h2.04L6.49 3.24H4.3l13.31 17.41Z" />
+    </svg>
+  );
+}

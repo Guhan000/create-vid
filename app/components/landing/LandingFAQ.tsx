@@ -4,11 +4,11 @@ import { Plus } from "lucide-react";
 const faqs = [
   {
     q: "Do I need to film or record anything?",
-    a: "No. You type a topic (or paste a script) and CreatVid handles the rest — it writes the scenes, generates the visuals, narrates in a lifelike voice, and adds word-level captions. There's no camera, microphone, or timeline anywhere in the flow.",
+    a: "No. You type a topic (or paste a script) and CreatVid handles the rest - it writes the scenes, generates the visuals, narrates in a lifelike voice, and adds word-level captions. There's no camera, microphone, or timeline anywhere in the flow.",
   },
   {
     q: "How do credits work?",
-    a: "Every video costs credits based on the visual mode you pick — stock footage is the cheapest, moving images sit in the middle, and full AI video costs the most. You start with 120 free credits, enough for a couple of complete videos, and no card is required to try it.",
+    a: "Every video costs credits based on the visual mode you pick - stock footage is the cheapest, moving images sit in the middle, and full AI video costs the most. You start with 120 free credits, enough for a couple of complete videos, and no card is required to try it.",
   },
   {
     q: "What do the voices sound like?",
@@ -16,7 +16,7 @@ const faqs = [
   },
   {
     q: "Can I use my own script?",
-    a: "Yes. Switch the script input to \"Use my script\" and paste your copy — CreatVid keeps your words exactly as written and only plans the visuals, voice and captions around them.",
+    a: "Yes. Switch the script input to \"Use my script\" and paste your copy - CreatVid keeps your words exactly as written and only plans the visuals, voice and captions around them.",
   },
   {
     q: "Which platforms can I post to?",
@@ -24,7 +24,7 @@ const faqs = [
   },
   {
     q: "Can I change the look of the visuals and captions?",
-    a: "Yes. Pick from ten visual styles — Cinematic, Anime, Claymotion, Pixel Art and more — and eight caption styles like TikTok bold, Karaoke highlight and Neon glow. The style you choose is applied to every scene so the video stays consistent.",
+    a: "Yes. Pick from ten visual styles - Cinematic, Anime, Claymotion, Pixel Art and more - and eight caption styles like TikTok bold, Karaoke highlight and Neon glow. The style you choose is applied to every scene so the video stays consistent.",
   },
   {
     q: "Can CreatVid post for me?",
@@ -32,7 +32,7 @@ const faqs = [
   },
   {
     q: "Who owns the videos I make?",
-    a: "You do. Everything you generate on a paid plan can be used commercially — monetized channels, client work, and ads included. Free-trial renders carry no watermark either.",
+    a: "You do. Everything you generate on a paid plan can be used commercially - monetized channels, client work, and ads included. Free-trial renders carry no watermark either.",
   },
 ] as const;
 

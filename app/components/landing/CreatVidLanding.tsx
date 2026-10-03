@@ -49,7 +49,7 @@ export function CreatVidLanding({
         <LandingHero />
         <LandingProductShot />
         {/* Logo strip ("Trusted by 40,000+") and stats band ("40M+ videos") are off until
-            the claims are real — see docs/redesign/REDESIGN_PLAN.md §7. */}
+            the claims are real - see docs/redesign/REDESIGN_PLAN.md §7. */}
         <Deferred h={620}><LandingPipeline /></Deferred>
         <Deferred h={1100}><LandingFeatures /></Deferred>
         <Deferred h={720}><LandingStyles /></Deferred>

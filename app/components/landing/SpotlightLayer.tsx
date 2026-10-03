@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 
 /**
  * Drop inside any `relative` card: tracks the pointer over the parent and
- * paints a soft light under it. Pure decoration — no pointer events, and it
+ * paints a soft light under it. Pure decoration - no pointer events, and it
  * stays put (centered at the top) for touch and reduced-motion visitors.
  */
 export function SpotlightLayer(): React.ReactElement {

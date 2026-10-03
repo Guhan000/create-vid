@@ -41,7 +41,7 @@ export function LandingPipeline(): React.ReactElement {
           You press Generate. Six jobs run themselves.
         </h2>
         <p className="text-base text-cv-text-secondary">
-          Every step a video editor would do by hand happens in one pass &mdash;
+          Every step a video editor would do by hand happens in one pass -
           and every intermediate file is saved, so nothing is ever lost.
         </p>
       </Reveal>

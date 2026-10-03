@@ -14,7 +14,7 @@ const newWay = [
   "Type a topic or paste your script",
   "Pick a style, voice and caption look",
   "Press Generate",
-  "Schedule it — or download and post",
+  "Schedule it - or download and post",
 ] as const;
 
 export function LandingCompare(): React.ReactElement {

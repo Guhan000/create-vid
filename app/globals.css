@@ -60,6 +60,7 @@
   --cv-channel-youtube:   #FF4D4D;
   --cv-channel-instagram: #D6417F;
   --cv-channel-tiktok:    #4CC6E6;
+  --cv-channel-facebook:  #1877F2;
 
   /* Generator mode gradients — 9:16 mode cards and mode thumbnails only */
   --cv-mode-faceless:          linear-gradient(165deg, #1b2b4d 0%, #0b1120 62%, #080a12 100%);
@@ -191,6 +192,7 @@
   --color-cv-channel-youtube:   var(--cv-channel-youtube);
   --color-cv-channel-instagram: var(--cv-channel-instagram);
   --color-cv-channel-tiktok:    var(--cv-channel-tiktok);
+  --color-cv-channel-facebook:  var(--cv-channel-facebook);
 
   --color-cv-border:        var(--cv-border);
   --color-cv-border-strong: var(--cv-border-strong);

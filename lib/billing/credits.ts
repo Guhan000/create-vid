@@ -88,7 +88,7 @@ export const BILLING_PLANS: {
     annualMonthlyPrice: 32,
     monthlyPrice: 39,
     credits: 3900,
-    description: "For creators testing weekly short-form ideas.",
+    description: "For creators posting weekly short-form ideas.",
   },
   {
     id: "pro",

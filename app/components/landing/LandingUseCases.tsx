@@ -25,7 +25,7 @@ const useCases: Record<
     tab: "Faceless founders",
     label: "FACELESS FOUNDERS",
     title: "Grow a channel without ever showing your face",
-    pain: "You have the ideas but not the hours — scripting, recording, editing and posting is a second job. CreatVid turns tonight's topic into a finished short while you run the business.",
+    pain: "You have the ideas but not the hours - scripting, recording, editing and posting is a second job. CreatVid turns tonight's topic into a finished short while you run the business.",
     bullets: [
       "Publish daily without filming or editing anything",
       "Consistent voice and caption style across every video",

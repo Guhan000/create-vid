@@ -108,8 +108,8 @@ function MusicPanel(): React.ReactElement {
         A soundtrack under every scene
       </h3>
       <p className="mt-2 text-body leading-relaxed text-cv-text-secondary">
-        Browse tracks by mood &mdash; cinematic, hype, lofi, suspense and
-        more &mdash; and set exactly how loud it sits under the voice.
+        Browse tracks by mood - cinematic, hype, lofi, suspense and
+        more - and set exactly how loud it sits under the voice.
       </p>
 
       {/* now playing */}
