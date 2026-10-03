@@ -18,12 +18,10 @@ export function DashboardToast({
     <div
       role="status"
       aria-live="polite"
-      className="fixed right-4 top-4 z-50 flex w-[min(22rem,calc(100vw-2rem))] items-start gap-3 rounded-xl border border-cv-gold-muted bg-cv-bg-surface px-4 py-3 text-sm text-cv-text-primary shadow-[0_18px_50px_rgba(0,0,0,0.45)]"
+      className="cv-animate-fade-up fixed inset-x-4 top-4 z-toast flex items-center gap-3 rounded-lg border border-cv-border-strong bg-cv-bg-elevated py-3 pl-4 pr-2 text-body text-cv-text-primary shadow-popover sm:inset-x-auto sm:right-6 sm:w-[min(26rem,calc(100vw-3rem))]"
     >
-      <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-cv-gold-subtle text-cv-gold-bright">
-        <AlertCircle className="h-4 w-4" aria-hidden />
-      </span>
-      <span className="min-w-0 flex-1 pt-1 font-semibold leading-snug">
+      <AlertCircle className="h-4 w-4 shrink-0 text-cv-warning" aria-hidden />
+      <span className="min-w-0 flex-1">
         {message}
       </span>
       {onDismiss ? (
@@ -32,8 +30,8 @@ export function DashboardToast({
           onClick={onDismiss}
           aria-label="Dismiss notification"
           className={cn(
-            "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-cv-text-tertiary transition",
-            "hover:bg-cv-bg-elevated hover:text-cv-text-primary",
+            "flex size-8 shrink-0 items-center justify-center rounded-sm text-cv-text-tertiary transition-colors duration-fast",
+            "hover:bg-cv-bg-card hover:text-cv-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
           )}
         >
           <X className="h-4 w-4" aria-hidden />

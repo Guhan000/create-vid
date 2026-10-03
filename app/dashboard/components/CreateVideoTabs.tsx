@@ -1,5 +1,6 @@
 "use client";
 
+import { buttonClasses } from "@/app/components/ui/Button";
 import { cn } from "@/lib/utils";
 import { Eye } from "lucide-react";
 import Link from "next/link";
@@ -50,14 +51,14 @@ export function CreateVideoTabs(): React.ReactElement {
   const subtitle = MODE_SUBTITLES.find((s) => s.match(pathname))?.text;
 
   return (
-    <div className="flex items-center justify-between gap-3 border-b border-cv-border">
-      <div className="flex min-w-0 items-center gap-4 sm:gap-6">
-        <h1 className="hidden shrink-0 pb-3 pt-1.5 font-display text-[15px] font-bold text-cv-text-primary md:block">
+    <div className="mx-auto flex w-full max-w-workspace items-end justify-between gap-3 border-b border-cv-border">
+      <div className="flex min-w-0 items-end gap-6 sm:gap-8">
+        <h1 className="hidden h-10 shrink-0 items-center font-display text-section font-semibold tracking-[-0.01em] text-cv-text-primary md:flex">
           Create video
         </h1>
         <nav
           aria-label="Video mode"
-          className="cv-scrollbar-dashboard -mb-px flex min-w-0 items-stretch gap-4 overflow-x-auto sm:gap-6"
+          className="cv-scrollbar-dashboard -mb-px flex min-w-0 items-stretch gap-6 overflow-x-auto"
         >
           {videoModes.map((mode) => {
             const active =
@@ -68,10 +69,11 @@ export function CreateVideoTabs(): React.ReactElement {
                 href={mode.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "relative flex shrink-0 items-center whitespace-nowrap pb-3 pt-1.5 text-[15px] transition-colors",
+                  "relative flex h-10 shrink-0 items-center whitespace-nowrap rounded-t-sm text-body font-medium transition-colors duration-fast ease-cv",
+                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
                   active
-                    ? "font-semibold text-cv-gold-bright"
-                    : "text-cv-text-tertiary hover:text-cv-text-secondary",
+                    ? "text-cv-text-primary"
+                    : "text-cv-text-secondary hover:text-cv-text-primary",
                 )}
               >
                 {mode.label}
@@ -87,9 +89,9 @@ export function CreateVideoTabs(): React.ReactElement {
         </nav>
       </div>
 
-      <div className="flex shrink-0 items-center gap-3">
+      <div className="flex h-10 shrink-0 items-center gap-3 pb-1">
         {subtitle ? (
-          <span className="hidden max-w-[22rem] truncate pb-1.5 text-[13px] text-cv-text-tertiary lg:block">
+          <span className="hidden max-w-[22rem] truncate text-label text-cv-text-tertiary lg:block">
             {subtitle}
           </span>
         ) : null}
@@ -97,7 +99,7 @@ export function CreateVideoTabs(): React.ReactElement {
           <button
             type="button"
             onClick={() => window.dispatchEvent(new Event("cv:open-preview"))}
-            className="mb-1.5 inline-flex shrink-0 items-center gap-1.5 rounded-md border border-cv-border px-2.5 py-1.5 text-xs font-medium text-cv-text-secondary transition-colors hover:border-cv-border-strong hover:text-cv-text-primary xl:hidden"
+            className={buttonClasses({ variant: "secondary", size: "sm", className: "xl:hidden" })}
           >
             <Eye className="h-3.5 w-3.5" aria-hidden />
             Preview

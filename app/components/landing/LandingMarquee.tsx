@@ -31,7 +31,7 @@ function SampleVideo({
 
   return (
     <div
-      className="group relative aspect-[9/16] w-[156px] flex-none overflow-hidden rounded-[14px] bg-cv-bg-card shadow-[0_8px_26px_rgba(0,0,0,0.36)] ring-1 ring-white/15 transition-transform duration-300 ease-out hover:-translate-y-1 hover:ring-cv-gold-muted motion-reduce:transition-none motion-reduce:hover:translate-y-0 sm:w-[196px] lg:w-[224px] xl:w-[244px]"
+      className="group relative aspect-[9/16] w-[156px] flex-none overflow-hidden rounded-lg bg-cv-bg-card shadow-[0_8px_26px_rgba(0,0,0,0.36)] ring-1 ring-white/15 transition-transform duration-300 ease-out hover:-translate-y-1 hover:ring-cv-gold-muted motion-reduce:transition-none motion-reduce:hover:translate-y-0 sm:w-[196px] lg:w-[224px] xl:w-[244px]"
       data-playing={isPlaying}
       onPointerEnter={(event) => {
         if (event.pointerType === "mouse") play();
@@ -85,11 +85,11 @@ export function LandingMarquee({
     >
       <div className="cv-marquee-pausable relative">
         <div
-          className="pointer-events-none absolute inset-y-0 left-0 z-[2] w-8 bg-gradient-to-r from-cv-bg-deep to-transparent sm:w-28"
+          className="pointer-events-none absolute inset-y-0 left-0 z-2 w-8 bg-gradient-to-r from-cv-bg-deep to-transparent sm:w-28"
           aria-hidden="true"
         />
         <div
-          className="pointer-events-none absolute inset-y-0 right-0 z-[2] w-8 bg-gradient-to-l from-cv-bg-deep to-transparent sm:w-28"
+          className="pointer-events-none absolute inset-y-0 right-0 z-2 w-8 bg-gradient-to-l from-cv-bg-deep to-transparent sm:w-28"
           aria-hidden="true"
         />
         <div

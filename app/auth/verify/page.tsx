@@ -80,30 +80,30 @@ export default function VerifyEmailPage(): React.ReactElement {
   if (loading) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-cv-bg-deep px-6 text-cv-text-primary">
-        <p className="text-sm text-cv-text-secondary">Loading...</p>
+        <p role="status" className="text-body text-cv-text-secondary">Loading...</p>
       </main>
     );
   }
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-cv-bg-deep px-6 text-cv-text-primary">
-      <div className="w-full max-w-md rounded-2xl border border-cv-border bg-cv-bg-card p-6 shadow-[0_0_0_1px_var(--cv-border),0_24px_80px_-20px_rgba(0,0,0,0.75)]">
-        <h1 className="text-2xl font-semibold tracking-tight">
+      <div className="w-full max-w-[440px] rounded-xl border border-cv-border-strong bg-cv-bg-elevated p-6 shadow-modal sm:p-8">
+        <h1 className="font-display text-page-title font-semibold tracking-[-0.02em]">
           Verify your email
         </h1>
-        <p className="mt-2 text-sm leading-relaxed text-cv-text-secondary">
+        <p className="mt-2 text-body text-cv-text-secondary">
           {email
             ? `We sent a magic link to ${email}. Open it to finish login.`
             : "We sent a magic link to your email. Open it to finish login."}
         </p>
 
         {message && (
-          <p className="mt-4 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-200">
+          <p role="status" className="mt-4 rounded-lg border border-cv-success/30 bg-cv-success/8 px-3 py-2 text-body text-cv-success">
             {message}
           </p>
         )}
         {error && (
-          <p className="mt-4 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">
+          <p role="alert" className="mt-4 rounded-lg border border-cv-danger/30 bg-cv-danger/8 px-3 py-2 text-body text-cv-danger">
             {error}
           </p>
         )}
@@ -112,7 +112,7 @@ export default function VerifyEmailPage(): React.ReactElement {
           type="button"
           onClick={resendLink}
           disabled={sending || cooldown > 0 || !email}
-          className="mt-5 w-full rounded-xl border border-cv-border-strong bg-cv-gold px-4 py-3 text-sm font-semibold text-cv-bg-deep transition hover:bg-cv-gold-hover disabled:cursor-not-allowed disabled:opacity-60"
+          className="mt-6 h-11 w-full rounded-md bg-cv-accent px-4 text-body font-semibold text-cv-accent-ink transition-colors duration-fast hover:bg-cv-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cv-bg-elevated disabled:cursor-not-allowed disabled:opacity-45"
         >
           {sending ? "Sending..." : cooldown > 0 ? `Resend in ${cooldown}s` : "Resend verification link"}
         </button>
@@ -120,14 +120,14 @@ export default function VerifyEmailPage(): React.ReactElement {
         <div className="mt-4 flex items-center justify-between gap-3">
           <Link
             href="/"
-            className="text-sm text-cv-text-secondary transition hover:text-cv-text-primary"
+            className="rounded-xs text-label text-cv-text-secondary transition-colors hover:text-cv-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent"
           >
             Back to home
           </Link>
           <button
             type="button"
             onClick={handleLogout}
-            className="text-sm text-cv-gold-bright transition hover:text-cv-gold"
+            className="rounded-xs text-label font-medium text-cv-text-primary underline underline-offset-2 transition-colors hover:text-cv-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent"
           >
             Use another email
           </button>

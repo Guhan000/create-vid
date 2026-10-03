@@ -1,0 +1,103 @@
+"use client";
+
+import { dashboardAssetUrl } from "@/app/dashboard/components/create/dashboard-assets";
+import { cn } from "@/lib/utils";
+import { ArrowRight } from "lucide-react";
+import Link from "next/link";
+import { useState } from "react";
+
+type Mode = {
+  href: string;
+  label: string;
+  description: string;
+  gradientClass: string;
+  sampleVideo: string;
+};
+
+export const createModes: Mode[] = [
+  {
+    href: "/dashboard/create/faceless",
+    label: "Faceless",
+    description: "Narrated shorts from a topic: voice, visuals, captions, music.",
+    gradientClass: "bg-cv-mode-faceless",
+    sampleVideo: dashboardAssetUrl("landing-sample/full-ai-3.mp4"),
+  },
+  {
+    href: "/dashboard/create/avatar",
+    label: "Avatar",
+    description: "A presenter reads your script. Explainers, UGC, ads.",
+    gradientClass: "bg-cv-mode-avatar",
+    sampleVideo: dashboardAssetUrl("landing-sample/avatar.mp4"),
+  },
+  {
+    href: "/dashboard/create/talking-character",
+    label: "Talking Character",
+    description: "Character-led shorts with expressive delivery.",
+    gradientClass: "bg-cv-mode-talking-character",
+    sampleVideo: dashboardAssetUrl("landing-sample/talking-character.mp4"),
+  },
+  {
+    href: "/dashboard/create/gameplay",
+    label: "Gameplay",
+    description: "Story narration over portrait gameplay footage.",
+    gradientClass: "bg-cv-mode-gameplay",
+    sampleVideo: dashboardAssetUrl("landing-sample/gameplay-sample.mp4"),
+  },
+];
+
+/**
+ * Portrait mode entry with a muted, looping sample clip. The mode gradient is
+ * the fallback when the clip fails and the only frame under reduced motion.
+ */
+export function ModeCard({ mode }: { mode: Mode }): React.ReactElement {
+  const [failed, setFailed] = useState(false);
+
+  return (
+    <Link
+      href={mode.href}
+      className={cn(
+        "group relative flex aspect-[9/14] w-full max-w-full flex-col justify-end overflow-hidden rounded-lg border border-cv-border p-4",
+        "transition-colors duration-fast ease-cv hover:border-cv-border-strong",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cv-bg-deep",
+        mode.gradientClass,
+      )}
+    >
+      {!failed ? (
+        <video
+          src={mode.sampleVideo}
+          muted
+          loop
+          playsInline
+          autoPlay
+          preload="metadata"
+          disablePictureInPicture
+          aria-hidden
+          onError={() => setFailed(true)}
+          className="absolute inset-0 size-full object-cover motion-reduce:hidden"
+        />
+      ) : null}
+      {/* Legibility scrim under the text, only as tall as the text block needs. */}
+      <span aria-hidden className="absolute inset-x-0 bottom-0 h-3/5 bg-linear-to-t from-cv-bg-deep/90 to-transparent" />
+      <span className="relative flex flex-col gap-1">
+        <span className="flex items-center justify-between gap-2">
+          <span className="text-title font-semibold text-cv-text-primary">{mode.label}</span>
+          <ArrowRight
+            className="size-4 shrink-0 text-cv-text-secondary transition-transform duration-fast ease-cv group-hover:translate-x-0.5 group-hover:text-cv-text-primary"
+            aria-hidden
+          />
+        </span>
+        <span className="text-caption text-cv-text-secondary">{mode.description}</span>
+      </span>
+    </Link>
+  );
+}
+
+export function ModeGrid(): React.ReactElement {
+  return (
+    <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      {createModes.map((mode) => (
+        <ModeCard key={mode.href} mode={mode} />
+      ))}
+    </div>
+  );
+}

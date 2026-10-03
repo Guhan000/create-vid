@@ -65,13 +65,13 @@ export function LandingHeader({
           {user ? (
             <Link
               href="/dashboard"
-              className="inline-flex h-10 items-center justify-center rounded-[10px] bg-cv-accent px-[18px] text-sm font-semibold text-cv-accent-ink transition hover:brightness-[1.08]"
+              className="inline-flex h-10 items-center justify-center rounded-md bg-cv-accent px-[18px] text-sm font-semibold text-cv-accent-ink transition hover:brightness-[1.08]"
             >
               Go to dashboard
             </Link>
           ) : (
             <>
-              <LoginButton className="h-10 w-auto min-w-0 rounded-[10px] border-0 bg-cv-accent px-[18px] text-sm font-semibold text-cv-accent-ink md:w-auto dark:border-0">
+              <LoginButton className="h-10 w-auto min-w-0 rounded-md border-0 bg-cv-accent px-[18px] text-sm font-semibold text-cv-accent-ink md:w-auto dark:border-0">
                 Login
               </LoginButton>
             </>

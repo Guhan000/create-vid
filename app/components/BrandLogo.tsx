@@ -7,9 +7,9 @@ const sizes: Record<
   FullLogoVariant,
   { height: string; icon: number; gap: string; text: string }
 > = {
-  header: { height: "h-10", icon: 32, gap: "gap-[5px]", text: "text-[21px]" },
-  footer: { height: "h-9", icon: 30, gap: "gap-[5px]", text: "text-[19px]" },
-  sidebar: { height: "h-8", icon: 28, gap: "gap-1", text: "text-[17px]" },
+  header: { height: "h-10", icon: 32, gap: "gap-[5px]", text: "text-[21px]" }, // design-tokens-ignore: logo lockup
+  footer: { height: "h-9", icon: 30, gap: "gap-[5px]", text: "text-[19px]" }, // design-tokens-ignore: logo lockup
+  sidebar: { height: "h-8", icon: 28, gap: "gap-1", text: "text-[17px]" }, // design-tokens-ignore: logo lockup
 };
 
 export function LogoIcon({
@@ -72,7 +72,7 @@ export function FullLogo({
       <span
         aria-hidden="true"
         className={cn(
-          "font-display font-bold tracking-[-0.025em] text-[#F5F5F5]",
+          "font-display font-bold tracking-[-0.025em] text-[#F5F5F5]", // design-tokens-ignore: logo lockup
           size.text,
         )}
       >

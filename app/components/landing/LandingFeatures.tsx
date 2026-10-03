@@ -1,5 +1,6 @@
 import { LoginButton } from "../LoginButton";
 import { Reveal } from "./Reveal";
+import { THUMB_GRADIENTS } from "./thumbnails";
 import {
   ArrowRight,
   Check,
@@ -18,7 +19,7 @@ function FormatBadges({ formats }: { formats: string[] }): React.ReactElement {
       {formats.map((f) => (
         <span
           key={f}
-          className="rounded-md border border-cv-border bg-cv-bg-deep px-1.5 py-[3px] font-mono text-[9.5px] font-semibold text-cv-text-secondary"
+          className="rounded-xs border border-cv-border bg-cv-bg-deep px-1.5 py-0.5 font-mono text-caption font-medium text-cv-text-secondary"
         >
           {f}
         </span>
@@ -29,7 +30,7 @@ function FormatBadges({ formats }: { formats: string[] }): React.ReactElement {
 
 function CreateLink({ label }: { label: string }): React.ReactElement {
   return (
-    <LoginButton className="h-auto w-auto gap-1 rounded-none border-0 bg-transparent p-0 text-[13px] font-semibold text-cv-accent hover:bg-transparent hover:brightness-110 md:w-auto dark:border-0 dark:hover:bg-transparent">
+    <LoginButton className="h-auto w-auto gap-1 whitespace-nowrap rounded-none border-0 bg-transparent p-0 text-label font-semibold text-cv-accent hover:bg-transparent hover:brightness-110 md:w-auto dark:border-0 dark:hover:bg-transparent">
       {label}
       <ArrowRight
         className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none"
@@ -40,7 +41,7 @@ function CreateLink({ label }: { label: string }): React.ReactElement {
 }
 
 const cardShell =
-  "group relative flex flex-col overflow-hidden rounded-[20px] border border-cv-border bg-cv-bg-elevated transition duration-300 ease-out hover:-translate-y-1.5 hover:border-cv-gold-muted hover:shadow-[0_24px_60px_rgba(0,0,0,0.45)] motion-reduce:transition-none motion-reduce:hover:translate-y-0";
+  "group relative flex flex-col overflow-hidden rounded-lg border border-cv-border bg-cv-bg-elevated transition duration-slow ease-cv hover:-translate-y-1 hover:border-cv-border-strong hover:shadow-lg motion-reduce:transition-none motion-reduce:hover:translate-y-0";
 
 /* ── Per-mode preview vignettes — each one is a miniature of the actual
       output format, so the aspect ratio itself communicates the mode. ── */
@@ -48,17 +49,16 @@ const cardShell =
 function FacelessPhone(): React.ReactElement {
   return (
     <div
-      className="relative flex aspect-[9/16] w-[164px] flex-col justify-end overflow-hidden rounded-[16px] border border-white/15 p-3.5 shadow-[0_20px_50px_rgba(0,0,0,0.5)]"
-      style={{ background: "linear-gradient(165deg,#1b2b4d 0%,#0b1120 100%)" }}
+      className="bg-cv-mode-faceless relative flex aspect-[9/16] w-[164px] flex-col justify-end overflow-hidden rounded-lg border border-white/15 p-3.5 shadow-md"
       aria-hidden
     >
-      <span className="absolute left-3 top-3 rounded-md border border-white/15 bg-black/45 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-white">
+      <span className="absolute left-3 top-3 rounded-md border border-white/15 bg-black/45 px-1.5 py-0.5 font-mono text-caption font-semibold text-white">
         TikTok
       </span>
       <span className="absolute left-1/2 top-1/2 flex h-9 w-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white/[0.14] text-white backdrop-blur-[3px]">
         <Play className="h-3 w-3 translate-x-px" fill="currentColor" />
       </span>
-      <div className="font-[800] text-[12.5px] leading-[1.2] text-white [text-shadow:0_2px_8px_rgba(0,0,0,0.6)]">
+      <div className="font-[800] text-caption leading-[1.2] text-white [text-shadow:0_2px_8px_rgba(0,0,0,0.6)]">
         WHY THE OCEAN <span className="text-cv-accent">GLOWS AT NIGHT</span>
       </div>
       <div className="mt-2 h-[3px] overflow-hidden rounded-full bg-white/20">
@@ -71,14 +71,13 @@ function FacelessPhone(): React.ReactElement {
 function AvatarPreview(): React.ReactElement {
   return (
     <div
-      className="relative flex aspect-[9/16] h-full max-h-[300px] flex-col items-center justify-center overflow-hidden rounded-[16px] border border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.5)]"
-      style={{ background: "linear-gradient(165deg,#2e1c4a 0%,#160c26 100%)" }}
+      className="bg-cv-mode-avatar relative flex aspect-[9/16] h-full max-h-[300px] flex-col items-center justify-center overflow-hidden rounded-lg border border-white/15 shadow-md"
       aria-hidden
     >
       <span className="flex h-16 w-16 items-center justify-center rounded-full border border-white/25 bg-white/10 text-white">
         <UserRound className="h-8 w-8" strokeWidth={1.6} />
       </span>
-      <div className="mt-3 rounded-full border border-white/15 bg-black/45 px-2.5 py-1 font-mono text-[9.5px] font-semibold text-white">
+      <div className="mt-3 rounded-full border border-white/15 bg-black/45 px-2.5 py-1 font-mono text-caption font-semibold text-white">
         Maya · UGC creator
       </div>
       {/* speaking indicator */}
@@ -91,7 +90,7 @@ function AvatarPreview(): React.ReactElement {
           />
         ))}
       </div>
-      <div className="absolute bottom-3 left-3 right-3 rounded-lg bg-black/45 px-2.5 py-1.5 text-center text-[10.5px] font-bold text-white">
+      <div className="absolute bottom-3 left-3 right-3 rounded-lg bg-black/45 px-2.5 py-1.5 text-center text-caption font-bold text-white">
         &ldquo;I tried it for 30 days&hellip;&rdquo;
       </div>
     </div>
@@ -101,17 +100,16 @@ function AvatarPreview(): React.ReactElement {
 function TalkingPreview(): React.ReactElement {
   return (
     <div
-      className="relative flex aspect-square h-[190px] flex-col items-center justify-center overflow-hidden rounded-[16px] border border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.5)]"
-      style={{ background: "linear-gradient(165deg,#123a33 0%,#0a201b 100%)" }}
+      className="bg-cv-mode-talking-character relative flex aspect-square h-[190px] flex-col items-center justify-center overflow-hidden rounded-lg border border-white/15 shadow-md"
       aria-hidden
     >
       <span className="flex h-14 w-14 items-center justify-center rounded-full border border-white/25 bg-white/10 text-white">
         <MessagesSquare className="h-6 w-6" strokeWidth={1.6} />
       </span>
-      <div className="absolute bottom-3 left-3 right-3 rounded-lg bg-black/45 px-2.5 py-1.5 text-center text-[10.5px] font-bold text-white">
+      <div className="absolute bottom-3 left-3 right-3 rounded-lg bg-black/45 px-2.5 py-1.5 text-center text-caption font-bold text-white">
         POV: your dog <span className="text-cv-accent">explains Mondays</span>
       </div>
-      <span className="absolute right-3 top-3 rounded-md border border-white/15 bg-black/45 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-white">
+      <span className="absolute right-3 top-3 rounded-md border border-white/15 bg-black/45 px-1.5 py-0.5 font-mono text-caption font-semibold text-white">
         1:1
       </span>
     </div>
@@ -121,15 +119,14 @@ function TalkingPreview(): React.ReactElement {
 function GameplayPreview(): React.ReactElement {
   return (
     <div
-      className="relative flex aspect-[9/16] h-[190px] flex-col overflow-hidden rounded-[16px] border border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.5)]"
+      className="relative flex aspect-[9/16] h-[190px] flex-col overflow-hidden rounded-lg border border-white/15 shadow-md"
       aria-hidden
     >
       {/* caption half */}
       <div
-        className="flex flex-1 items-center justify-center px-2 text-center"
-        style={{ background: "linear-gradient(165deg,#3d2712 0%,#20130a 100%)" }}
+        className="bg-cv-mode-gameplay flex flex-1 items-center justify-center px-2 text-center"
       >
-        <span className="text-[9.5px] font-bold leading-[1.3] text-white">
+        <span className="text-caption font-bold leading-[1.3] text-white">
           THE INTERVIEW THAT <span className="text-cv-accent">WENT WRONG</span>
         </span>
       </div>
@@ -138,7 +135,7 @@ function GameplayPreview(): React.ReactElement {
         className="relative flex flex-1 items-center justify-center"
         style={{
           background:
-            "repeating-linear-gradient(115deg, rgba(255,255,255,0.07) 0 10px, transparent 10px 20px), linear-gradient(165deg,#33220f 0%,#160c05 100%)",
+            `repeating-linear-gradient(115deg, rgba(255,255,255,0.07) 0 10px, transparent 10px 20px), ${THUMB_GRADIENTS[3]}`,
         }}
       >
         <Gamepad2 className="h-5 w-5 text-white/80" strokeWidth={1.6} />
@@ -151,24 +148,24 @@ function ProductPreview(): React.ReactElement {
   return (
     <div className="flex h-[190px] w-full max-w-[240px] flex-col justify-center gap-2.5" aria-hidden>
       {/* link-in mini UI */}
-      <div className="flex items-center gap-2 rounded-[10px] border border-cv-border-strong bg-cv-bg-deep px-3 py-2">
+      <div className="flex items-center gap-2 rounded-md border border-cv-border-strong bg-cv-bg-deep px-3 py-2">
         <Link2 className="h-3.5 w-3.5 shrink-0 text-cv-text-secondary" />
-        <span className="flex-1 truncate font-mono text-[10px] text-cv-text-secondary">
+        <span className="flex-1 truncate font-mono text-caption text-cv-text-secondary">
           store.com/products/glow-mug
         </span>
-        <span className="rounded-md bg-cv-accent px-2 py-1 font-mono text-[9px] font-bold text-cv-accent-ink">
+        <span className="rounded-md bg-cv-accent px-2 py-1 font-mono text-caption font-bold text-cv-accent-ink">
           FETCH
         </span>
       </div>
       {/* 1:1 ad-out */}
       <div
-        className="relative flex aspect-square w-full flex-col items-center justify-center overflow-hidden rounded-[14px] border border-white/15"
-        style={{ background: "linear-gradient(165deg,#33220f 0%,#160c05 100%)" }}
+        className="relative flex aspect-square w-full flex-col items-center justify-center overflow-hidden rounded-lg border border-white/15"
+        style={{ background: THUMB_GRADIENTS[3] }}
       >
         <span className="flex h-12 w-12 items-center justify-center rounded-full border border-white/25 bg-white/10 text-white">
           <ShoppingBag className="h-5 w-5" strokeWidth={1.6} />
         </span>
-        <span className="absolute bottom-2.5 left-2.5 rounded-md bg-cv-accent px-2 py-1 font-mono text-[9px] font-bold text-cv-accent-ink">
+        <span className="absolute bottom-2.5 left-2.5 rounded-md bg-cv-accent px-2 py-1 font-mono text-caption font-bold text-cv-accent-ink">
           $29 · SHOP NOW
         </span>
       </div>
@@ -190,13 +187,13 @@ function ClipsPreview(): React.ReactElement {
       {/* long-form source */}
       <div className="w-full max-w-[340px]">
         <div
-          className="relative flex aspect-video items-center justify-center overflow-hidden rounded-[14px] border border-white/15"
-          style={{ background: "linear-gradient(165deg,#301a1a 0%,#150808 100%)" }}
+          className="relative flex aspect-video items-center justify-center overflow-hidden rounded-lg border border-white/15"
+          style={{ background: THUMB_GRADIENTS[5] }}
         >
           <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white/[0.12] text-white">
             <Play className="h-3.5 w-3.5 translate-x-px" fill="currentColor" />
           </span>
-          <span className="absolute left-2.5 top-2.5 rounded-md border border-white/15 bg-black/45 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-white">
+          <span className="absolute left-2.5 top-2.5 rounded-md border border-white/15 bg-black/45 px-1.5 py-0.5 font-mono text-caption font-semibold text-white">
             podcast_ep42.mp4 · 48:12
           </span>
         </div>
@@ -210,7 +207,7 @@ function ClipsPreview(): React.ReactElement {
             />
           ))}
         </div>
-        <div className="mt-1.5 font-mono text-[10px] text-cv-text-tertiary">
+        <div className="mt-1.5 font-mono text-caption text-cv-text-tertiary">
           3 viral moments detected
         </div>
       </div>
@@ -222,14 +219,14 @@ function ClipsPreview(): React.ReactElement {
         {clips.map((c, i) => (
           <div key={c.t} className="w-[86px]">
             <div
-              className="relative flex aspect-[9/16] items-end overflow-hidden rounded-[10px] border border-white/15 p-1.5"
+              className="relative flex aspect-[9/16] items-end overflow-hidden rounded-md border border-white/15 p-1.5"
               style={{ background: THREE_CLIP_GRADS[i] }}
             >
-              <span className="rounded bg-black/50 px-1 py-0.5 font-mono text-[8.5px] font-semibold text-white">
+              <span className="rounded-xs bg-black/50 px-1 py-0.5 font-mono text-caption font-semibold text-white">
                 {c.t}
               </span>
             </div>
-            <div className="mt-1.5 text-center font-mono text-[9.5px] font-semibold text-cv-accent">
+            <div className="mt-1.5 text-center font-mono text-caption font-semibold text-cv-accent">
               {c.score} viral score
             </div>
           </div>
@@ -239,11 +236,7 @@ function ClipsPreview(): React.ReactElement {
   );
 }
 
-const THREE_CLIP_GRADS = [
-  "linear-gradient(160deg,#2a1836,#120a1c)",
-  "linear-gradient(160deg,#0f2b28,#08140f)",
-  "linear-gradient(160deg,#0d1c33,#070d18)",
-];
+const THREE_CLIP_GRADS = [THUMB_GRADIENTS[1], THUMB_GRADIENTS[2], THUMB_GRADIENTS[4]];
 
 /* ── Section ─────────────────────────────────────────────────────────── */
 
@@ -251,7 +244,7 @@ export function LandingFeatures(): React.ReactElement {
   return (
     <section
       id="features"
-      className="mx-auto max-w-[1180px] scroll-mt-24 px-4 py-20 sm:px-6 sm:py-24 lg:px-10"
+      className="mx-auto max-w-page scroll-mt-24 px-4 py-20 sm:px-6 sm:py-24 lg:px-10"
       aria-labelledby="features-heading"
     >
       <Reveal className="mb-12 text-center sm:mb-13">
@@ -272,10 +265,10 @@ export function LandingFeatures(): React.ReactElement {
         <Reveal className={`${cardShell} sm:col-span-2 lg:col-span-4`}>
           <div className="flex h-full flex-col gap-6 p-6 sm:p-8 md:flex-row md:items-center">
             <div className="flex-1">
-              <h3 className="font-display text-[22px] font-bold tracking-tight text-cv-text-primary">
+              <h3 className="font-display text-2xl font-bold tracking-tight text-cv-text-primary">
                 Faceless video
               </h3>
-              <p className="mt-2 max-w-[46ch] text-[14.5px] leading-relaxed text-cv-text-secondary">
+              <p className="mt-2 max-w-[46ch] text-body leading-relaxed text-cv-text-secondary">
                 Narrated shorts from a one-line brief. The pipeline writes the
                 script, records the voice, times the captions and scores the
                 music &mdash; no camera required.
@@ -291,7 +284,7 @@ export function LandingFeatures(): React.ReactElement {
                   </li>
                 ))}
               </ul>
-              <div className="mt-6 flex items-center gap-5">
+              <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3">
                 <CreateLink label="Create a faceless video" />
                 <FormatBadges formats={["9:16", "1:1", "16:9"]} />
               </div>
@@ -316,7 +309,7 @@ export function LandingFeatures(): React.ReactElement {
             <h3 className="font-display text-lg font-bold tracking-tight text-cv-text-primary">
               Avatar
             </h3>
-            <p className="mt-1.5 text-[13px] leading-normal text-cv-text-secondary">
+            <p className="mt-1.5 text-label leading-normal text-cv-text-secondary">
               Presenter-led clips for explainers, UGC and direct-response ads.
             </p>
             <div className="mt-3.5 flex items-center justify-between">
@@ -335,7 +328,7 @@ export function LandingFeatures(): React.ReactElement {
             <h3 className="font-display text-lg font-bold tracking-tight text-cv-text-primary">
               Talking character
             </h3>
-            <p className="mt-1.5 text-[13px] leading-normal text-cv-text-secondary">
+            <p className="mt-1.5 text-label leading-normal text-cv-text-secondary">
               Character-led shorts with expressive delivery, framed for the feed.
             </p>
             <div className="mt-3.5 flex items-center justify-between">
@@ -354,7 +347,7 @@ export function LandingFeatures(): React.ReactElement {
             <h3 className="font-display text-lg font-bold tracking-tight text-cv-text-primary">
               Product video
             </h3>
-            <p className="mt-1.5 text-[13px] leading-normal text-cv-text-secondary">
+            <p className="mt-1.5 text-label leading-normal text-cv-text-secondary">
               Drop a product link &mdash; we pull the images, write the hook, cut the ad.
             </p>
             <div className="mt-3.5 flex items-center justify-between">
@@ -373,7 +366,7 @@ export function LandingFeatures(): React.ReactElement {
             <h3 className="font-display text-lg font-bold tracking-tight text-cv-text-primary">
               Gameplay
             </h3>
-            <p className="mt-1.5 text-[13px] leading-normal text-cv-text-secondary">
+            <p className="mt-1.5 text-label leading-normal text-cv-text-secondary">
               Story on top, portrait gameplay underneath &mdash; the retention format.
             </p>
             <div className="mt-3.5 flex items-center justify-between">
@@ -387,15 +380,15 @@ export function LandingFeatures(): React.ReactElement {
         <Reveal className={`${cardShell} sm:col-span-2 lg:col-span-6`}>
           <div className="flex h-full flex-col gap-7 p-6 sm:p-8 lg:flex-row lg:items-center">
             <div className="lg:w-[300px] lg:shrink-0">
-              <h3 className="flex items-center gap-2 font-display text-[22px] font-bold tracking-tight text-cv-text-primary">
+              <h3 className="flex items-center gap-2 font-display text-2xl font-bold tracking-tight text-cv-text-primary">
                 <Scissors className="h-5 w-5 text-cv-accent" strokeWidth={1.8} aria-hidden />
                 AI Clips
               </h3>
-              <p className="mt-2 text-[14.5px] leading-relaxed text-cv-text-secondary">
+              <p className="mt-2 text-body leading-relaxed text-cv-text-secondary">
                 Upload one long recording. We find the moments worth posting,
                 reframe them vertical and caption every word.
               </p>
-              <div className="mt-5 flex items-center gap-5">
+              <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3">
                 <CreateLink label="Clip a recording" />
                 <FormatBadges formats={["9:16"]} />
               </div>

@@ -9,8 +9,10 @@ import {
   type BillingPlanId,
 } from "@/lib/billing/credits";
 import type { CreditAccountRow } from "@/lib/types/database";
+import { buttonClasses } from "@/app/components/ui/Button";
 import { cn } from "@/lib/utils";
-import { BadgeCheck, Coins, CreditCard, Sparkles } from "lucide-react";
+import { CoinIcon, CrownIcon } from "@/app/components/icons/BrandIcons";
+import { BadgeCheck, CreditCard } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -42,7 +44,7 @@ function IntervalToggle({
 }): React.ReactElement {
   return (
     <div
-      className="inline-flex items-center rounded-full border border-cv-border bg-cv-bg-elevated p-1"
+      className="inline-flex items-center gap-0.5 rounded-md border border-cv-border bg-cv-bg-deep p-[3px]"
       role="group"
       aria-label="Billing interval"
     >
@@ -53,9 +55,9 @@ function IntervalToggle({
           aria-pressed={interval === value}
           onClick={() => onChange(value)}
           className={cn(
-            "flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors",
+            "flex h-8 items-center gap-1.5 rounded-sm px-3 text-label font-medium transition-colors duration-fast ease-cv focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
             interval === value
-              ? "bg-cv-accent text-cv-accent-ink"
+              ? "bg-cv-bg-elevated text-cv-text-primary shadow-[inset_0_0_0_1px_var(--cv-border-strong)]"
               : "text-cv-text-secondary hover:text-cv-text-primary",
           )}
         >
@@ -63,10 +65,7 @@ function IntervalToggle({
           {value === "yearly" ? (
             <span
               className={cn(
-                "rounded-full px-1.5 py-px font-mono text-[9px] font-bold",
-                interval === "yearly"
-                  ? "bg-cv-accent-ink/15 text-cv-accent-ink"
-                  : "bg-cv-gold-wash text-cv-gold-bright",
+                "rounded-full border border-cv-success/30 bg-cv-success/12 px-1.5 text-caption font-medium text-cv-success",
               )}
             >
               Up to 18% off
@@ -105,52 +104,52 @@ function PlanCard({
   return (
     <li
       className={cn(
-        "relative flex flex-col rounded-2xl border p-4",
+        "relative flex flex-col rounded-lg border p-5",
         isCurrentGroup
-          ? "border-cv-gold-muted bg-cv-gold-subtle"
+          ? "border-cv-gold-muted bg-cv-accent-wash"
           : featured
-            ? "border-cv-border-strong bg-cv-bg-elevated/60"
-            : "border-cv-border bg-cv-bg-elevated/40",
+            ? "border-cv-gold-muted bg-cv-bg-card"
+            : "border-cv-border bg-cv-bg-card",
       )}
     >
       {isCurrentGroup ? (
-        <span className="absolute -top-[10px] left-4 flex items-center gap-1 rounded-md bg-cv-accent px-2 py-1 font-mono text-[9.5px] font-semibold tracking-[0.08em] text-cv-accent-ink">
+        <span className="absolute -top-[11px] left-4 inline-flex h-[22px] items-center gap-1 rounded-full border border-cv-gold-muted bg-cv-bg-deep px-2 text-caption font-medium text-cv-accent">
           <BadgeCheck className="h-3 w-3" aria-hidden />
-          CURRENT PLAN
+          Current plan
         </span>
       ) : featured ? (
-        <span className="absolute -top-[10px] left-4 rounded-md border border-cv-gold-muted bg-cv-bg-deep px-2 py-1 font-mono text-[9.5px] font-semibold tracking-[0.08em] text-cv-gold-bright">
-          POPULAR
+        <span className="absolute -top-[11px] left-4 inline-flex h-[22px] items-center rounded-full border border-cv-border-strong bg-cv-bg-deep px-2 text-caption font-medium text-cv-text-primary">
+          Most popular
         </span>
       ) : null}
 
-      <p className="text-sm font-semibold text-cv-text-primary">{title}</p>
-      <div className="mt-1 flex items-baseline gap-1">
-        <span className="text-2xl font-semibold tracking-tight text-cv-text-primary">
+      <p className="text-title font-semibold text-cv-text-primary">{title}</p>
+      <div className="mt-2 flex items-baseline gap-1">
+        <span className="font-mono text-stat font-semibold tabular-nums text-cv-text-primary">
           ${price}
         </span>
-        <span className="text-xs text-cv-text-tertiary">
+        <span className="text-caption text-cv-text-tertiary">
           /mo{interval === "yearly" ? " · billed yearly" : ""}
         </span>
       </div>
-      <p className="mt-2 flex items-center gap-1.5 text-xs font-medium text-cv-gold-bright">
-        <Coins className="h-3.5 w-3.5" aria-hidden />
-        {basePlan.credits.toLocaleString()} credits/mo
+      <p className="mt-3 flex items-center gap-1.5 text-label font-medium text-cv-text-primary">
+        <CoinIcon className="size-4" />
+        <span className="font-mono tabular-nums">{basePlan.credits.toLocaleString()}</span> credits/mo
       </p>
-      <p className="mt-1 text-xs text-cv-text-tertiary">
+      <p className="mt-1 text-caption text-cv-text-tertiary">
         {interval === "yearly" ? `$${(basePlan.annualMonthlyPrice * 12).toLocaleString()} billed yearly. ` : ""}
         Credits refresh monthly and do not roll over.
       </p>
 
-      <div className="mt-auto pt-4">
+      <div className="mt-auto pt-5">
         {isCurrentBase ? (
-          <PaymentButton portal className="flex w-full items-center justify-center rounded-[10px] border border-cv-gold-muted px-3 py-2 text-xs font-semibold text-cv-gold-bright" />
+          <PaymentButton portal className={buttonClasses({ variant: "secondary", size: "md", className: "w-full" })} />
         ) : isLower ? (
-          <p className="py-2 text-center text-xs text-cv-text-tertiary">Downgrades unavailable</p>
+          <p className="flex h-10 items-center justify-center text-caption text-cv-text-tertiary">Downgrades unavailable</p>
         ) : (
           <PaymentButton plan={basePlan.id} interval={interval} upgradeFrom={currentPlan?.id}
             disabled={upgradesBlocked || Boolean(pendingPlanId && pendingPlanId !== basePlan.id)} resume={pendingPlanId === basePlan.id}
-            className="flex w-full items-center justify-center rounded-[10px] bg-cv-accent px-3 py-2 text-xs font-semibold text-cv-accent-ink disabled:opacity-60" />
+            className={buttonClasses({ variant: "primary", size: "md", className: "w-full" })} />
         )}
       </div>
     </li>
@@ -171,7 +170,7 @@ function PlanGrid({
   pendingPlanId?: string | null;
 }): React.ReactElement {
   return (
-    <ul className={cn("grid items-stretch gap-4 pt-2", columnsClassName)}>
+    <ul className={cn("grid items-stretch gap-4 pt-3", columnsClassName)}>
       {planGroups.map((group) => (
         <PlanCard
           key={group.planIds[0]}
@@ -240,44 +239,41 @@ export function BillingView({
         message="No credits available."
         onDismiss={() => setNoCreditsToastDismissed(true)}
       />
-      <div className="cv-scrollbar-dashboard min-h-0 flex-1 overflow-y-auto overscroll-contain pr-1">
-        <div className="space-y-6 pb-6">
-          <div className="border-b border-cv-border pb-5">
-            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-cv-text-tertiary">
-              Billing
-            </p>
-            <h1 className="mt-2 text-2xl font-semibold tracking-tight text-cv-text-primary">
+      <div className="cv-scrollbar-dashboard -mx-[var(--cv-gutter,0px)] -mt-[var(--cv-gutter-top,0px)] min-h-0 flex-1 overflow-y-auto overscroll-contain px-[var(--cv-gutter,0px)] pt-[var(--cv-gutter-top,0px)]">
+        <div className="mx-auto flex w-full max-w-page flex-col gap-6 pb-12">
+          <div className="border-b border-cv-border pb-4">
+            <h1 className="font-display text-page-title font-semibold tracking-[-0.02em] text-cv-text-primary">
               {isSubscribed ? "Credits & plan" : "Choose your plan"}
             </h1>
-            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-cv-text-secondary">
+            <p className="mt-0.5 max-w-[60ch] text-body text-cv-text-secondary">
               {isSubscribed
                 ? "Your current credit balance and active subscription plan."
                 : "Pick a plan to keep generating. Every plan refills credits monthly. Secure checkout is provided by Dodo Payments."}
             </p>
-            {syncError && <div role="alert" className="mt-3 rounded-lg border border-cv-border p-3 text-sm text-cv-text-secondary"><p>{syncError}</p><button type="button" onClick={() => router.refresh()} className="mt-2 font-semibold underline">Refresh billing status</button></div>}
-            {pendingPlanId && <p role="status" className="mt-3 text-sm text-cv-gold-bright">Upgrade to {getBillingPlan(pendingPlanId)?.name ?? "your selected plan"} pending. Complete its checkout, or refresh if payment already succeeded. Credits update after verification.</p>}
-            {access.blocked && <p role="alert" className="mt-3 text-sm text-red-500">{access.message}</p>}
+            {syncError && <div role="alert" className="mt-4 rounded-lg border border-cv-warning/30 bg-cv-warning/8 p-4 text-body text-cv-text-secondary"><p>{syncError}</p><button type="button" onClick={() => router.refresh()} className="mt-2 rounded-xs font-semibold text-cv-text-primary underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent">Refresh billing status</button></div>}
+            {pendingPlanId && <p role="status" className="mt-4 rounded-lg border border-cv-gold-muted bg-cv-accent-wash p-4 text-body text-cv-text-primary">Upgrade to {getBillingPlan(pendingPlanId)?.name ?? "your selected plan"} pending. Complete its checkout, or refresh if payment already succeeded. Credits update after verification.</p>}
+            {access.blocked && <p role="alert" className="mt-4 rounded-lg border border-cv-danger/30 bg-cv-danger/8 p-4 text-body text-cv-danger">{access.message}</p>}
             {access.subscriptionId && !currentPlan && <div className="mt-4"><PaymentButton portal /></div>}
-            {access.cancelAtPeriodEnd && <p className="mt-3 text-sm text-cv-text-secondary">Cancellation is scheduled. Your paid access continues until {formatDate(access.renewalAt ?? null)}. Resume renewal in Manage billing before upgrading.</p>}
-            {confirming && <p role="status" className="mt-3 text-sm text-cv-text-secondary">
+            {access.cancelAtPeriodEnd && <p className="mt-4 rounded-lg border border-cv-border bg-cv-bg-card p-4 text-body text-cv-text-secondary">Cancellation is scheduled. Your paid access continues until {formatDate(access.renewalAt ?? null)}. Resume renewal in Manage billing before upgrading.</p>}
+            {confirming && <p role="status" className="mt-4 rounded-lg border border-cv-info/30 bg-cv-info/8 p-4 text-body text-cv-text-secondary">
               {!access.blocked && (searchParams.get("upgrade") ? currentPlanId === searchParams.get("upgrade") : Boolean(account?.plan_id)) ? "Your paid plan is active." : "We’re waiting for payment confirmation. Credits appear after your payment is verified; this can take several minutes. You can refresh this page later."}
             </p>}
-            {searchParams.get("billing") === "cancelled" && <p role="status" className="mt-3 text-sm text-cv-text-secondary">Checkout was closed. No new credits have been added.</p>}
+            {searchParams.get("billing") === "cancelled" && <p role="status" className="mt-4 rounded-lg border border-cv-border bg-cv-bg-card p-4 text-body text-cv-text-secondary">Checkout was closed. No new credits have been added.</p>}
           </div>
 
         {isSubscribed ? (
-          <section className="grid gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
+          <section className="grid gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
             {/* Balance + plan details */}
-            <div className="flex flex-col rounded-2xl border border-cv-border bg-cv-bg-surface/80 p-5">
+            <div className="flex flex-col self-start rounded-lg border border-cv-border bg-cv-bg-surface p-5">
               <div className="flex items-center gap-3">
-                <span className="flex h-11 w-11 items-center justify-center rounded-xl border border-cv-border bg-cv-gold-subtle text-cv-gold-bright">
-                  <Coins className="h-5 w-5" aria-hidden />
+                <span className="flex size-10 items-center justify-center rounded-md border border-cv-border bg-cv-bg-deep text-cv-accent">
+                  <CoinIcon className="size-6" />
                 </span>
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-wide text-cv-text-tertiary">
+                  <p className="text-caption text-cv-text-tertiary">
                     Available credits
                   </p>
-                  <p className="font-mono text-3xl font-semibold tabular-nums text-cv-text-primary">
+                  <p className="font-mono text-stat font-semibold tabular-nums text-cv-accent">
                     {balance.toLocaleString()}
                   </p>
                 </div>
@@ -287,21 +283,21 @@ export function BillingView({
                 <div className="mt-4">
                   <div className="h-1.5 overflow-hidden rounded-full bg-cv-bg-deep">
                     <div
-                      className="h-full rounded-full bg-cv-gold-bright"
+                      className="h-full rounded-full bg-cv-accent"
                       style={{ width: `${usagePct}%` }}
                     />
                   </div>
-                  <p className="mt-1.5 text-[11px] text-cv-text-tertiary">
+                  <p className="mt-2 text-caption text-cv-text-tertiary">
                     of {currentPlan.credits.toLocaleString()} monthly plan credits
                   </p>
                 </div>
               ) : null}
 
-              <dl className="mt-4 space-y-2 rounded-xl border border-cv-border bg-cv-bg-deep/45 p-3 text-xs">
+              <dl className="mt-5 space-y-2 rounded-sm border border-cv-border bg-cv-bg-deep/50 p-3 text-caption">
                 <div className="flex justify-between gap-3">
                   <dt className="text-cv-text-tertiary">Plan</dt>
-                  <dd className="flex items-center gap-1.5 font-medium text-cv-gold-bright">
-                    <BadgeCheck className="h-3.5 w-3.5" aria-hidden />
+                  <dd className="flex items-center gap-1.5 font-medium text-cv-text-primary">
+                    <CrownIcon className="size-3.5" />
                     {currentPlan?.name ?? currentPlanId}
                   </dd>
                 </div>
@@ -322,15 +318,15 @@ export function BillingView({
             </div>
 
             {/* Upgrade / add credits */}
-            <div className="rounded-2xl border border-cv-border bg-cv-bg-surface/80 p-5">
+            <div className="rounded-lg border border-cv-border bg-cv-bg-surface p-5">
               <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-center gap-2">
-                  <CreditCard className="h-4 w-4 text-cv-gold-bright" aria-hidden />
-                  <h2 className="text-sm font-semibold text-cv-text-primary">
+                  <CreditCard className="h-4 w-4 text-cv-text-tertiary" aria-hidden />
+                  <h2 className="font-sans text-section font-semibold tracking-[-0.01em] text-cv-text-primary">
                     Plans
                   </h2>
                 </div>
-                <span className="text-xs text-cv-text-secondary">{interval === "yearly" ? "Yearly billing" : "Monthly billing"} · upgrades start a new billing cycle</span>
+                <span className="text-caption text-cv-text-tertiary">{interval === "yearly" ? "Yearly billing" : "Monthly billing"} · upgrades start a new billing cycle</span>
               </div>
               <PlanGrid
                 interval={interval}
@@ -342,19 +338,19 @@ export function BillingView({
             </div>
           </section>
         ) : (
-          <section className="space-y-5">
+          <section className="space-y-6">
             {/* Free plan summary */}
-            <div className="flex flex-col gap-3 rounded-2xl border border-cv-border bg-cv-bg-surface/80 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-4 rounded-lg border border-cv-border bg-cv-bg-surface p-5 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-3">
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-cv-border bg-cv-gold-subtle text-cv-gold-bright">
-                  <Sparkles className="h-4 w-4" aria-hidden />
+                <span className="flex size-10 items-center justify-center rounded-md border border-cv-border bg-cv-bg-deep text-cv-text-secondary">
+                  <CrownIcon className="size-5" />
                 </span>
                 <div>
-                  <p className="text-sm font-semibold text-cv-text-primary">
+                  <p className="text-title font-semibold text-cv-text-primary">
                     Free plan
                   </p>
-                  <p className="text-xs text-cv-text-secondary">
-                    <span className="font-mono font-semibold tabular-nums text-cv-gold-bright">
+                  <p className="text-body text-cv-text-secondary">
+                    <span className="font-mono font-semibold tabular-nums text-cv-accent">
                       {balance.toLocaleString()}
                     </span>{" "}
                     credits remaining

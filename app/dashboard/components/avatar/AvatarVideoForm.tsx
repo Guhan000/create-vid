@@ -6,6 +6,7 @@ import { VideoPreviewPanel } from "@/app/dashboard/components/faceless/VideoPrev
 import { PickerModal } from "@/app/dashboard/components/faceless/PickerModal";
 import { estimateVideoCredits } from "@/lib/billing/credits";
 import { MAX_VIDEO_PROMPT_LENGTH } from "@/lib/video-script/limits";
+import { buttonClasses } from "@/app/components/ui/Button";
 import { cn } from "@/lib/utils";
 import {
   ASPECT_RATIOS,
@@ -39,6 +40,7 @@ import {
   GenerateBar,
   OptionCard,
   SegmentedControl,
+  SettingGrid,
   SettingRow,
 } from "@/app/dashboard/components/create/ui";
 import { useCreditBalance } from "@/app/dashboard/components/create/useCreditBalance";
@@ -82,14 +84,14 @@ const CAPTION_PLACEMENTS: { id: CaptionPlacement; label: string }[] = [
   { id: "bottom", label: "Bottom" },
 ];
 
-const CAPTION_TEXT_COLORS = ["#FFFFFF", "#FDE047", "#BEF264", "#DFF7FF", "#FFEDD5"];
+const CAPTION_TEXT_COLORS = ["#FFFFFF", "#FDE047", "#BEF264", "#DFF7FF", "#FFEDD5"]; // design-tokens-ignore: caption content colors
 const CAPTION_BACKGROUND_COLORS = [
-  "#7C2D12",
-  "#1D4ED8",
+  "#7C2D12", // design-tokens-ignore
+  "#1D4ED8", // design-tokens-ignore
   "transparent",
-  "#000000",
-  "#111827",
-  "#052E16",
+  "#000000", // design-tokens-ignore
+  "#111827", // design-tokens-ignore
+  "#052E16", // design-tokens-ignore
 ];
 
 function PlayingBars({ label }: { label: string }): React.ReactElement {
@@ -102,7 +104,7 @@ function PlayingBars({ label }: { label: string }): React.ReactElement {
       {[0, 1, 2].map((i) => (
         <span
           key={i}
-          className="block w-[3px] rounded-sm bg-cv-gold-bright"
+          className="block w-[3px] rounded-xs bg-cv-accent motion-reduce:[animation:none!important]"
           style={{
             height: "12px",
             animation: `cvBars 900ms ease-in-out ${i * 120}ms infinite`,
@@ -115,8 +117,7 @@ function PlayingBars({ label }: { label: string }): React.ReactElement {
   );
 }
 
-const MONO_KICKER_CLASS =
-  "font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-cv-text-tertiary";
+const MONO_KICKER_CLASS = "text-caption font-medium text-cv-text-tertiary";
 const NO_CREDITS_BILLING_PATH = "/dashboard/billing?notice=no-credits";
 
 function isZeroCreditError(message: string): boolean {
@@ -146,7 +147,12 @@ function PreviewButton({
       }}
       disabled={disabled}
       aria-label={ariaLabel}
-      className="inline-flex h-11 w-11 touch-manipulation items-center justify-center rounded-lg border border-cv-border bg-cv-bg-deep/70 text-cv-gold-bright transition hover:border-cv-border-strong hover:bg-cv-bg-elevated disabled:pointer-events-none disabled:opacity-40"
+      className={cn(
+        "inline-flex size-11 touch-manipulation items-center justify-center rounded-full border transition-colors duration-fast ease-cv focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent disabled:pointer-events-none disabled:opacity-45",
+        isPlaying
+          ? "border-transparent bg-cv-accent text-cv-accent-ink hover:bg-cv-accent-hover"
+          : "border-cv-border-strong bg-cv-bg-elevated text-cv-text-primary hover:bg-cv-bg-deep",
+      )}
     >
       {loading ? (
         <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
@@ -636,7 +642,7 @@ export function AvatarVideoForm({
       <audio ref={voicePreviewAudioRef} className="hidden" playsInline preload="none" />
       <audio ref={musicPreviewAudioRef} className="hidden" playsInline preload="none" />
       <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-        <div className="grid min-h-0 flex-1 grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="mx-auto grid min-h-0 w-full max-w-workspace flex-1 grid-cols-1 gap-8 xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="cv-scrollbar-dashboard min-h-0 flex-1 basis-0 overflow-y-auto overflow-x-hidden px-1">
           <div className="mx-auto w-full max-w-3xl">
             <div>
@@ -664,7 +670,7 @@ export function AvatarVideoForm({
                         ? "Example: a chaotic 3D capybara CEO explains why this app saves creators hours, with fast meme energy and a punchy CTA..."
                         : "Describe your avatar video: hook, product, audience, talking points, tone, and CTA..."
                   }
-                  className="min-h-[104px] w-full resize-y rounded-lg border border-cv-border bg-cv-bg-deep/60 px-3.5 py-2.5 text-sm leading-relaxed text-cv-text-primary transition placeholder:text-cv-text-tertiary focus:border-cv-gold focus:outline-none"
+                  className="min-h-[140px] w-full resize-y rounded-md border border-cv-border bg-cv-bg-deep px-4 py-3 text-body-lg text-cv-text-primary transition-[border-color,box-shadow] duration-fast ease-cv placeholder:text-cv-text-tertiary hover:border-cv-border-strong focus:border-cv-border-strong focus:shadow-glow focus:outline-none"
                 />
               </label>
             </FormSection>
@@ -675,15 +681,15 @@ export function AvatarVideoForm({
               >
                 <div className="cv-scrollbar-dashboard max-h-[min(340px,44vh)] overflow-y-auto rounded-lg border border-cv-border bg-cv-bg-deep/40 p-2">
                 {isAvatarOptionsLoading ? (
-                  <div className="rounded-lg border border-cv-border bg-cv-bg-elevated/50 p-4 text-sm text-cv-text-secondary">
+                  <div className="rounded-lg border border-cv-border bg-cv-bg-card p-4 text-body text-cv-text-secondary">
                     Loading avatar images...
                   </div>
                 ) : avatarOptionsError ? (
-                  <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-100">
+                  <div role="alert" className="rounded-lg border border-cv-danger/30 bg-cv-danger/8 p-4 text-body text-cv-danger">
                     {avatarOptionsError}
                   </div>
                 ) : avatarOptions.length === 0 ? (
-                  <div className="rounded-lg border border-cv-border bg-cv-bg-elevated/50 p-4 text-sm text-cv-text-secondary">
+                  <div className="rounded-lg border border-cv-border bg-cv-bg-card p-4 text-body text-cv-text-secondary">
                     No avatar images found. Upload files like{" "}
                     <span className="font-semibold text-cv-text-primary">
                       avatars/Bea.webp
@@ -705,13 +711,13 @@ export function AvatarVideoForm({
                           onClick={() => setAvatarPresetId(avatar.id)}
                           aria-pressed={selected}
                           className={cn(
-                            "group flex min-w-0 flex-col gap-1.5 rounded-lg border p-1.5 text-left transition-colors",
+                            "group flex min-w-0 flex-col gap-2 rounded-lg border p-2 text-left transition-colors duration-fast ease-cv focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
                             selected
-                              ? "border-cv-gold bg-cv-gold-subtle"
-                              : "border-cv-border bg-cv-bg-elevated/40 hover:border-cv-border-strong hover:bg-cv-bg-elevated",
+                              ? "border-cv-accent/70 bg-cv-accent/6 shadow-[0_0_0_1px_var(--cv-gold-muted)]"
+                              : "border-cv-border bg-cv-bg-card hover:border-cv-border-strong hover:bg-cv-bg-elevated",
                           )}
                         >
-                          <span className="relative block aspect-square w-full overflow-hidden rounded-md border border-cv-border bg-cv-bg-deep">
+                          <span className="relative block aspect-square w-full overflow-hidden rounded-sm border border-cv-border bg-cv-bg-deep">
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img
                               src={avatar.imageUrl}
@@ -720,7 +726,7 @@ export function AvatarVideoForm({
                               loading="lazy"
                             />
                           </span>
-                          <span className="min-w-0 truncate px-1 pb-1 text-[13px] font-semibold text-cv-text-primary">
+                          <span className="min-w-0 truncate px-1 pb-1 text-body font-semibold text-cv-text-primary">
                             {avatar.label}
                           </span>
                         </button>
@@ -754,7 +760,6 @@ export function AvatarVideoForm({
                     title={option.label}
                     meta={option.resolutionLabel}
                     description={option.description}
-                    className="p-2.5"
                   />
                 ))}
               </div>
@@ -764,8 +769,8 @@ export function AvatarVideoForm({
               title="Format"
             >
               <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
-                <div className="min-w-0 space-y-1.5">
-                  <span className="block text-xs font-medium text-cv-text-secondary">
+                <div className="min-w-0 space-y-2">
+                  <span className="block text-label font-medium text-cv-text-primary">
                     Aspect ratio
                   </span>
                   <SegmentedControl
@@ -778,8 +783,8 @@ export function AvatarVideoForm({
                     onChange={setAspect}
                   />
                 </div>
-                <div className="min-w-0 space-y-1.5">
-                  <span className="block text-xs font-medium text-cv-text-secondary">
+                <div className="min-w-0 space-y-2">
+                  <span className="block text-label font-medium text-cv-text-primary">
                     Duration
                   </span>
                   <SegmentedControl
@@ -819,13 +824,12 @@ export function AvatarVideoForm({
                         onSelect={() => setVoiceSource(option.id)}
                         title={option.label}
                         description={option.description}
-                        className="p-2.5"
                       />
                     ))}
                   </div>
                 ) : null}
 
-                <div className="space-y-2">
+                <SettingGrid>
                   {(!isTalkingCharacter || voiceSource === "manual") ? (
                     <SettingRow
                       icon={Mic}
@@ -852,7 +856,7 @@ export function AvatarVideoForm({
                     actionLabel="Change captions"
                     onClick={() => setPicker("caption")}
                   />
-                </div>
+                </SettingGrid>
               </div>
             </FormSection>
               </div>
@@ -871,10 +875,10 @@ export function AvatarVideoForm({
         </div>
 
          <aside className="hidden min-h-0 xl:block">
-                  <div className="cv-scrollbar-dashboard sticky top-0 max-h-[calc(100dvh-8.5rem)] space-y-3 overflow-y-auto pr-0.5">
+                  <div className="cv-scrollbar-dashboard sticky top-0 max-h-[calc(100dvh-8.5rem)] space-y-3 overflow-y-auto pb-6 pr-0.5">
                     <div className={cn(MONO_KICKER_CLASS, "flex items-baseline justify-between")}>
                       <span>Sample</span>
-                      <span className="normal-case tracking-normal text-cv-text-secondary">
+                      <span className="text-cv-text-secondary">
                         {isTalkingCharacter
                           ? "Talking character"
                           : "Avatar"}{" "}
@@ -905,24 +909,24 @@ export function AvatarVideoForm({
         }
       >
         <div className="flex h-full min-h-0 flex-col">
-          <div className="space-y-2.5 border-b border-cv-border/70 bg-cv-bg-surface/40 pb-3">
-            <label className="flex items-center gap-2 rounded-lg border border-cv-border bg-cv-bg-elevated/50 px-3 py-2">
-              <Search className="h-4 w-4 text-cv-text-tertiary" aria-hidden />
+          <div className="space-y-3 border-b border-cv-border pb-4">
+            <label className="flex h-10 items-center gap-2.5 rounded-md border border-cv-border bg-cv-bg-deep px-3 transition-[border-color,box-shadow] duration-fast hover:border-cv-border-strong focus-within:border-cv-border-strong focus-within:ring-3 focus-within:ring-cv-accent/35">
+              <Search className="h-4 w-4 shrink-0 text-cv-text-tertiary" aria-hidden />
               <input
                 value={voiceSearch}
                 onChange={(e) => setVoiceSearch(e.target.value)}
                 placeholder="Search UGC voices"
-                className="w-full bg-transparent text-sm text-cv-text-primary outline-none placeholder:text-cv-text-tertiary"
+                className="w-full bg-transparent text-body text-cv-text-primary outline-none placeholder:text-cv-text-tertiary"
               />
             </label>
             {voicePreviewError ? (
-              <p className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-100">
+              <p role="alert" className="rounded-lg border border-cv-danger/30 bg-cv-danger/8 px-3 py-2 text-caption text-cv-danger">
                 {voicePreviewError}
               </p>
             ) : null}
           </div>
 
-          <div className="cv-scrollbar-dashboard min-h-0 flex-1 overflow-y-auto pr-1 pt-3">
+          <div className="cv-scrollbar-dashboard min-h-0 flex-1 overflow-y-auto pr-1 pt-4">
             <ul className="space-y-2 sm:space-y-2.5">
               {filteredVoices.map((voice) => {
                 const selected = selectedVoiceId === voice.voiceId;
@@ -932,29 +936,29 @@ export function AvatarVideoForm({
                   <li
                     key={voice.id}
                     className={cn(
-                      "flex w-full items-stretch gap-2 rounded-xl border p-3 text-left transition sm:gap-3 sm:p-3.5",
+                      "flex w-full items-stretch gap-3 rounded-lg border p-4 text-left transition-colors duration-fast ease-cv sm:gap-4",
                       selected
-                        ? "border-cv-border-strong bg-cv-gold-subtle ring-1 ring-cv-gold-muted"
-                        : "border-cv-border bg-cv-bg-elevated/50 hover:border-cv-border-strong hover:bg-cv-bg-elevated",
+                        ? "border-cv-accent/70 bg-cv-accent/6 shadow-[0_0_0_1px_var(--cv-gold-muted)]"
+                        : "border-cv-border bg-cv-bg-card hover:border-cv-border-strong hover:bg-cv-bg-elevated",
                     )}
                   >
                     <button
                       type="button"
                       onClick={() => setSelectedVoiceId(voice.voiceId)}
-                      className="flex min-w-0 flex-1 flex-col gap-1 rounded-lg py-0.5 text-left transition hover:opacity-95"
+                      className="flex min-w-0 flex-1 flex-col gap-1 rounded-sm py-0.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent"
                     >
-                      <span className="flex items-center gap-2 text-sm font-semibold text-cv-text-primary">
+                      <span className="flex items-center gap-2 text-body font-semibold text-cv-text-primary">
                         {voice.label}
                         {isPlaying ? <PlayingBars label="Playing preview" /> : null}
                       </span>
-                      <span className="text-[11px] font-medium uppercase tracking-wide text-cv-text-tertiary">
+                      <span className="text-caption capitalize text-cv-text-tertiary">
                         {voice.tag}
                       </span>
-                      <span className="text-xs leading-relaxed text-cv-text-secondary">
+                      <span className="text-body text-cv-text-secondary">
                         {voice.description}
                       </span>
                     </button>
-                    <div className="flex shrink-0 flex-col items-center justify-center gap-1 border-l border-cv-border/60 pl-2 sm:pl-3">
+                    <div className="flex shrink-0 flex-col items-center justify-center gap-1">
                       <PreviewButton
                         isPlaying={isPlaying}
                         loading={isLoading}
@@ -965,7 +969,7 @@ export function AvatarVideoForm({
                         }}
                       />
                       {selected ? (
-                        <span className="text-[11px] font-medium text-cv-gold-bright">
+                        <span className="text-caption font-medium text-cv-accent">
                           Selected
                         </span>
                       ) : null}
@@ -976,19 +980,19 @@ export function AvatarVideoForm({
             </ul>
           </div>
 
-          <div className="sticky bottom-0 -mx-4 mt-3 flex items-center justify-between gap-4 border-t border-cv-border bg-cv-bg-deep px-4 pb-2 pt-3 sm:-mx-[26px] sm:px-[26px] sm:py-4">
+          <div className="sticky bottom-0 -mx-4 mt-4 flex items-center justify-between gap-4 border-t border-cv-border bg-cv-bg-elevated px-4 pb-2 pt-3 sm:-mx-6 sm:px-6 sm:py-4">
             <div className="min-w-0">
-              <p className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-cv-text-tertiary">
+              <p className={MONO_KICKER_CLASS}>
                 Selected voice
               </p>
-              <p className="truncate text-sm font-semibold text-cv-text-primary">
+              <p className="mt-0.5 truncate text-body font-semibold text-cv-text-primary">
                 {selectedVoice?.label ?? "Pick a UGC voice"}
               </p>
             </div>
             <button
               type="button"
               onClick={() => setPicker(null)}
-              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-[11px] bg-cv-accent px-6 text-[14.5px] font-semibold text-cv-accent-ink transition hover:bg-cv-accent-hover"
+              className={buttonClasses({ variant: "primary", size: "md", className: "min-h-11 sm:min-h-10" })}
             >
               Use selection
             </button>
@@ -1007,14 +1011,14 @@ export function AvatarVideoForm({
         description="Tracks tuned for short-form. Preview the real MP3 before adding it to the render."
       >
         <div className="flex h-full min-h-0 flex-col">
-          <div className="space-y-2.5 border-b border-cv-border/70 bg-cv-bg-surface/40 pb-3">
-            <label className="flex items-center gap-2 rounded-lg border border-cv-border bg-cv-bg-elevated/50 px-3 py-2">
-              <Search className="h-4 w-4 text-cv-text-tertiary" aria-hidden />
+          <div className="space-y-3 border-b border-cv-border pb-4">
+            <label className="flex h-10 items-center gap-2.5 rounded-md border border-cv-border bg-cv-bg-deep px-3 transition-[border-color,box-shadow] duration-fast hover:border-cv-border-strong focus-within:border-cv-border-strong focus-within:ring-3 focus-within:ring-cv-accent/35">
+              <Search className="h-4 w-4 shrink-0 text-cv-text-tertiary" aria-hidden />
               <input
                 value={musicSearch}
                 onChange={(e) => setMusicSearch(e.target.value)}
                 placeholder="Search by title, mood, BPM, or vibe"
-                className="w-full bg-transparent text-sm text-cv-text-primary outline-none placeholder:text-cv-text-tertiary"
+                className="w-full bg-transparent text-body text-cv-text-primary outline-none placeholder:text-cv-text-tertiary"
               />
             </label>
             <div className="flex flex-wrap gap-1.5">
@@ -1022,10 +1026,10 @@ export function AvatarVideoForm({
                 type="button"
                 onClick={() => setMusicMoodFilter("all")}
                 className={cn(
-                  "rounded-full border px-3 py-1.5 text-xs font-medium transition",
+                  "inline-flex h-8 items-center rounded-full border px-3 text-label font-medium transition-colors duration-fast ease-cv focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
                   musicMoodFilter === "all"
-                    ? "border-cv-border-strong bg-cv-gold-subtle text-cv-gold-bright"
-                    : "border-cv-border bg-cv-bg-elevated/50 text-cv-text-secondary hover:border-cv-border-strong",
+                    ? "border-cv-accent/70 bg-cv-accent/6 shadow-[0_0_0_1px_var(--cv-gold-muted)] text-cv-text-primary"
+                    : "border-cv-border bg-cv-bg-card text-cv-text-secondary hover:border-cv-border-strong hover:text-cv-text-primary",
                 )}
               >
                 All moods
@@ -1036,27 +1040,27 @@ export function AvatarVideoForm({
                   type="button"
                   onClick={() => setMusicMoodFilter(mood)}
                   className={cn(
-                    "rounded-full border px-3 py-1.5 text-xs font-medium transition",
+                    "inline-flex h-8 items-center rounded-full border px-3 text-label font-medium transition-colors duration-fast ease-cv focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
                     musicMoodFilter === mood
-                      ? "border-cv-border-strong bg-cv-gold-subtle text-cv-gold-bright"
-                      : "border-cv-border bg-cv-bg-elevated/50 text-cv-text-secondary hover:border-cv-border-strong",
+                      ? "border-cv-accent/70 bg-cv-accent/6 shadow-[0_0_0_1px_var(--cv-gold-muted)] text-cv-text-primary"
+                      : "border-cv-border bg-cv-bg-card text-cv-text-secondary hover:border-cv-border-strong hover:text-cv-text-primary",
                   )}
                 >
                   {mood}
                 </button>
               ))}
             </div>
-            <div className="rounded-xl border border-cv-border/70 bg-cv-bg-deep/45 p-3">
+            <div className="rounded-lg border border-cv-border bg-cv-bg-deep/50 p-3">
               <div className="flex items-center justify-between gap-3">
                 <div>
-                  <p className="text-xs font-semibold text-cv-text-primary">
+                  <p className="text-label font-medium text-cv-text-primary">
                     Music volume
                   </p>
-                  <p className="mt-0.5 text-[11px] text-cv-text-tertiary">
+                  <p className="mt-0.5 text-caption text-cv-text-tertiary">
                     Mixed under voiceover and looped through the full render.
                   </p>
                 </div>
-                <span className="text-xs font-semibold tabular-nums text-cv-gold-bright">
+                <span className="font-mono text-label font-semibold tabular-nums text-cv-text-primary">
                   {Math.round(musicSettings.volume * 100)}%
                 </span>
               </div>
@@ -1071,17 +1075,17 @@ export function AvatarVideoForm({
                     volume: Number(e.target.value) / 100,
                   })
                 }
-                className="mt-3 w-full accent-cv-gold"
+                className="mt-3 w-full accent-cv-accent"
               />
             </div>
             {musicPreviewError ? (
-              <p className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-100">
+              <p role="alert" className="rounded-lg border border-cv-danger/30 bg-cv-danger/8 px-3 py-2 text-caption text-cv-danger">
                 {musicPreviewError}
               </p>
             ) : null}
           </div>
 
-          <div className="cv-scrollbar-dashboard min-h-0 flex-1 overflow-y-auto pr-1 pt-3">
+          <div className="cv-scrollbar-dashboard min-h-0 flex-1 overflow-y-auto pr-1 pt-4">
             <ul className="space-y-2 sm:space-y-2.5">
               <li>
                 <button
@@ -1091,27 +1095,27 @@ export function AvatarVideoForm({
                     stopMusicPreview();
                   }}
                   className={cn(
-                    "flex w-full items-center justify-between gap-3 rounded-xl border p-3 text-left transition sm:p-3.5",
+                    "flex w-full items-center justify-between gap-3 rounded-lg border p-4 text-left transition-colors duration-fast ease-cv focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
                     musicId === null
-                      ? "border-cv-border-strong bg-cv-gold-subtle ring-1 ring-cv-gold-muted"
-                      : "border-cv-border bg-cv-bg-elevated/50 hover:border-cv-border-strong hover:bg-cv-bg-elevated",
+                      ? "border-cv-accent/70 bg-cv-accent/6 shadow-[0_0_0_1px_var(--cv-gold-muted)]"
+                      : "border-cv-border bg-cv-bg-card hover:border-cv-border-strong hover:bg-cv-bg-elevated",
                   )}
                 >
                   <span className="flex min-w-0 items-center gap-3">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-cv-border bg-cv-bg-deep/60 text-cv-text-tertiary">
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-md border border-cv-border bg-cv-bg-deep text-cv-text-tertiary">
                       <Music className="h-4 w-4" aria-hidden />
                     </span>
                     <span className="min-w-0">
-                      <span className="block text-sm font-semibold text-cv-text-primary">
+                      <span className="block text-body font-semibold text-cv-text-primary">
                         No background music
                       </span>
-                      <span className="text-xs text-cv-text-tertiary">
+                      <span className="text-caption text-cv-text-tertiary">
                         Voice only - clean UGC delivery.
                       </span>
                     </span>
                   </span>
                   {musicId === null ? (
-                    <span className="text-[11px] font-medium text-cv-gold-bright">
+                    <span className="text-caption font-medium text-cv-accent">
                       Selected
                     </span>
                   ) : null}
@@ -1126,41 +1130,41 @@ export function AvatarVideoForm({
                   <li
                     key={track.id}
                     className={cn(
-                      "flex w-full items-stretch gap-2 rounded-xl border p-3 text-left transition sm:gap-3 sm:p-3.5",
+                      "flex w-full items-stretch gap-3 rounded-lg border p-4 text-left transition-colors duration-fast ease-cv sm:gap-4",
                       selected
-                        ? "border-cv-border-strong bg-cv-gold-subtle ring-1 ring-cv-gold-muted"
-                        : "border-cv-border bg-cv-bg-elevated/50 hover:border-cv-border-strong hover:bg-cv-bg-elevated",
+                        ? "border-cv-accent/70 bg-cv-accent/6 shadow-[0_0_0_1px_var(--cv-gold-muted)]"
+                        : "border-cv-border bg-cv-bg-card hover:border-cv-border-strong hover:bg-cv-bg-elevated",
                     )}
                   >
                     <button
                       type="button"
                       onClick={() => setMusicId(track.id)}
-                      className="flex min-w-0 flex-1 flex-col gap-1.5 rounded-lg py-0.5 text-left transition hover:opacity-95"
+                      className="flex min-w-0 flex-1 flex-col gap-1.5 rounded-sm py-0.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent"
                     >
                       <span className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-semibold text-cv-text-primary">
+                        <span className="text-body font-semibold text-cv-text-primary">
                           {track.title}
                         </span>
                         {isPlaying ? <PlayingBars label="Playing music preview" /> : null}
                       </span>
-                      <span className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-cv-text-tertiary">
-                        <span className="rounded-full border border-cv-border bg-cv-bg-deep/60 px-2 py-0.5 text-cv-text-secondary">
+                      <span className="flex flex-wrap items-center gap-1.5 text-caption font-medium text-cv-text-tertiary">
+                        <span className="rounded-full border border-cv-border bg-cv-bg-deep px-2 py-0.5 capitalize text-cv-text-secondary">
                           {track.mood}
                         </span>
-                        <span className="inline-flex items-center gap-1 rounded-full border border-cv-border bg-cv-bg-deep/60 px-2 py-0.5 tabular-nums">
+                        <span className="inline-flex items-center gap-1 rounded-full border border-cv-border bg-cv-bg-deep px-2 py-0.5 font-mono tabular-nums">
                           <Gauge className="h-3 w-3" aria-hidden />
                           {track.bpm} BPM
                         </span>
-                        <span className="inline-flex items-center gap-1 rounded-full border border-cv-border bg-cv-bg-deep/60 px-2 py-0.5">
+                        <span className="inline-flex items-center gap-1 rounded-full border border-cv-border bg-cv-bg-deep px-2 py-0.5">
                           <AudioWaveform className="h-3 w-3" aria-hidden />
                           {INTENSITY_LABEL[track.intensity]}
                         </span>
                       </span>
-                      <span className="text-xs leading-relaxed text-cv-text-secondary">
+                      <span className="text-body text-cv-text-secondary">
                         {track.description}
                       </span>
                     </button>
-                    <div className="flex shrink-0 flex-col items-center justify-center gap-1 border-l border-cv-border/60 pl-2 sm:pl-3">
+                    <div className="flex shrink-0 flex-col items-center justify-center gap-1">
                       <PreviewButton
                         isPlaying={isPlaying}
                         loading={isLoading}
@@ -1171,7 +1175,7 @@ export function AvatarVideoForm({
                         }}
                       />
                       {selected ? (
-                        <span className="shrink-0 text-[11px] font-medium text-cv-gold-bright">
+                        <span className="shrink-0 text-caption font-medium text-cv-accent">
                           Selected
                         </span>
                       ) : null}
@@ -1182,12 +1186,12 @@ export function AvatarVideoForm({
             </ul>
           </div>
 
-          <div className="sticky bottom-0 -mx-4 mt-3 flex items-center justify-between gap-4 border-t border-cv-border bg-cv-bg-deep px-4 pb-2 pt-3 sm:-mx-[26px] sm:px-[26px] sm:py-4">
+          <div className="sticky bottom-0 -mx-4 mt-4 flex items-center justify-between gap-4 border-t border-cv-border bg-cv-bg-elevated px-4 pb-2 pt-3 sm:-mx-6 sm:px-6 sm:py-4">
             <div className="min-w-0">
-              <p className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-cv-text-tertiary">
+              <p className={MONO_KICKER_CLASS}>
                 Selected
               </p>
-              <p className="truncate text-sm font-semibold text-cv-text-primary">
+              <p className="mt-0.5 truncate text-body font-semibold text-cv-text-primary">
                 {selectedMusicTrack ? selectedMusicTrack.title : "No background music"}
               </p>
             </div>
@@ -1197,7 +1201,7 @@ export function AvatarVideoForm({
                 stopMusicPreview();
                 setPicker(null);
               }}
-              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-[11px] bg-cv-accent px-6 text-[14.5px] font-semibold text-cv-accent-ink transition hover:bg-cv-accent-hover"
+              className={buttonClasses({ variant: "primary", size: "md", className: "min-h-11 sm:min-h-10" })}
             >
               Use this track
             </button>
@@ -1213,9 +1217,9 @@ export function AvatarVideoForm({
         description="Choose a caption preset, then tune placement and colors for the final render."
       >
         <div className="flex h-full min-h-0 flex-col gap-4">
-          <div className="grid gap-3 rounded-2xl border border-cv-border/70 bg-cv-bg-surface/45 p-3 sm:grid-cols-3">
+          <div className="grid gap-4 rounded-lg border border-cv-border bg-cv-bg-deep/50 p-4 sm:grid-cols-3">
             <div>
-              <p className="mb-2 text-xs font-semibold text-cv-text-primary">
+              <p className="mb-2 text-label font-medium text-cv-text-primary">
                 Placement
               </p>
               <div className="flex flex-wrap gap-1.5">
@@ -1230,10 +1234,10 @@ export function AvatarVideoForm({
                       }))
                     }
                     className={cn(
-                      "rounded-full border px-3 py-1.5 text-xs font-medium transition",
+                      "inline-flex h-8 items-center rounded-full border px-3 text-label font-medium transition-colors duration-fast ease-cv focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
                       captionSettings.placement === placement.id
-                        ? "border-cv-border-strong bg-cv-gold-subtle text-cv-gold-bright"
-                        : "border-cv-border bg-cv-bg-elevated/50 text-cv-text-secondary hover:border-cv-border-strong",
+                        ? "border-cv-accent/70 bg-cv-accent/6 shadow-[0_0_0_1px_var(--cv-gold-muted)] text-cv-text-primary"
+                        : "border-cv-border bg-cv-bg-card text-cv-text-secondary hover:border-cv-border-strong hover:text-cv-text-primary",
                     )}
                   >
                     {placement.label}
@@ -1243,7 +1247,7 @@ export function AvatarVideoForm({
             </div>
 
             <div>
-              <p className="mb-2 text-xs font-semibold text-cv-text-primary">
+              <p className="mb-2 text-label font-medium text-cv-text-primary">
                 Caption color
               </p>
               <div className="flex flex-wrap gap-2">
@@ -1259,9 +1263,9 @@ export function AvatarVideoForm({
                       }))
                     }
                     className={cn(
-                      "h-8 w-8 rounded-full border-2 transition",
+                      "size-8 rounded-full border-2 transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
                       captionSettings.textColor === color
-                        ? "border-cv-gold-bright ring-2 ring-cv-gold/30"
+                        ? "border-cv-accent ring-2 ring-cv-accent/30"
                         : "border-cv-border hover:border-cv-border-strong",
                     )}
                     style={{ backgroundColor: color }}
@@ -1276,14 +1280,14 @@ export function AvatarVideoForm({
                       textColor: e.target.value,
                     }))
                   }
-                  className="h-11 w-11 cursor-pointer rounded border border-cv-border bg-cv-bg-deep"
+                  className="size-8 cursor-pointer rounded-full border border-cv-border bg-cv-bg-deep"
                   aria-label="Pick custom caption color"
                 />
               </div>
             </div>
 
             <div>
-              <p className="mb-2 text-xs font-semibold text-cv-text-primary">
+              <p className="mb-2 text-label font-medium text-cv-text-primary">
                 Background
               </p>
               <div className="flex flex-wrap gap-2">
@@ -1305,9 +1309,9 @@ export function AvatarVideoForm({
                         }))
                       }
                       className={cn(
-                        "h-8 min-w-8 rounded-full border-2 px-2 text-[10px] font-semibold transition",
+                        "h-8 min-w-8 rounded-full border-2 px-2 text-caption font-medium transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
                         captionSettings.backgroundColor === color
-                          ? "border-cv-gold-bright ring-2 ring-cv-gold/30"
+                          ? "border-cv-accent ring-2 ring-cv-accent/30"
                           : "border-cv-border hover:border-cv-border-strong",
                         transparent ? "bg-cv-bg-deep text-cv-text-tertiary" : "",
                       )}
@@ -1321,7 +1325,7 @@ export function AvatarVideoForm({
                   type="color"
                   value={
                     captionSettings.backgroundColor === "transparent"
-                      ? "#000000"
+                      ? "#000000" // design-tokens-ignore: color input fallback
                       : captionSettings.backgroundColor
                   }
                   onChange={(e) =>
@@ -1330,7 +1334,7 @@ export function AvatarVideoForm({
                       backgroundColor: e.target.value,
                     }))
                   }
-                  className="h-11 w-11 cursor-pointer rounded border border-cv-border bg-cv-bg-deep"
+                  className="size-8 cursor-pointer rounded-full border border-cv-border bg-cv-bg-deep"
                   aria-label="Pick custom caption background"
                 />
               </div>
@@ -1338,7 +1342,7 @@ export function AvatarVideoForm({
           </div>
 
           <div className="cv-scrollbar-dashboard min-h-0 flex-1 overflow-y-auto pr-1">
-            <ul className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {CAPTION_OPTIONS.map((c) => {
                 const selected = captionId === c.id;
                 return (
@@ -1347,24 +1351,24 @@ export function AvatarVideoForm({
                       type="button"
                       onClick={() => setCaptionId(c.id)}
                       className={cn(
-                        "flex w-full flex-col gap-2.5 overflow-hidden rounded-xl border bg-cv-bg-elevated/40 p-2.5 text-left transition",
+                        "flex w-full flex-col gap-3 overflow-hidden rounded-lg border p-2 text-left transition-colors duration-fast ease-cv focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
                         selected
-                          ? "border-cv-border-strong ring-1 ring-cv-gold-bright/50"
-                          : "border-cv-border hover:border-cv-border-strong",
+                          ? "border-cv-accent/70 bg-cv-accent/6 shadow-[0_0_0_1px_var(--cv-gold-muted)]"
+                          : "border-cv-border bg-cv-bg-card hover:border-cv-border-strong hover:bg-cv-bg-elevated",
                       )}
                     >
                       <CaptionPreview style={c} settings={captionSettings} />
-                      <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-start justify-between gap-2 px-1 pb-1">
                         <div className="min-w-0">
-                          <p className="truncate text-sm font-semibold text-cv-text-primary">
+                          <p className="truncate text-body font-semibold text-cv-text-primary">
                             {c.label}
                           </p>
-                          <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-cv-text-tertiary">
+                          <p className="mt-0.5 line-clamp-2 text-caption text-cv-text-tertiary">
                             {c.description}
                           </p>
                         </div>
                         {selected ? (
-                          <span className="shrink-0 rounded-md border border-cv-gold-bright/50 bg-cv-gold-subtle px-2 py-0.5 text-[10px] font-semibold text-cv-gold-bright">
+                          <span className="shrink-0 rounded-full border border-cv-gold-muted bg-cv-accent-wash px-2 py-0.5 text-caption font-medium text-cv-accent">
                             Selected
                           </span>
                         ) : null}
@@ -1376,19 +1380,19 @@ export function AvatarVideoForm({
             </ul>
           </div>
 
-          <div className="sticky bottom-0 -mx-4 flex items-center justify-between gap-4 border-t border-cv-border bg-cv-bg-deep px-4 pb-2 pt-3 sm:-mx-[26px] sm:px-[26px] sm:py-4">
+          <div className="sticky bottom-0 -mx-4 mt-4 flex items-center justify-between gap-4 border-t border-cv-border bg-cv-bg-elevated px-4 pb-2 pt-3 sm:-mx-6 sm:px-6 sm:py-4">
             <div className="min-w-0">
-              <p className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-cv-text-tertiary">
+              <p className={MONO_KICKER_CLASS}>
                 Selected captions
               </p>
-              <p className="truncate text-sm font-semibold text-cv-text-primary">
+              <p className="mt-0.5 truncate text-body font-semibold text-cv-text-primary">
                 {caption?.label} - {captionSettings.placement}
               </p>
             </div>
             <button
               type="button"
               onClick={() => setPicker(null)}
-              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-[11px] bg-cv-accent px-6 text-[14.5px] font-semibold text-cv-accent-ink transition hover:bg-cv-accent-hover"
+              className={buttonClasses({ variant: "primary", size: "md", className: "min-h-11 sm:min-h-10" })}
             >
               Use captions
             </button>
@@ -1398,28 +1402,28 @@ export function AvatarVideoForm({
 
       {/* Preview slide-over — opened from the "Preview" button in the Create tabs row */}
       {previewOpen ? (
-      <div className="fixed inset-0 z-[80]">
+      <div className="fixed inset-0 z-modal">
         <div
-          className="absolute inset-0 bg-cv-bg-deep/70 backdrop-blur-[3px] transition-opacity duration-300"
+          className="cv-animate-overlay-in absolute inset-0 bg-cv-backdrop backdrop-blur-[4px]"
           onClick={closePreview}
         />
         <aside
           role="dialog"
           aria-modal="true"
           aria-label="Video preview"
-          className="absolute inset-y-0 right-0 flex w-full max-w-[440px] flex-col border-l border-cv-border-strong/60 bg-cv-bg-surface shadow-[-16px_0_32px_-20px_rgba(0,0,0,0.85)] transition-transform duration-300 ease-out"
+          className="absolute inset-y-0 right-0 flex w-full max-w-[440px] flex-col border-l border-cv-border-strong bg-cv-bg-elevated shadow-modal"
         >
           <header className="flex h-14 shrink-0 items-center justify-between border-b border-cv-border px-4 sm:px-5">
             <div className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-cv-gold-bright" aria-hidden />
-              <h2 className="text-sm font-semibold text-cv-text-primary">Preview</h2>
+              <Sparkles className="h-4 w-4 text-cv-text-tertiary" aria-hidden />
+              <h2 className="text-title font-semibold text-cv-text-primary">Preview</h2>
             </div>
             <button
               ref={previewCloseButtonRef}
               type="button"
               onClick={closePreview}
               aria-label="Close preview"
-              className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-cv-border bg-cv-bg-deep/60 text-cv-text-secondary transition hover:border-cv-border-strong hover:text-cv-gold-bright active:scale-95"
+              className="inline-flex size-10 items-center justify-center rounded-md text-cv-text-secondary transition-colors duration-fast hover:bg-cv-bg-card hover:text-cv-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent"
             >
               <X className="h-4 w-4" aria-hidden />
             </button>

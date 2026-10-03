@@ -50,12 +50,12 @@ export function LandingFooter(): React.ReactElement {
       className="border-t border-cv-border px-4 pb-8 pt-14 sm:px-6 lg:px-10"
       role="contentinfo"
     >
-      <div className="mx-auto grid max-w-[1180px] gap-8 pb-9 sm:grid-cols-2 lg:grid-cols-[1.4fr_repeat(4,1fr)]">
+      <div className="mx-auto grid max-w-page gap-8 pb-9 sm:grid-cols-2 lg:grid-cols-[1.4fr_repeat(4,1fr)]">
         <div>
           <Link href="/" className="mb-3.5 inline-flex items-center rounded-lg px-1 py-1">
             <FullLogo variant="footer" />
           </Link>
-          <p className="max-w-[220px] text-[13px] leading-relaxed text-cv-text-secondary">
+          <p className="max-w-[220px] text-label leading-relaxed text-cv-text-secondary">
             Type a topic. Get a video ready to post &mdash; for founders,
             marketers and brand teams.
           </p>
@@ -71,7 +71,7 @@ export function LandingFooter(): React.ReactElement {
                 <li key={lk.label}>
                   <a
                     href={lk.href}
-                    className="text-[13px] text-cv-text-secondary transition-colors hover:text-cv-text-primary"
+                    className="text-label text-cv-text-secondary transition-colors hover:text-cv-text-primary"
                   >
                     {lk.label}
                   </a>
@@ -82,11 +82,11 @@ export function LandingFooter(): React.ReactElement {
         ))}
       </div>
 
-      <div className="mx-auto flex max-w-[1180px] flex-wrap items-center justify-between gap-3.5 border-t border-cv-border pt-[22px]">
+      <div className="mx-auto flex max-w-page flex-wrap items-center justify-between gap-3.5 border-t border-cv-border pt-[22px]">
         <span className="font-mono text-xs text-cv-text-tertiary">
           © {new Date().getFullYear()} CreatVid, Inc.
         </span>
-        <div className="flex flex-wrap gap-5 text-[13px] text-cv-text-secondary">
+        <div className="flex flex-wrap gap-5 text-label text-cv-text-secondary">
           {socials.map((s) => (
             <a
               key={s}

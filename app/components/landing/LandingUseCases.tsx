@@ -86,13 +86,10 @@ export function LandingUseCases(): React.ReactElement {
   return (
     <section
       id="use-cases"
-      className="mx-auto max-w-[1180px] scroll-mt-24 px-4 pb-20 sm:px-6 sm:pb-24 lg:px-10"
+      className="mx-auto max-w-page scroll-mt-24 px-4 pb-20 sm:px-6 sm:pb-24 lg:px-10"
       aria-labelledby="use-cases-heading"
     >
       <div className="mb-8 text-center">
-        <p className="mb-3.5 font-mono text-[11px] font-medium tracking-[0.14em] text-cv-accent">
-          MADE FOR
-        </p>
         <h2
           id="use-cases-heading"
           className="mb-5 font-display text-[clamp(1.7rem,4vw,2.375rem)] font-bold tracking-tight text-cv-text-primary"
@@ -114,7 +111,7 @@ export function LandingUseCases(): React.ReactElement {
               aria-controls="use-case-panel"
               onClick={() => setActive(id)}
               className={cn(
-                "rounded-full px-4 py-2 text-[13.5px] font-semibold transition-colors",
+                "rounded-full px-4 py-2 text-label font-semibold transition-colors",
                 active === id
                   ? "bg-cv-accent text-cv-accent-ink"
                   : "text-cv-text-secondary hover:text-cv-text-primary",
@@ -130,16 +127,16 @@ export function LandingUseCases(): React.ReactElement {
         id="use-case-panel"
         role="tabpanel"
         aria-labelledby={`use-case-tab-${active}`}
-        className="grid items-center gap-10 rounded-[20px] border border-cv-border bg-cv-bg-elevated p-7 sm:p-11 md:grid-cols-[1fr_300px]"
+        className="grid items-center gap-10 rounded-xl border border-cv-border bg-cv-bg-elevated p-7 sm:p-11 md:grid-cols-[1fr_300px]"
       >
         <div>
-          <p className="mb-3.5 font-mono text-[11px] font-semibold tracking-[0.14em] text-cv-accent">
+          <p className="mb-3 text-label font-medium text-cv-text-tertiary">
             {c.label}
           </p>
           <h3 className="mb-3.5 font-display text-[clamp(1.4rem,3vw,1.75rem)] font-bold leading-[1.2] tracking-tight text-cv-text-primary">
             {c.title}
           </h3>
-          <p className="mb-[22px] max-w-[62ch] text-[15px] leading-relaxed text-cv-text-secondary">
+          <p className="mb-[22px] max-w-[62ch] text-body-lg leading-relaxed text-cv-text-secondary">
             {c.pain}
           </p>
           <ul className="mb-6 flex flex-col gap-3">
@@ -156,7 +153,7 @@ export function LandingUseCases(): React.ReactElement {
               </li>
             ))}
           </ul>
-          <LoginButton className="h-auto w-full gap-1.5 rounded-[11px] border-0 bg-cv-accent px-[22px] py-3 text-sm font-semibold text-cv-accent-ink hover:brightness-[1.08] sm:w-auto md:w-auto dark:border-0 dark:hover:brightness-[1.08]">
+          <LoginButton className="h-auto w-full gap-1.5 rounded-md border-0 bg-cv-accent px-[22px] py-3 text-sm font-semibold text-cv-accent-ink hover:brightness-[1.08] sm:w-auto md:w-auto dark:border-0 dark:hover:brightness-[1.08]">
             Try this template
             <ArrowRight className="h-3.5 w-3.5" aria-hidden />
           </LoginButton>
@@ -164,10 +161,10 @@ export function LandingUseCases(): React.ReactElement {
 
         <div className="mx-auto w-full max-w-[240px] md:max-w-none">
           <div
-            className="relative flex aspect-[9/16] flex-col justify-end overflow-hidden rounded-[14px] border border-cv-border-strong p-4 shadow-[0_30px_70px_rgba(0,0,0,0.5)]"
+            className="relative flex aspect-[9/16] flex-col justify-end overflow-hidden rounded-lg border border-cv-border-strong p-4 shadow-[0_30px_70px_rgba(0,0,0,0.5)]"
             style={{ background: c.grad }}
           >
-            <span className="absolute left-3.5 top-3.5 rounded-md border border-white/15 bg-black/40 px-2 py-1 font-mono text-[9.5px] font-semibold text-white">
+            <span className="absolute left-3.5 top-3.5 rounded-md border border-white/15 bg-black/40 px-2 py-1 font-mono text-caption font-semibold text-white">
               {c.tplPlat}
             </span>
             <span
@@ -176,7 +173,7 @@ export function LandingUseCases(): React.ReactElement {
             >
               <Play className="h-3.5 w-3.5 translate-x-px" fill="currentColor" />
             </span>
-            <div className="font-[800] text-[15px] leading-[1.2] text-white [text-shadow:0_2px_10px_rgba(0,0,0,0.6)]">
+            <div className="font-[800] text-body-lg leading-[1.2] text-white [text-shadow:0_2px_10px_rgba(0,0,0,0.6)]">
               {c.tplName}
             </div>
           </div>

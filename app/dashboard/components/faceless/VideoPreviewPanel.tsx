@@ -212,7 +212,7 @@ export function VideoPreviewPanel({
   return (
     <section
       className={cn(
-        "flex overflow-hidden rounded-xl border border-cv-border bg-cv-bg-deep",
+        "flex overflow-hidden rounded-lg border border-cv-border bg-cv-bg-deep",
         compact ? "h-auto" : "h-full min-h-[min(72dvh,640px)]",
       )}
     >
