@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 // Bundle actual application orchestration, replacing ONLY external DB/provider
 // clients. No real network or credentials are used. SQL behavior has its own suite.
-const result = await build({stdin:{contents:`export {processDodoEvent,createDodoPortal,reconcileDodoBilling} from './lib/billing/dodo/service'; export {createUpgradeCheckout} from './lib/billing/dodo/upgrades';`,resolveDir:process.cwd()},bundle:true,write:false,platform:'node',format:'cjs',plugins:[{
+const result = await build({stdin:{contents:`export {processDodoEvent,createDodoPortal,reconcileDodoBilling,resumeDodoSubscription} from './lib/billing/dodo/service'; export {createUpgradeCheckout} from './lib/billing/dodo/upgrades';`,resolveDir:process.cwd()},bundle:true,write:false,platform:'node',format:'cjs',plugins:[{
  name:'billing-external-test-doubles',setup(b){
   b.onResolve({filter:/^server-only$/},()=>({path:'empty',namespace:'mock'}));
   b.onResolve({filter:/^@\/lib\/supabase\/admin$/},()=>({path:'db',namespace:'mock'}));
@@ -27,7 +27,7 @@ function reset(){
  const products=[{planId:'standard',interval:'monthly',productId:'standard',amount:3900},{planId:'pro',interval:'monthly',productId:'pro',amount:8900},{planId:'ultra_pro',interval:'monthly',productId:'ultra',amount:19900}];
  state={calls:[],rpc:[],failApply:false,products,subscription:{subscription_id:'sub',customer:{customer_id:'customer'},product_id:'standard',status:'active',cancel_at_next_billing_date:false,previous_billing_date:start,next_billing_date:end,quantity:1,addons:[],on_demand:false,currency:'USD',tax_inclusive:false,trial_period_days:0,recurring_pre_tax_amount:3900,payment_frequency_count:1,payment_frequency_interval:'Month'},payments:{},tables:{
   billing_customers:[{provider:'test',user_id:'user',customer_id:'customer'}],
-  billing_subscriptions:[{provider:'test',user_id:'user',subscription_id:'sub',status:'active'}],
+  billing_subscriptions:[{provider:'test',user_id:'user',subscription_id:'sub',status:'active',cancel_at_period_end:false,period_end:end}],
   billing_plan_changes:[],billing_paid_terms:[{id:'term',provider:'test',user_id:'user',payment_reference:'original',plan_id:'standard',starts_at:start,ends_at:end,revoked_at:null}],billing_payment_reversals:[],billing_webhook_events:[],
  }};
  const db={from(table){let filters=[],mode='select',payload,one=false,maybe=false;const q={select(){return q},eq(k,v){filters.push(r=>r[k]===v);return q},not(k,op,v){filters.push(r=>!v.slice(1,-1).split(',').includes(r[k]));return q},update(v){mode='update';payload=v;return q},upsert(v){mode='upsert';payload=v;return q},single(){one=true;return q},maybeSingle(){maybe=true;return q},throwOnError(){return q},then(resolve,reject){try{
@@ -51,7 +51,7 @@ function reset(){
   if(['record_subscription_payment_state','reverse_provider_payment'].includes(name))return {data:null,error:null};
   throw new Error('unexpected RPC '+name);
  }};
- const client={subscriptions:{async retrieve(){return clone(state.subscription)},async changePlan(id,args,options){state.calls.push({name:'change',id,args,options});return {payment_id:'upgrade-pay',payment_link:'https://test.checkout.dodopayments.com/upgrade',expires_on:new Date(Date.now()+3600000).toISOString()}},async update(id,args){state.calls.push({name:'restore',id,args});throw new Error('Must not change provider billing dates');Object.assign(state.subscription,args);return clone(state.subscription)}},payments:{async retrieve(id){if(!state.payments[id])throw new Error('unknown payment '+id);return clone(state.payments[id])},async list(){return {items:Object.values(state.payments).filter(p=>p.status==='succeeded')}}},products:{async retrieve(id){const p=products.find(p=>p.productId===id);return {product_id:id,price:{type:'recurring_price',currency:'USD',price:p.amount,payment_frequency_count:1,payment_frequency_interval:'Month'}}}},customers:{customerPortal:{async create(id,args){state.calls.push({name:'portal',id,args});return {link:'https://customer.dodopayments.com/portal'}}}}};
+ const client={subscriptions:{async retrieve(){return clone(state.subscription)},async changePlan(id,args,options){state.calls.push({name:'change',id,args,options});return {payment_id:'upgrade-pay',payment_link:'https://test.checkout.dodopayments.com/upgrade',expires_on:new Date(Date.now()+3600000).toISOString()}},async update(id,args){state.calls.push({name:'subscription-update',id,args});if('next_billing_date' in args)throw new Error('Must not change provider billing dates');Object.assign(state.subscription,args);return clone(state.subscription)}},payments:{async retrieve(id){if(!state.payments[id])throw new Error('unknown payment '+id);return clone(state.payments[id])},async list(){return {items:Object.values(state.payments).filter(p=>p.status==='succeeded')}}},products:{async retrieve(id){const p=products.find(p=>p.productId===id);return {product_id:id,price:{type:'recurring_price',currency:'USD',price:p.amount,payment_frequency_count:1,payment_frequency_interval:'Month'}}}},customers:{customerPortal:{async create(id,args){state.calls.push({name:'portal',id,args});return {link:'https://customer.dodopayments.com/portal'}}}}};
  globalThis.__billingTest={db,client,products};
 }
 function payment(status='succeeded',upgrade=true){return {payment_id:upgrade?'upgrade-pay':'renewal-pay',subscription_id:'sub',customer:{customer_id:'customer'},status,currency:'USD',total_amount:upgrade?5500:4290,tax:upgrade?500:390,created_at:new Date().toISOString(),metadata:upgrade?{creatvid_upgrade_id:'request'}:{}};}
@@ -87,7 +87,7 @@ test('paid upgrade follows provider renewal date without PATCH; replay cannot gr
  state.subscription.product_id='pro';state.subscription.recurring_pre_tax_amount=8900;state.subscription.next_billing_date=new Date(Date.now()+30*86400000).toISOString();
  state.payments['upgrade-pay']=payment();
  await event('payment.succeeded','upgrade-pay');await event('payment.succeeded','upgrade-pay');
- assert.equal(state.calls.filter(c=>c.name==='restore').length,0);
+ assert.equal(state.calls.filter(c=>c.name==='subscription-update').length,0);
  assert.equal(state.rpc.filter(r=>r.name==='apply_native_subscription_upgrade').length,1);
  assert.equal(state.tables.billing_plan_changes[0].status,'applied');
 });
@@ -135,6 +135,18 @@ test('Manage billing uses only the authenticated user customer mapping',async()=
  await app.createDodoPortal('user');
  assert.equal(state.calls[0].id,'customer');assert.equal(state.calls[0].args.send_email,false);
  await assert.rejects(app.createDodoPortal('another-user'),/No billing account/);
+});
+test('scheduled cancellation resumes the existing subscription without moving or charging its billing date',async()=>{
+ const renewalAt=state.subscription.next_billing_date;
+ state.subscription.cancel_at_next_billing_date=true;
+ state.tables.billing_subscriptions[0].cancel_at_period_end=true;
+ const resumed=await app.resumeDodoSubscription('user');
+ assert.equal(resumed.cancel_at_next_billing_date,false);
+ assert.equal(resumed.next_billing_date,renewalAt);
+ const call=state.calls.find(c=>c.name==='subscription-update');
+ assert.deepEqual(call.args,{cancel_at_next_billing_date:false});
+ assert.equal(state.calls.filter(c=>c.name==='change').length,0);
+ assert.equal(state.tables.billing_subscriptions[0].cancel_at_period_end,false);
 });
 let failed=0;
 try{for(const {name,run} of cases){reset();try{await run();console.log('PASS',name)}catch(e){failed++;console.error('FAIL',name,e)}}}

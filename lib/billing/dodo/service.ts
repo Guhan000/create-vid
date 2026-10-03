@@ -3,7 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import type { BillingInterval, BillingPlanId } from "../credits";
 import { dodoClient, dodoConfig, dodoProduct, dodoProducts } from "./config";
 import { validatePaidCycle, validateProduct } from "./validation";
-import { retrieveSubscription, recordPaymentState } from "./subscription";
+import { retrieveSubscription, recordPaymentState, syncSubscription } from "./subscription";
 import { applyUpgradePayment } from "./upgrades";
 import { safeDodoUrl } from "./urls";
 import type { UnwrapWebhookEvent } from "dodopayments/resources/webhooks/webhooks";
@@ -79,6 +79,35 @@ export async function createDodoPortal(userId: string) {
     send_email: false, return_url: `${config.origin}/dashboard/billing`,
   });
   return safeDodoUrl(portal.link);
+}
+
+export class ResumeSubscriptionError extends Error {}
+
+/** Removes a scheduled cancellation from the signed-in user's existing
+ * subscription. This does not create a checkout, charge immediately, or move
+ * the provider's next billing date. */
+export async function resumeDodoSubscription(userId: string) {
+  const config = dodoConfig(), client = dodoClient(), db = createAdminClient();
+  const { data: rows, error } = await db.from("billing_subscriptions")
+    .select("subscription_id,status,cancel_at_period_end,period_end")
+    .eq("provider", config.provider).eq("user_id", userId).eq("status", "active");
+  if (error) throw error;
+  const row = rows.toSorted((a, b) => Date.parse(b.period_end) - Date.parse(a.period_end))[0];
+  if (!row) throw new ResumeSubscriptionError("No active subscription is available to resume.");
+
+  const { subscription, userId: ownerId } = await retrieveSubscription(row.subscription_id);
+  if (ownerId !== userId) throw new ResumeSubscriptionError("Subscription ownership could not be verified.");
+  if (subscription.status !== "active") {
+    throw new ResumeSubscriptionError("This subscription has already ended. Choose a new plan instead.");
+  }
+  if (!subscription.cancel_at_next_billing_date) return subscription;
+
+  const resumed = await client.subscriptions.update(subscription.subscription_id, {
+    cancel_at_next_billing_date: false,
+  });
+  const syncedUserId = await syncSubscription(resumed, new Date().toISOString());
+  if (syncedUserId !== userId) throw new ResumeSubscriptionError("Subscription ownership could not be verified.");
+  return resumed;
 }
 
 async function reversePayment(paymentId: string, reason: string) {

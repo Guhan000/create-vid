@@ -2,6 +2,7 @@
 
 import type { BillingAccess } from "@/lib/billing/access";
 import { PaymentButton } from "./PaymentButton";
+import { ResumeSubscriptionButton } from "./ResumeSubscriptionButton";
 import { DashboardToast } from "../components/DashboardToast";
 import {
   getBillingPlan,
@@ -25,6 +26,8 @@ const planGroups: {
   { planIds: ["ultra_pro"] },
   { planIds: ["ultra_meter_1"] },
 ];
+
+const TERMINAL_SUBSCRIPTION_STATUSES = new Set(["cancelled", "failed", "expired"]);
 
 function formatDate(iso: string | null): string {
   if (!iso) return "-";
@@ -199,12 +202,22 @@ export function BillingView({
   const searchParams = useSearchParams();
   const router = useRouter();
   const [selectedInterval, setInterval] = useState<BillingInterval>(searchParams.get("interval") === "yearly" ? "yearly" : "monthly");
-  const interval = access.interval ?? account?.billing_interval ?? selectedInterval;
-  const currentPlanId = access.planId ?? account?.plan_id ?? null;
+  const canStartNewSubscription = Boolean(
+    access.subscriptionId &&
+    !account?.plan_id &&
+    access.status &&
+    TERMINAL_SUBSCRIPTION_STATUSES.has(access.status),
+  );
+  const interval = canStartNewSubscription
+    ? selectedInterval
+    : access.interval ?? account?.billing_interval ?? selectedInterval;
+  const currentPlanId = canStartNewSubscription
+    ? null
+    : access.planId ?? account?.plan_id ?? null;
   const noCreditsNotice = searchParams.get("notice") === "no-credits";
   const confirming = searchParams.get("billing") === "confirming";
   const [noCreditsToastDismissed, setNoCreditsToastDismissed] = useState(false);
-  const isSubscribed = Boolean(access.subscriptionId || account?.plan_id);
+  const isSubscribed = !canStartNewSubscription && Boolean(access.subscriptionId || account?.plan_id);
   const currentPlan = getBillingPlan(currentPlanId);
   const balance = account?.balance ?? 0;
   const usagePct = currentPlan
@@ -251,9 +264,25 @@ export function BillingView({
             </p>
             {syncError && <div role="alert" className="mt-4 rounded-lg border border-cv-warning/30 bg-cv-warning/8 p-4 text-body text-cv-text-secondary"><p>{syncError}</p><button type="button" onClick={() => router.refresh()} className="mt-2 rounded-xs font-semibold text-cv-text-primary underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent">Refresh billing status</button></div>}
             {pendingPlanId && <p role="status" className="mt-4 rounded-lg border border-cv-gold-muted bg-cv-accent-wash p-4 text-body text-cv-text-primary">Upgrade to {getBillingPlan(pendingPlanId)?.name ?? "your selected plan"} pending. Complete its checkout, or refresh if payment already succeeded. Credits update after verification.</p>}
-            {access.blocked && <p role="alert" className="mt-4 rounded-lg border border-cv-danger/30 bg-cv-danger/8 p-4 text-body text-cv-danger">{access.message}</p>}
-            {access.subscriptionId && !currentPlan && <div className="mt-4"><PaymentButton portal /></div>}
-            {access.cancelAtPeriodEnd && <p className="mt-4 rounded-lg border border-cv-border bg-cv-bg-card p-4 text-body text-cv-text-secondary">Cancellation is scheduled. Your paid access continues until {formatDate(access.renewalAt ?? null)}. Resume renewal in Manage billing before upgrading.</p>}
+            {canStartNewSubscription ? (
+              <p role="status" className="mt-4 rounded-lg border border-cv-info/30 bg-cv-info/8 p-4 text-body text-cv-text-secondary">
+                Your previous subscription has ended. Choose a plan below to start a new billing term when payment is confirmed.
+              </p>
+            ) : access.blocked ? (
+              <p role="alert" className="mt-4 rounded-lg border border-cv-danger/30 bg-cv-danger/8 p-4 text-body text-cv-danger">{access.message}</p>
+            ) : null}
+            {access.subscriptionId && !currentPlan && !canStartNewSubscription ? <div className="mt-4"><PaymentButton portal /></div> : null}
+            {access.cancelAtPeriodEnd ? (
+              <div role="status" className="mt-4 flex flex-col gap-4 rounded-lg border border-cv-warning/30 bg-cv-warning/8 p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <p className="text-body font-semibold text-cv-text-primary">Cancellation scheduled</p>
+                  <p className="mt-1 max-w-[65ch] text-body text-cv-text-secondary">
+                    Your {currentPlan?.name ?? "current"} plan remains active until {formatDate(access.renewalAt ?? null)}. Resume now to keep the same plan renewing on that date; you won’t be charged today.
+                  </p>
+                </div>
+                <ResumeSubscriptionButton disabled={Boolean(syncError)} />
+              </div>
+            ) : null}
             {confirming && <p role="status" className="mt-4 rounded-lg border border-cv-info/30 bg-cv-info/8 p-4 text-body text-cv-text-secondary">
               {!access.blocked && (searchParams.get("upgrade") ? currentPlanId === searchParams.get("upgrade") : Boolean(account?.plan_id)) ? "Your paid plan is active." : "We’re waiting for payment confirmation. Credits appear after your payment is verified; this can take several minutes. You can refresh this page later."}
             </p>}
@@ -362,6 +391,7 @@ export function BillingView({
             <PlanGrid
               interval={interval}
               currentPlanId={null}
+              upgradesBlocked={Boolean(syncError)}
               columnsClassName="sm:grid-cols-2 xl:grid-cols-4"
             />
           </section>

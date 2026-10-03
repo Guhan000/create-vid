@@ -1,11 +1,13 @@
 import { Avatar } from "@/app/components/ui/Avatar";
 import { Card } from "@/app/components/ui/Card";
+import { buttonClasses } from "@/app/components/ui/Button";
 import { PageContainer, PageHeader, Section } from "@/app/components/ui/layout/Page";
 import { getCreditAccount } from "@/lib/billing/server";
 import { createClient } from "@/lib/supabase/server";
 import { CoinIcon } from "@/app/components/icons/BrandIcons";
-import { Mail } from "lucide-react";
+import { CreditCard, Mail } from "lucide-react";
 import type { Metadata } from "next";
+import { PaymentButton } from "../billing/PaymentButton";
 
 export const metadata: Metadata = {
   title: "Settings - CreatVid",
@@ -25,7 +27,7 @@ export default async function AccountPage(): Promise<React.ReactElement> {
 
   return (
     <PageContainer width="form">
-      <PageHeader title="Settings" description="Manage your workspace identity and credit balance." />
+      <PageHeader title="Settings" description="Manage your workspace identity, credits, and subscription." />
 
       <Section title="Profile">
         <Card tone="surface" padding="none" className="divide-y divide-cv-border">
@@ -61,6 +63,31 @@ export default async function AccountPage(): Promise<React.ReactElement> {
           </dl>
         </Card>
       </Section>
+
+      {account?.plan_id ? (
+        <Section title="Subscription">
+          <Card tone="surface" className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex min-w-0 items-start gap-3">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-md border border-cv-border bg-cv-bg-deep text-cv-text-secondary">
+                <CreditCard className="size-5" aria-hidden />
+              </span>
+              <div className="min-w-0">
+                <h3 className="font-sans text-title font-semibold text-cv-text-primary">
+                  Cancellation and Manage Subscription
+                </h3>
+                <p className="mt-1 max-w-[60ch] text-body text-cv-text-secondary">
+                  View invoices, update payment details, or schedule cancellation. A scheduled cancellation keeps your paid access active through the current billing term.
+                </p>
+              </div>
+            </div>
+            <PaymentButton
+              portal
+              label="Manage subscription"
+              className={buttonClasses({ variant: "secondary", size: "md", className: "w-full sm:w-auto" })}
+            />
+          </Card>
+        </Section>
+      ) : null}
     </PageContainer>
   );
 }

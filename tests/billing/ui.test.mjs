@@ -28,6 +28,19 @@ const blocked={blocked:true,message:'Payment failed.',subscriptionId:'sub',statu
 const html=renderToStaticMarkup(React.createElement(BillingView,{account:null,access:blocked}));
 assert.match(html,/Payment failed/);
 assert.equal((html.match(/disabled=""/g)||[]).length,3);
+const scheduledCancellation={blocked:false,subscriptionId:'sub',status:'active',planId:'standard',interval:'monthly',cancelAtPeriodEnd:true,renewalAt:'2027-01-01T00:00:00.000Z'};
+const scheduledHtml=renderToStaticMarkup(React.createElement(BillingView,{account:{plan_id:'standard',billing_interval:'monthly',balance:100},access:scheduledCancellation}));
+assert.match(scheduledHtml,/Cancellation scheduled/);
+assert.match(scheduledHtml,/>Manage billing</);
+assert.match(scheduledHtml,/>Resume subscription</);
+assert.match(scheduledHtml,/won’t be charged today/);
+assert.ok(!scheduledHtml.includes('>Choose plan<'));
+const endedSubscription={blocked:true,message:'Generation is paused until a subscription payment is confirmed.',subscriptionId:'sub',status:'expired',planId:'standard',interval:'monthly'};
+const endedHtml=renderToStaticMarkup(React.createElement(BillingView,{account:null,access:endedSubscription}));
+assert.match(endedHtml,/previous subscription has ended/);
+assert.equal((endedHtml.match(/>Choose plan</g)||[]).length,4);
+assert.ok(endedHtml.includes('aria-label="Billing interval"'));
+assert.ok(!endedHtml.includes('>Manage billing<'));
 for(const [path,visible] of [['/dashboard/create/faceless',false],['/dashboard/history',true],['/dashboard/billing',true]]){
  globalThis.__billingPath=path;
  const markup=renderToStaticMarkup(React.createElement(BillingAccessBoundary,{access:blocked},'TEST_CONTENT'));
@@ -35,4 +48,4 @@ for(const [path,visible] of [['/dashboard/create/faceless',false],['/dashboard/h
  scenarios++;
 }
 delete globalThis.__billingPath;
-console.log(`PASS ${scenarios+1} billing render scenarios (server markup; not browser interaction tests)`);
+console.log(`PASS ${scenarios+3} billing render scenarios (server markup; not browser interaction tests)`);

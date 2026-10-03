@@ -7,8 +7,8 @@ import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { getBillingPlan, type BillingInterval, type BillingPlanId } from "@/lib/billing/credits";
 
-export function PaymentButton({ plan, interval, portal = false, upgradeFrom, disabled = false, resume = false, className }: {
-  plan?: BillingPlanId; interval?: BillingInterval; portal?: boolean; upgradeFrom?: BillingPlanId; disabled?: boolean; resume?: boolean; className?: string;
+export function PaymentButton({ plan, interval, portal = false, upgradeFrom, disabled = false, resume = false, label, className }: {
+  plan?: BillingPlanId; interval?: BillingInterval; portal?: boolean; upgradeFrom?: BillingPlanId; disabled?: boolean; resume?: boolean; label?: string; className?: string;
 }) {
   const [confirming, setConfirming] = useState(false);
   const [pending, setPending] = useState(false);
@@ -76,7 +76,7 @@ export function PaymentButton({ plan, interval, portal = false, upgradeFrom, dis
   return <div>
     <button ref={triggerRef} type="button" onClick={() => upgradeFrom && !resume ? setConfirming(true) : void openPayment()} disabled={pending || disabled} aria-busy={pending}
       className={className ?? buttonClasses({ variant: "secondary", size: "md" })}>
-      {pending ? "Opening secure billing…" : portal ? "Manage billing" : resume ? "Continue upgrade" : upgradeFrom ? "Upgrade" : "Choose plan"}
+      {pending ? "Opening secure billing…" : label ?? (portal ? "Manage billing" : resume ? "Continue upgrade" : upgradeFrom ? "Upgrade" : "Choose plan")}
     </button>
     {confirming && offer && createPortal(
       <div className="fixed inset-0 z-modal flex items-end justify-center sm:items-center sm:p-4">
