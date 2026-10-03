@@ -29,8 +29,11 @@ export function PageContainer({
     </div>
   );
   if (!scroll) return <div className="flex min-h-0 flex-1 flex-col">{inner}</div>;
+  // Bleed the scroll region over the shell's --cv-gutter padding so the
+  // scrollbar sits at the window edge and content scrolls under the top bar
+  // line instead of being clipped inside an inset box.
   return (
-    <div className="cv-scrollbar-dashboard min-h-0 flex-1 overflow-y-auto overscroll-contain">
+    <div className="cv-scrollbar-dashboard -mx-[var(--cv-gutter,0px)] -mt-[var(--cv-gutter,0px)] min-h-0 flex-1 overflow-y-auto overscroll-contain px-[var(--cv-gutter,0px)] pt-[var(--cv-gutter,0px)]">
       {inner}
     </div>
   );

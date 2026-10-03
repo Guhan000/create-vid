@@ -76,14 +76,21 @@ Baseline at end of Phase 0: **452 violations** in existing pages (122 sub-12px t
 | F5 | Guardrail script | `scripts/check-design-tokens.mjs` + npm `lint:design` | Fails on `text-[Npx]`, `rounded-[Npx]`, hex literals, `rose-|emerald-|red-` palette classes in `app/dashboard/**` and `app/components/**` (allowlist for mode/channel token files) | ✅ |
 | F6 | System routes | `app/not-found.tsx`, `app/error.tsx`, `app/global-error.tsx`, `app/dashboard/loading.tsx`, `app/dashboard/error.tsx` | Branded 404/500 + dashboard skeleton | ✅ |
 
-### Phase 1 · Shell and core dashboard
+### Phase 1 · Shell and core dashboard — built 2026-10-03
+
+Shipped: shell split into `components/shell/{nav,Sidebar,Topbar,AccountMenu}`; Radix drawer on mobile; breadcrumb top bar
+with CreditPill + New video (hidden on create routes); `--cv-gutter` shared by top bar and PageContainer. Home rebuilt
+(ModeGrid, live In-progress with PipelineSteps, Recent projects → `?play=`). Projects = new `ProjectsView` (search, status
+counts, format filter, sort, playback dialog, row menu with Download / Schedule / Retry / Delete wired to the existing
+server actions, confirm dialogs, toasts). Library redirects. Removed `HistoryGrid`, `VideoHistoryCard`, `LibraryHome`,
+`CreateModeGrid`.
 
 | ID | Page / surface | Route / file | Today | Target | Pri | Status |
 |---|---|---|---|---|---|---|
-| D1 | **Dashboard shell** | `DashboardShell.tsx` (833 lines) | 5 nav groups, mixed sizes (`12.5px`, `11px`), custom account menu | Split into `Sidebar`, `Topbar`, `AccountMenu` (Radix dropdown), `MobileNav` (drawer). 240/64px sidebar, 56px topbar, CreditPill + New video in topbar. Collapsed state persists. | P0 | ⬜ |
-| D2 | **Home** | `/dashboard` · `page.tsx` | Welcome header + mode cards + recent strip, ad-hoc sizes, 8.5px chips | PageHeader ("Good evening, {name}") + 4 ModeCards (9:16, gradients from tokens) + "In progress" row with PipelineSteps (only if jobs running) + Recent projects (6 VideoTiles + "View all"). Empty state for new users = guided first video. | P0 | ⬜ |
-| D3 | **Projects** (was History + Library) | `/dashboard/history` · `HistoryGrid`, `VideoHistoryCard` | Two pages with overlapping content, 29 hex colors in card | Toolbar (search, mode filter, status filter, sort) + responsive VideoTile grid `auto-fill minmax(180px,1fr)`. Row actions in DropdownMenu (Download, Schedule, Duplicate, Delete with confirm). Skeleton + empty + no-results states. | P0 | ⬜ |
-| D4 | Library redirect | `/dashboard/library` | Separate page | `redirect('/dashboard/history')`; delete `LibraryHome.tsx` after D3 ships | P1 | ⬜ |
+| D1 | **Dashboard shell** | `DashboardShell.tsx` (833 lines) | 5 nav groups, mixed sizes (`12.5px`, `11px`), custom account menu | Split into `Sidebar`, `Topbar`, `AccountMenu` (Radix dropdown), `MobileNav` (drawer). 240/64px sidebar, 56px topbar, CreditPill + New video in topbar. Collapsed state persists. | P0 | 🟨 built, needs signed-in visual check |
+| D2 | **Home** | `/dashboard` · `page.tsx` | Welcome header + mode cards + recent strip, ad-hoc sizes, 8.5px chips | PageHeader ("Good evening, {name}") + 4 ModeCards (9:16, gradients from tokens) + "In progress" row with PipelineSteps (only if jobs running) + Recent projects (6 VideoTiles + "View all"). Empty state for new users = guided first video. | P0 | 🟨 built, needs signed-in visual check |
+| D3 | **Projects** (was History + Library) | `/dashboard/history` · `HistoryGrid`, `VideoHistoryCard` | Two pages with overlapping content, 29 hex colors in card | Toolbar (search, mode filter, status filter, sort) + responsive VideoTile grid `auto-fill minmax(180px,1fr)`. Row actions in DropdownMenu (Download, Schedule, Duplicate, Delete with confirm). Skeleton + empty + no-results states. | P0 | 🟨 built, needs signed-in visual check |
+| D4 | Library redirect | `/dashboard/library` | Separate page | `redirect('/dashboard/history')`; delete `LibraryHome.tsx` after D3 ships | P1 | 🟨 built, needs signed-in visual check |
 
 ### Phase 2 · Create flows (the money path)
 
@@ -119,6 +126,7 @@ Baseline at end of Phase 0: **452 violations** in existing pages (122 sub-12px t
 | L9 | Pricing | `LandingPricing` | Shares plan data + PlanCard component with Billing (B1). One source of truth for prices. | P1 | ⬜ |
 | L10 | FAQ / CTA / Footer | `LandingFAQ`, `LandingCTA`, `LandingFooter` | Accessible accordion (button + aria-expanded), final CTA single line + button, footer 4 columns → 2 on mobile. | P2 | ⬜ |
 | P1 | Legal pages | `/privacy`, `/terms`, `/data-deletion` · `LegalPage` | Prose layout 68ch, sticky table of contents on desktop, last-updated date, same header/footer as landing. | P2 | ⬜ |
+| P3 | 404 for logged-out users | `middleware.ts` / `lib/supabase/middleware.ts` | Unknown URLs currently redirect logged-out visitors to `/`; only signed-in users see the branded 404. Decide whether unknown public paths should 404. | P2 | ⬜ |
 | P2 | Auth | `LoginPopup`, `/auth/verify` | Login dialog uses Dialog primitive: Google button, divider, email magic link, clear sent/error states. Verify page = centered card with resend + "wrong email?" | P1 | ⬜ |
 
 ### Phase 5 · QA and polish (per page, then whole app)

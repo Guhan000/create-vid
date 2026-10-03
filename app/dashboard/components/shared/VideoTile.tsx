@@ -28,8 +28,11 @@ export function formatDuration(seconds: number | null | undefined): string | nul
  */
 export function VideoTile({
   href,
+  onOpen,
+  highlight = false,
   title,
   meta,
+  note,
   status,
   statusLabel,
   family,
@@ -41,9 +44,15 @@ export function VideoTile({
   className,
 }: {
   href?: string;
+  /** Click handler for the media (e.g. open playback). Ignored when `href` is set. */
+  onOpen?: () => void;
+  /** Briefly ring a just-created tile. */
+  highlight?: boolean;
   title: string;
   /** e.g. "Faceless · 2h ago" */
   meta?: React.ReactNode;
+  /** Danger-colored line under meta, e.g. a failure reason. */
+  note?: string | null;
   status: VideoGenerationStatus;
   /** Override badge text, e.g. current pipeline stage "Voice". */
   statusLabel?: string;
@@ -66,7 +75,8 @@ export function VideoTile({
   const media = (
     <div
       className={cn(
-        "relative w-full max-w-full overflow-hidden rounded-lg border border-cv-border",
+        "relative w-full max-w-full overflow-hidden rounded-lg border border-cv-border transition-shadow duration-slow ease-cv",
+        highlight && "ring-2 ring-cv-accent/70 ring-offset-2 ring-offset-cv-bg-deep",
         aspectClass[aspect],
         modeMeta[family]?.gradientClass ?? "bg-cv-bg-card",
       )}
@@ -106,16 +116,19 @@ export function VideoTile({
     </div>
   );
 
+  const interactiveClass =
+    "block w-full rounded-lg text-left transition-[filter] duration-fast ease-cv hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cv-bg-deep";
+
   return (
     <div className={cn("group flex min-w-0 flex-col gap-2", className)}>
       {href ? (
-        <Link
-          href={href}
-          aria-label={title}
-          className="rounded-lg transition-[filter] duration-fast ease-cv hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cv-bg-deep"
-        >
+        <Link href={href} aria-label={title} className={interactiveClass}>
           {media}
         </Link>
+      ) : onOpen ? (
+        <button type="button" onClick={onOpen} aria-label={`Play ${title}`} className={interactiveClass}>
+          {media}
+        </button>
       ) : (
         media
       )}
@@ -125,6 +138,11 @@ export function VideoTile({
             {title}
           </p>
           {meta ? <p className="truncate text-caption text-cv-text-tertiary">{meta}</p> : null}
+          {note ? (
+            <p className="mt-0.5 line-clamp-2 text-caption text-cv-danger" title={note}>
+              {note}
+            </p>
+          ) : null}
         </div>
         {actions ? <div className="-mr-1 -mt-1 shrink-0">{actions}</div> : null}
       </div>
