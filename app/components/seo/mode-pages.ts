@@ -1,0 +1,132 @@
+import type { Sample } from "../landing/landing-samples";
+
+// Types for the public SEO "mode" pages (/faceless-videos, /avatar-videos,
+// /talking-character-videos, /gameplay-videos). Every page is the same
+// template (ModePage) filled from one entry in ./content/, so copy, keywords
+// and form options live with the mode they describe.
+
+export type ModeFeature = {
+  /**
+   * Icon + (for the four headline features) the mini visual drawn in
+   * ModeFeatures: script, voice, captions, styles, presenters, character, games.
+   */
+  icon:
+    | "script"
+    | "voice"
+    | "captions"
+    | "styles"
+    | "motion"
+    | "music"
+    | "format"
+    | "schedule"
+    | "presenters"
+    | "lipsync"
+    | "character"
+    | "games"
+    | "quality";
+  title: string;
+  body: string;
+};
+
+/**
+ * Media for a look card. R2 keys (presenter photos, raw gameplay clips) are
+ * resolved to public URLs on the server, since the bucket URL is server env.
+ */
+export type ModeMedia =
+  | { kind: "sample"; sample: Sample }
+  | { kind: "image"; src: string }
+  | { kind: "r2image"; key: string }
+  | { kind: "r2clip"; key: string };
+
+export type ModeLook = {
+  id: string;
+  label: string;
+  body: string;
+  media: ModeMedia;
+  /** Short spec tiles shown on the card. */
+  specs: { label: string; value: string }[];
+  bestFor: string;
+};
+
+export type ModeChoice = {
+  id: string;
+  label: string;
+  /** cards = OptionCard grid (≤3 options); chips = compact pills. */
+  display: "cards" | "chips";
+  defaultId: string;
+  options: { id: string; label: string; hint?: string }[];
+};
+
+export type ModeForm = {
+  heading: string;
+  briefLabel: string;
+  briefPlaceholder: string;
+  ideas: string[];
+  choices: ModeChoice[];
+  /** First entry is the default. A single entry renders as a fixed format. */
+  aspects: string[];
+  durations: string[];
+  /** Show the visual-style picker, optionally hidden for one choice value. */
+  styles?: { hideWhen?: { choice: string; value: string } };
+  /** Show the presenter picker (photos passed in from the server). */
+  presenters?: boolean;
+  summary: { voice: string; captions: string; music: string };
+};
+
+export type ModePageContent = {
+  path: string;
+  /** Where Generate sends a signed-in user (or `next` after login). */
+  dashboardHref: string;
+  breadcrumb: string;
+  /** Mode gradient token utility, used on 9:16 media stages. */
+  gradientClass: string;
+  meta: { title: string; description: string; keywords: string[] };
+  /** `accent` must be a substring of `title`; it renders in the brand gold. */
+  hero: {
+    title: string;
+    accent: string;
+    lead: string;
+    points: string[];
+    facts: { value: string; label: string }[];
+  };
+  form: ModeForm;
+  looks: { title: string; lead: string; items: ModeLook[] };
+  features: {
+    title: string;
+    lead: string;
+    scriptLines: { tag: string; text: string }[];
+    voices: string[];
+    /** Example prompt for the "character" visual. */
+    prompt?: { text: string; tags: string[] };
+    items: ModeFeature[];
+  };
+  steps: {
+    title: string;
+    lead: string;
+    mock: { brief: string; picks: string[] };
+    items: { title: string; body: string }[];
+  };
+  niches: { title: string; lead: string; items: { title: string; body: string; hook: string }[] };
+  faqs: { q: string; a: string }[];
+  faqLead: string;
+  cta: { title: string; lead: string; media: [ModeMedia, ModeMedia] };
+};
+
+/** Presenter photo in R2, resolved to a public URL on the server. */
+export type Presenter = { id: string; label: string; src: string };
+
+/** R2 presenter photos shown on the avatar page (files under avatars/). */
+export const PRESENTER_NAMES = ["Bea", "James", "Chloe", "Ethan", "Sophie", "Lukas", "Mia", "Blake", "Freya", "Jade"];
+
+/** Footer + cross-links: every mode page, in display order. */
+export const MODE_PAGE_LINKS = [
+  { label: "Faceless videos", href: "/faceless-videos" },
+  { label: "Avatar videos", href: "/avatar-videos" },
+  { label: "Talking character videos", href: "/talking-character-videos" },
+  { label: "Gameplay videos", href: "/gameplay-videos" },
+] as const;
+
+export { FACELESS_PAGE } from "./content/faceless";
+export { AVATAR_PAGE } from "./content/avatar";
+export { TALKING_CHARACTER_PAGE } from "./content/talking-character";
+export { GAMEPLAY_PAGE } from "./content/gameplay";

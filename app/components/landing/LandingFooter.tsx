@@ -5,39 +5,35 @@ const columns = [
   {
     h: "Product",
     links: [
-      { label: "Faceless video", href: "#features" },
-      { label: "Avatar video", href: "#features" },
-      { label: "Stock video", href: "#features" },
-      { label: "Gameplay", href: "#features" },
-      { label: "Visual styles", href: "#styles" },
-      { label: "Captions", href: "#captions" },
-      { label: "Scheduling", href: "#schedule" },
-      { label: "Showcase", href: "#showcase" },
+      { label: "Faceless video", href: "/faceless-videos" },
+      { label: "Avatar video", href: "/avatar-videos" },
+      { label: "Talking character", href: "/talking-character-videos" },
+      { label: "Gameplay video", href: "/gameplay-videos" },
+      { label: "Visual styles", href: "/#styles" },
+      { label: "Captions", href: "/#captions" },
+      { label: "Scheduling", href: "/#schedule" },
     ],
   },
   {
     h: "Use cases",
     links: [
-      { label: "Faceless founders", href: "#use-cases" },
-      { label: "Marketers", href: "#use-cases" },
-      { label: "Brands & agencies", href: "#use-cases" },
-      { label: "Creators", href: "#use-cases" },
+      { label: "Faceless founders", href: "/#use-cases" },
+      { label: "Marketers", href: "/#use-cases" },
+      { label: "Brands & agencies", href: "/#use-cases" },
+      { label: "Creators", href: "/#use-cases" },
     ],
   },
   {
     h: "Resources",
     links: [
-      { label: "How it works", href: "#how-it-works" },
-      { label: "Pricing", href: "#pricing" },
-      { label: "FAQ", href: "#faq" },
-      { label: "Status", href: "#" },
+      { label: "How it works", href: "/#how-it-works" },
+      { label: "Pricing", href: "/#pricing" },
+      { label: "FAQ", href: "/#faq" },
     ],
   },
   {
-    h: "Company",
+    h: "Legal",
     links: [
-      { label: "About", href: "#" },
-      { label: "Careers", href: "#" },
       { label: "Privacy", href: "/privacy" },
       { label: "Terms", href: "/terms" },
       { label: "Data deletion", href: "/data-deletion" },
@@ -49,55 +45,58 @@ const socials = ["X / Twitter", "YouTube", "Instagram", "LinkedIn"] as const;
 
 export function LandingFooter(): React.ReactElement {
   return (
-    <footer
-      className="border-t border-cv-border px-4 pb-8 pt-14 sm:px-6 lg:px-10"
-      role="contentinfo"
-    >
-      <div className="mx-auto grid max-w-page gap-8 pb-9 sm:grid-cols-2 lg:grid-cols-[1.4fr_repeat(4,1fr)]">
-        <div>
-          <Link href="/" className="mb-3.5 inline-flex items-center rounded-lg px-1 py-1">
-            <FullLogo variant="footer" />
-          </Link>
-          <p className="max-w-[220px] text-label leading-relaxed text-cv-text-secondary">
-            Create Viral Faceless Videos in minutes.
-          </p>
+    <footer className="border-t border-cv-border pb-8 pt-14" role="contentinfo">
+      {/* same container as LandingHeader (padding inside max-w-6xl) so the edges line up */}
+      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-10">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-10 pb-10 sm:grid-cols-4 lg:grid-cols-[1.6fr_repeat(4,minmax(0,1fr))] lg:gap-x-10">
+          <div className="col-span-2 sm:col-span-4 lg:col-span-1">
+            <Link
+              href="/"
+              className="mb-3.5 inline-flex items-center rounded-lg px-1 py-1"
+            >
+              <FullLogo variant="footer" />
+            </Link>
+            <p className="max-w-[220px] text-label leading-relaxed text-cv-text-secondary">
+              Create Viral Faceless Videos in minutes.
+            </p>
+          </div>
+
+          {columns.map((col) => (
+            <div key={col.h}>
+              <div className="mb-4 text-xs font-semibold text-cv-text-primary">
+                {col.h}
+              </div>
+              <ul className="flex flex-col gap-3">
+                {col.links.map((lk) => (
+                  <li key={lk.label}>
+                    <a
+                      href={lk.href}
+                      className="text-label text-cv-text-secondary transition-colors hover:text-cv-text-primary"
+                    >
+                      {lk.label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </div>
 
-        {columns.map((col) => (
-          <div key={col.h}>
-            <div className="mb-3.5 text-xs font-semibold text-cv-text-primary">
-              {col.h}
-            </div>
-            <ul className="flex flex-col gap-[11px]">
-              {col.links.map((lk) => (
-                <li key={lk.label}>
-                  <a
-                    href={lk.href}
-                    className="text-label text-cv-text-secondary transition-colors hover:text-cv-text-primary"
-                  >
-                    {lk.label}
-                  </a>
-                </li>
-              ))}
-            </ul>
+        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-cv-border pt-6">
+          <span className="font-mono text-xs text-cv-text-tertiary">
+            © {new Date().getFullYear()} CreatVid
+          </span>
+          <div className="flex flex-wrap gap-5 text-label text-cv-text-secondary">
+            {socials.map((s) => (
+              <a
+                key={s}
+                href="#"
+                className="transition-colors hover:text-cv-text-primary"
+              >
+                {s}
+              </a>
+            ))}
           </div>
-        ))}
-      </div>
-
-      <div className="mx-auto flex max-w-page flex-wrap items-center justify-between gap-3.5 border-t border-cv-border pt-[22px]">
-        <span className="font-mono text-xs text-cv-text-tertiary">
-          © {new Date().getFullYear()} CreatVid
-        </span>
-        <div className="flex flex-wrap gap-5 text-label text-cv-text-secondary">
-          {socials.map((s) => (
-            <a
-              key={s}
-              href="#"
-              className="transition-colors hover:text-cv-text-primary"
-            >
-              {s}
-            </a>
-          ))}
         </div>
       </div>
     </footer>
