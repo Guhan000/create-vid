@@ -1,4 +1,5 @@
 import "server-only";
+import { cookies } from "next/headers";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { BillingInterval, BillingPlanId } from "../credits";
 import { dodoClient, dodoConfig, dodoProduct, dodoProducts } from "./config";
@@ -53,13 +54,19 @@ export async function createDodoCheckout(user: { id: string; email?: string }, p
     }
     return safeDodoUrl(attempt.checkout_url);
   }
+  const datafastVisitorId = (await cookies()).get("datafast_visitor_id")?.value;
   const session = await client.checkoutSessions.create({
     product_cart: [{ product_id: mapping.productId, quantity: 1 }],
     customer: { customer_id: customerId },
     billing_currency: "USD",
     subscription_data: { trial_period_days: 0 },
     feature_flags: { allow_currency_selection: false, allow_discount_code: false, allow_customer_editing_email: false },
-    metadata: { user_id: user.id, plan_id: planId, billing_interval: interval },
+    metadata: {
+      user_id: user.id,
+      plan_id: planId,
+      billing_interval: interval,
+      ...(datafastVisitorId ? { datafast_visitor_id: datafastVisitorId } : {}),
+    },
     return_url: `${config.origin}/dashboard/billing?billing=confirming`,
     cancel_url: `${config.origin}/dashboard/billing?billing=cancelled`,
   }, { idempotencyKey: `checkout:${attempt.request_id}` });
