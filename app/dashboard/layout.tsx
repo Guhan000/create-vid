@@ -7,6 +7,8 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "Dashboard - CreatVid",
   description: "Create and manage your CreatVid projects.",
+  // Private app surface: keep it out of search results.
+  robots: { index: false, follow: false },
 };
 
 export default async function DashboardLayout({
