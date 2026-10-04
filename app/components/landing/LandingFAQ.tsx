@@ -8,23 +8,27 @@ const faqs = [
   },
   {
     q: "How do credits work?",
-    a: "Every video costs credits based on the visual mode you pick - stock footage is the cheapest, moving images sit in the middle, and full AI video costs the most. You start with 120 free credits, enough for a couple of complete videos, and no card is required to try it.",
+    a: "Every video costs credits based on the visual mode you pick - stock footage is the cheapest, moving images sit in the middle, and full AI video costs the most. You start with 100 or 120 free credits, It should be vary based on Voice, Caption, Background music and duration.",
+  },
+  {
+    q: "How long is the Video Generation duration?",
+    a: "Generation is based on video type, quality and duration. Roughly, it takes 2-10 mins.",
   },
   {
     q: "What do the voices sound like?",
     a: "Narration is generated with ElevenLabs' most natural voice models. You can browse a library of voices with different tones, accents and pacing, and preview any of them before you render.",
   },
-  {
-    q: "Can I use my own script?",
-    a: "Yes. Switch the script input to \"Use my script\" and paste your copy - CreatVid keeps your words exactly as written and only plans the visuals, voice and captions around them.",
+    {
+    q: "How to cancel my plan?",
+    a: "You can cancel your subscription from Manage Subscription Button from billing page, Until paid plan term ends, you can still access your remaining credits",
   },
   {
     q: "Which platforms can I post to?",
-    a: "Videos export in 9:16, 16:9 or 1:1, ready for TikTok, Instagram Reels and YouTube Shorts. You can download the file or schedule posts straight from the dashboard calendar.",
+    a: "Videos export in 9:16, 16:9 or 1:1, ready for TikTok, Instagram Reels and YouTube Shorts, Facebook, Threads and X as well. You can download the file or schedule posts straight from the dashboard calendar.",
   },
   {
-    q: "Can I change the look of the visuals and captions?",
-    a: "Yes. Pick from ten visual styles - Cinematic, Anime, Claymotion, Pixel Art and more - and eight caption styles like TikTok bold, Karaoke highlight and Neon glow. The style you choose is applied to every scene so the video stays consistent.",
+    q: "Is Refund available?",
+    a: "No, Refund is not available, Since It costs significant amount from our side to run the app and AI model",
   },
   {
     q: "Can CreatVid post for me?",
