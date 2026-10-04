@@ -1,4 +1,5 @@
 import { FullLogo } from "@/app/components/BrandLogo";
+import { RedditIcon, XIcon } from "@/app/components/icons/BrandIcons";
 import Link from "next/link";
 
 const columns = [
@@ -41,7 +42,23 @@ const columns = [
   },
 ] as const;
 
-const socials = ["X / Twitter", "YouTube", "Instagram", "LinkedIn"] as const;
+const socials = [
+  {
+    label: "CreatVid on Reddit",
+    href: "https://www.reddit.com/r/creatvid/",
+    icon: <RedditIcon className="size-9" />,
+  },
+  {
+    label: "CreatVid on X",
+    href: "https://x.com/creatvidai",
+    // X's official mark: white on black, in a black disc with a hairline edge.
+    icon: (
+      <span className="flex size-9 items-center justify-center rounded-full border border-cv-border-strong bg-black text-white">
+        <XIcon className="size-4" />
+      </span>
+    ),
+  },
+] as const;
 
 export function LandingFooter(): React.ReactElement {
   return (
@@ -86,14 +103,18 @@ export function LandingFooter(): React.ReactElement {
           <span className="font-mono text-xs text-cv-text-tertiary">
             © {new Date().getFullYear()} CreatVid
           </span>
-          <div className="flex flex-wrap gap-5 text-label text-cv-text-secondary">
+          <div className="flex items-center gap-3">
             {socials.map((s) => (
               <a
-                key={s}
-                href="#"
-                className="transition-colors hover:text-cv-text-primary"
+                key={s.href}
+                href={s.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={s.label}
+                title={s.label}
+                className="rounded-full transition-opacity duration-fast hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cv-bg-deep"
               >
-                {s}
+                {s.icon}
               </a>
             ))}
           </div>
