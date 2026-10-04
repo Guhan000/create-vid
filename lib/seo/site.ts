@@ -3,7 +3,7 @@
 
 export const SITE_URL = (process.env.NEXT_PUBLIC_APP_URL ?? "https://creatvid.com").replace(/\/$/, "");
 export const SITE_NAME = "CreatVid";
-export const SITE_TITLE = "CreatVid - AI Video Generator for Viral Short-Form Videos";
+export const SITE_TITLE = "CreatVid - Create Viral AI videos that make money";
 export const SITE_DESCRIPTION =
   "Create viral faceless, avatar, talking character and gameplay videos with AI. Script, voiceover, visuals, captions and publishing to TikTok, YouTube Shorts and Reels - all in one studio.";
 
