@@ -17,9 +17,31 @@ import { resolvePresenters } from "./ModeMedia";
 import { ModeCTA, ModeFAQ, ModeNiches, ModeSteps } from "./ModeSections";
 import { ModeStudioForm } from "./ModeStudioForm";
 import { ArrowDown, Check, ChevronRight } from "lucide-react";
+import { SITE_NAME, SITE_URL, ogImage } from "@/lib/seo/site";
+import type { Metadata } from "next";
 import Link from "next/link";
 
-export const SITE_URL = (process.env.NEXT_PUBLIC_APP_URL ?? "https://creatvid.com").replace(/\/$/, "");
+/** Page metadata for a mode page: title, description, canonical and social preview. */
+export function buildModeMetadata(content: ModePageContent): Metadata {
+  const { title, description, keywords } = content.meta;
+  const image = ogImage(content.ogImage, `${content.hero.title} - CreatVid`);
+  return {
+    title,
+    description,
+    keywords,
+    alternates: { canonical: content.path },
+    openGraph: {
+      type: "website",
+      siteName: SITE_NAME,
+      locale: "en_US",
+      url: content.path,
+      title,
+      description,
+      images: [image],
+    },
+    twitter: { card: "summary_large_image", title, description, images: [image.url] },
+  };
+}
 
 const PLATFORMS = [
   { label: "TikTok", Icon: TikTokIcon },

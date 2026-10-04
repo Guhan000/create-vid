@@ -1,16 +1,56 @@
-import type { Metadata } from "next";
+import { DEFAULT_OG_IMAGE, SITE_DESCRIPTION, SITE_NAME, SITE_TITLE, SITE_URL } from "@/lib/seo/site";
+import type { Metadata, Viewport } from "next";
 import { Hanken_Grotesk, JetBrains_Mono, Space_Grotesk } from "next/font/google";
 import "./globals.css";
+
+export const viewport: Viewport = {
+  themeColor: "#06060A", // design-tokens-ignore: browser chrome color = --cv-bg-deep
+  colorScheme: "dark",
+};
 
 // Variable fonts: one self-hosted file per family covers every weight in use.
 const displayFont = Space_Grotesk({ subsets: ["latin"], variable: "--font-space-grotesk", display: "swap" });
 const bodyFont = Hanken_Grotesk({ subsets: ["latin"], variable: "--font-hanken-grotesk", display: "swap" });
 const monoFont = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains-mono", display: "swap" });
 
+// Site-wide defaults. Pages override title/description/canonical/openGraph;
+// Next merges openGraph shallowly, so pages that set it pass a full object.
 export const metadata: Metadata = {
-  title: "CreatVid - Create viral videos in minutes",
-  description:
-    "Create viral faceless videos in minutes. Script, voice, visuals, and export - built for channels that scale your brand.",
+  metadataBase: new URL(SITE_URL),
+  title: SITE_TITLE,
+  description: SITE_DESCRIPTION,
+  applicationName: SITE_NAME,
+  keywords: [
+    "AI video generator",
+    "faceless video generator",
+    "AI avatar video",
+    "talking character video",
+    "gameplay video generator",
+    "YouTube Shorts maker",
+    "TikTok video maker",
+    "Instagram Reels maker",
+  ],
+  openGraph: {
+    type: "website",
+    siteName: SITE_NAME,
+    locale: "en_US",
+    url: "/",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    images: [DEFAULT_OG_IMAGE],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    images: [DEFAULT_OG_IMAGE.url],
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1, "max-video-preview": -1 },
+  },
+  formatDetection: { telephone: false, email: false, address: false },
   icons: {
     icon: [
       { url: "/favicons.svg", type: "image/svg+xml", sizes: "any" },

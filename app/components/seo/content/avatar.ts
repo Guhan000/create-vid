@@ -6,6 +6,7 @@ export const AVATAR_PAGE: ModePageContent = {
   dashboardHref: "/dashboard/create/avatar",
   breadcrumb: "Avatar videos",
   gradientClass: "bg-cv-mode-avatar",
+  ogImage: "avatar.jpg",
   meta: {
     title: "AI Avatar Video Generator - Talking-Head UGC Videos & Ads | CreatVid",
     description:

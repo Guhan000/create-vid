@@ -6,6 +6,7 @@ export const GAMEPLAY_PAGE: ModePageContent = {
   dashboardHref: "/dashboard/create/gameplay",
   breadcrumb: "Gameplay videos",
   gradientClass: "bg-cv-mode-gameplay",
+  ogImage: "gameplay.jpg",
   meta: {
     title: "Gameplay Video Generator - Reddit Story Videos with Minecraft & Subway Surfers | CreatVid",
     description:

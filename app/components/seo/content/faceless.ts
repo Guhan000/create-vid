@@ -5,6 +5,7 @@ export const FACELESS_PAGE: ModePageContent = {
   path: "/faceless-videos",
   dashboardHref: "/dashboard/create/faceless",
   gradientClass: "bg-cv-mode-faceless",
+  ogImage: "faceless.jpg",
   breadcrumb: "Faceless videos",
   meta: {
     title: "AI Faceless Video Generator for YouTube Shorts, TikTok & Reels | CreatVid",

@@ -80,6 +80,8 @@ export type ModePageContent = {
   breadcrumb: string;
   /** Mode gradient token utility, used on 9:16 media stages. */
   gradientClass: string;
+  /** Social preview image in public/og/ (1200x630). */
+  ogImage: string;
   meta: { title: string; description: string; keywords: string[] };
   /** `accent` must be a substring of `title`; it renders in the brand gold. */
   hero: {

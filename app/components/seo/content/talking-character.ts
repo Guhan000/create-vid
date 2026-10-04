@@ -6,6 +6,7 @@ export const TALKING_CHARACTER_PAGE: ModePageContent = {
   dashboardHref: "/dashboard/create/talking-character",
   breadcrumb: "Talking character videos",
   gradientClass: "bg-cv-mode-talking-character",
+  ogImage: "talking-character.jpg",
   meta: {
     title: "AI Talking Character Video Generator - Talking Animals, Mascots & Objects | CreatVid",
     description:
