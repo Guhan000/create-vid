@@ -617,11 +617,10 @@ body {
   }
 }
 
-/* Hero phone fan: straight swipe row on mobile, tilted + floating from sm. */
+/* Hero phone fan: tilted at every size, floating from sm. */
 .cv-scrollbar-none { scrollbar-width: none; }
 .cv-scrollbar-none::-webkit-scrollbar { display: none; }
 @media (min-width: 640px) {
-  .cv-fan-item { transform: var(--fan-t); }
   .cv-float-sm { animation: cv-float 5s ease-in-out infinite; }
 }
 @media (min-width: 640px) and (prefers-reduced-motion: reduce) {

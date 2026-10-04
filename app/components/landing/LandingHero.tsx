@@ -7,8 +7,7 @@ import {
   YouTubeIcon,
 } from "../icons/BrandIcons";
 import { LoginButton } from "../LoginButton";
-import { HoverVideo } from "./HoverVideo";
-import { SAMPLES, type Sample } from "./landing-samples";
+import { HeroFan } from "./HeroFan";
 import { cn } from "@/lib/utils";
 import { ArrowRight } from "lucide-react";
 
@@ -24,94 +23,6 @@ const PLATFORMS = [
 /** Staggered load sequence for the hero - one orchestrated entrance (DESIGN.md §7). */
 function enter(delay: number): React.CSSProperties {
   return { animationDelay: `${delay}s` };
-}
-
-/* ── Phone fan - the hero visual. Poster first, video on hover / tap. ── */
-
-type FanPhone = {
-  sample: Sample;
-  mode: string;
-  /** Badge text on narrow phones (<640px). */
-  short: string;
-  rot: number;
-  y: number;
-  /** Width from sm up; mobile uses one fixed width in a straight row. */
-  w: string;
-  center?: boolean;
-};
-
-// One per generator type (two for faceless), outer → centre → outer.
-const FAN: readonly FanPhone[] = [
-  { sample: SAMPLES.talking, mode: "Talking character", short: "Character", rot: -14, y: 46, w: "sm:w-[150px] lg:w-[172px]" },
-  { sample: SAMPLES.stock, mode: "Faceless · Stock", short: "Stock", rot: -7, y: 14, w: "sm:w-[164px] lg:w-[190px]" },
-  { sample: SAMPLES.facelessAi, mode: "Faceless · Full AI", short: "Faceless", rot: 0, y: 0, w: "sm:w-[190px] lg:w-[222px]", center: true },
-  { sample: SAMPLES.avatar, mode: "Avatar", short: "Avatar", rot: 7, y: 14, w: "sm:w-[164px] lg:w-[190px]" },
-  { sample: SAMPLES.gameplay, mode: "Gameplay", short: "Gameplay", rot: 14, y: 46, w: "sm:w-[150px] lg:w-[172px]" },
-];
-
-function HeroPhone({ phone }: { phone: FanPhone }): React.ReactElement {
-  return (
-    <HoverVideo
-      sample={phone.sample}
-      priority={phone.center}
-      className={cn(
-        "aspect-[9/16] w-full rounded-xl border",
-        phone.center
-          ? "border-cv-gold-muted shadow-[0_24px_60px_rgba(0,0,0,0.55),0_0_0_1px_var(--cv-gold-muted)]"
-          : "border-white/12 shadow-lg",
-      )}
-    >
-      <span className="pointer-events-none absolute left-2.5 top-2.5 z-1 max-w-[calc(100%-1.25rem)] truncate rounded-xs border border-white/15 bg-black/55 px-1.5 py-0.5 font-mono text-caption font-semibold text-white">
-        <span className="sm:hidden">{phone.short}</span>
-        <span className="hidden sm:inline">{phone.mode}</span>
-      </span>
-    </HoverVideo>
-  );
-}
-
-/**
- * Mobile: a straight, swipeable row (snap). From sm up: the tilted fan.
- * The tilt lives in --fan-t so mobile can simply ignore it.
- */
-function HeroFan(): React.ReactElement {
-  return (
-    <div
-      id="showcase"
-      className="cv-animate-fade-up relative -mx-4 mt-12 scroll-mt-24 sm:mx-auto sm:mt-16 sm:max-w-[1000px]"
-      style={enter(0.4)}
-      aria-label="Sample videos: faceless, avatar, gameplay and talking character"
-    >
-      {/* floor glow under the fan (gradient only - no filter cost) */}
-      <div
-        className="pointer-events-none absolute -bottom-10 left-1/2 hidden h-48 w-[80%] -translate-x-1/2 sm:block"
-        style={{ background: "radial-gradient(ellipse at center, rgba(201,162,39,0.18), transparent 70%)" }}
-        aria-hidden
-      />
-      <ul className="cv-scrollbar-none flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-4 sm:snap-none sm:justify-center sm:gap-0 sm:overflow-visible sm:px-0 sm:pb-0">
-        {FAN.map((f, i) => (
-          <li
-            key={f.mode}
-            className={cn(
-              "cv-fan-item relative w-[150px] flex-none snap-center sm:-mx-1.5 lg:mx-0",
-              f.w,
-              f.center ? "z-2" : "z-1",
-            )}
-            style={{ "--fan-t": `translateY(${f.y}px) rotate(${f.rot}deg)` } as React.CSSProperties}
-          >
-            <div
-              className="cv-float-sm"
-              style={{ animationDelay: `${i * 0.7}s`, animationDuration: `${5 + (i % 2)}s` }}
-            >
-              <HeroPhone phone={f} />
-            </div>
-          </li>
-        ))}
-      </ul>
-      <p className="mt-3 font-mono text-caption text-cv-text-tertiary sm:hidden">
-        Swipe · tap a video to play
-      </p>
-    </div>
-  );
 }
 
 /* ── Section ─────────────────────────────────────────────────────────── */
