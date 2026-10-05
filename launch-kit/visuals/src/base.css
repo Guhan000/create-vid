@@ -1,0 +1,137 @@
+/* Shared styles for launch visuals. Tokens mirror app/globals.css. */
+@import url("https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Hanken+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@500;600&display=swap");
+
+:root {
+  --bg-deep: #06060a;
+  --bg-surface: #0d0d12;
+  --bg-elevated: #14141a;
+  --bg-card: #1c1c24;
+  --gold: #c9a227;
+  --accent: #e5b83a;
+  --accent-ink: #17130a;
+  --text-primary: #f0f1f3;
+  --text-secondary: #b7bbc2;
+  --text-tertiary: #898e97;
+  --border: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.18);
+  --grid-line: rgba(255, 255, 255, 0.035);
+  --youtube: #ff4d4d;
+  --instagram: #d6417f;
+  --tiktok: #4cc6e6;
+  --facebook: #1877f2;
+  --media: "https://media.creatvid.com/assets";
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  width: var(--w);
+  height: var(--h);
+  overflow: hidden;
+  background: var(--bg-deep);
+  color: var(--text-primary);
+  font-family: "Hanken Grotesk", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.canvas {
+  position: relative;
+  width: var(--w);
+  height: var(--h);
+  overflow: hidden;
+  isolation: isolate;
+}
+
+/* faint grid, faded toward the edges (same treatment as the landing hero) */
+.canvas::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background-image:
+    linear-gradient(var(--grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: radial-gradient(ellipse at center, #000 30%, transparent 78%);
+}
+
+.aura {
+  position: absolute;
+  z-index: -1;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(201, 162, 39, 0.28), transparent 66%);
+  pointer-events: none;
+}
+
+.display { font-family: "Space Grotesk", sans-serif; font-weight: 700; letter-spacing: -0.03em; line-height: 1.02; }
+.mono { font-family: "JetBrains Mono", monospace; }
+.gold { color: var(--accent); }
+.muted { color: var(--text-secondary); }
+
+.wordmark { display: inline-flex; align-items: center; gap: 12px; font-family: "Space Grotesk", sans-serif; font-weight: 700; letter-spacing: -0.02em; }
+.wordmark svg { display: block; }
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid var(--border-strong);
+  background: rgba(20, 20, 26, 0.8);
+  border-radius: 999px;
+  padding: 8px 16px;
+  font-size: 15px;
+  color: var(--text-secondary);
+}
+.pill b { color: var(--accent); font-weight: 600; }
+
+.cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 700;
+  border-radius: 10px;
+  padding: 14px 24px;
+  font-size: 18px;
+  box-shadow: 0 10px 40px rgba(229, 184, 58, 0.25);
+}
+
+/* 9:16 video card with a real render poster */
+.reel {
+  position: relative;
+  aspect-ratio: 9 / 16;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-card) center / cover no-repeat;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
+}
+.reel.featured { border: 2px solid var(--accent); box-shadow: 0 30px 90px rgba(229, 184, 58, 0.22); }
+.reel .tag {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 6px;
+  background: rgba(6, 6, 10, 0.72);
+  backdrop-filter: blur(6px);
+  color: var(--text-primary);
+}
+.reel .shade {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 40%;
+  background: linear-gradient(transparent, rgba(6, 6, 10, 0.85));
+}
+
+.p-full-ai   { background-image: url("https://media.creatvid.com/assets/landing-sample/full-ai-1.webp"); }
+.p-full-ai-2 { background-image: url("https://media.creatvid.com/assets/landing-sample/full-ai-3.webp"); }
+.p-stock     { background-image: url("https://media.creatvid.com/assets/landing-sample/stock-sample.webp"); }
+.p-avatar    { background-image: url("https://media.creatvid.com/assets/landing-sample/avatar.webp"); }
+.p-gameplay  { background-image: url("https://media.creatvid.com/assets/landing-sample/gameplay-sample.webp"); }
+.p-talking   { background-image: url("https://media.creatvid.com/assets/landing-sample/talking-character.webp"); }
+.p-talking-2 { background-image: url("https://media.creatvid.com/assets/landing-sample/talking-character1.webp"); }

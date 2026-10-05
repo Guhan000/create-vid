@@ -168,13 +168,13 @@ export const GAMEPLAY_PAGE: ModePageContent = {
       a: "Pick 30, 60 or 90 seconds. Longer stories work well for watch time; 30 seconds suits fast facts.",
     },
     {
-      q: "Is there a free way to try it?",
-      a: "Yes. New accounts get free credits on sign-up - enough to generate your first gameplay videos before choosing a plan.",
+      q: "How much does it cost?",
+      a: "Plans start at $39/month with credits included. Each video uses credits based on the mode, quality and length you pick.",
     },
   ],
   cta: {
     title: "Start your story channel today",
-    lead: "Type a story, pick a game, and post a captioned gameplay short in minutes. Your first videos are on us.",
+    lead: "Type a story, pick a game, and post a captioned gameplay short in minutes.",
     media: [
       { kind: "sample", sample: SAMPLES.gameplay },
       { kind: "r2clip", key: "gameplay/subway/subway_1_9-16.mp4" },

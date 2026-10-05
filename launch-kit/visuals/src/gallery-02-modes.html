@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gallery 02 – Modes</title>
+<link rel="stylesheet" href="base.css">
+<style>
+  :root { --w: 1270px; --h: 760px; }
+  .aura { width: 1200px; height: 600px; left: 35px; top: 220px; }
+  header { text-align: center; padding-top: 58px; }
+  h2 { font-size: 52px; }
+  header p { margin-top: 14px; font-size: 20px; color: var(--text-secondary); }
+  .grid { position: absolute; left: 64px; right: 64px; bottom: 54px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 22px; align-items: end; }
+  .reel { width: 100%; }
+  .label { margin-top: 14px; }
+  .label strong { display: block; font-family: "Space Grotesk", sans-serif; font-size: 19px; }
+  .label span { font-size: 14px; color: var(--text-tertiary); }
+</style>
+</head>
+<body>
+<div class="canvas">
+  <div class="aura"></div>
+  <header>
+    <h2 class="display">One studio, <span class="gold">five video modes</span></h2>
+    <p>Pick a mode, type a topic. Every render is real output from CreatVid.</p>
+  </header>
+  <div class="grid">
+    <div><div class="reel p-full-ai-2"><span class="tag">Full AI</span><div class="shade"></div></div>
+      <div class="label"><strong>Faceless · Full AI</strong><span>AI-generated scenes</span></div></div>
+    <div><div class="reel p-stock"><span class="tag">Stock</span><div class="shade"></div></div>
+      <div class="label"><strong>Faceless · Stock</strong><span>Matched b-roll per line</span></div></div>
+    <div><div class="reel featured p-avatar"><span class="tag">Avatar</span><div class="shade"></div></div>
+      <div class="label"><strong>AI Avatar</strong><span>A presenter, no camera</span></div></div>
+    <div><div class="reel p-talking-2"><span class="tag">Character</span><div class="shade"></div></div>
+      <div class="label"><strong>Talking character</strong><span>Expressive character shorts</span></div></div>
+    <div><div class="reel p-gameplay"><span class="tag">Gameplay</span><div class="shade"></div></div>
+      <div class="label"><strong>Gameplay</strong><span>Story over gameplay</span></div></div>
+  </div>
+</div>
+<script src="logo.js"></script>
+</body>
+</html>

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>X header 1500x500</title>
+<link rel="stylesheet" href="base.css">
+<style>
+  :root { --w: 1500px; --h: 500px; }
+  .aura { width: 900px; height: 600px; left: 300px; top: -60px; }
+  /* X overlaps the profile photo on the bottom-left ~400px, so copy sits center-right */
+  .copy { position: absolute; left: 470px; top: 0; bottom: 0; width: 520px; display: flex; flex-direction: column; justify-content: center; }
+  h1 { font-size: 56px; }
+  p { margin-top: 16px; font-size: 20px; color: var(--text-secondary); }
+  .url { margin-top: 22px; font-family: "JetBrains Mono", monospace; font-size: 17px; color: var(--accent); }
+  .strip { position: absolute; right: 60px; top: 50%; transform: translateY(-50%); display: flex; gap: 16px; }
+  .strip .reel { width: 132px; }
+  .strip .reel:nth-child(2) { transform: translateY(-26px); }
+  .strip .reel:nth-child(3) { transform: translateY(12px); }
+</style>
+</head>
+<body>
+<div class="canvas">
+  <div class="aura"></div>
+  <div class="copy">
+    <h1 class="display">Viral shorts,<br><span class="gold">zero camera.</span></h1>
+    <p>Topic → script, voice, visuals, captions → posted.</p>
+    <span class="url">creatvid.com</span>
+  </div>
+  <div class="strip">
+    <div class="reel p-full-ai"></div>
+    <div class="reel featured p-avatar"></div>
+    <div class="reel p-gameplay"></div>
+  </div>
+</div>
+</body>
+</html>

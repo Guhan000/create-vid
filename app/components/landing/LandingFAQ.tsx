@@ -8,7 +8,7 @@ const faqs = [
   },
   {
     q: "How do credits work?",
-    a: "Every video costs credits based on the visual mode you pick - stock footage is the cheapest, moving images sit in the middle, and full AI video costs the most. You start with 100 or 120 free credits, It should be vary based on Voice, Caption, Background music and duration.",
+    a: "Every video costs credits based on the visual mode you pick - stock footage is the cheapest, moving images sit in the middle, and full AI video costs the most. Voice, captions, background music and duration also add to the total.",
   },
   {
     q: "How long is the Video Generation duration?",
@@ -36,7 +36,7 @@ const faqs = [
   },
   {
     q: "Who owns the videos I make?",
-    a: "You do. Everything you generate on a paid plan can be used commercially - monetized channels, client work, and ads included. Free-trial renders carry no watermark either.",
+    a: "You do. Everything you generate on a paid plan can be used commercially - monetized channels, client work, and ads included. No watermark on any video.",
   },
 ] as const;
 

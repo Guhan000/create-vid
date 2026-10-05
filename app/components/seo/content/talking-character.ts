@@ -168,13 +168,13 @@ export const TALKING_CHARACTER_PAGE: ModePageContent = {
       a: "Yes. Videos you generate on a paid plan can be used commercially, including monetized channels and brand content.",
     },
     {
-      q: "Is there a free way to try it?",
-      a: "Yes. New accounts get free credits on sign-up - enough to generate your first character videos before choosing a plan.",
+      q: "How much does it cost?",
+      a: "Plans start at $39/month with credits included. Each video uses credits based on the mode, quality and length you pick.",
     },
   ],
   cta: {
     title: "Give your idea a voice today",
-    lead: "Describe a character, press Generate, and post a talking short in minutes. Your first videos are on us.",
+    lead: "Describe a character, press Generate, and post a talking short in minutes.",
     media: [
       { kind: "sample", sample: SAMPLES.talking },
       { kind: "sample", sample: SAMPLES.talking2 },

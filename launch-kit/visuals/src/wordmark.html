@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wordmark 1200x320</title>
+<link rel="stylesheet" href="base.css">
+<style>
+  :root { --w: 1200px; --h: 320px; }
+  html, body, .canvas { background: transparent; }
+  .canvas { display: grid; place-items: center; }
+  .canvas::before { display: none; }
+  .wordmark { font-size: 132px; gap: 34px; }
+  body.dark-text .wordmark > span { color: #0d0d12; }
+</style>
+</head>
+<body>
+<div class="canvas"><div class="wordmark"><i data-logo="150"></i><span>Creat<span class="gold">Vid</span></span></div></div>
+<script>if (location.hash === "#dark-text") document.body.classList.add("dark-text");</script>
+<script src="logo.js"></script>
+</body>
+</html>

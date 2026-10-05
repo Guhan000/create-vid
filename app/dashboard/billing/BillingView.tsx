@@ -367,7 +367,7 @@ export function BillingView({
           </section>
         ) : (
           <section className="space-y-6">
-            {/* Free plan summary */}
+            {/* No-plan summary */}
             <div className="flex flex-col gap-4 rounded-lg border border-cv-border bg-cv-bg-surface p-5 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-3">
                 <span className="flex size-10 items-center justify-center rounded-md border border-cv-border bg-cv-bg-deep text-cv-text-secondary">
@@ -375,7 +375,7 @@ export function BillingView({
                 </span>
                 <div>
                   <p className="text-title font-semibold text-cv-text-primary">
-                    Free plan
+                    No active plan
                   </p>
                   <p className="text-body text-cv-text-secondary">
                     <span className="font-mono font-semibold tabular-nums text-cv-accent">

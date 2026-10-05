@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gallery 01 – Hero</title>
+<link rel="stylesheet" href="base.css">
+<style>
+  :root { --w: 1270px; --h: 760px; }
+  .aura { width: 900px; height: 700px; right: -220px; top: 30px; }
+  .copy { position: absolute; left: 72px; top: 0; bottom: 0; width: 520px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; }
+  .wordmark { font-size: 30px; margin-bottom: 46px; }
+  h1 { font-size: 66px; margin: 22px 0 22px; }
+  p.sub { font-size: 20px; line-height: 1.45; color: var(--text-secondary); max-width: 480px; }
+  .row { display: flex; align-items: center; gap: 22px; margin-top: 36px; }
+  .note { font-size: 15px; color: var(--text-tertiary); }
+  .fan { position: absolute; right: 20px; top: 50%; width: 590px; height: 640px; transform: translateY(-50%); }
+  .fan .reel { position: absolute; width: 222px; top: 112px; }
+  .fan .r1 { left: 20px; transform: rotate(-9deg) translateY(30px); }
+  .fan .r2 { left: 188px; top: 64px; width: 240px; z-index: 2; }
+  .fan .r3 .tag { left: auto; right: 12px; }
+  .fan .r3 { left: 350px; transform: rotate(8deg) translateY(30px); }
+</style>
+</head>
+<body>
+<div class="canvas">
+  <div class="aura"></div>
+  <div class="copy">
+    <div class="wordmark"><i data-logo="40"></i><span>Creat<span class="gold">Vid</span></span></div>
+    <span class="pill"><b>AI video studio</b> From prompt to publish</span>
+    <h1 class="display">Create <span class="gold">viral videos</span> that make money</h1>
+    <p class="sub">Type a topic. Get a finished short with script, AI voiceover, visuals and word-level captions, ready for TikTok, Shorts and Reels.</p>
+    <div class="row">
+      <span class="cta">Create video now →</span>
+      <span class="note">No camera. No timeline.</span>
+    </div>
+  </div>
+  <div class="fan">
+    <div class="reel r1 p-stock"><span class="tag">Faceless · Stock</span></div>
+    <div class="reel r2 featured p-full-ai"><span class="tag">Faceless · Full AI</span></div>
+    <div class="reel r3 p-avatar"><span class="tag">Avatar</span></div>
+  </div>
+</div>
+<script src="logo.js"></script>
+</body>
+</html>

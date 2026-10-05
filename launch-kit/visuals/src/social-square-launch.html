@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Launch announcement 1080x1080</title>
+<link rel="stylesheet" href="base.css">
+<style>
+  :root { --w: 1080px; --h: 1080px; }
+  .aura { width: 1100px; height: 900px; left: -10px; top: 300px; }
+  .top { position: absolute; left: 0; right: 0; top: 96px; text-align: center; }
+  .wordmark { font-size: 34px; }
+  h1 { font-size: 112px; margin-top: 36px; }
+  p { margin-top: 22px; font-size: 26px; color: var(--text-secondary); }
+  .fan { position: absolute; left: 50%; bottom: -120px; width: 1000px; height: 700px; transform: translateX(-50%); }
+  .fan .reel { position: absolute; width: 320px; bottom: 0; }
+  .fan .a { left: 10px; transform: rotate(-10deg); bottom: -30px; }
+  .fan .b { left: 320px; width: 360px; z-index: 2; bottom: 30px; }
+  .fan .c { right: 10px; transform: rotate(10deg); bottom: -30px; }
+</style>
+</head>
+<body>
+<div class="canvas">
+  <div class="aura"></div>
+  <div class="top">
+    <div class="wordmark"><i data-logo="46"></i><span>Creat<span class="gold">Vid</span></span></div>
+    <h1 class="display">We're <span class="gold">live.</span></h1>
+    <p>Type a topic. Get a finished viral short.</p>
+  </div>
+  <div class="fan">
+    <div class="reel a p-talking"><span class="tag">Talking character</span></div>
+    <div class="reel b featured p-full-ai"><span class="tag">Faceless · Full AI</span></div>
+    <div class="reel c p-gameplay"><span class="tag">Gameplay</span></div>
+  </div>
+</div>
+<script src="logo.js"></script>
+</body>
+</html>

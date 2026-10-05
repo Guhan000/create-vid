@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gallery 05 – Publish</title>
+<link rel="stylesheet" href="base.css">
+<style>
+  :root { --w: 1270px; --h: 760px; }
+  .aura { width: 800px; height: 640px; left: -140px; top: 60px; }
+  .copy { position: absolute; left: 72px; top: 0; bottom: 0; width: 520px; display: flex; flex-direction: column; justify-content: center; }
+  h2 { font-size: 58px; }
+  .copy p { margin-top: 20px; font-size: 20px; line-height: 1.5; color: var(--text-secondary); }
+  .platforms { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 30px; }
+  .plat { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; padding: 8px 14px; border-radius: 999px; background: var(--bg-elevated); border: 1px solid var(--border); }
+  .plat i { width: 9px; height: 9px; border-radius: 50%; }
+  .formats { margin-top: 26px; font-family: "JetBrains Mono", monospace; font-size: 15px; color: var(--text-tertiary); }
+  .formats b { color: var(--text-primary); font-weight: 600; }
+
+  .cal { position: absolute; right: 44px; top: 84px; width: 620px; background: var(--bg-surface); border: 1px solid var(--border); border-radius: 20px; padding: 24px; box-shadow: 0 40px 100px rgba(0, 0, 0, 0.55); }
+  .cal-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 16px; }
+  .cal-head strong { font-family: "Space Grotesk", sans-serif; font-size: 22px; }
+  .cal-head span { font-size: 14px; color: var(--text-tertiary); }
+  .days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+  .dow { font-size: 12px; color: var(--text-tertiary); text-align: center; padding-bottom: 2px; font-family: "JetBrains Mono", monospace; }
+  .day { min-height: 74px; border-radius: 8px; background: var(--bg-elevated); border: 1px solid var(--border); padding: 7px; font-size: 12px; color: var(--text-tertiary); display: flex; flex-direction: column; gap: 4px; }
+  .day.today { border-color: var(--accent); color: var(--accent); }
+  .ev { font-size: 10.5px; font-weight: 600; color: var(--text-primary); padding: 3px 5px; border-radius: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .yt { background: rgba(255, 77, 77, 0.18); border-left: 2px solid var(--youtube); }
+  .tt { background: rgba(76, 198, 230, 0.16); border-left: 2px solid var(--tiktok); }
+  .ig { background: rgba(214, 65, 127, 0.18); border-left: 2px solid var(--instagram); }
+  .thumbs { position: absolute; right: 150px; bottom: 56px; display: flex; gap: 14px; }
+  .thumbs .reel { width: 128px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7); }
+</style>
+</head>
+<body>
+<div class="canvas">
+  <div class="aura"></div>
+  <div class="copy">
+    <h2 class="display">Schedule once. <span class="gold">Post on autopilot.</span></h2>
+    <p>Drop finished videos on the calendar and CreatVid publishes them at the time you pick, or download the MP4 for any platform.</p>
+    <div class="platforms">
+      <span class="plat"><i style="background:var(--youtube)"></i>YouTube Shorts</span>
+      <span class="plat"><i style="background:var(--tiktok)"></i>TikTok</span>
+      <span class="plat"><i style="background:var(--instagram)"></i>Reels</span>
+      <span class="plat"><i style="background:var(--facebook)"></i>Facebook</span>
+      <span class="plat"><i style="background:#f0f1f3"></i>Threads · X</span>
+    </div>
+    <div class="formats">Export <b>9:16</b> · <b>16:9</b> · <b>1:1</b></div>
+  </div>
+  <div class="cal">
+    <div class="cal-head"><strong>Content calendar</strong><span>This week</span></div>
+    <div class="days" id="days"></div>
+  </div>
+  <div class="thumbs">
+    <div class="reel p-talking"></div>
+    <div class="reel featured p-full-ai"></div>
+    <div class="reel p-gameplay"></div>
+  </div>
+</div>
+<script>
+  const dows = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
+  const events = {
+    0: [["yt", "Ocean"]], 1: [["tt", "Rome"], ["yt", "Rome"]], 2: [["ig", "Habits"]],
+    3: [["yt", "Space"]], 4: [["tt", "Story"], ["ig", "Story"]], 5: [], 6: [["yt", "AI news"]],
+  };
+  const el = document.getElementById("days");
+  el.innerHTML = dows.map((d) => `<div class="dow">${d}</div>`).join("") +
+    dows.map((_, i) => `<div class="day${i === 2 ? " today" : ""}">${12 + i}${(events[i] || []).map(([c, t]) => `<span class="ev ${c}">${t}</span>`).join("")}</div>`).join("") +
+    dows.map((_, i) => `<div class="day">${19 + i}${i % 2 === 0 ? `<span class="ev ${["yt", "tt", "ig", "yt"][i / 2]}">Queued</span>` : ""}</div>`).join("");
+</script>
+<script src="logo.js"></script>
+</body>
+</html>

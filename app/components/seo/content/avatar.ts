@@ -166,13 +166,13 @@ export const AVATAR_PAGE: ModePageContent = {
       a: "Choose High (720p) for quick, cost-efficient social clips or Ultra High (1080p) for sharper talking-head detail.",
     },
     {
-      q: "Is there a free way to try it?",
-      a: "Yes. New accounts get free credits on sign-up - enough to generate your first avatar videos before choosing a plan.",
+      q: "How much does it cost?",
+      a: "Plans start at $39/month with credits included. Each video uses credits based on the mode, quality and length you pick.",
     },
   ],
   cta: {
     title: "Put a face on your message today",
-    lead: "Write a script, pick a presenter, and have a lip-synced video ready in minutes. Your first videos are on us.",
+    lead: "Write a script, pick a presenter, and have a lip-synced video ready in minutes.",
     media: [
       { kind: "sample", sample: SAMPLES.avatar },
       { kind: "r2image", key: "avatars/Bea.webp" },

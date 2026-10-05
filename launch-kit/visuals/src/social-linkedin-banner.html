@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LinkedIn banner 1584x396</title>
+<link rel="stylesheet" href="base.css">
+<style>
+  :root { --w: 1584px; --h: 396px; }
+  .aura { width: 900px; height: 520px; left: 420px; top: -80px; }
+  /* LinkedIn's profile photo covers the left ~350px on desktop */
+  .copy { position: absolute; left: 430px; top: 0; bottom: 0; display: flex; flex-direction: column; justify-content: center; }
+  .wordmark { font-size: 24px; margin-bottom: 18px; }
+  h1 { font-size: 50px; }
+  .strip { position: absolute; right: 70px; top: 36px; display: flex; gap: 14px; }
+  .strip .reel { width: 118px; }
+</style>
+</head>
+<body>
+<div class="canvas">
+  <div class="aura"></div>
+  <div class="copy">
+    <div class="wordmark"><i data-logo="32"></i><span>Creat<span class="gold">Vid</span></span></div>
+    <h1 class="display">Create <span class="gold">viral videos</span><br>that make money.</h1>
+  </div>
+  <div class="strip">
+    <div class="reel p-stock"></div>
+    <div class="reel featured p-full-ai-2"></div>
+    <div class="reel p-talking-2"></div>
+  </div>
+</div>
+<script src="logo.js"></script>
+</body>
+</html>

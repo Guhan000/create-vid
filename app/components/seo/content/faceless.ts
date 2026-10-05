@@ -168,13 +168,13 @@ export const FACELESS_PAGE: ModePageContent = {
       a: "Usually 2-10 minutes, depending on the visual type, quality and length you choose. Stock videos are quickest; full AI video takes longest.",
     },
     {
-      q: "Is there a free way to try it?",
-      a: "Yes. New accounts get free credits on sign-up, enough to generate your first faceless videos and see the quality before choosing a plan.",
+      q: "How much does it cost?",
+      a: "Plans start at $39/month with credits included. Each video uses credits based on the mode, quality and length you pick.",
     },
   ],
   cta: {
     title: "Start your faceless channel today",
-    lead: "Your first videos are on us. Type a topic and have a ready-to-post video in minutes.",
+    lead: "Type a topic and have a ready-to-post video in minutes.",
     media: [
       { kind: "sample", sample: SAMPLES.facelessAi2 },
       { kind: "sample", sample: SAMPLES.stock },

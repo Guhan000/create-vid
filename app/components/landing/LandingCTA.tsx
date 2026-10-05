@@ -106,7 +106,7 @@ export function LandingCTA(): React.ReactElement {
             </LoginButton>
           </div>
           <p className="mt-4 font-mono text-caption font-medium text-cv-text-tertiary">
-            No camera · no timeline · no card
+            No camera · no timeline · no editing
           </p>
         </div>
       </div>

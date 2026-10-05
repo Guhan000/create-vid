@@ -26,7 +26,7 @@ export function AccountMenu({
   compact: boolean;
 }): React.ReactElement {
   const router = useRouter();
-  const planLabel = isSubscribed ? "Paid plan" : "Free plan";
+  const planLabel = isSubscribed ? "Paid plan" : "No active plan";
 
   async function onLogout(): Promise<void> {
     await createClient().auth.signOut();

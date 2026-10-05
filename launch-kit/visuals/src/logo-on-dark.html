@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Logo on dark (square thumbnail)</title>
+<link rel="stylesheet" href="base.css">
+<style>
+  :root { --w: 512px; --h: 512px; }
+  .canvas { display: grid; place-items: center; background: radial-gradient(circle at 50% 42%, #1c1a12 0%, var(--bg-deep) 70%); }
+  .canvas::before { display: none; }
+</style>
+</head>
+<body>
+<div class="canvas"><i data-logo="300"></i></div>
+<script src="logo.js"></script>
+</body>
+</html>

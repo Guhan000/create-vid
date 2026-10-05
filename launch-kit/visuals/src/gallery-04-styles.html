@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gallery 04 – Visual styles</title>
+<link rel="stylesheet" href="base.css">
+<style>
+  :root { --w: 1270px; --h: 760px; }
+  .aura { width: 1100px; height: 500px; left: 85px; top: 200px; }
+  header { text-align: center; padding-top: 64px; }
+  h2 { font-size: 52px; }
+  header p { margin-top: 14px; font-size: 20px; color: var(--text-secondary); }
+  .grid { position: absolute; left: 72px; right: 72px; top: 226px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 18px; }
+  .style { position: relative; aspect-ratio: 1 / 1; border-radius: 14px; overflow: hidden; border: 1px solid var(--border-strong); background: var(--bg-card) center / cover no-repeat; }
+  .style.on { border: 2px solid var(--accent); }
+  .style::after { content: ""; position: absolute; inset: 45% 0 0 0; background: linear-gradient(transparent, rgba(6, 6, 10, 0.9)); }
+  .style span { position: absolute; left: 12px; bottom: 10px; z-index: 1; font-family: "Space Grotesk", sans-serif; font-weight: 600; font-size: 17px; }
+</style>
+</head>
+<body>
+<div class="canvas">
+  <div class="aura"></div>
+  <header>
+    <h2 class="display">Ten looks. <span class="gold">One click.</span></h2>
+    <p>Same script, a completely different video. Switch the visual style per project.</p>
+  </header>
+  <div class="grid" id="grid"></div>
+</div>
+<script>
+  // Mirrors STYLE_IMAGES in app/components/landing/landing-samples.ts
+  const styles = [
+    ["cinematic", "Cinematic"], ["realistic", "Realistic"], ["anime", "Anime"], ["cyberpunk", "Cyberpunk"], ["claymotion", "Claymotion"],
+    ["digital-art", "Digital Art"], ["surreal", "Surreal"], ["vintage-film", "Vintage Film"], ["minimalist", "Minimalist"], ["pixel-art", "Pixel Art"],
+  ];
+  document.getElementById("grid").innerHTML = styles
+    .map(([id, name], i) => `<div class="style${i === 0 ? " on" : ""}" style="background-image:url('https://media.creatvid.com/assets/video-style/${id}.webp')"><span>${name}</span></div>`)
+    .join("");
+</script>
+<script src="logo.js"></script>
+</body>
+</html>
