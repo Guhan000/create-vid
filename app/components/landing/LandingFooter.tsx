@@ -3,7 +3,7 @@ import { postPath, sortedPosts } from "@/lib/content/blog";
 import { LIVE_NICHES, nichePath } from "@/lib/content/niches";
 import { LIVE_TOOLS, toolPath } from "@/lib/content/tools";
 import { cn } from "@/lib/utils";
-import { TinyShelfBadge } from "./TinyShelfBadge";
+import { DangBadge, TinyShelfBadge } from "./ListingBadges";
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 
@@ -77,8 +77,10 @@ export function LandingFooter(): React.ReactElement {
             <p className="mt-3 max-w-[260px] text-label leading-relaxed text-cv-text-secondary">
               Create viral faceless videos in minutes. Script, voice, captions and visuals, ready to post.
             </p>
-            <div className="mt-5">
+            {/* directory listing badges (each requires a crawlable link back) */}
+            <div className="mt-5 flex flex-col items-start gap-3">
               <TinyShelfBadge />
+              <DangBadge />
             </div>
           </div>
 
