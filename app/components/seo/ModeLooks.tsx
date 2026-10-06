@@ -21,7 +21,7 @@ export function ModeLooks({ content }: { content: ModePageContent }): React.Reac
   const two = looks.items.length === 2;
   return (
     <section id="looks" className={SECTION} aria-labelledby="looks-heading">
-      <div className="mx-auto max-w-page">
+      <div className="mx-auto max-w-content">
         <SectionHead id="looks-heading" title={looks.title} lead={looks.lead} />
         <div className={cn("mx-auto grid grid-cols-1 gap-4", two ? "max-w-[880px] md:grid-cols-2" : "md:grid-cols-3")}>
           {looks.items.map((look, i) => (

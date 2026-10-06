@@ -1,0 +1,79 @@
+// Registry of the free tools under /tools. The index page, the sitemap, the
+// footer and related-content links all read from here, so adding a tool is
+// one entry plus its page in app/tools/<slug>/.
+
+export type ToolStatus = "live" | "soon";
+
+export type ToolEntry = {
+  slug: string;
+  name: string;
+  /** One line for cards. */
+  summary: string;
+  category: "Story tools" | "Writing" | "Channel growth";
+  status: ToolStatus;
+  /** Lucide icon name used by ToolIcon. */
+  icon: "reddit" | "script" | "hook" | "calculator" | "message" | "idea";
+};
+
+export const TOOLS: ToolEntry[] = [
+  {
+    slug: "reddit-post-generator",
+    name: "Reddit Post Generator",
+    summary: "Make a Reddit-style post image for story videos. Edit every field, export a transparent PNG.",
+    category: "Story tools",
+    status: "live",
+    icon: "reddit",
+  },
+  {
+    slug: "youtube-shorts-script-generator",
+    name: "Shorts Script Generator",
+    summary: "Turn a topic into a 30–60 second script with a hook, build-up and payoff.",
+    category: "Writing",
+    status: "soon",
+    icon: "script",
+  },
+  {
+    slug: "youtube-shorts-money-calculator",
+    name: "Shorts Money Calculator",
+    summary: "Estimate Shorts earnings from views, niche and country using real RPM ranges.",
+    category: "Channel growth",
+    status: "soon",
+    icon: "calculator",
+  },
+  {
+    slug: "hook-generator",
+    name: "Viral Hook Generator",
+    summary: "Opening lines that stop the scroll, written for your niche.",
+    category: "Writing",
+    status: "soon",
+    icon: "hook",
+  },
+  {
+    slug: "fake-text-message-generator",
+    name: "Fake Text Message Generator",
+    summary: "Chat screenshots for text-story videos, in an iMessage-style layout.",
+    category: "Story tools",
+    status: "soon",
+    icon: "message",
+  },
+  {
+    slug: "faceless-channel-ideas",
+    name: "Faceless Channel Idea Generator",
+    summary: "Niche, channel name and first ten video ideas in one go.",
+    category: "Channel growth",
+    status: "soon",
+    icon: "idea",
+  },
+];
+
+export const LIVE_TOOLS = TOOLS.filter((t) => t.status === "live");
+
+export function getTool(slug: string): ToolEntry {
+  const tool = TOOLS.find((t) => t.slug === slug);
+  if (!tool) throw new Error(`Unknown tool: ${slug}`);
+  return tool;
+}
+
+export function toolPath(slug: string): string {
+  return `/tools/${slug}`;
+}

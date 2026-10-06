@@ -100,7 +100,7 @@ function AccentTitle({ title, accent }: { title: string; accent: string }): Reac
 function ModeHero({ content, presenters }: { content: ModePageContent; presenters: Presenter[] }): React.ReactElement {
   const { hero } = content;
   return (
-    <section className="relative overflow-hidden px-4 pb-16 pt-6 sm:px-6 lg:px-8 lg:pb-24 lg:pt-10" aria-labelledby="mode-heading">
+    <section className="relative overflow-hidden px-4 pb-16 pt-6 sm:px-6 lg:px-10 lg:pb-24 lg:pt-10" aria-labelledby="mode-heading">
       {/* faint grid, faded toward the edges (same as the landing hero) */}
       <div
         className="pointer-events-none absolute inset-0 [mask-image:radial-gradient(ellipse_70%_60%_at_40%_30%,black,transparent)]"
@@ -117,7 +117,7 @@ function ModeHero({ content, presenters }: { content: ModePageContent; presenter
         style={{ background: "radial-gradient(ellipse at 60% 40%, rgba(201,162,39,0.26), transparent 65%)" }}
         aria-hidden
       />
-      <div className="relative mx-auto grid max-w-page grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,540px)] lg:gap-16">
+      <div className="relative mx-auto grid max-w-content grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,540px)] lg:gap-16">
         <div className="cv-animate-fade-up min-w-0 lg:pt-6">
           <nav aria-label="Breadcrumb" className="mb-6">
             <ol className="flex items-center gap-1.5 text-caption text-cv-text-tertiary">

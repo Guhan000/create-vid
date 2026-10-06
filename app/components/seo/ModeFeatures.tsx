@@ -254,7 +254,7 @@ export function ModeFeatures({
   const { features } = content;
   return (
     <section className={`${SECTION} border-y border-cv-border bg-cv-bg-surface`} aria-labelledby="features-heading">
-      <div className="mx-auto max-w-page">
+      <div className="mx-auto max-w-content">
         <SectionHead id="features-heading" title={features.title} lead={features.lead} />
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {features.items.map((f, i) => {

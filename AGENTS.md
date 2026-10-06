@@ -56,3 +56,7 @@
 - `video_type` currently represents faceless sub-modes: `moving`, `full_ai`, and `stock`.
 - Keep top-level generator family separate from faceless sub-mode semantics as the product expands.
 - Favor shared primitives over one-off flows: history, job status, voice, captions, media persistence, and Remotion composition should stay reusable.
+
+## SEO Content
+- Public SEO pages (blog, free tools, niche generators, audience pages, mode pages) follow `docs/seo/PSEO_PLAYBOOK.md`. Read it before creating or editing one.
+- What to publish next, the keyword → URL map, and the publish log live in `docs/seo/CONTENT_QUEUE.md`. Update it with every page.

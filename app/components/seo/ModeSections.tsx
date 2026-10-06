@@ -63,7 +63,7 @@ export function ModeSteps({ content }: { content: ModePageContent }): React.Reac
   const { steps } = content;
   return (
     <section className={SECTION} aria-labelledby="steps-heading">
-      <div className="mx-auto max-w-page">
+      <div className="mx-auto max-w-content">
         <SectionHead id="steps-heading" title={steps.title} lead={steps.lead} />
         <ol className="relative grid grid-cols-1 gap-4 md:grid-cols-3">
           {/* connector through the step numbers (desktop) */}
@@ -101,7 +101,7 @@ export function ModeNiches({ content }: { content: ModePageContent }): React.Rea
   const { niches } = content;
   return (
     <section className={`${SECTION} border-y border-cv-border bg-cv-bg-surface`} aria-labelledby="niches-heading">
-      <div className="mx-auto max-w-page">
+      <div className="mx-auto max-w-content">
         <SectionHead id="niches-heading" title={niches.title} lead={niches.lead} />
         <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {niches.items.map((n, i) => (
@@ -133,7 +133,7 @@ export function ModeNiches({ content }: { content: ModePageContent }): React.Rea
 export function ModeFAQ({ content }: { content: ModePageContent }): React.ReactElement {
   return (
     <section className={SECTION} aria-labelledby="faq-heading">
-      <div className="mx-auto grid max-w-page grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)] lg:gap-16">
+      <div className="mx-auto grid max-w-content grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)] lg:gap-16">
         <Reveal className="lg:sticky lg:top-28 lg:self-start">
           <h2 id="faq-heading" className={H2}>
             Questions, answered
@@ -165,8 +165,8 @@ export function ModeFAQ({ content }: { content: ModePageContent }): React.ReactE
 
 export function ModeCTA({ content }: { content: ModePageContent }): React.ReactElement {
   return (
-    <section className="px-4 pb-16 sm:px-6 lg:px-8 lg:pb-28" aria-labelledby="cta-heading">
-      <Reveal className="relative mx-auto max-w-page overflow-hidden rounded-2xl border border-cv-border-strong bg-cv-bg-surface px-6 py-14 text-center sm:px-10 lg:py-20">
+    <section className="px-4 pb-16 sm:px-6 lg:px-10 lg:pb-28" aria-labelledby="cta-heading">
+      <Reveal className="relative mx-auto max-w-content overflow-hidden rounded-2xl border border-cv-border-strong bg-cv-bg-surface px-6 py-14 text-center sm:px-10 lg:py-20">
         <div
           className="pointer-events-none absolute inset-0"
           style={{ background: "radial-gradient(ellipse 50% 70% at 50% 0%, rgba(201,162,39,0.18), transparent 70%)" }}

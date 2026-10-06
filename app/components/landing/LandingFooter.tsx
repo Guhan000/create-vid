@@ -1,8 +1,19 @@
 import { FullLogo } from "@/app/components/BrandLogo";
 import { RedditIcon, XIcon } from "@/app/components/icons/BrandIcons";
+import { postPath, sortedPosts } from "@/lib/content/blog";
+import { LIVE_TOOLS, toolPath } from "@/lib/content/tools";
+import { cn } from "@/lib/utils";
+import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 
-const columns = [
+type FooterLink = { label: string; href: string };
+type FooterColumn = { h: string; links: FooterLink[]; /** "See all" link under the list. */ all?: FooterLink };
+
+// Tools and Blog are read from their registries, so new pages show up here
+// without touching the footer. Lists are capped to keep the columns even.
+const MAX_ITEMS = 4;
+
+const columns: FooterColumn[] = [
   {
     h: "Product",
     links: [
@@ -10,19 +21,19 @@ const columns = [
       { label: "Avatar video", href: "/avatar-videos" },
       { label: "Talking character", href: "/talking-character-videos" },
       { label: "Gameplay video", href: "/gameplay-videos" },
-      { label: "Visual styles", href: "/#styles" },
-      { label: "Captions", href: "/#captions" },
-      { label: "Scheduling", href: "/#schedule" },
     ],
   },
   {
-    h: "Use cases",
-    links: [
-      { label: "Faceless founders", href: "/#use-cases" },
-      { label: "Marketers", href: "/#use-cases" },
-      { label: "Brands & agencies", href: "/#use-cases" },
-      { label: "Creators", href: "/#use-cases" },
-    ],
+    h: "Tools",
+    links: LIVE_TOOLS.slice(0, MAX_ITEMS).map((t) => ({ label: t.name, href: toolPath(t.slug) })),
+    all: { label: "All tools", href: "/tools" },
+  },
+  {
+    h: "Blog",
+    links: sortedPosts()
+      .slice(0, MAX_ITEMS)
+      .map((p) => ({ label: p.shortTitle, href: postPath(p.slug) })),
+    all: { label: "All posts", href: "/blog" },
   },
   {
     h: "Resources",
@@ -30,6 +41,7 @@ const columns = [
       { label: "How it works", href: "/#how-it-works" },
       { label: "Pricing", href: "/#pricing" },
       { label: "FAQ", href: "/#faq" },
+      { label: "Support", href: "mailto:support@creatvid.com" },
     ],
   },
   {
@@ -40,7 +52,7 @@ const columns = [
       { label: "Data deletion", href: "/data-deletion" },
     ],
   },
-] as const;
+];
 
 const socials = [
   {
@@ -60,64 +72,68 @@ const socials = [
   },
 ] as const;
 
+const LINK =
+  "rounded-xs text-label text-cv-text-secondary transition-colors hover:text-cv-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent";
+
 export function LandingFooter(): React.ReactElement {
   return (
-    <footer className="border-t border-cv-border pb-8 pt-14" role="contentinfo">
-      {/* same container as LandingHeader (padding inside max-w-6xl) so the edges line up */}
-      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-10">
-        <div className="grid grid-cols-2 gap-x-6 gap-y-10 pb-10 sm:grid-cols-4 lg:grid-cols-[1.6fr_repeat(4,minmax(0,1fr))] lg:gap-x-10">
-          <div className="col-span-2 sm:col-span-4 lg:col-span-1">
-            <Link
-              href="/"
-              className="mb-3.5 inline-flex items-center rounded-lg px-1 py-1"
-            >
+    <footer className="border-t border-cv-border pb-8 pt-16" role="contentinfo">
+      {/* same container as LandingHeader and the landing sections, so every left edge lines up */}
+      <div className="mx-auto max-w-page px-4 sm:px-6 lg:px-10">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-10 pb-12 sm:grid-cols-3 lg:grid-cols-[minmax(0,1.5fr)_repeat(5,minmax(0,1fr))] lg:gap-x-8">
+          <div className="col-span-2 sm:col-span-3 lg:col-span-1 lg:pr-6">
+            <Link href="/" className="-ml-1 inline-flex items-center rounded-lg px-1 py-1">
               <FullLogo variant="footer" />
             </Link>
-            <p className="max-w-[220px] text-label leading-relaxed text-cv-text-secondary">
-              Create Viral Faceless Videos in minutes.
+            <p className="mt-3 max-w-[260px] text-label leading-relaxed text-cv-text-secondary">
+              Create viral faceless videos in minutes. Script, voice, captions and visuals, ready to post.
             </p>
+            <div className="mt-5 flex items-center gap-3">
+              {socials.map((s) => (
+                <a
+                  key={s.href}
+                  href={s.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={s.label}
+                  title={s.label}
+                  className="rounded-full transition-opacity duration-fast hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cv-bg-deep"
+                >
+                  {s.icon}
+                </a>
+              ))}
+            </div>
           </div>
 
           {columns.map((col) => (
-            <div key={col.h}>
-              <div className="mb-4 text-xs font-semibold text-cv-text-primary">
-                {col.h}
-              </div>
+            <nav key={col.h} aria-label={col.h}>
+              <p className="mb-4 text-label font-semibold text-cv-text-primary">{col.h}</p>
               <ul className="flex flex-col gap-3">
                 {col.links.map((lk) => (
-                  <li key={lk.label}>
-                    <a
-                      href={lk.href}
-                      className="text-label text-cv-text-secondary transition-colors hover:text-cv-text-primary"
-                    >
+                  <li key={lk.href}>
+                    <Link href={lk.href} className={LINK}>
                       {lk.label}
-                    </a>
+                    </Link>
                   </li>
                 ))}
+                {col.all ? (
+                  <li>
+                    <Link href={col.all.href} className={cn(LINK, "inline-flex items-center gap-1 font-medium text-cv-text-primary")}>
+                      {col.all.label}
+                      <ArrowRight className="size-3.5" aria-hidden />
+                    </Link>
+                  </li>
+                ) : null}
               </ul>
-            </div>
+            </nav>
           ))}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-cv-border pt-6">
-          <span className="font-mono text-xs text-cv-text-tertiary">
-            © {new Date().getFullYear()} CreatVid
-          </span>
-          <div className="flex items-center gap-3">
-            {socials.map((s) => (
-              <a
-                key={s.href}
-                href={s.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={s.label}
-                title={s.label}
-                className="rounded-full transition-opacity duration-fast hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cv-bg-deep"
-              >
-                {s.icon}
-              </a>
-            ))}
-          </div>
+        <div className="flex flex-col gap-3 border-t border-cv-border pt-6 sm:flex-row sm:items-center sm:justify-between">
+          <span className="font-mono text-caption text-cv-text-tertiary">© {new Date().getFullYear()} CreatVid. All rights reserved.</span>
+          <a href="mailto:support@creatvid.com" className="text-caption text-cv-text-tertiary transition-colors hover:text-cv-text-primary">
+            support@creatvid.com
+          </a>
         </div>
       </div>
     </footer>

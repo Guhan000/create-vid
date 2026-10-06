@@ -385,6 +385,13 @@ export function FacelessVideoForm({
     setRecentVoiceIds(loadRecentVoiceIds());
   }, []);
 
+  // Free tools and blog posts hand off with ?brief=... (e.g. the Reddit post
+  // generator). Read it once on mount; the field stays editable as usual.
+  useEffect(() => {
+    const incoming = new URLSearchParams(window.location.search).get("brief")?.trim();
+    if (incoming) setBrief(incoming.slice(0, MAX_VIDEO_PROMPT_LENGTH));
+  }, []);
+
   const closePreview = useCallback((): void => {
     setPreviewOpen(false);
     window.setTimeout(() => {

@@ -6,20 +6,27 @@ import type { LandingUser } from "./CreatVidLanding";
 import { cn } from "@/lib/utils";
 import { Menu, X } from "lucide-react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
 const nav = [
-  { href: "/#features", label: "Product" },
-  { href: "/#how-it-works", label: "How it works" },
   { href: "/#pricing", label: "Pricing" },
+  { href: "/tools", label: "Tools" },
+  { href: "/blog", label: "Blog" },
   { href: "/#faq", label: "FAQ" },
 ] as const;
+
+/** Section pages (/tools, /blog and their children) mark their nav item as current. */
+function isCurrent(href: string, pathname: string): boolean {
+  return !href.startsWith("/#") && (pathname === href || pathname.startsWith(`${href}/`));
+}
 
 export function LandingHeader({
   user,
 }: {
   user: LandingUser;
 }): React.ReactElement {
+  const pathname = usePathname() ?? "/";
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
@@ -46,26 +53,36 @@ export function LandingHeader({
         className="cv-scroll-progress pointer-events-none absolute inset-x-0 bottom-[-1px] h-px bg-cv-accent"
         aria-hidden
       />
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-10">
+      <div className="mx-auto flex h-16 max-w-page items-center justify-between gap-4 px-4 sm:px-6 lg:px-10">
         <div className="flex items-center gap-6 lg:gap-9">
-          <Link href="/" className="relative flex items-center rounded-lg px-1 py-1">
+          <Link href="/" className="relative -ml-1 flex items-center rounded-lg px-1 py-1">
             <FullLogo variant="header" />
           </Link>
 
           <nav className="hidden items-center gap-6 md:flex" aria-label="Primary">
-            {nav.map((item) => (
-              <a
-                key={item.href}
-                href={item.href}
-                className="group/nav relative py-1 text-sm text-cv-text-secondary transition-colors hover:text-cv-text-primary"
-              >
-                {item.label}
-                <span
-                  className="absolute inset-x-0 -bottom-0.5 h-px origin-left scale-x-0 bg-cv-text-primary transition-transform duration-slow ease-cv group-hover/nav:scale-x-100"
-                  aria-hidden
-                />
-              </a>
-            ))}
+            {nav.map((item) => {
+              const current = isCurrent(item.href, pathname);
+              return (
+                <a
+                  key={item.href}
+                  href={item.href}
+                  aria-current={current ? "page" : undefined}
+                  className={cn(
+                    "group/nav relative whitespace-nowrap py-1 text-sm transition-colors hover:text-cv-text-primary",
+                    current ? "text-cv-text-primary" : "text-cv-text-secondary",
+                  )}
+                >
+                  {item.label}
+                  <span
+                    className={cn(
+                      "absolute inset-x-0 -bottom-0.5 h-px origin-left bg-cv-text-primary transition-transform duration-slow ease-cv group-hover/nav:scale-x-100",
+                      current ? "scale-x-100" : "scale-x-0",
+                    )}
+                    aria-hidden
+                  />
+                </a>
+              );
+            })}
           </nav>
         </div>
 
@@ -105,12 +122,13 @@ export function LandingHeader({
           !open && "hidden",
         )}
       >
-        <div className="mx-auto flex max-w-6xl flex-col gap-1 px-4 py-4 sm:px-6">
+        <div className="mx-auto flex max-w-page flex-col gap-1 px-4 py-4 sm:px-6">
           {nav.map((item) => (
             <a
               key={item.href}
               href={item.href}
-              className="rounded-lg px-3 py-2.5 text-sm font-medium text-cv-text-secondary hover:bg-cv-bg-elevated hover:text-cv-text-primary"
+              aria-current={isCurrent(item.href, pathname) ? "page" : undefined}
+              className="rounded-lg px-3 py-2.5 text-sm font-medium text-cv-text-secondary hover:bg-cv-bg-elevated hover:text-cv-text-primary aria-[current=page]:text-cv-text-primary"
               onClick={() => setOpen(false)}
             >
               {item.label}

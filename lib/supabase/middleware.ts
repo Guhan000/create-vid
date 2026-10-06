@@ -17,6 +17,14 @@ const publicMarketingPaths = new Set([
   "/robots.txt",
 ]);
 
+// Public content sections: every page under them (and their static media,
+// e.g. /blog/<post>/cover.mp4) is open to signed-out visitors and crawlers.
+const publicContentSections = ["/blog", "/tools"];
+
+function isPublicContentPath(pathname: string): boolean {
+  return publicContentSections.some((s) => pathname === s || pathname.startsWith(`${s}/`));
+}
+
 function isPublicLegalPath(pathname: string): boolean {
   return publicLegalPaths.has(pathname.replace(/\/$/, "") || "/");
 }
@@ -25,6 +33,7 @@ function isPublicPath(pathname: string): boolean {
   if (
     pathname === "/" ||
     isPublicLegalPath(pathname) ||
+    isPublicContentPath(pathname) ||
     publicMarketingPaths.has(pathname.replace(/\/$/, ""))
   ) {
     return true;

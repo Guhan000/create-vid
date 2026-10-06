@@ -1,0 +1,57 @@
+import { Callout, Figure, KeyTakeaways, Meme, Step, Steps, TextMeme, ToolEmbed } from "@/app/components/blog/ArticleBlocks";
+import { StoryPipeline } from "@/app/components/blog/StoryPipeline";
+import { VideoLoop } from "@/app/components/blog/VideoLoop";
+import type { MDXComponents } from "mdx/types";
+import Link from "next/link";
+import { isValidElement } from "react";
+
+// Required by @next/mdx (App Router). Maps Markdown elements to the blog's
+// typography and registers the components posts can use by name. Base
+// element styling lives in .cv-prose (globals.css).
+
+function textOf(node: React.ReactNode): string {
+  if (typeof node === "string" || typeof node === "number") return String(node);
+  if (Array.isArray(node)) return node.map(textOf).join("");
+  if (isValidElement<{ children?: React.ReactNode }>(node)) return textOf(node.props.children);
+  return "";
+}
+
+export function slugify(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/['’]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
+const components: MDXComponents = {
+  h2: ({ children }) => <h2 id={slugify(textOf(children))}>{children}</h2>,
+  h3: ({ children }) => <h3 id={slugify(textOf(children))}>{children}</h3>,
+  a: ({ href = "", children }) =>
+    href.startsWith("/") ? (
+      <Link href={href}>{children}</Link>
+    ) : (
+      <a href={href} target="_blank" rel="noopener noreferrer">
+        {children}
+      </a>
+    ),
+  table: ({ children }) => (
+    <div className="overflow-x-auto rounded-lg border border-cv-border">
+      <table>{children}</table>
+    </div>
+  ),
+  Callout,
+  Figure,
+  KeyTakeaways,
+  Meme,
+  Step,
+  Steps,
+  StoryPipeline,
+  TextMeme,
+  ToolEmbed,
+  VideoLoop,
+};
+
+export function useMDXComponents(): MDXComponents {
+  return components;
+}

@@ -232,6 +232,7 @@
 
   /* Content widths → max-w-page / max-w-workspace / max-w-form / max-w-prose-cv */
   --container-page: 75rem;       /* 1200px — default dashboard + landing */
+  --container-content: 70rem;    /* 1120px — max-w-page minus the lg gutters; content pages (blog/tools) use it with outer padding so their edge matches the landing */
   --container-workspace: 90rem;  /* 1440px — create split workspace */
   --container-form: 45rem;       /* 720px — settings, single-column forms */
   --container-prose-cv: 68ch;    /* long-form copy, legal pages */
@@ -715,4 +716,124 @@ body {
 .cv-scrollbar-dashboard::-webkit-scrollbar-thumb:hover {
   background: rgba(229, 184, 58, 0.45);
   background-clip: padding-box;
+}
+
+/* ── Content pages: /blog and /tools ────────────────────────────────────── */
+
+/* Transparent-image canvas behind tool previews. */
+.cv-checker {
+  background-color: var(--cv-bg-surface);
+  background-image:
+    linear-gradient(45deg, var(--cv-bg-elevated) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--cv-bg-elevated) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--cv-bg-elevated) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--cv-bg-elevated) 75%);
+  background-size: 20px 20px;
+  background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+}
+
+/* InViewMotion sets data-motion="off" while a graphic is off screen, so CSS
+   loops don't burn CPU (or battery) where nobody can see them. */
+[data-motion="off"],
+[data-motion="off"] * {
+  animation-play-state: paused !important;
+}
+
+/* Long-form article typography. Body copy is 18px/1.75 at a 68ch measure;
+   components inside the article (figures, callouts) break out to full width. */
+.cv-prose {
+  font-size: 1.0625rem;
+  line-height: 1.75;
+  color: var(--cv-text-secondary);
+}
+@media (min-width: 640px) {
+  .cv-prose { font-size: 1.125rem; }
+}
+.cv-prose > * + * { margin-top: 1.25em; }
+.cv-prose p { font-size: inherit; line-height: inherit; text-wrap: pretty; }
+.cv-prose h2 {
+  margin-top: 2.6em;
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 1.2vw + 1.1rem, 2rem);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: var(--cv-text-primary);
+  text-wrap: balance;
+  scroll-margin-top: 6rem;
+}
+.cv-prose h3 {
+  margin-top: 2em;
+  font-family: var(--font-body);
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  color: var(--cv-text-primary);
+  text-wrap: balance;
+  scroll-margin-top: 6rem;
+}
+.cv-prose h2 + *, .cv-prose h3 + * { margin-top: 0.75em; }
+.cv-prose strong { color: var(--cv-text-primary); font-weight: 600; }
+.cv-prose a:not([data-plain]) {
+  color: var(--cv-text-primary);
+  text-decoration: underline;
+  text-decoration-color: var(--cv-gold-muted);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  transition: text-decoration-color var(--cv-duration-fast) var(--cv-ease-out);
+}
+.cv-prose a:not([data-plain]):hover { text-decoration-color: var(--cv-text-primary); }
+.cv-prose ul, .cv-prose ol { padding-left: 1.4em; }
+.cv-prose ul { list-style: disc; }
+.cv-prose ol { list-style: decimal; }
+.cv-prose li { padding-left: 0.3em; }
+.cv-prose li + li { margin-top: 0.5em; }
+.cv-prose li::marker { color: var(--cv-text-tertiary); }
+.cv-prose ol > li::marker { font-family: var(--font-mono); font-size: 0.9em; }
+.cv-prose blockquote {
+  border-left: 2px solid var(--cv-border-strong);
+  padding-left: 1.25em;
+  font-style: italic;
+  color: var(--cv-text-primary);
+}
+.cv-prose :not(pre) > code {
+  border-radius: var(--radius-xs);
+  background: var(--cv-bg-card);
+  padding: 0.1em 0.35em;
+  font-size: 0.85em;
+  color: var(--cv-text-primary);
+}
+.cv-prose hr { margin: 3em 0; border: 0; border-top: 1px solid var(--cv-border); }
+.cv-prose table { width: 100%; border-collapse: collapse; font-size: 0.9em; }
+.cv-prose th {
+  text-align: left;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--cv-text-tertiary);
+  padding: 0.75em 1em;
+  border-bottom: 1px solid var(--cv-border-strong);
+}
+.cv-prose td { padding: 0.85em 1em; border-bottom: 1px solid var(--cv-border); vertical-align: top; }
+.cv-prose td:first-child { color: var(--cv-text-primary); font-weight: 500; }
+
+/* Story pipeline graphic: waveform bars and gameplay stripes. */
+@keyframes cv-stripes {
+  to { background-position: 0 64px; }
+}
+.animate-cv-stripes { animation: cv-stripes 1.2s linear infinite; }
+/* Starts and ends visible, so a paused (off-screen) frame still shows the card. */
+@keyframes cv-card-pop {
+  0%, 70%  { opacity: 1; transform: translateY(0) scale(1); }
+  80%      { opacity: 0; transform: translateY(-6px) scale(0.96); }
+  88%      { opacity: 0; transform: translateY(8px) scale(0.92); }
+  100%     { opacity: 1; transform: translateY(0) scale(1); }
+}
+.animate-cv-card-pop { animation: cv-card-pop 6s var(--cv-ease-out) infinite both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-cv-stripes,
+  .animate-cv-card-pop { animation: none; }
 }

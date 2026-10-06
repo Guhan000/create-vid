@@ -1,0 +1,155 @@
+# Content Queue
+
+This file holds what to publish, in what order, and what's already live. Rules and checklists live in [PSEO_PLAYBOOK.md](PSEO_PLAYBOOK.md).
+
+**Status values:**
+- `todo`: ready to write
+- `needs-assets`: waiting on the user, e.g. sample videos
+- `blocked`: needs a template or product feature first
+- `live`: published (row moves to the Publish log)
+
+**About the numbers:** Vol/KD (search volume / keyword difficulty) are rough tiers (H/M/L), not tool data. Re-check with WebSearch at writing time.
+
+---
+
+## 1. Keyword map: one keyword → one URL
+
+Check here before you create any page. Add the row **when you start writing**, not when the page is done.
+
+| Primary keyword | Close variants (same page) | Owner URL | Status |
+|---|---|---|---|
+| faceless video generator | ai faceless video maker | `/faceless-videos` | live |
+| ai avatar video generator | talking avatar video | `/avatar-videos` | live |
+| talking character video | ai talking object video | `/talking-character-videos` | live |
+| reddit story video generator | gameplay video generator, minecraft parkour video maker, subway surfers video generator | `/gameplay-videos` | live |
+| reddit post generator | fake reddit post generator, reddit story template | `/tools/reddit-post-generator` | live |
+| how to make reddit story videos | reddit story video tutorial | `/blog/how-to-make-reddit-story-videos` | live |
+
+> Reddit-story keywords belong to `/gameplay-videos` + the tool + the guide. **Don't create a "reddit story" niche page.** It would compete with all three.
+
+---
+
+## 2. Queues
+
+### Niche generators: `/video-generators/<slug>`
+
+Blocked until the niche template ships (playbook §8.1). Each one needs ≥2 real sample videos (`needs-assets`).
+
+| # | Slug | Primary keyword | Variants | Best mode / settings (verify in product) | Pair with blog | Status |
+|---|---|---|---|---|---|---|
+| N1 | scary-story | ai scary story video generator | horror story video maker, creepypasta video | Full AI, dark cinematic style; or gameplay | B9 | needs-assets |
+| N2 | motivation | motivational video generator | motivational shorts maker | Stock footage, deep voice | B10 | needs-assets |
+| N3 | history | ai history video generator | history shorts maker | Full AI, vintage-film style | B11 | needs-assets |
+| N4 | true-crime | true crime video generator | true crime shorts | Stock/moving, calm narrator | B12 | needs-assets |
+| N5 | fun-facts | facts video generator | did you know video maker | Moving/Full AI | B13 | needs-assets |
+| N6 | quotes | quote video generator | stoic quotes video, quote shorts | Stock, minimalist captions | B10 (link) | needs-assets |
+| N7 | bible-stories | bible story video generator | christian video maker | Full AI, cinematic | B14 | needs-assets |
+| N8 | mythology | mythology video generator | greek mythology shorts | Full AI, digital-art style | B11 (link) | needs-assets |
+| N9 | personal-finance | finance video generator | money tips shorts | Stock, clean captions; disclaimer section | B5 (link) | needs-assets |
+| N10 | space | space facts video generator | universe facts shorts | Full AI / stock | B13 (link) | needs-assets |
+| N11 | kids-stories | bedtime story video generator | kids story video maker | Full AI, claymotion/anime style | B15 | needs-assets |
+| N12 | mystery | unsolved mysteries video generator | mystery shorts | Full AI, dark | B9 (link) | needs-assets |
+| N13 | biography | biography video generator | celebrity story video | Stock/Full AI | B11 (link) | needs-assets |
+| N14 | top-10 | top 10 video maker | list video generator | Stock/moving, numbered captions | B16 | needs-assets |
+| N15 | ai-news | ai news video generator | tech news shorts | Stock/avatar | B17 | needs-assets |
+| N16 | affirmations | affirmation video generator | positive affirmations shorts | Stock, calm voice, minimalist | B10 (link) | needs-assets |
+
+### Audience pages: `/for/<slug>`
+
+Blocked until the audience template ships (playbook §8.2).
+
+| # | Slug | Primary keyword | Best-fit mode(s) | Status |
+|---|---|---|---|---|
+| A1 | youtube-automation | youtube automation video maker | Faceless, gameplay | blocked |
+| A2 | real-estate-agents | real estate video maker ai | Avatar, stock faceless | blocked |
+| A3 | coaches | ai videos for coaches | Avatar, faceless | blocked |
+| A4 | ecommerce-brands | ai product video maker for ecommerce | Faceless stock, avatar | blocked |
+| A5 | marketing-agencies | ai video tool for agencies | All modes + scheduling | blocked |
+| A6 | fitness-trainers | fitness video maker | Avatar, stock | blocked |
+| A7 | podcasters | podcast to shorts | Avatar/talking character | blocked |
+| A8 | teachers | educational video maker ai | Full AI, talking character | blocked |
+| A9 | restaurants | restaurant video maker | Stock faceless | blocked |
+| A10 | churches | church video maker | Full AI (bible), stock | blocked |
+| A11 | saas-startups | saas video marketing ai | Avatar, faceless | blocked |
+| A12 | authors | booktok video maker | Full AI, talking character | blocked |
+
+### Blog posts: `/blog/<slug>`
+
+No template work needed. Write these while the niche and audience templates are built.
+
+| # | Slug (working) | Primary keyword | Category | Links to | Status |
+|---|---|---|---|---|---|
+| B1 | best-faceless-video-generators | best faceless video generator | Comparisons | /faceless-videos, tools | todo |
+| B2 | autoshorts-alternatives | autoshorts alternative | Comparisons | /faceless-videos | todo (user approval) |
+| B3 | faceless-youtube-channel-ideas | faceless youtube channel ideas | Ideas | niche pages, T5 | todo |
+| B4 | how-to-make-faceless-youtube-shorts | how to make faceless youtube shorts | How-to | /faceless-videos | todo |
+| B5 | how-much-does-youtube-pay-for-shorts | how much does youtube pay for shorts | Money | T2 | todo |
+| B6 | can-you-monetize-ai-videos-youtube | does youtube monetize ai videos | Money | /faceless-videos | todo |
+| B7 | viral-hooks-for-shorts | viral hooks examples | Ideas | T3 | todo |
+| B8 | how-to-make-minecraft-parkour-videos | minecraft parkour video | How-to | /gameplay-videos | todo |
+| B9 | scary-story-ideas | scary story ideas for tiktok | Ideas | N1, N12 | todo |
+| B10 | motivational-video-ideas | motivational video ideas | Ideas | N2, N6, N16 | todo |
+| B11 | history-shorts-ideas | history video ideas for youtube | Ideas | N3, N8, N13 | todo |
+| B12 | how-to-start-true-crime-channel | true crime youtube channel | How-to | N4 | todo |
+| B13 | fun-facts-video-ideas | facts channel ideas | Ideas | N5, N10 | todo |
+| B14 | christian-faceless-channel | christian youtube channel ideas | Ideas | N7 | todo |
+| B15 | kids-story-channel-guide | kids story youtube channel | How-to | N11 | todo |
+| B16 | how-to-make-top-10-videos | how to make top 10 videos | How-to | N14 | todo |
+| B17 | ai-news-channel-guide | ai news youtube channel | How-to | N15 | todo |
+| B18 | tiktok-vs-shorts-vs-reels-pay | tiktok creator rewards vs youtube shorts | Money | B5 | todo |
+| B19 | how-to-make-fake-text-story-videos | fake text story video | How-to | T4 | blocked (needs T4) |
+| B20 | revid-alternatives | revid alternative | Comparisons | /faceless-videos | todo (user approval) |
+| B21 | crayo-alternatives | crayo alternative | Comparisons | /gameplay-videos | todo (user approval) |
+
+### Free tools: `/tools/<slug>`
+
+Registry: `lib/content/tools.ts` (entries with `status: "soon"` already show on `/tools`).
+
+| # | Slug | Primary keyword | Build notes | Status |
+|---|---|---|---|---|
+| T1 | youtube-shorts-script-generator | youtube shorts script generator | LLM, rate-limited API route, `?brief=` handoff | todo |
+| T2 | youtube-shorts-money-calculator | youtube shorts money calculator | Client-only, sourced RPM ranges | todo |
+| T3 | hook-generator | viral hook generator | LLM | todo |
+| T4 | fake-text-message-generator | fake text message generator | Client-only, like the Reddit tool | todo |
+| T5 | faceless-channel-ideas | faceless channel ideas generator | LLM | todo |
+| T6 | youtube-shorts-title-generator | youtube shorts title generator | LLM; new registry entry | todo |
+
+### Video modes
+
+| Page | Trigger | Status |
+|---|---|---|
+| `/fake-text-videos` | When the fake-text generator ships | blocked |
+
+---
+
+## 3. Next two weeks
+
+The niche template needs samples, so ask the user for N1–N4 samples on day 1.
+
+| Day | Page 1 | Page 2 | Notes |
+|---|---|---|---|
+| 1 | B1 best faceless video generators | B4 how to make faceless Shorts | Ask user for N1–N4 sample videos |
+| 2 | B3 faceless channel ideas | B5 Shorts pay | Start niche template (§8.1) |
+| 3 | T2 money calculator | B7 viral hooks | Niche template + middleware allowlist |
+| 4 | N1 scary story *(if samples)* | B9 scary story ideas | First linked pair |
+| 5 | N2 motivation | B10 motivational ideas | |
+| 6 | N3 history | B11 history ideas | |
+| 7 | B8 minecraft parkour | B6 monetizing AI videos | Weekly mix check |
+| 8 | N4 true crime | B12 true crime channel | Start audience template |
+| 9 | T1 script generator | B13 facts ideas | |
+| 10 | N5 fun facts | A1 youtube automation | Audience template live |
+| 11 | A2 real estate | B18 TikTok vs Shorts vs Reels | |
+| 12 | N6 quotes | A3 coaches | |
+| 13 | T3 hook generator | B16 top 10 videos | |
+| 14 | — | — | **Review:** Search Console indexing (playbook §7), adjust the queue |
+
+If a day's niche page lacks samples, swap in the next `todo` blog post. Never publish a niche page without samples.
+
+---
+
+## 4. Publish log
+
+| Date | URL | Type | Primary keyword |
+|---|---|---|---|
+| 2026-10-06 | `/tools/reddit-post-generator` | Tool | reddit post generator |
+| 2026-10-06 | `/blog/how-to-make-reddit-story-videos` | Blog | how to make reddit story videos |

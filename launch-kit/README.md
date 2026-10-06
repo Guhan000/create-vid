@@ -7,6 +7,8 @@ Everything needed to launch creatvid.com on Product Hunt and ~18 free directorie
 | [directories.md](directories.md) | 18 free directories (3 tiers), what each form needs, launch schedule, **tracker table** |
 | [copy.md](copy.md) | All submission copy: taglines, short and long descriptions, features, pricing, categories, tags, competitors, FAQ |
 | [posts.md](posts.md) | Product Hunt maker comment, Show HN, Indie Hackers, X thread, LinkedIn, Reddit |
+| [marketing-plan.md](marketing-plan.md) | $10k MRR math, channels ranked by return, 30-day checklist, scoreboard and trackers |
+| [outreach.md](outreach.md) | Affiliate, creator and course-seller pitches, follow-ups, signup and abandoned-checkout emails, Reddit and X templates |
 | [assets/](assets/) | Logos, gallery screenshots, social banners (rendered PNGs) |
 | [visuals/](visuals/) | HTML sources and `render.sh` for regenerating every visual |
 
