@@ -24,6 +24,9 @@ Check here before you create any page. Add the row **when you start writing**, n
 | reddit story video generator | gameplay video generator, minecraft parkour video maker, subway surfers video generator | `/gameplay-videos` | live |
 | reddit post generator | fake reddit post generator, reddit story template | `/tools/reddit-post-generator` | live |
 | how to make reddit story videos | reddit story video tutorial | `/blog/how-to-make-reddit-story-videos` | live |
+| ai horror story video generator | horror story video maker, scary story video generator, creepypasta video maker | `/video-generators/horror-story` | live |
+| horror story ideas | scary story ideas for tiktok, short horror story ideas, creepy story ideas | `/blog/horror-story-ideas` | live |
+| ai video generators (hub) | ai video generator types | `/video-generators` | live |
 
 > Reddit-story keywords belong to `/gameplay-videos` + the tool + the guide. **Don't create a "reddit story" niche page.** It would compete with all three.
 
@@ -33,11 +36,11 @@ Check here before you create any page. Add the row **when you start writing**, n
 
 ### Niche generators: `/video-generators/<slug>`
 
-Blocked until the niche template ships (playbook §8.1). Each one needs ≥2 real sample videos (`needs-assets`).
+Template is live (`lib/content/niches.ts`, one file per niche in `lib/content/niches/`). Each one needs ≥2 real sample videos (`needs-assets`). Ship the page as `status: "draft"`, then flip it to `"live"` once the samples are uploaded.
 
 | # | Slug | Primary keyword | Variants | Best mode / settings (verify in product) | Pair with blog | Status |
 |---|---|---|---|---|---|---|
-| N1 | scary-story | ai scary story video generator | horror story video maker, creepypasta video | Full AI, dark cinematic style; or gameplay | B9 | needs-assets |
+| N1 | horror-story | ai horror story video generator | scary story video generator, creepypasta video maker | Full AI · Cinematic/Vintage Film · George · Typewriter · Pulse In The Dark | B9 | live (1 sample, add a 2nd) |
 | N2 | motivation | motivational video generator | motivational shorts maker | Stock footage, deep voice | B10 | needs-assets |
 | N3 | history | ai history video generator | history shorts maker | Full AI, vintage-film style | B11 | needs-assets |
 | N4 | true-crime | true crime video generator | true crime shorts | Stock/moving, calm narrator | B12 | needs-assets |
@@ -87,7 +90,7 @@ No template work needed. Write these while the niche and audience templates are 
 | B6 | can-you-monetize-ai-videos-youtube | does youtube monetize ai videos | Money | /faceless-videos | todo |
 | B7 | viral-hooks-for-shorts | viral hooks examples | Ideas | T3 | todo |
 | B8 | how-to-make-minecraft-parkour-videos | minecraft parkour video | How-to | /gameplay-videos | todo |
-| B9 | scary-story-ideas | scary story ideas for tiktok | Ideas | N1, N12 | todo |
+| B9 | horror-story-ideas | horror story ideas | Ideas | N1, N12 | live |
 | B10 | motivational-video-ideas | motivational video ideas | Ideas | N2, N6, N16 | todo |
 | B11 | history-shorts-ideas | history video ideas for youtube | Ideas | N3, N8, N13 | todo |
 | B12 | how-to-start-true-crime-channel | true crime youtube channel | How-to | N4 | todo |
@@ -131,7 +134,7 @@ The niche template needs samples, so ask the user for N1–N4 samples on day 1.
 | 1 | B1 best faceless video generators | B4 how to make faceless Shorts | Ask user for N1–N4 sample videos |
 | 2 | B3 faceless channel ideas | B5 Shorts pay | Start niche template (§8.1) |
 | 3 | T2 money calculator | B7 viral hooks | Niche template + middleware allowlist |
-| 4 | N1 scary story *(if samples)* | B9 scary story ideas | First linked pair |
+| 4 | N1 horror story *(built as draft, waiting on samples)* | B9 horror story ideas *(live)* | First linked pair, shipped early |
 | 5 | N2 motivation | B10 motivational ideas | |
 | 6 | N3 history | B11 history ideas | |
 | 7 | B8 minecraft parkour | B6 monetizing AI videos | Weekly mix check |
@@ -153,3 +156,6 @@ If a day's niche page lacks samples, swap in the next `todo` blog post. Never pu
 |---|---|---|---|
 | 2026-10-06 | `/tools/reddit-post-generator` | Tool | reddit post generator |
 | 2026-10-06 | `/blog/how-to-make-reddit-story-videos` | Blog | how to make reddit story videos |
+| 2026-10-07 | `/video-generators` | Hub | ai video generators |
+| 2026-10-07 | `/blog/horror-story-ideas` | Blog | horror story ideas |
+| 2026-10-07 | `/video-generators/horror-story` | Niche (live, 1 sample) | ai horror story video generator |

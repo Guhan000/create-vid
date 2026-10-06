@@ -1,8 +1,9 @@
 import { FullLogo } from "@/app/components/BrandLogo";
-import { RedditIcon, XIcon } from "@/app/components/icons/BrandIcons";
 import { postPath, sortedPosts } from "@/lib/content/blog";
+import { LIVE_NICHES, nichePath } from "@/lib/content/niches";
 import { LIVE_TOOLS, toolPath } from "@/lib/content/tools";
 import { cn } from "@/lib/utils";
+import { TinyShelfBadge } from "./TinyShelfBadge";
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 
@@ -15,13 +16,18 @@ const MAX_ITEMS = 4;
 
 const columns: FooterColumn[] = [
   {
-    h: "Product",
+    h: "Generators",
     links: [
       { label: "Faceless video", href: "/faceless-videos" },
       { label: "Avatar video", href: "/avatar-videos" },
       { label: "Talking character", href: "/talking-character-videos" },
       { label: "Gameplay video", href: "/gameplay-videos" },
-    ],
+      // newest live niche pages fill the last slots
+      ...LIVE_NICHES.slice(-2)
+        .reverse()
+        .map((n) => ({ label: `${n.name} videos`, href: nichePath(n.slug) })),
+    ].slice(0, MAX_ITEMS + 2),
+    all: { label: "All generators", href: "/video-generators" },
   },
   {
     h: "Tools",
@@ -54,23 +60,6 @@ const columns: FooterColumn[] = [
   },
 ];
 
-const socials = [
-  {
-    label: "CreatVid on Reddit",
-    href: "https://www.reddit.com/r/creatvid/",
-    icon: <RedditIcon className="size-9" />,
-  },
-  {
-    label: "CreatVid on X",
-    href: "https://x.com/creatvidai",
-    // X's official mark: white on black, in a black disc with a hairline edge.
-    icon: (
-      <span className="flex size-9 items-center justify-center rounded-full border border-cv-border-strong bg-black text-white">
-        <XIcon className="size-4" />
-      </span>
-    ),
-  },
-] as const;
 
 const LINK =
   "rounded-xs text-label text-cv-text-secondary transition-colors hover:text-cv-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent";
@@ -88,20 +77,8 @@ export function LandingFooter(): React.ReactElement {
             <p className="mt-3 max-w-[260px] text-label leading-relaxed text-cv-text-secondary">
               Create viral faceless videos in minutes. Script, voice, captions and visuals, ready to post.
             </p>
-            <div className="mt-5 flex items-center gap-3">
-              {socials.map((s) => (
-                <a
-                  key={s.href}
-                  href={s.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={s.label}
-                  title={s.label}
-                  className="rounded-full transition-opacity duration-fast hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cv-bg-deep"
-                >
-                  {s.icon}
-                </a>
-              ))}
+            <div className="mt-5">
+              <TinyShelfBadge />
             </div>
           </div>
 

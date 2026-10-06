@@ -1,4 +1,5 @@
 import { Callout, Figure, KeyTakeaways, Meme, Step, Steps, TextMeme, ToolEmbed } from "@/app/components/blog/ArticleBlocks";
+import { IdeaList, NicheCard, TensionCurve } from "@/app/components/blog/IdeaBlocks";
 import { StoryPipeline } from "@/app/components/blog/StoryPipeline";
 import { VideoLoop } from "@/app/components/blog/VideoLoop";
 import type { MDXComponents } from "mdx/types";
@@ -42,11 +43,14 @@ const components: MDXComponents = {
   ),
   Callout,
   Figure,
+  IdeaList,
   KeyTakeaways,
   Meme,
+  NicheCard,
   Step,
   Steps,
   StoryPipeline,
+  TensionCurve,
   TextMeme,
   ToolEmbed,
   VideoLoop,

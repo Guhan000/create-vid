@@ -833,7 +833,24 @@ body {
 }
 .animate-cv-card-pop { animation: cv-card-pop 6s var(--cv-ease-out) infinite both; }
 
+/* Tension curve: the line draws in, holds, fades and redraws. Base state
+   (no animation) is the fully drawn line, so reduced motion shows it static. */
+@keyframes cv-draw {
+  0%       { stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 1; }
+  55%, 88% { stroke-dasharray: 1; stroke-dashoffset: 0; opacity: 1; }
+  100%     { stroke-dasharray: 1; stroke-dashoffset: 0; opacity: 0; }
+}
+.animate-cv-draw { animation: cv-draw 6s var(--cv-ease-out) infinite; }
+@keyframes cv-dot {
+  0%, 4%   { opacity: 0; }
+  10%, 88% { opacity: 1; }
+  100%     { opacity: 0; }
+}
+.animate-cv-dot { animation: cv-dot 6s var(--cv-ease-out) infinite both; }
+
 @media (prefers-reduced-motion: reduce) {
   .animate-cv-stripes,
-  .animate-cv-card-pop { animation: none; }
+  .animate-cv-card-pop,
+  .animate-cv-draw,
+  .animate-cv-dot { animation: none; }
 }

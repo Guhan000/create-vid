@@ -23,7 +23,7 @@ Each page type has one template, one registry entry and one URL pattern. Pages o
 
 | Type | URL | Hub | Template / registry | Job |
 |---|---|---|---|---|
-| **Niche generator** | `/video-generators/<niche>` e.g. `/video-generators/scary-story` | `/video-generators` | *to build* (§8). Registry `lib/content/niches.ts` | Rank for "AI [niche] video generator" and send visitors to the dashboard with the niche pre-filled |
+| **Niche generator** | `/video-generators/<niche>` e.g. `/video-generators/horror-story` | `/video-generators` (also lists the 4 formats) | `app/video-generators/[slug]` + `lib/content/niches.ts`, content in `lib/content/niches/<slug>.ts` | Rank for "AI [niche] video generator" and send visitors to the dashboard with the niche pre-filled |
 | **Audience page** | `/for/<audience>` e.g. `/for/real-estate-agents` | `/for` | *to build* (§8). Registry `lib/content/audiences.ts` | Rank for "[audience] video maker / AI videos for [audience]" |
 | **Video mode** | `/<mode>-videos` (existing) | footer "Product" | `ModePage` + `app/components/seo/content/<mode>.ts` | The main product pages. Add one only when a new generator ships |
 | **Free tool** | `/tools/<slug>` | `/tools` | own page + `lib/content/tools.ts` | Backlinks + top-of-funnel traffic. Must actually work |
@@ -144,7 +144,7 @@ Before publishing a niche or audience page, compare its unique text with the 3 c
 - [ ] `npx tsc --noEmit`, `npx eslint <changed paths>`, `node scripts/check-design-tokens.mjs <changed paths>`, `npx next build` all pass.
 - [ ] Screenshots at 1440 and 390 widths. Nothing overflows, columns align to `max-w-content`.
 - [ ] JSON-LD present (Article / SoftwareApplication / FAQPage / BreadcrumbList as fitting).
-- [ ] Route is public: `/blog`, `/tools` are allowlisted in `lib/supabase/middleware.ts`. **Add `/video-generators` and `/for` there when those sections ship**, or they redirect to login.
+- [ ] Route is public: `/blog`, `/tools` are allowlisted in `lib/supabase/middleware.ts`. `/video-generators` is allowlisted too. **Add `/for` when that section ships**, or it redirects to login.
 
 **After publishing**
 - [ ] Row moved from the queue to the Publish log in CONTENT_QUEUE.md with the date.
@@ -159,7 +159,7 @@ Before publishing a niche or audience page, compare its unique text with the 3 c
 | Blog/tool/niche/audience media | R2 `assets/tools-assets/<type>/<slug>/<file>` via `contentAssetUrl()` (`lib/content/assets.ts`) |
 | OG images for these pages | R2 `assets/tools-assets/og/<type>-<slug>.jpg` via `contentOgImage()` |
 | Site-wide OG + favicons + logos | `public/` (ships with the code) |
-| Motion-graphic sources | `remotion/blog/` (own entry, never the production bundle). Render to `remotion/blog/out/` and upload |
+| Motion-graphic sources | `remotion/blog/` (own entry, never the production bundle; shared tokens in `theme.ts`). Run `bash remotion/blog/render.sh [all\|reddit\|horror]`, which writes to `remotion/blog/out/tools-assets/`, and upload that tree |
 
 - Never overwrite a published file. Upload `cover-v2.mp4` and update the reference (files are cached as immutable).
 - R2 objects should carry `Cache-Control: public, max-age=31536000, immutable`.
@@ -174,13 +174,13 @@ Before publishing a niche or audience page, compare its unique text with the 3 c
 
 ## 8. Build backlog (infrastructure, before or alongside publishing)
 
-1. **Niche template + registry:** `lib/content/niches.ts`, `app/video-generators/[slug]/page.tsx`, hub `app/video-generators/page.tsx`. Reuses the ModePage sections, with niche-specific blocks for hooks, example script, settings and samples. The CTA opens the right create flow with `?brief=` (already supported by `FacelessVideoForm`).
+1. ~~**Niche template + registry**~~ **done 2026-10-07.** `status: "draft"` pages render at their URL with noindex and stay out of the hub list, sitemap and footer. Flip to `"live"` once samples exist. The MDX `<NicheCard slug>` links to the niche when it's live and to its mode page while it's a draft, so posts never need editing.
 2. **Audience template + registry:** `lib/content/audiences.ts`, `app/for/[slug]/page.tsx`, hub `app/for/page.tsx`.
-3. **Middleware allowlist** for `/video-generators` and `/for` (`lib/supabase/middleware.ts`).
-4. **Sitemap + footer:** add both registries (footer: one column per section, max 4 links plus "All …").
+3. **Middleware allowlist:** `/video-generators` done. Add `/for` with the audience template.
+4. **Sitemap + footer:** niches done (footer "Generators" column = 4 formats + 2 newest live niches). Add audiences later.
 5. **`scripts/content-overlap.mjs`:** the shingle overlap check from §4d.
 6. **IndexNow ping** on publish (Bing/Yandex; helps Bing-powered AI search).
-7. **Header nav:** keep it at Pricing · Tools · Blog · FAQ. Hubs are reached through the footer and internal links. Add "Generators" to the nav only if that section becomes the main traffic driver.
+7. **Header nav:** Generators · Tools · Blog · Pricing · FAQ. Don't add more top-level items. Audience pages go through the footer and internal links.
 
 ---
 

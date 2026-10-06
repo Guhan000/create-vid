@@ -19,7 +19,8 @@ export function VideoLoop({
   className,
 }: {
   src: string;
-  poster: string;
+  /** Optional: without one, the video's own first frame shows once it's in view. */
+  poster?: string;
   /** Describes what the clip shows (used as the accessible name). */
   label: string;
   aspect?: "16/9" | "9/16" | "4/5" | "1/1";
@@ -79,19 +80,21 @@ export function VideoLoop({
       className={cn("group/loop relative overflow-hidden rounded-lg border border-cv-border bg-cv-bg-card", className)}
       style={{ aspectRatio: aspect }}
     >
-      {/* eslint-disable-next-line @next/next/no-img-element -- static poster; must paint before the video exists */}
-      <img
-        src={poster}
-        alt=""
-        loading={priority ? "eager" : "lazy"}
-        fetchPriority={priority ? "high" : "auto"}
-        decoding="async"
-        className="absolute inset-0 h-full w-full object-cover"
-      />
+      {poster ? (
+        // eslint-disable-next-line @next/next/no-img-element -- static poster; must paint before the video exists
+        <img
+          src={poster}
+          alt=""
+          loading={priority ? "eager" : "lazy"}
+          fetchPriority={priority ? "high" : "auto"}
+          decoding="async"
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+      ) : null}
       {active ? (
         <video
           ref={videoRef}
-          src={src}
+          src={poster ? src : `${src}#t=0.1`}
           poster={poster}
           muted
           loop

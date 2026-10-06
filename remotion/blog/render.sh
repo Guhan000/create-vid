@@ -1,35 +1,59 @@
 #!/usr/bin/env bash
-# Renders the blog motion graphics to small web-ready files, laid out like the
-# R2 folder they're served from (assets/tools-assets/, see lib/content/assets.ts).
-# Output goes to remotion/blog/out/ (git-ignored); upload its contents to R2 as-is.
-# Usage: bash remotion/blog/render.sh   (needs internet for fonts + the R2 gameplay clip,
-# and ImageMagick `convert` for the poster/OG conversions)
+# Renders the blog / SEO-page motion graphics to small web-ready files, laid
+# out like the R2 folder they're served from (assets/tools-assets/, see
+# lib/content/assets.ts). Output goes to remotion/blog/out/ (git-ignored);
+# upload its contents to R2 as-is.
+#
+# Usage: bash remotion/blog/render.sh [all|reddit|horror]   (default: all)
+# Needs internet (fonts, the R2 gameplay clip) and ImageMagick `convert`.
 set -euo pipefail
 
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 DEST="$REPO/remotion/blog/out/tools-assets"
-OUT="$DEST/blog/reddit-story-videos"
-OG="$DEST/og"
 ENTRY="$REPO/remotion/blog/index.tsx"
 TMP="$(mktemp -d)"
-mkdir -p "$OUT" "$OG"
-
+trap 'rm -rf "$TMP"' EXIT
+WHAT="${1:-all}"
 cd "$REPO"
-# The raw R2 clip is ~65 MB; fetch it once and cut a light 9s, 540px-wide copy.
-CLIP_URL="https://media.creatvid.com/gameplay/minecraft/minecraft_1_9-16.mp4"
-curl -sSL "$CLIP_URL" -o "$TMP/raw.mp4"
-npx remotion ffmpeg -y -loglevel error -ss 3 -t 9 -i "$TMP/raw.mp4" -vf scale=540:-2 -an \
-  -c:v libx264 -crf 23 -preset veryfast "$TMP/gameplay.mp4"
-PROPS='{"gameplaySrc":"gameplay.mp4"}'
-# H.264 for universal playback; high CRF + no audio keeps the loop small.
-npx remotion render "$ENTRY" RedditStoryCover "$OUT/anatomy.mp4" --public-dir="$TMP" --props="$PROPS" \
-  --codec=h264 --crf=28 --muted --pixel-format=yuv420p --x264-preset=slow
-npx remotion still "$ENTRY" RedditStoryCover "$TMP/poster.png" --frame=64 --public-dir="$TMP" --props="$PROPS"
 
-convert "$TMP/poster.png" -quality 82 "$OUT/anatomy.webp"
-convert "$TMP/poster.png" -resize 1200x675 -gravity center -crop 1200x630+0+0 +repage -quality 85 \
-  "$OG/blog-reddit-story-videos.jpg"
-rm -rf "$TMP"
-ls -lh "$OUT" "$OG/blog-reddit-story-videos.jpg"
+# H.264 for universal playback; high CRF + no audio keeps loops small.
+video() { # <composition> <out.mp4> [extra remotion flags...]
+  local comp="$1" out="$2"; shift 2
+  mkdir -p "$(dirname "$out")"
+  npx remotion render "$ENTRY" "$comp" "$out" --codec=h264 --crf=28 --muted --pixel-format=yuv420p --x264-preset=slow "$@"
+}
+poster() { # <composition> <frame> <out.webp> [extra flags...]
+  local comp="$1" frame="$2" out="$3"; shift 3
+  mkdir -p "$(dirname "$out")"
+  npx remotion still "$ENTRY" "$comp" "$TMP/still.png" --frame="$frame" "$@"
+  convert "$TMP/still.png" -quality 82 "$out"
+}
+og_from_cover() { # <composition> <frame> <out.jpg> [extra flags...]  (1280x720 → 1200x630)
+  local comp="$1" frame="$2" out="$3"; shift 3
+  mkdir -p "$(dirname "$out")"
+  npx remotion still "$ENTRY" "$comp" "$TMP/og.png" --frame="$frame" "$@"
+  convert "$TMP/og.png" -resize 1200x675 -gravity center -crop 1200x630+0+0 +repage -quality 85 "$out"
+}
+
+if [[ "$WHAT" == all || "$WHAT" == reddit ]]; then
+  # The raw R2 clip is ~65 MB; fetch it once and cut a light 9s, 540px-wide copy.
+  curl -sSL "https://media.creatvid.com/gameplay/minecraft/minecraft_1_9-16.mp4" -o "$TMP/raw.mp4"
+  npx remotion ffmpeg -y -loglevel error -ss 3 -t 9 -i "$TMP/raw.mp4" -vf scale=540:-2 -an \
+    -c:v libx264 -crf 23 -preset veryfast "$TMP/gameplay.mp4"
+  P=(--public-dir="$TMP" --props='{"gameplaySrc":"gameplay.mp4"}')
+  video RedditStoryCover "$DEST/blog/reddit-story-videos/anatomy.mp4" "${P[@]}"
+  poster RedditStoryCover 64 "$DEST/blog/reddit-story-videos/anatomy.webp" "${P[@]}"
+  og_from_cover RedditStoryCover 64 "$DEST/og/blog-reddit-story-videos.jpg" "${P[@]}"
+fi
+
+if [[ "$WHAT" == all || "$WHAT" == horror ]]; then
+  video HorrorIdeasCover "$DEST/blog/horror-story-ideas/cover.mp4"
+  poster HorrorIdeasCover 70 "$DEST/blog/horror-story-ideas/cover.webp"
+  og_from_cover HorrorIdeasCover 70 "$DEST/og/blog-horror-story-ideas.jpg"
+  npx remotion still "$ENTRY" HorrorOg "$TMP/niche-og.png"
+  convert "$TMP/niche-og.png" -quality 85 "$DEST/og/niche-horror-story.jpg"
+fi
+
+find "$DEST" -type f -newer "$ENTRY" -exec ls -lh {} \; 2>/dev/null || find "$DEST" -type f -exec ls -lh {} \;
 echo "Upload to R2 under assets/tools-assets/ (same relative paths as $DEST)."
-echo "Use a new file name when replacing a published file, then update lib/content/blog.ts."
+echo "Use a new file name when replacing a published file, then update the reference in lib/content/."

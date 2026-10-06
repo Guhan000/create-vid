@@ -19,7 +19,7 @@ const publicMarketingPaths = new Set([
 
 // Public content sections: every page under them (and their static media,
 // e.g. /blog/<post>/cover.mp4) is open to signed-out visitors and crawlers.
-const publicContentSections = ["/blog", "/tools"];
+const publicContentSections = ["/blog", "/tools", "/video-generators"];
 
 function isPublicContentPath(pathname: string): boolean {
   return publicContentSections.some((s) => pathname === s || pathname.startsWith(`${s}/`));

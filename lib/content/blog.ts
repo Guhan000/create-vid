@@ -36,6 +36,52 @@ export type BlogPost = {
 
 export const POSTS: BlogPost[] = [
   {
+    slug: "horror-story-ideas",
+    title: "50 Horror Story Ideas for TikTok & Shorts (With Hooks)",
+    shortTitle: "50 horror story ideas",
+    description:
+      "50 original horror story ideas for TikTok and YouTube Shorts, each with a ready-to-use opening line. Plus how to pick the ones worth filming.",
+    dek: "Fifty original premises for short horror videos, grouped by setting, each with an opening line you can use as it is. Then a quick way to tell which ones will hold an audience.",
+    category: "Ideas",
+    keywords: [
+      "horror story ideas",
+      "scary story ideas for tiktok",
+      "horror story ideas for youtube shorts",
+      "short horror story ideas",
+      "creepy story ideas",
+    ],
+    author: "author",
+    publishedAt: "2026-10-07",
+    updatedAt: "2026-10-07",
+    readingMinutes: 9,
+    cover: {
+      video: contentAssetUrl("blog/horror-story-ideas/cover.mp4"),
+      poster: contentAssetUrl("blog/horror-story-ideas/cover.webp"),
+      alt: "Horror story opening lines typing out one by one on a dark screen",
+    },
+    ogImage: "blog-horror-story-ideas.jpg",
+    tools: ["reddit-post-generator"],
+    modePath: "/faceless-videos",
+    faqs: [
+      {
+        q: "Can I use stories from r/nosleep in my videos?",
+        a: "Not without permission. Those stories belong to their authors, and many have been published or optioned. Message the author and ask, credit them in the video, or write an original story in the same style.",
+      },
+      {
+        q: "How do I come up with my own horror ideas?",
+        a: "Start with a place you know and change one thing about it. Your commute, your office, your phone. The more ordinary the setting, the more the single wrong detail stands out.",
+      },
+      {
+        q: "How many horror videos should I post a week?",
+        a: "Most growing horror channels post daily. Pick 7 ideas on Sunday, write them in one sitting and generate them in a batch so you never post in a hurry.",
+      },
+      {
+        q: "What if an idea flops?",
+        a: "Change the opening line before you give up on the premise. The same story often does far better with a hook that shows the wrong detail in the first sentence.",
+      },
+    ],
+  },
+  {
     slug: "how-to-make-reddit-story-videos",
     title: "How to Make Reddit Story Videos for TikTok & Shorts (2026 Guide)",
     shortTitle: "How to make Reddit story videos",

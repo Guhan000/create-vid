@@ -3,8 +3,6 @@
 // (see remotion/blog/render.sh), never on Lambda. Relative imports only.
 import { DEFAULT_POST } from "../../app/components/tools/reddit-post/presets";
 import { RedditPostCard } from "../../app/components/tools/reddit-post/RedditPostCard";
-import { loadFont as loadBody } from "@remotion/google-fonts/HankenGrotesk";
-import { loadFont as loadDisplay } from "@remotion/google-fonts/SpaceGrotesk";
 import {
   AbsoluteFill,
   Easing,
@@ -15,26 +13,8 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
+import { BODY as body, C, DISPLAY as display } from "./theme";
 
-const display = loadDisplay("normal", { weights: ["700"], subsets: ["latin"] }).fontFamily;
-const body = loadBody("normal", { weights: ["500", "600"], subsets: ["latin"] }).fontFamily;
-
-// Brand tokens (mirror of app/globals.css; Remotion has no CSS variables).
-const C = {
-  bg: "#06060A",
-  surface: "#0D0D12",
-  elevated: "#14141A",
-  border: "rgba(255,255,255,0.09)",
-  borderStrong: "rgba(255,255,255,0.18)",
-  text: "#F0F1F3",
-  text2: "#B7BBC2",
-  text3: "#898E97",
-  accent: "#E5B83A",
-  goldMuted: "rgba(201,162,39,0.38)",
-  goldWash: "rgba(229,184,58,0.12)",
-};
-
-/** URL, or a file name in the render's --public-dir (see render.sh). */
 export type RedditStoryCoverProps = { gameplaySrc: string };
 
 export const COVER_FPS = 30;
