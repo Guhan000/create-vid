@@ -35,9 +35,9 @@ export const TOOLS: ToolEntry[] = [
   {
     slug: "youtube-shorts-money-calculator",
     name: "Shorts Money Calculator",
-    summary: "Estimate Shorts earnings from views, niche and country using real RPM ranges.",
+    summary: "Estimate Shorts ad earnings from engaged views and where your viewers live, with a YPP eligibility check.",
     category: "Channel growth",
-    status: "soon",
+    status: "live",
     icon: "calculator",
   },
   {

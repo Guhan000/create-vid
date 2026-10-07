@@ -1,6 +1,6 @@
 import { HORROR_STORY } from "./niches/horror-story";
 
-// Registry of niche generator pages (/video-generators/<slug>). The hub, the
+// Registry of niche generator pages (/videos/<slug>). The hub, the
 // sitemap, the footer and related-content links read from here. Rules for
 // what a niche page must contain: docs/seo/PSEO_PLAYBOOK.md §4b.
 //
@@ -55,5 +55,5 @@ export function getNiche(slug: string): NicheEntry | undefined {
 }
 
 export function nichePath(slug: string): string {
-  return `/video-generators/${slug}`;
+  return `/videos/${slug}`;
 }

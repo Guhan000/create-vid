@@ -1,7 +1,7 @@
 import { contentAssetUrl } from "../assets";
 import type { NicheEntry } from "../niches";
 
-// /video-generators/horror-story. Every setting named here exists in the
+// /videos/horror-story. Every setting named here exists in the
 // product: modes (app/dashboard/components/faceless/constants.ts), styles
 // (lib/video-styles/catalog.ts), captions (lib/captions/styles.ts), voices
 // (VOICE_OPTIONS), music (lib/music/catalog.ts), gameplay (lib/gameplay).

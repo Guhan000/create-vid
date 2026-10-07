@@ -6,6 +6,18 @@ const nextConfig: NextConfig = {
   pageExtensions: ["ts", "tsx", "md", "mdx"],
   async redirects() {
     return [
+      // Niche pages moved from /video-generators to /videos (2026-10-08).
+      // Permanent, so search engines transfer the old URLs' ranking.
+      {
+        source: "/video-generators",
+        destination: "/videos",
+        permanent: true,
+      },
+      {
+        source: "/video-generators/:slug",
+        destination: "/videos/:slug",
+        permanent: true,
+      },
       {
         source: "/dashboard/create/moving-ai-video",
         destination: "/dashboard/create/faceless",

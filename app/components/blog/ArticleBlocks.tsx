@@ -1,4 +1,5 @@
 import { RedditPostCard } from "../tools/reddit-post/RedditPostCard";
+import { CalculatorPreview } from "../tools/shorts-money/CalculatorPreview";
 import { DEFAULT_POST } from "../tools/reddit-post/presets";
 import { buttonClasses } from "../ui/Button";
 import { getTool, toolPath } from "@/lib/content/tools";
@@ -162,13 +163,32 @@ export function TextMeme({ lines, alt }: { lines: { who: string; says: string }[
 
 /* ── Tool embed: live card preview + link to the tool ───────────────── */
 
-export function ToolEmbed({ slug }: { slug: string }): React.ReactElement {
-  const tool = getTool(slug);
-  return (
-    <aside className="overflow-hidden rounded-xl border border-cv-border-strong bg-cv-bg-surface">
+/** Preview art and button label per tool. */
+const EMBEDS: Record<string, { preview: React.ReactNode; action: string }> = {
+  "reddit-post-generator": {
+    preview: (
       <div className="cv-checker flex justify-center px-4 py-8 sm:px-8">
         <RedditPostCard post={DEFAULT_POST} width={480} />
       </div>
+    ),
+    action: "Open the generator",
+  },
+  "youtube-shorts-money-calculator": {
+    preview: (
+      <div className="flex justify-center bg-cv-bg-elevated px-4 py-8 sm:px-8">
+        <CalculatorPreview />
+      </div>
+    ),
+    action: "Open the calculator",
+  },
+};
+
+export function ToolEmbed({ slug }: { slug: string }): React.ReactElement {
+  const tool = getTool(slug);
+  const embed = EMBEDS[slug];
+  return (
+    <aside className="overflow-hidden rounded-xl border border-cv-border-strong bg-cv-bg-surface">
+      {embed?.preview}
       <div className="flex flex-col gap-4 border-t border-cv-border p-5 sm:flex-row sm:items-center sm:p-6">
         <div className="min-w-0 flex-1">
           <p className="text-caption font-medium text-cv-text-tertiary">Free tool · no sign-up</p>
@@ -176,7 +196,7 @@ export function ToolEmbed({ slug }: { slug: string }): React.ReactElement {
           <p className="mt-1 text-body text-cv-text-secondary">{tool.summary}</p>
         </div>
         <Link href={toolPath(slug)} data-plain className={buttonClasses({ variant: "primary", size: "md" })}>
-          Open the generator
+          {embed?.action ?? "Open the tool"}
           <ArrowRight aria-hidden />
         </Link>
       </div>

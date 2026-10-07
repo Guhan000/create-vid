@@ -32,6 +32,8 @@ export function VideoLoop({
   const videoRef = useRef<HTMLVideoElement>(null);
   const [active, setActive] = useState(false);
   const [playing, setPlaying] = useState(false);
+  /** The source failed to load (missing file, unsupported codec): stay on the poster. */
+  const [failed, setFailed] = useState(false);
   const userPaused = useRef(false);
   const reduced = useRef(false);
   /** Autoplay once mounted: on unless reduced motion, or the reader pressed play. */
@@ -67,7 +69,7 @@ export function VideoLoop({
     }
     if (v.paused) {
       userPaused.current = false;
-      void v.play();
+      v.play().catch(() => setPlaying(false));
     } else {
       userPaused.current = true;
       v.pause();
@@ -91,7 +93,7 @@ export function VideoLoop({
           className="absolute inset-0 h-full w-full object-cover"
         />
       ) : null}
-      {active ? (
+      {active && !failed ? (
         <video
           ref={videoRef}
           src={poster ? src : `${src}#t=0.1`}
@@ -105,17 +107,23 @@ export function VideoLoop({
           aria-label={label}
           onPlay={() => setPlaying(true)}
           onPause={() => setPlaying(false)}
+          onError={() => {
+            setPlaying(false);
+            setFailed(true);
+          }}
           className="absolute inset-0 h-full w-full object-cover"
         />
       ) : null}
-      <button
-        type="button"
-        onClick={toggle}
-        aria-label={playing ? `Pause: ${label}` : `Play: ${label}`}
-        className="absolute bottom-3 right-3 flex size-9 items-center justify-center rounded-full border border-white/15 bg-cv-bg-deep/80 text-cv-text-primary opacity-80 transition-opacity duration-fast hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent"
-      >
-        {playing ? <Pause className="size-4" aria-hidden /> : <Play className="size-4" aria-hidden />}
-      </button>
+      {failed ? null : (
+        <button
+          type="button"
+          onClick={toggle}
+          aria-label={playing ? `Pause: ${label}` : `Play: ${label}`}
+          className="absolute bottom-3 right-3 flex size-9 items-center justify-center rounded-full border border-white/15 bg-cv-bg-deep/80 text-cv-text-primary opacity-80 transition-opacity duration-fast hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent"
+        >
+          {playing ? <Pause className="size-4" aria-hidden /> : <Play className="size-4" aria-hidden />}
+        </button>
+      )}
     </div>
   );
 }

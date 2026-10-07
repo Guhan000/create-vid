@@ -32,9 +32,66 @@ export type BlogPost = {
   /** Mode page the post sells. */
   modePath: string;
   faqs: { q: string; a: string }[];
+  /** Closing call to action. Defaults to the gameplay one. */
+  cta?: { title: string; lead: string; href: string };
 };
 
 export const POSTS: BlogPost[] = [
+  {
+    slug: "how-much-does-youtube-pay-for-shorts",
+    title: "How Much Does YouTube Pay for Shorts in 2026?",
+    shortTitle: "How much YouTube pays for Shorts",
+    description:
+      "Most Shorts earn $0.03 to $0.10 per 1,000 engaged views, so 1M views is roughly $30 to $100. Why the range is so wide, and what moves your number.",
+    dek: "The short answer is not much per view. The useful answer is why: a shared ad pool, a 45% cut and a map of where your viewers live. Here's how the money moves, with YouTube's own example and three channels worked through.",
+    category: "Money",
+    keywords: [
+      "how much does youtube pay for shorts",
+      "youtube shorts pay per 1000 views",
+      "youtube shorts rpm",
+      "how much do youtube shorts pay per million views",
+      "youtube shorts monetization 2026",
+    ],
+    author: "author",
+    publishedAt: "2026-10-07",
+    updatedAt: "2026-10-07",
+    readingMinutes: 9,
+    cover: {
+      video: contentAssetUrl("blog/shorts-pay/cover-v2.mp4"),
+      poster: contentAssetUrl("blog/shorts-pay/cover.webp"),
+      alt: "A Short's engaged view counter climbs while a payout statement splits the ad pool down to the creator's 45%",
+    },
+    ogImage: "blog-how-much-does-youtube-pay-for-shorts.jpg",
+    tools: ["youtube-shorts-money-calculator"],
+    modePath: "/faceless-videos",
+    faqs: [
+      {
+        q: "How much does YouTube pay for 1 million Shorts views?",
+        a: "Usually $30 to $100 for 1 million engaged views, depending mostly on where your viewers are. A channel watched mainly in the US can clear $100. One watched mainly in India often lands under $30.",
+      },
+      {
+        q: "Do I get paid for Shorts views before I'm in the Partner Program?",
+        a: "No. Only engaged views that happen after you join the program and accept the Shorts Monetization Module are paid. Earlier views help you qualify, but they never pay.",
+      },
+      {
+        q: "Why did my Shorts views go up but my earnings didn't?",
+        a: "Since March 31, 2025 the view count includes every play, even a half-second swipe-past. Payouts only count engaged views. Compare engaged views month to month, not the public number.",
+      },
+      {
+        q: "Are Shorts worth it if they pay so little?",
+        a: "As ad income on their own, rarely. As a way to get found, often. Most channels that make real money from Shorts use them to grow subscribers, then earn from long videos, sponsors, affiliate links or their own products.",
+      },
+      {
+        q: "When does YouTube pay Shorts revenue?",
+        a: "Monthly, through AdSense for YouTube, along with your other YouTube earnings. Payment goes out once your balance is above the payment threshold for your country.",
+      },
+    ],
+    cta: {
+      title: "Shorts reward volume. Make more of them.",
+      lead: "Give CreatVid a topic. It writes the script, records the voice, builds the visuals and captions, and hands back a finished Short.",
+      href: "/dashboard/create/faceless",
+    },
+  },
   {
     slug: "horror-story-ideas",
     title: "50 Horror Story Ideas for TikTok & Shorts (With Hooks)",
@@ -55,7 +112,7 @@ export const POSTS: BlogPost[] = [
     updatedAt: "2026-10-07",
     readingMinutes: 9,
     cover: {
-      video: contentAssetUrl("blog/horror-story-ideas/cover.mp4"),
+      video: contentAssetUrl("blog/horror-story-ideas/cover-v2.mp4"),
       poster: contentAssetUrl("blog/horror-story-ideas/cover.webp"),
       alt: "Horror story opening lines typing out one by one on a dark screen",
     },

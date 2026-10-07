@@ -20,14 +20,14 @@ const DESCRIPTION =
 export const metadata: Metadata = {
   title: `${TITLE} | ${SITE_NAME}`,
   description: DESCRIPTION,
-  alternates: { canonical: "/video-generators" },
-  openGraph: { type: "website", siteName: SITE_NAME, locale: "en_US", url: "/video-generators", title: TITLE, description: DESCRIPTION, images: [DEFAULT_OG_IMAGE] },
+  alternates: { canonical: "/videos" },
+  openGraph: { type: "website", siteName: SITE_NAME, locale: "en_US", url: "/videos", title: TITLE, description: DESCRIPTION, images: [DEFAULT_OG_IMAGE] },
   twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION, images: [DEFAULT_OG_IMAGE.url] },
 };
 
 const CRUMBS = [
   { name: "Home", path: "/" },
-  { name: "Video generators", path: "/video-generators" },
+  { name: "Videos", path: "/videos" },
 ];
 
 /** The four product formats, each with a real sample render. */
@@ -38,12 +38,12 @@ const FORMATS: { label: string; href: string; body: string; sample: Sample }[] =
   { label: "Gameplay videos", href: "/gameplay-videos", body: "Narrated stories over Minecraft, Subway Surfer and more.", sample: SAMPLES.gameplay },
 ];
 
-export default async function VideoGeneratorsPage(): Promise<React.ReactElement> {
+export default async function VideosPage(): Promise<React.ReactElement> {
   const upcoming = NICHES.filter((n) => n.status !== "live");
   const jsonLd = serialize([
     {
       "@type": "CollectionPage",
-      "@id": `${SITE_URL}/video-generators`,
+      "@id": `${SITE_URL}/videos`,
       name: TITLE,
       description: DESCRIPTION,
       mainEntity: {

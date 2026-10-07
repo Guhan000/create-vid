@@ -23,13 +23,13 @@ Each page type has one template, one registry entry and one URL pattern. Pages o
 
 | Type | URL | Hub | Template / registry | Job |
 |---|---|---|---|---|
-| **Niche generator** | `/video-generators/<niche>` e.g. `/video-generators/horror-story` | `/video-generators` (also lists the 4 formats) | `app/video-generators/[slug]` + `lib/content/niches.ts`, content in `lib/content/niches/<slug>.ts` | Rank for "AI [niche] video generator" and send visitors to the dashboard with the niche pre-filled |
+| **Niche generator** | `/videos/<niche>` e.g. `/videos/horror-story` | `/videos` (also lists the 4 formats) | `app/videos/[slug]` + `lib/content/niches.ts`, content in `lib/content/niches/<slug>.ts` | Rank for "AI [niche] video generator" and send visitors to the dashboard with the niche pre-filled |
 | **Audience page** | `/for/<audience>` e.g. `/for/real-estate-agents` | `/for` | *to build* (§8). Registry `lib/content/audiences.ts` | Rank for "[audience] video maker / AI videos for [audience]" |
 | **Video mode** | `/<mode>-videos` (existing) | footer "Product" | `ModePage` + `app/components/seo/content/<mode>.ts` | The main product pages. Add one only when a new generator ships |
 | **Free tool** | `/tools/<slug>` | `/tools` | own page + `lib/content/tools.ts` | Backlinks + top-of-funnel traffic. Must actually work |
 | **Blog post** | `/blog/<slug>` | `/blog` | MDX in `content/blog/` + `lib/content/blog.ts` | Answer "how / what / best / vs" searches, link to tools and money pages |
 
-Registries drive the hub pages, the sitemap, the footer and related links. **Publishing a page = adding its registry entry + content.** Never hand-edit the sitemap or footer.
+Registries drive the hub pages, the sitemap, the footer and related links. **Publishing a page = adding its registry entry + content.** Never hand-edit the sitemap or footer. Niche pages used to live at `/video-generators/...`; those URLs 308-redirect to `/videos/...` (`next.config.ts`). Keep the redirects.
 
 ### Choosing the type for a keyword
 
@@ -139,12 +139,14 @@ Before publishing a niche or audience page, compare its unique text with the 3 c
 - [ ] Media uploaded to `assets/tools-assets/...`, referenced with `contentAssetUrl()`.
 - [ ] OG image 1200×630 at `tools-assets/og/<type>-<slug>.jpg`.
 - [ ] Posters ≤ 60 KB webp; loop videos ≤ 1.5 MB, H.264, no audio, start in view only (`VideoLoop`).
+- [ ] Loop videos: frame 0 is a complete frame (title and main elements already on screen). Only the inner content cycles, so the loop point never blinks.
+- [ ] `npm run check:assets` passes: every referenced file is live on R2. Don't merge while it reports MISSING.
 
 **Build & QA**
 - [ ] `npx tsc --noEmit`, `npx eslint <changed paths>`, `node scripts/check-design-tokens.mjs <changed paths>`, `npx next build` all pass.
 - [ ] Screenshots at 1440 and 390 widths. Nothing overflows, columns align to `max-w-content`.
 - [ ] JSON-LD present (Article / SoftwareApplication / FAQPage / BreadcrumbList as fitting).
-- [ ] Route is public: `/blog`, `/tools` are allowlisted in `lib/supabase/middleware.ts`. `/video-generators` is allowlisted too. **Add `/for` when that section ships**, or it redirects to login.
+- [ ] Route is public: `/blog`, `/tools` are allowlisted in `lib/supabase/middleware.ts`. `/videos` is allowlisted too. **Add `/for` when that section ships**, or it redirects to login.
 
 **After publishing**
 - [ ] Row moved from the queue to the Publish log in CONTENT_QUEUE.md with the date.
@@ -159,13 +161,14 @@ Before publishing a niche or audience page, compare its unique text with the 3 c
 | Blog/tool/niche/audience media | R2 `assets/tools-assets/<type>/<slug>/<file>` via `contentAssetUrl()` (`lib/content/assets.ts`) |
 | OG images for these pages | R2 `assets/tools-assets/og/<type>-<slug>.jpg` via `contentOgImage()` |
 | Site-wide OG + favicons + logos | `public/` (ships with the code) |
-| Motion-graphic sources | `remotion/blog/` (own entry, never the production bundle; shared tokens in `theme.ts`). Run `bash remotion/blog/render.sh [all\|reddit\|horror]`, which writes to `remotion/blog/out/tools-assets/`, and upload that tree |
+| Motion-graphic sources | `remotion/blog/` (own entry, never the production bundle; shared tokens in `theme.ts`). Run `bash remotion/blog/render.sh [all\|reddit\|horror\|shorts]`, which writes to `remotion/blog/out/tools-assets/`, and upload that tree |
 
 - Never overwrite a published file. Upload `cover-v2.mp4` and update the reference (files are cached as immutable).
+- Order when replacing a file: render → upload the new name → `npm run check:assets` → then change the reference in code. `VideoLoop` falls back to the poster if a video fails to load, but a missing file is still a bug.
 - R2 objects should carry `Cache-Control: public, max-age=31536000, immutable`.
 
 **Monitoring (every 2 weeks, Search Console):**
-- Indexed vs "Crawled – not indexed" by section (`/video-generators/`, `/for/`, `/blog/`, `/tools/`).
+- Indexed vs "Crawled – not indexed" by section (`/videos/`, `/for/`, `/blog/`, `/tools/`).
 - Pages with impressions but CTR < 1% → rewrite the title and meta.
 - Pages with 0 impressions after 8 weeks → improve, merge into a stronger page (301), or remove.
 - Two pages ranking for the same query → merge them (cannibalization).
@@ -176,7 +179,7 @@ Before publishing a niche or audience page, compare its unique text with the 3 c
 
 1. ~~**Niche template + registry**~~ **done 2026-10-07.** `status: "draft"` pages render at their URL with noindex and stay out of the hub list, sitemap and footer. Flip to `"live"` once samples exist. The MDX `<NicheCard slug>` links to the niche when it's live and to its mode page while it's a draft, so posts never need editing.
 2. **Audience template + registry:** `lib/content/audiences.ts`, `app/for/[slug]/page.tsx`, hub `app/for/page.tsx`.
-3. **Middleware allowlist:** `/video-generators` done. Add `/for` with the audience template.
+3. **Middleware allowlist:** `/videos` done. Add `/for` with the audience template.
 4. **Sitemap + footer:** niches done (footer "Generators" column = 4 formats + 2 newest live niches). Add audiences later.
 5. **`scripts/content-overlap.mjs`:** the shingle overlap check from §4d.
 6. **IndexNow ping** on publish (Bing/Yandex; helps Bing-powered AI search).

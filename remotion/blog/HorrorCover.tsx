@@ -1,7 +1,7 @@
 // Horror-niche graphics: the blog cover loop for "50 horror story ideas" and
 // the 1200x630 OG cards for the horror pages. A dark 9:16 "Short" with fog,
 // flicker and word-by-word captions, next to the title. Relative imports only.
-import { AbsoluteFill, Easing, interpolate, useCurrentFrame } from "remotion";
+import { AbsoluteFill, interpolate, useCurrentFrame } from "remotion";
 import { BODY, C, DISPLAY } from "./theme";
 
 export const HORROR_FPS = 30;
@@ -177,17 +177,16 @@ function TitleBlock({ eyebrow, title, accent, subtitle, size }: { eyebrow: strin
   );
 }
 
-/** Blog cover loop, 1280x720. */
+/** Blog cover loop, 1280x720. The title never fades: frame 0 is the first paint and the loop point. */
 export const HorrorIdeasCover: React.FC = () => {
   const frame = useCurrentFrame();
   const idx = Math.min(HOOKS.length - 1, Math.floor(frame / PER_HOOK));
   const local = frame - idx * PER_HOOK;
   const hook = HOOKS[idx];
-  const enter = interpolate(frame, [0, 18], [0, 1], { extrapolateRight: "clamp", easing: Easing.out(Easing.quad) });
   return (
     <AbsoluteFill>
       <Backdrop />
-      <div style={{ position: "absolute", left: 96, top: 0, bottom: 0, width: 560, display: "flex", alignItems: "center", opacity: enter }}>
+      <div style={{ position: "absolute", left: 96, top: 0, bottom: 0, width: 560, display: "flex", alignItems: "center" }}>
         <TitleBlock eyebrow="Ideas · Horror" title="50 horror story ideas" accent="50" subtitle="Each with an opening line for TikTok and Shorts." size={76} />
       </div>
       <div style={{ position: "absolute", left: 760, top: (720 - 640) / 2 }}>

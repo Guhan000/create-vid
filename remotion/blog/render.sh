@@ -4,7 +4,7 @@
 # lib/content/assets.ts). Output goes to remotion/blog/out/ (git-ignored);
 # upload its contents to R2 as-is.
 #
-# Usage: bash remotion/blog/render.sh [all|reddit|horror]   (default: all)
+# Usage: bash remotion/blog/render.sh [all|reddit|horror|shorts]   (default: all)
 # Needs internet (fonts, the R2 gameplay clip) and ImageMagick `convert`.
 set -euo pipefail
 
@@ -47,11 +47,19 @@ if [[ "$WHAT" == all || "$WHAT" == reddit ]]; then
 fi
 
 if [[ "$WHAT" == all || "$WHAT" == horror ]]; then
-  video HorrorIdeasCover "$DEST/blog/horror-story-ideas/cover.mp4"
+  video HorrorIdeasCover "$DEST/blog/horror-story-ideas/cover-v2.mp4"
   poster HorrorIdeasCover 70 "$DEST/blog/horror-story-ideas/cover.webp"
   og_from_cover HorrorIdeasCover 70 "$DEST/og/blog-horror-story-ideas.jpg"
   npx remotion still "$ENTRY" HorrorOg "$TMP/niche-og.png"
   convert "$TMP/niche-og.png" -quality 85 "$DEST/og/niche-horror-story.jpg"
+fi
+
+if [[ "$WHAT" == all || "$WHAT" == shorts ]]; then
+  video ShortsPayCover "$DEST/blog/shorts-pay/cover-v2.mp4"
+  poster ShortsPayCover 200 "$DEST/blog/shorts-pay/cover.webp"
+  og_from_cover ShortsPayCover 200 "$DEST/og/blog-how-much-does-youtube-pay-for-shorts.jpg"
+  npx remotion still "$ENTRY" ShortsPayOg "$TMP/calc-og.png"
+  convert "$TMP/calc-og.png" -quality 85 "$DEST/og/tool-youtube-shorts-money-calculator.jpg"
 fi
 
 find "$DEST" -type f -newer "$ENTRY" -exec ls -lh {} \; 2>/dev/null || find "$DEST" -type f -exec ls -lh {} \;

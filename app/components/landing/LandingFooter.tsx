@@ -16,7 +16,7 @@ const MAX_ITEMS = 4;
 
 const columns: FooterColumn[] = [
   {
-    h: "Generators",
+    h: "Videos",
     links: [
       { label: "Faceless video", href: "/faceless-videos" },
       { label: "Avatar video", href: "/avatar-videos" },
@@ -27,7 +27,7 @@ const columns: FooterColumn[] = [
         .reverse()
         .map((n) => ({ label: `${n.name} videos`, href: nichePath(n.slug) })),
     ].slice(0, MAX_ITEMS + 2),
-    all: { label: "All generators", href: "/video-generators" },
+    all: { label: "All videos", href: "/videos" },
   },
   {
     h: "Tools",

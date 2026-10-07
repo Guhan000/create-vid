@@ -169,7 +169,7 @@ export default async function BlogPostPage({ params }: Props): Promise<React.Rea
             <AuthorCard id={post.author} />
           </div>
           <div className="py-16 lg:py-24">
-            <FaqList faqs={post.faqs} lead="Short answers to what people ask most about this format." />
+            <FaqList faqs={post.faqs} lead="Short answers to what people ask most." />
           </div>
         </div>
       </div>
@@ -192,9 +192,9 @@ export default async function BlogPostPage({ params }: Props): Promise<React.Rea
       <div className="px-4 pb-16 sm:px-6 lg:px-10 lg:pb-28">
         <div className="mx-auto max-w-content">
           <ContentCTA
-            title="Skip the editing. Make the video."
-            lead="Paste a story, pick the gameplay and a voice. CreatVid writes, narrates, captions and edits it for you."
-            href={`/dashboard/create/gameplay`}
+            title={post.cta?.title ?? "Skip the editing. Make the video."}
+            lead={post.cta?.lead ?? "Paste a story, pick the gameplay and a voice. CreatVid writes, narrates, captions and edits it for you."}
+            href={post.cta?.href ?? "/dashboard/create/gameplay"}
           >
             {mode ? (
               <p className="mt-6 text-label text-cv-text-tertiary">

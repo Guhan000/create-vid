@@ -1,6 +1,7 @@
 import { SpotlightLayer } from "../landing/SpotlightLayer";
 import { Badge } from "../ui/Badge";
 import { RedditPostCard } from "./reddit-post/RedditPostCard";
+import { CalculatorPreview } from "./shorts-money/CalculatorPreview";
 import { DEFAULT_POST } from "./reddit-post/presets";
 import { toolPath, type ToolEntry } from "@/lib/content/tools";
 import { ArrowUpRight, Calculator, FileText, Lightbulb, MessageSquareText, MessagesSquare, Zap } from "lucide-react";
@@ -31,6 +32,15 @@ function ToolPreview({ tool }: { tool: ToolEntry }): React.ReactElement | null {
       <div className="cv-checker flex h-full items-center justify-center overflow-hidden p-6 sm:p-10">
         <div className="w-full max-w-[460px] transition-transform duration-slow ease-cv group-hover:-translate-y-1 motion-reduce:transition-none">
           <RedditPostCard post={DEFAULT_POST} width={460} />
+        </div>
+      </div>
+    );
+  }
+  if (tool.slug === "youtube-shorts-money-calculator") {
+    return (
+      <div className="flex h-full items-center justify-center overflow-hidden bg-cv-bg-elevated p-6 sm:p-10">
+        <div className="w-full max-w-[400px] transition-transform duration-slow ease-cv group-hover:-translate-y-1 motion-reduce:transition-none">
+          <CalculatorPreview />
         </div>
       </div>
     );

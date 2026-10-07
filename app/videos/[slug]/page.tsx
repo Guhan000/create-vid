@@ -45,7 +45,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 function crumbsFor(niche: NicheEntry): Crumb[] {
   return [
     { name: "Home", path: "/" },
-    { name: "Video generators", path: "/video-generators" },
+    { name: "Videos", path: "/videos" },
     { name: niche.name, path: nichePath(niche.slug) },
   ];
 }

@@ -24,9 +24,13 @@ Check here before you create any page. Add the row **when you start writing**, n
 | reddit story video generator | gameplay video generator, minecraft parkour video maker, subway surfers video generator | `/gameplay-videos` | live |
 | reddit post generator | fake reddit post generator, reddit story template | `/tools/reddit-post-generator` | live |
 | how to make reddit story videos | reddit story video tutorial | `/blog/how-to-make-reddit-story-videos` | live |
-| ai horror story video generator | horror story video maker, scary story video generator, creepypasta video maker | `/video-generators/horror-story` | live |
+| ai horror story video generator | horror story video maker, scary story video generator, creepypasta video maker | `/videos/horror-story` | live |
 | horror story ideas | scary story ideas for tiktok, short horror story ideas, creepy story ideas | `/blog/horror-story-ideas` | live |
-| ai video generators (hub) | ai video generator types | `/video-generators` | live |
+| ai video generators (hub) | ai video generator types | `/videos` | live |
+| youtube shorts money calculator | shorts earnings calculator, shorts rpm calculator, youtube shorts revenue calculator | `/tools/youtube-shorts-money-calculator` | live |
+| how much does youtube pay for shorts | youtube shorts pay per 1000 views, shorts rpm, shorts pay per million views | `/blog/how-much-does-youtube-pay-for-shorts` | live |
+
+> Shorts-earnings keywords: the calculator owns "calculator" intent, the B5 post owns "how much / per 1000 views" intent. B18 (TikTok vs Shorts vs Reels) must stay a cross-platform comparison and link to both, not re-explain the Shorts pool.
 
 > Reddit-story keywords belong to `/gameplay-videos` + the tool + the guide. **Don't create a "reddit story" niche page.** It would compete with all three.
 
@@ -34,7 +38,7 @@ Check here before you create any page. Add the row **when you start writing**, n
 
 ## 2. Queues
 
-### Niche generators: `/video-generators/<slug>`
+### Niche generators: `/videos/<slug>`
 
 Template is live (`lib/content/niches.ts`, one file per niche in `lib/content/niches/`). Each one needs ≥2 real sample videos (`needs-assets`). Ship the page as `status: "draft"`, then flip it to `"live"` once the samples are uploaded.
 
@@ -86,7 +90,7 @@ No template work needed. Write these while the niche and audience templates are 
 | B2 | autoshorts-alternatives | autoshorts alternative | Comparisons | /faceless-videos | todo (user approval) |
 | B3 | faceless-youtube-channel-ideas | faceless youtube channel ideas | Ideas | niche pages, T5 | todo |
 | B4 | how-to-make-faceless-youtube-shorts | how to make faceless youtube shorts | How-to | /faceless-videos | todo |
-| B5 | how-much-does-youtube-pay-for-shorts | how much does youtube pay for shorts | Money | T2 | todo |
+| B5 | how-much-does-youtube-pay-for-shorts | how much does youtube pay for shorts | Money | T2 | live |
 | B6 | can-you-monetize-ai-videos-youtube | does youtube monetize ai videos | Money | /faceless-videos | todo |
 | B7 | viral-hooks-for-shorts | viral hooks examples | Ideas | T3 | todo |
 | B8 | how-to-make-minecraft-parkour-videos | minecraft parkour video | How-to | /gameplay-videos | todo |
@@ -111,7 +115,7 @@ Registry: `lib/content/tools.ts` (entries with `status: "soon"` already show on 
 | # | Slug | Primary keyword | Build notes | Status |
 |---|---|---|---|---|
 | T1 | youtube-shorts-script-generator | youtube shorts script generator | LLM, rate-limited API route, `?brief=` handoff | todo |
-| T2 | youtube-shorts-money-calculator | youtube shorts money calculator | Client-only, sourced RPM ranges | todo |
+| T2 | youtube-shorts-money-calculator | youtube shorts money calculator | Client-only; rates + YPP rules in `lib/content/shorts-pay.ts` (re-check `RATES_CHECKED` quarterly) | live |
 | T3 | hook-generator | viral hook generator | LLM | todo |
 | T4 | fake-text-message-generator | fake text message generator | Client-only, like the Reddit tool | todo |
 | T5 | faceless-channel-ideas | faceless channel ideas generator | LLM | todo |
@@ -156,6 +160,9 @@ If a day's niche page lacks samples, swap in the next `todo` blog post. Never pu
 |---|---|---|---|
 | 2026-10-06 | `/tools/reddit-post-generator` | Tool | reddit post generator |
 | 2026-10-06 | `/blog/how-to-make-reddit-story-videos` | Blog | how to make reddit story videos |
-| 2026-10-07 | `/video-generators` | Hub | ai video generators |
+| 2026-10-07 | `/videos` | Hub | ai video generators |
 | 2026-10-07 | `/blog/horror-story-ideas` | Blog | horror story ideas |
-| 2026-10-07 | `/video-generators/horror-story` | Niche (live, 1 sample) | ai horror story video generator |
+| 2026-10-07 | `/videos/horror-story` | Niche (live, 1 sample) | ai horror story video generator |
+| 2026-10-07 | `/tools/youtube-shorts-money-calculator` | Tool | youtube shorts money calculator |
+| 2026-10-07 | `/blog/how-much-does-youtube-pay-for-shorts` | Blog | how much does youtube pay for shorts |
+| 2026-10-08 | `/videos`, `/videos/<slug>` | Move | Hub + niche pages moved from `/video-generators` (308 permanent redirects in `next.config.ts`). Nav label is now "Videos". |
