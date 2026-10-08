@@ -10,7 +10,7 @@ import { contentOgImage } from "@/lib/content/assets";
 import { getPost, postPath } from "@/lib/content/blog";
 import { NICHES, getNiche, nichePath, type NicheEntry } from "@/lib/content/niches";
 import { getTool, toolPath } from "@/lib/content/tools";
-import { SITE_NAME, SITE_URL } from "@/lib/seo/site";
+import { SITE_NAME, SITE_URL, isoDateTime } from "@/lib/seo/site";
 import { ArrowUpRight, Check } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -59,7 +59,7 @@ function nicheLd(niche: NicheEntry): string {
       url,
       name: niche.meta.title,
       description: niche.meta.description,
-      dateModified: niche.updatedAt,
+      dateModified: isoDateTime(niche.updatedAt),
       isPartOf: { "@type": "WebSite", name: SITE_NAME, url: SITE_URL },
     },
     {

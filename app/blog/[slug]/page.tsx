@@ -11,7 +11,7 @@ import { AUTHORS } from "@/lib/content/authors";
 import { getPost, postPath, sortedPosts, type BlogPost } from "@/lib/content/blog";
 import { getTool, toolPath } from "@/lib/content/tools";
 import { contentAssetUrl, contentOgImage } from "@/lib/content/assets";
-import { SITE_NAME, SITE_URL } from "@/lib/seo/site";
+import { SITE_NAME, SITE_URL, isoDateTime } from "@/lib/seo/site";
 import { ArrowRight, Wrench } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -43,8 +43,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       url: path,
       title: post.title,
       description: post.description,
-      publishedTime: post.publishedAt,
-      modifiedTime: post.updatedAt,
+      publishedTime: isoDateTime(post.publishedAt),
+      modifiedTime: isoDateTime(post.updatedAt),
       authors: [AUTHORS[post.author].name],
       images: [image],
     },
@@ -71,8 +71,8 @@ function postLd(post: BlogPost): string {
       headline: post.title,
       description: post.description,
       image: contentAssetUrl(`og/${post.ogImage}`),
-      datePublished: post.publishedAt,
-      dateModified: post.updatedAt,
+      datePublished: isoDateTime(post.publishedAt),
+      dateModified: isoDateTime(post.updatedAt),
       keywords: post.keywords.join(", "),
       author: { "@type": "Person", name: author.name, jobTitle: author.role },
       publisher: publisherLd(),
@@ -82,7 +82,7 @@ function postLd(post: BlogPost): string {
         description: post.cover.alt,
         thumbnailUrl: post.cover.poster,
         contentUrl: post.cover.video,
-        uploadDate: post.publishedAt,
+        uploadDate: isoDateTime(post.publishedAt),
       },
     },
     breadcrumbLd(crumbsFor(post)),

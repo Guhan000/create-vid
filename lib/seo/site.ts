@@ -7,6 +7,16 @@ export const SITE_TITLE = "CreatVid - Create Viral AI videos that make money";
 export const SITE_DESCRIPTION =
   "Create viral faceless, avatar, talking character and gameplay videos with AI. Script, voiceover, visuals, captions and publishing to TikTok, YouTube Shorts and Reels - all in one studio.";
 
+/**
+ * A content date ("2026-10-08") as a full ISO 8601 timestamp at midnight UTC
+ * ("2026-10-08T00:00:00+00:00"). Structured data (uploadDate, datePublished,
+ * dateModified) and Open Graph times need the time zone; Search Console flags
+ * a bare date.
+ */
+export function isoDateTime(date: string): string {
+  return `${date}T00:00:00+00:00`;
+}
+
 export const OG_IMAGE_SIZE = { width: 1200, height: 630 } as const;
 
 /** Open Graph / Twitter image entry for a file in public/og/. */

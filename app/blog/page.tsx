@@ -6,7 +6,7 @@ import { breadcrumbLd, publisherLd, serialize } from "../components/content/json
 import { getLandingUser } from "../components/seo/get-landing-user";
 import { LIVE_TOOLS, toolPath } from "@/lib/content/tools";
 import { postPath, sortedPosts } from "@/lib/content/blog";
-import { DEFAULT_OG_IMAGE, SITE_NAME, SITE_URL } from "@/lib/seo/site";
+import { DEFAULT_OG_IMAGE, SITE_NAME, SITE_URL, isoDateTime } from "@/lib/seo/site";
 import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -50,7 +50,7 @@ export default async function BlogIndexPage(): Promise<React.ReactElement> {
         "@type": "BlogPosting",
         headline: p.title,
         url: `${SITE_URL}${postPath(p.slug)}`,
-        datePublished: p.publishedAt,
+        datePublished: isoDateTime(p.publishedAt),
       })),
     },
     breadcrumbLd(CRUMBS),
