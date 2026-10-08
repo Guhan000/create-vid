@@ -11,6 +11,8 @@ export type ToolEntry = {
   summary: string;
   category: "Story tools" | "Writing" | "Channel growth";
   status: ToolStatus;
+  /** Calls our API (an LLM) instead of running entirely in the browser. */
+  runsOnServer?: boolean;
   /** Lucide icon name used by ToolIcon. */
   icon: "reddit" | "script" | "hook" | "calculator" | "message" | "idea";
 };
@@ -43,9 +45,10 @@ export const TOOLS: ToolEntry[] = [
   {
     slug: "hook-generator",
     name: "Viral Hook Generator",
-    summary: "Opening lines that stop the scroll, written for your niche.",
+    summary: "Eight opening lines for your topic, one per proven hook pattern, each with on-screen text.",
     category: "Writing",
-    status: "soon",
+    status: "live",
+    runsOnServer: true,
     icon: "hook",
   },
   {

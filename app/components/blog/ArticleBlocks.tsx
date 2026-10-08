@@ -1,4 +1,5 @@
 import { RedditPostCard } from "../tools/reddit-post/RedditPostCard";
+import { HookPreview } from "../tools/hooks/HookPreview";
 import { CalculatorPreview } from "../tools/shorts-money/CalculatorPreview";
 import { DEFAULT_POST } from "../tools/reddit-post/presets";
 import { buttonClasses } from "../ui/Button";
@@ -180,6 +181,14 @@ const EMBEDS: Record<string, { preview: React.ReactNode; action: string }> = {
       </div>
     ),
     action: "Open the calculator",
+  },
+  "hook-generator": {
+    preview: (
+      <div className="flex justify-center bg-cv-bg-elevated px-4 py-8 sm:px-8">
+        <HookPreview />
+      </div>
+    ),
+    action: "Write my hooks",
   },
 };
 

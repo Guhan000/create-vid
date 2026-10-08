@@ -12,7 +12,7 @@ type SpokenWordBudget = {
   max: number;
 };
 
-const SPOKEN_WORD_BUDGETS: Record<ScriptPackDuration, SpokenWordBudget> = {
+export const SPOKEN_WORD_BUDGETS: Record<ScriptPackDuration, SpokenWordBudget> = {
   30: { min: 65, target: 74, max: 82 },
   60: { min: 130, target: 148, max: 162 },
   90: { min: 195, target: 222, max: 242 },
@@ -50,7 +50,7 @@ function countSpokenWords(text: string): number {
   return text.match(/[A-Za-z0-9]+(?:'[A-Za-z0-9]+)?/g)?.length ?? 0;
 }
 
-function scriptModel(): string {
+export function scriptModel(): string {
   return process.env.OPENAI_SCRIPT_MODEL?.trim() || DEFAULT_SCRIPT_MODEL;
 }
 

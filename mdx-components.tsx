@@ -1,6 +1,7 @@
 import { Callout, Figure, KeyTakeaways, Meme, Step, Steps, TextMeme, ToolEmbed } from "@/app/components/blog/ArticleBlocks";
 import { IdeaList, NicheCard, TensionCurve } from "@/app/components/blog/IdeaBlocks";
 import { CalcExample, CountryRpmChart, PoolSplit } from "@/app/components/blog/MoneyBlocks";
+import { HookAnatomy, HookExamples, HookFix, ShortBeats, WordBudget } from "@/app/components/blog/ShortsBlocks";
 import { StoryPipeline } from "@/app/components/blog/StoryPipeline";
 import { VideoLoop } from "@/app/components/blog/VideoLoop";
 import type { MDXComponents } from "mdx/types";
@@ -46,11 +47,15 @@ const components: MDXComponents = {
   Callout,
   CountryRpmChart,
   Figure,
+  HookAnatomy,
+  HookExamples,
+  HookFix,
   IdeaList,
   KeyTakeaways,
   Meme,
   NicheCard,
   PoolSplit,
+  ShortBeats,
   Step,
   Steps,
   StoryPipeline,
@@ -58,6 +63,7 @@ const components: MDXComponents = {
   TextMeme,
   ToolEmbed,
   VideoLoop,
+  WordBudget,
 };
 
 export function useMDXComponents(): MDXComponents {

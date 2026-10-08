@@ -38,6 +38,116 @@ export type BlogPost = {
 
 export const POSTS: BlogPost[] = [
   {
+    slug: "viral-hooks-for-shorts",
+    title: "Viral Hooks for Shorts: 8 Patterns, 48 Examples",
+    shortTitle: "Viral hooks for Shorts",
+    description:
+      "48 original hook examples for YouTube Shorts and TikTok, sorted into 8 patterns that hold viewers, plus five common hook mistakes and how to fix them.",
+    dek: "A hook is three things at once: the first frame, the words on screen and the first line spoken. Here are the eight patterns that keep people watching, six examples of each from different niches, and how to rescue a hook that isn't working.",
+    category: "Ideas",
+    keywords: [
+      "viral hooks examples",
+      "hooks for youtube shorts",
+      "tiktok hook examples",
+      "video hook ideas",
+      "how to write a hook for shorts",
+    ],
+    author: "author",
+    publishedAt: "2026-10-08",
+    updatedAt: "2026-10-08",
+    readingMinutes: 10,
+    cover: {
+      video: contentAssetUrl("blog/viral-hooks/cover.mp4"),
+      poster: contentAssetUrl("blog/viral-hooks/cover.webp"),
+      alt: "Opening lines for Shorts appear one after another, each tagged with its hook pattern, while a three-second timer counts down",
+    },
+    ogImage: "blog-viral-hooks-for-shorts.jpg",
+    tools: ["hook-generator"],
+    modePath: "/faceless-videos",
+    faqs: [
+      {
+        q: "How long should a hook be on YouTube Shorts?",
+        a: "The surprising part should be said within about three seconds, which is roughly the first eight words at a normal narration pace. The full opening can run a little longer, but if the first three seconds are setup, most viewers never reach the payoff.",
+      },
+      {
+        q: "Should my title and my hook say the same thing?",
+        a: "No. Viewers in the Shorts feed hear the hook before they read the title, and the title matters more in search. Let the hook create the question and use the title to name the topic in plain words.",
+      },
+      {
+        q: "Do the same hooks work on TikTok and Instagram Reels?",
+        a: "Yes. All three feeds reward videos people don't swipe past, so the patterns carry over. What changes is on-screen space: keep the text clear of each app's buttons and captions, which sit in slightly different places.",
+      },
+      {
+        q: "Can I use the same hook on more than one video?",
+        a: "Reuse the pattern, not the sentence. A series can share a recurring opener, but if every video starts with the same line and only the topic changes, it starts to look like the templated content YouTube's inauthentic content policy describes.",
+      },
+      {
+        q: "How do I know if my hook is the problem?",
+        a: "In YouTube Studio, open the Short's analytics and check Viewed vs. swiped away. Compare it with your recent Shorts. If far more people swipe away than usual, the first three seconds are the problem, not the rest of the video.",
+      },
+    ],
+    cta: {
+      title: "Start with the hook. CreatVid makes the rest.",
+      lead: "Give CreatVid a topic and the first line you want. It writes the script that pays it off, then adds the voice, visuals and captions.",
+      href: "/dashboard/create/faceless",
+    },
+  },
+  {
+    slug: "how-to-make-faceless-youtube-shorts",
+    title: "How to Make Faceless YouTube Shorts (2026 Guide)",
+    shortTitle: "How to make faceless Shorts",
+    description:
+      "Make faceless YouTube Shorts step by step: niche, a 150-word script, voiceover, visuals, captions and export settings, plus the YouTube rules that matter.",
+    dek: "Eight steps from blank page to posted Short, done by hand or with AI. The word counts, formats and export settings that matter, and the policy lines that decide whether a faceless channel can earn.",
+    category: "How-to",
+    keywords: [
+      "how to make faceless youtube shorts",
+      "faceless youtube shorts",
+      "how to make faceless shorts with ai",
+      "faceless shorts channel",
+      "youtube shorts without showing your face",
+    ],
+    author: "author",
+    publishedAt: "2026-10-08",
+    updatedAt: "2026-10-08",
+    readingMinutes: 10,
+    cover: {
+      video: contentAssetUrl("blog/faceless-shorts/cover.mp4"),
+      poster: contentAssetUrl("blog/faceless-shorts/cover.webp"),
+      alt: "A vertical Short builds itself layer by layer: script, voiceover waveform, scene visuals, then word-by-word captions",
+    },
+    ogImage: "blog-how-to-make-faceless-youtube-shorts.jpg",
+    tools: ["hook-generator", "youtube-shorts-money-calculator"],
+    modePath: "/faceless-videos",
+    faqs: [
+      {
+        q: "Can faceless YouTube Shorts be monetized?",
+        a: "Yes. YouTube pays faceless channels the same way as any other once they're in the Partner Program. What it doesn't pay for is inauthentic content: near-identical, templated or mass-produced videos. Give each Short its own script, angle and edit.",
+      },
+      {
+        q: "Is it OK to use an AI voice on YouTube Shorts?",
+        a: "Yes. AI narration is allowed and widely used. If the voice imitates a real, identifiable person, or the video shows realistic events that didn't happen, tick the altered or synthetic content box when you upload.",
+      },
+      {
+        q: "How long should a faceless Short be?",
+        a: "Most faceless Shorts work best at 30 to 60 seconds: long enough for one idea told properly, short enough that people finish and rewatch. Shorts can run up to three minutes, but longer only helps if the story needs the time.",
+      },
+      {
+        q: "Do I need to show my face to grow on Shorts?",
+        a: "No. Many large Shorts channels never show a person. A recognizable voice, a consistent visual style and a clear niche do the job a face would.",
+      },
+      {
+        q: "What equipment do I need to start?",
+        a: "Nothing beyond a computer if you use an AI video generator. To do it by hand you'll want a decent USB microphone, a free video editor and a source of stock footage or AI images.",
+      },
+    ],
+    cta: {
+      title: "Skip the editing. Post the Short.",
+      lead: "Type a topic, pick the look and a voice. CreatVid writes, narrates, illustrates and captions it, then posts it to YouTube on your schedule.",
+      href: "/dashboard/create/faceless",
+    },
+  },
+  {
     slug: "how-much-does-youtube-pay-for-shorts",
     title: "How Much Does YouTube Pay for Shorts in 2026?",
     shortTitle: "How much YouTube pays for Shorts",

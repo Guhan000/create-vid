@@ -12,7 +12,7 @@ import type { Metadata } from "next";
 
 const TITLE = "Free Tools for Faceless Creators";
 const DESCRIPTION =
-  "Free, no-sign-up tools for TikTok, YouTube Shorts and Reels creators: Reddit post generator, script and hook tools, and more. Runs in your browser.";
+  "Free, no-sign-up tools for TikTok, YouTube Shorts and Reels creators: a viral hook generator, Reddit post maker, Shorts money calculator and more.";
 
 export const metadata: Metadata = {
   title: `${TITLE} | ${SITE_NAME}`,
@@ -70,7 +70,7 @@ export default async function ToolsIndexPage(): Promise<React.ReactElement> {
             Free tools for <span className="text-cv-accent">faceless</span> creators
           </h1>
           <p className="mt-5 max-w-[580px] text-lg leading-relaxed text-cv-text-secondary [text-wrap:pretty]">
-            Make the pieces of your next Short in seconds. Free, no sign-up, and everything runs in your browser.
+            Make the pieces of your next Short in seconds. Free, and nothing to sign up for.
           </p>
         </div>
       </section>

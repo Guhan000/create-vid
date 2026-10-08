@@ -44,6 +44,10 @@ function isPublicPath(pathname: string): boolean {
   if (pathname === "/api/inngest" || pathname.startsWith("/api/inngest/")) {
     return true;
   }
+  // Free tools' API routes (rate limited per visitor inside each route).
+  if (pathname.startsWith("/api/tools/")) {
+    return true;
+  }
   if (
     pathname === "/api/internal/video-workflow/step" ||
     pathname.startsWith("/api/internal/video-workflow/step/")

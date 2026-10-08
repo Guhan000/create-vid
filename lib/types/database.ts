@@ -459,6 +459,11 @@ type BillingWebhookRow = { provider: string; event_id: string; event_type: strin
 type BillingReversalRow = { provider: string; payment_id: string; reason: string; created_at: string };
 type BillingTable<T, K extends keyof T> = { Row: T; Insert: Omit<T, K> & Partial<Pick<T, K>>; Update: Partial<T>; Relationships: [] };
 
+/** Fixed-window counters for the public LLM tools (service role only). */
+export type ToolRateLimitRow = { bucket: string; window_start: string; hits: number };
+export type ToolRateLimitBucket = { key: string; limit: number; window_seconds: number };
+export type ToolRateLimitResult = { allowed: boolean; retry_after_seconds: number; remaining: number };
+
 export type Database = {
   public: {
     Tables: {
@@ -528,6 +533,7 @@ export type Database = {
         Update: ScheduledPostTargetUpdate;
         Relationships: [];
       };
+      tool_rate_limits: BillingTable<ToolRateLimitRow, "hits">;
     };
     Views: Record<never, never>;
     Functions: {
@@ -558,6 +564,7 @@ export type Database = {
         Args: { p_user_id: string; p_generation_id: string; p_reason: string }; Returns: undefined;
       };
       refresh_due_credit_accounts: { Args: { p_limit?: number }; Returns: number };
+      consume_tool_rate_limits: { Args: { p_buckets: ToolRateLimitBucket[] }; Returns: ToolRateLimitResult };
     };
     Enums: Record<never, never>;
     CompositeTypes: Record<never, never>;

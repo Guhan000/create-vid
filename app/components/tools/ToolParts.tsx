@@ -1,6 +1,7 @@
 import { SpotlightLayer } from "../landing/SpotlightLayer";
 import { Badge } from "../ui/Badge";
 import { RedditPostCard } from "./reddit-post/RedditPostCard";
+import { HookPreview } from "./hooks/HookPreview";
 import { CalculatorPreview } from "./shorts-money/CalculatorPreview";
 import { DEFAULT_POST } from "./reddit-post/presets";
 import { toolPath, type ToolEntry } from "@/lib/content/tools";
@@ -45,6 +46,15 @@ function ToolPreview({ tool }: { tool: ToolEntry }): React.ReactElement | null {
       </div>
     );
   }
+  if (tool.slug === "hook-generator") {
+    return (
+      <div className="flex h-full items-center justify-center overflow-hidden bg-cv-bg-elevated p-6 sm:p-10">
+        <div className="w-full max-w-[420px] transition-transform duration-slow ease-cv group-hover:-translate-y-1 motion-reduce:transition-none">
+          <HookPreview />
+        </div>
+      </div>
+    );
+  }
   return null;
 }
 
@@ -66,7 +76,7 @@ export function FeaturedToolCard({ tool }: { tool: ToolEntry }): React.ReactElem
         </h2>
         <p className="mt-3 max-w-[420px] text-body-lg text-cv-text-secondary [text-wrap:pretty]">{tool.summary}</p>
         <ul className="mt-6 flex flex-wrap gap-2 text-caption text-cv-text-secondary">
-          {["Free", "No sign-up", "Runs in your browser"].map((t) => (
+          {["Free", "No sign-up", tool.runsOnServer ? "Written by AI" : "Runs in your browser"].map((t) => (
             <li key={t} className="rounded-full border border-cv-border px-2.5 py-1">
               {t}
             </li>

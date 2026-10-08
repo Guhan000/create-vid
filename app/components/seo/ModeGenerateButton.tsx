@@ -1,7 +1,7 @@
 "use client";
 
 import { useLoginPopupContext } from "../LoginPopupProvider";
-import { Button, type ButtonSize } from "../ui/Button";
+import { Button, type ButtonSize, type ButtonVariant } from "../ui/Button";
 import { createClient } from "@/lib/supabase/client";
 import { ArrowRight } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -14,11 +14,13 @@ import { useState } from "react";
 export function ModeGenerateButton({
   href,
   size = "lg",
+  variant = "primary",
   className,
   children = "Generate video",
 }: {
   href: string;
   size?: ButtonSize;
+  variant?: ButtonVariant;
   className?: string;
   children?: React.ReactNode;
 }): React.ReactElement {
@@ -47,6 +49,7 @@ export function ModeGenerateButton({
   return (
     <Button
       size={size}
+      variant={variant}
       loading={checking}
       className={className}
       onClick={() => {

@@ -1,6 +1,8 @@
 // Separate Remotion entry for blog / SEO-page motion graphics, so the
 // production video composition bundle (remotion/index.tsx) stays untouched.
 import { Composition, Still, registerRoot } from "remotion";
+import { FACELESS_FPS, FACELESS_FRAMES, FacelessCover } from "./FacelessCover";
+import { HOOKS_FPS, HOOKS_FRAMES, HooksCover, HooksOg, type HooksOgProps } from "./HooksCover";
 import { HORROR_FPS, HORROR_FRAMES, HorrorIdeasCover, HorrorOg, type HorrorOgProps } from "./HorrorCover";
 import { COVER_FPS, COVER_FRAMES, RedditStoryCover } from "./RedditStoryCover";
 import { SHORTS_PAY_FPS, SHORTS_PAY_FRAMES, ShortsPayCover, ShortsPayOg, type ShortsPayOgProps } from "./ShortsPayCover";
@@ -21,6 +23,13 @@ const SHORTS_CALC_OG: ShortsPayOgProps = {
   subtitle: "Your engaged views and audience in, a realistic monthly range out.",
 };
 
+const HOOK_TOOL_OG: HooksOgProps = {
+  eyebrow: "Free tool · No sign-up",
+  title: "Viral hook generator",
+  accent: "hook",
+  subtitle: "Eight opening lines for any topic, one per proven hook pattern.",
+};
+
 const BlogRoot: React.FC = () => (
   <>
     <Composition
@@ -36,6 +45,9 @@ const BlogRoot: React.FC = () => (
     <Composition id="ShortsPayCover" component={ShortsPayCover} fps={SHORTS_PAY_FPS} width={1280} height={720} durationInFrames={SHORTS_PAY_FRAMES} />
     <Still id="ShortsPayOg" component={ShortsPayOg} width={1200} height={630} defaultProps={SHORTS_CALC_OG} />
     <Still id="HorrorOg" component={HorrorOg} width={1200} height={630} defaultProps={HORROR_OG_DEFAULTS} />
+    <Composition id="HooksCover" component={HooksCover} fps={HOOKS_FPS} width={1280} height={720} durationInFrames={HOOKS_FRAMES} />
+    <Still id="HooksOg" component={HooksOg} width={1200} height={630} defaultProps={HOOK_TOOL_OG} />
+    <Composition id="FacelessCover" component={FacelessCover} fps={FACELESS_FPS} width={1280} height={720} durationInFrames={FACELESS_FRAMES} />
   </>
 );
 

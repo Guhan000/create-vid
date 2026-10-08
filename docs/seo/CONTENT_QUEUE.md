@@ -29,8 +29,13 @@ Check here before you create any page. Add the row **when you start writing**, n
 | ai video generators (hub) | ai video generator types | `/videos` | live |
 | youtube shorts money calculator | shorts earnings calculator, shorts rpm calculator, youtube shorts revenue calculator | `/tools/youtube-shorts-money-calculator` | live |
 | how much does youtube pay for shorts | youtube shorts pay per 1000 views, shorts rpm, shorts pay per million views | `/blog/how-much-does-youtube-pay-for-shorts` | live |
+| viral hook generator | hook generator for shorts, tiktok hook generator, youtube shorts hook generator | `/tools/hook-generator` | live |
+| viral hooks examples | hooks for youtube shorts, tiktok hook examples, how to write a hook for shorts | `/blog/viral-hooks-for-shorts` | live |
+| how to make faceless youtube shorts | faceless youtube shorts, how to make faceless shorts with ai, youtube shorts without showing your face | `/blog/how-to-make-faceless-youtube-shorts` | live |
 
 > Shorts-earnings keywords: the calculator owns "calculator" intent, the B5 post owns "how much / per 1000 views" intent. B18 (TikTok vs Shorts vs Reels) must stay a cross-platform comparison and link to both, not re-explain the Shorts pool.
+
+> Hook keywords: the tool owns "generator" intent, B7 owns "examples / how to write" intent. B4 owns the end-to-end faceless Shorts how-to; B1 (best faceless video generators) must stay a tool comparison and not re-teach the steps.
 
 > Reddit-story keywords belong to `/gameplay-videos` + the tool + the guide. **Don't create a "reddit story" niche page.** It would compete with all three.
 
@@ -89,10 +94,10 @@ No template work needed. Write these while the niche and audience templates are 
 | B1 | best-faceless-video-generators | best faceless video generator | Comparisons | /faceless-videos, tools | todo |
 | B2 | autoshorts-alternatives | autoshorts alternative | Comparisons | /faceless-videos | todo (user approval) |
 | B3 | faceless-youtube-channel-ideas | faceless youtube channel ideas | Ideas | niche pages, T5 | todo |
-| B4 | how-to-make-faceless-youtube-shorts | how to make faceless youtube shorts | How-to | /faceless-videos | todo |
+| B4 | how-to-make-faceless-youtube-shorts | how to make faceless youtube shorts | How-to | /faceless-videos | live |
 | B5 | how-much-does-youtube-pay-for-shorts | how much does youtube pay for shorts | Money | T2 | live |
 | B6 | can-you-monetize-ai-videos-youtube | does youtube monetize ai videos | Money | /faceless-videos | todo |
-| B7 | viral-hooks-for-shorts | viral hooks examples | Ideas | T3 | todo |
+| B7 | viral-hooks-for-shorts | viral hooks examples | Ideas | T3 | live |
 | B8 | how-to-make-minecraft-parkour-videos | minecraft parkour video | How-to | /gameplay-videos | todo |
 | B9 | horror-story-ideas | horror story ideas | Ideas | N1, N12 | live |
 | B10 | motivational-video-ideas | motivational video ideas | Ideas | N2, N6, N16 | todo |
@@ -116,7 +121,7 @@ Registry: `lib/content/tools.ts` (entries with `status: "soon"` already show on 
 |---|---|---|---|---|
 | T1 | youtube-shorts-script-generator | youtube shorts script generator | LLM, rate-limited API route, `?brief=` handoff | todo |
 | T2 | youtube-shorts-money-calculator | youtube shorts money calculator | Client-only; rates + YPP rules in `lib/content/shorts-pay.ts` (re-check `RATES_CHECKED` quarterly) | live |
-| T3 | hook-generator | viral hook generator | LLM | todo |
+| T3 | hook-generator | viral hook generator | LLM via `/api/tools/hooks`; rate limited in Supabase (`consume_tool_rate_limits`: 5 per 5 min + 10/day per visitor, 2,000/day global, `TOOLS_HOOKS_DAILY_CAP`) | live |
 | T4 | fake-text-message-generator | fake text message generator | Client-only, like the Reddit tool | todo |
 | T5 | faceless-channel-ideas | faceless channel ideas generator | LLM | todo |
 | T6 | youtube-shorts-title-generator | youtube shorts title generator | LLM; new registry entry | todo |
@@ -166,3 +171,6 @@ If a day's niche page lacks samples, swap in the next `todo` blog post. Never pu
 | 2026-10-07 | `/tools/youtube-shorts-money-calculator` | Tool | youtube shorts money calculator |
 | 2026-10-07 | `/blog/how-much-does-youtube-pay-for-shorts` | Blog | how much does youtube pay for shorts |
 | 2026-10-08 | `/videos`, `/videos/<slug>` | Move | Hub + niche pages moved from `/video-generators` (308 permanent redirects in `next.config.ts`). Nav label is now "Videos". |
+| 2026-10-08 | `/tools/hook-generator` | Tool | viral hook generator |
+| 2026-10-08 | `/blog/viral-hooks-for-shorts` | Blog | viral hooks examples |
+| 2026-10-08 | `/blog/how-to-make-faceless-youtube-shorts` | Blog | how to make faceless youtube shorts |

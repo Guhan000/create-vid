@@ -266,6 +266,10 @@ export default async function ShortsMoneyCalculatorPage({ searchParams }: { sear
               <Link href="/faceless-videos" className="text-cv-text-secondary underline-offset-4 hover:text-cv-text-primary hover:underline">
                 Faceless video generator
               </Link>
+              {" · "}
+              <Link href={postPath("how-to-make-faceless-youtube-shorts")} className="text-cv-text-secondary underline-offset-4 hover:text-cv-text-primary hover:underline">
+                How to make faceless Shorts
+              </Link>
             </p>
           </ContentCTA>
         </div>
