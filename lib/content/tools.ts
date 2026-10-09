@@ -29,9 +29,10 @@ export const TOOLS: ToolEntry[] = [
   {
     slug: "youtube-shorts-script-generator",
     name: "Shorts Script Generator",
-    summary: "Turn a topic into a 30–60 second script with a hook, build-up and payoff.",
+    summary: "A timed 30, 60 or 90 second narration script in five beats, with what to show on screen for each line.",
     category: "Writing",
-    status: "soon",
+    status: "live",
+    runsOnServer: true,
     icon: "script",
   },
   {

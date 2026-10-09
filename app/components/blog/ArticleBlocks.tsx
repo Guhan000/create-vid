@@ -1,5 +1,6 @@
 import { RedditPostCard } from "../tools/reddit-post/RedditPostCard";
 import { HookPreview } from "../tools/hooks/HookPreview";
+import { ScriptPreview } from "../tools/script/ScriptPreview";
 import { CalculatorPreview } from "../tools/shorts-money/CalculatorPreview";
 import { DEFAULT_POST } from "../tools/reddit-post/presets";
 import { buttonClasses } from "../ui/Button";
@@ -189,6 +190,14 @@ const EMBEDS: Record<string, { preview: React.ReactNode; action: string }> = {
       </div>
     ),
     action: "Write my hooks",
+  },
+  "youtube-shorts-script-generator": {
+    preview: (
+      <div className="flex justify-center bg-cv-bg-elevated px-4 py-8 sm:px-8">
+        <ScriptPreview />
+      </div>
+    ),
+    action: "Write my script",
   },
 };
 

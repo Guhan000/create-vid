@@ -32,10 +32,17 @@ Check here before you create any page. Add the row **when you start writing**, n
 | viral hook generator | hook generator for shorts, tiktok hook generator, youtube shorts hook generator | `/tools/hook-generator` | live |
 | viral hooks examples | hooks for youtube shorts, tiktok hook examples, how to write a hook for shorts | `/blog/viral-hooks-for-shorts` | live |
 | how to make faceless youtube shorts | faceless youtube shorts, how to make faceless shorts with ai, youtube shorts without showing your face | `/blog/how-to-make-faceless-youtube-shorts` | live |
+| youtube shorts script generator | shorts script generator, ai script generator for shorts, tiktok script generator, 60 second script generator | `/tools/youtube-shorts-script-generator` | live |
+| motivational video ideas | motivational shorts ideas, motivation video ideas for youtube, study motivation video ideas | `/blog/motivational-video-ideas` | live |
+| motivational video generator | motivational shorts maker, ai motivational video maker, motivation video maker | `/videos/motivation` | live |
 
 > Shorts-earnings keywords: the calculator owns "calculator" intent, the B5 post owns "how much / per 1000 views" intent. B18 (TikTok vs Shorts vs Reels) must stay a cross-platform comparison and link to both, not re-explain the Shorts pool.
 
 > Hook keywords: the tool owns "generator" intent, B7 owns "examples / how to write" intent. B4 owns the end-to-end faceless Shorts how-to; B1 (best faceless video generators) must stay a tool comparison and not re-teach the steps.
+
+> Script keywords: T1 owns "script generator" intent. B4 owns "how to write/make" intent and only links to T1; don't add a "how to write a Shorts script" post without first checking it doesn't duplicate B4's Step 3.
+
+> Motivation keywords: B10 owns "ideas", N2 owns "generator / maker". N6 (quotes) and N16 (affirmations) must stay on quotes and affirmations, not general motivation.
 
 > Reddit-story keywords belong to `/gameplay-videos` + the tool + the guide. **Don't create a "reddit story" niche page.** It would compete with all three.
 
@@ -45,12 +52,12 @@ Check here before you create any page. Add the row **when you start writing**, n
 
 ### Niche generators: `/videos/<slug>`
 
-Template is live (`lib/content/niches.ts`, one file per niche in `lib/content/niches/`). Each one needs ≥2 real sample videos (`needs-assets`). Ship the page as `status: "draft"`, then flip it to `"live"` once the samples are uploaded.
+Template is live (`lib/content/niches.ts`, one file per niche in `lib/content/niches/`). Each one needs ≥1 real sample video (`needs-assets`). Ship the page as `status: "draft"`, then flip it to `"live"` once the samples are uploaded.
 
 | # | Slug | Primary keyword | Variants | Best mode / settings (verify in product) | Pair with blog | Status |
 |---|---|---|---|---|---|---|
-| N1 | horror-story | ai horror story video generator | scary story video generator, creepypasta video maker | Full AI · Cinematic/Vintage Film · George · Typewriter · Pulse In The Dark | B9 | live (1 sample, add a 2nd) |
-| N2 | motivation | motivational video generator | motivational shorts maker | Stock footage, deep voice | B10 | needs-assets |
+| N1 | horror-story | ai horror story video generator | scary story video generator, creepypasta video maker | Full AI · Cinematic/Vintage Film · George · Typewriter · Pulse In The Dark | B9 | live (1 sample) |
+| N2 | motivation | motivational video generator | motivational shorts maker | Stock · Casey Deep US · Center punch · Cinematic Rise | B10 | live (1 sample) |
 | N3 | history | ai history video generator | history shorts maker | Full AI, vintage-film style | B11 | needs-assets |
 | N4 | true-crime | true crime video generator | true crime shorts | Stock/moving, calm narrator | B12 | needs-assets |
 | N5 | fun-facts | facts video generator | did you know video maker | Moving/Full AI | B13 | needs-assets |
@@ -100,7 +107,7 @@ No template work needed. Write these while the niche and audience templates are 
 | B7 | viral-hooks-for-shorts | viral hooks examples | Ideas | T3 | live |
 | B8 | how-to-make-minecraft-parkour-videos | minecraft parkour video | How-to | /gameplay-videos | todo |
 | B9 | horror-story-ideas | horror story ideas | Ideas | N1, N12 | live |
-| B10 | motivational-video-ideas | motivational video ideas | Ideas | N2, N6, N16 | todo |
+| B10 | motivational-video-ideas | motivational video ideas | Ideas | N2, N6, N16 | live |
 | B11 | history-shorts-ideas | history video ideas for youtube | Ideas | N3, N8, N13 | todo |
 | B12 | how-to-start-true-crime-channel | true crime youtube channel | How-to | N4 | todo |
 | B13 | fun-facts-video-ideas | facts channel ideas | Ideas | N5, N10 | todo |
@@ -119,7 +126,7 @@ Registry: `lib/content/tools.ts` (entries with `status: "soon"` already show on 
 
 | # | Slug | Primary keyword | Build notes | Status |
 |---|---|---|---|---|
-| T1 | youtube-shorts-script-generator | youtube shorts script generator | LLM, rate-limited API route, `?brief=` handoff | todo |
+| T1 | youtube-shorts-script-generator | youtube shorts script generator | LLM via `/api/tools/script` (5 per 5 min + 10/day per visitor, 2,000/day global, `TOOLS_SCRIPT_DAILY_CAP`); one word-count revision pass; `?brief=` handoff, `?topic=&format=` prefill | live |
 | T2 | youtube-shorts-money-calculator | youtube shorts money calculator | Client-only; rates + YPP rules in `lib/content/shorts-pay.ts` (re-check `RATES_CHECKED` quarterly) | live |
 | T3 | hook-generator | viral hook generator | LLM via `/api/tools/hooks`; rate limited in Supabase (`consume_tool_rate_limits`: 5 per 5 min + 10/day per visitor, 2,000/day global, `TOOLS_HOOKS_DAILY_CAP`) | live |
 | T4 | fake-text-message-generator | fake text message generator | Client-only, like the Reddit tool | todo |
@@ -174,3 +181,6 @@ If a day's niche page lacks samples, swap in the next `todo` blog post. Never pu
 | 2026-10-08 | `/tools/hook-generator` | Tool | viral hook generator |
 | 2026-10-08 | `/blog/viral-hooks-for-shorts` | Blog | viral hooks examples |
 | 2026-10-08 | `/blog/how-to-make-faceless-youtube-shorts` | Blog | how to make faceless youtube shorts |
+| 2026-10-09 | `/tools/youtube-shorts-script-generator` | Tool | youtube shorts script generator |
+| 2026-10-09 | `/blog/motivational-video-ideas` | Blog | motivational video ideas |
+| 2026-10-09 | `/videos/motivation` | Niche (live, 1 sample) | motivational video generator |

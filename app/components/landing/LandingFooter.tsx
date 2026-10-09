@@ -1,6 +1,6 @@
 import { FullLogo } from "@/app/components/BrandLogo";
 import { postPath, sortedPosts } from "@/lib/content/blog";
-import { LIVE_NICHES, nichePath } from "@/lib/content/niches";
+import { NICHES, nichePath } from "@/lib/content/niches";
 import { LIVE_TOOLS, toolPath } from "@/lib/content/tools";
 import { cn } from "@/lib/utils";
 import { DangBadge, TinyShelfBadge } from "./ListingBadges";
@@ -10,9 +10,9 @@ import Link from "next/link";
 type FooterLink = { label: string; href: string };
 type FooterColumn = { h: string; links: FooterLink[]; /** "See all" link under the list. */ all?: FooterLink };
 
-// Tools and Blog are read from their registries, so new pages show up here
-// without touching the footer. Lists are capped to keep the columns even.
-const MAX_ITEMS = 4;
+// Niche pages, tools and posts are read from their registries and listed in
+// full, so every new page is linked from the footer without touching it.
+// Draft niche pages are included too (they render noindex until they go live).
 
 const columns: FooterColumn[] = [
   {
@@ -22,23 +22,18 @@ const columns: FooterColumn[] = [
       { label: "Avatar video", href: "/avatar-videos" },
       { label: "Talking character", href: "/talking-character-videos" },
       { label: "Gameplay video", href: "/gameplay-videos" },
-      // newest live niche pages fill the last slots
-      ...LIVE_NICHES.slice(-2)
-        .reverse()
-        .map((n) => ({ label: `${n.name} videos`, href: nichePath(n.slug) })),
-    ].slice(0, MAX_ITEMS + 2),
+      ...NICHES.map((n) => ({ label: `${n.name} videos`, href: nichePath(n.slug) })),
+    ],
     all: { label: "All videos", href: "/videos" },
   },
   {
     h: "Tools",
-    links: LIVE_TOOLS.slice(0, MAX_ITEMS).map((t) => ({ label: t.name, href: toolPath(t.slug) })),
+    links: LIVE_TOOLS.map((t) => ({ label: t.name, href: toolPath(t.slug) })),
     all: { label: "All tools", href: "/tools" },
   },
   {
     h: "Blog",
-    links: sortedPosts()
-      .slice(0, MAX_ITEMS)
-      .map((p) => ({ label: p.shortTitle, href: postPath(p.slug) })),
+    links: sortedPosts().map((p) => ({ label: p.shortTitle, href: postPath(p.slug) })),
     all: { label: "All posts", href: "/blog" },
   },
   {

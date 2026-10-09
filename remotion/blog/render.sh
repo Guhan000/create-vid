@@ -4,7 +4,7 @@
 # lib/content/assets.ts). Output goes to remotion/blog/out/ (git-ignored);
 # upload its contents to R2 as-is.
 #
-# Usage: bash remotion/blog/render.sh [all|reddit|horror|shorts|hooks|faceless]   (default: all)
+# Usage: bash remotion/blog/render.sh [all|reddit|horror|shorts|hooks|faceless|motivation]   (default: all)
 # Needs internet (fonts, the R2 gameplay clip) and ImageMagick `convert`.
 set -euo pipefail
 
@@ -74,6 +74,16 @@ if [[ "$WHAT" == all || "$WHAT" == faceless ]]; then
   video FacelessCover "$DEST/blog/faceless-shorts/cover.mp4"
   poster FacelessCover 0 "$DEST/blog/faceless-shorts/cover.webp"
   og_from_cover FacelessCover 0 "$DEST/og/blog-how-to-make-faceless-youtube-shorts.jpg"
+fi
+
+if [[ "$WHAT" == all || "$WHAT" == motivation ]]; then
+  video MotivationCover "$DEST/blog/motivational-video-ideas/cover.mp4"
+  poster MotivationCover 70 "$DEST/blog/motivational-video-ideas/cover.webp"
+  og_from_cover MotivationCover 70 "$DEST/og/blog-motivational-video-ideas.jpg"
+  npx remotion still "$ENTRY" MotivationOg "$TMP/niche-og.png"
+  convert "$TMP/niche-og.png" -quality 85 "$DEST/og/niche-motivation.jpg"
+  npx remotion still "$ENTRY" ScriptOg "$TMP/script-og.png"
+  convert "$TMP/script-og.png" -quality 85 "$DEST/og/tool-youtube-shorts-script-generator.jpg"
 fi
 
 find "$DEST" -type f -newer "$ENTRY" -exec ls -lh {} \; 2>/dev/null || find "$DEST" -type f -exec ls -lh {} \;

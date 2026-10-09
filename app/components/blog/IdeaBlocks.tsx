@@ -2,6 +2,8 @@ import { CopyButton } from "../niche/CopyButton";
 import { buttonClasses } from "../ui/Button";
 import { InViewMotion } from "./InViewMotion";
 import { getNiche, nichePath } from "@/lib/content/niches";
+import { EXAMPLE_SCRIPT, EXAMPLE_SCRIPT_LENGTH, beatTimings } from "@/lib/content/shorts-script";
+import { cn } from "@/lib/utils";
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 
@@ -123,5 +125,63 @@ export function NicheCard({ slug }: { slug: string }): React.ReactElement | null
         </Link>
       </div>
     </aside>
+  );
+}
+
+const SHAPE_NOTES: Record<string, string> = {
+  Hook: "Name what the viewer is doing right now.",
+  Problem: "Why it keeps them stuck, without blame.",
+  Shift: "One new way to see it.",
+  Proof: "An everyday moment they've lived.",
+  Action: "One small thing to do today.",
+};
+
+/**
+ * The motivation format's five beats, sized by their real share of the Shorts
+ * Script Generator's example script (lib/content/shorts-script.ts), so the
+ * proportions match what the tool writes.
+ */
+export function MotivationShape({ caption }: { caption?: string }): React.ReactElement {
+  const times = beatTimings(EXAMPLE_SCRIPT.beats, EXAMPLE_SCRIPT_LENGTH);
+  const beats = EXAMPLE_SCRIPT.beats.map((b, i) => ({ label: b.label, ...times[i] }));
+  const total = beats[beats.length - 1].end;
+  return (
+    <figure>
+      <div
+        role="img"
+        aria-label={`Five beats of a ${EXAMPLE_SCRIPT_LENGTH}-second motivation Short: ${beats.map((b) => `${b.label} ${b.start} to ${b.end} seconds`).join(", ")}.`}
+        className="rounded-xl border border-cv-border bg-cv-bg-elevated p-5 sm:p-6"
+      >
+        <div className="flex h-10 gap-0.5 overflow-hidden rounded-md" aria-hidden>
+          {beats.map((b, i) => (
+            <span
+              key={b.label}
+              className={cn(
+                "flex items-center justify-center text-caption font-semibold",
+                i === 2 ? "bg-cv-accent text-cv-accent-ink" : i === beats.length - 1 ? "bg-cv-accent/45 text-cv-text-primary" : "bg-cv-bg-deep text-cv-text-secondary",
+              )}
+              style={{ width: `${((b.end - b.start) / total) * 100}%` }}
+            >
+              {b.label}
+            </span>
+          ))}
+        </div>
+        <div className="mt-1 flex justify-between font-mono text-caption text-cv-text-tertiary" aria-hidden>
+          <span>0s</span>
+          <span>{total}s</span>
+        </div>
+        <ol className="mt-5 grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-5" style={{ listStyle: "none", padding: 0 }} aria-hidden>
+          {beats.map((b) => (
+            <li key={b.label} style={{ margin: 0, padding: 0 }}>
+              <span className="block text-label font-semibold text-cv-text-primary">
+                {b.label} <span className="font-mono font-normal text-cv-text-tertiary">{b.start}–{b.end}s</span>
+              </span>
+              <span className="block text-caption text-cv-text-secondary">{SHAPE_NOTES[b.label]}</span>
+            </li>
+          ))}
+        </ol>
+      </div>
+      {caption ? <figcaption className="mt-3 text-center text-caption text-cv-text-tertiary">{caption}</figcaption> : null}
+    </figure>
   );
 }

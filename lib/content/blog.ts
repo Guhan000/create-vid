@@ -38,6 +38,57 @@ export type BlogPost = {
 
 export const POSTS: BlogPost[] = [
   {
+    slug: "motivational-video-ideas",
+    title: "50 Motivational Video Ideas for Shorts + Hooks",
+    shortTitle: "50 motivational video ideas",
+    description:
+      "50 original motivational video ideas for Shorts and TikTok, grouped by the viewer's moment, each with an opening line. Plus the 5-beat script shape.",
+    dek: "Fifty original ideas for motivation Shorts, sorted by when your viewer is watching: the alarm, the study session, the bad week. Each comes with an opening line, then the five-beat shape that turns any of them into a 60-second script.",
+    category: "Ideas",
+    keywords: [
+      "motivational video ideas",
+      "motivational shorts ideas",
+      "motivation video ideas for youtube",
+      "study motivation video ideas",
+      "discipline motivation ideas",
+    ],
+    author: "author",
+    publishedAt: "2026-10-09",
+    updatedAt: "2026-10-09",
+    readingMinutes: 10,
+    cover: {
+      video: contentAssetUrl("blog/motivational-video-ideas/cover.mp4"),
+      poster: contentAssetUrl("blog/motivational-video-ideas/cover.webp"),
+      alt: "A generic motivational slogan crossed out and replaced by a specific opening line, one after another",
+    },
+    ogImage: "blog-motivational-video-ideas.jpg",
+    tools: ["youtube-shorts-script-generator", "hook-generator"],
+    modePath: "/faceless-videos",
+    faqs: [
+      {
+        q: "Can I use clips of famous speeches in motivation videos?",
+        a: "Not as the backbone of your channel. Speeches belong to the speaker or the publisher, and channels built mostly on other people's clips get copyright claims and are rejected from the YouTube Partner Program for reused content. Write your own script and use licensed footage.",
+      },
+      {
+        q: "How long should a motivational Short be?",
+        a: "30 seconds for one line of advice, 60 seconds when the script needs a problem, a shift and proof. Viewers of motivation content want to go and act, so they rarely need 90.",
+      },
+      {
+        q: "How do I make motivation videos without showing my face?",
+        a: "Write an original script, pair it with stock footage of the moment you're describing and add a voice-over. Faceless tools like CreatVid do the voice, footage and captions from the script in one step.",
+      },
+      {
+        q: "How often should a motivation channel post?",
+        a: "Daily works well for Shorts, and the five-beat shape makes it realistic. Write a week of scripts in one sitting from one group of ideas, then generate them in a batch.",
+      },
+    ],
+    cta: {
+      title: "One idea in. A finished motivation Short out.",
+      lead: "Give CreatVid the idea and the action you want viewers to take. It writes the script, picks footage for every line, adds the narrator and times the captions.",
+      href: "/dashboard/create/faceless",
+    },
+  },
+  {
     slug: "viral-hooks-for-shorts",
     title: "Viral Hooks for Shorts: 8 Patterns, 48 Examples",
     shortTitle: "Viral hooks for Shorts",

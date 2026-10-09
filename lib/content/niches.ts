@@ -1,4 +1,5 @@
 import { HORROR_STORY } from "./niches/horror-story";
+import { MOTIVATION } from "./niches/motivation";
 
 // Registry of niche generator pages (/videos/<slug>). The hub, the
 // sitemap, the footer and related-content links read from here. Rules for
@@ -46,7 +47,7 @@ export type NicheEntry = {
   related: { blog?: string; tool?: string; mode: string };
 };
 
-export const NICHES: NicheEntry[] = [HORROR_STORY];
+export const NICHES: NicheEntry[] = [HORROR_STORY, MOTIVATION];
 
 export const LIVE_NICHES = NICHES.filter((n) => n.status === "live");
 

@@ -1,5 +1,5 @@
 import { Callout, Figure, KeyTakeaways, Meme, Step, Steps, TextMeme, ToolEmbed } from "@/app/components/blog/ArticleBlocks";
-import { IdeaList, NicheCard, TensionCurve } from "@/app/components/blog/IdeaBlocks";
+import { IdeaList, MotivationShape, NicheCard, TensionCurve } from "@/app/components/blog/IdeaBlocks";
 import { CalcExample, CountryRpmChart, PoolSplit } from "@/app/components/blog/MoneyBlocks";
 import { HookAnatomy, HookExamples, HookFix, ShortBeats, WordBudget } from "@/app/components/blog/ShortsBlocks";
 import { StoryPipeline } from "@/app/components/blog/StoryPipeline";
@@ -53,6 +53,7 @@ const components: MDXComponents = {
   IdeaList,
   KeyTakeaways,
   Meme,
+  MotivationShape,
   NicheCard,
   PoolSplit,
   ShortBeats,

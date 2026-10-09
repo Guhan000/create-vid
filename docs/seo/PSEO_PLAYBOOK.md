@@ -78,7 +78,7 @@ The template provides the frame. The page must fill it with content that exists 
 
 | Type | Required unique elements (all of them) |
 |---|---|
-| **Niche** | Real sample videos made in CreatVid for this niche (≥2) · 6+ niche hooks/titles · a full example script for this niche · best settings for the niche (mode, style, voice, gameplay) with reasons · the niche's specific content rules (e.g. true-crime sensitivity, finance disclaimers) · 4–6 niche-specific FAQs · form pre-filled with a niche brief |
+| **Niche** | At least one real sample video made in CreatVid for this niche · 6+ niche hooks/titles · a full example script for this niche · best settings for the niche (mode, style, voice, gameplay) with reasons · the niche's specific content rules (e.g. true-crime sensitivity, finance disclaimers) · 4–6 niche-specific FAQs · form pre-filled with a niche brief |
 | **Audience** | The audience's real use cases (3–5) with an example video idea for each · their objections and answers · a sample weekly content plan for them · posting platforms that fit them · 4–6 audience FAQs · their example in the hero |
 | **Tool** | Working functionality · how-to · ≥3 tool-specific FAQs · link to the related blog post |
 | **Blog** | Original structure and argument, not a rewrite of the top result · ≥1 original visual (screenshot, motion graphic, meme, product output) · specific examples · FAQ only if people actually ask those questions |
@@ -177,10 +177,10 @@ Before publishing a niche or audience page, compare its unique text with the 3 c
 
 ## 8. Build backlog (infrastructure, before or alongside publishing)
 
-1. ~~**Niche template + registry**~~ **done 2026-10-07.** `status: "draft"` pages render at their URL with noindex and stay out of the hub list, sitemap and footer. Flip to `"live"` once samples exist. The MDX `<NicheCard slug>` links to the niche when it's live and to its mode page while it's a draft, so posts never need editing.
+1. ~~**Niche template + registry**~~ **done 2026-10-07.** `status: "draft"` pages render at their URL with noindex and stay out of the hub list and sitemap (the footer lists them, at the user's request). Flip to `"live"` once one real sample is uploaded (one is enough). The MDX `<NicheCard slug>` links to the niche when it's live and to its mode page while it's a draft, so posts never need editing.
 2. **Audience template + registry:** `lib/content/audiences.ts`, `app/for/[slug]/page.tsx`, hub `app/for/page.tsx`.
 3. **Middleware allowlist:** `/videos` done. Add `/for` with the audience template.
-4. **Sitemap + footer:** niches done (footer "Generators" column = 4 formats + 2 newest live niches). Add audiences later.
+4. **Sitemap + footer:** niches done (footer "Videos" column = 4 formats + every niche page, drafts included; Tools and Blog columns list every live tool and post). Add audiences later.
 5. **`scripts/content-overlap.mjs`:** the shingle overlap check from §4d.
 6. **IndexNow ping** on publish (Bing/Yandex; helps Bing-powered AI search).
 7. **Header nav:** Generators · Tools · Blog · Pricing · FAQ. Don't add more top-level items. Audience pages go through the footer and internal links.
