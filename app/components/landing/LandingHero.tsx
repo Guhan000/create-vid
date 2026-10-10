@@ -98,7 +98,7 @@ export function LandingHero(): React.ReactElement {
           className="cv-animate-fade-up mt-6 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 sm:gap-x-3.5 text-caption font-medium text-cv-text-tertiary"
           style={enter(0.32)}
         >
-          <span className="hidden sm:inline">Publish to</span>
+          <span className="hidden sm:inline">Made for</span>
           {PLATFORMS.map(({ label, Icon, tint }) => (
             <span key={label} className="inline-flex items-center gap-1 text-cv-text-secondary" title={label}>
               <Icon className={cn("size-4", tint)} />

@@ -1,6 +1,7 @@
 "use client";
 
 import { LoginButton } from "../LoginButton";
+import { useSignedIn } from "./use-signed-in";
 import {
   getBillingPlan,
   getPlanCheckoutPath,
@@ -123,12 +124,12 @@ function IntervalToggle({
   );
 }
 
-export function LandingPricing({
-  signedIn,
-}: {
-  signedIn: boolean;
-}): React.ReactElement {
+export function LandingPricing(): React.ReactElement {
   const [interval, setInterval] = useState<BillingInterval>("monthly");
+  // Display only: until the check finishes, the login button shows, and it
+  // still sends a signed-in visitor to checkout. Checkout itself is behind the
+  // middleware's server-side check.
+  const signedIn = useSignedIn() === true;
 
   return (
     <section
@@ -204,7 +205,7 @@ export function LandingPricing({
                   "Voiceover, music, captions",
                   "HD rendering included",
                   "Cloud storage for your videos",
-                  "Publish to all platforms",
+                  "Auto-post to YouTube",
                   "Priority Support"
                 ].map((feature) => (
                   <li key={feature} className="flex items-center gap-2.5">

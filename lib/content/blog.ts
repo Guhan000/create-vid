@@ -301,22 +301,21 @@ export const POSTS: BlogPost[] = [
   },
   {
     slug: "how-to-make-reddit-story-videos",
-    title: "How to Make Reddit Story Videos for TikTok & Shorts (2026 Guide)",
+    title: "How to Make Reddit Story Videos (2026 Guide)",
     shortTitle: "How to make Reddit story videos",
     description:
-      "Step-by-step: find a Reddit story, make the post image, add voiceover, captions and gameplay, and post it. Free Reddit post generator included.",
+      "Step by step: find a Reddit story, rewrite it in your own words, make the post image, add voiceover, captions and gameplay. Free post generator included.",
     dek: "The format is simple: a Reddit post on screen, a voice reading it, big captions and gameplay underneath. Here's how to make one that people watch to the end, by hand or in a couple of minutes.",
     category: "How-to",
     keywords: [
       "how to make reddit story videos",
       "reddit story video",
-      "reddit story video maker",
       "reddit stories tiktok",
       "minecraft parkour reddit story",
     ],
     author: "author",
     publishedAt: "2026-10-06",
-    updatedAt: "2026-10-06",
+    updatedAt: "2026-10-10",
     readingMinutes: 8,
     cover: {
       video: contentAssetUrl("blog/reddit-story-videos/anatomy.mp4"),

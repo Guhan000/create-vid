@@ -6,7 +6,6 @@ import { ContentCTA, FaqList, HeroBackdrop } from "../../components/content/Cont
 import { ContentShell } from "../../components/content/ContentShell";
 import { breadcrumbLd, faqLd, publisherLd, serialize, type Crumb } from "../../components/content/json-ld";
 import { MODE_PAGE_LINKS } from "../../components/seo/mode-pages";
-import { getLandingUser } from "../../components/seo/get-landing-user";
 import { AUTHORS } from "@/lib/content/authors";
 import { getPost, postPath, sortedPosts, type BlogPost } from "@/lib/content/blog";
 import { getTool, toolPath } from "@/lib/content/tools";
@@ -16,6 +15,10 @@ import { ArrowRight, Wrench } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+
+// Rendered per request until page caching is set up. The HTML is the same for
+// every visitor: the header checks sign-in in the browser.
+export const dynamic = "force-dynamic";
 
 export const dynamicParams = false;
 
@@ -123,7 +126,7 @@ export default async function BlogPostPage({ params }: Props): Promise<React.Rea
   const articleId = "article-body";
 
   return (
-    <ContentShell user={await getLandingUser()} jsonLd={postLd(post)}>
+    <ContentShell jsonLd={postLd(post)}>
       <article>
         <header className="relative overflow-hidden px-4 pb-10 pt-8 sm:px-6 lg:px-10 lg:pb-14 lg:pt-12">
           <HeroBackdrop />

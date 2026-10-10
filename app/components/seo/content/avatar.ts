@@ -1,16 +1,18 @@
 import { SAMPLES } from "../../landing/landing-samples";
 import type { ModePageContent } from "../mode-pages";
+import { COST_60, STARTER_PLAN, n, perMonth } from "@/lib/content/video-costs";
 
 export const AVATAR_PAGE: ModePageContent = {
   path: "/avatar-videos",
+  updatedAt: "2026-10-10",
   dashboardHref: "/dashboard/create/avatar",
   breadcrumb: "Avatar videos",
   gradientClass: "bg-cv-mode-avatar",
   ogImage: "avatar.jpg",
   meta: {
-    title: "AI Avatar Video Generator - Talking-Head UGC Videos & Ads | CreatVid",
+    title: "AI Avatar Video Generator for UGC & Explainers | CreatVid",
     description:
-      "Create AI avatar videos from a script. Pick a realistic presenter, choose a voice and get a lip-synced, captioned talking-head video for UGC ads, explainers and social - no camera, no actors.",
+      "Pick a presenter, paste a script and get a lip-synced talking-head video with captions. 720p or 1080p, in 9:16, 16:9 or 1:1. No camera, no actors.",
     keywords: [
       "AI avatar video generator",
       "AI UGC video generator",
@@ -26,8 +28,8 @@ export const AVATAR_PAGE: ModePageContent = {
     title: "AI avatar video generator",
     accent: "avatar",
     lead:
-      "Write a script, pick a presenter and get a lip-synced talking-head video in minutes. UGC-style ads, product explainers and social updates - without booking a creator or setting up a camera.",
-    points: ["Realistic presenters with natural lip-sync", "UGC voices tuned for ads and reviews", "Up to 1080p in 9:16, 16:9 or 1:1"],
+      "Write a script, pick a presenter and get a lip-synced talking-head video in minutes. Product explainers, UGC-style ads and social updates, without booking a creator or setting up a camera.",
+    points: ["Presenters animated with natural lip-sync", "9 voices picked for a creator-style read", "Up to 1080p in 9:16, 16:9 or 1:1"],
     facts: [
       { value: "19", label: "presenters" },
       { value: "9", label: "UGC voices" },
@@ -40,7 +42,7 @@ export const AVATAR_PAGE: ModePageContent = {
     briefLabel: "What should your avatar say?",
     briefPlaceholder: "e.g. Hook: 'I stopped paying for 4 apps.' Show how our planner replaces them, friendly tone, CTA to try it free",
     ideas: [
-      "UGC ad for a sleep supplement",
+      "Explain our sleep supplement's ingredients",
       "Explain our pricing in 30 seconds",
       "3 reasons to switch to our app",
       "Weekly product update for customers",
@@ -64,12 +66,12 @@ export const AVATAR_PAGE: ModePageContent = {
   },
   looks: {
     title: "What you can make with AI avatars",
-    lead: "One presenter, endless takes. Swap the script, keep the face your audience recognises.",
+    lead: "The same presenter in every video, so viewers learn the face. Change the script, not the shoot.",
     items: [
       {
         id: "ugc",
         label: "UGC-style ads",
-        body: "Creator-style testimonials and reviews that feel native to TikTok and Reels - test ten hooks for the price of one shoot.",
+        body: "Creator-style demos and explainers in 9:16. Each take is a new render, so you can try several opening lines on the same presenter and keep the one that holds viewers.",
         media: { kind: "sample", sample: SAMPLES.avatar },
         specs: [
           { label: "Format", value: "9:16" },
@@ -80,7 +82,7 @@ export const AVATAR_PAGE: ModePageContent = {
       {
         id: "explainer",
         label: "Explainers",
-        body: "A friendly face walking viewers through a feature, a process or a lesson, with captions that keep it skimmable.",
+        body: "A presenter walking viewers through a feature, a process or a lesson, with captions that keep it skimmable.",
         media: { kind: "r2image", key: "avatars/James.webp" },
         specs: [
           { label: "Format", value: "16:9 / 9:16" },
@@ -91,7 +93,7 @@ export const AVATAR_PAGE: ModePageContent = {
       {
         id: "updates",
         label: "Updates & announcements",
-        body: "Weekly updates, offers and news delivered by a consistent presenter - no recording sessions, no retakes.",
+        body: "Weekly updates, offers and news from the same presenter, with no recording session or retakes.",
         media: { kind: "r2image", key: "avatars/Chloe.webp" },
         specs: [
           { label: "Format", value: "1:1 / 9:16" },
@@ -103,7 +105,7 @@ export const AVATAR_PAGE: ModePageContent = {
   },
   features: {
     title: "Everything you need for presenter-led video",
-    lead: "Script, presenter, voice, lip-sync and captions in one flow - the parts that usually take a studio day.",
+    lead: "Script, presenter, voice, lip-sync and captions in one flow.",
     scriptLines: [
       { tag: "HOOK", text: "I stopped paying for four different apps." },
       { tag: "PROOF", text: "This one planner replaced all of them." },
@@ -111,67 +113,88 @@ export const AVATAR_PAGE: ModePageContent = {
     ],
     voices: ["Jessica", "Will", "Lily", "Jordan", "Matilda"],
     items: [
-      { icon: "presenters", title: "Realistic presenters", body: "A library of diverse, camera-ready presenters for every brand and audience." },
-      { icon: "voice", title: "UGC voices", body: "ElevenLabs voices tuned for creator delivery - bright, casual, warm or authoritative." },
-      { icon: "script", title: "Script or prompt", body: "Paste an exact script for word-perfect delivery, or describe the video and let AI write it." },
-      { icon: "captions", title: "Word-level captions", body: "Captions synced to every word the avatar speaks, in eight scroll-stopping looks." },
+      { icon: "presenters", title: "Photo-based presenters", body: "Presenters of different ages and styles. Each video keeps the photo's framing, outfit, lighting and background." },
+      { icon: "voice", title: "UGC voices", body: "9 ElevenLabs voices picked for a casual, creator-style read, from bright to authoritative." },
+      { icon: "script", title: "Script or prompt", body: "Paste an exact script for word-for-word delivery, or describe the video and let AI write it." },
+      { icon: "captions", title: "Word-level captions", body: "Captions synced to every word the avatar speaks, in eight looks." },
       { icon: "lipsync", title: "Natural lip-sync", body: "Mouth movement, blinks and small head motions matched to the voiceover." },
-      { icon: "quality", title: "Up to 1080p", body: "High for fast social clips, Ultra High for sharper talking-head detail." },
+      { icon: "quality", title: "Up to 1080p", body: "High (720p) for quick social clips, Ultra High (1080p) for sharper talking-head detail." },
       { icon: "format", title: "Every format", body: "9:16 for Reels and TikTok, 16:9 for YouTube and sites, 1:1 for feeds." },
-      { icon: "schedule", title: "Schedule & auto-post", body: "Queue finished videos on the calendar and CreatVid posts them for you." },
+      { icon: "schedule", title: "Schedule to YouTube", body: "Queue finished videos on the calendar and CreatVid uploads them to your YouTube channel. Download for every other platform." },
     ],
   },
   steps: {
     title: "How to make an AI avatar video",
-    lead: "From script to a lip-synced presenter video in three steps - no camera, studio or actor.",
-    mock: { brief: "UGC ad for a sleep supplement", picks: ["Bea", "Jessica", "Ultra High", "30s"] },
+    lead: "From script to a lip-synced presenter video in three steps. No camera, studio or actor.",
+    mock: { brief: "Explain our pricing in 30 seconds", picks: ["Bea", "Jessica", "Ultra High", "30s"] },
     items: [
       { title: "Write or paste a script", body: "Use your exact words, or describe the video and let AI draft it." },
       { title: "Pick a presenter and voice", body: "Choose an avatar, a UGC voice, captions, music and quality." },
-      { title: "Generate and publish", body: "Get a lip-synced, captioned video, then download or schedule it." },
+      { title: "Generate and publish", body: "Get a lip-synced, captioned video, then download it or schedule it to YouTube." },
     ],
   },
   niches: {
-    title: "AI avatar video ideas that convert",
-    lead: "Avatars shine wherever a human face builds trust faster than b-roll can.",
+    title: "Where an AI presenter works, with a first line for each",
+    lead: "Avatars suit videos where one person explaining to camera is the whole format.",
     items: [
-      { title: "UGC product ads", body: "Testimonials, unboxings and reviews without shipping product to creators.", hook: "I didn't believe the reviews until I tried it." },
-      { title: "SaaS explainers", body: "Feature walkthroughs and onboarding videos that answer questions before they're asked.", hook: "Here's how to set up your first project in 30 seconds." },
-      { title: "Course lessons", body: "Bite-size lessons from a consistent instructor, in any language-ready script.", hook: "Lesson 3: the one formula every spreadsheet needs." },
-      { title: "Real estate & local business", body: "Listing tours, offers and FAQs with a friendly presenter.", hook: "This 3-bed sold in four days - here's why." },
-      { title: "Recruiting & HR", body: "Job posts, culture videos and onboarding messages that feel personal.", hook: "We're hiring - and here's what a day here looks like." },
+      { title: "Product explainers & ads", body: "What the product does and who it's for, told by a presenter instead of b-roll.", hook: "Here's what this does that your current app doesn't." },
+      { title: "SaaS onboarding", body: "Feature walkthroughs that answer questions before support tickets do.", hook: "Here's how to set up your first project in 30 seconds." },
+      { title: "Course lessons", body: "Bite-size lessons from the same instructor every week.", hook: "Lesson 3: the one formula every spreadsheet needs." },
+      { title: "Real estate & local business", body: "Listing highlights, offers and FAQs with a friendly presenter.", hook: "Three things buyers ask about this street." },
+      { title: "Recruiting & HR", body: "Job posts, culture videos and onboarding messages.", hook: "We're hiring - and here's what a day here looks like." },
       { title: "News & updates", body: "Weekly roundups, release notes and announcements on a schedule.", hook: "Three things that changed this week." },
+    ],
+  },
+  guides: {
+    title: "Write the script before you pick the face",
+    lead: "Avatar videos live or die on the first line and the length of the script. These free tools help with both.",
+    links: [
+      {
+        href: "/tools/youtube-shorts-script-generator",
+        label: "Shorts script generator",
+        note: "A script sized to 30, 60 or 90 seconds, so the presenter never has to rush. Paste it as the avatar's lines. Free.",
+      },
+      {
+        href: "/tools/hook-generator",
+        label: "Viral hook generator",
+        note: "Eight opening lines for your topic, one per pattern, to try before you render. Free.",
+      },
+      {
+        href: "/blog/viral-hooks-for-shorts",
+        label: "Viral hooks for Shorts",
+        note: "Eight hook patterns with examples. The stakes and callout patterns suit presenter videos best.",
+      },
     ],
   },
   faqLead: "What to know before you make your first avatar video. Still stuck? Email support@creatvid.com.",
   faqs: [
     {
       q: "What is an AI avatar video?",
-      a: "An AI avatar video is a talking-head video where a realistic digital presenter speaks your script. The voice, lip movement and expressions are generated, so you get presenter-led video without filming anyone.",
+      a: "A talking-head video where a realistic digital presenter speaks your script. The voice, lip movement and expressions are generated, so you get presenter-led video without filming anyone.",
     },
     {
-      q: "How do I make an AI avatar video?",
-      a: "Write or paste your script in CreatVid, pick a presenter, a voice and the quality, then press Generate. CreatVid creates the voiceover, animates the presenter with lip-sync, adds captions and music, and hands you the finished video.",
+      q: "How is the presenter animated, and what can't it do?",
+      a: "Each presenter starts from a single photo. The video model animates the face, lip-sync, blinks and small head movements to your voiceover and keeps the photo's framing, outfit, lighting and background. So the presenter can't walk around, change clothes, point at a screen or hold your product.",
     },
     {
       q: "Can I use AI avatar videos for ads?",
-      a: "Yes. Videos you generate on a paid plan can be used commercially, including paid social ads and client work. UGC-style avatar ads are a fast way to test many hooks without new shoots.",
+      a: "Yes. Videos made on a paid plan can be used commercially under our terms. Two limits: an AI presenter isn't a customer, so don't script it to say it used your product, because fake-testimonial rules such as the FTC's in the US apply. And TikTok and YouTube ask you to label realistic AI-generated people.",
     },
     {
       q: "Can I paste my own script?",
-      a: "Yes. Paste an exact script for word-for-word delivery, or describe the video and let CreatVid write it. Keep the script close to the chosen duration for the most natural lip-sync.",
+      a: "Yes. Paste an exact script for word-for-word delivery, or describe the video and let CreatVid write it. Keep the script close to the chosen length (about 150 words for 60 seconds) for the most natural lip-sync.",
     },
     {
-      q: "What quality do avatar videos render in?",
-      a: "Choose High (720p) for quick, cost-efficient social clips or Ultra High (1080p) for sharper talking-head detail.",
+      q: "Which quality should I pick?",
+      a: `High (720p) for quick social clips, about ${n(COST_60.avatarHigh)} credits for 60 seconds. Ultra High (1080p) for sharper facial detail, about ${n(COST_60.avatarUltra)} credits. On a phone screen the difference is small; on 16:9 for YouTube or a website it shows.`,
     },
     {
       q: "How much does it cost?",
-      a: "Plans start at $39/month with credits included. Each video uses credits based on the mode, quality and length you pick.",
+      a: `Plans start at $${STARTER_PLAN.monthlyPrice}/month with ${n(STARTER_PLAN.credits)} credits, about ${perMonth(COST_60.avatarHigh)} one-minute avatar videos at High quality. 30-second videos cost roughly half.`,
     },
   ],
   cta: {
-    title: "Put a face on your message today",
+    title: "Put a presenter on your next script",
     lead: "Write a script, pick a presenter, and have a lip-synced video ready in minutes.",
     media: [
       { kind: "sample", sample: SAMPLES.avatar },

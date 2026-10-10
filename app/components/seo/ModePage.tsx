@@ -7,14 +7,13 @@ import {
   YouTubeIcon,
 } from "../icons/BrandIcons";
 import { LoginPopupProvider } from "../LoginPopupProvider";
-import type { LandingUser } from "../landing/CreatVidLanding";
 import { LandingFooter } from "../landing/LandingFooter";
 import { LandingHeader } from "../landing/LandingHeader";
 import type { ModePageContent, Presenter } from "./mode-pages";
 import { ModeFeatures } from "./ModeFeatures";
 import { ModeLooks } from "./ModeLooks";
 import { resolvePresenters } from "./ModeMedia";
-import { ModeCTA, ModeFAQ, ModeNiches, ModeSteps } from "./ModeSections";
+import { ModeCTA, ModeFAQ, ModeGuides, ModeNiches, ModeSteps } from "./ModeSections";
 import { ModeStudioForm } from "./ModeStudioForm";
 import { ArrowDown, Check, ChevronRight } from "lucide-react";
 import { SITE_NAME, SITE_URL, ogImage } from "@/lib/seo/site";
@@ -163,7 +162,7 @@ function ModeHero({ content, presenters }: { content: ModePageContent; presenter
             ))}
           </dl>
           <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 text-caption text-cv-text-tertiary">
-            <span>Post to</span>
+            <span>Made for</span>
             {PLATFORMS.map(({ label, Icon }) => (
               <span key={label} title={label} className="inline-flex text-cv-text-secondary">
                 <Icon className="size-4" />
@@ -189,25 +188,20 @@ function ModeHero({ content, presenters }: { content: ModePageContent; presenter
 }
 
 /** Template for the public SEO mode pages. Content comes from ./content/. */
-export function ModePage({
-  content,
-  user,
-}: {
-  content: ModePageContent;
-  user: LandingUser;
-}): React.ReactElement {
+export function ModePage({ content }: { content: ModePageContent }): React.ReactElement {
   const presenters = content.form.presenters ? resolvePresenters() : [];
   return (
     <LoginPopupProvider>
       <div className="min-h-screen bg-cv-bg-deep text-cv-text-primary antialiased">
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(content) }} />
-        <LandingHeader user={user} />
+        <LandingHeader />
         <main id="main">
           <ModeHero content={content} presenters={presenters} />
           <ModeLooks content={content} />
           <ModeFeatures content={content} presenters={presenters} />
           <ModeSteps content={content} />
           <ModeNiches content={content} />
+          <ModeGuides content={content} />
           <ModeFAQ content={content} />
           <ModeCTA content={content} />
         </main>

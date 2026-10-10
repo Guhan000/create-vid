@@ -184,3 +184,6 @@ If a day's niche page lacks samples, swap in the next `todo` blog post. Never pu
 | 2026-10-09 | `/tools/youtube-shorts-script-generator` | Tool | youtube shorts script generator |
 | 2026-10-09 | `/blog/motivational-video-ideas` | Blog | motivational video ideas |
 | 2026-10-09 | `/videos/motivation` | Niche (live, 1 sample) | motivational video generator |
+| 2026-10-10 | `/faceless-videos`, `/gameplay-videos`, `/avatar-videos`, `/talking-character-videos` | Refresh (audit) | Accuracy: auto-post is YouTube-only; per-mode FAQs with real credit costs (`lib/content/video-costs.ts`); limitations stated; in-body links to niches, guides and tools. Gameplay title/H1 now "Reddit story video generator" (its primary keyword). |
+| 2026-10-10 | `/blog/how-to-make-reddit-story-videos` | Refresh (audit) | Post card is not in the render (was "added automatically"); YouTube-only scheduling; worked rewrite example; title shortened. "reddit story video maker" now only on `/gameplay-videos`. |
+| 2026-10-10 | `/videos/motivation`, `/videos` | Refresh (audit) | Motivation: replaced quote-checking overlap with the blog by product-specific stock and cost guidance. Hub: format comparison table. |

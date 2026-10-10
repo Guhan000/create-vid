@@ -6,7 +6,8 @@ import { MODE_PAGE_LINKS, type ModePageContent } from "./mode-pages";
 import { ModeMedia } from "./ModeMedia";
 import Link from "next/link";
 import { H2, LEAD, SECTION, SectionHead } from "./section-head";
-import { Check, Plus, Quote } from "lucide-react";
+import { getNiche, nichePath } from "@/lib/content/niches";
+import { ArrowRight, Check, Plus, Quote } from "lucide-react";
 
 /* ── How it works: a real sequence, so numbered. Each step has a mini mock. */
 
@@ -118,7 +119,56 @@ export function ModeNiches({ content }: { content: ModePageContent }): React.Rea
                     </div>
                     <figcaption className="mt-2 text-caption text-cv-text-tertiary">Example hook</figcaption>
                   </figure>
+                  <NicheLink slug={n.niche} />
                 </article>
+              </Reveal>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
+/** Link from a niche card to its /videos/<slug> page, only while that page is live. */
+function NicheLink({ slug }: { slug?: string }): React.ReactElement | null {
+  const niche = slug ? getNiche(slug) : undefined;
+  if (!niche || niche.status !== "live") return null;
+  return (
+    <Link
+      href={nichePath(niche.slug)}
+      className="relative mt-4 inline-flex items-center gap-1.5 text-label font-semibold text-cv-text-primary underline-offset-4 hover:underline"
+    >
+      {niche.name} video generator
+      <ArrowRight className="size-3.5" aria-hidden />
+    </Link>
+  );
+}
+
+/* ── Guides and free tools: in-body links to the pages that go deeper ── */
+
+export function ModeGuides({ content }: { content: ModePageContent }): React.ReactElement {
+  const { guides } = content;
+  return (
+    <section className={SECTION} aria-labelledby="guides-heading">
+      <div className="mx-auto grid max-w-content grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] lg:gap-16">
+        <Reveal>
+          <h2 id="guides-heading" className={H2}>
+            {guides.title}
+          </h2>
+          <p className={LEAD}>{guides.lead}</p>
+        </Reveal>
+        <ul className="flex flex-col divide-y divide-cv-border border-y border-cv-border">
+          {guides.links.map((g, i) => (
+            <li key={g.href}>
+              <Reveal delay={i * 0.06}>
+                <Link href={g.href} className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 py-5">
+                  <span>
+                    <span className="block text-title font-semibold text-cv-text-primary underline-offset-4 group-hover:underline">{g.label}</span>
+                    <span className="mt-1 block text-body text-cv-text-secondary">{g.note}</span>
+                  </span>
+                  <ArrowRight className="size-4 text-cv-text-tertiary transition-colors group-hover:text-cv-text-primary" aria-hidden />
+                </Link>
               </Reveal>
             </li>
           ))}

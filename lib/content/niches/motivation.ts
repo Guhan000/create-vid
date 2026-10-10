@@ -1,5 +1,6 @@
 import { contentAssetUrl } from "../assets";
 import type { NicheEntry } from "../niches";
+import { COST_60, STARTER_PLAN, n, perMonth } from "../video-costs";
 
 // /videos/motivation. Every setting named here exists in the product: modes
 // (app/dashboard/components/faceless/constants.ts), styles
@@ -27,7 +28,7 @@ export const MOTIVATION: NicheEntry = {
   },
   ogImage: "niche-motivation.jpg",
   publishedAt: "2026-10-09",
-  updatedAt: "2026-10-09",
+  updatedAt: "2026-10-10",
   hero: {
     title: "Motivational Video Generator",
     accent: "Motivational",
@@ -210,12 +211,12 @@ export const MOTIVATION: NicheEntry = {
         body: "\"You've got this\" is forgettable. \"Set a five-minute timer and start\" gets done, and people come back to channels that actually changed their day.",
       },
       {
-        title: "Check every quote you use",
-        body: "Many famous motivational quotes are misattributed. If you quote someone, verify it, or write the line yourself. Comment sections catch fake quotes fast.",
+        title: "Write lines a camera can film",
+        body: "With Stock, CreatVid searches footage for each scene of the script. \"Running shoes by the door at 6am\" finds a real shot; \"unlock your potential\" finds another sunrise. Concrete lines get better footage, and they're better advice too.",
       },
       {
-        title: "Match the footage to the line",
-        body: "Generic sunsets and mountain peaks under every sentence feel like wallpaper. Show the specific thing the narrator is talking about: the alarm, the desk, the first step out of the door.",
+        title: "Same voice, same captions, every video",
+        body: "Viewers recognize a motivation channel by its narrator long before they learn its name. Pick one voice and one caption look and keep them, even when a new voice sounds better on one script.",
       },
     ],
   },
@@ -230,15 +231,15 @@ export const MOTIVATION: NicheEntry = {
     },
     {
       q: "Which voice works best for motivational videos?",
-      a: "A deep, steady voice like Casey or Jordan for discipline and tough-love scripts. A warmer one like Lily for gentle, self-compassion scripts. Whatever you choose, keep the same voice on every video so the channel sounds like one person.",
+      a: "A deep, steady voice like Casey or Jordan for discipline and tough-love scripts. A warmer one like Lily for gentle, self-compassion scripts. Whichever you pick, it becomes the sound of the channel.",
     },
     {
       q: "How do I stand out in such a crowded niche?",
       a: "Narrow the audience. \"Motivation\" competes with everyone; \"motivation for nurses on night shift\" or \"study motivation for med students\" competes with almost no one. Specific viewers also comment more, because the video is clearly about them.",
     },
     {
-      q: "Can I use famous quotes in my videos?",
-      a: "Short quotes with attribution are generally fine, but check they're real: many quotes credited to famous people online were never said by them. Building a whole video around one quote also makes it look like every other channel. Use a quote as a line inside your own script, not as the script.",
+      q: "What does a motivation Short cost to make in CreatVid?",
+      a: `With Stock footage, a 60-second motivation Short uses about ${n(COST_60.stock)} credits, so the $${STARTER_PLAN.monthlyPrice} plan covers about ${perMonth(COST_60.stock)} a month, and 30-second reframes cost less. Full AI with the Cinematic style starts at ${n(COST_60.fullAiHigh)} credits for 60 seconds, so save it for abstract ideas or a recurring character.`,
     },
   ],
   related: { blog: "motivational-video-ideas", tool: "youtube-shorts-script-generator", mode: "/faceless-videos" },

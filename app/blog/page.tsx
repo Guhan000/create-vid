@@ -3,13 +3,16 @@ import { Breadcrumbs } from "../components/content/Breadcrumbs";
 import { HeroBackdrop } from "../components/content/ContentSections";
 import { ContentShell } from "../components/content/ContentShell";
 import { breadcrumbLd, publisherLd, serialize } from "../components/content/json-ld";
-import { getLandingUser } from "../components/seo/get-landing-user";
 import { LIVE_TOOLS, toolPath } from "@/lib/content/tools";
 import { postPath, sortedPosts } from "@/lib/content/blog";
 import { DEFAULT_OG_IMAGE, SITE_NAME, SITE_URL, isoDateTime } from "@/lib/seo/site";
 import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+
+// Rendered per request until page caching is set up. The HTML is the same for
+// every visitor: the header checks sign-in in the browser.
+export const dynamic = "force-dynamic";
 
 const TITLE = "Blog: Faceless Video Guides, Ideas & Growth Tips";
 const DESCRIPTION =
@@ -36,7 +39,7 @@ const CRUMBS = [
   { name: "Blog", path: "/blog" },
 ];
 
-export default async function BlogIndexPage(): Promise<React.ReactElement> {
+export default function BlogIndexPage(): React.ReactElement {
   const posts = sortedPosts();
   const [featured, ...rest] = posts;
   const jsonLd = serialize([
@@ -57,7 +60,7 @@ export default async function BlogIndexPage(): Promise<React.ReactElement> {
   ]);
 
   return (
-    <ContentShell user={await getLandingUser()} jsonLd={jsonLd}>
+    <ContentShell jsonLd={jsonLd}>
       <section className="relative overflow-hidden px-4 pb-12 pt-8 sm:px-6 lg:px-10 lg:pb-16 lg:pt-12" aria-labelledby="blog-heading">
         <HeroBackdrop />
         <div className="cv-animate-fade-up relative mx-auto max-w-content">

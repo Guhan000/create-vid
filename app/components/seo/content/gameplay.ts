@@ -1,19 +1,21 @@
 import { SAMPLES } from "../../landing/landing-samples";
 import type { ModePageContent } from "../mode-pages";
+import { COST_60, STARTER_PLAN, n, perMonth } from "@/lib/content/video-costs";
 
 export const GAMEPLAY_PAGE: ModePageContent = {
   path: "/gameplay-videos",
+  updatedAt: "2026-10-10",
   dashboardHref: "/dashboard/create/gameplay",
   breadcrumb: "Gameplay videos",
   gradientClass: "bg-cv-mode-gameplay",
   ogImage: "gameplay.jpg",
   meta: {
-    title: "Gameplay Video Generator - Reddit Story Videos with Minecraft & Subway Surfers | CreatVid",
+    title: "Reddit Story Video Generator with Gameplay | CreatVid",
     description:
-      "Make gameplay story videos with AI. Narrated Reddit-style stories over Minecraft parkour, Subway Surfers, GTA 5 and more, with bold captions - ready for TikTok, YouTube Shorts and Reels.",
+      "Paste a story and get a narrated 9:16 video with word-by-word captions over licensed Minecraft, Subway Surfers, GTA 5 and more gameplay clips.",
     keywords: [
-      "gameplay video generator",
       "Reddit story video generator",
+      "gameplay video generator",
       "Minecraft parkour story videos",
       "Subway Surfers story videos",
       "split screen gameplay videos",
@@ -23,11 +25,11 @@ export const GAMEPLAY_PAGE: ModePageContent = {
     ],
   },
   hero: {
-    title: "AI gameplay video generator",
-    accent: "gameplay",
+    title: "Reddit story video generator",
+    accent: "Reddit story",
     lead:
-      "Turn any story into the retention format TikTok can't stop watching: AI narration and bold captions over Minecraft parkour, Subway Surfers, GTA 5 and more. Type the story, pick the game, post the video.",
-    points: ["Story, voice and captions written for you", "5 games, 25 ready-cut gameplay clips", "Native 9:16 for TikTok, Shorts and Reels"],
+      "Paste a story or a one-line idea. CreatVid writes or tightens the script, narrates it and lays word-by-word captions over a licensed clip from Minecraft, Subway Surfer, Temple Run, GTA 5 or Steep Surfing. 9:16, at 30, 60 or 90 seconds.",
+    points: ["Paste a story, or let AI write one", "5 games, 25 licensed gameplay clips", "Native 9:16 for TikTok, Shorts and Reels"],
     facts: [
       { value: "5", label: "games" },
       { value: "25", label: "gameplay clips" },
@@ -65,13 +67,13 @@ export const GAMEPLAY_PAGE: ModePageContent = {
     summary: { voice: "Riley", captions: "TikTok bold", music: "Hype Drop" },
   },
   looks: {
-    title: "Pick the gameplay, keep them watching",
-    lead: "The game keeps eyes on screen while the story does the work. Every clip is pre-cut for 9:16.",
+    title: "Match the gameplay to the story",
+    lead: "The game keeps eyes busy while the narration tells the story. Every clip is pre-cut for 9:16.",
     items: [
       {
         id: "minecraft",
         label: "Minecraft",
-        body: "Parkour runs, mining and build moments - the classic backdrop for Reddit stories and facts.",
+        body: "Parkour runs, mining and building. Steady, constant motion that never competes with the narrator.",
         media: { kind: "sample", sample: SAMPLES.gameplay },
         specs: [
           { label: "Clips", value: "5" },
@@ -82,7 +84,7 @@ export const GAMEPLAY_PAGE: ModePageContent = {
       {
         id: "subway",
         label: "Subway Surfer",
-        body: "Lane switches, coins and chase energy that keep the eye moving through long stories.",
+        body: "Lane switches, coins and chase energy. The fastest background, for long stories that need help holding attention.",
         media: { kind: "r2clip", key: "gameplay/subway/subway_1_9-16.mp4" },
         specs: [
           { label: "Clips", value: "5" },
@@ -93,19 +95,19 @@ export const GAMEPLAY_PAGE: ModePageContent = {
       {
         id: "gta",
         label: "GTA 5",
-        body: "Open-world driving and cinematic action loops for bigger, wilder storylines.",
+        body: "Open-world driving and action. Suits stories with a crime, a chase or a revenge plot.",
         media: { kind: "r2clip", key: "gameplay/gta/gta_1_9-16.mp4" },
         specs: [
           { label: "Clips", value: "5" },
           { label: "Pace", value: "Cinematic" },
         ],
-        bestFor: "Crime stories, twists, true events",
+        bestFor: "Crime stories, twists, revenge",
       },
     ],
   },
   features: {
-    title: "Everything a gameplay story channel needs",
-    lead: "Story, narration, captions and gameplay stitched together automatically - no screen recording, no editing timeline.",
+    title: "Everything a story channel needs",
+    lead: "Story, narration, captions and gameplay stitched together automatically. No screen recording, no editing timeline.",
     scriptLines: [
       { tag: "HOOK", text: "My roommate had a secret business in our kitchen." },
       { tag: "BEAT 2", text: "Every night at 3am, the blender would start." },
@@ -113,68 +115,94 @@ export const GAMEPLAY_PAGE: ModePageContent = {
     ],
     voices: ["Riley", "Avery", "Jordan", "Casey", "Morgan"],
     items: [
-      { icon: "games", title: "5 games, 25 clips", body: "Minecraft, Subway Surfer, Temple Run, GTA 5 and Steep Surfing, pre-cut for vertical video." },
-      { icon: "script", title: "Story scripts that hook", body: "Reddit-style stories, confessions and facts written with a hook, build-up and twist." },
-      { icon: "voice", title: "Narration that carries", body: "Natural ElevenLabs voices paced for long, binge-able stories." },
-      { icon: "captions", title: "Bold, synced captions", body: "Big word-by-word captions on top of the gameplay - the signature look of the format." },
-      { icon: "music", title: "Background music", body: "Energetic tracks mixed under the narration at the right level." },
+      { icon: "games", title: "5 games, 25 clips", body: "Minecraft, Subway Surfer, Temple Run, GTA 5 and Steep Surfing, licensed and pre-cut for vertical video." },
+      { icon: "script", title: "Story scripts with a turn", body: "Paste a post and CreatVid tightens it to your length, or give it a premise and it writes a story with a hook, build-up and twist." },
+      { icon: "voice", title: "Narrators for long stories", body: "ElevenLabs voices that stay clear at a fast pace. Keep one per channel so viewers recognize the storyteller." },
+      { icon: "captions", title: "Bold, synced captions", body: "Big word-by-word captions over the gameplay, the signature look of the format." },
+      { icon: "music", title: "Background music", body: "Energetic tracks mixed low under the narration." },
       { icon: "format", title: "Native 9:16", body: "Built vertical for TikTok, YouTube Shorts and Instagram Reels." },
-      { icon: "quality", title: "Crisp exports", body: "Clean renders without watermarks, ready to upload." },
-      { icon: "schedule", title: "Schedule & auto-post", body: "Batch a week of stories and let CreatVid publish them on time." },
+      { icon: "quality", title: "Clean exports", body: "No watermark, ready to upload." },
+      { icon: "schedule", title: "Schedule to YouTube", body: "Batch a week of stories and CreatVid uploads them to YouTube on time. Download them for TikTok and Reels." },
     ],
   },
   steps: {
-    title: "How to make a gameplay story video",
-    lead: "From a story idea to a captioned gameplay short in three steps.",
+    title: "How to make a Reddit story video",
+    lead: "Three steps in CreatVid. The full guide below covers finding, rewriting and pacing stories.",
     mock: { brief: "AITA for skipping my sister's wedding?", picks: ["Minecraft", "Riley", "TikTok bold", "60s"] },
     items: [
-      { title: "Type or paste the story", body: "A one-line idea, a Reddit post or your own script." },
+      { title: "Type or paste the story", body: "A one-line idea, a post you've rewritten, or your own script." },
       { title: "Pick the game and voice", body: "Choose the gameplay clip, a narrator, captions and length." },
-      { title: "Generate and post", body: "Get a captioned 9:16 video in minutes, then download or schedule it." },
+      { title: "Generate and post", body: "Get a captioned 9:16 video, then download it or schedule it to YouTube." },
     ],
   },
   niches: {
-    title: "Gameplay video ideas that rack up watch time",
-    lead: "Long-form stories plus fast gameplay is the combination that keeps viewers to the last second.",
+    title: "Story formats that work over gameplay",
+    lead: "In all of these the narration carries the video, so the background only has to keep moving.",
     items: [
-      { title: "Reddit stories", body: "AITA, relationship drama and confessions, narrated start to finish.", hook: "AITA for telling my boss the truth at his own party?" },
-      { title: "Scary stories", body: "Creepypasta and late-night encounters that build to a twist.", hook: "The new neighbor never blinks. I counted." },
+      { title: "Reddit stories", body: "AITA, relationship drama and confessions, rewritten and narrated start to finish.", hook: "AITA for telling my boss the truth at his own party?" },
+      {
+        title: "Scary stories",
+        body: "Creepypasta and late-night encounters that build to a twist.",
+        hook: "The new neighbor never blinks. I counted.",
+        niche: "horror-story",
+      },
       { title: "Did-you-know facts", body: "Fast facts and myths busted over parkour runs.", hook: "Your brain deletes memories while you sleep." },
       { title: "Life lessons", body: "Money, career and relationship lessons told as stories.", hook: "I quit a six-figure job with $400 saved." },
       { title: "Workplace drama", body: "Office villains, petty revenge and wild coworkers.", hook: "My manager took credit, so I took the meeting." },
       { title: "True crime shorts", body: "Heists, scams and mysteries condensed into a minute.", hook: "He stole a $3M violin and played it for years." },
     ],
   },
-  faqLead: "What to know before you post your first gameplay story. Still stuck? Email support@creatvid.com.",
+  guides: {
+    title: "Guides and free tools for story channels",
+    lead: "The generator handles narration, captions and gameplay. The story is still yours to pick and shape.",
+    links: [
+      {
+        href: "/blog/how-to-make-reddit-story-videos",
+        label: "How to make Reddit story videos",
+        note: "Finding stories, rewriting them in your own words, the script shape, captions and export, step by step.",
+      },
+      {
+        href: "/tools/reddit-post-generator",
+        label: "Reddit post generator",
+        note: "Make the post card for the opening seconds of your video. Free, transparent PNG, nothing uploaded.",
+      },
+      {
+        href: "/blog/horror-story-ideas",
+        label: "50 horror story ideas",
+        note: "Original premises with opening lines, if your channel runs scary stories.",
+      },
+    ],
+  },
+  faqLead: "What to know before you post your first story video. Still stuck? Email support@creatvid.com.",
   faqs: [
     {
-      q: "What is a gameplay story video?",
-      a: "It's a vertical short where a narrated story - often a Reddit post, confession or set of facts - plays over gameplay such as Minecraft parkour or Subway Surfers, with large captions on top. The moving gameplay keeps viewers watching while the story plays out.",
+      q: "What is a Reddit story video?",
+      a: "A vertical short where a narrator reads a story, often a Reddit-style post or confession, over gameplay such as Minecraft parkour or Subway Surfers, with big captions on top. The gameplay keeps the eyes busy while the story plays out.",
     },
     {
-      q: "How do I make a Reddit story video with gameplay?",
-      a: "Type or paste the story into CreatVid, pick a game and clip, choose a narrator, captions and length, then press Generate. CreatVid writes or tightens the script, records the narration, syncs captions and renders it over the gameplay.",
+      q: "Can I paste a real Reddit post?",
+      a: "Use it as a starting point, not the script. Posts belong to the people who wrote them, and channels that read other people's posts word for word are what YouTube's reused and inauthentic content rules target. Paste the post, let CreatVid tighten it, then change names and details, or write an original story in the same style.",
+    },
+    {
+      q: "Does the video include the Reddit post card?",
+      a: "Not yet. The render is narration, captions and gameplay. For a post card in the opening seconds, make one with the free Reddit post generator and place it over the start of the video in your editor.",
     },
     {
       q: "Which games can I use?",
-      a: "Minecraft, Subway Surfer, Temple Run, GTA 5 and Steep Surfing, with five pre-cut 9:16 clips each.",
+      a: "Minecraft, Subway Surfer, Temple Run, GTA 5 and Steep Surfing, with five pre-cut 9:16 clips each. The clips are licensed for use in the videos you make.",
     },
     {
-      q: "Can I monetize gameplay videos?",
-      a: "Videos you generate on a paid plan can be used commercially. As with any channel, original scripts and storytelling help your videos meet platform monetization policies.",
-    },
-    {
-      q: "How long can a gameplay video be?",
-      a: "Pick 30, 60 or 90 seconds. Longer stories work well for watch time; 30 seconds suits fast facts.",
+      q: "Can I monetize story videos?",
+      a: "Videos made on a paid plan, gameplay included, can be used commercially under our terms. Whether a platform pays for them depends on the story being your own work: rewritten or original stories, a consistent narrator and caption style, and variety from video to video.",
     },
     {
       q: "How much does it cost?",
-      a: "Plans start at $39/month with credits included. Each video uses credits based on the mode, quality and length you pick.",
+      a: `Plans start at $${STARTER_PLAN.monthlyPrice}/month with ${n(STARTER_PLAN.credits)} credits. A 60-second story video uses about ${n(COST_60.gameplay)} credits, so that's roughly ${perMonth(COST_60.gameplay)} a month. Longer stories work best split into parts, with Part 1 ending just before the twist.`,
     },
   ],
   cta: {
-    title: "Start your story channel today",
-    lead: "Type a story, pick a game, and post a captioned gameplay short in minutes.",
+    title: "Turn your next story into a video",
+    lead: "Type a story, pick a game, and get a captioned gameplay short in minutes.",
     media: [
       { kind: "sample", sample: SAMPLES.gameplay },
       { kind: "r2clip", key: "gameplay/subway/subway_1_9-16.mp4" },

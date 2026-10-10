@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { ensureAuthProfile } from "@/lib/auth/profile";
+import { safeRedirectPath } from "@/lib/auth/safe-redirect";
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 
@@ -51,7 +52,7 @@ export async function GET(request: Request): Promise<NextResponse> {
     return buildRedirect(origin, "/", exchangeError);
   }
 
-  const safeNext = next.startsWith("/") ? next : DEFAULT_REDIRECT;
+  const safeNext = safeRedirectPath(next, DEFAULT_REDIRECT);
   const {
     data: { user },
   } = await supabase.auth.getUser();

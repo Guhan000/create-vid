@@ -25,16 +25,7 @@ function Deferred({ h, children }: { h: number; children: React.ReactNode }): Re
   );
 }
 
-export type LandingUser = {
-  displayName: string;
-  avatarUrl: string | null;
-} | null;
-
-export function CreatVidLanding({
-  user,
-}: {
-  user?: LandingUser;
-}): React.ReactElement {
+export function CreatVidLanding(): React.ReactElement {
   return (
     <LoginPopupProvider>
     <div className="min-h-screen bg-cv-bg-deep text-cv-text-primary antialiased">
@@ -44,7 +35,7 @@ export function CreatVidLanding({
       >
         Skip to content
       </a>
-      <LandingHeader user={user ?? null} />
+      <LandingHeader />
       <main id="main">
         <LandingHero />
         <LandingProductShot />
@@ -59,7 +50,7 @@ export function CreatVidLanding({
         <Deferred h={640}><LandingAutopilot /></Deferred>
         <Deferred h={760}><LandingUseCases /></Deferred>
         <Deferred h={620}><LandingCompare /></Deferred>
-        <Deferred h={900}><LandingPricing signedIn={Boolean(user)} /></Deferred>
+        <Deferred h={900}><LandingPricing /></Deferred>
         <Deferred h={760}><LandingFAQ /></Deferred>
         <Deferred h={560}><LandingCTA /></Deferred>
       </main>

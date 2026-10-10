@@ -5,7 +5,6 @@ import { breadcrumbLd, faqLd, serialize } from "../../components/content/json-ld
 import { HoverVideo } from "../../components/landing/HoverVideo";
 import { SAMPLES } from "../../components/landing/landing-samples";
 import { Reveal } from "../../components/landing/Reveal";
-import { getLandingUser } from "../../components/seo/get-landing-user";
 import { H2, LEAD } from "../../components/seo/section-head";
 import { RedditPostGenerator } from "../../components/tools/reddit-post/RedditPostGenerator";
 import { getTool, toolPath } from "@/lib/content/tools";
@@ -16,11 +15,15 @@ import { ArrowRight, Check } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
+// Rendered per request until page caching is set up. The HTML is the same for
+// every visitor: the header checks sign-in in the browser.
+export const dynamic = "force-dynamic";
+
 const TOOL = getTool("reddit-post-generator");
 const PATH = toolPath(TOOL.slug);
 const TITLE = "Free Reddit Post Generator for Story Videos (No Sign-Up)";
 const DESCRIPTION =
-  "Make a realistic Reddit-style post image for TikTok, Shorts and Reels story videos. Edit subreddit, title, upvotes and theme, then download a transparent PNG. Free.";
+  "Make a Reddit-style post image for TikTok, Shorts and Reels story videos. Edit the subreddit, title and upvotes, then download a transparent PNG. Free.";
 const GUIDE = postPath("how-to-make-reddit-story-videos");
 const OG_IMAGE = contentOgImage("tool-reddit-post-generator.jpg", "Reddit post generator - CreatVid");
 
@@ -47,7 +50,7 @@ const FAQS = [
   },
   {
     q: "Can I turn the post into a full video automatically?",
-    a: "Yes. Press \"Make the video\" under the preview and CreatVid fills in the story, then adds the voiceover, captions and gameplay for you.",
+    a: "Yes. Press \"Make the video\" under the preview and CreatVid fills in the story, then adds the voiceover, captions and gameplay for you. The card itself isn't part of the render yet, so download it here and place it over the opening seconds in your editor.",
   },
 ];
 
@@ -104,9 +107,9 @@ function jsonLd(): string {
   ]);
 }
 
-export default async function RedditPostGeneratorPage(): Promise<React.ReactElement> {
+export default function RedditPostGeneratorPage(): React.ReactElement {
   return (
-    <ContentShell user={await getLandingUser()} jsonLd={jsonLd()}>
+    <ContentShell jsonLd={jsonLd()}>
       <section className="relative overflow-hidden px-4 pb-10 pt-8 sm:px-6 lg:px-10 lg:pt-12" aria-labelledby="tool-heading">
         <HeroBackdrop />
         <div className="cv-animate-fade-up relative mx-auto max-w-content">

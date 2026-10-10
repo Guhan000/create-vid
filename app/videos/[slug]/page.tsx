@@ -5,7 +5,6 @@ import { breadcrumbLd, faqLd, serialize, type Crumb } from "../../components/con
 import { NicheBriefCard } from "../../components/niche/NicheBriefCard";
 import { NicheCraft, NicheHooks, NicheSamples, NicheScript, NicheSettings, NicheSubgenres } from "../../components/niche/NicheSections";
 import { MODE_PAGE_LINKS } from "../../components/seo/mode-pages";
-import { getLandingUser } from "../../components/seo/get-landing-user";
 import { contentOgImage } from "@/lib/content/assets";
 import { getPost, postPath } from "@/lib/content/blog";
 import { NICHES, getNiche, nichePath, type NicheEntry } from "@/lib/content/niches";
@@ -15,6 +14,10 @@ import { ArrowUpRight, Check } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+
+// Rendered per request until page caching is set up. The HTML is the same for
+// every visitor: the header checks sign-in in the browser.
+export const dynamic = "force-dynamic";
 
 export const dynamicParams = false;
 
@@ -130,7 +133,7 @@ export default async function NichePage({ params }: Props): Promise<React.ReactE
   const { hero } = niche;
 
   return (
-    <ContentShell user={await getLandingUser()} jsonLd={nicheLd(niche)}>
+    <ContentShell jsonLd={nicheLd(niche)}>
       <section className="relative overflow-hidden px-4 pb-16 pt-8 sm:px-6 lg:px-10 lg:pb-24 lg:pt-12" aria-labelledby="niche-heading">
         <HeroBackdrop />
         <div className="relative mx-auto grid max-w-content grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,520px)] lg:gap-16">

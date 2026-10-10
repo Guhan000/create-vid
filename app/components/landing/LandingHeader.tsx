@@ -2,7 +2,7 @@
 
 import { FullLogo } from "@/app/components/BrandLogo";
 import { LoginButton } from "../LoginButton";
-import type { LandingUser } from "./CreatVidLanding";
+import { useSignedIn } from "./use-signed-in";
 import { cn } from "@/lib/utils";
 import { Menu, X } from "lucide-react";
 import Link from "next/link";
@@ -22,12 +22,13 @@ function isCurrent(href: string, pathname: string): boolean {
   return !href.startsWith("/#") && (pathname === href || pathname.startsWith(`${href}/`));
 }
 
-export function LandingHeader({
-  user,
-}: {
-  user: LandingUser;
-}): React.ReactElement {
+export function LandingHeader(): React.ReactElement {
   const pathname = usePathname() ?? "/";
+  // Checked in the browser so public pages stay identical for every visitor.
+  // Until it's known, the Login button holds its place invisibly (no layout
+  // shift, no flash of the wrong button).
+  const signedIn = useSignedIn();
+  const checking = signedIn === null;
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
@@ -87,8 +88,8 @@ export function LandingHeader({
           </nav>
         </div>
 
-        <div className="hidden items-center gap-4 md:flex">
-          {user ? (
+        <div className={cn("hidden items-center gap-4 md:flex", checking && "invisible")}>
+          {signedIn ? (
             <Link
               href="/dashboard"
               className="inline-flex h-10 items-center justify-center rounded-md bg-cv-accent px-[18px] text-sm font-semibold text-cv-accent-ink transition hover:brightness-[1.08]"
@@ -135,8 +136,8 @@ export function LandingHeader({
               {item.label}
             </a>
           ))}
-          <div className="mt-2 border-t border-cv-border pt-4">
-            {user ? (
+          <div className={cn("mt-2 border-t border-cv-border pt-4", checking && "invisible")}>
+            {signedIn ? (
               <Link
                 href="/dashboard"
                 className="flex h-11 w-full items-center justify-center rounded-xl bg-cv-accent text-sm font-semibold text-cv-accent-ink transition hover:brightness-[1.08]"

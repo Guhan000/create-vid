@@ -54,7 +54,7 @@ const useCases: Record<
     pain: "Client channels expect a steady drumbeat of content, but production budgets don't scale with it. Run multiple always-on channels from a single dashboard.",
     bullets: [
       "Batch-produce videos for every client in one place",
-      "Approve, schedule and auto-post from a shared calendar",
+      "Schedule YouTube uploads from one calendar",
       "Predictable per-video cost with credit pricing",
     ],
     tplPlat: "Stock",

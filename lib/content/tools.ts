@@ -13,6 +13,8 @@ export type ToolEntry = {
   status: ToolStatus;
   /** Calls our API (an LLM) instead of running entirely in the browser. */
   runsOnServer?: boolean;
+  /** Last material change to the page (YYYY-MM-DD), used as the sitemap lastmod. Live tools only. */
+  updatedAt?: string;
   /** Lucide icon name used by ToolIcon. */
   icon: "reddit" | "script" | "hook" | "calculator" | "message" | "idea";
 };
@@ -20,6 +22,7 @@ export type ToolEntry = {
 export const TOOLS: ToolEntry[] = [
   {
     slug: "reddit-post-generator",
+    updatedAt: "2026-10-06",
     name: "Reddit Post Generator",
     summary: "Make a Reddit-style post image for story videos. Edit every field, export a transparent PNG.",
     category: "Story tools",
@@ -28,6 +31,7 @@ export const TOOLS: ToolEntry[] = [
   },
   {
     slug: "youtube-shorts-script-generator",
+    updatedAt: "2026-10-09",
     name: "Shorts Script Generator",
     summary: "A timed 30, 60 or 90 second narration script in five beats, with what to show on screen for each line.",
     category: "Writing",
@@ -37,6 +41,7 @@ export const TOOLS: ToolEntry[] = [
   },
   {
     slug: "youtube-shorts-money-calculator",
+    updatedAt: "2026-10-07",
     name: "Shorts Money Calculator",
     summary: "Estimate Shorts ad earnings from engaged views and where your viewers live, with a YPP eligibility check.",
     category: "Channel growth",
@@ -45,6 +50,7 @@ export const TOOLS: ToolEntry[] = [
   },
   {
     slug: "hook-generator",
+    updatedAt: "2026-10-08",
     name: "Viral Hook Generator",
     summary: "Eight opening lines for your topic, one per proven hook pattern, each with on-screen text.",
     category: "Writing",

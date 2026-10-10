@@ -75,6 +75,8 @@ export type ModeForm = {
 
 export type ModePageContent = {
   path: string;
+  /** Last material content change (YYYY-MM-DD), used as the sitemap lastmod. */
+  updatedAt: string;
   /** Where Generate sends a signed-in user (or `next` after login). */
   dashboardHref: string;
   breadcrumb: string;
@@ -108,7 +110,14 @@ export type ModePageContent = {
     mock: { brief: string; picks: string[] };
     items: { title: string; body: string }[];
   };
-  niches: { title: string; lead: string; items: { title: string; body: string; hook: string }[] };
+  niches: {
+    title: string;
+    lead: string;
+    /** `niche`: slug of a /videos/<slug> page, linked from the card while that page is live. */
+    items: { title: string; body: string; hook: string; niche?: string }[];
+  };
+  /** In-body links to the guides and free tools that go deeper on this mode. */
+  guides: { title: string; lead: string; links: { href: string; label: string; note: string }[] };
   faqs: { q: string; a: string }[];
   faqLead: string;
   cta: { title: string; lead: string; media: [ModeMedia, ModeMedia] };

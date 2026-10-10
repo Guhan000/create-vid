@@ -25,17 +25,29 @@ function isPublicContentPath(pathname: string): boolean {
   return publicContentSections.some((s) => pathname === s || pathname.startsWith(`${s}/`));
 }
 
+// App pages that need a signed-in user; signed-out visitors go to login.
+const privatePageSections = ["/dashboard", "/auth/verify", "/preview-mode-grid"];
+
+function isPrivatePagePath(pathname: string): boolean {
+  return privatePageSections.some((s) => pathname === s || pathname.startsWith(`${s}/`));
+}
+
 function isPublicLegalPath(pathname: string): boolean {
   return publicLegalPaths.has(pathname.replace(/\/$/, "") || "/");
 }
 
-function isPublicPath(pathname: string): boolean {
-  if (
+/** Public pages: the same HTML for every visitor, with no server-side session use. */
+function isPublicPagePath(pathname: string): boolean {
+  return (
     pathname === "/" ||
     isPublicLegalPath(pathname) ||
     isPublicContentPath(pathname) ||
     publicMarketingPaths.has(pathname.replace(/\/$/, ""))
-  ) {
+  );
+}
+
+function isPublicPath(pathname: string): boolean {
+  if (isPublicPagePath(pathname)) {
     return true;
   }
   if (pathname === "/auth/callback" || pathname.startsWith("/auth/callback/")) {
@@ -59,9 +71,12 @@ function isPublicPath(pathname: string): boolean {
 
 export async function updateSession(request: NextRequest): Promise<NextResponse> {
   const response = NextResponse.next({ request });
-  // Legal pages need no session; Dodo authenticates its webhook with a signature.
-  // Neither path should depend on Supabase authentication availability.
-  if (isPublicLegalPath(request.nextUrl.pathname) || request.nextUrl.pathname === "/api/billing/webhook") {
+  // Public pages never read the session on the server (the header checks it in
+  // the browser), so they skip the Supabase round trip and don't depend on Supabase
+  // being up. Dodo authenticates its webhook with a signature. API routes, the
+  // auth callback and app pages still go through the full check below; tokens
+  // are refreshed there and by the browser client.
+  if (isPublicPagePath(request.nextUrl.pathname) || request.nextUrl.pathname === "/api/billing/webhook") {
     return response;
   }
 
@@ -97,6 +112,11 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
     }
     if (path.startsWith("/api/")) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    // Unknown URLs fall through to Next's 404. Redirecting them home makes
+    // search engines see soft 404s and indexes "/?redirect=..." variants.
+    if (!isPrivatePagePath(path)) {
+      return response;
     }
     const redirectUrl = request.nextUrl.clone();
     redirectUrl.pathname = "/";

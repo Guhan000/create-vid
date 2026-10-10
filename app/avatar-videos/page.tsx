@@ -1,10 +1,13 @@
-import { getLandingUser } from "../components/seo/get-landing-user";
 import { AVATAR_PAGE } from "../components/seo/mode-pages";
 import { buildModeMetadata, ModePage } from "../components/seo/ModePage";
 import type { Metadata } from "next";
 
+// Rendered per request until page caching is set up. The HTML is the same for
+// every visitor: the header checks sign-in in the browser.
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = buildModeMetadata(AVATAR_PAGE);
 
-export default async function AvatarVideosPage(): Promise<React.ReactElement> {
-  return <ModePage content={AVATAR_PAGE} user={await getLandingUser()} />;
+export default function AvatarVideosPage(): React.ReactElement {
+  return <ModePage content={AVATAR_PAGE} />;
 }

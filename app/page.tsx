@@ -1,8 +1,10 @@
 import { CreatVidLanding } from "./components/landing/CreatVidLanding";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/seo/site";
-import { createClient } from "@/lib/supabase/server";
-import type { Profile } from "@/lib/types/database";
 import type { Metadata } from "next";
+
+// Rendered per request until page caching is set up. The HTML is the same for
+// every visitor: the header checks sign-in in the browser.
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/" },
@@ -40,34 +42,11 @@ const JSON_LD = JSON.stringify({
   ],
 }).replace(/</g, "\\u003c");
 
-export default async function Home(): Promise<React.ReactElement> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  let landingUser: { displayName: string; avatarUrl: string | null } | null =
-    null;
-
-  if (user) {
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("full_name, email, avatar_url")
-      .eq("id", user.id)
-      .maybeSingle() as {
-      data: Pick<Profile, "full_name" | "email" | "avatar_url"> | null;
-    };
-
-    landingUser = {
-      displayName: profile?.full_name ?? user.email ?? "User",
-      avatarUrl: profile?.avatar_url ?? null,
-    };
-  }
-
+export default function Home(): React.ReactElement {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON_LD }} />
-      <CreatVidLanding user={landingUser} />
+      <CreatVidLanding />
     </>
   );
 }

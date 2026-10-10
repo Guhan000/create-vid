@@ -5,13 +5,17 @@ import { breadcrumbLd, serialize } from "../components/content/json-ld";
 import { HoverVideo } from "../components/landing/HoverVideo";
 import { SAMPLES, type Sample } from "../components/landing/landing-samples";
 import { Reveal } from "../components/landing/Reveal";
-import { getLandingUser } from "../components/seo/get-landing-user";
 import { Badge } from "../components/ui/Badge";
 import { LIVE_NICHES, NICHES, nichePath } from "@/lib/content/niches";
+import { COST_60, n } from "@/lib/content/video-costs";
 import { DEFAULT_OG_IMAGE, SITE_NAME, SITE_URL } from "@/lib/seo/site";
 import { ArrowUpRight } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+
+// Rendered per request until page caching is set up. The HTML is the same for
+// every visitor: the header checks sign-in in the browser.
+export const dynamic = "force-dynamic";
 
 const TITLE = "AI Video Generators for Every Format and Niche";
 const DESCRIPTION =
@@ -38,7 +42,15 @@ const FORMATS: { label: string; href: string; body: string; sample: Sample }[] =
   { label: "Gameplay videos", href: "/gameplay-videos", body: "Narrated stories over Minecraft, Subway Surfer and more.", sample: SAMPLES.gameplay },
 ];
 
-export default async function VideosPage(): Promise<React.ReactElement> {
+/** Which format fits which channel. Costs: one 60-second video with voice, music and captions. */
+const FIT: { label: string; bestFor: string; onScreen: string; cost: string }[] = [
+  { label: "Faceless", bestFor: "Explainers, history, money, stories", onScreen: "Narration over stock clips, animated AI images or AI video", cost: `${n(COST_60.stock)}-${n(COST_60.fullAiUltra)}` },
+  { label: "Gameplay", bestFor: "Reddit-style stories, confessions, facts", onScreen: "Narration and captions over licensed gameplay", cost: n(COST_60.gameplay) },
+  { label: "Avatar", bestFor: "Product explainers, lessons, updates", onScreen: "A realistic presenter speaking to camera", cost: `${n(COST_60.avatarHigh)}-${n(COST_60.avatarUltra)}` },
+  { label: "Talking character", bestFor: "Comedy, mascots, kids' education", onScreen: "An animated animal, object or character speaking", cost: `${n(COST_60.characterHigh)}-${n(COST_60.characterUltra)}` },
+];
+
+export default function VideosPage(): React.ReactElement {
   const upcoming = NICHES.filter((n) => n.status !== "live");
   const jsonLd = serialize([
     {
@@ -57,7 +69,7 @@ export default async function VideosPage(): Promise<React.ReactElement> {
   ]);
 
   return (
-    <ContentShell user={await getLandingUser()} jsonLd={jsonLd}>
+    <ContentShell jsonLd={jsonLd}>
       <section className="relative overflow-hidden px-4 pb-12 pt-8 sm:px-6 lg:px-10 lg:pb-16 lg:pt-12" aria-labelledby="gen-heading">
         <HeroBackdrop />
         <div className="cv-animate-fade-up relative mx-auto max-w-content">
@@ -102,6 +114,39 @@ export default async function VideosPage(): Promise<React.ReactElement> {
               </li>
             ))}
           </ul>
+        </div>
+      </section>
+
+      <section className="px-4 pb-16 sm:px-6 lg:px-10 lg:pb-24" aria-labelledby="fit-heading">
+        <div className="mx-auto max-w-content">
+          <h2 id="fit-heading" className="text-section font-semibold text-cv-text-primary">
+            Which format fits your channel
+          </h2>
+          <p className="mt-2 max-w-[560px] text-body text-cv-text-secondary">
+            Pick by what your viewers need to see. Costs are credits for one 60-second video with voice, music and captions.
+          </p>
+          <div className="mt-6 overflow-x-auto rounded-lg border border-cv-border">
+            <table className="w-full min-w-[640px] text-left text-body">
+              <thead className="bg-cv-bg-surface text-caption uppercase tracking-[0.06em] text-cv-text-tertiary">
+                <tr>
+                  <th scope="col" className="px-4 py-3 font-semibold">Format</th>
+                  <th scope="col" className="px-4 py-3 font-semibold">Best for</th>
+                  <th scope="col" className="px-4 py-3 font-semibold">On screen</th>
+                  <th scope="col" className="px-4 py-3 text-right font-semibold">Credits</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-cv-border bg-cv-bg-deep">
+                {FIT.map((r) => (
+                  <tr key={r.label}>
+                    <th scope="row" className="px-4 py-3 font-semibold text-cv-text-primary">{r.label}</th>
+                    <td className="px-4 py-3 text-cv-text-secondary">{r.bestFor}</td>
+                    <td className="px-4 py-3 text-cv-text-secondary">{r.onScreen}</td>
+                    <td className="px-4 py-3 text-right font-mono text-cv-text-primary">{r.cost}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       </section>
 

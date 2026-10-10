@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   description: "Terms for using CreatVid's AI video generation and social scheduling features.",
 };
 
-const lastUpdated = "September 20, 2026";
+const lastUpdated = "October 10, 2026";
 
 export default function TermsPage(): React.ReactElement {
   return (
@@ -44,6 +44,14 @@ export default function TermsPage(): React.ReactElement {
           body: (
             <p>
               You retain responsibility for reviewing generated content before publishing it. AI outputs may be inaccurate, incomplete, similar to other outputs, or unsuitable for a particular use. You should verify claims, rights, and platform compliance before posting.
+            </p>
+          ),
+        },
+        {
+          title: "Ownership And Commercial Use",
+          body: (
+            <p>
+              As between you and CreatVid, you own the videos you export. Videos created while you are on a paid plan may be used commercially, including on monetized channels, in client work and in ads, and that right continues after your plan ends. Stock footage, music and gameplay clips that CreatVid places in a video are licensed for use as part of that video only; you may not extract them and use or distribute them on their own. This grant does not cover material you upload or prompt that belongs to someone else, and it does not guarantee that a platform will accept or monetize a video, since each platform applies its own policies.
             </p>
           ),
         },

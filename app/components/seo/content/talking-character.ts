@@ -1,16 +1,18 @@
 import { SAMPLES } from "../../landing/landing-samples";
 import type { ModePageContent } from "../mode-pages";
+import { COST_60, STARTER_PLAN, n, perMonth } from "@/lib/content/video-costs";
 
 export const TALKING_CHARACTER_PAGE: ModePageContent = {
   path: "/talking-character-videos",
+  updatedAt: "2026-10-10",
   dashboardHref: "/dashboard/create/talking-character",
   breadcrumb: "Talking character videos",
   gradientClass: "bg-cv-mode-talking-character",
   ogImage: "talking-character.jpg",
   meta: {
-    title: "AI Talking Character Video Generator - Talking Animals, Mascots & Objects | CreatVid",
+    title: "AI Talking Character Video Generator | CreatVid",
     description:
-      "Make AI talking character videos from a prompt. Bring talking animals, mascots, 3D characters and everyday objects to life with a voice, lip-sync and captions - ready for TikTok, Shorts and Reels.",
+      "Describe a character, like a sarcastic cat or a tired coffee mug, and get a short where it talks, lip-syncs your script with captions. 9:16, 16:9 or 1:1.",
     keywords: [
       "AI talking character video",
       "talking character video generator",
@@ -26,7 +28,7 @@ export const TALKING_CHARACTER_PAGE: ModePageContent = {
     title: "AI talking character video generator",
     accent: "talking character",
     lead:
-      "Describe any character - a sarcastic cat, a 3D capybara CEO, a grumpy coffee mug - and get a short where it talks, emotes and lip-syncs your script. The scroll-stopping format behind viral talking-animal and talking-object videos.",
+      "Describe any character, like a sarcastic cat, a 3D capybara CEO or a grumpy coffee mug, and get a short where it talks, emotes and lip-syncs your script, with captions on top.",
     points: ["Any character from a text prompt", "Voice generated with the video, or your pick", "Captions synced to every word"],
     facts: [
       { value: "2", label: "voice modes" },
@@ -78,7 +80,7 @@ export const TALKING_CHARACTER_PAGE: ModePageContent = {
       {
         id: "creature",
         label: "Talking animals & creatures",
-        body: "Pets, wildlife and fantasy creatures with big personalities - the format that keeps winning on TikTok and Shorts.",
+        body: "Pets, wildlife and fantasy creatures with big personalities. The character gets away with jokes and hot takes a person couldn't.",
         media: { kind: "sample", sample: SAMPLES.talking },
         specs: [
           { label: "Format", value: "9:16" },
@@ -113,14 +115,14 @@ export const TALKING_CHARACTER_PAGE: ModePageContent = {
       tags: ["3D animated", "Expressive", "Office", "Close-up"],
     },
     items: [
-      { icon: "character", title: "Any character from a prompt", body: "Describe the look, personality and setting - animals, mascots, objects or originals." },
+      { icon: "character", title: "Any character from a prompt", body: "Describe the look, personality and setting. CreatVid generates an image of the character, then animates it speaking." },
       { icon: "voice", title: "Two ways to voice it", body: "Let the video model generate the voice with the clip, or attach a chosen ElevenLabs voice." },
       { icon: "script", title: "Script that lands the joke", body: "Write it yourself or let AI draft a punchy, in-character script with a hook and payoff." },
       { icon: "captions", title: "Word-level captions", body: "Bold, synced captions that make the punchline land even with the sound off." },
       { icon: "lipsync", title: "Expressive lip-sync", body: "Mouth, eyes and body language animated to match the delivery." },
       { icon: "music", title: "Background music", body: "Pick a track or let CreatVid match the mood under the voice." },
       { icon: "format", title: "Every format", body: "9:16 for Shorts, TikTok and Reels; 16:9 and 1:1 when you need them." },
-      { icon: "schedule", title: "Schedule & auto-post", body: "Line up a week of character shorts and let CreatVid publish them." },
+      { icon: "schedule", title: "Schedule to YouTube", body: "Line up a week of character Shorts and CreatVid uploads them to YouTube on time. Download them for TikTok and Reels." },
     ],
   },
   steps: {
@@ -130,11 +132,11 @@ export const TALKING_CHARACTER_PAGE: ModePageContent = {
     items: [
       { title: "Describe the character", body: "Who they are, how they look and what they say - or paste the exact script." },
       { title: "Choose voice and quality", body: "Voice from the video or a picked voice, plus captions, music and format." },
-      { title: "Generate and post", body: "Get a captioned character short in minutes, then download or schedule it." },
+      { title: "Generate and post", body: "Get a captioned character short, then download it or schedule it to YouTube." },
     ],
   },
   niches: {
-    title: "Talking character ideas that go viral",
+    title: "Talking character ideas, each with a first line",
     lead: "Characters get away with jokes, hot takes and lessons that people would scroll past.",
     items: [
       { title: "Talking pets", body: "What your cat or dog is really thinking, in their own voice.", hook: "I knocked it off the table because you looked at me." },
@@ -145,6 +147,27 @@ export const TALKING_CHARACTER_PAGE: ModePageContent = {
       { title: "Satire & memes", body: "Absurd CEOs, dramatic animals and characters reacting to trends.", hook: "As CEO of this pond, I'm announcing layoffs." },
     ],
   },
+  guides: {
+    title: "Write the bit before you render it",
+    lead: "A character video is a joke or a lesson with a face on it. The words decide whether it lands, and these free tools help you get them right.",
+    links: [
+      {
+        href: "/tools/hook-generator",
+        label: "Viral hook generator",
+        note: "Eight first lines for your character's topic, one per pattern. The cold open and contrarian patterns suit characters best. Free.",
+      },
+      {
+        href: "/tools/youtube-shorts-script-generator",
+        label: "Shorts script generator",
+        note: "Draft the full bit at 30, 60 or 90 seconds, then paste it as the character's lines. Free.",
+      },
+      {
+        href: "/blog/viral-hooks-for-shorts",
+        label: "Viral hooks for Shorts",
+        note: "Eight hook patterns with examples, and how to fix an opening that isn't working.",
+      },
+    ],
+  },
   faqLead: "What to know before you bring your first character to life. Still stuck? Email support@creatvid.com.",
   faqs: [
     {
@@ -153,7 +176,7 @@ export const TALKING_CHARACTER_PAGE: ModePageContent = {
     },
     {
       q: "How do I make a talking character video with AI?",
-      a: "Describe the character and what it says in CreatVid, choose how it's voiced, the quality and format, then press Generate. CreatVid generates the character video with lip-sync, adds captions and music, and gives you a ready-to-post short.",
+      a: "Describe the character and what it says, choose how it's voiced, the quality and format, then press Generate. CreatVid generates an image of the character from your description, animates it speaking with lip-sync, then adds captions and music.",
     },
     {
       q: "What's the difference between 'voice from video' and 'manual voiceover'?",
@@ -161,19 +184,19 @@ export const TALKING_CHARACTER_PAGE: ModePageContent = {
     },
     {
       q: "Can I make a recurring character for my brand?",
-      a: "Yes. Describe the same character the same way in each brief to keep its look and personality consistent across a series of videos.",
+      a: "Partly. Each video creates the character fresh from your description, so the same description gives a similar character, not an identical one: colors, proportions and outfit details can drift between videos. For a series, reuse one saved description with fixed details (species, colors, clothing, setting) and pick Manual voiceover with the same voice, so at least the voice stays identical.",
     },
     {
       q: "Can I monetize talking character videos?",
-      a: "Yes. Videos you generate on a paid plan can be used commercially, including monetized channels and brand content.",
+      a: "Videos made on a paid plan can be used commercially under our terms, including monetized channels and brand content. Two things to avoid: characters that copy an existing one (a famous cartoon or another brand's mascot), and a channel of near-identical videos that only swap the character. Both put monetization at risk.",
     },
     {
       q: "How much does it cost?",
-      a: "Plans start at $39/month with credits included. Each video uses credits based on the mode, quality and length you pick.",
+      a: `Plans start at $${STARTER_PLAN.monthlyPrice}/month with ${n(STARTER_PLAN.credits)} credits. A 60-second character video uses about ${n(COST_60.characterHigh)} credits at High (720p) and ${n(COST_60.characterUltra)} at Ultra High (1080p), so about ${perMonth(COST_60.characterHigh)} a month at High. Most character bits land in 30 seconds, which costs roughly half.`,
     },
   ],
   cta: {
-    title: "Give your idea a voice today",
+    title: "Give your character a voice",
     lead: "Describe a character, press Generate, and post a talking short in minutes.",
     media: [
       { kind: "sample", sample: SAMPLES.talking },

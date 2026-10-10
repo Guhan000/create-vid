@@ -1,16 +1,18 @@
 import { SAMPLES, STYLE_IMAGES } from "../../landing/landing-samples";
 import type { ModePageContent } from "../mode-pages";
+import { COST_60, STARTER_PLAN, n, perMonth } from "@/lib/content/video-costs";
 
 export const FACELESS_PAGE: ModePageContent = {
   path: "/faceless-videos",
+  updatedAt: "2026-10-10",
   dashboardHref: "/dashboard/create/faceless",
   gradientClass: "bg-cv-mode-faceless",
   ogImage: "faceless.jpg",
   breadcrumb: "Faceless videos",
   meta: {
-    title: "AI Faceless Video Generator for YouTube Shorts, TikTok & Reels | CreatVid",
+    title: "AI Faceless Video Generator for Shorts & TikTok | CreatVid",
     description:
-      "Make faceless videos with AI in minutes. Turn any topic into a scripted, narrated and captioned video for YouTube Shorts, TikTok and Instagram Reels - no camera, no voice recording, no editing.",
+      "Type a topic, get a faceless video: script, AI voiceover, visuals, word-by-word captions and music. Stock footage, animated AI images or full AI video.",
     keywords: [
       "AI faceless video generator",
       "faceless video maker",
@@ -33,7 +35,7 @@ export const FACELESS_PAGE: ModePageContent = {
       { value: "3", label: "visual engines" },
       { value: "10", label: "visual styles" },
       { value: "8", label: "caption looks" },
-      { value: "2-10m", label: "per render" },
+      { value: "~2-10m", label: "typical render" },
     ],
   },
   form: {
@@ -66,15 +68,15 @@ export const FACELESS_PAGE: ModePageContent = {
   },
   looks: {
     title: "Three ways to make a faceless video",
-    lead: "Same brief, three visual engines. Pick the look and budget that fits the channel.",
+    lead: "Same brief, three visual engines. Pick by what the script talks about and how often you post. Costs are for a 60-second video.",
     items: [
       {
         id: "stock",
         label: "Stock footage",
-        body: "Real, licensed clips matched to every line of your script. The fastest, lowest-cost way to run a daily faceless channel.",
+        body: "Licensed stock clips matched to each scene of the script. The cheapest and fastest engine. Works best when the script names things a camera can film; abstract lines get generic footage.",
         media: { kind: "sample", sample: SAMPLES.stock },
         specs: [
-          { label: "Cost", value: "Lowest" },
+          { label: "Cost", value: `${n(COST_60.stock)} credits` },
           { label: "Speed", value: "Fastest" },
         ],
         bestFor: "Daily posting, news, finance, listicles",
@@ -82,10 +84,10 @@ export const FACELESS_PAGE: ModePageContent = {
       {
         id: "moving",
         label: "Moving image",
-        body: "AI images per scene, brought to life with camera drifts, push-ins and parallax. Rich visuals at a lighter credit cost.",
+        body: "An AI image for every scene, animated with slow drifts and zooms. Holds one visual style across the whole video, for far less than full AI video.",
         media: { kind: "image", src: STYLE_IMAGES.find((st) => st.id === "cinematic")?.src ?? "" },
         specs: [
-          { label: "Cost", value: "Balanced" },
+          { label: "Cost", value: `${n(COST_60.movingLow)}-${n(COST_60.movingHigh)} credits` },
           { label: "Speed", value: "Fast" },
         ],
         bestFor: "Explainers, motivation, history, science",
@@ -93,10 +95,10 @@ export const FACELESS_PAGE: ModePageContent = {
       {
         id: "full_ai",
         label: "Full AI video",
-        body: "Every scene generated as moving AI video in your chosen style. The most cinematic option for stories, history and lore.",
+        body: "Every scene generated as a moving AI clip in your chosen style. Shows what no stock library has, like a 1518 street or a hallway that shouldn't exist. Slowest, and worth a closer check: AI video can get hands, text and small details wrong.",
         media: { kind: "sample", sample: SAMPLES.facelessAi },
         specs: [
-          { label: "Cost", value: "Premium" },
+          { label: "Cost", value: `${n(COST_60.fullAiHigh)}-${n(COST_60.fullAiUltra)} credits` },
           { label: "Speed", value: "Slower" },
         ],
         bestFor: "Stories, lore, mysteries, cinematic hooks",
@@ -113,68 +115,104 @@ export const FACELESS_PAGE: ModePageContent = {
     ],
     voices: ["Avery", "Jordan", "Riley", "Morgan", "Casey"],
     items: [
-      { icon: "script", title: "AI script writer", body: "A scene-by-scene script with a hook in the first two seconds, paced for short-form retention." },
-      { icon: "voice", title: "Lifelike AI voiceover", body: "Natural narration from ElevenLabs voices - warm, deep, upbeat or calm - with previews before you render." },
-      { icon: "captions", title: "Word-level captions", body: "Captions timed to every spoken word, styled to stay readable on the busiest frame." },
+      { icon: "script", title: "AI script writer", body: "A scene-by-scene script sized to your length, with the hook in the first line. Or paste your own script." },
+      { icon: "voice", title: "16 narrator voices", body: "ElevenLabs voices in US, UK and Australian accents, from calm storyteller to newsroom. Preview each before you render." },
+      { icon: "captions", title: "Word-level captions", body: "Captions timed to every spoken word, in 8 looks from TikTok bold to Typewriter." },
       { icon: "styles", title: "10 visual styles", body: "Cinematic, anime, claymotion, cyberpunk, vintage film and more, held consistent across every scene." },
-      { icon: "motion", title: "Motion & transitions", body: "Camera moves and scene transitions applied for you, so stills never feel static." },
-      { icon: "music", title: "Background music", body: "Mood-matched tracks mixed under the voice at the right level." },
+      { icon: "motion", title: "Motion & transitions", body: "Camera moves and scene transitions applied for you, so stills never sit still." },
+      { icon: "music", title: "24 music tracks", body: "Sorted by mood, from suspense to upbeat, mixed under the voice at the right level." },
       { icon: "format", title: "Every format", body: "Export 9:16 for Shorts, TikTok and Reels, 16:9 for YouTube, or 1:1 for feeds and ads." },
-      { icon: "schedule", title: "Schedule & auto-post", body: "Drop finished videos on the calendar and CreatVid publishes them for you." },
+      { icon: "schedule", title: "Schedule to YouTube", body: "Connect your channel and CreatVid uploads finished videos at the time you pick. For TikTok and Reels, download the MP4." },
     ],
   },
   steps: {
     title: "How to make a faceless video with AI",
-    lead: "From blank page to a ready-to-post video in three steps - most renders finish in a few minutes.",
+    lead: "Three steps in CreatVid. For the full process, by hand or with AI, read the faceless Shorts guide below.",
     mock: { brief: "Why compound interest beats saving harder", picks: ["Full AI", "Cinematic", "Avery", "60s"] },
     items: [
       { title: "Write a one-line brief", body: "A topic, an angle, or a full script. Add tone and audience if you like." },
       { title: "Pick the look and voice", body: "Choose stock, moving image or full AI, a visual style, a voice and a length." },
-      { title: "Generate and post", body: "Get a captioned, ready-to-post video in minutes, then download or schedule it." },
+      { title: "Generate and post", body: "Get a captioned video, then download it or schedule it to YouTube." },
     ],
   },
   niches: {
-    title: "Faceless video ideas that work",
-    lead: "Faceless content wins where the story matters more than the person telling it.",
+    title: "Faceless niches, with a first line for each",
+    lead: "Faceless content works where the story matters more than the person telling it.",
     items: [
       { title: "History & mysteries", body: "Lost empires, unsolved cases and strange events, told like a trailer.", hook: "In 1518, an entire town danced until they dropped." },
-      { title: "Personal finance", body: "Money habits, investing basics and side-hustle breakdowns.", hook: "Why $5 a day turns into $100,000." },
-      { title: "Science & space", body: "Big ideas explained in 60 seconds with striking visuals.", hook: "There is a planet where it rains glass sideways." },
-      { title: "Motivation & self-improvement", body: "Habits, mindset and quotes over cinematic scenes.", hook: "The 2-minute rule that ended my procrastination." },
+      { title: "Personal finance", body: "Money habits, investing basics and side-hustle breakdowns. Stock footage fits best.", hook: "Why $5 a day turns into $100,000." },
+      { title: "Science & space", body: "One big idea per video, with visuals no camera could get.", hook: "There is a planet where it rains glass sideways." },
+      {
+        title: "Motivation & self-improvement",
+        body: "Habits and mindset, told through one specific moment instead of a slogan.",
+        hook: "The 2-minute rule that ended my procrastination.",
+        niche: "motivation",
+      },
       { title: "Tech & AI explainers", body: "New tools and how things work, simplified for a scrolling audience.", hook: "Your phone knows where you are - even offline." },
-      { title: "Stories & scary tales", body: "Short fiction, creepypasta and Reddit-style stories with a voice that carries.", hook: "The night shift log had one entry that wasn't mine." },
+      {
+        title: "Stories & scary tales",
+        body: "Short fiction and creepypasta with a calm narrator and dark AI scenes.",
+        hook: "The night shift log had one entry that wasn't mine.",
+        niche: "horror-story",
+      },
     ],
   },
-  faqLead: "Everything you need to know before your first faceless video. Still stuck? Email support@creatvid.com.",
+  guides: {
+    title: "Guides and free tools for faceless channels",
+    lead: "The generator does the production. These cover the parts that decide whether a faceless video works: the niche, the hook and the script.",
+    links: [
+      {
+        href: "/blog/how-to-make-faceless-youtube-shorts",
+        label: "How to make faceless YouTube Shorts",
+        note: "All eight steps by hand or with AI, with word counts, export settings and the YouTube rules that decide whether a channel can earn.",
+      },
+      {
+        href: "/tools/youtube-shorts-script-generator",
+        label: "Shorts script generator",
+        note: "A timed 30, 60 or 90 second script with a visual note for every line. Paste it into CreatVid as your brief. Free.",
+      },
+      {
+        href: "/tools/hook-generator",
+        label: "Viral hook generator",
+        note: "Eight opening lines for your topic, one per hook pattern, each with on-screen text. Free.",
+      },
+      {
+        href: "/blog/how-much-does-youtube-pay-for-shorts",
+        label: "How much YouTube pays for Shorts",
+        note: "What faceless Shorts earn per 1,000 engaged views, and why where your viewers live matters more than your niche.",
+      },
+    ],
+  },
+  faqLead: "What to know before your first faceless video. Still stuck? Email support@creatvid.com.",
   faqs: [
     {
       q: "What is a faceless video?",
-      a: "A faceless video is content where no one appears on camera. The story is carried by narration, captions and visuals - stock footage, AI images or AI video. It's the format behind most fast-growing YouTube Shorts, TikTok and Reels channels.",
+      a: "A video where nobody appears on camera. A narrator, captions and visuals carry it: stock footage, AI images or AI video. Common formats are explainers, stories, history and list videos.",
     },
     {
-      q: "How do I make a faceless video with AI?",
-      a: "Type your topic into CreatVid, pick a visual type, style, voice and length, then press Generate. CreatVid writes the script, records the voiceover, creates every scene, syncs captions and adds music, then hands you a finished video.",
+      q: "Stock, moving image or full AI: which should I pick?",
+      a: `Stock for topics a camera can film (money, news, food, places) and for daily posting on a budget: about ${n(COST_60.stock)} credits for 60 seconds. Moving image when you want one illustrated style across the channel, like history or science, at ${n(COST_60.movingLow)} to ${n(COST_60.movingHigh)} credits. Full AI for stories that need scenes no library has, at ${n(COST_60.fullAiHigh)} credits or more.`,
     },
     {
       q: "Can I monetize faceless videos on YouTube?",
-      a: "Yes. Everything you generate on a paid plan can be used commercially, including monetized channels. As with any channel, original scripts and a consistent niche help your videos meet platform monetization policies.",
+      a: "Yes. Faceless channels join the YouTube Partner Program like any other, and videos made on a paid plan can be used commercially under our terms. What YouTube won't pay for is inauthentic content: mass-produced videos that differ only by keyword. CreatVid writes a new script for every brief, but the topic and the angle have to be yours.",
     },
     {
       q: "Do I need to record my voice?",
-      a: "No. Narration is generated with natural ElevenLabs voices, and you can preview each voice before rendering.",
+      a: "No. Pick one of 16 ElevenLabs narrator voices and preview it before rendering. Keep the same voice across a channel so viewers start to recognize it.",
     },
     {
-      q: "How long does it take to make one video?",
-      a: "Usually 2-10 minutes, depending on the visual type, quality and length you choose. Stock videos are quickest; full AI video takes longest.",
+      q: "What can go wrong, and how do I catch it?",
+      a: "Stock search can return loosely matched clips for abstract lines, and AI visuals can get hands, text and small details wrong. The script comes from an AI model too, so check names, dates and numbers. Watch every video once before you post it.",
     },
     {
       q: "How much does it cost?",
-      a: "Plans start at $39/month with credits included. Each video uses credits based on the mode, quality and length you pick.",
+      a: `Plans start at $${STARTER_PLAN.monthlyPrice}/month with ${n(STARTER_PLAN.credits)} credits, which covers about ${perMonth(COST_60.stock)} one-minute stock videos or ${perMonth(COST_60.fullAiHigh)} one-minute full AI videos. Most renders take a few minutes; full AI video takes the longest.`,
     },
   ],
   cta: {
-    title: "Start your faceless channel today",
-    lead: "Type a topic and have a ready-to-post video in minutes.",
+    title: "Make your first faceless video",
+    lead: "Type a topic, pick the look, and have a captioned video ready in minutes.",
     media: [
       { kind: "sample", sample: SAMPLES.facelessAi2 },
       { kind: "sample", sample: SAMPLES.stock },

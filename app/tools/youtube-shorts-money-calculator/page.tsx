@@ -3,7 +3,6 @@ import { ContentCTA, FaqList, HeroBackdrop } from "../../components/content/Cont
 import { ContentShell } from "../../components/content/ContentShell";
 import { breadcrumbLd, faqLd, serialize } from "../../components/content/json-ld";
 import { Reveal } from "../../components/landing/Reveal";
-import { getLandingUser } from "../../components/seo/get-landing-user";
 import { H2, LEAD } from "../../components/seo/section-head";
 import { ShortsMoneyCalculator, type CalculatorParams } from "../../components/tools/shorts-money/ShortsMoneyCalculator";
 import { postPath } from "@/lib/content/blog";
@@ -14,6 +13,10 @@ import { SITE_NAME, SITE_URL } from "@/lib/seo/site";
 import { ArrowRight, Check } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+
+// Rendered per request until page caching is set up. The HTML is the same for
+// every visitor: the header checks sign-in in the browser.
+export const dynamic = "force-dynamic";
 
 const TOOL = getTool("youtube-shorts-money-calculator");
 const PATH = toolPath(TOOL.slug);
@@ -113,7 +116,7 @@ function SourceLink({ source }: { source: { label: string; href: string } }): Re
 
 export default async function ShortsMoneyCalculatorPage({ searchParams }: { searchParams: Promise<CalculatorParams> }): Promise<React.ReactElement> {
   return (
-    <ContentShell user={await getLandingUser()} jsonLd={jsonLd()}>
+    <ContentShell jsonLd={jsonLd()}>
       <section className="relative overflow-hidden px-4 pb-10 pt-8 sm:px-6 lg:px-10 lg:pt-12" aria-labelledby="tool-heading">
         <HeroBackdrop />
         <div className="cv-animate-fade-up relative mx-auto max-w-content">

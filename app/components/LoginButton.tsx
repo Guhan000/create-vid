@@ -1,5 +1,6 @@
 "use client";
 
+import { safeRedirectPath } from "@/lib/auth/safe-redirect";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import { useRouter } from "next/navigation";
@@ -35,8 +36,9 @@ export function LoginButton({
         data: { user },
       } = await createClient().auth.getUser();
 
+      // Already signed in: go where the login would have led (e.g. checkout).
       if (user) {
-        router.push("/dashboard");
+        router.push(safeRedirectPath(nextPath));
         router.refresh();
         return;
       }
