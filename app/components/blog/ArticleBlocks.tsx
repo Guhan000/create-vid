@@ -1,6 +1,7 @@
 import { RedditPostCard } from "../tools/reddit-post/RedditPostCard";
 import { HookPreview } from "../tools/hooks/HookPreview";
 import { ScriptPreview } from "../tools/script/ScriptPreview";
+import { ChannelIdeasPreview } from "../tools/channel-ideas/ChannelIdeasPreview";
 import { CalculatorPreview } from "../tools/shorts-money/CalculatorPreview";
 import { DEFAULT_POST } from "../tools/reddit-post/presets";
 import { buttonClasses } from "../ui/Button";
@@ -198,6 +199,14 @@ const EMBEDS: Record<string, { preview: React.ReactNode; action: string }> = {
       </div>
     ),
     action: "Write my script",
+  },
+  "faceless-channel-ideas": {
+    preview: (
+      <div className="flex justify-center bg-cv-bg-elevated px-4 py-8 sm:px-8">
+        <ChannelIdeasPreview />
+      </div>
+    ),
+    action: "Find my channel",
   },
 };
 

@@ -38,6 +38,8 @@ Check here before you create any page. Add the row **when you start writing**, n
 | ai history video generator | history shorts maker, history video maker, ai history shorts | `/videos/history` | live |
 | facts video generator | did you know video maker, fun facts video maker, ai facts video generator | `/videos/fun-facts` | live |
 | faceless channel ideas generator | youtube niche generator, faceless niche ideas, youtube channel name generator | `/tools/faceless-channel-ideas` | live |
+| faceless youtube channel ideas | faceless channel ideas, faceless youtube niches, best faceless niches | `/blog/faceless-youtube-channel-ideas` | live |
+| history video ideas | history video ideas for youtube, history shorts ideas, history channel ideas | `/blog/history-video-ideas` | live |
 
 > Shorts-earnings keywords: the calculator owns "calculator" intent, the B5 post owns "how much / per 1000 views" intent. B18 (TikTok vs Shorts vs Reels) must stay a cross-platform comparison and link to both, not re-explain the Shorts pool.
 
@@ -107,7 +109,7 @@ No template work needed. Write these while the niche and audience templates are 
 |---|---|---|---|---|---|
 | B1 | best-faceless-video-generators | best faceless video generator | Comparisons | /faceless-videos, tools | todo |
 | B2 | autoshorts-alternatives | autoshorts alternative | Comparisons | /faceless-videos | todo (user approval) |
-| B3 | faceless-youtube-channel-ideas | faceless youtube channel ideas | Ideas | niche pages, T5 | todo |
+| B3 | faceless-youtube-channel-ideas | faceless youtube channel ideas | Ideas | niche pages, T5 | live |
 | B4 | how-to-make-faceless-youtube-shorts | how to make faceless youtube shorts | How-to | /faceless-videos | live |
 | B5 | how-much-does-youtube-pay-for-shorts | how much does youtube pay for shorts | Money | T2 | live |
 | B6 | can-you-monetize-ai-videos-youtube | does youtube monetize ai videos | Money | /faceless-videos | todo |
@@ -115,7 +117,7 @@ No template work needed. Write these while the niche and audience templates are 
 | B8 | how-to-make-minecraft-parkour-videos | minecraft parkour video | How-to | /gameplay-videos | todo |
 | B9 | horror-story-ideas | horror story ideas | Ideas | N1, N12 | live |
 | B10 | motivational-video-ideas | motivational video ideas | Ideas | N2, N6, N16 | live |
-| B11 | history-shorts-ideas | history video ideas for youtube | Ideas | N3, N8, N13 | todo |
+| B11 | history-video-ideas | history video ideas for youtube | Ideas | N3, N8, N13 | live |
 | B12 | how-to-start-true-crime-channel | true crime youtube channel | How-to | N4 | todo |
 | B13 | fun-facts-video-ideas | facts channel ideas | Ideas | N5, N10 | todo |
 | B14 | christian-faceless-channel | christian youtube channel ideas | Ideas | N7 | todo |
@@ -197,3 +199,5 @@ If a day's niche page lacks samples, swap in the next `todo` blog post. Never pu
 | 2026-10-10 | `/tools/faceless-channel-ideas` | Tool | faceless channel ideas generator |
 | 2026-10-10 | `/videos/history` | Niche (live, 1 sample) | ai history video generator |
 | 2026-10-10 | `/videos/fun-facts` | Niche (live, 1 sample) | facts video generator |
+| 2026-10-10 | `/blog/faceless-youtube-channel-ideas` | Blog | faceless youtube channel ideas |
+| 2026-10-10 | `/blog/history-video-ideas` | Blog | history video ideas |

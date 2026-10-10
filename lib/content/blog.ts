@@ -38,6 +38,104 @@ export type BlogPost = {
 
 export const POSTS: BlogPost[] = [
   {
+    slug: "faceless-youtube-channel-ideas",
+    title: "Faceless YouTube Channel Ideas: 24 Niches, Scored",
+    shortTitle: "Faceless channel ideas",
+    description:
+      "24 faceless YouTube channel ideas scored on what decides Shorts income: how long the niche lasts, who watches, what it costs to make and policy risk.",
+    dek: "Most lists stop at the niche name. These 24 are scored on the four things that decide whether a faceless channel lasts: depth, audience, production cost and risk. Plus the format each one needs, what it costs to post daily, and the niches we'd skip.",
+    category: "Ideas",
+    keywords: [
+      "faceless youtube channel ideas",
+      "faceless channel ideas",
+      "faceless youtube niches",
+      "best faceless niches",
+      "youtube channel ideas without showing face",
+    ],
+    author: "author",
+    publishedAt: "2026-10-10",
+    updatedAt: "2026-10-10",
+    readingMinutes: 9,
+    cover: {
+      video: contentAssetUrl("blog/faceless-channel-ideas/cover.mp4"),
+      poster: contentAssetUrl("blog/faceless-channel-ideas/cover.webp"),
+      alt: "A niche scorecard fills in one test at a time, depth, audience, cost and risk, for a different faceless niche in each pass",
+    },
+    ogImage: "blog-faceless-youtube-channel-ideas.jpg",
+    tools: ["faceless-channel-ideas", "youtube-shorts-money-calculator"],
+    modePath: "/faceless-videos",
+    faqs: [
+      {
+        q: "What is the most profitable faceless YouTube niche?",
+        a: "For long videos, finance and business topics usually earn the most per view. For Shorts, the topic matters less than where your viewers live, because Shorts ad money is pooled per country. A finance Short and a history Short watched in the US are paid from the same US pool.",
+      },
+      {
+        q: "Can faceless channels made with AI be monetized?",
+        a: "Yes, if each video is original. YouTube's inauthentic content policy targets mass-produced, near-identical videos, not the tools used to make them. Give every video its own script, angle and structure, and keep realistic AI depictions of real people out of it.",
+      },
+      {
+        q: "How long does a faceless channel take to start earning from Shorts?",
+        a: "Shorts ad revenue needs the full YouTube Partner Program: 1,000 subscribers and 10 million Shorts views in 90 days, rising to 20 million for new applicants from February 2027. There's no set number of videos. Posting daily gives you about 90 chances in each 90-day window.",
+      },
+      {
+        q: "Should I pick a niche I like or one that pays?",
+        a: "One you could make 100 videos about. A well-paying niche you lose interest in by video 20 earns nothing. Among the niches you'd enjoy, choose the one with the audience you want and a format you can afford to post often.",
+      },
+    ],
+    cta: {
+      title: "Pick a niche. Make the first video today.",
+      lead: "Give CreatVid a topic from your niche. It writes the script, adds the voice and visuals, and times the captions to every word.",
+      href: "/dashboard/create/faceless",
+    },
+  },
+  {
+    slug: "history-video-ideas",
+    title: "40 History Video Ideas With the Fact to Check",
+    shortTitle: "40 history video ideas",
+    description:
+      "40 history video ideas for YouTube Shorts, each with an opening line and the one fact the video rests on, so you can check it before you post.",
+    dek: "Forty history ideas sorted by the question each one makes a viewer ask, from \"wait, how?\" to \"how did they get away with it?\". Every one has an opening line and the single fact to check before you render, plus seven famous history \"facts\" that are wrong.",
+    category: "Ideas",
+    keywords: [
+      "history video ideas",
+      "history video ideas for youtube",
+      "history shorts ideas",
+      "history youtube shorts ideas",
+      "history channel ideas",
+    ],
+    author: "author",
+    publishedAt: "2026-10-10",
+    updatedAt: "2026-10-10",
+    readingMinutes: 11,
+    cover: {
+      video: contentAssetUrl("blog/history-video-ideas/cover.mp4"),
+      poster: contentAssetUrl("blog/history-video-ideas/cover.webp"),
+      alt: "History opening lines appear one after another, each tagged with the question it raises and the year it happened",
+    },
+    ogImage: "blog-history-video-ideas.jpg",
+    tools: ["youtube-shorts-script-generator"],
+    modePath: "/faceless-videos",
+    faqs: [
+      {
+        q: "Where do I find history ideas that aren't overused?",
+        a: "Go one step past the famous event. Museum collection pages, local history societies, old newspaper archives and the people mentioned in passing on encyclopedia pages are full of stories other channels haven't told.",
+      },
+      {
+        q: "Can I use old photos and paintings in history Shorts?",
+        a: "Often, yes. In the US, works published more than 95 years ago are in the public domain, and archives like the Library of Congress and Wikimedia Commons state the rights for each image. Newer photos and some photos of artworks can still carry rights, so check each one.",
+      },
+      {
+        q: "How many history ideas should I have before starting a channel?",
+        a: "Enough for your first month: about 30 if you post daily. The groups above give you 40. Pick the two or three questions that suit you and write more of those.",
+      },
+    ],
+    cta: {
+      title: "Pick an idea. Have the Short ready tonight.",
+      lead: "Paste the idea and the fact you checked. CreatVid writes a script that opens on your hook, builds period scenes and times the captions.",
+      href: "/dashboard/create/faceless",
+    },
+  },
+  {
     slug: "motivational-video-ideas",
     title: "50 Motivational Video Ideas for Shorts + Hooks",
     shortTitle: "50 motivational video ideas",

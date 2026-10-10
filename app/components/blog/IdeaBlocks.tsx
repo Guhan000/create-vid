@@ -1,7 +1,9 @@
 import { CopyButton } from "../niche/CopyButton";
 import { buttonClasses } from "../ui/Button";
 import { InViewMotion } from "./InViewMotion";
+import { CHANNEL_FORMATS, PACES, monthlyCost } from "@/lib/content/channel-ideas";
 import { getNiche, nichePath } from "@/lib/content/niches";
+import { n } from "@/lib/content/video-costs";
 import { EXAMPLE_SCRIPT, EXAMPLE_SCRIPT_LENGTH, beatTimings } from "@/lib/content/shorts-script";
 import { cn } from "@/lib/utils";
 import { ArrowRight } from "lucide-react";
@@ -9,8 +11,12 @@ import Link from "next/link";
 
 // MDX blocks for idea-list posts. Registered in mdx-components.tsx.
 
-/** Numbered ideas, each with a ready-to-use opening line. `start` continues numbering across groups. */
-export function IdeaList({ start = 1, items }: { start?: number; items: { idea: string; hook: string }[] }): React.ReactElement {
+/**
+ * Numbered ideas, each with a ready-to-use opening line. `start` continues
+ * numbering across groups. `check` (optional) is the one fact the video rests
+ * on, so readers know what to verify before they render.
+ */
+export function IdeaList({ start = 1, items }: { start?: number; items: { idea: string; hook: string; check?: string }[] }): React.ReactElement {
   return (
     <ol className="flex flex-col gap-3" style={{ listStyle: "none", padding: 0 }}>
       {items.map((it, i) => (
@@ -26,6 +32,13 @@ export function IdeaList({ start = 1, items }: { start?: number; items: { idea: 
                 </span>
                 <CopyButton text={it.hook} label="Copy opening line" className="size-7" />
               </div>
+              {it.check ? (
+                // a div, not a <p>: .cv-prose p sizing would otherwise override text-caption
+                <div className="mt-3 text-caption leading-relaxed text-cv-text-tertiary">
+                  <span className="font-medium text-cv-text-secondary">Fact to check: </span>
+                  {it.check}
+                </div>
+              ) : null}
             </div>
           </div>
         </li>
@@ -180,6 +193,48 @@ export function MotivationShape({ caption }: { caption?: string }): React.ReactE
             </li>
           ))}
         </ol>
+      </div>
+      {caption ? <figcaption className="mt-3 text-center text-caption text-cv-text-tertiary">{caption}</figcaption> : null}
+    </figure>
+  );
+}
+
+/**
+ * What each faceless format costs per 60-second video and per month when
+ * posting daily, with the smallest plan that covers it. Read from the billing
+ * rate card (lib/content/video-costs.ts), so a post never quotes stale prices.
+ */
+export function FormatCosts({ caption }: { caption?: string }): React.ReactElement {
+  const daily = PACES.find((p) => p.id === "daily") ?? PACES[1];
+  return (
+    <figure>
+      <div className="overflow-x-auto rounded-lg border border-cv-border">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Format</th>
+              <th scope="col">What viewers see</th>
+              <th scope="col">Credits per video</th>
+              <th scope="col">Daily, per month</th>
+            </tr>
+          </thead>
+          <tbody>
+            {CHANNEL_FORMATS.map((f) => {
+              const cost = monthlyCost(f.id, daily.id);
+              return (
+                <tr key={f.id}>
+                  <td>{f.name}</td>
+                  <td>{f.what.charAt(0).toUpperCase() + f.what.slice(1)}</td>
+                  <td className="font-mono">{n(cost.perVideo)}</td>
+                  <td>
+                    <span className="font-mono">{n(cost.perMonth)}</span>
+                    <span className="block text-caption text-cv-text-tertiary">{cost.plan ? `${cost.plan} plan` : "Above every plan"}</span>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
       </div>
       {caption ? <figcaption className="mt-3 text-center text-caption text-cv-text-tertiary">{caption}</figcaption> : null}
     </figure>

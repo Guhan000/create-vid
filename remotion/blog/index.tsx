@@ -3,6 +3,7 @@
 import { Composition, Still, registerRoot } from "remotion";
 import { FACELESS_FPS, FACELESS_FRAMES, FacelessCover } from "./FacelessCover";
 import { HOOKS_FPS, HOOKS_FRAMES, HooksCover, HooksOg, type HooksOgProps } from "./HooksCover";
+import { HISTORY_IDEAS_FRAMES, HistoryIdeasCover, IDEAS_FPS, SCORECARD_FRAMES, ScorecardCover } from "./IdeasCovers";
 import { HORROR_FPS, HORROR_FRAMES, HorrorIdeasCover, HorrorOg, type HorrorOgProps } from "./HorrorCover";
 import {
   ChannelIdeasOg,
@@ -106,6 +107,8 @@ const BlogRoot: React.FC = () => (
     <Still id="HistoryOg" component={MotivationOg} width={1200} height={630} defaultProps={HISTORY_OG} />
     <Still id="FactsOg" component={MotivationOg} width={1200} height={630} defaultProps={FACTS_OG} />
     <Still id="ChannelIdeasOg" component={ChannelIdeasOg} width={1200} height={630} defaultProps={CHANNEL_IDEAS_OG} />
+    <Composition id="ScorecardCover" component={ScorecardCover} fps={IDEAS_FPS} width={1280} height={720} durationInFrames={SCORECARD_FRAMES} />
+    <Composition id="HistoryIdeasCover" component={HistoryIdeasCover} fps={IDEAS_FPS} width={1280} height={720} durationInFrames={HISTORY_IDEAS_FRAMES} />
   </>
 );
 

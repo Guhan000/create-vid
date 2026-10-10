@@ -24,6 +24,7 @@ const TITLE = "Faceless Channel Idea Generator (Free)";
 const DESCRIPTION =
   "Turn your interests into 3 faceless channel ideas: names, a ready video setup, monthly cost, likely Shorts pay and 6 first videos. Free, no sign-up.";
 const HOWTO = postPath("how-to-make-faceless-youtube-shorts");
+const NICHES_POST = postPath("faceless-youtube-channel-ideas");
 const CALCULATOR = toolPath("youtube-shorts-money-calculator");
 const OG_IMAGE = contentOgImage("tool-faceless-channel-ideas.jpg", "Faceless channel idea generator - CreatVid");
 
@@ -212,7 +213,11 @@ export default function ChannelIdeasPage(): React.ReactElement {
             ))}
           </ol>
           <p className="mt-6 text-body text-cv-text-secondary">
-            The full process, from niche to posted Short, is in{" "}
+            Want to compare niches side by side first? See{" "}
+            <Link href={NICHES_POST} className="text-cv-text-primary underline-offset-4 hover:underline">
+              24 faceless channel ideas, scored
+            </Link>
+            . The full process, from niche to posted Short, is in{" "}
             <Link href={HOWTO} className="text-cv-text-primary underline-offset-4 hover:underline">
               how to make faceless YouTube Shorts
             </Link>
