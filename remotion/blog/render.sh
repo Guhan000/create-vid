@@ -4,7 +4,7 @@
 # lib/content/assets.ts). Output goes to remotion/blog/out/ (git-ignored);
 # upload its contents to R2 as-is.
 #
-# Usage: bash remotion/blog/render.sh [all|reddit|horror|shorts|hooks|faceless|motivation]   (default: all)
+# Usage: bash remotion/blog/render.sh [all|reddit|horror|shorts|hooks|faceless|motivation|niches-2|channel-ideas]   (default: all)
 # Needs internet (fonts, the R2 gameplay clip) and ImageMagick `convert`.
 set -euo pipefail
 
@@ -84,6 +84,18 @@ if [[ "$WHAT" == all || "$WHAT" == motivation ]]; then
   convert "$TMP/niche-og.png" -quality 85 "$DEST/og/niche-motivation.jpg"
   npx remotion still "$ENTRY" ScriptOg "$TMP/script-og.png"
   convert "$TMP/script-og.png" -quality 85 "$DEST/og/tool-youtube-shorts-script-generator.jpg"
+fi
+
+if [[ "$WHAT" == all || "$WHAT" == niches-2 ]]; then
+  npx remotion still "$ENTRY" HistoryOg "$TMP/history-og.png"
+  convert "$TMP/history-og.png" -quality 85 "$DEST/og/niche-history.jpg"
+  npx remotion still "$ENTRY" FactsOg "$TMP/facts-og.png"
+  convert "$TMP/facts-og.png" -quality 85 "$DEST/og/niche-fun-facts.jpg"
+fi
+
+if [[ "$WHAT" == all || "$WHAT" == channel-ideas ]]; then
+  npx remotion still "$ENTRY" ChannelIdeasOg "$TMP/ideas-og.png"
+  convert "$TMP/ideas-og.png" -quality 85 "$DEST/og/tool-faceless-channel-ideas.jpg"
 fi
 
 find "$DEST" -type f -newer "$ENTRY" -exec ls -lh {} \; 2>/dev/null || find "$DEST" -type f -exec ls -lh {} \;

@@ -2,9 +2,12 @@
 // 1200x630 OG card for the motivation niche page and the OG card for the
 // Shorts script generator. The cover crosses out a poster slogan and swaps in
 // a specific opening line (the rewrites from the post). The script card shows
-// the generator's example from lib/content/shorts-script.ts.
+// the generator's example from lib/content/shorts-script.ts, and the channel
+// ideas card the first example concept from lib/content/channel-ideas.ts.
+// MotivationOg is also the OG card for other niche pages (history, facts).
 // Relative imports only.
 import { AbsoluteFill, Easing, interpolate, useCurrentFrame } from "remotion";
+import { EXAMPLE_INTERESTS, EXAMPLE_RESULT, FORMAT_BY_ID } from "../../lib/content/channel-ideas";
 import { EXAMPLE_SCRIPT, EXAMPLE_SCRIPT_LENGTH, EXAMPLE_SCRIPT_TOPIC, beatTimings } from "../../lib/content/shorts-script";
 import { BODY, C, DISPLAY } from "./theme";
 
@@ -193,6 +196,47 @@ export const ScriptOg: React.FC<ScriptOgProps> = ({ eyebrow, title, accent, subt
                 </span>
               </div>
               <div style={{ fontFamily: BODY, fontWeight: 600, fontSize: 18, lineHeight: 1.35, color: C.text, display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{b.line}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </AbsoluteFill>
+  );
+};
+
+export type ChannelIdeasOgProps = { eyebrow: string; title: string; accent: string; subtitle: string };
+
+/** 1200x630 OG card for the faceless channel idea generator (render as a still). Shows the tool's first example concept. */
+export const ChannelIdeasOg: React.FC<ChannelIdeasOgProps> = ({ eyebrow, title, accent, subtitle }) => {
+  const concept = EXAMPLE_RESULT.concepts[0];
+  return (
+    <AbsoluteFill>
+      <Backdrop />
+      <div style={{ position: "absolute", left: 80, top: 0, bottom: 0, width: 520, display: "flex", alignItems: "center" }}>
+        <Title eyebrow={eyebrow} title={title} accent={accent} subtitle={subtitle} size={58} />
+      </div>
+      <div style={{ position: "absolute", right: 64, top: 0, bottom: 0, display: "flex", alignItems: "center" }}>
+        <div style={{ width: 480, borderRadius: 18, border: `1px solid ${C.borderStrong}`, background: "#08080C", boxShadow: "0 24px 60px rgba(0,0,0,0.55)", overflow: "hidden" }}>
+          <div style={{ padding: "14px 22px", borderBottom: `1px solid ${C.border}`, fontFamily: BODY, fontWeight: 500, fontSize: 16, color: C.text3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+            Ideas for: <span style={{ color: C.text2, fontWeight: 600 }}>{EXAMPLE_INTERESTS}</span>
+          </div>
+          <div style={{ padding: "18px 22px", display: "flex", flexDirection: "column", gap: 12 }}>
+            <div style={{ fontFamily: DISPLAY, fontWeight: 700, fontSize: 26, letterSpacing: "-0.01em", color: C.text }}>{concept.niche}</div>
+            <div style={{ display: "flex", gap: 8 }}>
+              {concept.names.map((name) => (
+                <span key={name} style={{ padding: "4px 12px", borderRadius: 999, border: `1px solid ${C.borderStrong}`, background: C.elevated, fontFamily: BODY, fontWeight: 600, fontSize: 15, color: C.text }}>
+                  {name}
+                </span>
+              ))}
+            </div>
+            <div style={{ fontFamily: BODY, fontWeight: 500, fontSize: 15, color: C.text3 }}>
+              {FORMAT_BY_ID[concept.format].name} · {concept.style} · {concept.voice.split(" - ")[0]}
+            </div>
+          </div>
+          {concept.videos.slice(0, 3).map((v, i) => (
+            <div key={v.title} style={{ display: "flex", gap: 14, padding: "13px 22px", borderTop: `1px solid ${C.border}` }}>
+              <span style={{ fontFamily: MONO, fontSize: 14, color: C.text3, paddingTop: 2 }}>{String(i + 1).padStart(2, "0")}</span>
+              <span style={{ fontFamily: BODY, fontWeight: 600, fontSize: 17, lineHeight: 1.35, color: C.text }}>{v.title}</span>
             </div>
           ))}
         </div>

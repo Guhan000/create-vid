@@ -3,6 +3,7 @@ import { Badge } from "../ui/Badge";
 import { RedditPostCard } from "./reddit-post/RedditPostCard";
 import { HookPreview } from "./hooks/HookPreview";
 import { ScriptPreview } from "./script/ScriptPreview";
+import { ChannelIdeasPreview } from "./channel-ideas/ChannelIdeasPreview";
 import { CalculatorPreview } from "./shorts-money/CalculatorPreview";
 import { DEFAULT_POST } from "./reddit-post/presets";
 import { toolPath, type ToolEntry } from "@/lib/content/tools";
@@ -61,6 +62,15 @@ function ToolPreview({ tool }: { tool: ToolEntry }): React.ReactElement | null {
       <div className="flex h-full items-center justify-center overflow-hidden bg-cv-bg-elevated p-6 sm:p-10">
         <div className="w-full max-w-[420px] transition-transform duration-slow ease-cv group-hover:-translate-y-1 motion-reduce:transition-none">
           <ScriptPreview />
+        </div>
+      </div>
+    );
+  }
+  if (tool.slug === "faceless-channel-ideas") {
+    return (
+      <div className="flex h-full items-center justify-center overflow-hidden bg-cv-bg-elevated p-6 sm:p-10">
+        <div className="w-full max-w-[420px] transition-transform duration-slow ease-cv group-hover:-translate-y-1 motion-reduce:transition-none">
+          <ChannelIdeasPreview />
         </div>
       </div>
     );

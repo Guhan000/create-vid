@@ -4,7 +4,17 @@ import { Composition, Still, registerRoot } from "remotion";
 import { FACELESS_FPS, FACELESS_FRAMES, FacelessCover } from "./FacelessCover";
 import { HOOKS_FPS, HOOKS_FRAMES, HooksCover, HooksOg, type HooksOgProps } from "./HooksCover";
 import { HORROR_FPS, HORROR_FRAMES, HorrorIdeasCover, HorrorOg, type HorrorOgProps } from "./HorrorCover";
-import { MOTIVATION_FPS, MOTIVATION_FRAMES, MotivationCover, MotivationOg, ScriptOg, type MotivationOgProps, type ScriptOgProps } from "./MotivationCover";
+import {
+  ChannelIdeasOg,
+  MOTIVATION_FPS,
+  MOTIVATION_FRAMES,
+  MotivationCover,
+  MotivationOg,
+  ScriptOg,
+  type ChannelIdeasOgProps,
+  type MotivationOgProps,
+  type ScriptOgProps,
+} from "./MotivationCover";
 import { COVER_FPS, COVER_FRAMES, RedditStoryCover } from "./RedditStoryCover";
 import { SHORTS_PAY_FPS, SHORTS_PAY_FRAMES, ShortsPayCover, ShortsPayOg, type ShortsPayOgProps } from "./ShortsPayCover";
 
@@ -47,6 +57,31 @@ const SCRIPT_TOOL_OG: ScriptOgProps = {
   subtitle: "Five timed beats for 30, 60 or 90 seconds, with a visual for every line.",
 };
 
+const HISTORY_OG: MotivationOgProps = {
+  eyebrow: "Video generator · History",
+  title: "AI history video generator",
+  accent: "history",
+  subtitle: "A script that opens at the turning point, period-style AI scenes and a storyteller voice.",
+  hook: "In 1858, London smelled so bad its own Parliament talked about leaving.",
+  badge: "60s · 9:16",
+};
+
+const FACTS_OG: MotivationOgProps = {
+  eyebrow: "Video generator · Facts",
+  title: "Facts video generator",
+  accent: "Facts",
+  subtitle: "One true fact, a hook that states it, a script that proves it and bold captions.",
+  hook: "Sharks are older than trees. About sixty million years older.",
+  badge: "60s · 9:16",
+};
+
+const CHANNEL_IDEAS_OG: ChannelIdeasOgProps = {
+  eyebrow: "Free tool · No sign-up",
+  title: "Faceless channel idea generator",
+  accent: "channel idea",
+  subtitle: "Three concepts from your interests, each with a video setup, monthly cost and six first videos.",
+};
+
 const BlogRoot: React.FC = () => (
   <>
     <Composition
@@ -68,6 +103,9 @@ const BlogRoot: React.FC = () => (
     <Composition id="MotivationCover" component={MotivationCover} fps={MOTIVATION_FPS} width={1280} height={720} durationInFrames={MOTIVATION_FRAMES} />
     <Still id="MotivationOg" component={MotivationOg} width={1200} height={630} defaultProps={MOTIVATION_OG} />
     <Still id="ScriptOg" component={ScriptOg} width={1200} height={630} defaultProps={SCRIPT_TOOL_OG} />
+    <Still id="HistoryOg" component={MotivationOg} width={1200} height={630} defaultProps={HISTORY_OG} />
+    <Still id="FactsOg" component={MotivationOg} width={1200} height={630} defaultProps={FACTS_OG} />
+    <Still id="ChannelIdeasOg" component={ChannelIdeasOg} width={1200} height={630} defaultProps={CHANNEL_IDEAS_OG} />
   </>
 );
 

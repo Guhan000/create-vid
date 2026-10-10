@@ -1,3 +1,5 @@
+import { FUN_FACTS } from "./niches/fun-facts";
+import { HISTORY } from "./niches/history";
 import { HORROR_STORY } from "./niches/horror-story";
 import { MOTIVATION } from "./niches/motivation";
 
@@ -47,7 +49,7 @@ export type NicheEntry = {
   related: { blog?: string; tool?: string; mode: string };
 };
 
-export const NICHES: NicheEntry[] = [HORROR_STORY, MOTIVATION];
+export const NICHES: NicheEntry[] = [HORROR_STORY, MOTIVATION, HISTORY, FUN_FACTS];
 
 export const LIVE_NICHES = NICHES.filter((n) => n.status === "live");
 

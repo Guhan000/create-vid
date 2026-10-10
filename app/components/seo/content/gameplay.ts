@@ -146,7 +146,12 @@ export const GAMEPLAY_PAGE: ModePageContent = {
         hook: "The new neighbor never blinks. I counted.",
         niche: "horror-story",
       },
-      { title: "Did-you-know facts", body: "Fast facts and myths busted over parkour runs.", hook: "Your brain deletes memories while you sleep." },
+      {
+        title: "Did-you-know facts",
+        body: "Fast facts and myths busted over parkour runs.",
+        hook: "Your brain flushes out waste while you sleep.",
+        niche: "fun-facts",
+      },
       { title: "Life lessons", body: "Money, career and relationship lessons told as stories.", hook: "I quit a six-figure job with $400 saved." },
       { title: "Workplace drama", body: "Office villains, petty revenge and wild coworkers.", hook: "My manager took credit, so I took the meeting." },
       { title: "True crime shorts", body: "Heists, scams and mysteries condensed into a minute.", hook: "He stole a $3M violin and played it for years." },

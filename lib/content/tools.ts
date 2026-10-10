@@ -68,10 +68,12 @@ export const TOOLS: ToolEntry[] = [
   },
   {
     slug: "faceless-channel-ideas",
+    updatedAt: "2026-10-10",
     name: "Faceless Channel Idea Generator",
-    summary: "Niche, channel name and first ten video ideas in one go.",
+    summary: "Three channel concepts from your interests, each with names, a ready video setup, monthly cost, likely Shorts pay and six first videos.",
     category: "Channel growth",
-    status: "soon",
+    status: "live",
+    runsOnServer: true,
     icon: "idea",
   },
 ];

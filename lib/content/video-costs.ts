@@ -1,4 +1,5 @@
-import { BILLING_PLANS, estimateVideoCredits } from "@/lib/billing/credits";
+// Relative import: the blog Remotion bundle (OG cards) imports this file and has no "@/" alias.
+import { BILLING_PLANS, estimateVideoCredits } from "../billing/credits";
 
 // Credit costs quoted on the mode and niche pages. Computed from the billing rate card
 // (lib/billing/credits.ts), so the copy can't drift when rates change. Every
@@ -30,4 +31,16 @@ export function n(value: number): string {
 /** Whole 60-second videos the entry plan's monthly credits cover at this cost. */
 export function perMonth(costPerVideo: number): number {
   return Math.floor(STARTER_PLAN.credits / costPerVideo);
+}
+
+/** 30-second versions of the cheapest faceless engines, for daily-posting math. */
+const SHORT = { ...FULL, durationSeconds: 30 } as const;
+export const COST_30 = {
+  stock: estimateVideoCredits({ family: "faceless", videoType: "stock", ...SHORT }).total,
+  movingLow: estimateVideoCredits({ family: "faceless", videoType: "moving", imageQuality: "low", ...SHORT }).total,
+};
+
+/** Smallest plan whose monthly credits cover `credits`, or null when none does. */
+export function planFor(credits: number): (typeof BILLING_PLANS)[number] | null {
+  return BILLING_PLANS.find((p) => p.credits >= credits) ?? null;
 }

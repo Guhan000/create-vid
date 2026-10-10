@@ -35,6 +35,9 @@ Check here before you create any page. Add the row **when you start writing**, n
 | youtube shorts script generator | shorts script generator, ai script generator for shorts, tiktok script generator, 60 second script generator | `/tools/youtube-shorts-script-generator` | live |
 | motivational video ideas | motivational shorts ideas, motivation video ideas for youtube, study motivation video ideas | `/blog/motivational-video-ideas` | live |
 | motivational video generator | motivational shorts maker, ai motivational video maker, motivation video maker | `/videos/motivation` | live |
+| ai history video generator | history shorts maker, history video maker, ai history shorts | `/videos/history` | live |
+| facts video generator | did you know video maker, fun facts video maker, ai facts video generator | `/videos/fun-facts` | live |
+| faceless channel ideas generator | youtube niche generator, faceless niche ideas, youtube channel name generator | `/tools/faceless-channel-ideas` | live |
 
 > Shorts-earnings keywords: the calculator owns "calculator" intent, the B5 post owns "how much / per 1000 views" intent. B18 (TikTok vs Shorts vs Reels) must stay a cross-platform comparison and link to both, not re-explain the Shorts pool.
 
@@ -43,6 +46,10 @@ Check here before you create any page. Add the row **when you start writing**, n
 > Script keywords: T1 owns "script generator" intent. B4 owns "how to write/make" intent and only links to T1; don't add a "how to write a Shorts script" post without first checking it doesn't duplicate B4's Step 3.
 
 > Motivation keywords: B10 owns "ideas", N2 owns "generator / maker". N6 (quotes) and N16 (affirmations) must stay on quotes and affirmations, not general motivation.
+
+> Channel-idea keywords: T5 owns "generator" intent. B3 (faceless channel ideas) must stay a written list of niches with reasoning and link to T5; don't add a generator to it.
+
+> History and facts: N3 owns "history video generator", B11 owns "history video ideas". N5 owns "facts video generator", B13 owns "facts channel ideas". N10 (space) and N8 (mythology) must not re-cover general facts or general history.
 
 > Reddit-story keywords belong to `/gameplay-videos` + the tool + the guide. **Don't create a "reddit story" niche page.** It would compete with all three.
 
@@ -58,9 +65,9 @@ Template is live (`lib/content/niches.ts`, one file per niche in `lib/content/ni
 |---|---|---|---|---|---|---|
 | N1 | horror-story | ai horror story video generator | scary story video generator, creepypasta video maker | Full AI · Cinematic/Vintage Film · George · Typewriter · Pulse In The Dark | B9 | live (1 sample) |
 | N2 | motivation | motivational video generator | motivational shorts maker | Stock · Casey Deep US · Center punch · Cinematic Rise | B10 | live (1 sample) |
-| N3 | history | ai history video generator | history shorts maker | Full AI, vintage-film style | B11 | needs-assets |
+| N3 | history | ai history video generator | history shorts maker | Full AI · Vintage Film/Cinematic · George · Subtitle box · Soft Documentary | B11 | live (1 sample) |
 | N4 | true-crime | true crime video generator | true crime shorts | Stock/moving, calm narrator | B12 | needs-assets |
-| N5 | fun-facts | facts video generator | did you know video maker | Moving/Full AI | B13 | needs-assets |
+| N5 | fun-facts | facts video generator | did you know video maker | Moving image · Digital Art · Riley · Karaoke highlight · Hook Loop | B13 | live (1 sample) |
 | N6 | quotes | quote video generator | stoic quotes video, quote shorts | Stock, minimalist captions | B10 (link) | needs-assets |
 | N7 | bible-stories | bible story video generator | christian video maker | Full AI, cinematic | B14 | needs-assets |
 | N8 | mythology | mythology video generator | greek mythology shorts | Full AI, digital-art style | B11 (link) | needs-assets |
@@ -130,7 +137,7 @@ Registry: `lib/content/tools.ts` (entries with `status: "soon"` already show on 
 | T2 | youtube-shorts-money-calculator | youtube shorts money calculator | Client-only; rates + YPP rules in `lib/content/shorts-pay.ts` (re-check `RATES_CHECKED` quarterly) | live |
 | T3 | hook-generator | viral hook generator | LLM via `/api/tools/hooks`; rate limited in Supabase (`consume_tool_rate_limits`: 5 per 5 min + 10/day per visitor, 2,000/day global, `TOOLS_HOOKS_DAILY_CAP`) | live |
 | T4 | fake-text-message-generator | fake text message generator | Client-only, like the Reddit tool | todo |
-| T5 | faceless-channel-ideas | faceless channel ideas generator | LLM | todo |
+| T5 | faceless-channel-ideas | faceless channel ideas generator | LLM via `/api/tools/channel-ideas` (5 per 5 min + 10/day per visitor, 1,000/day global, `TOOLS_CHANNEL_IDEAS_DAILY_CAP`); 3 concepts with real setup, credit cost per pace and RPM estimate; `?interests=` prefill | live |
 | T6 | youtube-shorts-title-generator | youtube shorts title generator | LLM; new registry entry | todo |
 
 ### Video modes
@@ -187,3 +194,6 @@ If a day's niche page lacks samples, swap in the next `todo` blog post. Never pu
 | 2026-10-10 | `/faceless-videos`, `/gameplay-videos`, `/avatar-videos`, `/talking-character-videos` | Refresh (audit) | Accuracy: auto-post is YouTube-only; per-mode FAQs with real credit costs (`lib/content/video-costs.ts`); limitations stated; in-body links to niches, guides and tools. Gameplay title/H1 now "Reddit story video generator" (its primary keyword). |
 | 2026-10-10 | `/blog/how-to-make-reddit-story-videos` | Refresh (audit) | Post card is not in the render (was "added automatically"); YouTube-only scheduling; worked rewrite example; title shortened. "reddit story video maker" now only on `/gameplay-videos`. |
 | 2026-10-10 | `/videos/motivation`, `/videos` | Refresh (audit) | Motivation: replaced quote-checking overlap with the blog by product-specific stock and cost guidance. Hub: format comparison table. |
+| 2026-10-10 | `/tools/faceless-channel-ideas` | Tool | faceless channel ideas generator |
+| 2026-10-10 | `/videos/history` | Niche (live, 1 sample) | ai history video generator |
+| 2026-10-10 | `/videos/fun-facts` | Niche (live, 1 sample) | facts video generator |

@@ -139,7 +139,12 @@ export const FACELESS_PAGE: ModePageContent = {
     title: "Faceless niches, with a first line for each",
     lead: "Faceless content works where the story matters more than the person telling it.",
     items: [
-      { title: "History & mysteries", body: "Lost empires, unsolved cases and strange events, told like a trailer.", hook: "In 1518, an entire town danced until they dropped." },
+      {
+        title: "History & mysteries",
+        body: "Lost empires, unsolved cases and strange events, told like a trailer.",
+        hook: "In 1518, an entire town danced until they dropped.",
+        niche: "history",
+      },
       { title: "Personal finance", body: "Money habits, investing basics and side-hustle breakdowns. Stock footage fits best.", hook: "Why $5 a day turns into $100,000." },
       { title: "Science & space", body: "One big idea per video, with visuals no camera could get.", hook: "There is a planet where it rains glass sideways." },
       {
@@ -161,6 +166,11 @@ export const FACELESS_PAGE: ModePageContent = {
     title: "Guides and free tools for faceless channels",
     lead: "The generator does the production. These cover the parts that decide whether a faceless video works: the niche, the hook and the script.",
     links: [
+      {
+        href: "/tools/faceless-channel-ideas",
+        label: "Faceless channel idea generator",
+        note: "Three channel concepts from your interests, each with the CreatVid setup, monthly cost and six first videos. Free.",
+      },
       {
         href: "/blog/how-to-make-faceless-youtube-shorts",
         label: "How to make faceless YouTube Shorts",
