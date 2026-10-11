@@ -1,8 +1,9 @@
 # Social Scheduler Worker
 
 Cloudflare Cron dispatches due rows from `scheduled_posts` every minute and
-pushes them into the `creatvid-social-posts` queue. The queue consumer uploads
-the completed `video_generations.video_url` MP4 to YouTube and updates Supabase.
+pushes each platform target into the `creatvid-social-posts` queue. The consumer
+publishes completed MP4s to YouTube, Instagram Reels, and TikTok Direct Post,
+then updates each target and recomputes the parent post status.
 
 Required Cloudflare secrets:
 
@@ -11,20 +12,25 @@ Required Cloudflare secrets:
 - `SOCIAL_TOKEN_ENCRYPTION_KEY`
 - `YOUTUBE_CLIENT_ID`
 - `YOUTUBE_CLIENT_SECRET`
+- `TIKTOK_CLIENT_KEY`
+- `TIKTOK_CLIENT_SECRET`
 
 Queue setup:
 
 ```bash
 wrangler queues create creatvid-social-posts
+wrangler queues create creatvid-social-posts-dlq
 npx wrangler secret put SUPABASE_URL --config wrangler.social-scheduler.jsonc
 npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY --config wrangler.social-scheduler.jsonc
 npx wrangler secret put SOCIAL_TOKEN_ENCRYPTION_KEY --config wrangler.social-scheduler.jsonc
 npx wrangler secret put YOUTUBE_CLIENT_ID --config wrangler.social-scheduler.jsonc
 npx wrangler secret put YOUTUBE_CLIENT_SECRET --config wrangler.social-scheduler.jsonc
+npx wrangler secret put TIKTOK_CLIENT_KEY --config wrangler.social-scheduler.jsonc
+npx wrangler secret put TIKTOK_CLIENT_SECRET --config wrangler.social-scheduler.jsonc
 npx wrangler deploy --config wrangler.social-scheduler.jsonc
 ```
 
-For production, keep only the five credentials above in
+For production, keep only the seven credentials above in
 `.env.social-scheduler.prod`. `SOCIAL_SCHEDULER_BATCH_SIZE` is a normal
 `vars` binding in `wrangler.social-scheduler.jsonc`; it must not be uploaded as
 a secret. Validate and upload the secret file with:
@@ -32,6 +38,16 @@ a secret. Validate and upload the secret file with:
 ```bash
 npm run social-scheduler:secrets:prod
 ```
+
+`SOCIAL_MEDIA_BUCKET` must point to the R2 bucket served from the HTTPS origin
+in `SOCIAL_MEDIA_PUBLIC_BASE_URL`. Verify that origin or URL prefix in the
+TikTok developer portal before using `PULL_FROM_URL`. Configure the
+`social-publish/` prefix to expire after one day so provider copies do not become
+permanent storage. Regenerate binding types after changing the Wrangler config
+with `npm run social-scheduler:types`.
+
+The application-side OAuth, feature flags, provider review, database migration,
+and verification checklist are documented in `docs/social-scheduling-setup.md`.
 
 ## Video Generation Workflow
 

@@ -2,7 +2,8 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "creatvid-social-scheduler",
   "main": "workers/social-scheduler.ts",
-  "compatibility_date": "2026-06-21",
+  "compatibility_date": "2026-10-11",
+  "compatibility_flags": ["nodejs_compat"],
   "triggers": {
     "crons": ["* * * * *"]
   },
@@ -18,8 +19,27 @@
         "queue": "creatvid-social-posts",
         "max_batch_size": 5,
         "max_batch_timeout": 30,
-        "max_retries": 3
+        "max_retries": 3,
+        "retry_delay": 60,
+        "dead_letter_queue": "creatvid-social-posts-dlq"
       }
+    ]
+  },
+  "r2_buckets": [
+    {
+      "binding": "SOCIAL_MEDIA_BUCKET",
+      "bucket_name": "creat-vid1"
+    }
+  ],
+  "secrets": {
+    "required": [
+      "SUPABASE_URL",
+      "SUPABASE_SERVICE_ROLE_KEY",
+      "SOCIAL_TOKEN_ENCRYPTION_KEY",
+      "YOUTUBE_CLIENT_ID",
+      "YOUTUBE_CLIENT_SECRET",
+      "TIKTOK_CLIENT_KEY",
+      "TIKTOK_CLIENT_SECRET"
     ]
   },
   "observability": {
@@ -32,6 +52,8 @@
     }
   },
   "vars": {
-    "SOCIAL_SCHEDULER_BATCH_SIZE": "25"
+    "SOCIAL_SCHEDULER_BATCH_SIZE": "25",
+    "SOCIAL_MEDIA_PUBLIC_BASE_URL": "https://media.creatvid.com",
+    "INSTAGRAM_GRAPH_VERSION": "v24.0"
   }
 }

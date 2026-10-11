@@ -1,0 +1,26 @@
+import { isSocialPlatformEnabled } from "@/lib/social/platforms";
+import { buildTikTokAuthUrl } from "@/lib/social/tiktok";
+import { createClient } from "@/lib/supabase/server";
+import { randomBytes } from "crypto";
+import { NextResponse } from "next/server";
+
+export async function GET(): Promise<NextResponse> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+  if (!user) return NextResponse.redirect(new URL("/", appUrl));
+  if (!isSocialPlatformEnabled("tiktok", user.id)) {
+    return NextResponse.redirect(new URL("/dashboard/schedule-post?connect=disabled", appUrl));
+  }
+
+  const state = randomBytes(24).toString("base64url");
+  const response = NextResponse.redirect(buildTikTokAuthUrl(state));
+  response.cookies.set("cv_tiktok_oauth_state", state, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: 10 * 60,
+  });
+  return response;
+}
