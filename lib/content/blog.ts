@@ -38,6 +38,61 @@ export type BlogPost = {
 
 export const POSTS: BlogPost[] = [
   {
+    slug: "can-you-monetize-ai-videos-on-youtube",
+    title: "Does YouTube Monetize AI Videos? The 2026 Rules",
+    shortTitle: "Monetizing AI videos",
+    description:
+      "Yes, AI videos can earn on YouTube. The four policy rules that decide AI channels, 11 setups rated, when to disclose AI and what to fix before applying.",
+    dek: "YouTube doesn't ban AI. It refuses channels that feel mass-produced, reuse other people's material, exist to shock, or use AI personas for advice. Here are the exact policy lines, eleven common setups and how each fares, and a checklist to run before you apply.",
+    category: "Money",
+    keywords: [
+      "does youtube monetize ai videos",
+      "can you monetize ai videos on youtube",
+      "youtube ai monetization policy",
+      "youtube inauthentic content policy",
+      "ai generated content youtube monetization",
+    ],
+    author: "author",
+    publishedAt: "2026-10-11",
+    updatedAt: "2026-10-11",
+    readingMinutes: 9,
+    cover: {
+      video: contentAssetUrl("blog/ai-monetization/cover.mp4"),
+      poster: contentAssetUrl("blog/ai-monetization/cover.webp"),
+      alt: "A channel review checks a row of AI-made Shorts against YouTube's four monetization rules, passing a varied channel and flagging a templated one",
+    },
+    ogImage: "blog-can-you-monetize-ai-videos-on-youtube.jpg",
+    tools: ["youtube-shorts-money-calculator", "youtube-shorts-title-generator"],
+    modePath: "/faceless-videos",
+    faqs: [
+      {
+        q: "Can a 100% AI-generated YouTube channel be monetized?",
+        a: "Yes, if every video is materially different and adds something: its own story, angle or information. Fully AI-made channels are refused when the videos feel templated or mass-produced, reuse other people's text, or use an AI persona to give health, legal, financial or political advice.",
+      },
+      {
+        q: "Does YouTube demonetize AI voices?",
+        a: "No. AI narration isn't against any monetization rule. Problems start when the voice reads material you didn't create, or imitates a real, identifiable person, which needs the altered or synthetic content label and that person's permission.",
+      },
+      {
+        q: "Do I have to disclose that AI wrote my script?",
+        a: "No. YouTube treats AI help with a video outline, script, thumbnail, title or infographic as production assistance that doesn't need a label. Disclosure is for photorealistic content: real people saying things they didn't, altered footage of real events or places, and realistic scenes that never happened.",
+      },
+      {
+        q: "Does YouTube detect AI-generated content?",
+        a: "Sometimes. It may label videos automatically when they were made with YouTube's own AI tools, carry C2PA content credentials, or are flagged by its internal systems. But detection isn't what costs channels money. The monetization rules are about repetitive, reused or misleading content, whatever made it.",
+      },
+      {
+        q: "What changed in YouTube's AI policy in July 2026?",
+        a: "On July 16, 2026 YouTube added detail to its inauthentic content rules: template-based content that varies little between uploads, content designed to distress viewers, and AI personas on sensitive topics like health, law and finance. Channels with too much of any of these can't earn. The 2025 rules already covered this; the update spelled it out.",
+      },
+    ],
+    cta: {
+      title: "Fast production. Your ideas.",
+      lead: "CreatVid writes a new script for every topic, then adds the voice, visuals and word-by-word captions. You bring the angle that makes each video worth watching.",
+      href: "/dashboard/create/faceless",
+    },
+  },
+  {
     slug: "faceless-youtube-channel-ideas",
     title: "Faceless YouTube Channel Ideas: 24 Niches, Scored",
     shortTitle: "Faceless channel ideas",

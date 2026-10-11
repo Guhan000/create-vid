@@ -25,6 +25,7 @@ const TITLE = "Free Reddit Post Generator for Story Videos (No Sign-Up)";
 const DESCRIPTION =
   "Make a Reddit-style post image for TikTok, Shorts and Reels story videos. Edit the subreddit, title and upvotes, then download a transparent PNG. Free.";
 const GUIDE = postPath("how-to-make-reddit-story-videos");
+const FAKE_TEXT = toolPath("fake-text-message-generator");
 const OG_IMAGE = contentOgImage("tool-reddit-post-generator.jpg", "Reddit post generator - CreatVid");
 
 const FAQS = [
@@ -191,6 +192,13 @@ export default function RedditPostGeneratorPage(): React.ReactElement {
                 className="inline-flex items-center gap-1.5 text-body-lg font-semibold text-cv-text-primary underline-offset-4 hover:underline"
               >
                 Read: How to make Reddit story videos
+                <ArrowRight className="size-4" aria-hidden />
+              </Link>
+              <Link
+                href={FAKE_TEXT}
+                className="inline-flex items-center gap-1.5 text-body-lg font-semibold text-cv-text-primary underline-offset-4 hover:underline"
+              >
+                Chat story instead? Fake text generator
                 <ArrowRight className="size-4" aria-hidden />
               </Link>
             </div>

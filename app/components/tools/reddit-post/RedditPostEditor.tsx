@@ -12,7 +12,7 @@ const MAX_TITLE = 300;
 const MAX_BODY = 1500;
 const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
 
-function Switch({
+export function Switch({
   id,
   checked,
   onChange,

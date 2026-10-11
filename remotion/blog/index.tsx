@@ -16,6 +16,7 @@ import {
   type MotivationOgProps,
   type ScriptOgProps,
 } from "./MotivationCover";
+import { AiPolicyCover, FakeTextOg, POLICY_COVER_FRAMES, POLICY_FPS, TitlesOg, type ToolOgProps } from "./PolicyCovers";
 import { COVER_FPS, COVER_FRAMES, RedditStoryCover } from "./RedditStoryCover";
 import { SHORTS_PAY_FPS, SHORTS_PAY_FRAMES, ShortsPayCover, ShortsPayOg, type ShortsPayOgProps } from "./ShortsPayCover";
 
@@ -83,6 +84,20 @@ const CHANNEL_IDEAS_OG: ChannelIdeasOgProps = {
   subtitle: "Three concepts from your interests, each with a video setup, monthly cost and six first videos.",
 };
 
+const TITLES_TOOL_OG: ToolOgProps = {
+  eyebrow: "Free tool · No sign-up",
+  title: "YouTube Shorts title generator",
+  accent: "title",
+  subtitle: "Eight titles for your Short, one per style, marked for search or the feed.",
+};
+
+const FAKE_TEXT_TOOL_OG: ToolOgProps = {
+  eyebrow: "Free tool · No watermark",
+  title: "Fake text message generator",
+  accent: "text message",
+  subtitle: "A 1080×1920 chat screen, transparent bubbles, or a ZIP with one frame per message.",
+};
+
 const BlogRoot: React.FC = () => (
   <>
     <Composition
@@ -108,6 +123,9 @@ const BlogRoot: React.FC = () => (
     <Still id="FactsOg" component={MotivationOg} width={1200} height={630} defaultProps={FACTS_OG} />
     <Still id="ChannelIdeasOg" component={ChannelIdeasOg} width={1200} height={630} defaultProps={CHANNEL_IDEAS_OG} />
     <Composition id="ScorecardCover" component={ScorecardCover} fps={IDEAS_FPS} width={1280} height={720} durationInFrames={SCORECARD_FRAMES} />
+    <Composition id="AiPolicyCover" component={AiPolicyCover} fps={POLICY_FPS} width={1280} height={720} durationInFrames={POLICY_COVER_FRAMES} />
+    <Still id="TitlesOg" component={TitlesOg} width={1200} height={630} defaultProps={TITLES_TOOL_OG} />
+    <Still id="FakeTextOg" component={FakeTextOg} width={1200} height={630} defaultProps={FAKE_TEXT_TOOL_OG} />
     <Composition id="HistoryIdeasCover" component={HistoryIdeasCover} fps={IDEAS_FPS} width={1280} height={720} durationInFrames={HISTORY_IDEAS_FRAMES} />
   </>
 );

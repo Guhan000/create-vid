@@ -4,7 +4,7 @@
 # lib/content/assets.ts). Output goes to remotion/blog/out/ (git-ignored);
 # upload its contents to R2 as-is.
 #
-# Usage: bash remotion/blog/render.sh [all|reddit|horror|shorts|hooks|faceless|motivation|niches-2|channel-ideas|ideas-posts]   (default: all)
+# Usage: bash remotion/blog/render.sh [all|reddit|horror|shorts|hooks|faceless|motivation|niches-2|channel-ideas|ideas-posts|oct-11]   (default: all)
 # Needs internet (fonts, the R2 gameplay clip) and ImageMagick `convert`.
 set -euo pipefail
 
@@ -105,6 +105,16 @@ if [[ "$WHAT" == all || "$WHAT" == ideas-posts ]]; then
   video HistoryIdeasCover "$DEST/blog/history-video-ideas/cover.mp4"
   poster HistoryIdeasCover 40 "$DEST/blog/history-video-ideas/cover.webp"
   og_from_cover HistoryIdeasCover 40 "$DEST/og/blog-history-video-ideas.jpg"
+fi
+
+if [[ "$WHAT" == all || "$WHAT" == oct-11 ]]; then
+  video AiPolicyCover "$DEST/blog/ai-monetization/cover.mp4"
+  poster AiPolicyCover 0 "$DEST/blog/ai-monetization/cover.webp"
+  og_from_cover AiPolicyCover 0 "$DEST/og/blog-can-you-monetize-ai-videos-on-youtube.jpg"
+  npx remotion still "$ENTRY" TitlesOg "$TMP/titles-og.png"
+  convert "$TMP/titles-og.png" -quality 85 "$DEST/og/tool-youtube-shorts-title-generator.jpg"
+  npx remotion still "$ENTRY" FakeTextOg "$TMP/fake-text-og.png"
+  convert "$TMP/fake-text-og.png" -quality 85 "$DEST/og/tool-fake-text-message-generator.jpg"
 fi
 
 find "$DEST" -type f -newer "$ENTRY" -exec ls -lh {} \; 2>/dev/null || find "$DEST" -type f -exec ls -lh {} \;

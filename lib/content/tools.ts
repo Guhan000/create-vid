@@ -16,7 +16,7 @@ export type ToolEntry = {
   /** Last material change to the page (YYYY-MM-DD), used as the sitemap lastmod. Live tools only. */
   updatedAt?: string;
   /** Lucide icon name used by ToolIcon. */
-  icon: "reddit" | "script" | "hook" | "calculator" | "message" | "idea";
+  icon: "reddit" | "script" | "hook" | "calculator" | "message" | "idea" | "title";
 };
 
 export const TOOLS: ToolEntry[] = [
@@ -60,10 +60,11 @@ export const TOOLS: ToolEntry[] = [
   },
   {
     slug: "fake-text-message-generator",
+    updatedAt: "2026-10-11",
     name: "Fake Text Message Generator",
-    summary: "Chat screenshots for text-story videos, in an iMessage-style layout.",
+    summary: "A text conversation for story videos: a 1080×1920 screen, transparent bubbles, or a ZIP with one frame per message.",
     category: "Story tools",
-    status: "soon",
+    status: "live",
     icon: "message",
   },
   {
@@ -75,6 +76,16 @@ export const TOOLS: ToolEntry[] = [
     status: "live",
     runsOnServer: true,
     icon: "idea",
+  },
+  {
+    slug: "youtube-shorts-title-generator",
+    updatedAt: "2026-10-11",
+    name: "Shorts Title Generator",
+    summary: "Eight titles for your Short, one per style, marked for search or the feed. Add your hook and none of them repeat it.",
+    category: "Writing",
+    status: "live",
+    runsOnServer: true,
+    icon: "title",
   },
 ];
 

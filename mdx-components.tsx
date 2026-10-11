@@ -1,6 +1,7 @@
 import { Callout, Figure, KeyTakeaways, Meme, Step, Steps, TextMeme, ToolEmbed } from "@/app/components/blog/ArticleBlocks";
 import { FormatCosts, IdeaList, MotivationShape, NicheCard, TensionCurve } from "@/app/components/blog/IdeaBlocks";
 import { CalcExample, CountryRpmChart, PoolSplit } from "@/app/components/blog/MoneyBlocks";
+import { AiVerdicts, PolicyMap, UploadsTest } from "@/app/components/blog/PolicyBlocks";
 import { HookAnatomy, HookExamples, HookFix, ShortBeats, WordBudget } from "@/app/components/blog/ShortsBlocks";
 import { StoryPipeline } from "@/app/components/blog/StoryPipeline";
 import { VideoLoop } from "@/app/components/blog/VideoLoop";
@@ -43,6 +44,7 @@ const components: MDXComponents = {
       <table>{children}</table>
     </div>
   ),
+  AiVerdicts,
   CalcExample,
   Callout,
   CountryRpmChart,
@@ -56,6 +58,7 @@ const components: MDXComponents = {
   Meme,
   MotivationShape,
   NicheCard,
+  PolicyMap,
   PoolSplit,
   ShortBeats,
   Step,
@@ -64,6 +67,7 @@ const components: MDXComponents = {
   TensionCurve,
   TextMeme,
   ToolEmbed,
+  UploadsTest,
   VideoLoop,
   WordBudget,
 };

@@ -5,9 +5,12 @@ import { HookPreview } from "./hooks/HookPreview";
 import { ScriptPreview } from "./script/ScriptPreview";
 import { ChannelIdeasPreview } from "./channel-ideas/ChannelIdeasPreview";
 import { CalculatorPreview } from "./shorts-money/CalculatorPreview";
+import { ChatScreen } from "./fake-text/ChatScreen";
+import { DEFAULT_CHAT } from "./fake-text/presets";
+import { TitlePreview } from "./titles/TitlePreview";
 import { DEFAULT_POST } from "./reddit-post/presets";
 import { toolPath, type ToolEntry } from "@/lib/content/tools";
-import { ArrowUpRight, Calculator, FileText, Lightbulb, MessageSquareText, MessagesSquare, Zap } from "lucide-react";
+import { ArrowUpRight, Calculator, FileText, Heading, Lightbulb, MessageSquareText, MessagesSquare, Zap } from "lucide-react";
 import Link from "next/link";
 
 const ICONS = {
@@ -17,6 +20,7 @@ const ICONS = {
   calculator: Calculator,
   message: MessageSquareText,
   idea: Lightbulb,
+  title: Heading,
 } as const;
 
 export function ToolIcon({ icon }: { icon: ToolEntry["icon"] }): React.ReactElement {
@@ -71,6 +75,25 @@ function ToolPreview({ tool }: { tool: ToolEntry }): React.ReactElement | null {
       <div className="flex h-full items-center justify-center overflow-hidden bg-cv-bg-elevated p-6 sm:p-10">
         <div className="w-full max-w-[420px] transition-transform duration-slow ease-cv group-hover:-translate-y-1 motion-reduce:transition-none">
           <ChannelIdeasPreview />
+        </div>
+      </div>
+    );
+  }
+  if (tool.slug === "youtube-shorts-title-generator") {
+    return (
+      <div className="flex h-full items-center justify-center overflow-hidden bg-cv-bg-elevated p-6 sm:p-10">
+        <div className="w-full max-w-[420px] transition-transform duration-slow ease-cv group-hover:-translate-y-1 motion-reduce:transition-none">
+          <TitlePreview />
+        </div>
+      </div>
+    );
+  }
+  if (tool.slug === "fake-text-message-generator") {
+    // Bubbles only, at a fixed size: the full screen is too tall for the card.
+    return (
+      <div className="flex h-full items-center justify-center overflow-hidden bg-cv-bg-elevated p-6 sm:p-10" aria-hidden>
+        <div className="w-[360px] max-w-full origin-center scale-90 transition-transform duration-slow ease-cv group-hover:-translate-y-1 motion-reduce:transition-none">
+          <ChatScreen data={{ ...DEFAULT_CHAT, theme: "dark" }} mode="bubbles" upTo={6} typing={false} />
         </div>
       </div>
     );

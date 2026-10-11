@@ -4,6 +4,9 @@ import { ScriptPreview } from "../tools/script/ScriptPreview";
 import { ChannelIdeasPreview } from "../tools/channel-ideas/ChannelIdeasPreview";
 import { CalculatorPreview } from "../tools/shorts-money/CalculatorPreview";
 import { DEFAULT_POST } from "../tools/reddit-post/presets";
+import { ChatScreen } from "../tools/fake-text/ChatScreen";
+import { DEFAULT_CHAT } from "../tools/fake-text/presets";
+import { TitlePreview } from "../tools/titles/TitlePreview";
 import { buttonClasses } from "../ui/Button";
 import { getTool, toolPath } from "@/lib/content/tools";
 import { cn } from "@/lib/utils";
@@ -207,6 +210,24 @@ const EMBEDS: Record<string, { preview: React.ReactNode; action: string }> = {
       </div>
     ),
     action: "Find my channel",
+  },
+  "youtube-shorts-title-generator": {
+    preview: (
+      <div className="flex justify-center bg-cv-bg-elevated px-4 py-8 sm:px-8">
+        <TitlePreview />
+      </div>
+    ),
+    action: "Write my titles",
+  },
+  "fake-text-message-generator": {
+    preview: (
+      <div className="cv-checker flex justify-center px-4 py-8 sm:px-8" aria-hidden>
+        <div className="w-[360px] max-w-full">
+          <ChatScreen data={DEFAULT_CHAT} mode="bubbles" upTo={6} typing={false} />
+        </div>
+      </div>
+    ),
+    action: "Make a chat",
   },
 };
 

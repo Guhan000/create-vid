@@ -25,6 +25,7 @@ const DESCRIPTION =
   "Type a topic, get 8 opening lines for your Short, one per proven hook pattern, each with on-screen text for the first frame. Free, no sign-up.";
 const GUIDE = postPath("viral-hooks-for-shorts");
 const HOWTO = postPath("how-to-make-faceless-youtube-shorts");
+const TITLES = toolPath("youtube-shorts-title-generator");
 const OG_IMAGE = contentOgImage("tool-hook-generator.jpg", "Viral hook generator - CreatVid");
 
 const FAQS = [
@@ -221,6 +222,12 @@ export default function HookGeneratorPage(): React.ReactElement {
             href="/dashboard/create/faceless"
           >
             <p className="mt-6 text-label text-cv-text-tertiary">
+              Need a title that doesn&apos;t repeat your hook?{" "}
+              <Link href={TITLES} className="text-cv-text-secondary underline-offset-4 hover:text-cv-text-primary hover:underline">
+                Shorts title generator
+              </Link>
+            </p>
+            <p className="mt-2 text-label text-cv-text-tertiary">
               New to faceless Shorts?{" "}
               <Link href={HOWTO} className="text-cv-text-secondary underline-offset-4 hover:text-cv-text-primary hover:underline">
                 How to make faceless YouTube Shorts

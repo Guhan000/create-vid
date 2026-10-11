@@ -40,6 +40,9 @@ Check here before you create any page. Add the row **when you start writing**, n
 | faceless channel ideas generator | youtube niche generator, faceless niche ideas, youtube channel name generator | `/tools/faceless-channel-ideas` | live |
 | faceless youtube channel ideas | faceless channel ideas, faceless youtube niches, best faceless niches | `/blog/faceless-youtube-channel-ideas` | live |
 | history video ideas | history video ideas for youtube, history shorts ideas, history channel ideas | `/blog/history-video-ideas` | live |
+| youtube shorts title generator | shorts title generator, youtube shorts title ideas, ai title generator for shorts, tiktok title generator | `/tools/youtube-shorts-title-generator` | live |
+| fake text message generator | fake text generator, fake text conversation generator, text story generator, fake imessage generator | `/tools/fake-text-message-generator` | live |
+| does youtube monetize ai videos | can you monetize ai videos on youtube, youtube ai monetization policy, youtube inauthentic content policy | `/blog/can-you-monetize-ai-videos-on-youtube` | live |
 
 > Shorts-earnings keywords: the calculator owns "calculator" intent, the B5 post owns "how much / per 1000 views" intent. B18 (TikTok vs Shorts vs Reels) must stay a cross-platform comparison and link to both, not re-explain the Shorts pool.
 
@@ -52,6 +55,12 @@ Check here before you create any page. Add the row **when you start writing**, n
 > Channel-idea keywords: T5 owns "generator" intent. B3 (faceless channel ideas) must stay a written list of niches with reasoning and link to T5; don't add a generator to it.
 
 > History and facts: N3 owns "history video generator", B11 owns "history video ideas". N5 owns "facts video generator", B13 owns "facts channel ideas". N10 (space) and N8 (mythology) must not re-cover general facts or general history.
+
+> Title keywords: T6 owns "title generator" intent. Hooks (T3, B7) own the spoken first line; T6 and its page stay on the written title (search vs feed, length, not repeating the hook). Don't add a "how to write YouTube titles" post without checking it doesn't re-cover the T6 page.
+
+> AI-policy keywords: B6 owns "does YouTube monetize AI videos" and the inauthentic content / disclosure explainer. Other posts (B4, B3, B5, mode pages) mention the policy in a line or a FAQ and link to B6; don't let them grow into a second full explainer.
+
+> Fake-text keywords: T4 owns "generator" intent. B19 owns "how to make fake text story videos" (how-to). `/fake-text-videos` stays blocked until the product ships the mode, then owns "fake text video generator / maker".
 
 > Reddit-story keywords belong to `/gameplay-videos` + the tool + the guide. **Don't create a "reddit story" niche page.** It would compete with all three.
 
@@ -112,7 +121,7 @@ No template work needed. Write these while the niche and audience templates are 
 | B3 | faceless-youtube-channel-ideas | faceless youtube channel ideas | Ideas | niche pages, T5 | live |
 | B4 | how-to-make-faceless-youtube-shorts | how to make faceless youtube shorts | How-to | /faceless-videos | live |
 | B5 | how-much-does-youtube-pay-for-shorts | how much does youtube pay for shorts | Money | T2 | live |
-| B6 | can-you-monetize-ai-videos-youtube | does youtube monetize ai videos | Money | /faceless-videos | todo |
+| B6 | can-you-monetize-ai-videos-on-youtube | does youtube monetize ai videos | Money | /faceless-videos | live |
 | B7 | viral-hooks-for-shorts | viral hooks examples | Ideas | T3 | live |
 | B8 | how-to-make-minecraft-parkour-videos | minecraft parkour video | How-to | /gameplay-videos | todo |
 | B9 | horror-story-ideas | horror story ideas | Ideas | N1, N12 | live |
@@ -125,7 +134,7 @@ No template work needed. Write these while the niche and audience templates are 
 | B16 | how-to-make-top-10-videos | how to make top 10 videos | How-to | N14 | todo |
 | B17 | ai-news-channel-guide | ai news youtube channel | How-to | N15 | todo |
 | B18 | tiktok-vs-shorts-vs-reels-pay | tiktok creator rewards vs youtube shorts | Money | B5 | todo |
-| B19 | how-to-make-fake-text-story-videos | fake text story video | How-to | T4 | blocked (needs T4) |
+| B19 | how-to-make-fake-text-story-videos | fake text story video | How-to | T4 | todo |
 | B20 | revid-alternatives | revid alternative | Comparisons | /faceless-videos | todo (user approval) |
 | B21 | crayo-alternatives | crayo alternative | Comparisons | /gameplay-videos | todo (user approval) |
 
@@ -138,9 +147,9 @@ Registry: `lib/content/tools.ts` (entries with `status: "soon"` already show on 
 | T1 | youtube-shorts-script-generator | youtube shorts script generator | LLM via `/api/tools/script` (5 per 5 min + 10/day per visitor, 2,000/day global, `TOOLS_SCRIPT_DAILY_CAP`); one word-count revision pass; `?brief=` handoff, `?topic=&format=` prefill | live |
 | T2 | youtube-shorts-money-calculator | youtube shorts money calculator | Client-only; rates + YPP rules in `lib/content/shorts-pay.ts` (re-check `RATES_CHECKED` quarterly) | live |
 | T3 | hook-generator | viral hook generator | LLM via `/api/tools/hooks`; rate limited in Supabase (`consume_tool_rate_limits`: 5 per 5 min + 10/day per visitor, 2,000/day global, `TOOLS_HOOKS_DAILY_CAP`) | live |
-| T4 | fake-text-message-generator | fake text message generator | Client-only, like the Reddit tool | todo |
+| T4 | fake-text-message-generator | fake text message generator | Client-only, like the Reddit tool; 360×640 screen drawn with inline styles (`ChatScreen`), 3x export = 1080×1920; ZIP of one frame per message (`zip.ts`, stored, no library); paste-a-script parser | live |
 | T5 | faceless-channel-ideas | faceless channel ideas generator | LLM via `/api/tools/channel-ideas` (5 per 5 min + 10/day per visitor, 1,000/day global, `TOOLS_CHANNEL_IDEAS_DAILY_CAP`); 3 concepts with real setup, credit cost per pace and RPM estimate; `?interests=` prefill | live |
-| T6 | youtube-shorts-title-generator | youtube shorts title generator | LLM; new registry entry | todo |
+| T6 | youtube-shorts-title-generator | youtube shorts title generator | LLM via `/api/tools/titles` (5 per 5 min + 10/day per visitor, 2,000/day global, `TOOLS_TITLES_DAILY_CAP`); 8 styles in `lib/content/titles.ts`; optional hook so titles don't repeat it; `?topic=&hook=` prefill | live |
 
 ### Video modes
 
@@ -201,3 +210,6 @@ If a day's niche page lacks samples, swap in the next `todo` blog post. Never pu
 | 2026-10-10 | `/videos/fun-facts` | Niche (live, 1 sample) | facts video generator |
 | 2026-10-10 | `/blog/faceless-youtube-channel-ideas` | Blog | faceless youtube channel ideas |
 | 2026-10-10 | `/blog/history-video-ideas` | Blog | history video ideas |
+| 2026-10-11 | `/tools/youtube-shorts-title-generator` | Tool | youtube shorts title generator |
+| 2026-10-11 | `/tools/fake-text-message-generator` | Tool | fake text message generator |
+| 2026-10-11 | `/blog/can-you-monetize-ai-videos-on-youtube` | Blog | does youtube monetize ai videos |
