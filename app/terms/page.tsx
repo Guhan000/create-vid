@@ -99,7 +99,7 @@ export default function TermsPage(): React.ReactElement {
           title: "Contact",
           body: (
             <p>
-              For questions about these terms, your account or billing, email <a href="mailto:support@creatvid.com">support@creatvid.com</a>. You can also reach the founder directly at <a href="mailto:guhan@creatvid.com">guhan@creatvid.com</a>.
+              For questions about these terms, your account or billing, email <a href="mailto:support@creatvid.com">support@creatvid.com</a>.
             </p>
           ),
         },

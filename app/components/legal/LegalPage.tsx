@@ -58,13 +58,6 @@ export function LegalPage({
           >
             support@creatvid.com
           </a>
-          , or reach the founder directly at{" "}
-          <a
-            href="mailto:guhan@creatvid.com"
-            className="font-semibold text-cv-text-primary underline underline-offset-2 hover:text-cv-accent"
-          >
-            guhan@creatvid.com
-          </a>
           .
         </footer>
       </div>

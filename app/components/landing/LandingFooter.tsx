@@ -43,7 +43,6 @@ const columns: FooterColumn[] = [
       { label: "Pricing", href: "/#pricing" },
       { label: "FAQ", href: "/#faq" },
       { label: "Support", href: "mailto:support@creatvid.com" },
-      { label: "Contact the founder", href: "mailto:guhan@creatvid.com" },
     ],
   },
   {
@@ -106,14 +105,9 @@ export function LandingFooter(): React.ReactElement {
 
         <div className="flex flex-col gap-3 border-t border-cv-border pt-6 sm:flex-row sm:items-center sm:justify-between">
           <span className="font-mono text-caption text-cv-text-tertiary">© {new Date().getFullYear()} CreatVid. All rights reserved.</span>
-          <div className="flex flex-wrap gap-x-5 gap-y-1">
-            <a href="mailto:support@creatvid.com" className="text-caption text-cv-text-tertiary transition-colors hover:text-cv-text-primary">
-              support@creatvid.com
-            </a>
-            <a href="mailto:guhan@creatvid.com" className="text-caption text-cv-text-tertiary transition-colors hover:text-cv-text-primary">
-              Founder: guhan@creatvid.com
-            </a>
-          </div>
+          <a href="mailto:support@creatvid.com" className="text-caption text-cv-text-tertiary transition-colors hover:text-cv-text-primary">
+            support@creatvid.com
+          </a>
         </div>
       </div>
     </footer>
