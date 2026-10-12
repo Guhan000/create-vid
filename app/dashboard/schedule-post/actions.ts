@@ -1,6 +1,7 @@
 "use server";
 
 import { revokeInstagramConnection } from "@/lib/social/instagram";
+import { revokeFacebookConnection } from "@/lib/social/facebook";
 import { isSocialPlatformEnabled, socialPlatformAvailability } from "@/lib/social/platforms";
 import { revokeThreadsConnection } from "@/lib/social/threads";
 import { getValidTikTokAccessToken, queryTikTokCreatorInfo, revokeTikTokConnection, type TikTokCreatorInfo } from "@/lib/social/tiktok";
@@ -145,6 +146,13 @@ export async function disconnectSocialAccount(accountId: string, platform: Socia
     const account = data as SocialAccountRow;
     if (platform === "youtube") await revokeYouTubeConnection(account);
     if (platform === "instagram") await revokeInstagramConnection(account);
+    if (platform === "facebook") {
+      const { count, error: countError } = await supabase.from("social_accounts")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", user.id).eq("platform", "facebook").neq("id", accountId);
+      if (countError) throw new Error(countError.message);
+      if ((count ?? 0) === 0) await revokeFacebookConnection(account);
+    }
     if (platform === "threads") await revokeThreadsConnection(account);
     if (platform === "tiktok") await revokeTikTokConnection(account);
   } catch (error) {

@@ -7,13 +7,13 @@ export const metadata: Metadata = {
     "How CreatVid collects, uses, shares, protects, retains, and deletes account, video, and connected social-platform data.",
 };
 
-const lastUpdated = "October 11, 2026";
+const lastUpdated = "October 12, 2026";
 
 export default function PrivacyPage(): React.ReactElement {
   return (
     <LegalPage
       title="Privacy Policy"
-      description="This policy explains how CreatVid handles information when you use our AI video creation tools, account features, and optional YouTube, Instagram, or TikTok connections."
+      description="This policy explains how CreatVid handles information when you use our AI video creation tools, account features, and optional YouTube, Facebook, Instagram, Threads, or TikTok connections."
       lastUpdated={lastUpdated}
       sections={[
         {
@@ -33,11 +33,17 @@ export default function PrivacyPage(): React.ReactElement {
           ),
         },
         {
-          title: "Instagram And TikTok Data We Access",
+          title: "Meta Platform And TikTok Data We Access",
           body: (
             <>
               <p>
+                If you connect Facebook, CreatVid requests permission to list Pages you manage, read the selected Page&apos;s basic metadata, and publish Page content. We store the selected Page identifier, name, profile image, available Page tasks, granted permissions, encrypted Page and user access tokens, and token expiry. For a Reel you schedule, we send the selected video, title, and description to the Page and store the returned upload and publishing status, video identifier, and link. CreatVid does not read Facebook follower data or publish unless you explicitly connect a Page and schedule content.
+              </p>
+              <p>
                 If you connect Instagram, CreatVid requests basic professional-account and content-publishing permissions. We store the account identifier, username, account type, profile image, granted permissions, encrypted access token and expiry. For a Reel you schedule, we send the selected video, caption, and Feed-sharing choice to Instagram and store the returned publishing status, media identifier, and link.
+              </p>
+              <p>
+                If you connect Threads, CreatVid requests basic profile and content-publishing permissions. We store the profile identifier, username, profile image, granted permissions, encrypted access token, and expiry. For a post you schedule, we send the selected video and text to Threads and store the returned publishing status, post identifier, and link.
               </p>
               <p>
                 If you connect TikTok, CreatVid requests basic profile and direct video-publishing permissions. We store the account identifier, display name, profile image, granted permissions, encrypted access and refresh tokens, and expirations. Before scheduling, we retrieve TikTok&apos;s current creator identity, allowed visibility choices, interaction restrictions, and maximum video duration. We send the selected video, caption, visibility, interaction choices, commercial-content declarations, consent, and AI-generated indicator to TikTok and store the returned publishing status, identifier, and link.
@@ -114,7 +120,7 @@ export default function PrivacyPage(): React.ReactElement {
                 We store personal information for a period consistent with the purpose for which it was collected. Account, generation, media, and scheduling records are retained while your account is active and they are needed to provide your history and requested services. We may keep limited records longer when needed for security, dispute resolution, or legal obligations. When the applicable retention period ends, we delete or de-identify the data; copies in backups may remain until the normal backup cycle expires.
               </p>
               <p>
-                We retain each connected social-account record and encrypted tokens only while that connection is needed. Disconnecting from the Schedule Post dashboard asks the provider to revoke access and removes the account record, profile details, permissions, stored tokens, and stored external post identifiers and links from CreatVid. Your generated videos and scheduling history may remain after disconnecting and can be deleted separately. Removing data from CreatVid does not delete content already published on YouTube, Instagram, or TikTok; manage that content on the destination platform.
+                We retain each connected social-account record and encrypted tokens only while that connection is needed. Disconnecting from the Schedule Post dashboard asks the provider to revoke access when supported and removes the account record, profile details, permissions, stored tokens, and stored external post identifiers and links from CreatVid. When several Facebook Pages were authorized together, disconnecting one Page removes only that Page from CreatVid; disconnecting the final Page also asks Meta to revoke the Facebook authorization. Your generated videos and scheduling history may remain after disconnecting and can be deleted separately. Removing data from CreatVid does not delete content already published on YouTube, Facebook, Instagram, Threads, or TikTok; manage that content on the destination platform.
               </p>
               <p>
                 To request deletion of your account, generated content, scheduling history, or other personal data, email <a href="mailto:support@creatvid.com" className="text-cv-accent underline underline-offset-2">support@creatvid.com</a> from your account email and tell us what you want removed. We may need to verify your identity before processing the request. We process requests to delete stored YouTube API data as soon as possible and within seven calendar days of your request. For more detail, see our <a href="/data-deletion" className="text-cv-accent underline underline-offset-2">Data Deletion page</a>.

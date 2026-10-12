@@ -36,6 +36,8 @@ test("provider OAuth requests only the publishing scopes", async () => {
   assert.match(facebook, /pages_manage_posts/);
   assert.match(facebook, /FACEBOOK_LOGIN_CONFIG_ID/);
   assert.match(facebook, /config_id/);
+  assert.match(facebook, /revokeFacebookConnection/);
+  assert.match(facebook, /\/me\/permissions/);
   assert.match(threads, /threads_basic/);
   assert.match(threads, /threads_content_publish/);
   assert.match(tiktok, /user\.info\.basic/);
@@ -50,6 +52,23 @@ test("server action enforces flags and uses the atomic RPC", async () => {
   assert.match(actions, /create_scheduled_post_with_targets/);
   assert.match(actions, /consentedAt: new Date\(\)\.toISOString\(\)/);
   assert.match(actions, /isAigc: true/);
+  assert.match(actions, /revokeFacebookConnection/);
+  assert.match(actions, /count: "exact", head: true/);
+});
+
+test("public legal pages disclose every connected publishing platform", async () => {
+  const [privacy, deletion, terms] = await Promise.all([
+    read("app/privacy/page.tsx"),
+    read("app/data-deletion/page.tsx"),
+    read("app/terms/page.tsx"),
+  ]);
+  for (const platform of ["YouTube", "Facebook", "Instagram", "Threads", "TikTok"]) {
+    assert.match(privacy, new RegExp(platform));
+    assert.match(deletion, new RegExp(platform));
+    assert.match(terms, new RegExp(platform));
+  }
+  assert.match(privacy, /encrypted Page and user access tokens/);
+  assert.match(deletion, /disconnecting the final Page/);
 });
 
 test("dashboard exposes all five platforms and target-level retry", async () => {

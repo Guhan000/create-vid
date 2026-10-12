@@ -1,4 +1,6 @@
 import "server-only";
+import type { SocialAccountRow } from "@/lib/types/database";
+import { decryptSecret } from "./encryption";
 
 const FACEBOOK_GRAPH_URL = "https://graph.facebook.com";
 const FACEBOOK_SCOPES = ["pages_show_list", "pages_read_engagement", "pages_manage_posts"];
@@ -93,4 +95,19 @@ export async function fetchFacebookPages(userAccessToken: string): Promise<Faceb
     picture: page.picture?.data?.url ?? null,
     tasks: page.tasks ?? [],
   }] : []);
+}
+
+export async function revokeFacebookConnection(
+  account: Pick<SocialAccountRow, "refresh_token_encrypted">,
+): Promise<void> {
+  if (!account.refresh_token_encrypted) return;
+  const userAccessToken = decryptSecret(account.refresh_token_encrypted);
+  const response = await fetch(`${FACEBOOK_GRAPH_URL}/${graphVersion()}/me/permissions`, {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${userAccessToken}` },
+    cache: "no-store",
+  });
+  if (!response.ok && response.status !== 400 && response.status !== 401) {
+    throw new Error("Could not revoke Facebook access. Revoke CreatVid in Facebook settings and retry.");
+  }
 }
