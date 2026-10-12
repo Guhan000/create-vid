@@ -34,7 +34,10 @@ const query = (sql, args = []) => db.query(sql, args);
 async function user(balance = 0) {
   const id = randomUUID();
   await query('insert into auth.users(id) values($1)', [id]);
-  await query('insert into credit_accounts(user_id, balance) values($1, $2)', [id, balance]);
+  // Most lifecycle scenarios need an explicit fixture balance. Keep those
+  // isolated from the production sign-up grant, which has its own test below.
+  await query('update credit_accounts set balance=$2 where user_id=$1', [id, balance]);
+  await query("delete from credit_transactions where user_id=$1 and source='signup_bonus'", [id]);
   return id;
 }
 async function account(id) { return (await query('select * from refresh_credit_account($1)', [id])).rows[0]; }
@@ -60,6 +63,24 @@ test('migration preserves legacy balance without assuming a paid subscription', 
   assert.equal(a.subscription_balance, 0);
   assert.equal(a.plan_id, "standard");
   assert.equal(a.credit_period_id, null);
+  assert.equal(await ledgerCount(legacyUser, 'signup_bonus'), 0);
+});
+test('new auth users receive one audited 200-credit welcome grant', async () => {
+  const id = randomUUID();
+  await query('insert into auth.users(id) values($1)', [id]);
+  const a = await account(id);
+  const transactions = (await query(`select amount,balance_after,type,source,description,metadata
+    from credit_transactions where user_id=$1 and source='signup_bonus'`, [id])).rows;
+  assert.equal(a.balance, 200);
+  assert.equal(a.subscription_balance, 0);
+  assert.deepEqual(transactions, [{
+    amount: 200,
+    balance_after: 200,
+    type: 'grant',
+    source: 'signup_bonus',
+    description: 'New account welcome credits',
+    metadata: { grant_version: 1 },
+  }]);
 });
 test('atomic reservation and row creation; duplicate submission does not debit twice', async () => {
   const id = await user(500), gen = randomUUID();
