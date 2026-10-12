@@ -30,10 +30,16 @@ export function getFacebookRedirectUri(): string {
 
 export function buildFacebookAuthUrl(state: string): string {
   const url = new URL(`https://www.facebook.com/${graphVersion()}/dialog/oauth`);
+  const configurationId = process.env.FACEBOOK_LOGIN_CONFIG_ID?.trim();
   url.searchParams.set("client_id", requiredEnv("FACEBOOK_APP_ID"));
   url.searchParams.set("redirect_uri", getFacebookRedirectUri());
   url.searchParams.set("response_type", "code");
-  url.searchParams.set("scope", FACEBOOK_SCOPES.join(","));
+  if (configurationId) {
+    url.searchParams.set("config_id", configurationId);
+    url.searchParams.set("override_default_response_type", "true");
+  } else {
+    url.searchParams.set("scope", FACEBOOK_SCOPES.join(","));
+  }
   url.searchParams.set("state", state);
   return url.toString();
 }

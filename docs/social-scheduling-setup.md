@@ -45,8 +45,10 @@ Copy the app ID and app secret into the Next.js application environment as
 
 ### Facebook Pages
 
-In the same Meta developer app, add the Facebook Login for Business/Page
-publishing use case. Configure this exact redirect URI:
+In the same Meta developer app, add **Facebook Login for Business**. Under
+Configurations, create a configuration using **User access token**, allow the
+Pages asset, and include the three permissions below. Copy its Configuration ID
+into `FACEBOOK_LOGIN_CONFIG_ID`. Configure this exact redirect URI:
 
 ```text
 https://creatvid.com/api/social/facebook/callback
@@ -63,9 +65,9 @@ role/task that can create content. CreatVid imports every Page returned by
 `/me/accounts`; each Page then appears as a separate destination. Personal
 Facebook profiles cannot be scheduled through this publishing flow.
 
-Set `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET`, and optionally
-`FACEBOOK_REDIRECT_URI`. The Worker stores and uses Page access tokens and does
-not need the Meta app secret.
+Set `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET`, `FACEBOOK_LOGIN_CONFIG_ID`, and
+optionally `FACEBOOK_REDIRECT_URI`. The Worker stores and uses Page access
+tokens and does not need the Meta app secret.
 
 ### Threads
 
@@ -130,6 +132,7 @@ INSTAGRAM_APP_SECRET=...
 INSTAGRAM_REDIRECT_URI=https://creatvid.com/api/social/instagram/callback
 FACEBOOK_APP_ID=...
 FACEBOOK_APP_SECRET=...
+FACEBOOK_LOGIN_CONFIG_ID=...
 FACEBOOK_REDIRECT_URI=https://creatvid.com/api/social/facebook/callback
 THREADS_APP_ID=...
 THREADS_APP_SECRET=...

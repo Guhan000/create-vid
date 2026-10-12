@@ -34,6 +34,8 @@ test("provider OAuth requests only the publishing scopes", async () => {
   assert.match(facebook, /pages_show_list/);
   assert.match(facebook, /pages_read_engagement/);
   assert.match(facebook, /pages_manage_posts/);
+  assert.match(facebook, /FACEBOOK_LOGIN_CONFIG_ID/);
+  assert.match(facebook, /config_id/);
   assert.match(threads, /threads_basic/);
   assert.match(threads, /threads_content_publish/);
   assert.match(tiktok, /user\.info\.basic/);
