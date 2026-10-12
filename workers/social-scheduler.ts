@@ -81,6 +81,8 @@ const THREADS_GRAPH_URL = "https://graph.threads.net";
 const TIKTOK_API_URL = "https://open.tiktokapis.com/v2";
 const ACCOUNT_RECHECK_INTERVAL_MS = 7 * 24 * 60 * 60 * 1000;
 const STALE_PUBLISH_ATTEMPT_MS = 20 * 60 * 1000;
+const FACEBOOK_STALE_UPLOAD_SESSION_MS = 10 * 60 * 1000;
+const FACEBOOK_STATUS_POLL_ATTEMPTS = 40;
 const MAX_QUEUE_ATTEMPTS = 4;
 const MAX_ERROR_LENGTH = 2000;
 
@@ -434,6 +436,49 @@ function jsonRecord(value: unknown): Record<string, unknown> {
     : {};
 }
 
+async function readBoundedResponseText(response: Response, limit = 4096): Promise<string> {
+  if (!response.body) return "";
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let length = 0;
+  try {
+    while (length < limit) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const remaining = limit - length;
+      const chunk = value.byteLength > remaining ? value.slice(0, remaining) : value;
+      chunks.push(chunk);
+      length += chunk.byteLength;
+      if (value.byteLength > remaining) break;
+    }
+  } finally {
+    await reader.cancel().catch(() => undefined);
+  }
+  const output = new Uint8Array(length);
+  let offset = 0;
+  for (const chunk of chunks) {
+    output.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(output);
+}
+
+function parseJsonRecord(value: string): Record<string, unknown> {
+  try {
+    return jsonRecord(JSON.parse(value));
+  } catch {
+    return {};
+  }
+}
+
+function metaResponseDetail(payload: Record<string, unknown>, raw: string): string | null {
+  const nestedError = jsonRecord(payload.error);
+  const candidate = typeof nestedError.message === "string" ? nestedError.message
+    : typeof payload.message === "string" ? payload.message
+      : raw.trim();
+  return candidate ? candidate.replace(/\s+/g, " ").slice(0, 500) : null;
+}
+
 function instagramSettings(target: ScheduledPostTargetRow): InstagramTargetSettings {
   const value = jsonRecord(target.settings);
   return {
@@ -687,6 +732,74 @@ async function publishToInstagram(
     metadata: { ...metadata, containerId, uploadedBy: "cloudflare-queue" } };
 }
 
+type FacebookVideoStatus = {
+  videoStatus: string | null;
+  uploadingStatus: string | null;
+  processingStatus: string | null;
+  publishingStatus: string | null;
+  errorMessage: string | null;
+};
+
+function normalizedStatus(value: unknown): string | null {
+  return typeof value === "string" ? value.trim().toLowerCase() : null;
+}
+
+async function fetchFacebookVideoStatus(input: {
+  accessToken: string;
+  version: string;
+  videoId: string;
+}): Promise<FacebookVideoStatus> {
+  const statusUrl = new URL(`${FACEBOOK_GRAPH_URL}/${input.version}/${input.videoId}`);
+  statusUrl.searchParams.set("fields", "status");
+  statusUrl.searchParams.set("access_token", input.accessToken);
+  const response = await fetch(statusUrl, { cache: "no-store" });
+  const data = await response.json().catch(() => null) as
+    | { status?: { video_status?: string; uploading_phase?: { status?: string; error?: { message?: string } };
+        processing_phase?: { status?: string; error?: { message?: string } };
+        publishing_phase?: { status?: string; error?: { message?: string } } }; error?: { message?: string } }
+    | null;
+  if (!response.ok) throw new Error(data?.error?.message || `Could not check Facebook Reel status (${response.status}).`);
+  return {
+    videoStatus: normalizedStatus(data?.status?.video_status),
+    uploadingStatus: normalizedStatus(data?.status?.uploading_phase?.status),
+    processingStatus: normalizedStatus(data?.status?.processing_phase?.status),
+    publishingStatus: normalizedStatus(data?.status?.publishing_phase?.status),
+    errorMessage: data?.status?.uploading_phase?.error?.message
+      || data?.status?.processing_phase?.error?.message
+      || data?.status?.publishing_phase?.error?.message
+      || null,
+  };
+}
+
+function facebookUploadFinished(status: FacebookVideoStatus): boolean {
+  return status.uploadingStatus === "complete"
+    || status.processingStatus === "in_progress"
+    || status.processingStatus === "complete"
+    || status.publishingStatus === "in_progress"
+    || status.publishingStatus === "complete"
+    || status.videoStatus === "ready";
+}
+
+function facebookStatusFailed(status: FacebookVideoStatus): boolean {
+  return status.uploadingStatus === "error"
+    || status.processingStatus === "error"
+    || status.publishingStatus === "error";
+}
+
+async function waitForFacebookUpload(input: {
+  accessToken: string;
+  version: string;
+  videoId: string;
+}): Promise<FacebookVideoStatus> {
+  let status = await fetchFacebookVideoStatus(input);
+  for (let attempt = 0; attempt < FACEBOOK_STATUS_POLL_ATTEMPTS; attempt += 1) {
+    if (facebookUploadFinished(status) || facebookStatusFailed(status)) return status;
+    await scheduler.wait(5_000);
+    status = await fetchFacebookVideoStatus(input);
+  }
+  return status;
+}
+
 async function publishToFacebook(
   client: SupabaseClient<Database>,
   job: LoadedPublishJob,
@@ -696,10 +809,45 @@ async function publishToFacebook(
   const settings = facebookSettings(job.target);
   const version = env.FACEBOOK_GRAPH_VERSION ?? "v24.0";
   const metadata = jsonRecord(job.target.metadata);
+  const videoUrl = await ensurePublishableMedia(job, env);
+  const workingMetadata: Record<string, unknown> = {
+    ...metadata,
+    publishableMediaUrl: videoUrl,
+  };
   let videoId = typeof metadata.facebookVideoId === "string" ? metadata.facebookVideoId : null;
   let uploadUrl = typeof metadata.facebookUploadUrl === "string" ? metadata.facebookUploadUrl : null;
   let uploaded = metadata.facebookUploaded === true;
   let finished = metadata.facebookFinished === true;
+  const sessionStartedAt = typeof metadata.facebookSessionStartedAt === "string"
+    ? Date.parse(metadata.facebookSessionStartedAt) : Number.NaN;
+
+  if (videoId && uploadUrl && !uploaded) {
+    const existingStatus = await fetchFacebookVideoStatus({ accessToken, version, videoId });
+    if (facebookUploadFinished(existingStatus)) {
+      uploaded = true;
+    } else if (facebookStatusFailed(existingStatus)) {
+      videoId = null;
+      uploadUrl = null;
+      finished = false;
+    } else if (existingStatus.uploadingStatus === "in_progress") {
+      const sessionIsStale = !Number.isFinite(sessionStartedAt)
+        || sessionStartedAt < Date.now() - FACEBOOK_STALE_UPLOAD_SESSION_MS;
+      if (sessionIsStale) {
+        videoId = null;
+        uploadUrl = null;
+        finished = false;
+      } else {
+        const settled = await waitForFacebookUpload({ accessToken, version, videoId });
+        if (facebookStatusFailed(settled)) {
+          throw new Error(settled.errorMessage || "Facebook rejected the hosted Reel upload.");
+        }
+        if (!facebookUploadFinished(settled)) {
+          throw new Error("Facebook is still fetching the hosted Reel. It will be retried.");
+        }
+        uploaded = true;
+      }
+    }
+  }
 
   if (!videoId || !uploadUrl) {
     const startUrl = new URL(`${FACEBOOK_GRAPH_URL}/${version}/me/video_reels`);
@@ -714,27 +862,41 @@ async function publishToFacebook(
     }
     videoId = data.video_id;
     uploadUrl = data.upload_url;
+    uploaded = false;
+    finished = false;
     const { error } = await client.from("scheduled_post_targets").update({
-      metadata: { ...metadata, facebookVideoId: videoId, facebookUploadUrl: uploadUrl },
+      metadata: { ...workingMetadata, facebookVideoId: videoId, facebookUploadUrl: uploadUrl,
+        facebookSessionStartedAt: new Date().toISOString(), facebookUploaded: false, facebookFinished: false },
     }).eq("id", job.target.id);
     if (error) throw new Error(error.message);
   }
 
   if (!uploaded) {
-    const videoUrl = await ensurePublishableMedia(job, env);
     const response = await fetch(uploadUrl, {
       method: "POST",
       headers: { Authorization: `OAuth ${accessToken}`, file_url: videoUrl },
     });
-    const data = await response.json().catch(() => null) as
-      | { success?: boolean; error?: { message?: string } }
-      | null;
-    if (!response.ok || data?.success !== true) {
-      throw new Error(data?.error?.message || "Facebook Reel upload failed.");
+    const raw = await readBoundedResponseText(response);
+    const data = parseJsonRecord(raw);
+    const reportedSuccess = data.success === true || data.success === "true";
+    if (!response.ok || !reportedSuccess) {
+      const settled = await waitForFacebookUpload({ accessToken, version, videoId });
+      if (facebookStatusFailed(settled)) {
+        throw new Error(settled.errorMessage
+          || metaResponseDetail(data, raw)
+          || `Facebook Reel upload failed (${response.status}).`);
+      }
+      if (!facebookUploadFinished(settled)) {
+        const detail = metaResponseDetail(data, raw);
+        throw new Error(detail
+          ? `Facebook Reel upload failed (${response.status}): ${detail}`
+          : `Facebook is still fetching the hosted Reel (${response.status}). It will be retried.`);
+      }
     }
     uploaded = true;
     const { error } = await client.from("scheduled_post_targets").update({
-      metadata: { ...metadata, facebookVideoId: videoId, facebookUploadUrl: uploadUrl, facebookUploaded: true },
+      metadata: { ...workingMetadata, facebookVideoId: videoId, facebookUploadUrl: uploadUrl,
+        facebookSessionStartedAt: new Date().toISOString(), facebookUploaded: true, facebookFinished: false },
     }).eq("id", job.target.id);
     if (error) throw new Error(error.message);
   }
@@ -748,42 +910,42 @@ async function publishToFacebook(
     if (settings.description) finishUrl.searchParams.set("description", settings.description);
     if (settings.title) finishUrl.searchParams.set("title", settings.title);
     const response = await fetch(finishUrl, { method: "POST" });
-    const data = await response.json().catch(() => null) as
-      | { success?: boolean; error?: { message?: string } }
-      | null;
-    if (!response.ok || data?.success !== true) {
-      throw new Error(data?.error?.message || "Facebook Reel publishing failed.");
+    const raw = await readBoundedResponseText(response);
+    const data = parseJsonRecord(raw);
+    if (!response.ok || (data.success !== true && data.success !== "true")) {
+      const status = await fetchFacebookVideoStatus({ accessToken, version, videoId });
+      const publishingStarted = status.publishingStatus === "in_progress"
+        || status.publishingStatus === "complete"
+        || status.videoStatus === "ready";
+      if (facebookStatusFailed(status)) {
+        throw new Error(status.errorMessage
+          || metaResponseDetail(data, raw)
+          || `Facebook Reel publishing failed (${response.status}).`);
+      }
+      if (!publishingStarted) {
+        throw new Error(metaResponseDetail(data, raw)
+          || `Facebook Reel publishing failed (${response.status}).`);
+      }
     }
     finished = true;
     const { error } = await client.from("scheduled_post_targets").update({
-      metadata: { ...metadata, facebookVideoId: videoId, facebookUploadUrl: uploadUrl,
+      metadata: { ...workingMetadata, facebookVideoId: videoId, facebookUploadUrl: uploadUrl,
         facebookUploaded: true, facebookFinished: true },
     }).eq("id", job.target.id);
     if (error) throw new Error(error.message);
   }
 
-  for (let attempt = 0; attempt < 40; attempt += 1) {
-    const statusUrl = new URL(`${FACEBOOK_GRAPH_URL}/${version}/${videoId}`);
-    statusUrl.searchParams.set("fields", "status");
-    statusUrl.searchParams.set("access_token", accessToken);
-    const response = await fetch(statusUrl, { cache: "no-store" });
-    const data = await response.json().catch(() => null) as
-      | { status?: { video_status?: string; processing_phase?: { status?: string; error?: { message?: string } };
-          publishing_phase?: { status?: string; error?: { message?: string } } }; error?: { message?: string } }
-      | null;
-    if (!response.ok) throw new Error(data?.error?.message || "Could not check Facebook Reel status.");
-    const processing = data?.status?.processing_phase?.status;
-    const publishing = data?.status?.publishing_phase?.status;
-    if (processing === "error" || publishing === "error") {
-      throw new Error(data?.status?.processing_phase?.error?.message
-        || data?.status?.publishing_phase?.error?.message || "Facebook Reel processing failed.");
+  for (let attempt = 0; attempt < FACEBOOK_STATUS_POLL_ATTEMPTS; attempt += 1) {
+    const status = await fetchFacebookVideoStatus({ accessToken, version, videoId });
+    if (facebookStatusFailed(status)) {
+      throw new Error(status.errorMessage || "Facebook Reel processing failed.");
     }
-    if (publishing === "complete" || data?.status?.video_status === "ready") {
+    if (status.publishingStatus === "complete" || status.videoStatus === "ready") {
       return {
         externalPostId: videoId,
         externalUrl: job.account.platform_account_id
           ? `https://www.facebook.com/${job.account.platform_account_id}/videos/${videoId}` : null,
-        metadata: { ...metadata, facebookVideoId: videoId, facebookUploadUrl: uploadUrl,
+        metadata: { ...workingMetadata, facebookVideoId: videoId, facebookUploadUrl: uploadUrl,
           facebookUploaded: uploaded, facebookFinished: finished, uploadedBy: "cloudflare-queue" },
       };
     }
