@@ -76,6 +76,7 @@ export type ScheduledPostStatus =
   | "queued"
   | "uploading"
   | "published"
+  | "partially_published"
   | "failed"
   | "cancelled";
 export type ScheduledPostTargetStatus =
@@ -87,6 +88,35 @@ export type ScheduledPostTargetStatus =
   | "failed"
   | "cancelled";
 export type YouTubePrivacyStatus = "public" | "unlisted" | "private";
+export type TikTokPrivacyLevel =
+  | "PUBLIC_TO_EVERYONE"
+  | "FOLLOWER_OF_CREATOR"
+  | "MUTUAL_FOLLOW_FRIENDS"
+  | "SELF_ONLY";
+export type YouTubeTargetSettings = {
+  title: string;
+  description: string;
+  privacyStatus: YouTubePrivacyStatus;
+};
+export type InstagramTargetSettings = {
+  caption: string;
+  shareToFeed: boolean;
+};
+export type TikTokTargetSettings = {
+  caption: string;
+  privacyLevel: TikTokPrivacyLevel;
+  allowComment: boolean;
+  allowDuet: boolean;
+  allowStitch: boolean;
+  brandContent: boolean;
+  brandOrganic: boolean;
+  isAigc: true;
+  consentedAt: string;
+};
+export type SocialTargetSettings =
+  | YouTubeTargetSettings
+  | InstagramTargetSettings
+  | TikTokTargetSettings;
 export type CreditTransactionType = "grant" | "debit" | "refund" | "adjustment";
 
 export type VideoGenerationMusicSettings = {
@@ -359,7 +389,11 @@ export type ScheduledPostTargetRow = {
   external_post_id: string | null;
   external_url: string | null;
   error_message: string | null;
+  settings: Json;
   metadata: Json;
+  published_at: string | null;
+  attempt_count: number;
+  last_attempt_at: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -371,12 +405,19 @@ export type ScheduledPostTargetInsert = Pick<
   | "platform"
   | "social_account_id"
   | "status"
+  | "settings"
   | "metadata"
 > &
   Partial<
     Pick<
       ScheduledPostTargetRow,
-      "id" | "external_post_id" | "external_url" | "error_message"
+      | "id"
+      | "external_post_id"
+      | "external_url"
+      | "error_message"
+      | "published_at"
+      | "attempt_count"
+      | "last_attempt_at"
     >
   >;
 
@@ -565,6 +606,22 @@ export type Database = {
       };
       refresh_due_credit_accounts: { Args: { p_limit?: number }; Returns: number };
       consume_tool_rate_limits: { Args: { p_buckets: ToolRateLimitBucket[] }; Returns: ToolRateLimitResult };
+      create_scheduled_post_with_targets: {
+        Args: {
+          p_video_generation_id: string;
+          p_title: string;
+          p_description: string;
+          p_scheduled_at: string;
+          p_timezone: string;
+          p_youtube_privacy_status: string;
+          p_targets: Json;
+        };
+        Returns: string;
+      };
+      recompute_scheduled_post_status: {
+        Args: { p_scheduled_post_id: string };
+        Returns: string;
+      };
     };
     Enums: Record<never, never>;
     CompositeTypes: Record<never, never>;

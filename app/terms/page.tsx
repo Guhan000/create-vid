@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   description: "Terms for using CreatVid's AI video generation and social scheduling features.",
 };
 
-const lastUpdated = "October 10, 2026";
+const lastUpdated = "October 11, 2026";
 
 export default function TermsPage(): React.ReactElement {
   return (
@@ -27,7 +27,7 @@ export default function TermsPage(): React.ReactElement {
           title: "Accounts",
           body: (
             <p>
-              You must provide accurate account information and keep your login credentials secure. You are responsible for activity under your account, including connected YouTube accounts and scheduled uploads.
+              You must provide accurate account information and keep your login credentials secure. You are responsible for activity under your account, including connected social accounts and scheduled publishes.
             </p>
           ),
         },
@@ -35,7 +35,7 @@ export default function TermsPage(): React.ReactElement {
           title: "Acceptable Use",
           body: (
             <p>
-              Do not use CreatVid to create, upload, or distribute unlawful, infringing, deceptive, abusive, harmful, or platform-violating content. You must follow applicable laws and the terms of any third-party platform you connect, including YouTube.
+              Do not use CreatVid to create, upload, or distribute unlawful, infringing, deceptive, abusive, harmful, or platform-violating content. You must follow applicable laws and the terms of every third-party platform you connect.
             </p>
           ),
         },
@@ -59,7 +59,7 @@ export default function TermsPage(): React.ReactElement {
           title: "Connected Platforms",
           body: (
             <p>
-              If you connect YouTube or another social platform, you authorize CreatVid to use the granted permissions to perform actions you request, such as scheduling or uploading videos. By using CreatVid&apos;s YouTube features, you agree to be bound by the <a href="https://www.youtube.com/t/terms" className="text-cv-accent underline underline-offset-2">YouTube Terms of Service</a>. You can disconnect connected accounts from the dashboard or revoke access through the platform provider.
+              If you connect YouTube, Instagram, or TikTok, you authorize CreatVid to use the granted permissions to perform actions you request, such as scheduling and publishing videos. You are also bound by the applicable <a href="https://www.youtube.com/t/terms" className="text-cv-accent underline underline-offset-2">YouTube Terms</a>, <a href="https://help.instagram.com/581066165581870" className="text-cv-accent underline underline-offset-2">Instagram Terms</a>, and <a href="https://www.tiktok.com/legal/terms-of-service" className="text-cv-accent underline underline-offset-2">TikTok Terms</a>. You can disconnect accounts from the dashboard or revoke access through the provider.
             </p>
           ),
         },

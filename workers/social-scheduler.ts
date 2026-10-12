@@ -1,29 +1,25 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { SocialSchedulerEnv } from "./social-scheduler-env";
 import type {
   Database,
+  Json,
   ScheduledPostRow,
   ScheduledPostTargetRow,
   SocialAccountRow,
+  SocialPlatformId,
+  TikTokPrivacyLevel,
+  TikTokTargetSettings,
+  InstagramTargetSettings,
+  YouTubeTargetSettings,
   VideoGenerationRow,
   YouTubePrivacyStatus,
 } from "../lib/types/database";
 
-type Env = {
-  SOCIAL_POST_QUEUE: Queue<SocialPostQueueMessage>;
-  SUPABASE_URL: string;
-  SUPABASE_SERVICE_ROLE_KEY: string;
-  SOCIAL_TOKEN_ENCRYPTION_KEY: string;
-  YOUTUBE_CLIENT_ID: string;
-  YOUTUBE_CLIENT_SECRET: string;
-  SOCIAL_SCHEDULER_BATCH_SIZE?: string;
-};
-
-type Queue<Body> = {
-  send(body: Body): Promise<void>;
-};
+type Env = SocialSchedulerEnv;
 
 type Message<Body> = {
   body: Body;
+  attempts: number;
   ack(): void;
   retry(): void;
 };
@@ -48,7 +44,7 @@ type WorkerEntrypoint = {
 type SocialPostQueueMessage = {
   scheduledPostId: string;
   targetId: string;
-  platform: "youtube" | "instagram" | "tiktok";
+  platform: SocialPlatformId;
   enqueuedAt: string;
 };
 
@@ -69,9 +65,19 @@ type YouTubeUploadResult = {
   videoUrl: string;
 };
 
+type PublishResult = {
+  externalPostId: string;
+  externalUrl: string | null;
+  metadata: Json;
+};
+
 const YOUTUBE_TOKEN_URL = "https://oauth2.googleapis.com/token";
 const GOOGLE_USERINFO_URL = "https://www.googleapis.com/oauth2/v2/userinfo";
+const INSTAGRAM_GRAPH_URL = "https://graph.instagram.com";
+const TIKTOK_API_URL = "https://open.tiktokapis.com/v2";
 const ACCOUNT_RECHECK_INTERVAL_MS = 7 * 24 * 60 * 60 * 1000;
+const STALE_PUBLISH_ATTEMPT_MS = 20 * 60 * 1000;
+const MAX_QUEUE_ATTEMPTS = 4;
 const MAX_ERROR_LENGTH = 2000;
 
 class RevokedGoogleAuthorizationError extends Error {}
@@ -418,22 +424,330 @@ async function uploadVideoToYouTube(input: {
   };
 }
 
+function jsonRecord(value: unknown): Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : {};
+}
+
+function instagramSettings(target: ScheduledPostTargetRow): InstagramTargetSettings {
+  const value = jsonRecord(target.settings);
+  return {
+    caption: typeof value.caption === "string" ? value.caption.slice(0, 2200) : "",
+    shareToFeed: value.shareToFeed !== false,
+  };
+}
+
+function tiktokSettings(target: ScheduledPostTargetRow): TikTokTargetSettings {
+  const value = jsonRecord(target.settings);
+  const privacy = typeof value.privacyLevel === "string"
+    ? value.privacyLevel as TikTokPrivacyLevel
+    : "SELF_ONLY";
+  return {
+    caption: typeof value.caption === "string" ? value.caption.slice(0, 2200) : "",
+    privacyLevel: privacy,
+    allowComment: value.allowComment === true,
+    allowDuet: value.allowDuet === true,
+    allowStitch: value.allowStitch === true,
+    brandContent: value.brandContent === true,
+    brandOrganic: value.brandOrganic === true,
+    isAigc: true,
+    consentedAt: typeof value.consentedAt === "string" ? value.consentedAt : "",
+  };
+}
+
+function youtubeSettings(job: LoadedPublishJob): YouTubeTargetSettings {
+  const value = jsonRecord(job.target.settings);
+  return {
+    title: typeof value.title === "string" ? value.title.slice(0, 100) : job.post.title,
+    description: typeof value.description === "string" ? value.description.slice(0, 5000) : job.post.description,
+    privacyStatus: value.privacyStatus === "private" || value.privacyStatus === "unlisted"
+      ? value.privacyStatus
+      : job.post.youtube_privacy_status,
+  };
+}
+
+async function getValidInstagramAccessToken(
+  client: SupabaseClient<Database>,
+  account: SocialAccountRow,
+  env: Env,
+): Promise<string> {
+  const accessToken = await decryptSecret(account.access_token_encrypted, env);
+  const expiresAt = account.expires_at ? new Date(account.expires_at).getTime() : 0;
+  if (expiresAt > Date.now() + 7 * 24 * 60 * 60 * 1000) return accessToken;
+  const url = new URL(`${INSTAGRAM_GRAPH_URL}/refresh_access_token`);
+  url.searchParams.set("grant_type", "ig_refresh_token");
+  url.searchParams.set("access_token", accessToken);
+  const response = await fetch(url, { cache: "no-store" });
+  const data = await response.json().catch(() => null) as
+    | { access_token?: string; expires_in?: number; error?: { message?: string } }
+    | null;
+  if (!response.ok || !data?.access_token) {
+    await client.from("social_accounts").update({ status: "needs_reauth" }).eq("id", account.id);
+    throw new Error(data?.error?.message || "Instagram account needs reconnecting.");
+  }
+  const { error } = await client.from("social_accounts").update({
+    access_token_encrypted: await encryptSecret(data.access_token, env),
+    expires_at: data.expires_in ? new Date(Date.now() + data.expires_in * 1000).toISOString() : null,
+    status: "connected",
+    last_verified_at: new Date().toISOString(),
+  }).eq("id", account.id);
+  if (error) throw new Error(`Could not persist refreshed Instagram token: ${error.message}`);
+  return data.access_token;
+}
+
+async function getValidTikTokAccessToken(
+  client: SupabaseClient<Database>,
+  account: SocialAccountRow,
+  env: Env,
+): Promise<string> {
+  const expiresAt = account.expires_at ? new Date(account.expires_at).getTime() : 0;
+  if (expiresAt > Date.now() + 60_000) return decryptSecret(account.access_token_encrypted, env);
+  if (!account.refresh_token_encrypted) throw new Error("TikTok account needs reconnecting.");
+  const response = await fetch(`${TIKTOK_API_URL}/oauth/token/`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      client_key: env.TIKTOK_CLIENT_KEY,
+      client_secret: env.TIKTOK_CLIENT_SECRET,
+      grant_type: "refresh_token",
+      refresh_token: await decryptSecret(account.refresh_token_encrypted, env),
+    }),
+  });
+  const data = await response.json().catch(() => null) as
+    | { access_token?: string; refresh_token?: string; expires_in?: number; scope?: string; error?: string; error_description?: string }
+    | null;
+  if (!response.ok || !data?.access_token || !data.refresh_token) {
+    await client.from("social_accounts").update({ status: "needs_reauth" }).eq("id", account.id);
+    throw new Error(data?.error_description || data?.error || "TikTok account needs reconnecting.");
+  }
+  const { error } = await client.from("social_accounts").update({
+    access_token_encrypted: await encryptSecret(data.access_token, env),
+    refresh_token_encrypted: await encryptSecret(data.refresh_token, env),
+    expires_at: data.expires_in ? new Date(Date.now() + data.expires_in * 1000).toISOString() : null,
+    scopes: data.scope?.split(",").filter(Boolean) ?? account.scopes,
+    status: "connected",
+    last_verified_at: new Date().toISOString(),
+  }).eq("id", account.id);
+  if (error) throw new Error(`Could not persist refreshed TikTok token: ${error.message}`);
+  return data.access_token;
+}
+
+async function ensurePublishableMedia(
+  job: LoadedPublishJob,
+  env: Env,
+): Promise<string> {
+  const base = env.SOCIAL_MEDIA_PUBLIC_BASE_URL.replace(/\/$/, "");
+  if (job.video.video_url?.startsWith(`${base}/`)) return job.video.video_url;
+  const metadata = jsonRecord(job.target.metadata);
+  if (typeof metadata.publishableMediaUrl === "string" && metadata.publishableMediaUrl.startsWith(`${base}/`)) {
+    return metadata.publishableMediaUrl;
+  }
+  const source = await fetch(job.video.video_url!, { cache: "no-store" });
+  if (!source.ok || !source.body) throw new Error(`Could not fetch rendered video (${source.status}).`);
+  const key = `social-publish/${job.post.user_id}/${job.video.id}.mp4`;
+  await env.SOCIAL_MEDIA_BUCKET.put(key, source.body, {
+    httpMetadata: { contentType: "video/mp4", cacheControl: "public, max-age=31536000, immutable" },
+  });
+  const publishableMediaUrl = `${base}/${key}`;
+  const { error } = await supabase(env).from("scheduled_post_targets").update({
+    metadata: { ...metadata, publishableMediaUrl },
+  }).eq("id", job.target.id);
+  if (error) throw new Error(`Could not persist publishable media URL: ${error.message}`);
+  return publishableMediaUrl;
+}
+
+async function publishToInstagram(
+  client: SupabaseClient<Database>,
+  job: LoadedPublishJob,
+  env: Env,
+): Promise<PublishResult> {
+  const accessToken = await getValidInstagramAccessToken(client, job.account, env);
+  const settings = instagramSettings(job.target);
+  const metadata = jsonRecord(job.target.metadata);
+  let containerId = typeof metadata.containerId === "string" ? metadata.containerId : null;
+  if (!containerId) {
+    const videoUrl = await ensurePublishableMedia(job, env);
+    const body = new URLSearchParams({
+      media_type: "REELS",
+      video_url: videoUrl,
+      caption: settings.caption,
+      share_to_feed: String(settings.shareToFeed),
+      access_token: accessToken,
+    });
+    const response = await fetch(
+      `${INSTAGRAM_GRAPH_URL}/${env.INSTAGRAM_GRAPH_VERSION ?? "v24.0"}/${job.account.platform_account_id}/media`,
+      { method: "POST", body },
+    );
+    const data = await response.json().catch(() => null) as
+      | { id?: string; error?: { message?: string } }
+      | null;
+    if (!response.ok || !data?.id) throw new Error(data?.error?.message || "Instagram container creation failed.");
+    containerId = data.id;
+    const { error } = await client.from("scheduled_post_targets").update({
+      metadata: { ...metadata, containerId },
+    }).eq("id", job.target.id);
+    if (error) throw new Error(error.message);
+  }
+
+  let ready = false;
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    const statusUrl = new URL(`${INSTAGRAM_GRAPH_URL}/${env.INSTAGRAM_GRAPH_VERSION ?? "v24.0"}/${containerId}`);
+    statusUrl.searchParams.set("fields", "status_code,status");
+    statusUrl.searchParams.set("access_token", accessToken);
+    const response = await fetch(statusUrl, { cache: "no-store" });
+    const data = await response.json().catch(() => null) as
+      | { status_code?: string; status?: string; error?: { message?: string } }
+      | null;
+    if (!response.ok) throw new Error(data?.error?.message || "Could not check Instagram container status.");
+    if (data?.status_code === "FINISHED") { ready = true; break; }
+    if (data?.status_code === "ERROR" || data?.status_code === "EXPIRED") {
+      throw new Error(data.status || `Instagram container ${data.status_code.toLowerCase()}.`);
+    }
+    await scheduler.wait(5_000);
+  }
+  if (!ready) throw new Error("Instagram is still processing the Reel. It will be retried.");
+
+  const publishResponse = await fetch(
+    `${INSTAGRAM_GRAPH_URL}/${env.INSTAGRAM_GRAPH_VERSION ?? "v24.0"}/${job.account.platform_account_id}/media_publish`,
+    { method: "POST", body: new URLSearchParams({ creation_id: containerId, access_token: accessToken }) },
+  );
+  const published = await publishResponse.json().catch(() => null) as
+    | { id?: string; error?: { message?: string } }
+    | null;
+  if (!publishResponse.ok || !published?.id) throw new Error(published?.error?.message || "Instagram Reel publishing failed.");
+  const permalinkUrl = new URL(`${INSTAGRAM_GRAPH_URL}/${env.INSTAGRAM_GRAPH_VERSION ?? "v24.0"}/${published.id}`);
+  permalinkUrl.searchParams.set("fields", "permalink");
+  permalinkUrl.searchParams.set("access_token", accessToken);
+  const permalinkResponse = await fetch(permalinkUrl, { cache: "no-store" });
+  const permalink = await permalinkResponse.json().catch(() => null) as { permalink?: string } | null;
+  return { externalPostId: published.id, externalUrl: permalink?.permalink ?? null,
+    metadata: { ...metadata, containerId, uploadedBy: "cloudflare-queue" } };
+}
+
+async function publishToTikTok(
+  client: SupabaseClient<Database>,
+  job: LoadedPublishJob,
+  env: Env,
+): Promise<PublishResult> {
+  const accessToken = await getValidTikTokAccessToken(client, job.account, env);
+  const settings = tiktokSettings(job.target);
+  if (!settings.consentedAt) throw new Error("TikTok publishing consent is missing.");
+  const creatorResponse = await fetch(`${TIKTOK_API_URL}/post/publish/creator_info/query/`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json; charset=UTF-8" },
+  });
+  const creatorPayload = await creatorResponse.json().catch(() => null) as
+    | { data?: { creator_username?: string; privacy_level_options?: TikTokPrivacyLevel[]; comment_disabled?: boolean;
+        duet_disabled?: boolean; stitch_disabled?: boolean; max_video_post_duration_sec?: number };
+        error?: { code?: string; message?: string } }
+    | null;
+  if (!creatorResponse.ok || !creatorPayload?.data || creatorPayload.error?.code && creatorPayload.error.code !== "ok") {
+    throw new Error(creatorPayload?.error?.message || creatorPayload?.error?.code || "Could not load TikTok creator information.");
+  }
+  const creator = creatorPayload.data;
+  if (!creator.privacy_level_options?.includes(settings.privacyLevel)) throw new Error("The selected TikTok visibility is no longer available.");
+  if (job.video.video_duration_secs && creator.max_video_post_duration_sec && job.video.video_duration_secs > creator.max_video_post_duration_sec) {
+    throw new Error(`This TikTok account allows videos up to ${creator.max_video_post_duration_sec} seconds.`);
+  }
+  const metadata = jsonRecord(job.target.metadata);
+  let publishId = typeof metadata.publishId === "string" ? metadata.publishId : null;
+  if (!publishId) {
+    const videoUrl = await ensurePublishableMedia(job, env);
+    const response = await fetch(`${TIKTOK_API_URL}/post/publish/video/init/`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json; charset=UTF-8" },
+      body: JSON.stringify({
+        post_info: {
+          title: settings.caption,
+          privacy_level: settings.privacyLevel,
+          disable_comment: !settings.allowComment || creator.comment_disabled === true,
+          disable_duet: !settings.allowDuet || creator.duet_disabled === true,
+          disable_stitch: !settings.allowStitch || creator.stitch_disabled === true,
+          brand_content_toggle: settings.brandContent,
+          brand_organic_toggle: settings.brandOrganic,
+          is_aigc: true,
+        },
+        source_info: { source: "PULL_FROM_URL", video_url: videoUrl },
+      }),
+    });
+    const payload = await response.json().catch(() => null) as
+      | { data?: { publish_id?: string }; error?: { code?: string; message?: string } }
+      | null;
+    if (!response.ok || payload?.error?.code && payload.error.code !== "ok" || !payload?.data?.publish_id) {
+      throw new Error(payload?.error?.message || payload?.error?.code || "TikTok post initialization failed.");
+    }
+    publishId = payload.data.publish_id;
+    const { error } = await client.from("scheduled_post_targets").update({
+      metadata: { ...metadata, publishId, creatorUsername: creator.creator_username ?? null },
+    }).eq("id", job.target.id);
+    if (error) throw new Error(error.message);
+  }
+
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    const response = await fetch(`${TIKTOK_API_URL}/post/publish/status/fetch/`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json; charset=UTF-8" },
+      body: JSON.stringify({ publish_id: publishId }),
+    });
+    const payload = await response.json().catch(() => null) as
+      | { data?: { status?: string; fail_reason?: string; publicaly_available_post_id?: Array<string | number> };
+          error?: { code?: string; message?: string } }
+      | null;
+    if (!response.ok || payload?.error?.code && payload.error.code !== "ok") {
+      throw new Error(payload?.error?.message || payload?.error?.code || "Could not check TikTok publish status.");
+    }
+    if (payload?.data?.status === "FAILED") throw new Error(payload.data.fail_reason || "TikTok publishing failed.");
+    if (payload?.data?.status === "PUBLISH_COMPLETE") {
+      const publicId = payload.data.publicaly_available_post_id?.[0];
+      const username = creator.creator_username ?? (typeof metadata.creatorUsername === "string" ? metadata.creatorUsername : null);
+      return {
+        externalPostId: publicId ? String(publicId) : publishId,
+        externalUrl: publicId && username ? `https://www.tiktok.com/@${username}/video/${publicId}` : null,
+        metadata: { ...metadata, publishId, creatorUsername: username, uploadedBy: "cloudflare-queue" },
+      };
+    }
+    await scheduler.wait(7_500);
+  }
+  throw new Error("TikTok is still processing the video. It will be retried.");
+}
+
 async function markTargetFailed(
   client: SupabaseClient<Database>,
   message: SocialPostQueueMessage,
   error: string,
 ): Promise<void> {
   const safeError = error.slice(0, MAX_ERROR_LENGTH);
-  await Promise.all([
-    client
-      .from("scheduled_post_targets")
-      .update({ status: "failed", error_message: safeError })
-      .eq("id", message.targetId),
-    client
-      .from("scheduled_posts")
-      .update({ status: "failed", error_message: safeError })
-      .eq("id", message.scheduledPostId),
-  ]);
+  await client.from("scheduled_post_targets").update({ status: "failed", error_message: safeError }).eq("id", message.targetId);
+  await client.rpc("recompute_scheduled_post_status", { p_scheduled_post_id: message.scheduledPostId });
+}
+
+async function markTargetForRetry(
+  client: SupabaseClient<Database>,
+  message: SocialPostQueueMessage,
+  error: string,
+): Promise<void> {
+  await client.from("scheduled_post_targets").update({
+    status: "queued",
+    error_message: error.slice(0, MAX_ERROR_LENGTH),
+  }).eq("id", message.targetId);
+  await client.rpc("recompute_scheduled_post_status", { p_scheduled_post_id: message.scheduledPostId });
+}
+
+async function recoverStaleTargets(env: Env): Promise<void> {
+  const client = supabase(env);
+  const cutoff = new Date(Date.now() - STALE_PUBLISH_ATTEMPT_MS).toISOString();
+  const { data, error } = await client.from("scheduled_post_targets").update({
+    status: "pending",
+    error_message: "A previous publishing attempt stopped unexpectedly and was queued again.",
+  }).eq("status", "uploading")
+    .or(`last_attempt_at.is.null,last_attempt_at.lt.${cutoff}`)
+    .select("scheduled_post_id");
+  if (error) throw new Error(`Could not recover stale publish attempts: ${error.message}`);
+  const postIds = Array.from(new Set((data ?? []).map((target) => target.scheduled_post_id)));
+  await Promise.all(postIds.map((postId) => client.rpc("recompute_scheduled_post_status", {
+    p_scheduled_post_id: postId,
+  })));
 }
 
 async function dispatchDuePosts(env: Env): Promise<void> {
@@ -451,58 +765,29 @@ async function dispatchDuePosts(env: Env): Promise<void> {
   }
 
   for (const post of (duePosts ?? []) as DuePost[]) {
-    const { data: claimed, error: claimError } = await client
-      .from("scheduled_posts")
-      .update({ status: "queued", error_message: null })
-      .eq("id", post.id)
-      .eq("status", "scheduled")
-      .select("id")
-      .maybeSingle();
-    if (claimError || !claimed) {
-      continue;
+    const { data: targets, error: targetError } = await client.from("scheduled_post_targets")
+      .select("id, platform").eq("scheduled_post_id", post.id).eq("status", "pending");
+    if (targetError) throw new Error(`Could not load publish targets: ${targetError.message}`);
+    for (const target of targets ?? []) {
+      const { data: claimed, error: claimError } = await client.from("scheduled_post_targets")
+        .update({ status: "queued", error_message: null })
+        .eq("id", target.id).eq("status", "pending").select("id").maybeSingle();
+      if (claimError || !claimed) continue;
+      try {
+        await env.SOCIAL_POST_QUEUE.send({
+          scheduledPostId: post.id,
+          targetId: target.id,
+          platform: target.platform as SocialPlatformId,
+          enqueuedAt: new Date().toISOString(),
+        });
+      } catch (queueError) {
+        await client.from("scheduled_post_targets").update({
+          status: "pending",
+          error_message: errorMessage(queueError).slice(0, MAX_ERROR_LENGTH),
+        }).eq("id", target.id);
+      }
     }
-
-    const { data: target, error: targetError } = await client
-      .from("scheduled_post_targets")
-      .update({ status: "queued", error_message: null })
-      .eq("scheduled_post_id", post.id)
-      .eq("platform", "youtube")
-      .in("status", ["pending", "failed"])
-      .select("id, platform")
-      .maybeSingle();
-    if (targetError || !target) {
-      await client
-        .from("scheduled_posts")
-        .update({
-          status: "failed",
-          error_message: targetError?.message ?? "No publish target was found.",
-        })
-        .eq("id", post.id);
-      continue;
-    }
-
-    try {
-      await env.SOCIAL_POST_QUEUE.send({
-        scheduledPostId: post.id,
-        targetId: target.id,
-        platform: "youtube",
-        enqueuedAt: new Date().toISOString(),
-      });
-    } catch (queueError) {
-      await Promise.all([
-        client
-          .from("scheduled_posts")
-          .update({
-            status: "scheduled",
-            error_message: errorMessage(queueError).slice(0, MAX_ERROR_LENGTH),
-          })
-          .eq("id", post.id),
-        client
-          .from("scheduled_post_targets")
-          .update({ status: "pending" })
-          .eq("id", target.id),
-      ]);
-    }
+    await client.rpc("recompute_scheduled_post_status", { p_scheduled_post_id: post.id });
   }
 }
 
@@ -520,10 +805,10 @@ async function loadPublishJob(
   if (post.status === "cancelled" || target.status === "cancelled") {
     return null;
   }
-  if (post.status === "published" || target.status === "published") {
+  if (target.status === "published") {
     return null;
   }
-  if (target.platform !== "youtube" || target.user_id !== post.user_id) {
+  if (target.platform !== message.platform || target.user_id !== post.user_id) {
     throw new Error("Scheduled post target is invalid.");
   }
 
@@ -531,8 +816,8 @@ async function loadPublishJob(
     client.from("social_accounts").select("*").eq("id", target.social_account_id ?? "").single(),
     client.from("video_generations").select("*").eq("id", post.video_generation_id).single(),
   ]);
-  if (!account || account.status !== "connected") {
-    throw new Error("YouTube account needs reconnecting.");
+  if (!account || account.status !== "connected" || account.platform !== target.platform) {
+    throw new Error(`${target.platform} account needs reconnecting.`);
   }
   if (!video || video.status !== "completed" || !video.video_url) {
     throw new Error("Scheduled video is not ready to upload.");
@@ -547,70 +832,65 @@ async function loadPublishJob(
 }
 
 async function publishQueuedPost(env: Env, message: SocialPostQueueMessage): Promise<void> {
-  if (message.platform !== "youtube") {
-    throw new Error(`${message.platform} publishing is not enabled yet.`);
-  }
-
   const client = supabase(env);
   const loaded = await loadPublishJob(client, message);
   if (!loaded) {
     return;
   }
 
-  const { data: claimed, error: claimError } = await client
-    .from("scheduled_posts")
-    .update({ status: "uploading", error_message: null })
-    .eq("id", loaded.post.id)
-    .in("status", ["queued", "failed"])
-    .select("id")
-    .maybeSingle();
-  if (claimError || !claimed) {
-    return;
-  }
-
-  const { error: targetClaimError } = await client
+  const { data: targetClaimed, error: targetClaimError } = await client
     .from("scheduled_post_targets")
-    .update({ status: "uploading", error_message: null })
+    .update({
+      status: "uploading",
+      error_message: null,
+      attempt_count: loaded.target.attempt_count + 1,
+      last_attempt_at: new Date().toISOString(),
+    })
     .eq("id", loaded.target.id)
-    .in("status", ["queued", "failed"]);
-  if (targetClaimError) {
-    throw new Error(targetClaimError.message);
+    .in("status", ["queued", "failed"])
+    .select("id").maybeSingle();
+  if (targetClaimError) throw new Error(targetClaimError.message);
+  if (!targetClaimed) return;
+  await client.rpc("recompute_scheduled_post_status", { p_scheduled_post_id: loaded.post.id });
+
+  let result: PublishResult;
+  if (message.platform === "youtube") {
+    const settings = youtubeSettings(loaded);
+    const accessToken = await getValidYouTubeAccessToken(client, loaded.account, env);
+    const uploadResult = await uploadVideoToYouTube({
+      accessToken,
+      videoUrl: loaded.video.video_url!,
+      title: settings.title,
+      description: settings.description,
+      privacyStatus: settings.privacyStatus,
+    });
+    result = { externalPostId: uploadResult.videoId, externalUrl: uploadResult.videoUrl,
+      metadata: { uploadedBy: "cloudflare-queue" } };
+  } else if (message.platform === "instagram") {
+    result = await publishToInstagram(client, loaded, env);
+  } else {
+    result = await publishToTikTok(client, loaded, env);
   }
 
-  const accessToken = await getValidYouTubeAccessToken(client, loaded.account, env);
-  const uploadResult = await uploadVideoToYouTube({
-    accessToken,
-    videoUrl: loaded.video.video_url!,
-    title: loaded.post.title,
-    description: loaded.post.description,
-    privacyStatus: loaded.post.youtube_privacy_status,
-  });
-
-  await Promise.all([
-    client
-      .from("scheduled_post_targets")
-      .update({
-        status: "published",
-        external_post_id: uploadResult.videoId,
-        external_url: uploadResult.videoUrl,
-        error_message: null,
-        metadata: { uploadedBy: "cloudflare-queue" },
-      })
-      .eq("id", loaded.target.id),
-    client
-      .from("scheduled_posts")
-      .update({
-        status: "published",
-        error_message: null,
-        published_at: new Date().toISOString(),
-      })
-      .eq("id", loaded.post.id),
-  ]);
+  const publishedAt = new Date().toISOString();
+  const { error: updateError } = await client.from("scheduled_post_targets").update({
+    status: "published",
+    external_post_id: result.externalPostId,
+    external_url: result.externalUrl,
+    error_message: null,
+    metadata: result.metadata,
+    published_at: publishedAt,
+  }).eq("id", loaded.target.id);
+  if (updateError) throw new Error(updateError.message);
+  await client.rpc("recompute_scheduled_post_status", { p_scheduled_post_id: loaded.post.id });
 }
 
 export default {
   async scheduled(_controller, env, ctx) {
-    ctx.waitUntil(dispatchDuePosts(env));
+    ctx.waitUntil((async () => {
+      await recoverStaleTargets(env);
+      await dispatchDuePosts(env);
+    })());
     if (new Date(_controller.scheduledTime).getUTCMinutes() === 0) {
       ctx.waitUntil(recheckYouTubeAccounts(env));
     }
@@ -624,8 +904,18 @@ export default {
           await publishQueuedPost(env, message.body);
           message.ack();
         } catch (error) {
-          await markTargetFailed(client, message.body, errorMessage(error));
-          message.retry();
+          const failure = errorMessage(error);
+          console.error(JSON.stringify({ event: "social_publish_failed", platform: message.body.platform,
+            scheduledPostId: message.body.scheduledPostId, targetId: message.body.targetId,
+            attempt: message.attempts, error: failure.slice(0, MAX_ERROR_LENGTH) }));
+          if (message.attempts < MAX_QUEUE_ATTEMPTS) {
+            await markTargetForRetry(client, message.body, failure);
+            message.retry();
+          } else {
+            await markTargetFailed(client, message.body, failure);
+            // Exceeding max_retries routes the failed message to the configured DLQ.
+            message.retry();
+          }
         }
       }),
     );
