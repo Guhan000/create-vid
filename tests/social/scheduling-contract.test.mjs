@@ -73,6 +73,9 @@ test("Worker publishes all platforms with durable target state", async () => {
   assert.match(worker, /media_type: "REELS"/);
   assert.match(worker, /source: "PULL_FROM_URL"/);
   assert.match(worker, /video_reels/);
+  assert.match(worker, /facebookSessionStartedAt/);
+  assert.match(worker, /waitForFacebookUpload/);
+  assert.match(worker, /readBoundedResponseText/);
   assert.match(worker, /threads_publish/);
   assert.match(worker, /is_aigc: true/);
   assert.match(worker, /recompute_scheduled_post_status/);
