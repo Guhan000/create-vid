@@ -187,6 +187,11 @@ export const FACELESS_PAGE: ModePageContent = {
         note: "Eight opening lines for your topic, one per hook pattern, each with on-screen text. Free.",
       },
       {
+        href: "/blog/how-to-start-true-crime-channel",
+        label: "How to start a true crime channel",
+        note: "The lanes to start in, a five-question test for any case, where facts should come from and the wording that keeps a channel safe.",
+      },
+      {
         href: "/blog/how-much-does-youtube-pay-for-shorts",
         label: "How much YouTube pays for Shorts",
         note: "What faceless Shorts earn per 1,000 engaged views, and why where your viewers live matters more than your niche.",

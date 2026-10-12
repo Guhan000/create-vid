@@ -38,6 +38,53 @@ export type BlogPost = {
 
 export const POSTS: BlogPost[] = [
   {
+    slug: "how-to-start-true-crime-channel",
+    title: "How to Start a True Crime YouTube Channel (2026)",
+    shortTitle: "Start a true crime channel",
+    description:
+      "How to start a true crime YouTube channel that lasts: pick a safe lane, test each case, source it from the record and keep violence out of the details.",
+    dek: "Most true crime channels that vanish lose to a strike, a takedown or a lawyer's letter, not a lack of views. Seven steps to avoid all three: the lanes to start in, a five-question test for any case, where facts should come from, and the exact wording that keeps you out of trouble.",
+    category: "How-to",
+    keywords: [
+      "how to start a true crime youtube channel",
+      "true crime youtube channel",
+      "faceless true crime channel",
+      "true crime channel tips",
+      "true crime youtube monetization",
+    ],
+    author: "author",
+    publishedAt: "2026-10-12",
+    updatedAt: "2026-10-12",
+    readingMinutes: 9,
+    cover: {
+      video: contentAssetUrl("blog/true-crime-channel/cover.mp4"),
+      poster: contentAssetUrl("blog/true-crime-channel/cover.webp"),
+      alt: "A case file card cycles through people in a case, each tagged with their legal status and the word a script should use for them",
+    },
+    ogImage: "blog-how-to-start-true-crime-channel.jpg",
+    tools: ["youtube-shorts-title-generator", "youtube-shorts-script-generator"],
+    modePath: "/faceless-videos",
+    faqs: [
+      {
+        q: "Do I need permission to make a video about a real case?",
+        a: "No. Court records and published reporting are public, and you can tell the story of a real case without anyone's permission. What you can't do is state things about real people that the record doesn't support, or use other people's footage and photos without the rights.",
+      },
+      {
+        q: "Can I use news clips or police footage in true crime videos?",
+        a: "News clips belong to the broadcaster, so not without a license or a strong fair-use case. Material made by the US federal government is generally public domain. State and local police footage depends on the agency and the state, so check the rights for each file before you use it.",
+      },
+      {
+        q: "How long does it take to research one true crime Short?",
+        a: "For a well-documented closed case, about an hour to build the timeline, the people list and the disputed points, then a few minutes to write and render. Recent or poorly documented cases take far longer, which is one more reason to start with historic heists and frauds.",
+      },
+    ],
+    cta: {
+      title: "Checked the case? Make the Short.",
+      lead: "Paste your case summary and the facts you've sourced. CreatVid writes the script, builds the scenes without inventing faces and adds a steady narrator and captions.",
+      href: "/dashboard/create/faceless",
+    },
+  },
+  {
     slug: "can-you-monetize-ai-videos-on-youtube",
     title: "Does YouTube Monetize AI Videos? The 2026 Rules",
     shortTitle: "Monetizing AI videos",

@@ -4,7 +4,7 @@
 # lib/content/assets.ts). Output goes to remotion/blog/out/ (git-ignored);
 # upload its contents to R2 as-is.
 #
-# Usage: bash remotion/blog/render.sh [all|reddit|horror|shorts|hooks|faceless|motivation|niches-2|channel-ideas|ideas-posts|oct-11]   (default: all)
+# Usage: bash remotion/blog/render.sh [all|reddit|horror|shorts|hooks|faceless|motivation|niches-2|channel-ideas|ideas-posts|oct-11|true-crime]   (default: all)
 # Needs internet (fonts, the R2 gameplay clip) and ImageMagick `convert`.
 set -euo pipefail
 
@@ -115,6 +115,14 @@ if [[ "$WHAT" == all || "$WHAT" == oct-11 ]]; then
   convert "$TMP/titles-og.png" -quality 85 "$DEST/og/tool-youtube-shorts-title-generator.jpg"
   npx remotion still "$ENTRY" FakeTextOg "$TMP/fake-text-og.png"
   convert "$TMP/fake-text-og.png" -quality 85 "$DEST/og/tool-fake-text-message-generator.jpg"
+fi
+
+if [[ "$WHAT" == all || "$WHAT" == true-crime ]]; then
+  video TrueCrimeCover "$DEST/blog/true-crime-channel/cover.mp4"
+  poster TrueCrimeCover 0 "$DEST/blog/true-crime-channel/cover.webp"
+  og_from_cover TrueCrimeCover 0 "$DEST/og/blog-how-to-start-true-crime-channel.jpg"
+  npx remotion still "$ENTRY" TrueCrimeOg "$TMP/true-crime-og.png"
+  convert "$TMP/true-crime-og.png" -quality 85 "$DEST/og/niche-true-crime.jpg"
 fi
 
 find "$DEST" -type f -newer "$ENTRY" -exec ls -lh {} \; 2>/dev/null || find "$DEST" -type f -exec ls -lh {} \;

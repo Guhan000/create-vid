@@ -18,6 +18,7 @@ import {
 } from "./MotivationCover";
 import { AiPolicyCover, FakeTextOg, POLICY_COVER_FRAMES, POLICY_FPS, TitlesOg, type ToolOgProps } from "./PolicyCovers";
 import { COVER_FPS, COVER_FRAMES, RedditStoryCover } from "./RedditStoryCover";
+import { TRUE_CRIME_FPS, TRUE_CRIME_FRAMES, TrueCrimeCover } from "./TrueCrimeCover";
 import { SHORTS_PAY_FPS, SHORTS_PAY_FRAMES, ShortsPayCover, ShortsPayOg, type ShortsPayOgProps } from "./ShortsPayCover";
 
 const HORROR_OG_DEFAULTS: HorrorOgProps = {
@@ -77,6 +78,15 @@ const FACTS_OG: MotivationOgProps = {
   badge: "60s · 9:16",
 };
 
+const TRUE_CRIME_OG: MotivationOgProps = {
+  eyebrow: "Video generator · True crime",
+  title: "True crime video generator",
+  accent: "True crime",
+  subtitle: "A script built from the record, places and evidence instead of faces, and a steady narrator.",
+  hook: "In 1963, a gang stopped a mail train with a glove and a few batteries.",
+  badge: "60s · 9:16",
+};
+
 const CHANNEL_IDEAS_OG: ChannelIdeasOgProps = {
   eyebrow: "Free tool · No sign-up",
   title: "Faceless channel idea generator",
@@ -127,6 +137,8 @@ const BlogRoot: React.FC = () => (
     <Still id="TitlesOg" component={TitlesOg} width={1200} height={630} defaultProps={TITLES_TOOL_OG} />
     <Still id="FakeTextOg" component={FakeTextOg} width={1200} height={630} defaultProps={FAKE_TEXT_TOOL_OG} />
     <Composition id="HistoryIdeasCover" component={HistoryIdeasCover} fps={IDEAS_FPS} width={1280} height={720} durationInFrames={HISTORY_IDEAS_FRAMES} />
+    <Composition id="TrueCrimeCover" component={TrueCrimeCover} fps={TRUE_CRIME_FPS} width={1280} height={720} durationInFrames={TRUE_CRIME_FRAMES} />
+    <Still id="TrueCrimeOg" component={MotivationOg} width={1200} height={630} defaultProps={TRUE_CRIME_OG} />
   </>
 );
 

@@ -2,6 +2,7 @@ import { FUN_FACTS } from "./niches/fun-facts";
 import { HISTORY } from "./niches/history";
 import { HORROR_STORY } from "./niches/horror-story";
 import { MOTIVATION } from "./niches/motivation";
+import { TRUE_CRIME } from "./niches/true-crime";
 
 // Registry of niche generator pages (/videos/<slug>). The hub, the
 // sitemap, the footer and related-content links read from here. Rules for
@@ -49,7 +50,7 @@ export type NicheEntry = {
   related: { blog?: string; tool?: string; mode: string };
 };
 
-export const NICHES: NicheEntry[] = [HORROR_STORY, MOTIVATION, HISTORY, FUN_FACTS];
+export const NICHES: NicheEntry[] = [HORROR_STORY, MOTIVATION, HISTORY, FUN_FACTS, TRUE_CRIME];
 
 export const LIVE_NICHES = NICHES.filter((n) => n.status === "live");
 

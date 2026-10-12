@@ -43,6 +43,8 @@ Check here before you create any page. Add the row **when you start writing**, n
 | youtube shorts title generator | shorts title generator, youtube shorts title ideas, ai title generator for shorts, tiktok title generator | `/tools/youtube-shorts-title-generator` | live |
 | fake text message generator | fake text generator, fake text conversation generator, text story generator, fake imessage generator | `/tools/fake-text-message-generator` | live |
 | does youtube monetize ai videos | can you monetize ai videos on youtube, youtube ai monetization policy, youtube inauthentic content policy | `/blog/can-you-monetize-ai-videos-on-youtube` | live |
+| true crime video generator | true crime video maker, ai true crime video maker, true crime shorts maker, faceless true crime videos | `/videos/true-crime` | live |
+| how to start a true crime youtube channel | true crime youtube channel, faceless true crime channel, true crime channel tips, true crime youtube monetization | `/blog/how-to-start-true-crime-channel` | live |
 
 > Shorts-earnings keywords: the calculator owns "calculator" intent, the B5 post owns "how much / per 1000 views" intent. B18 (TikTok vs Shorts vs Reels) must stay a cross-platform comparison and link to both, not re-explain the Shorts pool.
 
@@ -62,6 +64,8 @@ Check here before you create any page. Add the row **when you start writing**, n
 
 > Fake-text keywords: T4 owns "generator" intent. B19 owns "how to make fake text story videos" (how-to). `/fake-text-videos` stays blocked until the product ships the mode, then owns "fake text video generator / maker".
 
+> True crime keywords: N4 owns "generator / maker" and keeps the settings, hooks, formats and the example script. B12 owns "how to start a channel": lanes, the case test, sourcing, wording and ad suitability. It links to N4 (via `NicheCard`) and doesn't repeat its settings or hooks. N12 (mystery) must stay on unexplained events, not crime cases; B6 still owns the AI-policy explainer (B12 only links to it).
+
 > Reddit-story keywords belong to `/gameplay-videos` + the tool + the guide. **Don't create a "reddit story" niche page.** It would compete with all three.
 
 ---
@@ -77,7 +81,7 @@ Template is live (`lib/content/niches.ts`, one file per niche in `lib/content/ni
 | N1 | horror-story | ai horror story video generator | scary story video generator, creepypasta video maker | Full AI · Cinematic/Vintage Film · George · Typewriter · Pulse In The Dark | B9 | live (1 sample) |
 | N2 | motivation | motivational video generator | motivational shorts maker | Stock · Casey Deep US · Center punch · Cinematic Rise | B10 | live (1 sample) |
 | N3 | history | ai history video generator | history shorts maker | Full AI · Vintage Film/Cinematic · George · Subtitle box · Soft Documentary | B11 | live (1 sample) |
-| N4 | true-crime | true crime video generator | true crime shorts | Stock/moving, calm narrator | B12 | needs-assets |
+| N4 | true-crime | true crime video generator | true crime shorts | Moving image/Stock · Vintage Film/Minimalist · Alex · Subtitle box · Slow Tension | B12 | live (1 sample) |
 | N5 | fun-facts | facts video generator | did you know video maker | Moving image · Digital Art · Riley · Karaoke highlight · Hook Loop | B13 | live (1 sample) |
 | N6 | quotes | quote video generator | stoic quotes video, quote shorts | Stock, minimalist captions | B10 (link) | needs-assets |
 | N7 | bible-stories | bible story video generator | christian video maker | Full AI, cinematic | B14 | needs-assets |
@@ -127,7 +131,7 @@ No template work needed. Write these while the niche and audience templates are 
 | B9 | horror-story-ideas | horror story ideas | Ideas | N1, N12 | live |
 | B10 | motivational-video-ideas | motivational video ideas | Ideas | N2, N6, N16 | live |
 | B11 | history-video-ideas | history video ideas for youtube | Ideas | N3, N8, N13 | live |
-| B12 | how-to-start-true-crime-channel | true crime youtube channel | How-to | N4 | todo |
+| B12 | how-to-start-true-crime-channel | how to start a true crime youtube channel | How-to | N4 | live |
 | B13 | fun-facts-video-ideas | facts channel ideas | Ideas | N5, N10 | todo |
 | B14 | christian-faceless-channel | christian youtube channel ideas | Ideas | N7 | todo |
 | B15 | kids-story-channel-guide | kids story youtube channel | How-to | N11 | todo |
@@ -213,3 +217,5 @@ If a day's niche page lacks samples, swap in the next `todo` blog post. Never pu
 | 2026-10-11 | `/tools/youtube-shorts-title-generator` | Tool | youtube shorts title generator |
 | 2026-10-11 | `/tools/fake-text-message-generator` | Tool | fake text message generator |
 | 2026-10-11 | `/blog/can-you-monetize-ai-videos-on-youtube` | Blog | does youtube monetize ai videos |
+| 2026-10-12 | `/blog/how-to-start-true-crime-channel` | Blog | how to start a true crime youtube channel |
+| 2026-10-12 | `/videos/true-crime` | Niche (live, 1 sample) | true crime video generator |
