@@ -54,6 +54,7 @@
   "vars": {
     "SOCIAL_SCHEDULER_BATCH_SIZE": "25",
     "SOCIAL_MEDIA_PUBLIC_BASE_URL": "https://media.creatvid.com",
-    "INSTAGRAM_GRAPH_VERSION": "v24.0"
+    "INSTAGRAM_GRAPH_VERSION": "v24.0",
+    "FACEBOOK_GRAPH_VERSION": "v24.0"
   }
 }

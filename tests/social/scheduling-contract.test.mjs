@@ -5,7 +5,10 @@ import test from "node:test";
 const read = (path) => readFile(new URL(`../../${path}`, import.meta.url), "utf8");
 
 test("migration keeps targets independent and scheduling transactional", async () => {
-  const sql = await read("supabase/migrations/20261011120000_expand_social_scheduling_platforms.sql");
+  const [sql, metaSql] = await Promise.all([
+    read("supabase/migrations/20261011120000_expand_social_scheduling_platforms.sql"),
+    read("supabase/migrations/20261012120000_add_facebook_threads_scheduling.sql"),
+  ]);
   assert.match(sql, /partially_published/);
   assert.match(sql, /settings jsonb not null/);
   assert.match(sql, /attempt_count integer not null/);
@@ -14,16 +17,25 @@ test("migration keeps targets independent and scheduling transactional", async (
   assert.match(sql, /auth\.uid\(\)/);
   assert.match(sql, /status = 'completed'[\s\S]+video_url is not null/);
   assert.match(sql, /platform = v_target->>'platform'/);
+  assert.match(metaSql, /'facebook', 'threads'/);
+  assert.match(metaSql, /v_target_count > 5/);
 });
 
 test("provider OAuth requests only the publishing scopes", async () => {
-  const [instagram, tiktok] = await Promise.all([
+  const [instagram, facebook, threads, tiktok] = await Promise.all([
     read("lib/social/instagram.ts"),
+    read("lib/social/facebook.ts"),
+    read("lib/social/threads.ts"),
     read("lib/social/tiktok.ts"),
   ]);
   assert.match(instagram, /instagram_business_basic/);
   assert.match(instagram, /instagram_business_content_publish/);
   assert.doesNotMatch(instagram, /instagram_business_manage_messages/);
+  assert.match(facebook, /pages_show_list/);
+  assert.match(facebook, /pages_read_engagement/);
+  assert.match(facebook, /pages_manage_posts/);
+  assert.match(threads, /threads_basic/);
+  assert.match(threads, /threads_content_publish/);
   assert.match(tiktok, /user\.info\.basic/);
   assert.match(tiktok, /video\.publish/);
   assert.match(tiktok, /creator_info\/query/);
@@ -38,22 +50,28 @@ test("server action enforces flags and uses the atomic RPC", async () => {
   assert.match(actions, /isAigc: true/);
 });
 
-test("dashboard exposes current TikTok options and target-level retry", async () => {
+test("dashboard exposes all five platforms and target-level retry", async () => {
   const ui = await read("app/dashboard/schedule-post/SchedulePostDashboard.tsx");
   assert.match(ui, /getTikTokPostingOptions/);
   assert.match(ui, /Choose visibility/);
   assert.match(ui, /Music Usage Confirmation/);
   assert.match(ui, /AI-generated/);
   assert.match(ui, /retryScheduledTarget/);
+  assert.match(ui, /facebookTitle/);
+  assert.match(ui, /threadsText/);
 });
 
 test("Worker publishes all platforms with durable target state", async () => {
   const worker = await read("workers/social-scheduler.ts");
   assert.match(worker, /message\.platform === "youtube"/);
   assert.match(worker, /message\.platform === "instagram"/);
+  assert.match(worker, /message\.platform === "facebook"/);
+  assert.match(worker, /message\.platform === "threads"/);
   assert.match(worker, /publishToTikTok/);
   assert.match(worker, /media_type: "REELS"/);
   assert.match(worker, /source: "PULL_FROM_URL"/);
+  assert.match(worker, /video_reels/);
+  assert.match(worker, /threads_publish/);
   assert.match(worker, /is_aigc: true/);
   assert.match(worker, /recompute_scheduled_post_status/);
   assert.match(worker, /attempt_count/);

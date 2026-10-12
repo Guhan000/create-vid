@@ -1,15 +1,16 @@
-# Instagram and TikTok scheduling setup
+# Social scheduling setup
 
 CreatVid supports one scheduled video targeting any combination of YouTube,
-Instagram Reels, and TikTok. Each destination is tracked independently, so a
+Instagram Reels, Facebook Page Reels, Threads, and TikTok. Each destination is tracked independently, so a
 failure on one platform does not undo a successful publish on another.
 
-Instagram and TikTok are disabled by default. Keep them limited to test users
+Instagram, Facebook, Threads, and TikTok are disabled by default. Keep them limited to test users
 until provider review is complete.
 
 ## 1. Apply the database migration
 
 Apply `supabase/migrations/20261011120000_expand_social_scheduling_platforms.sql`
+and `supabase/migrations/20261012120000_add_facebook_threads_scheduling.sql`
 to the same Supabase project used by the app and Worker. It adds target-specific
 settings and attempts, partial-success status, and a transactional scheduling
 RPC. Back up production and apply this in staging first.
@@ -41,6 +42,53 @@ Copy the app ID and app secret into the Next.js application environment as
 `INSTAGRAM_APP_ID` and `INSTAGRAM_APP_SECRET`. Optionally set
 `INSTAGRAM_REDIRECT_URI`; otherwise CreatVid derives it from
 `NEXT_PUBLIC_APP_URL`.
+
+### Facebook Pages
+
+In the same Meta developer app, add the Facebook Login for Business/Page
+publishing use case. Configure this exact redirect URI:
+
+```text
+https://creatvid.com/api/social/facebook/callback
+```
+
+Request Advanced Access for:
+
+- `pages_show_list`
+- `pages_read_engagement`
+- `pages_manage_posts`
+
+The Facebook connection is Page-only. The tester must have a Page and a Page
+role/task that can create content. CreatVid imports every Page returned by
+`/me/accounts`; each Page then appears as a separate destination. Personal
+Facebook profiles cannot be scheduled through this publishing flow.
+
+Set `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET`, and optionally
+`FACEBOOK_REDIRECT_URI`. The Worker stores and uses Page access tokens and does
+not need the Meta app secret.
+
+### Threads
+
+Add the Threads use case to the Meta app and configure this exact redirect URI:
+
+```text
+https://creatvid.com/api/social/threads/callback
+```
+
+Request Advanced Access for only:
+
+- `threads_basic`
+- `threads_content_publish`
+
+Add the tester's Threads account under the Threads use-case roles while the app
+is in development. Set `THREADS_APP_ID`, `THREADS_APP_SECRET`, and optionally
+`THREADS_REDIRECT_URI`. Threads exposes its own app ID and app secret in the
+Meta dashboard; use those values even when all products live in one Meta app.
+
+Complete Meta Business Verification once for the business. App Review is then
+submitted for the individual Instagram, Facebook, and Threads permissions,
+with one coherent reviewer recording and reviewer instructions covering all
+three flows.
 
 ## 3. Configure the TikTok app
 
@@ -80,16 +128,26 @@ NEXT_PUBLIC_APP_URL=https://creatvid.com
 INSTAGRAM_APP_ID=...
 INSTAGRAM_APP_SECRET=...
 INSTAGRAM_REDIRECT_URI=https://creatvid.com/api/social/instagram/callback
+FACEBOOK_APP_ID=...
+FACEBOOK_APP_SECRET=...
+FACEBOOK_REDIRECT_URI=https://creatvid.com/api/social/facebook/callback
+THREADS_APP_ID=...
+THREADS_APP_SECRET=...
+THREADS_REDIRECT_URI=https://creatvid.com/api/social/threads/callback
 TIKTOK_CLIENT_KEY=...
 TIKTOK_CLIENT_SECRET=...
 TIKTOK_REDIRECT_URI=https://creatvid.com/api/social/tiktok/callback
 
 # Keep global flags false during review.
 SOCIAL_INSTAGRAM_ENABLED=false
+SOCIAL_FACEBOOK_ENABLED=false
+SOCIAL_THREADS_ENABLED=false
 SOCIAL_TIKTOK_ENABLED=false
 
 # Comma-separated Supabase user UUIDs for testers.
 SOCIAL_INSTAGRAM_BETA_USER_IDS=uuid-1,uuid-2
+SOCIAL_FACEBOOK_BETA_USER_IDS=uuid-1,uuid-2
+SOCIAL_THREADS_BETA_USER_IDS=uuid-1,uuid-2
 SOCIAL_TIKTOK_BETA_USER_IDS=uuid-1,uuid-2
 ```
 
@@ -143,19 +201,23 @@ Run these publish cases at least two minutes in the future:
 
 1. Instagram only: verify caption, Reel appearance, Feed sharing choice, link,
    and published status.
-2. TikTok only: test every visibility returned for the account, disabled
+2. Facebook only: use a 9:16, 4–60 second video and verify the selected Page,
+   title, description, Reel appearance, final link, and status.
+3. Threads only: verify the selected profile, text, video, final permalink,
+   and refreshed long-lived token behavior.
+4. TikTok only: test every visibility returned for the account, disabled
    interaction controls, brand declarations, consent, AI label, duration limit,
    and final link/status. During unaudited testing, expect private-only posting.
-3. All three platforms: verify three independent targets and one parent status.
-4. Partial failure: deliberately use an unavailable test destination and verify
+5. All five platforms: verify five independent targets and one parent status.
+6. Partial failure: deliberately use an unavailable test destination and verify
    successful destinations stay published while only the failed target offers
    Retry.
-5. Cancellation: cancel before dispatch and confirm no provider receives it.
-6. Token expiry/revocation: revoke each provider connection, confirm a clear
+7. Cancellation: cancel before dispatch and confirm no provider receives it.
+8. Token expiry/revocation: revoke each provider connection, confirm a clear
    reconnect error, and confirm disconnect removes account tokens and stored
    external target identifiers.
-7. Timing: verify at least two time zones and the one-minute dispatch window.
-8. Operations: inspect Worker structured logs, queue backlog, DLQ, R2 object,
+9. Timing: verify at least two time zones and the one-minute dispatch window.
+10. Operations: inspect Worker structured logs, queue backlog, DLQ, R2 object,
    Supabase target attempt counts, and parent `partially_published` aggregation.
 
 After provider approvals and staging sign-off, enable one global flag at a time,
