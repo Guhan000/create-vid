@@ -18,15 +18,22 @@ export function isSocialPlatformEnabled(
   userId?: string,
 ): boolean {
   if (platform === "youtube") return true;
-  const prefix = platform === "instagram" ? "INSTAGRAM" : "TIKTOK";
-  if (enabled(`SOCIAL_${prefix}_ENABLED`)) return true;
-  return Boolean(userId && betaUsers(`SOCIAL_${prefix}_BETA_USER_IDS`).has(userId));
+  const prefix: Record<Exclude<SocialPlatformId, "youtube">, string> = {
+    instagram: "INSTAGRAM",
+    facebook: "FACEBOOK",
+    threads: "THREADS",
+    tiktok: "TIKTOK",
+  };
+  if (enabled(`SOCIAL_${prefix[platform]}_ENABLED`)) return true;
+  return Boolean(userId && betaUsers(`SOCIAL_${prefix[platform]}_BETA_USER_IDS`).has(userId));
 }
 
 export function socialPlatformAvailability(userId?: string): Record<SocialPlatformId, boolean> {
   return {
     youtube: true,
     instagram: isSocialPlatformEnabled("instagram", userId),
+    facebook: isSocialPlatformEnabled("facebook", userId),
+    threads: isSocialPlatformEnabled("threads", userId),
     tiktok: isSocialPlatformEnabled("tiktok", userId),
   };
 }

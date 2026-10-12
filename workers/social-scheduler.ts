@@ -2,6 +2,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { SocialSchedulerEnv } from "./social-scheduler-env";
 import type {
   Database,
+  FacebookTargetSettings,
   Json,
   ScheduledPostRow,
   ScheduledPostTargetRow,
@@ -10,6 +11,7 @@ import type {
   TikTokPrivacyLevel,
   TikTokTargetSettings,
   InstagramTargetSettings,
+  ThreadsTargetSettings,
   YouTubeTargetSettings,
   VideoGenerationRow,
   YouTubePrivacyStatus,
@@ -74,6 +76,8 @@ type PublishResult = {
 const YOUTUBE_TOKEN_URL = "https://oauth2.googleapis.com/token";
 const GOOGLE_USERINFO_URL = "https://www.googleapis.com/oauth2/v2/userinfo";
 const INSTAGRAM_GRAPH_URL = "https://graph.instagram.com";
+const FACEBOOK_GRAPH_URL = "https://graph.facebook.com";
+const THREADS_GRAPH_URL = "https://graph.threads.net";
 const TIKTOK_API_URL = "https://open.tiktokapis.com/v2";
 const ACCOUNT_RECHECK_INTERVAL_MS = 7 * 24 * 60 * 60 * 1000;
 const STALE_PUBLISH_ATTEMPT_MS = 20 * 60 * 1000;
@@ -438,6 +442,19 @@ function instagramSettings(target: ScheduledPostTargetRow): InstagramTargetSetti
   };
 }
 
+function facebookSettings(target: ScheduledPostTargetRow): FacebookTargetSettings {
+  const value = jsonRecord(target.settings);
+  return {
+    title: typeof value.title === "string" ? value.title.slice(0, 255) : "",
+    description: typeof value.description === "string" ? value.description.slice(0, 5000) : "",
+  };
+}
+
+function threadsSettings(target: ScheduledPostTargetRow): ThreadsTargetSettings {
+  const value = jsonRecord(target.settings);
+  return { text: typeof value.text === "string" ? value.text.slice(0, 500) : "" };
+}
+
 function tiktokSettings(target: ScheduledPostTargetRow): TikTokTargetSettings {
   const value = jsonRecord(target.settings);
   const privacy = typeof value.privacyLevel === "string"
@@ -493,6 +510,51 @@ async function getValidInstagramAccessToken(
     last_verified_at: new Date().toISOString(),
   }).eq("id", account.id);
   if (error) throw new Error(`Could not persist refreshed Instagram token: ${error.message}`);
+  return data.access_token;
+}
+
+async function getValidFacebookAccessToken(
+  client: SupabaseClient<Database>,
+  account: SocialAccountRow,
+  env: Env,
+): Promise<string> {
+  const expiresAt = account.expires_at ? new Date(account.expires_at).getTime() : 0;
+  if (!expiresAt || expiresAt > Date.now() + 60_000) {
+    return decryptSecret(account.access_token_encrypted, env);
+  }
+  await client.from("social_accounts").update({ status: "needs_reauth" }).eq("id", account.id);
+  throw new Error("Facebook Page needs reconnecting.");
+}
+
+async function getValidThreadsAccessToken(
+  client: SupabaseClient<Database>,
+  account: SocialAccountRow,
+  env: Env,
+): Promise<string> {
+  const accessToken = await decryptSecret(account.access_token_encrypted, env);
+  const expiresAt = account.expires_at ? new Date(account.expires_at).getTime() : 0;
+  if (expiresAt > Date.now() + 7 * 24 * 60 * 60 * 1000) return accessToken;
+  const url = new URL(`${THREADS_GRAPH_URL}/refresh_access_token`);
+  url.searchParams.set("grant_type", "th_refresh_token");
+  url.searchParams.set("access_token", accessToken);
+  const response = await fetch(url, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    cache: "no-store",
+  });
+  const data = await response.json().catch(() => null) as
+    | { access_token?: string; expires_in?: number; error?: { message?: string } }
+    | null;
+  if (!response.ok || !data?.access_token) {
+    await client.from("social_accounts").update({ status: "needs_reauth" }).eq("id", account.id);
+    throw new Error(data?.error?.message || "Threads account needs reconnecting.");
+  }
+  const { error } = await client.from("social_accounts").update({
+    access_token_encrypted: await encryptSecret(data.access_token, env),
+    expires_at: data.expires_in ? new Date(Date.now() + data.expires_in * 1000).toISOString() : null,
+    status: "connected",
+    last_verified_at: new Date().toISOString(),
+  }).eq("id", account.id);
+  if (error) throw new Error(`Could not persist refreshed Threads token: ${error.message}`);
   return data.access_token;
 }
 
@@ -623,6 +685,190 @@ async function publishToInstagram(
   const permalink = await permalinkResponse.json().catch(() => null) as { permalink?: string } | null;
   return { externalPostId: published.id, externalUrl: permalink?.permalink ?? null,
     metadata: { ...metadata, containerId, uploadedBy: "cloudflare-queue" } };
+}
+
+async function publishToFacebook(
+  client: SupabaseClient<Database>,
+  job: LoadedPublishJob,
+  env: Env,
+): Promise<PublishResult> {
+  const accessToken = await getValidFacebookAccessToken(client, job.account, env);
+  const settings = facebookSettings(job.target);
+  const version = env.FACEBOOK_GRAPH_VERSION ?? "v24.0";
+  const metadata = jsonRecord(job.target.metadata);
+  let videoId = typeof metadata.facebookVideoId === "string" ? metadata.facebookVideoId : null;
+  let uploadUrl = typeof metadata.facebookUploadUrl === "string" ? metadata.facebookUploadUrl : null;
+  let uploaded = metadata.facebookUploaded === true;
+  let finished = metadata.facebookFinished === true;
+
+  if (!videoId || !uploadUrl) {
+    const startUrl = new URL(`${FACEBOOK_GRAPH_URL}/${version}/me/video_reels`);
+    startUrl.searchParams.set("access_token", accessToken);
+    startUrl.searchParams.set("upload_phase", "start");
+    const response = await fetch(startUrl, { method: "POST" });
+    const data = await response.json().catch(() => null) as
+      | { video_id?: string; upload_url?: string; error?: { message?: string } }
+      | null;
+    if (!response.ok || !data?.video_id || !data.upload_url) {
+      throw new Error(data?.error?.message || "Facebook Reel upload could not be started.");
+    }
+    videoId = data.video_id;
+    uploadUrl = data.upload_url;
+    const { error } = await client.from("scheduled_post_targets").update({
+      metadata: { ...metadata, facebookVideoId: videoId, facebookUploadUrl: uploadUrl },
+    }).eq("id", job.target.id);
+    if (error) throw new Error(error.message);
+  }
+
+  if (!uploaded) {
+    const videoUrl = await ensurePublishableMedia(job, env);
+    const response = await fetch(uploadUrl, {
+      method: "POST",
+      headers: { Authorization: `OAuth ${accessToken}`, file_url: videoUrl },
+    });
+    const data = await response.json().catch(() => null) as
+      | { success?: boolean; error?: { message?: string } }
+      | null;
+    if (!response.ok || data?.success !== true) {
+      throw new Error(data?.error?.message || "Facebook Reel upload failed.");
+    }
+    uploaded = true;
+    const { error } = await client.from("scheduled_post_targets").update({
+      metadata: { ...metadata, facebookVideoId: videoId, facebookUploadUrl: uploadUrl, facebookUploaded: true },
+    }).eq("id", job.target.id);
+    if (error) throw new Error(error.message);
+  }
+
+  if (!finished) {
+    const finishUrl = new URL(`${FACEBOOK_GRAPH_URL}/${version}/me/video_reels`);
+    finishUrl.searchParams.set("access_token", accessToken);
+    finishUrl.searchParams.set("video_id", videoId);
+    finishUrl.searchParams.set("upload_phase", "finish");
+    finishUrl.searchParams.set("video_state", "PUBLISHED");
+    if (settings.description) finishUrl.searchParams.set("description", settings.description);
+    if (settings.title) finishUrl.searchParams.set("title", settings.title);
+    const response = await fetch(finishUrl, { method: "POST" });
+    const data = await response.json().catch(() => null) as
+      | { success?: boolean; error?: { message?: string } }
+      | null;
+    if (!response.ok || data?.success !== true) {
+      throw new Error(data?.error?.message || "Facebook Reel publishing failed.");
+    }
+    finished = true;
+    const { error } = await client.from("scheduled_post_targets").update({
+      metadata: { ...metadata, facebookVideoId: videoId, facebookUploadUrl: uploadUrl,
+        facebookUploaded: true, facebookFinished: true },
+    }).eq("id", job.target.id);
+    if (error) throw new Error(error.message);
+  }
+
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    const statusUrl = new URL(`${FACEBOOK_GRAPH_URL}/${version}/${videoId}`);
+    statusUrl.searchParams.set("fields", "status");
+    statusUrl.searchParams.set("access_token", accessToken);
+    const response = await fetch(statusUrl, { cache: "no-store" });
+    const data = await response.json().catch(() => null) as
+      | { status?: { video_status?: string; processing_phase?: { status?: string; error?: { message?: string } };
+          publishing_phase?: { status?: string; error?: { message?: string } } }; error?: { message?: string } }
+      | null;
+    if (!response.ok) throw new Error(data?.error?.message || "Could not check Facebook Reel status.");
+    const processing = data?.status?.processing_phase?.status;
+    const publishing = data?.status?.publishing_phase?.status;
+    if (processing === "error" || publishing === "error") {
+      throw new Error(data?.status?.processing_phase?.error?.message
+        || data?.status?.publishing_phase?.error?.message || "Facebook Reel processing failed.");
+    }
+    if (publishing === "complete" || data?.status?.video_status === "ready") {
+      return {
+        externalPostId: videoId,
+        externalUrl: job.account.platform_account_id
+          ? `https://www.facebook.com/${job.account.platform_account_id}/videos/${videoId}` : null,
+        metadata: { ...metadata, facebookVideoId: videoId, facebookUploadUrl: uploadUrl,
+          facebookUploaded: uploaded, facebookFinished: finished, uploadedBy: "cloudflare-queue" },
+      };
+    }
+    await scheduler.wait(5_000);
+  }
+  throw new Error("Facebook is still processing the Reel. It will be retried.");
+}
+
+async function publishToThreads(
+  client: SupabaseClient<Database>,
+  job: LoadedPublishJob,
+  env: Env,
+): Promise<PublishResult> {
+  const accessToken = await getValidThreadsAccessToken(client, job.account, env);
+  const settings = threadsSettings(job.target);
+  const metadata = jsonRecord(job.target.metadata);
+  const existingPublishedId = typeof metadata.threadsPublishedId === "string"
+    ? metadata.threadsPublishedId : null;
+  if (existingPublishedId) {
+    const existingUrl = typeof metadata.threadsPermalink === "string" ? metadata.threadsPermalink : null;
+    return { externalPostId: existingPublishedId, externalUrl: existingUrl,
+      metadata: { ...metadata, uploadedBy: "cloudflare-queue" } };
+  }
+  let containerId = typeof metadata.threadsContainerId === "string" ? metadata.threadsContainerId : null;
+  if (!containerId) {
+    const videoUrl = await ensurePublishableMedia(job, env);
+    const body = new URLSearchParams({ media_type: "VIDEO", video_url: videoUrl });
+    if (settings.text) body.set("text", settings.text);
+    const response = await fetch(`${THREADS_GRAPH_URL}/me/threads`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${accessToken}` },
+      body,
+    });
+    const data = await response.json().catch(() => null) as
+      | { id?: string; error?: { message?: string } }
+      | null;
+    if (!response.ok || !data?.id) throw new Error(data?.error?.message || "Threads container creation failed.");
+    containerId = data.id;
+    const { error } = await client.from("scheduled_post_targets").update({
+      metadata: { ...metadata, threadsContainerId: containerId },
+    }).eq("id", job.target.id);
+    if (error) throw new Error(error.message);
+  }
+
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    const statusUrl = new URL(`${THREADS_GRAPH_URL}/${containerId}`);
+    statusUrl.searchParams.set("fields", "status,error_message");
+    statusUrl.searchParams.set("access_token", accessToken);
+    const response = await fetch(statusUrl, { cache: "no-store" });
+    const data = await response.json().catch(() => null) as
+      | { status?: string; error_message?: string; error?: { message?: string } }
+      | null;
+    if (!response.ok) throw new Error(data?.error?.message || "Could not check Threads container status.");
+    if (data?.status === "FINISHED") break;
+    if (data?.status === "ERROR" || data?.status === "EXPIRED") {
+      throw new Error(data.error_message || `Threads container ${data.status.toLowerCase()}.`);
+    }
+    if (attempt === 39) throw new Error("Threads is still processing the video. It will be retried.");
+    await scheduler.wait(5_000);
+  }
+
+  const publishResponse = await fetch(`${THREADS_GRAPH_URL}/me/threads_publish`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${accessToken}` },
+    body: new URLSearchParams({ creation_id: containerId }),
+  });
+  const published = await publishResponse.json().catch(() => null) as
+    | { id?: string; error?: { message?: string } }
+    | null;
+  if (!publishResponse.ok || !published?.id) {
+    throw new Error(published?.error?.message || "Threads publishing failed.");
+  }
+  const permalinkUrl = new URL(`${THREADS_GRAPH_URL}/${published.id}`);
+  permalinkUrl.searchParams.set("fields", "permalink");
+  permalinkUrl.searchParams.set("access_token", accessToken);
+  const permalinkResponse = await fetch(permalinkUrl, { cache: "no-store" });
+  const permalink = await permalinkResponse.json().catch(() => null) as { permalink?: string } | null;
+  const { error: persistError } = await client.from("scheduled_post_targets").update({
+    metadata: { ...metadata, threadsContainerId: containerId, threadsPublishedId: published.id,
+      threadsPermalink: permalink?.permalink ?? null },
+  }).eq("id", job.target.id);
+  if (persistError) throw new Error(persistError.message);
+  return { externalPostId: published.id, externalUrl: permalink?.permalink ?? null,
+    metadata: { ...metadata, threadsContainerId: containerId, threadsPublishedId: published.id,
+      threadsPermalink: permalink?.permalink ?? null, uploadedBy: "cloudflare-queue" } };
 }
 
 async function publishToTikTok(
@@ -868,8 +1114,15 @@ async function publishQueuedPost(env: Env, message: SocialPostQueueMessage): Pro
       metadata: { uploadedBy: "cloudflare-queue" } };
   } else if (message.platform === "instagram") {
     result = await publishToInstagram(client, loaded, env);
-  } else {
+  } else if (message.platform === "facebook") {
+    result = await publishToFacebook(client, loaded, env);
+  } else if (message.platform === "threads") {
+    result = await publishToThreads(client, loaded, env);
+  } else if (message.platform === "tiktok") {
     result = await publishToTikTok(client, loaded, env);
+  } else {
+    const unsupported: never = message.platform;
+    throw new Error(`Unsupported social platform: ${String(unsupported)}`);
   }
 
   const publishedAt = new Date().toISOString();

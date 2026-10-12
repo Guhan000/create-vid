@@ -2,7 +2,8 @@
 
 Cloudflare Cron dispatches due rows from `scheduled_posts` every minute and
 pushes each platform target into the `creatvid-social-posts` queue. The consumer
-publishes completed MP4s to YouTube, Instagram Reels, and TikTok Direct Post,
+publishes completed MP4s to YouTube, Instagram Reels, Facebook Page Reels,
+Threads, and TikTok Direct Post,
 then updates each target and recomputes the parent post status.
 
 Required Cloudflare secrets:

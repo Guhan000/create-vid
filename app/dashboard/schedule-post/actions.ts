@@ -2,13 +2,14 @@
 
 import { revokeInstagramConnection } from "@/lib/social/instagram";
 import { isSocialPlatformEnabled, socialPlatformAvailability } from "@/lib/social/platforms";
+import { revokeThreadsConnection } from "@/lib/social/threads";
 import { getValidTikTokAccessToken, queryTikTokCreatorInfo, revokeTikTokConnection, type TikTokCreatorInfo } from "@/lib/social/tiktok";
 import { revokeYouTubeConnection } from "@/lib/social/youtube";
 import { createClient } from "@/lib/supabase/server";
 import type {
-  InstagramTargetSettings, Json, ScheduledPostStatus, ScheduledPostTargetStatus,
+  FacebookTargetSettings, InstagramTargetSettings, Json, ScheduledPostStatus, ScheduledPostTargetStatus,
   SocialAccountRow, SocialAccountStatus, SocialPlatformId, TikTokTargetSettings,
-  VideoGenerationAspectId, VideoGenerationScene, YouTubePrivacyStatus, YouTubeTargetSettings,
+  ThreadsTargetSettings, VideoGenerationAspectId, VideoGenerationScene, YouTubePrivacyStatus, YouTubeTargetSettings,
 } from "@/lib/types/database";
 import { revalidatePath } from "next/cache";
 
@@ -60,6 +61,8 @@ export type SchedulePageData = {
 export type ScheduleTargetInput =
   | { platform: "youtube"; socialAccountId: string; settings: YouTubeTargetSettings }
   | { platform: "instagram"; socialAccountId: string; settings: InstagramTargetSettings }
+  | { platform: "facebook"; socialAccountId: string; settings: FacebookTargetSettings }
+  | { platform: "threads"; socialAccountId: string; settings: ThreadsTargetSettings }
   | { platform: "tiktok"; socialAccountId: string; settings: TikTokTargetSettings };
 
 function asRecord(value: Json): Record<string, Json | undefined> {
@@ -142,6 +145,7 @@ export async function disconnectSocialAccount(accountId: string, platform: Socia
     const account = data as SocialAccountRow;
     if (platform === "youtube") await revokeYouTubeConnection(account);
     if (platform === "instagram") await revokeInstagramConnection(account);
+    if (platform === "threads") await revokeThreadsConnection(account);
     if (platform === "tiktok") await revokeTikTokConnection(account);
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : "Could not revoke access." };
@@ -215,6 +219,11 @@ function validateTarget(target: ScheduleTargetInput): string | null {
     if (target.settings.description.length > 5000) return "YouTube descriptions must be 5,000 characters or less.";
   }
   if (target.platform === "instagram" && target.settings.caption.length > 2200) return "Instagram captions must be 2,200 characters or less.";
+  if (target.platform === "facebook") {
+    if (target.settings.title.length > 255) return "Facebook Reel titles must be 255 characters or less.";
+    if (target.settings.description.length > 5000) return "Facebook Reel descriptions must be 5,000 characters or less.";
+  }
+  if (target.platform === "threads" && target.settings.text.length > 500) return "Threads text must be 500 characters or less.";
   if (target.platform === "tiktok") {
     if (!target.settings.privacyLevel) return "Choose TikTok visibility.";
     if (target.settings.caption.length > 2200) return "TikTok captions must be 2,200 characters or less.";
@@ -233,16 +242,22 @@ export async function createScheduledPost(input: {
   const scheduledAt = new Date(input.scheduledAt);
   if (Number.isNaN(scheduledAt.getTime())) return { ok: false, error: "Pick a valid publish time." };
   if (scheduledAt.getTime() < Date.now() + 2 * 60_000) return { ok: false, error: "Schedule at least 2 minutes from now." };
-  if (input.targets.length < 1 || input.targets.length > 3) return { ok: false, error: "Choose at least one platform." };
+  if (input.targets.length < 1 || input.targets.length > 5) return { ok: false, error: "Choose at least one platform." };
   if (new Set(input.targets.map((target) => target.platform)).size !== input.targets.length) return { ok: false, error: "Choose at most one account per platform." };
   for (const target of input.targets) {
     if (!isSocialPlatformEnabled(target.platform, user.id)) return { ok: false, error: `${target.platform} scheduling is not enabled.` };
     const validationError = validateTarget(target);
     if (validationError) return { ok: false, error: validationError };
   }
-  const { data: video } = await supabase.from("video_generations").select("id, title, prompt, video_url, video_duration_secs, status")
+  const { data: video } = await supabase.from("video_generations").select("id, title, prompt, video_url, video_duration_secs, aspect, status")
     .eq("id", input.videoGenerationId).eq("user_id", user.id).maybeSingle();
   if (!video || video.status !== "completed" || !video.video_url) return { ok: false, error: "Pick a completed rendered video." };
+  if (input.targets.some((target) => target.platform === "facebook")) {
+    if (video.aspect !== "9:16") return { ok: false, error: "Facebook Reels require a 9:16 video." };
+    if (video.video_duration_secs && (video.video_duration_secs < 4 || video.video_duration_secs > 60)) {
+      return { ok: false, error: "Facebook Reels must be between 4 and 60 seconds." };
+    }
+  }
   const tiktok = input.targets.find((target) => target.platform === "tiktok");
   if (tiktok?.platform === "tiktok") {
     const { data: account } = await supabase.from("social_accounts").select("*")

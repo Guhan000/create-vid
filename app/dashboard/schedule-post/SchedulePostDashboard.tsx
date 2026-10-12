@@ -1,6 +1,7 @@
 "use client";
 
 import { buttonClasses } from "@/app/components/ui/Button";
+import { FacebookIcon, ThreadsIcon } from "@/app/components/icons/BrandIcons";
 import type { SocialPlatformId, TikTokPrivacyLevel } from "@/lib/types/database";
 import { cn } from "@/lib/utils";
 import { ExternalLink, Instagram, Loader2, Play, Plus, RotateCcw, Send, Trash2, Youtube } from "lucide-react";
@@ -11,10 +12,13 @@ import {
   type SchedulePageData, type ScheduleTargetInput, type SchedulableVideo, type TikTokCreatorInfo,
 } from "./actions";
 
-const PLATFORMS: SocialPlatformId[] = ["youtube", "instagram", "tiktok"];
-const PLATFORM_LABEL: Record<SocialPlatformId, string> = { youtube: "YouTube", instagram: "Instagram", tiktok: "TikTok" };
+const PLATFORMS: SocialPlatformId[] = ["youtube", "instagram", "facebook", "threads", "tiktok"];
+const PLATFORM_LABEL: Record<SocialPlatformId, string> = {
+  youtube: "YouTube", instagram: "Instagram", facebook: "Facebook", threads: "Threads", tiktok: "TikTok",
+};
 const PLATFORM_DOT: Record<SocialPlatformId, string> = {
-  youtube: "bg-cv-channel-youtube", instagram: "bg-cv-channel-instagram", tiktok: "bg-cv-channel-tiktok",
+  youtube: "bg-cv-channel-youtube", instagram: "bg-cv-channel-instagram", facebook: "bg-cv-channel-facebook",
+  threads: "bg-cv-text-primary", tiktok: "bg-cv-channel-tiktok",
 };
 const STATUS_LABEL = {
   scheduled: "Scheduled", queued: "Queued", uploading: "Processing", published: "Published",
@@ -28,6 +32,8 @@ const TARGET_STATUS_LABEL = {
 function platformIcon(platform: SocialPlatformId): React.ReactNode {
   if (platform === "youtube") return <Youtube aria-hidden />;
   if (platform === "instagram") return <Instagram aria-hidden />;
+  if (platform === "facebook") return <FacebookIcon className="size-5" />;
+  if (platform === "threads") return <ThreadsIcon className="size-5" />;
   return <Play className="fill-current" aria-hidden />;
 }
 function localInput(date: Date): string {
@@ -64,6 +70,9 @@ export function SchedulePostDashboard({ initialData, initialNotice = null }: { i
   const [youtubeDescription, setYoutubeDescription] = useState("");
   const [instagramCaption, setInstagramCaption] = useState("");
   const [instagramShareToFeed, setInstagramShareToFeed] = useState(true);
+  const [facebookTitle, setFacebookTitle] = useState(initialData.videos[0]?.title ?? "");
+  const [facebookDescription, setFacebookDescription] = useState("");
+  const [threadsText, setThreadsText] = useState("");
   const [tiktokCaption, setTikTokCaption] = useState("");
   const [tiktokPrivacy, setTikTokPrivacy] = useState<TikTokPrivacyLevel | "">("");
   const [allowComment, setAllowComment] = useState(false);
@@ -89,15 +98,15 @@ export function SchedulePostDashboard({ initialData, initialNotice = null }: { i
     }
     return output;
   }, [data.scheduledPosts]);
-  const messageIsSuccess = message?.endsWith("account connected.") ?? false;
+  const messageIsSuccess = message?.endsWith("connected.") ?? false;
 
   function resetModal(): void {
     const video = selectedVideo ?? data.videos[0] ?? null;
     const defaults: Partial<Record<SocialPlatformId, string>> = {};
     for (const platform of PLATFORMS) defaults[platform] = accountsFor(platform)[0]?.id;
-    setVideoId(video?.id ?? ""); setYoutubeTitle(video?.title ?? ""); setAccountIds(defaults);
+    setVideoId(video?.id ?? ""); setYoutubeTitle(video?.title ?? ""); setFacebookTitle(video?.title ?? ""); setAccountIds(defaults);
     setSelectedPlatforms([]); setScheduledAt(localInput(new Date(Date.now() + 30 * 60_000)));
-    setYoutubeDescription(""); setInstagramCaption(""); setTikTokCaption(""); setTikTokPrivacy("");
+    setYoutubeDescription(""); setInstagramCaption(""); setFacebookDescription(""); setThreadsText(""); setTikTokCaption(""); setTikTokPrivacy("");
     setAllowComment(false); setAllowDuet(false); setAllowStitch(false); setCommercial(false);
     setBrandOrganic(false); setBrandContent(false); setTikTokConsent(false); setTikTokInfo(null);
     setMessage(null); setStep("video"); setModalOpen(true);
@@ -136,6 +145,8 @@ export function SchedulePostDashboard({ initialData, initialNotice = null }: { i
       const socialAccountId = accountIds[platform] ?? "";
       if (platform === "youtube") targets.push({ platform, socialAccountId, settings: { title: youtubeTitle, description: youtubeDescription, privacyStatus: "public" } });
       if (platform === "instagram") targets.push({ platform, socialAccountId, settings: { caption: instagramCaption, shareToFeed: instagramShareToFeed } });
+      if (platform === "facebook") targets.push({ platform, socialAccountId, settings: { title: facebookTitle, description: facebookDescription } });
+      if (platform === "threads") targets.push({ platform, socialAccountId, settings: { text: threadsText } });
       if (platform === "tiktok" && tiktokPrivacy) targets.push({ platform, socialAccountId, settings: {
         caption: tiktokCaption, privacyLevel: tiktokPrivacy, allowComment, allowDuet, allowStitch,
         brandContent: commercial && brandContent, brandOrganic: commercial && brandOrganic,
@@ -191,16 +202,18 @@ export function SchedulePostDashboard({ initialData, initialNotice = null }: { i
             <button type="button" onClick={() => setModalOpen(false)} className={buttonClasses({ variant: "ghost", size: "sm" })}>Close</button>
           </header>
           <div className="cv-scrollbar-dashboard min-h-0 flex-1 overflow-y-auto p-5 sm:p-6">
-            {step === "video" ? <VideoPicker videos={data.videos} selectedId={videoId} onSelect={(video) => { setVideoId(video.id); setYoutubeTitle(video.title); }} />
+            {step === "video" ? <VideoPicker videos={data.videos} selectedId={videoId} onSelect={(video) => { setVideoId(video.id); setYoutubeTitle(video.title); setFacebookTitle(video.title); }} />
               : <DetailsForm data={data} video={selectedVideo} selectedPlatforms={selectedPlatforms} accountIds={accountIds}
                   scheduledAt={scheduledAt} youtubeTitle={youtubeTitle} youtubeDescription={youtubeDescription}
                   instagramCaption={instagramCaption} instagramShareToFeed={instagramShareToFeed}
+                  facebookTitle={facebookTitle} facebookDescription={facebookDescription} threadsText={threadsText}
                   tiktokCaption={tiktokCaption} tiktokPrivacy={tiktokPrivacy} tiktokInfo={tiktokInfo}
                   tiktokLoading={tiktokLoading} allowComment={allowComment} allowDuet={allowDuet} allowStitch={allowStitch}
                   commercial={commercial} brandOrganic={brandOrganic} brandContent={brandContent} tiktokConsent={tiktokConsent}
                   onTogglePlatform={togglePlatform} onAccountChange={(platform, id) => { setAccountIds((current) => ({ ...current, [platform]: id })); if (platform === "tiktok") void loadTikTok(id); }}
                   onScheduledAt={setScheduledAt} onYoutubeTitle={setYoutubeTitle} onYoutubeDescription={setYoutubeDescription}
                   onInstagramCaption={setInstagramCaption} onInstagramShareToFeed={setInstagramShareToFeed}
+                  onFacebookTitle={setFacebookTitle} onFacebookDescription={setFacebookDescription} onThreadsText={setThreadsText}
                   onTikTokCaption={setTikTokCaption} onTikTokPrivacy={setTikTokPrivacy}
                   onAllowComment={setAllowComment} onAllowDuet={setAllowDuet} onAllowStitch={setAllowStitch}
                   onCommercial={setCommercial} onBrandOrganic={setBrandOrganic} onBrandContent={setBrandContent}
@@ -220,11 +233,11 @@ export function SchedulePostDashboard({ initialData, initialNotice = null }: { i
 function ConnectedApps({ data, pending, onDisconnect }: { data: SchedulePageData; pending: boolean; onDisconnect: (account: ConnectedSocialAccount) => void }): React.ReactElement {
   return <section className="rounded-lg border border-cv-border bg-cv-bg-surface p-5 sm:p-6">
     <div className="mb-4"><h2 className="text-section font-semibold text-cv-text-primary">Connected apps</h2><p className="mt-1 text-body text-cv-text-secondary">Connect the accounts CreatVid may publish to.</p></div>
-    <div className="grid gap-4 md:grid-cols-3">{PLATFORMS.map((platform) => {
+    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">{PLATFORMS.map((platform) => {
       const accounts = data.accounts.filter((account) => account.platform === platform);
       const enabled = data.availability[platform];
       return <div key={platform} className="rounded-lg border border-cv-border bg-cv-bg-card p-4">
-        <div className="flex items-center gap-3"><span className={cn("flex size-10 items-center justify-center rounded-md bg-white/5", platform === "youtube" && "text-cv-channel-youtube", platform === "instagram" && "text-cv-channel-instagram", platform === "tiktok" && "text-cv-channel-tiktok")}>{platformIcon(platform)}</span>
+        <div className="flex items-center gap-3"><span className={cn("flex size-10 items-center justify-center rounded-md bg-white/5", platform === "youtube" && "text-cv-channel-youtube", platform === "instagram" && "text-cv-channel-instagram", platform === "facebook" && "text-cv-channel-facebook", platform === "threads" && "text-cv-text-primary", platform === "tiktok" && "text-cv-channel-tiktok")}>{platformIcon(platform)}</span>
           <div className="min-w-0"><p className="font-semibold text-cv-text-primary">{PLATFORM_LABEL[platform]}</p><p className="truncate text-caption text-cv-text-tertiary">{enabled ? `${accounts.length} connected` : "Private beta"}</p></div></div>
         {accounts.map((account) => <div key={account.id} className="mt-3 flex items-center gap-2 rounded-md border border-cv-border bg-cv-bg-deep/50 p-2">
           {/* Provider profile images use short-lived remote hosts that cannot be safely allowlisted. */}
@@ -251,11 +264,13 @@ type DetailsProps = {
   data: SchedulePageData; video: SchedulableVideo | null; selectedPlatforms: SocialPlatformId[];
   accountIds: Partial<Record<SocialPlatformId, string>>; scheduledAt: string; youtubeTitle: string; youtubeDescription: string;
   instagramCaption: string; instagramShareToFeed: boolean; tiktokCaption: string; tiktokPrivacy: TikTokPrivacyLevel | "";
+  facebookTitle: string; facebookDescription: string; threadsText: string;
   tiktokInfo: TikTokCreatorInfo | null; tiktokLoading: boolean;
   allowComment: boolean; allowDuet: boolean; allowStitch: boolean; commercial: boolean; brandOrganic: boolean; brandContent: boolean; tiktokConsent: boolean;
   onTogglePlatform: (platform: SocialPlatformId) => void; onAccountChange: (platform: SocialPlatformId, id: string) => void;
   onScheduledAt: (value: string) => void; onYoutubeTitle: (value: string) => void; onYoutubeDescription: (value: string) => void;
   onInstagramCaption: (value: string) => void; onInstagramShareToFeed: (value: boolean) => void;
+  onFacebookTitle: (value: string) => void; onFacebookDescription: (value: string) => void; onThreadsText: (value: string) => void;
   onTikTokCaption: (value: string) => void; onTikTokPrivacy: (value: TikTokPrivacyLevel | "") => void;
   onAllowComment: (value: boolean) => void; onAllowDuet: (value: boolean) => void; onAllowStitch: (value: boolean) => void;
   onCommercial: (value: boolean) => void; onBrandOrganic: (value: boolean) => void; onBrandContent: (value: boolean) => void; onTikTokConsent: (value: boolean) => void;
@@ -271,7 +286,7 @@ function DetailsForm(props: DetailsProps): React.ReactElement {
       </div>
       <p className="mt-2 text-caption text-cv-text-tertiary">Timezone: {Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"}</p></aside>
     <div className="space-y-4">
-      <div><p className="text-label font-medium text-cv-text-primary">Publish to</p><div className="mt-2 grid gap-2 sm:grid-cols-3">{PLATFORMS.map((platform) => {
+      <div><p className="text-label font-medium text-cv-text-primary">Publish to</p><div className="mt-2 grid gap-2 sm:grid-cols-2 xl:grid-cols-5">{PLATFORMS.map((platform) => {
         const accounts = props.data.accounts.filter((account) => account.platform === platform && account.status === "connected");
         const selected = props.selectedPlatforms.includes(platform);
         return <button key={platform} type="button" disabled={!props.data.availability[platform] || accounts.length === 0} onClick={() => props.onTogglePlatform(platform)} className={cn("flex items-center gap-2 rounded-md border px-3 py-3 text-left text-body", selected ? "border-cv-accent bg-cv-accent-wash text-cv-text-primary" : "border-cv-border bg-cv-bg-card text-cv-text-secondary", "disabled:cursor-not-allowed disabled:opacity-45")}>
@@ -284,6 +299,8 @@ function DetailsForm(props: DetailsProps): React.ReactElement {
           <label className="mt-4 block text-label text-cv-text-primary">Account<select value={props.accountIds[platform] ?? ""} onChange={(event) => props.onAccountChange(platform, event.target.value)} className="mt-2 h-10 w-full rounded-md border border-cv-border bg-cv-bg-deep px-3 text-body text-cv-text-primary">{accounts.map((account) => <option key={account.id} value={account.id}>{account.displayName ?? `${PLATFORM_LABEL[platform]} account`}</option>)}</select></label>
           {platform === "youtube" ? <div className="mt-4 space-y-3"><TextInput label="Title" value={props.youtubeTitle} maxLength={100} onChange={props.onYoutubeTitle} /><TextArea label="Description" value={props.youtubeDescription} maxLength={5000} onChange={props.onYoutubeDescription} /><p className="text-caption text-cv-text-tertiary">Visibility: Public</p></div> : null}
           {platform === "instagram" ? <div className="mt-4 space-y-3"><TextArea label="Reel caption" value={props.instagramCaption} maxLength={2200} onChange={props.onInstagramCaption} /><Check label="Also share this Reel to Feed" checked={props.instagramShareToFeed} onChange={props.onInstagramShareToFeed} /></div> : null}
+          {platform === "facebook" ? <div className="mt-4 space-y-3"><TextInput label="Reel title" value={props.facebookTitle} maxLength={255} onChange={props.onFacebookTitle} /><TextArea label="Reel description" value={props.facebookDescription} maxLength={5000} onChange={props.onFacebookDescription} /><p className="text-caption text-cv-text-tertiary">Facebook Pages accept 9:16 Reels between 4 and 60 seconds.</p></div> : null}
+          {platform === "threads" ? <div className="mt-4 space-y-3"><TextArea label="Post text" value={props.threadsText} maxLength={500} onChange={props.onThreadsText} /></div> : null}
           {platform === "tiktok" ? <div className="mt-4 space-y-3">
             {props.tiktokLoading ? <p className="flex items-center gap-2 text-caption text-cv-text-secondary"><Loader2 className="size-4 animate-spin" /> Loading current creator options…</p> : null}
             {props.tiktokInfo ? <div className="rounded-md border border-cv-border bg-cv-bg-deep/50 p-3 text-caption text-cv-text-secondary"><p>Posting as <strong className="text-cv-text-primary">{props.tiktokInfo.nickname}</strong>{props.tiktokInfo.username ? ` (@${props.tiktokInfo.username})` : ""}</p><p className="mt-1">Maximum video length: {props.tiktokInfo.maxVideoDurationSecs}s</p></div> : null}

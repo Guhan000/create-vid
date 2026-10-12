@@ -69,7 +69,12 @@ export type VideoGenerationTransformPresetId =
   | "punch_zoom"
   | "handheld_sway";
 export type VideoGenerationDuration = 30 | 60 | 90;
-export type SocialPlatformId = "youtube" | "instagram" | "tiktok";
+export type SocialPlatformId =
+  | "youtube"
+  | "instagram"
+  | "facebook"
+  | "threads"
+  | "tiktok";
 export type SocialAccountStatus = "connected" | "needs_reauth" | "disconnected";
 export type ScheduledPostStatus =
   | "scheduled"
@@ -102,6 +107,13 @@ export type InstagramTargetSettings = {
   caption: string;
   shareToFeed: boolean;
 };
+export type FacebookTargetSettings = {
+  title: string;
+  description: string;
+};
+export type ThreadsTargetSettings = {
+  text: string;
+};
 export type TikTokTargetSettings = {
   caption: string;
   privacyLevel: TikTokPrivacyLevel;
@@ -116,6 +128,8 @@ export type TikTokTargetSettings = {
 export type SocialTargetSettings =
   | YouTubeTargetSettings
   | InstagramTargetSettings
+  | FacebookTargetSettings
+  | ThreadsTargetSettings
   | TikTokTargetSettings;
 export type CreditTransactionType = "grant" | "debit" | "refund" | "adjustment";
 
