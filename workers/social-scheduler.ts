@@ -800,6 +800,34 @@ async function waitForFacebookUpload(input: {
   return status;
 }
 
+async function uploadFacebookVideoFromR2(input: {
+  accessToken: string;
+  env: Env;
+  uploadUrl: string;
+  videoUrl: string;
+}): Promise<Response> {
+  const base = input.env.SOCIAL_MEDIA_PUBLIC_BASE_URL.replace(/\/$/, "");
+  const prefix = `${base}/`;
+  if (!input.videoUrl.startsWith(prefix)) {
+    throw new Error("Facebook Reel is not available in social media storage.");
+  }
+  const key = input.videoUrl.slice(prefix.length);
+  const video = await input.env.SOCIAL_MEDIA_BUCKET.get(key);
+  if (!video || video.size <= 0) {
+    throw new Error("Facebook Reel could not be read from social media storage.");
+  }
+  return fetch(input.uploadUrl, {
+    method: "POST",
+    headers: {
+      Authorization: `OAuth ${input.accessToken}`,
+      "Content-Type": video.httpMetadata?.contentType || "video/mp4",
+      offset: "0",
+      file_size: String(video.size),
+    },
+    body: video.body,
+  });
+}
+
 async function publishToFacebook(
   client: SupabaseClient<Database>,
   job: LoadedPublishJob,
@@ -818,8 +846,15 @@ async function publishToFacebook(
   let uploadUrl = typeof metadata.facebookUploadUrl === "string" ? metadata.facebookUploadUrl : null;
   let uploaded = metadata.facebookUploaded === true;
   let finished = metadata.facebookFinished === true;
+  const usesBinaryUpload = metadata.facebookUploadMode === "binary";
   const sessionStartedAt = typeof metadata.facebookSessionStartedAt === "string"
     ? Date.parse(metadata.facebookSessionStartedAt) : Number.NaN;
+
+  if (videoId && uploadUrl && !uploaded && !usesBinaryUpload) {
+    videoId = null;
+    uploadUrl = null;
+    finished = false;
+  }
 
   if (videoId && uploadUrl && !uploaded) {
     const existingStatus = await fetchFacebookVideoStatus({ accessToken, version, videoId });
@@ -839,10 +874,10 @@ async function publishToFacebook(
       } else {
         const settled = await waitForFacebookUpload({ accessToken, version, videoId });
         if (facebookStatusFailed(settled)) {
-          throw new Error(settled.errorMessage || "Facebook rejected the hosted Reel upload.");
+          throw new Error(settled.errorMessage || "Facebook rejected the Reel upload.");
         }
         if (!facebookUploadFinished(settled)) {
-          throw new Error("Facebook is still fetching the hosted Reel. It will be retried.");
+          throw new Error("Facebook is still receiving the Reel. It will be retried.");
         }
         uploaded = true;
       }
@@ -866,37 +901,40 @@ async function publishToFacebook(
     finished = false;
     const { error } = await client.from("scheduled_post_targets").update({
       metadata: { ...workingMetadata, facebookVideoId: videoId, facebookUploadUrl: uploadUrl,
-        facebookSessionStartedAt: new Date().toISOString(), facebookUploaded: false, facebookFinished: false },
+        facebookSessionStartedAt: new Date().toISOString(), facebookUploadMode: "binary",
+        facebookUploaded: false, facebookFinished: false },
     }).eq("id", job.target.id);
     if (error) throw new Error(error.message);
   }
 
   if (!uploaded) {
-    const response = await fetch(uploadUrl, {
-      method: "POST",
-      headers: { Authorization: `OAuth ${accessToken}`, file_url: videoUrl },
-    });
+    const response = await uploadFacebookVideoFromR2({ accessToken, env, uploadUrl, videoUrl });
     const raw = await readBoundedResponseText(response);
     const data = parseJsonRecord(raw);
     const reportedSuccess = data.success === true || data.success === "true";
-    if (!response.ok || !reportedSuccess) {
+    if (!response.ok) {
+      throw new Error(metaResponseDetail(data, raw)
+        || `Facebook Reel binary upload failed (${response.status}).`);
+    }
+    if (!reportedSuccess) {
       const settled = await waitForFacebookUpload({ accessToken, version, videoId });
       if (facebookStatusFailed(settled)) {
         throw new Error(settled.errorMessage
           || metaResponseDetail(data, raw)
-          || `Facebook Reel upload failed (${response.status}).`);
+          || "Facebook Reel binary upload failed.");
       }
       if (!facebookUploadFinished(settled)) {
         const detail = metaResponseDetail(data, raw);
         throw new Error(detail
-          ? `Facebook Reel upload failed (${response.status}): ${detail}`
-          : `Facebook is still fetching the hosted Reel (${response.status}). It will be retried.`);
+          ? `Facebook Reel binary upload was not accepted: ${detail}`
+          : "Facebook is still receiving the Reel. It will be retried.");
       }
     }
     uploaded = true;
     const { error } = await client.from("scheduled_post_targets").update({
       metadata: { ...workingMetadata, facebookVideoId: videoId, facebookUploadUrl: uploadUrl,
-        facebookSessionStartedAt: new Date().toISOString(), facebookUploaded: true, facebookFinished: false },
+        facebookSessionStartedAt: new Date().toISOString(), facebookUploadMode: "binary",
+        facebookUploaded: true, facebookFinished: false },
     }).eq("id", job.target.id);
     if (error) throw new Error(error.message);
   }
@@ -930,7 +968,7 @@ async function publishToFacebook(
     finished = true;
     const { error } = await client.from("scheduled_post_targets").update({
       metadata: { ...workingMetadata, facebookVideoId: videoId, facebookUploadUrl: uploadUrl,
-        facebookUploaded: true, facebookFinished: true },
+        facebookUploadMode: "binary", facebookUploaded: true, facebookFinished: true },
     }).eq("id", job.target.id);
     if (error) throw new Error(error.message);
   }
@@ -946,7 +984,8 @@ async function publishToFacebook(
         externalUrl: job.account.platform_account_id
           ? `https://www.facebook.com/${job.account.platform_account_id}/videos/${videoId}` : null,
         metadata: { ...workingMetadata, facebookVideoId: videoId, facebookUploadUrl: uploadUrl,
-          facebookUploaded: uploaded, facebookFinished: finished, uploadedBy: "cloudflare-queue" },
+          facebookUploadMode: "binary", facebookUploaded: uploaded, facebookFinished: finished,
+          uploadedBy: "cloudflare-queue" },
       };
     }
     await scheduler.wait(5_000);

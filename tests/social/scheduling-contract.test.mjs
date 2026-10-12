@@ -74,6 +74,9 @@ test("Worker publishes all platforms with durable target state", async () => {
   assert.match(worker, /source: "PULL_FROM_URL"/);
   assert.match(worker, /video_reels/);
   assert.match(worker, /facebookSessionStartedAt/);
+  assert.match(worker, /facebookUploadMode: "binary"/);
+  assert.match(worker, /SOCIAL_MEDIA_BUCKET\.get/);
+  assert.match(worker, /file_size: String\(video\.size\)/);
   assert.match(worker, /waitForFacebookUpload/);
   assert.match(worker, /readBoundedResponseText/);
   assert.match(worker, /threads_publish/);
