@@ -45,6 +45,8 @@ Check here before you create any page. Add the row **when you start writing**, n
 | does youtube monetize ai videos | can you monetize ai videos on youtube, youtube ai monetization policy, youtube inauthentic content policy | `/blog/can-you-monetize-ai-videos-on-youtube` | live |
 | true crime video generator | true crime video maker, ai true crime video maker, true crime shorts maker, faceless true crime videos | `/videos/true-crime` | live |
 | how to start a true crime youtube channel | true crime youtube channel, faceless true crime channel, true crime channel tips, true crime youtube monetization | `/blog/how-to-start-true-crime-channel` | live |
+| tiktok money calculator | tiktok creator rewards calculator, tiktok earnings calculator, tiktok rpm calculator, how much does tiktok pay calculator | `/tools/tiktok-money-calculator` | live |
+| tiktok vs youtube shorts vs reels pay | tiktok creator rewards vs youtube shorts, does tiktok pay more than youtube shorts, instagram reels vs tiktok pay, which platform pays the most for short videos | `/blog/tiktok-vs-youtube-shorts-vs-reels-pay` | live |
 
 > Shorts-earnings keywords: the calculator owns "calculator" intent, the B5 post owns "how much / per 1000 views" intent. B18 (TikTok vs Shorts vs Reels) must stay a cross-platform comparison and link to both, not re-explain the Shorts pool.
 
@@ -65,6 +67,8 @@ Check here before you create any page. Add the row **when you start writing**, n
 > Fake-text keywords: T4 owns "generator" intent. B19 owns "how to make fake text story videos" (how-to). `/fake-text-videos` stays blocked until the product ships the mode, then owns "fake text video generator / maker".
 
 > True crime keywords: N4 owns "generator / maker" and keeps the settings, hooks, formats and the example script. B12 owns "how to start a channel": lanes, the case test, sourcing, wording and ad suitability. It links to N4 (via `NicheCard`) and doesn't repeat its settings or hooks. N12 (mystery) must stay on unexplained events, not crime cases; B6 still owns the AI-policy explainer (B12 only links to it).
+
+> TikTok-pay keywords: T7 owns "TikTok calculator" intent (the qualified-view funnel, program countries, niche factor, eligibility). B18 owns the cross-platform "which pays more" comparison and links to both calculators; it doesn't re-explain the Shorts pool (B5) or the TikTok funnel in calculator depth. A future "how much does TikTok pay per 1,000 views" post would compete with T7 + B18: improve them instead. Rates for both live in `lib/content/tiktok-pay.ts`.
 
 > Reddit-story keywords belong to `/gameplay-videos` + the tool + the guide. **Don't create a "reddit story" niche page.** It would compete with all three.
 
@@ -137,7 +141,7 @@ No template work needed. Write these while the niche and audience templates are 
 | B15 | kids-story-channel-guide | kids story youtube channel | How-to | N11 | todo |
 | B16 | how-to-make-top-10-videos | how to make top 10 videos | How-to | N14 | todo |
 | B17 | ai-news-channel-guide | ai news youtube channel | How-to | N15 | todo |
-| B18 | tiktok-vs-shorts-vs-reels-pay | tiktok creator rewards vs youtube shorts | Money | B5 | todo |
+| B18 | tiktok-vs-youtube-shorts-vs-reels-pay | tiktok vs youtube shorts vs reels pay | Money | B5, T2, T7 | live |
 | B19 | how-to-make-fake-text-story-videos | fake text story video | How-to | T4 | todo |
 | B20 | revid-alternatives | revid alternative | Comparisons | /faceless-videos | todo (user approval) |
 | B21 | crayo-alternatives | crayo alternative | Comparisons | /gameplay-videos | todo (user approval) |
@@ -154,6 +158,7 @@ Registry: `lib/content/tools.ts` (entries with `status: "soon"` already show on 
 | T4 | fake-text-message-generator | fake text message generator | Client-only, like the Reddit tool; 360×640 screen drawn with inline styles (`ChatScreen`), 3x export = 1080×1920; ZIP of one frame per message (`zip.ts`, stored, no library); paste-a-script parser | live |
 | T5 | faceless-channel-ideas | faceless channel ideas generator | LLM via `/api/tools/channel-ideas` (5 per 5 min + 10/day per visitor, 1,000/day global, `TOOLS_CHANNEL_IDEAS_DAILY_CAP`); 3 concepts with real setup, credit cost per pace and RPM estimate; `?interests=` prefill | live |
 | T6 | youtube-shorts-title-generator | youtube shorts title generator | LLM via `/api/tools/titles` (5 per 5 min + 10/day per visitor, 2,000/day global, `TOOLS_TITLES_DAILY_CAP`); 8 styles in `lib/content/titles.ts`; optional hook so titles don't repeat it; `?topic=&hook=` prefill | live |
+| T7 | tiktok-money-calculator | tiktok money calculator | Client-only; rates, niche factors and Creator Rewards rules in `lib/content/tiktok-pay.ts` (re-check `RATES_CHECKED` quarterly); funnel: total → 1-min+ videos → qualified → program countries; per-video 1,000 minimum warning; months to $50 payout | live |
 
 ### Video modes
 
@@ -219,3 +224,5 @@ If a day's niche page lacks samples, swap in the next `todo` blog post. Never pu
 | 2026-10-11 | `/blog/can-you-monetize-ai-videos-on-youtube` | Blog | does youtube monetize ai videos |
 | 2026-10-12 | `/blog/how-to-start-true-crime-channel` | Blog | how to start a true crime youtube channel |
 | 2026-10-12 | `/videos/true-crime` | Niche (live, 1 sample) | true crime video generator |
+| 2026-10-13 | `/tools/tiktok-money-calculator` | Tool | tiktok money calculator |
+| 2026-10-13 | `/blog/tiktok-vs-youtube-shorts-vs-reels-pay` | Blog | tiktok vs youtube shorts vs reels pay |

@@ -221,6 +221,17 @@ export default async function ShortsMoneyCalculatorPage({ searchParams }: { sear
                   <li>Views on Shorts YouTube doesn&apos;t count as original, like unedited clips, re-uploads and bare compilations.</li>
                   <li>Views from before you joined the program and accepted the Shorts module.</li>
                   <li>YouTube Premium revenue, memberships, Super Thanks, Shopping and sponsors.</li>
+                  <li>
+                    Other apps. TikTok pays on different rules, worked out by the{" "}
+                    <Link href={toolPath("tiktok-money-calculator")} className="text-cv-text-primary underline-offset-4 hover:underline">
+                      TikTok money calculator
+                    </Link>
+                    , and we compare all three in{" "}
+                    <Link href={postPath("tiktok-vs-youtube-shorts-vs-reels-pay")} className="text-cv-text-primary underline-offset-4 hover:underline">
+                      TikTok vs Shorts vs Reels pay
+                    </Link>
+                    .
+                  </li>
                 </ul>
               </div>
               <div>

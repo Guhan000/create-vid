@@ -18,6 +18,7 @@ import {
 } from "./MotivationCover";
 import { AiPolicyCover, FakeTextOg, POLICY_COVER_FRAMES, POLICY_FPS, TitlesOg, type ToolOgProps } from "./PolicyCovers";
 import { COVER_FPS, COVER_FRAMES, RedditStoryCover } from "./RedditStoryCover";
+import { PLATFORM_PAY_FPS, PLATFORM_PAY_FRAMES, PlatformPayCover, TikTokCalcOg, type TikTokCalcOgProps } from "./PlatformPayCover";
 import { TRUE_CRIME_FPS, TRUE_CRIME_FRAMES, TrueCrimeCover } from "./TrueCrimeCover";
 import { SHORTS_PAY_FPS, SHORTS_PAY_FRAMES, ShortsPayCover, ShortsPayOg, type ShortsPayOgProps } from "./ShortsPayCover";
 
@@ -108,6 +109,13 @@ const FAKE_TEXT_TOOL_OG: ToolOgProps = {
   subtitle: "A 1080×1920 chat screen, transparent bubbles, or a ZIP with one frame per message.",
 };
 
+const TIKTOK_CALC_OG: TikTokCalcOgProps = {
+  eyebrow: "Free tool · No sign-up",
+  title: "TikTok money calculator",
+  accent: "money",
+  subtitle: "Only the views Creator Rewards actually pays on: 1-minute videos, qualified, in program countries.",
+};
+
 const BlogRoot: React.FC = () => (
   <>
     <Composition
@@ -139,6 +147,8 @@ const BlogRoot: React.FC = () => (
     <Composition id="HistoryIdeasCover" component={HistoryIdeasCover} fps={IDEAS_FPS} width={1280} height={720} durationInFrames={HISTORY_IDEAS_FRAMES} />
     <Composition id="TrueCrimeCover" component={TrueCrimeCover} fps={TRUE_CRIME_FPS} width={1280} height={720} durationInFrames={TRUE_CRIME_FRAMES} />
     <Still id="TrueCrimeOg" component={MotivationOg} width={1200} height={630} defaultProps={TRUE_CRIME_OG} />
+    <Composition id="PlatformPayCover" component={PlatformPayCover} fps={PLATFORM_PAY_FPS} width={1280} height={720} durationInFrames={PLATFORM_PAY_FRAMES} />
+    <Still id="TikTokCalcOg" component={TikTokCalcOg} width={1200} height={630} defaultProps={TIKTOK_CALC_OG} />
   </>
 );
 

@@ -4,7 +4,7 @@
 # lib/content/assets.ts). Output goes to remotion/blog/out/ (git-ignored);
 # upload its contents to R2 as-is.
 #
-# Usage: bash remotion/blog/render.sh [all|reddit|horror|shorts|hooks|faceless|motivation|niches-2|channel-ideas|ideas-posts|oct-11|true-crime]   (default: all)
+# Usage: bash remotion/blog/render.sh [all|reddit|horror|shorts|hooks|faceless|motivation|niches-2|channel-ideas|ideas-posts|oct-11|true-crime|tiktok]   (default: all)
 # Needs internet (fonts, the R2 gameplay clip) and ImageMagick `convert`.
 set -euo pipefail
 
@@ -123,6 +123,14 @@ if [[ "$WHAT" == all || "$WHAT" == true-crime ]]; then
   og_from_cover TrueCrimeCover 0 "$DEST/og/blog-how-to-start-true-crime-channel.jpg"
   npx remotion still "$ENTRY" TrueCrimeOg "$TMP/true-crime-og.png"
   convert "$TMP/true-crime-og.png" -quality 85 "$DEST/og/niche-true-crime.jpg"
+fi
+
+if [[ "$WHAT" == all || "$WHAT" == tiktok ]]; then
+  video PlatformPayCover "$DEST/blog/tiktok-vs-shorts-vs-reels/cover.mp4"
+  poster PlatformPayCover 0 "$DEST/blog/tiktok-vs-shorts-vs-reels/cover.webp"
+  og_from_cover PlatformPayCover 230 "$DEST/og/blog-tiktok-vs-youtube-shorts-vs-reels-pay.jpg"
+  npx remotion still "$ENTRY" TikTokCalcOg "$TMP/tiktok-calc-og.png"
+  convert "$TMP/tiktok-calc-og.png" -quality 85 "$DEST/og/tool-tiktok-money-calculator.jpg"
 fi
 
 find "$DEST" -type f -newer "$ENTRY" -exec ls -lh {} \; 2>/dev/null || find "$DEST" -type f -exec ls -lh {} \;

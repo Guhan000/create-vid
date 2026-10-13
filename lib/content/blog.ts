@@ -38,6 +38,57 @@ export type BlogPost = {
 
 export const POSTS: BlogPost[] = [
   {
+    slug: "tiktok-vs-youtube-shorts-vs-reels-pay",
+    title: "TikTok vs Shorts vs Reels: Who Pays More in 2026?",
+    shortTitle: "TikTok vs Shorts vs Reels pay",
+    description:
+      "We ran one video through TikTok, YouTube Shorts and Instagram Reels pay rules. Which pays more depends on video length and where your viewers live.",
+    dek: "Per view, TikTok pays several times what Shorts does, and Reels pays nothing unless Instagram invites you. That ranking flips once you look at video length, where your viewers live and how long each program takes to let you in. Here is the same video worked through all three, with the numbers.",
+    category: "Money",
+    keywords: [
+      "tiktok vs youtube shorts vs reels pay",
+      "tiktok creator rewards vs youtube shorts",
+      "does tiktok pay more than youtube shorts",
+      "instagram reels vs tiktok pay",
+      "which platform pays the most for short videos",
+    ],
+    author: "author",
+    publishedAt: "2026-10-13",
+    updatedAt: "2026-10-13",
+    readingMinutes: 10,
+    cover: {
+      video: contentAssetUrl("blog/tiktok-vs-shorts-vs-reels/cover.mp4"),
+      poster: contentAssetUrl("blog/tiktok-vs-shorts-vs-reels/cover.webp"),
+      alt: "Three paycheck cards for TikTok, YouTube Shorts and Instagram Reels; as a video's length passes one minute, TikTok's card unlocks and overtakes Shorts while Reels stays at zero",
+    },
+    ogImage: "blog-tiktok-vs-youtube-shorts-vs-reels-pay.jpg",
+    tools: ["tiktok-money-calculator", "youtube-shorts-money-calculator"],
+    modePath: "/faceless-videos",
+    faqs: [
+      {
+        q: "Does TikTok pay more than YouTube Shorts?",
+        a: "Per view, usually yes, by about three to five times, but only for videos of a minute or more and only for viewers in TikTok's eight program countries. For videos under a minute, or an audience mostly outside those countries, Shorts pays more because TikTok's Creator Rewards pays nothing at all.",
+      },
+      {
+        q: "Can I post the same video on TikTok, YouTube Shorts and Instagram Reels?",
+        a: "Yes, if it's your own video. None of the three bans cross-posting your own work. Upload the clean master file to each app rather than a download that carries another app's watermark, and keep each channel's videos distinct from one another so YouTube doesn't see the channel as mass-produced.",
+      },
+      {
+        q: "Does Instagram pay for Reels views in 2026?",
+        a: "Not as an open program. Instagram stopped new Reels Play bonus deals in the US and India in March 2023. Its current bonuses are limited-time and invite-only, and Instagram doesn't publish how they're calculated. Most Reels income comes from brand deals, affiliate links, Gifts and Subscriptions.",
+      },
+      {
+        q: "Is it easier to get monetized on TikTok or YouTube Shorts?",
+        a: "It depends which bar is harder for you. TikTok asks for 10,000 followers but only 100,000 views in 30 days. Shorts asks for 1,000 subscribers but 10 million Shorts views in 90 days, rising to 20 million for new applicants from February 2027. Small accounts with steady views usually reach TikTok's view bar first and Shorts' subscriber bar first.",
+      },
+    ],
+    cta: {
+      title: "One video, every platform",
+      lead: "CreatVid turns a topic into a finished vertical video: script, voice, visuals and word-by-word captions. Pick 90 seconds so it qualifies for TikTok's Creator Rewards, schedule it to YouTube and download it for TikTok and Reels.",
+      href: "/dashboard/create/faceless",
+    },
+  },
+  {
     slug: "how-to-start-true-crime-channel",
     title: "How to Start a True Crime YouTube Channel (2026)",
     shortTitle: "Start a true crime channel",

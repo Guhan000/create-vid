@@ -3,6 +3,7 @@ import { HookPreview } from "../tools/hooks/HookPreview";
 import { ScriptPreview } from "../tools/script/ScriptPreview";
 import { ChannelIdeasPreview } from "../tools/channel-ideas/ChannelIdeasPreview";
 import { CalculatorPreview } from "../tools/shorts-money/CalculatorPreview";
+import { TikTokCalculatorPreview } from "../tools/tiktok-money/TikTokCalculatorPreview";
 import { DEFAULT_POST } from "../tools/reddit-post/presets";
 import { ChatScreen } from "../tools/fake-text/ChatScreen";
 import { DEFAULT_CHAT } from "../tools/fake-text/presets";
@@ -183,6 +184,14 @@ const EMBEDS: Record<string, { preview: React.ReactNode; action: string }> = {
     preview: (
       <div className="flex justify-center bg-cv-bg-elevated px-4 py-8 sm:px-8">
         <CalculatorPreview />
+      </div>
+    ),
+    action: "Open the calculator",
+  },
+  "tiktok-money-calculator": {
+    preview: (
+      <div className="flex justify-center bg-cv-bg-elevated px-4 py-8 sm:px-8">
+        <TikTokCalculatorPreview />
       </div>
     ),
     action: "Open the calculator",

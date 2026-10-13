@@ -3,6 +3,7 @@ import { FormatCosts, IdeaList, MotivationShape, NicheCard, TensionCurve } from 
 import { CaseTest, SourceLadder } from "@/app/components/blog/CrimeBlocks";
 import { CalcExample, CountryRpmChart, PoolSplit } from "@/app/components/blog/MoneyBlocks";
 import { AiVerdicts, PolicyMap, UploadsTest } from "@/app/components/blog/PolicyBlocks";
+import { LengthRule, PayCompare } from "@/app/components/blog/PlatformBlocks";
 import { HookAnatomy, HookExamples, HookFix, ShortBeats, WordBudget } from "@/app/components/blog/ShortsBlocks";
 import { StoryPipeline } from "@/app/components/blog/StoryPipeline";
 import { VideoLoop } from "@/app/components/blog/VideoLoop";
@@ -57,9 +58,11 @@ const components: MDXComponents = {
   HookFix,
   IdeaList,
   KeyTakeaways,
+  LengthRule,
   Meme,
   MotivationShape,
   NicheCard,
+  PayCompare,
   PolicyMap,
   PoolSplit,
   ShortBeats,

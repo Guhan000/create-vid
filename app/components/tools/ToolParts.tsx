@@ -5,6 +5,7 @@ import { HookPreview } from "./hooks/HookPreview";
 import { ScriptPreview } from "./script/ScriptPreview";
 import { ChannelIdeasPreview } from "./channel-ideas/ChannelIdeasPreview";
 import { CalculatorPreview } from "./shorts-money/CalculatorPreview";
+import { TikTokCalculatorPreview } from "./tiktok-money/TikTokCalculatorPreview";
 import { ChatScreen } from "./fake-text/ChatScreen";
 import { DEFAULT_CHAT } from "./fake-text/presets";
 import { TitlePreview } from "./titles/TitlePreview";
@@ -48,6 +49,15 @@ function ToolPreview({ tool }: { tool: ToolEntry }): React.ReactElement | null {
       <div className="flex h-full items-center justify-center overflow-hidden bg-cv-bg-elevated p-6 sm:p-10">
         <div className="w-full max-w-[400px] transition-transform duration-slow ease-cv group-hover:-translate-y-1 motion-reduce:transition-none">
           <CalculatorPreview />
+        </div>
+      </div>
+    );
+  }
+  if (tool.slug === "tiktok-money-calculator") {
+    return (
+      <div className="flex h-full items-center justify-center overflow-hidden bg-cv-bg-elevated p-6 sm:p-10">
+        <div className="w-full max-w-[400px] transition-transform duration-slow ease-cv group-hover:-translate-y-1 motion-reduce:transition-none">
+          <TikTokCalculatorPreview />
         </div>
       </div>
     );

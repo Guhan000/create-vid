@@ -87,6 +87,15 @@ export const TOOLS: ToolEntry[] = [
     runsOnServer: true,
     icon: "title",
   },
+  {
+    slug: "tiktok-money-calculator",
+    updatedAt: "2026-10-13",
+    name: "TikTok Money Calculator",
+    summary: "Estimate Creator Rewards pay from the views that actually count: videos over a minute, qualified views and program countries.",
+    category: "Channel growth",
+    status: "live",
+    icon: "calculator",
+  },
 ];
 
 export const LIVE_TOOLS = TOOLS.filter((t) => t.status === "live");
