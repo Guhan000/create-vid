@@ -1,63 +1,32 @@
 "use client";
 
-import { buttonClasses } from "@/app/components/ui/Button";
-import { FacebookIcon, ThreadsIcon, TikTokIcon, XIcon } from "@/app/components/icons/BrandIcons";
+import { Alert } from "@/app/components/ui/Alert";
+import { ButtonLink, IconButton, buttonClasses } from "@/app/components/ui/Button";
+import { Tooltip } from "@/app/components/ui/Tooltip";
 import type { SocialPlatformId, TikTokPrivacyLevel } from "@/lib/types/database";
 import { cn } from "@/lib/utils";
-import { ExternalLink, Instagram, Loader2, Plus, RotateCcw, Send, Trash2, Youtube } from "lucide-react";
+import { Check as CheckIcon, Clock, Film, Loader2, Plus, Send, X } from "lucide-react";
 import { useMemo, useState, useTransition } from "react";
 import {
   cancelScheduledPost, createScheduledPost, disconnectSocialAccount, getSchedulePageData,
   getTikTokPostingOptions, retryScheduledTarget, type ConnectedSocialAccount,
   type SchedulePageData, type ScheduleTargetInput, type SchedulableVideo, type TikTokCreatorInfo,
 } from "./actions";
+import { ConfirmDialog } from "./components/ConfirmDialog";
+import { ConnectedApps } from "./components/ConnectedApps";
+import { PostDetailDialog } from "./components/PostDetailDialog";
+import { PublishingHistory } from "./components/PublishingHistory";
+import { ScheduleCalendar } from "./components/ScheduleCalendar";
+import {
+  PLATFORM_LABEL, PlatformDot, PlatformTile, STOPPABLE_TARGET_STATUSES, TARGET_STATUS_LABEL, UPCOMING_STATUSES, VISIBLE_PLATFORMS, dayKey,
+} from "./components/schedule-ui";
 
-// X publishing remains implemented, but is not currently offered in the scheduling UI.
-const VISIBLE_PLATFORMS: SocialPlatformId[] = ["youtube", "instagram", "facebook", "threads", "tiktok"];
-const PLATFORM_LABEL: Record<SocialPlatformId, string> = {
-  youtube: "YouTube", instagram: "Instagram", facebook: "Facebook", threads: "Threads", tiktok: "TikTok", x: "X",
-};
-const PLATFORM_DOT: Record<SocialPlatformId, string> = {
-  youtube: "bg-cv-channel-youtube", instagram: "bg-cv-channel-instagram", facebook: "bg-cv-channel-facebook",
-  threads: "bg-cv-text-primary", tiktok: "bg-cv-channel-tiktok", x: "bg-cv-text-primary",
-};
-const STATUS_LABEL = {
-  scheduled: "Scheduled", queued: "Queued", uploading: "Processing", published: "Published",
-  partially_published: "Partially published", failed: "Failed", cancelled: "Cancelled",
-} as const;
-const TARGET_STATUS_LABEL = {
-  pending: "Scheduled", queued: "Queued", uploading: "Processing", scheduled: "Scheduled",
-  published: "Published", failed: "Failed", cancelled: "Cancelled",
-} as const;
-
-function platformIcon(platform: SocialPlatformId): React.ReactNode {
-  if (platform === "youtube") return <Youtube aria-hidden />;
-  if (platform === "instagram") return <Instagram aria-hidden />;
-  if (platform === "facebook") return <FacebookIcon className="size-5" />;
-  if (platform === "threads") return <ThreadsIcon className="size-5" />;
-  if (platform === "tiktok") return <TikTokIcon className="size-5" />;
-  return <XIcon className="size-5" />;
-}
 function localInput(date: Date): string {
   const pad = (value: number) => String(value).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 function quickScheduleValue(minutesFromNow: number): string {
   return localInput(new Date(Date.now() + minutesFromNow * 60_000));
-}
-function formatDateTime(iso: string, timeZone?: string): string {
-  return new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short", timeZone }).format(new Date(iso));
-}
-function dayKey(date: Date): string {
-  return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
-}
-function calendarDays(month: Date): Date[] {
-  const first = new Date(month.getFullYear(), month.getMonth(), 1);
-  const start = new Date(first);
-  start.setDate(first.getDate() - first.getDay());
-  return Array.from({ length: 42 }, (_, index) => {
-    const day = new Date(start); day.setDate(start.getDate() + index); return day;
-  });
 }
 
 export function SchedulePostDashboard({ initialData, initialNotice = null }: { initialData: SchedulePageData; initialNotice?: string | null }): React.ReactElement {
@@ -177,35 +146,131 @@ export function SchedulePostDashboard({ initialData, initialNotice = null }: { i
     })());
   }
 
+  // Presentation-only state: which row's action is spinning, and which post's detail popup is open.
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [detailPostId, setDetailPostId] = useState<string | null>(null);
+  const videosById = useMemo(() => new Map(data.videos.map((video) => [video.id, video])), [data.videos]);
+  const detailPost = data.scheduledPosts.find((post) => post.id === detailPostId) ?? null;
+  const stats = useMemo(() => ({
+    upcoming: data.scheduledPosts.filter((post) => UPCOMING_STATUSES.includes(post.status)).length,
+    published: data.scheduledPosts.filter((post) => post.status === "published" || post.status === "partially_published").length,
+    attention: data.scheduledPosts.filter((post) => post.status === "failed" || post.status === "partially_published").length,
+    channels: data.accounts.filter((account) => account.status === "connected" && data.availability[account.platform] && VISIBLE_PLATFORMS.includes(account.platform)).length,
+  }), [data]);
+  const postBlockedReason = data.videos.length === 0 ? "Finish a video first. Only completed renders can be scheduled."
+    : !hasVisibleAccount ? "Connect a channel below to start scheduling." : null;
+  const track = (key: string, run: () => void): void => { setBusyKey(key); run(); };
+  const onCancel = (id: string) => track(`cancel:${id}`, () => runAction(() => cancelScheduledPost(id)));
+  const onDisconnect = (account: ConnectedSocialAccount) => track(`disconnect:${account.id}`, () => runAction(() => disconnectSocialAccount(account.id, account.platform)));
+  // Destructive actions go through a confirm dialog first. It stays open (with a spinner) until the
+  // action's transition settles, then closes on its own; errors still surface via `message`.
+  const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(null);
+  const [confirmSent, setConfirmSent] = useState(false);
+  const confirmOpen = confirmRequest !== null && !(confirmSent && !isPending);
+  const confirmLoading = confirmSent && isPending;
+  const askConfirm = (request: ConfirmRequest): void => { setConfirmSent(false); setConfirmRequest(request); };
+  const runConfirmed = (): void => {
+    if (!confirmRequest) return;
+    setConfirmSent(true);
+    if (confirmRequest.kind === "cancel") onCancel(confirmRequest.postId);
+    else onDisconnect(confirmRequest.account);
+  };
+  const confirmPost = confirmRequest?.kind === "cancel" ? data.scheduledPosts.find((post) => post.id === confirmRequest.postId) ?? null : null;
+  const confirmAccount = confirmRequest?.kind === "disconnect" ? confirmRequest.account : null;
+  const disconnectImpact = confirmAccount ? data.scheduledPosts.flatMap((post) => post.targets)
+    .filter((target) => target.socialAccountId === confirmAccount.id && STOPPABLE_TARGET_STATUSES.includes(target.status)).length : 0;
+  const onRetry = (id: string) => track(`retry:${id}`, () => runAction(() => retryScheduledTarget(id)));
+  const publishPreview = describePublishTime(scheduledAt);
+
+  const postButton = <button type="button" onClick={resetModal} disabled={data.videos.length === 0 || !hasVisibleAccount}
+    className={buttonClasses({ variant: "primary" })}><Plus /> Post video</button>;
+  const notice = message ? <Alert tone={messageIsSuccess ? "success" : "danger"} title={<span className="break-words">{message}</span>}
+    className="flex-row items-start sm:items-center [&>div:last-child]:pl-0"
+    action={<IconButton aria-label="Dismiss" size="sm" onClick={() => setMessage(null)}><X /></IconButton>} /> : null;
+
   return (
     <div className="cv-scrollbar-dashboard -mx-[var(--cv-gutter,0px)] -mt-[var(--cv-gutter-top,0px)] min-h-0 flex-1 overflow-y-auto px-[var(--cv-gutter,0px)] pt-[var(--cv-gutter-top,0px)]">
       <div className="mx-auto flex w-full max-w-page flex-col gap-6 pb-12">
         <header className="flex flex-col gap-3 border-b border-cv-border pb-4 sm:flex-row sm:items-end sm:justify-between">
-          <div><h1 className="font-display text-page-title font-semibold text-cv-text-primary">Schedule post</h1>
-            <p className="mt-1 text-body text-cv-text-secondary">Publish one completed video to one or several connected channels.</p></div>
-          <button type="button" onClick={resetModal} disabled={data.videos.length === 0 || !hasVisibleAccount}
-            className={buttonClasses({ variant: "primary" })}><Plus /> Post video</button>
+          <div className="min-w-0">
+            <h1 className="font-display text-page-title font-semibold tracking-[-0.02em] text-cv-text-primary">Schedule post</h1>
+            <p className="mt-1 max-w-[60ch] text-body text-cv-text-secondary">Publish one completed video to one or several connected channels.</p>
+          </div>
+          <div className="flex shrink-0 items-center gap-3">
+            {isPending && !modalOpen ? <span role="status" className="inline-flex items-center gap-2 text-caption text-cv-text-tertiary"><Loader2 aria-hidden className="size-3.5 animate-spin" />Updating…</span> : null}
+            {postBlockedReason ? <Tooltip content={postBlockedReason}><span tabIndex={0} className="rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent">{postButton}</span></Tooltip> : postButton}
+          </div>
         </header>
-        <ConnectedApps data={data} pending={isPending}
-          onDisconnect={(account) => runAction(() => disconnectSocialAccount(account.id, account.platform))} />
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
-          <Calendar month={month} postsByDay={postsByDay}
+
+        {!modalOpen ? notice : null}
+
+        <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <StatTile label="Upcoming" value={stats.upcoming} hint="Scheduled or processing" />
+          <StatTile label="Published" value={stats.published} hint="Live on at least one channel" />
+          <StatTile label="Needs attention" value={stats.attention} hint="Failed destinations" tone={stats.attention > 0 ? "danger" : undefined} />
+          <StatTile label="Channels" value={stats.channels} hint="Connected accounts" />
+        </dl>
+
+        {data.videos.length === 0 ? <Alert tone="info" title="No finished videos yet"
+          action={<ButtonLink href="/dashboard/create" size="sm" variant="secondary" icon={<Plus />}>Create a video</ButtonLink>}>
+          Completed renders show up here automatically, ready to schedule.
+        </Alert> : null}
+        {data.videos.length > 0 && !hasVisibleAccount ? <Alert tone="info" title="Connect a channel to start scheduling">
+          Pick a platform under Connected apps. You can post to several channels at once.
+        </Alert> : null}
+
+        <ConnectedApps data={data} pending={isPending} busyKey={busyKey}
+          onDisconnect={(account) => askConfirm({ kind: "disconnect", account })} />
+        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
+          <ScheduleCalendar month={month} postsByDay={postsByDay} videosById={videosById} onOpenPost={setDetailPostId}
             onPrevious={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}
-            onNext={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))} />
-          <History posts={data.scheduledPosts} pending={isPending}
-            onCancel={(id) => runAction(() => cancelScheduledPost(id))}
-            onRetry={(id) => runAction(() => retryScheduledTarget(id))} />
+            onNext={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}
+            onToday={() => setMonth(new Date(new Date().getFullYear(), new Date().getMonth(), 1))} />
+          <PublishingHistory posts={data.scheduledPosts} videosById={videosById} pending={isPending} busyKey={busyKey}
+            onCancel={(id) => askConfirm({ kind: "cancel", postId: id })} onRetry={onRetry} onOpenPost={setDetailPostId} />
         </div>
-        {message ? <p role="alert" className={cn("rounded-lg border px-4 py-3 text-body", messageIsSuccess ? "border-cv-success/30 bg-cv-success/8 text-cv-success" : "border-cv-danger/30 bg-cv-danger/8 text-cv-danger")}>{message}</p> : null}
       </div>
 
+      <PostDetailDialog post={detailPost} video={detailPost ? videosById.get(detailPost.videoGenerationId) : undefined}
+        accounts={data.accounts} pending={isPending} busyKey={busyKey}
+        onClose={() => setDetailPostId(null)} onCancel={(id) => askConfirm({ kind: "cancel", postId: id })} onRetry={onRetry} />
+
+      <ConfirmDialog open={confirmOpen} loading={confirmLoading} onConfirm={runConfirmed} onClose={() => setConfirmRequest(null)}
+        title={confirmAccount ? `Disconnect ${PLATFORM_LABEL[confirmAccount.platform]}?` : "Cancel this scheduled post?"}
+        confirmLabel={confirmAccount ? "Disconnect" : "Cancel post"}
+        description={confirmAccount
+          ? <>CreatVid will lose access to <strong className="break-words text-cv-text-primary">{confirmAccount.displayName ?? "this account"}</strong>. You can reconnect it any time.</>
+          : <>Destinations that haven&apos;t published yet won&apos;t be posted. This can&apos;t be undone.</>}>
+        {confirmAccount && disconnectImpact > 0 ? <p className="rounded-md border border-cv-warning/30 bg-cv-warning/8 p-3 text-body text-cv-warning">
+          {disconnectImpact} pending or failed {disconnectImpact === 1 ? "destination" : "destinations"} for this account will be cancelled.
+        </p> : null}
+        {confirmPost ? <div className="rounded-md border border-cv-border bg-cv-bg-card p-3">
+          <p className="line-clamp-2 break-words font-semibold text-cv-text-primary">{confirmPost.title}</p>
+          <ul className="mt-2 space-y-1.5">{confirmPost.targets.map((target) => {
+            const stops = STOPPABLE_TARGET_STATUSES.includes(target.status);
+            return <li key={target.id} className="flex items-center gap-2 text-caption">
+              <PlatformDot platform={target.platform} />
+              <span className="text-cv-text-secondary">{PLATFORM_LABEL[target.platform]}</span>
+              <span className={cn("ml-auto", stops ? "text-cv-danger" : "text-cv-text-tertiary")}>{stops ? "Will be cancelled" : `${TARGET_STATUS_LABEL[target.status]} · unchanged`}</span>
+            </li>;
+          })}</ul>
+        </div> : null}
+      </ConfirmDialog>
+
       {modalOpen ? <div className="fixed inset-0 z-modal flex items-end justify-center sm:items-center sm:p-4">
-        <button type="button" aria-label="Close dialog" className="absolute inset-0 bg-cv-backdrop backdrop-blur-[4px]" onClick={() => setModalOpen(false)} />
-        <section role="dialog" aria-modal="true" aria-labelledby="schedule-title" className="relative flex max-h-[90dvh] w-full max-w-5xl flex-col overflow-hidden rounded-t-xl border border-cv-border-strong bg-cv-bg-elevated shadow-modal sm:rounded-xl">
-          <header className="flex items-start justify-between border-b border-cv-border px-5 py-4 sm:px-6">
-            <div><h2 id="schedule-title" className="text-section font-semibold text-cv-text-primary">Schedule video</h2>
-              <p className="mt-1 text-body text-cv-text-secondary">{step === "video" ? "Choose a completed render." : "Choose destinations and platform settings."}</p></div>
-            <button type="button" onClick={() => setModalOpen(false)} className={buttonClasses({ variant: "ghost", size: "sm" })}>Close</button>
+        <button type="button" aria-label="Close dialog" className="cv-animate-overlay-in absolute inset-0 bg-cv-backdrop backdrop-blur-[4px]" onClick={() => setModalOpen(false)} />
+        <section role="dialog" aria-modal="true" aria-labelledby="schedule-title" className="cv-animate-dialog-in relative flex max-h-[90dvh] w-full max-w-5xl flex-col overflow-hidden rounded-t-xl border border-cv-border-strong bg-cv-bg-elevated shadow-modal sm:rounded-xl">
+          <header className="flex items-start gap-4 border-b border-cv-border px-5 py-4 sm:px-6">
+            <div className="min-w-0 flex-1">
+              <h2 id="schedule-title" className="text-section font-semibold text-cv-text-primary">Schedule video</h2>
+              <p className="mt-1 text-body text-cv-text-secondary">{step === "video" ? "Choose a completed render." : "Choose destinations and platform settings."}</p>
+              <ol aria-label="Steps" className="mt-3 flex items-center gap-2 text-caption">
+                <StepPill index={1} label="Video" state={step === "video" ? "current" : "done"} />
+                <span aria-hidden className="h-px w-6 bg-cv-border-strong" />
+                <StepPill index={2} label="Destinations & details" state={step === "details" ? "current" : "upcoming"} />
+              </ol>
+            </div>
+            <IconButton aria-label="Close" size="sm" onClick={() => setModalOpen(false)} className="-mr-1.5 -mt-1"><X /></IconButton>
           </header>
           <div className="cv-scrollbar-dashboard min-h-0 flex-1 overflow-y-auto p-5 sm:p-6">
             {step === "video" ? <VideoPicker videos={data.videos} selectedId={videoId} onSelect={(video) => { setVideoId(video.id); setYoutubeTitle(video.title); setFacebookTitle(video.title); }} />
@@ -225,10 +290,18 @@ export function SchedulePostDashboard({ initialData, initialNotice = null }: { i
                   onCommercial={setCommercial} onBrandOrganic={setBrandOrganic} onBrandContent={setBrandContent}
                   onTikTokConsent={setTikTokConsent} />}
           </div>
-          <footer className="flex items-center justify-between border-t border-cv-border px-5 py-4 sm:px-6">
+          {notice ? <div className="border-t border-cv-border px-5 pt-4 sm:px-6">{notice}</div> : null}
+          <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-cv-border px-5 py-4 sm:px-6">
             <button type="button" className={buttonClasses({ variant: "ghost" })} onClick={() => step === "details" ? setStep("video") : setModalOpen(false)}>{step === "details" ? "Back" : "Cancel"}</button>
-            {step === "video" ? <button type="button" disabled={!selectedVideo} onClick={() => setStep("details")} className={buttonClasses()}>Continue</button>
-              : <button type="button" disabled={isPending} onClick={submit} className={buttonClasses()}>{isPending ? <Loader2 className="animate-spin" /> : <Send />} Schedule {selectedPlatforms.length || ""} {selectedPlatforms.length === 1 ? "post" : "posts"}</button>}
+            <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-3">
+              {step === "video" && selectedVideo ? <span className="min-w-0 max-w-full truncate text-caption text-cv-text-tertiary max-sm:hidden">Selected: <span className="text-cv-text-secondary">{selectedVideo.title}</span></span> : null}
+              {step === "details" ? <span className="flex min-w-0 items-center gap-2 text-caption text-cv-text-tertiary max-sm:hidden">
+                {selectedPlatforms.length > 0 ? <span className="flex items-center gap-1">{selectedPlatforms.map((platform) => <PlatformDot key={platform} platform={platform} />)}</span> : null}
+                <span className="truncate">{selectedPlatforms.length === 0 ? "No destinations yet" : `${selectedPlatforms.length} ${selectedPlatforms.length === 1 ? "destination" : "destinations"}`}{publishPreview ? ` · ${publishPreview}` : ""}</span>
+              </span> : null}
+              {step === "video" ? <button type="button" disabled={!selectedVideo} onClick={() => setStep("details")} className={buttonClasses()}>Continue</button>
+                : <button type="button" disabled={isPending} onClick={submit} className={buttonClasses()}>{isPending ? <Loader2 className="animate-spin" /> : <Send />} Schedule {selectedPlatforms.length || ""} {selectedPlatforms.length === 1 ? "post" : "posts"}</button>}
+            </div>
           </footer>
         </section>
       </div> : null}
@@ -236,34 +309,62 @@ export function SchedulePostDashboard({ initialData, initialNotice = null }: { i
   );
 }
 
-function ConnectedApps({ data, pending, onDisconnect }: { data: SchedulePageData; pending: boolean; onDisconnect: (account: ConnectedSocialAccount) => void }): React.ReactElement {
-  return <section className="rounded-lg border border-cv-border bg-cv-bg-surface p-5 sm:p-6">
-    <div className="mb-4"><h2 className="text-section font-semibold text-cv-text-primary">Connected apps</h2><p className="mt-1 text-body text-cv-text-secondary">Connect the accounts CreatVid may publish to.</p></div>
-    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">{VISIBLE_PLATFORMS.map((platform) => {
-      const accounts = data.accounts.filter((account) => account.platform === platform);
-      const enabled = data.availability[platform];
-      return <div key={platform} className="rounded-lg border border-cv-border bg-cv-bg-card p-4">
-        <div className="flex items-center gap-3"><span className={cn("flex size-10 items-center justify-center rounded-md bg-white/5", platform === "youtube" && "text-cv-channel-youtube", platform === "instagram" && "text-cv-channel-instagram", platform === "facebook" && "text-cv-channel-facebook", (platform === "threads" || platform === "x") && "text-cv-text-primary", platform === "tiktok" && "text-cv-channel-tiktok")}>{platformIcon(platform)}</span>
-          <div className="min-w-0"><p className="font-semibold text-cv-text-primary">{PLATFORM_LABEL[platform]}</p><p className="truncate text-caption text-cv-text-tertiary">{enabled ? `${accounts.length} connected` : "Private beta"}</p></div></div>
-        {accounts.map((account) => <div key={account.id} className="mt-3 flex items-center gap-2 rounded-md border border-cv-border bg-cv-bg-deep/50 p-2">
-          {/* Provider profile images use short-lived remote hosts that cannot be safely allowlisted. */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          {account.picture ? <img src={account.picture} alt="" className="size-7 rounded-full object-cover" /> : null}
-          <span className="min-w-0 flex-1 truncate text-caption text-cv-text-secondary">{account.displayName ?? "Connected account"}</span>
-          <button type="button" disabled={pending} onClick={() => onDisconnect(account)} className="text-caption text-cv-danger hover:underline">Disconnect</button>
-        </div>)}
-        {enabled ? <a href={`/api/social/${platform}/connect`} className={buttonClasses({ variant: accounts.length ? "secondary" : "primary", size: "sm", className: "mt-4 w-full" })}>{accounts.length ? "Add another" : `Connect ${PLATFORM_LABEL[platform]}`}</a>
-          : <div className="mt-4 rounded-md border border-cv-border px-3 py-2 text-center text-caption text-cv-text-tertiary">Enable after platform approval</div>}
-      </div>;
-    })}</div>
-  </section>;
+type ConfirmRequest = { kind: "cancel"; postId: string } | { kind: "disconnect"; account: ConnectedSocialAccount };
+
+/** "Tue, Oct 14 at 9:30 AM", or null while the picker is empty/invalid. Display only. */
+function describePublishTime(value: string): string | null {
+  const date = new Date(value);
+  if (!value || Number.isNaN(date.getTime())) return null;
+  return `${date.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })} at ${date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
+}
+
+function StatTile({ label, value, hint, tone }: { label: string; value: number; hint: string; tone?: "danger" }): React.ReactElement {
+  return <div className={cn("rounded-lg border bg-cv-bg-surface px-4 py-3", tone === "danger" ? "border-cv-danger/30" : "border-cv-border")}>
+    <dt className="text-caption font-medium text-cv-text-tertiary">{label}</dt>
+    <dd className={cn("mt-1 font-mono text-page-title font-semibold tabular-nums", tone === "danger" ? "text-cv-danger" : "text-cv-text-primary")}>{value}</dd>
+    <dd className="truncate text-caption text-cv-text-tertiary">{hint}</dd>
+  </div>;
+}
+
+function StepPill({ index, label, state }: { index: number; label: string; state: "done" | "current" | "upcoming" }): React.ReactElement {
+  return <li aria-current={state === "current" ? "step" : undefined} className={cn("flex items-center gap-1.5", state === "upcoming" ? "text-cv-text-tertiary" : "text-cv-text-primary")}>
+    <span className={cn(
+      "flex size-5 items-center justify-center rounded-full border font-mono tabular-nums",
+      state === "current" && "border-transparent bg-cv-accent font-semibold text-cv-accent-ink",
+      state === "done" && "border-cv-success/40 bg-cv-success/12 text-cv-success",
+      state === "upcoming" && "border-cv-border-strong",
+    )}>{state === "done" ? <CheckIcon aria-hidden className="size-3" /> : index}</span>
+    <span className={cn(state === "current" && "font-semibold")}>{label}</span>
+  </li>;
 }
 
 function VideoPicker({ videos, selectedId, onSelect }: { videos: SchedulableVideo[]; selectedId: string; onSelect: (video: SchedulableVideo) => void }): React.ReactElement {
-  return <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{videos.map((video) => <button key={video.id} type="button" onClick={() => onSelect(video)} className={cn("overflow-hidden rounded-lg border bg-cv-bg-card text-left", selectedId === video.id ? "border-cv-accent ring-2 ring-cv-accent/25" : "border-cv-border")}>
-    <video src={video.videoUrl} poster={video.thumbnailUrl ?? undefined} muted playsInline preload="metadata" className="aspect-video w-full bg-cv-bg-deep object-cover" />
-    <div className="p-3"><p className="line-clamp-2 font-semibold text-cv-text-primary">{video.title}</p><p className="mt-1 text-caption text-cv-text-tertiary">{video.aspect}{video.durationSecs ? ` · ${Math.round(video.durationSecs)}s` : ""}</p></div>
-  </button>)}</div>;
+  if (videos.length === 0) {
+    return <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-cv-border-strong px-4 py-12 text-center">
+      <Film aria-hidden className="size-5 text-cv-text-tertiary" />
+      <p className="text-body text-cv-text-secondary">No completed videos yet.</p>
+    </div>;
+  }
+  return <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{videos.map((video) => {
+    const selected = selectedId === video.id;
+    return <button key={video.id} type="button" aria-pressed={selected} onClick={() => onSelect(video)} className={cn(
+      "group overflow-hidden rounded-lg border bg-cv-bg-card text-left transition-colors duration-fast ease-cv",
+      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
+      selected ? "border-cv-accent ring-2 ring-cv-accent/25" : "border-cv-border hover:border-cv-border-strong",
+    )}>
+      <span className="relative block">
+        <video src={video.videoUrl} poster={video.thumbnailUrl ?? undefined} muted playsInline preload="metadata" className="aspect-video w-full bg-cv-bg-deep object-cover" />
+        {video.durationSecs ? <span className="absolute bottom-2 right-2 rounded-xs bg-cv-bg-deep/80 px-1.5 py-0.5 font-mono text-caption tabular-nums text-cv-text-primary">{Math.round(video.durationSecs)}s</span> : null}
+        {selected ? <span className="absolute right-2 top-2 flex size-6 items-center justify-center rounded-full bg-cv-accent text-cv-accent-ink"><CheckIcon aria-hidden className="size-3.5" /></span> : null}
+      </span>
+      <span className="block p-3">
+        <Tooltip content={<span className="block break-words">{video.title}</span>}>
+          <span className="line-clamp-2 font-semibold text-cv-text-primary">{video.title}</span>
+        </Tooltip>
+        <span className="mt-1 block text-caption text-cv-text-tertiary">{video.aspect}{video.completedAt ? ` · ${new Date(video.completedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : ""}</span>
+      </span>
+    </button>;
+  })}</div>;
 }
 
 type DetailsProps = {
@@ -282,27 +383,53 @@ type DetailsProps = {
   onCommercial: (value: boolean) => void; onBrandOrganic: (value: boolean) => void; onBrandContent: (value: boolean) => void; onTikTokConsent: (value: boolean) => void;
 };
 
+const FIELD = "w-full rounded-md border border-cv-border bg-cv-bg-deep px-3 text-body text-cv-text-primary transition-colors duration-fast ease-cv hover:border-cv-border-strong focus:border-cv-accent focus:outline-none focus:ring-2 focus:ring-cv-accent/25";
+
 function DetailsForm(props: DetailsProps): React.ReactElement {
-  return <div className="grid gap-6 lg:grid-cols-[240px_minmax(0,1fr)]">
-    <aside className="self-start rounded-lg border border-cv-border bg-cv-bg-card p-3"><video src={props.video?.videoUrl} poster={props.video?.thumbnailUrl ?? undefined} muted playsInline controls className="aspect-video w-full rounded-md bg-cv-bg-deep object-cover" /><p className="mt-3 font-semibold text-cv-text-primary">{props.video?.title}</p>
-      <label className="mt-4 block text-label font-medium text-cv-text-primary">Publish time<input type="datetime-local" value={props.scheduledAt} onChange={(event) => props.onScheduledAt(event.target.value)} className="mt-2 h-10 w-full rounded-md border border-cv-border bg-cv-bg-deep px-3 text-body text-cv-text-primary" /></label>
-      <div className="mt-2 flex flex-wrap items-center gap-2">
-        {[{ label: "30m", minutes: 30 }, { label: "2h", minutes: 120 }, { label: "Tomorrow", minutes: 1440 }].map((option) => <button key={option.label} type="button" onClick={() => props.onScheduledAt(quickScheduleValue(option.minutes))} className="rounded-full border border-cv-border bg-cv-bg-card px-2.5 py-1 text-caption text-cv-text-secondary hover:border-cv-border-strong hover:text-cv-text-primary">{option.label}</button>)}
-        <span className="text-caption text-cv-text-tertiary">Timezone: {Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"}</span>
+  const publishPreview = describePublishTime(props.scheduledAt);
+  return <div className="grid gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
+    <aside className="self-start rounded-lg border border-cv-border bg-cv-bg-card p-3 lg:sticky lg:top-0">
+      <video src={props.video?.videoUrl} poster={props.video?.thumbnailUrl ?? undefined} muted playsInline controls className="aspect-video w-full rounded-md bg-cv-bg-deep object-cover" />
+      <Tooltip content={<span className="block break-words">{props.video?.title}</span>}>
+        <p className="mt-3 line-clamp-2 break-words font-semibold text-cv-text-primary">{props.video?.title}</p>
+      </Tooltip>
+      {props.video ? <p className="mt-0.5 text-caption text-cv-text-tertiary">{props.video.aspect}{props.video.durationSecs ? ` · ${Math.round(props.video.durationSecs)}s` : ""}</p> : null}
+      <div className="mt-4 border-t border-cv-border pt-4">
+        <label className="block text-label font-medium text-cv-text-primary">Publish time<input type="datetime-local" value={props.scheduledAt} onChange={(event) => props.onScheduledAt(event.target.value)} className={cn(FIELD, "mt-2 h-10 [color-scheme:dark]")} /></label>
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          {[{ label: "30m", minutes: 30 }, { label: "2h", minutes: 120 }, { label: "Tomorrow", minutes: 1440 }].map((option) => <button key={option.label} type="button" onClick={() => props.onScheduledAt(quickScheduleValue(option.minutes))} className="rounded-full border border-cv-border bg-cv-bg-deep/50 px-2.5 py-1 text-caption text-cv-text-secondary transition-colors duration-fast ease-cv hover:border-cv-border-strong hover:text-cv-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent">+{option.label}</button>)}
+        </div>
+        {publishPreview ? <p className="mt-3 flex items-start gap-1.5 text-caption text-cv-text-secondary"><Clock aria-hidden className="mt-0.5 size-3.5 shrink-0 text-cv-text-tertiary" /><span>Publishes {publishPreview}</span></p> : null}
+        <p className="mt-1 break-words text-caption text-cv-text-tertiary">Timezone: {Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"}</p>
       </div>
-      <p className="mt-2 text-caption text-cv-text-tertiary">Timezone: {Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"}</p></aside>
-    <div className="space-y-4">
+    </aside>
+    <div className="min-w-0 space-y-4">
       <div><p className="text-label font-medium text-cv-text-primary">Publish to</p><div className="mt-2 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">{VISIBLE_PLATFORMS.map((platform) => {
         const accounts = props.data.accounts.filter((account) => account.platform === platform && account.status === "connected");
         const selected = props.selectedPlatforms.includes(platform);
-        return <button key={platform} type="button" disabled={!props.data.availability[platform] || accounts.length === 0} onClick={() => props.onTogglePlatform(platform)} className={cn("flex items-center gap-2 rounded-md border px-3 py-3 text-left text-body", selected ? "border-cv-accent bg-cv-accent-wash text-cv-text-primary" : "border-cv-border bg-cv-bg-card text-cv-text-secondary", "disabled:cursor-not-allowed disabled:opacity-45")}>
-          <span className={cn("size-2 rounded-full", PLATFORM_DOT[platform])} />{PLATFORM_LABEL[platform]}</button>;
+        const available = props.data.availability[platform];
+        return <button key={platform} type="button" aria-pressed={selected} disabled={!props.data.availability[platform] || accounts.length === 0} onClick={() => props.onTogglePlatform(platform)} className={cn(
+          "flex items-center gap-3 rounded-md border p-2.5 text-left text-body transition-colors duration-fast ease-cv",
+          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
+          selected ? "border-cv-accent bg-cv-accent-wash text-cv-text-primary" : "border-cv-border bg-cv-bg-card text-cv-text-secondary hover:border-cv-border-strong hover:text-cv-text-primary",
+          "disabled:cursor-not-allowed disabled:opacity-45",
+        )}>
+          <PlatformTile platform={platform} size="sm" />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate font-medium">{PLATFORM_LABEL[platform]}</span>
+            <span className="block truncate text-caption text-cv-text-tertiary">{!available ? "Private beta" : accounts.length === 0 ? "Not connected" : `${accounts.length} ${accounts.length === 1 ? "account" : "accounts"}`}</span>
+          </span>
+          <span aria-hidden className={cn("flex size-5 shrink-0 items-center justify-center rounded-full border", selected ? "border-transparent bg-cv-accent text-cv-accent-ink" : "border-cv-border-strong")}>
+            {selected ? <CheckIcon className="size-3" /> : null}
+          </span>
+        </button>;
       })}</div></div>
+      {props.selectedPlatforms.length === 0 ? <div className="rounded-lg border border-dashed border-cv-border-strong px-4 py-8 text-center text-body text-cv-text-secondary">Choose one or more destinations above to set their captions and options.</div> : null}
       {props.selectedPlatforms.map((platform) => {
         const accounts = props.data.accounts.filter((account) => account.platform === platform && account.status === "connected");
         return <section key={platform} className="rounded-lg border border-cv-border bg-cv-bg-card p-4">
-          <div className="flex items-center gap-2"><span className={cn("size-2 rounded-full", PLATFORM_DOT[platform])} /><h3 className="font-semibold text-cv-text-primary">{PLATFORM_LABEL[platform]} settings</h3></div>
-          <label className="mt-4 block text-label text-cv-text-primary">Account<select value={props.accountIds[platform] ?? ""} onChange={(event) => props.onAccountChange(platform, event.target.value)} className="mt-2 h-10 w-full rounded-md border border-cv-border bg-cv-bg-deep px-3 text-body text-cv-text-primary">{accounts.map((account) => <option key={account.id} value={account.id}>{account.displayName ?? `${PLATFORM_LABEL[platform]} account`}</option>)}</select></label>
+          <div className="flex items-center gap-2.5"><PlatformTile platform={platform} size="sm" /><h3 className="font-sans text-title font-semibold tracking-normal text-cv-text-primary">{PLATFORM_LABEL[platform]} settings</h3></div>
+          <label className="mt-4 block text-label text-cv-text-primary">Account<select value={props.accountIds[platform] ?? ""} onChange={(event) => props.onAccountChange(platform, event.target.value)} className={cn(FIELD, "mt-2 h-10")}>{accounts.map((account) => <option key={account.id} value={account.id}>{account.displayName ?? `${PLATFORM_LABEL[platform]} account`}</option>)}</select></label>
           {platform === "youtube" ? <div className="mt-4 space-y-3"><TextInput label="Title" value={props.youtubeTitle} maxLength={100} onChange={props.onYoutubeTitle} /><TextArea label="Description" value={props.youtubeDescription} maxLength={5000} onChange={props.onYoutubeDescription} /><p className="text-caption text-cv-text-tertiary">Visibility: Public</p></div> : null}
           {platform === "instagram" ? <div className="mt-4 space-y-3"><TextArea label="Reel caption" value={props.instagramCaption} maxLength={2200} onChange={props.onInstagramCaption} /><Check label="Also share this Reel to Feed" checked={props.instagramShareToFeed} onChange={props.onInstagramShareToFeed} /></div> : null}
           {platform === "facebook" ? <div className="mt-4 space-y-3"><TextInput label="Reel title" value={props.facebookTitle} maxLength={255} onChange={props.onFacebookTitle} /><TextArea label="Reel description" value={props.facebookDescription} maxLength={5000} onChange={props.onFacebookDescription} /><p className="text-caption text-cv-text-tertiary">Facebook Pages accept 9:16 Reels between 4 and 60 seconds.</p></div> : null}
@@ -310,9 +437,9 @@ function DetailsForm(props: DetailsProps): React.ReactElement {
           {platform === "x" ? <div className="mt-4 space-y-3"><TextArea label="Post text" value={props.xText} maxLength={280} onChange={props.onXText} /><p className="text-caption text-cv-text-tertiary">The video is attached as one X media item. CreatVid sends X&apos;s AI-generated media disclosure automatically.</p></div> : null}
           {platform === "tiktok" ? <div className="mt-4 space-y-3">
             {props.tiktokLoading ? <p className="flex items-center gap-2 text-caption text-cv-text-secondary"><Loader2 className="size-4 animate-spin" /> Loading current creator options…</p> : null}
-            {props.tiktokInfo ? <div className="rounded-md border border-cv-border bg-cv-bg-deep/50 p-3 text-caption text-cv-text-secondary"><p>Posting as <strong className="text-cv-text-primary">{props.tiktokInfo.nickname}</strong>{props.tiktokInfo.username ? ` (@${props.tiktokInfo.username})` : ""}</p><p className="mt-1">Maximum video length: {props.tiktokInfo.maxVideoDurationSecs}s</p></div> : null}
+            {props.tiktokInfo ? <div className="rounded-md border border-cv-border bg-cv-bg-deep/50 p-3 text-caption text-cv-text-secondary"><p className="break-words">Posting as <strong className="text-cv-text-primary">{props.tiktokInfo.nickname}</strong>{props.tiktokInfo.username ? ` (@${props.tiktokInfo.username})` : ""}</p><p className="mt-1">Maximum video length: {props.tiktokInfo.maxVideoDurationSecs}s</p></div> : null}
             <TextArea label="Caption" value={props.tiktokCaption} maxLength={2200} onChange={props.onTikTokCaption} />
-            <label className="block text-label text-cv-text-primary">Visibility<select value={props.tiktokPrivacy} onChange={(event) => props.onTikTokPrivacy(event.target.value as TikTokPrivacyLevel | "")} className="mt-2 h-10 w-full rounded-md border border-cv-border bg-cv-bg-deep px-3 text-body text-cv-text-primary"><option value="">Choose visibility…</option>{props.tiktokInfo?.privacyLevelOptions.map((value) => <option key={value} value={value} disabled={props.brandContent && value === "SELF_ONLY"}>{value.replaceAll("_", " ").toLowerCase()}</option>)}</select></label>
+            <label className="block text-label text-cv-text-primary">Visibility<select value={props.tiktokPrivacy} onChange={(event) => props.onTikTokPrivacy(event.target.value as TikTokPrivacyLevel | "")} className={cn(FIELD, "mt-2 h-10")}><option value="">Choose visibility…</option>{props.tiktokInfo?.privacyLevelOptions.map((value) => <option key={value} value={value} disabled={props.brandContent && value === "SELF_ONLY"}>{value.replaceAll("_", " ").toLowerCase()}</option>)}</select></label>
             <div className="grid gap-2 sm:grid-cols-3"><Check label="Allow comments" checked={props.allowComment} disabled={props.tiktokInfo?.commentDisabled} onChange={props.onAllowComment} /><Check label="Allow Duet" checked={props.allowDuet} disabled={props.tiktokInfo?.duetDisabled} onChange={props.onAllowDuet} /><Check label="Allow Stitch" checked={props.allowStitch} disabled={props.tiktokInfo?.stitchDisabled} onChange={props.onAllowStitch} /></div>
             <Check label="This content promotes a brand, product, or service" checked={props.commercial} onChange={props.onCommercial} />
             {props.commercial ? <div className="ml-5 space-y-2"><Check label="Your brand" checked={props.brandOrganic} onChange={props.onBrandOrganic} /><Check label="Branded content / paid partnership" checked={props.brandContent} onChange={props.onBrandContent} /></div> : null}
@@ -324,25 +451,15 @@ function DetailsForm(props: DetailsProps): React.ReactElement {
   </div>;
 }
 
+function Counter({ length, max }: { length: number; max: number }): React.ReactElement {
+  return <span className={cn("mt-1 block text-right font-mono text-caption tabular-nums", length >= max ? "text-cv-danger" : length >= max * 0.9 ? "text-cv-warning" : "text-cv-text-tertiary")}>{length}/{max}</span>;
+}
 function TextInput({ label, value, maxLength, onChange }: { label: string; value: string; maxLength: number; onChange: (value: string) => void }): React.ReactElement {
-  return <label className="block text-label text-cv-text-primary">{label}<input value={value} maxLength={maxLength} onChange={(event) => onChange(event.target.value)} className="mt-2 h-10 w-full rounded-md border border-cv-border bg-cv-bg-deep px-3 text-body text-cv-text-primary" /><span className="mt-1 block text-right text-caption text-cv-text-tertiary">{value.length}/{maxLength}</span></label>;
+  return <label className="block text-label text-cv-text-primary">{label}<input value={value} maxLength={maxLength} onChange={(event) => onChange(event.target.value)} className={cn(FIELD, "mt-2 h-10")} /><Counter length={value.length} max={maxLength} /></label>;
 }
 function TextArea({ label, value, maxLength, onChange }: { label: string; value: string; maxLength: number; onChange: (value: string) => void }): React.ReactElement {
-  return <label className="block text-label text-cv-text-primary">{label}<textarea value={value} rows={4} maxLength={maxLength} onChange={(event) => onChange(event.target.value)} className="mt-2 w-full resize-y rounded-md border border-cv-border bg-cv-bg-deep px-3 py-2 text-body text-cv-text-primary" /><span className="mt-1 block text-right text-caption text-cv-text-tertiary">{value.length}/{maxLength}</span></label>;
+  return <label className="block text-label text-cv-text-primary">{label}<textarea value={value} rows={4} maxLength={maxLength} onChange={(event) => onChange(event.target.value)} className={cn(FIELD, "mt-2 resize-y py-2")} /><Counter length={value.length} max={maxLength} /></label>;
 }
 function Check({ label, checked, disabled, onChange }: { label: string; checked: boolean; disabled?: boolean; onChange: (value: boolean) => void }): React.ReactElement {
-  return <label className={cn("flex items-start gap-2 text-caption text-cv-text-secondary", disabled && "opacity-45")}><input type="checkbox" checked={checked} disabled={disabled} onChange={(event) => onChange(event.target.checked)} className="mt-0.5 accent-cv-accent" /><span>{label}</span></label>;
-}
-
-function Calendar({ month, postsByDay, onPrevious, onNext }: { month: Date; postsByDay: Map<string, SchedulePageData["scheduledPosts"]>; onPrevious: () => void; onNext: () => void }): React.ReactElement {
-  const days = calendarDays(month);
-  return <section className="rounded-lg border border-cv-border bg-cv-bg-surface p-5 sm:p-6"><div className="mb-4 flex items-center justify-between"><div><h2 className="text-section font-semibold text-cv-text-primary">Content calendar</h2><p className="mt-1 text-body text-cv-text-secondary">{month.toLocaleString("en-US", { month: "long", year: "numeric" })}</p></div><div className="flex gap-2"><button type="button" onClick={onPrevious} className={buttonClasses({ variant: "secondary", size: "sm" })}>Previous</button><button type="button" onClick={onNext} className={buttonClasses({ variant: "secondary", size: "sm" })}>Next</button></div></div>
-    <div className="grid grid-cols-7 gap-px overflow-hidden rounded-md border border-cv-border bg-cv-border">{["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"].map((label) => <div key={label} className="bg-cv-bg-elevated py-2 text-center text-caption text-cv-text-tertiary">{label}</div>)}{days.map((day) => { const posts = postsByDay.get(dayKey(day)) ?? []; const inMonth = day.getMonth() === month.getMonth(); return <div key={day.toISOString()} className={cn("min-h-20 bg-cv-bg-surface p-2", !inMonth && "bg-cv-bg-deep/70")}><span className="text-caption text-cv-text-tertiary">{day.getDate()}</span><div className="mt-2 space-y-1">{posts.slice(0, 2).map((post) => <div key={post.id} title={post.title} className="truncate rounded-sm border border-cv-border bg-cv-bg-card px-1.5 py-1 text-caption text-cv-text-secondary"><span className="mr-1.5">{new Date(post.scheduledAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>{post.targets.map((target) => <span key={target.id} className={cn("mr-1 inline-block size-1.5 rounded-full", PLATFORM_DOT[target.platform])} />)}</div>)}</div></div>; })}</div>
-  </section>;
-}
-
-function History({ posts, pending, onCancel, onRetry }: { posts: SchedulePageData["scheduledPosts"]; pending: boolean; onCancel: (id: string) => void; onRetry: (id: string) => void }): React.ReactElement {
-  return <section className="rounded-lg border border-cv-border bg-cv-bg-surface p-5 sm:p-6"><h2 className="text-section font-semibold text-cv-text-primary">Publishing history</h2><p className="mt-1 text-body text-cv-text-secondary">Every destination is tracked independently.</p><div className="mt-4 space-y-3">{posts.length === 0 ? <div className="rounded-lg border border-dashed border-cv-border-strong px-4 py-8 text-center text-body text-cv-text-secondary">No scheduled posts yet.</div> : posts.map((post) => <article key={post.id} className="rounded-lg border border-cv-border bg-cv-bg-card p-3"><div className="flex items-start gap-2"><div className="min-w-0 flex-1"><p className="truncate font-semibold text-cv-text-primary">{post.title}</p><p className="mt-0.5 text-caption text-cv-text-tertiary">{formatDateTime(post.scheduledAt, post.timezone)} · {STATUS_LABEL[post.status]}</p></div>{["scheduled", "queued", "failed"].includes(post.status) ? <button type="button" disabled={pending} onClick={() => onCancel(post.id)} title="Cancel remaining targets" className="text-cv-text-tertiary hover:text-cv-danger"><Trash2 className="size-4" /></button> : null}</div>
-      <div className="mt-3 space-y-2">{post.targets.map((target) => <div key={target.id} className="flex items-center gap-2 rounded-md border border-cv-border bg-cv-bg-deep/50 px-2.5 py-2"><span className={cn("size-2 rounded-full", PLATFORM_DOT[target.platform])} /><span className="min-w-0 flex-1 text-caption text-cv-text-secondary">{PLATFORM_LABEL[target.platform]} · {TARGET_STATUS_LABEL[target.status]}</span>{target.status === "failed" ? <button type="button" disabled={pending} onClick={() => onRetry(target.id)} title="Retry target" className="text-cv-accent"><RotateCcw className="size-4" /></button> : null}{target.externalUrl ? <a href={target.externalUrl} target="_blank" rel="noreferrer" title={`Open on ${PLATFORM_LABEL[target.platform]}`} className="text-cv-text-tertiary hover:text-cv-text-primary"><ExternalLink className="size-4" /></a> : null}{target.errorMessage ? <span title={target.errorMessage} className="max-w-24 truncate text-caption text-cv-danger">{target.errorMessage}</span> : null}</div>)}</div>
-    </article>)}</div></section>;
+  return <label className={cn("flex items-start gap-2 text-caption text-cv-text-secondary", disabled ? "opacity-45" : "cursor-pointer hover:text-cv-text-primary")}><input type="checkbox" checked={checked} disabled={disabled} onChange={(event) => onChange(event.target.checked)} className="mt-0.5 size-3.5 shrink-0 accent-cv-accent" /><span>{label}</span></label>;
 }
