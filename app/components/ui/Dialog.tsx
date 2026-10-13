@@ -25,6 +25,7 @@ export function Dialog({
   footer,
   children,
   className,
+  stacked = false,
 }: {
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -36,12 +37,14 @@ export function Dialog({
   footer?: React.ReactNode;
   children?: React.ReactNode;
   className?: string;
+  /** Opened on top of another dialog: lift the backdrop so it dims the dialog beneath. */
+  stacked?: boolean;
 }): React.ReactElement {
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       {trigger ? <RadixDialog.Trigger asChild>{trigger}</RadixDialog.Trigger> : null}
       <RadixDialog.Portal>
-        <RadixDialog.Overlay className="cv-animate-overlay-in fixed inset-0 z-overlay bg-cv-backdrop backdrop-blur-[4px]" />
+        <RadixDialog.Overlay className={cn("cv-animate-overlay-in fixed inset-0 bg-cv-backdrop backdrop-blur-[4px]", stacked ? "z-modal" : "z-overlay")} />
         <RadixDialog.Content
           className={cn(
             "cv-animate-dialog-in fixed z-modal flex max-h-[88dvh] w-full flex-col overflow-hidden border border-cv-border-strong bg-cv-bg-elevated shadow-modal focus:outline-none",
