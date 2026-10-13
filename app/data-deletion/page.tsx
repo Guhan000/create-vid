@@ -6,20 +6,20 @@ export const metadata: Metadata = {
   description: "How to disconnect social platforms and request deletion of CreatVid account, content, and scheduling data.",
 };
 
-const lastUpdated = "October 12, 2026";
+const lastUpdated = "October 13, 2026";
 
 export default function DataDeletionPage(): React.ReactElement {
   return (
     <LegalPage
       title="Data Deletion"
-      description="Use this page to remove connected YouTube, Facebook, Instagram, Threads, or TikTok access and request deletion of CreatVid account or content data."
+      description="Use this page to remove connected YouTube, Facebook, Instagram, Threads, TikTok, or X access and request deletion of CreatVid account or content data."
       lastUpdated={lastUpdated}
       sections={[
         {
           title: "Disconnect A Social Account",
           body: (
             <p>
-              Sign in to CreatVid, open the Schedule Post dashboard, find the connected YouTube, Facebook, Instagram, Threads, or TikTok account, and select Disconnect. CreatVid asks that provider to revoke access when supported and removes the connected-account record, encrypted tokens, profile details, and stored external post identifiers and links. If several Facebook Pages were authorized together, disconnecting one Page removes only that Page from CreatVid; disconnecting the final Page also asks Meta to revoke the Facebook authorization.
+              Sign in to CreatVid, open the Schedule Post dashboard, find the connected YouTube, Facebook, Instagram, Threads, TikTok, or X account, and select Disconnect. CreatVid asks that provider to revoke access when supported and removes the connected-account record, encrypted tokens, profile details, and stored external post identifiers and links. If several Facebook Pages were authorized together, disconnecting one Page removes only that Page from CreatVid; disconnecting the final Page also asks Meta to revoke the Facebook authorization.
             </p>
           ),
         },
@@ -27,7 +27,7 @@ export default function DataDeletionPage(): React.ReactElement {
           title: "Revoke Access At The Provider",
           body: (
             <p>
-              You can also revoke CreatVid from Google, Facebook, Instagram, Threads, or TikTok&apos;s own app-permission settings. This stops future provider access, but it may not immediately remove the copy already stored in CreatVid. Disconnect in CreatVid or email <a href="mailto:support@creatvid.com" className="text-cv-accent underline underline-offset-2">support@creatvid.com</a> from your account email to request removal.
+              You can also revoke CreatVid from Google, Facebook, Instagram, Threads, TikTok, or X&apos;s own app-permission settings. This stops future provider access, but it may not immediately remove the copy already stored in CreatVid. Disconnect in CreatVid or email <a href="mailto:support@creatvid.com" className="text-cv-accent underline underline-offset-2">support@creatvid.com</a> from your account email to request removal.
             </p>
           ),
         },
@@ -35,7 +35,7 @@ export default function DataDeletionPage(): React.ReactElement {
           title: "Delete Scheduled Posts",
           body: (
             <p>
-              Scheduled posts can be cancelled from the Schedule Post dashboard before they are processed. Cancelling does not erase its CreatVid history record. Published videos must be managed on YouTube, Facebook, Instagram, Threads, or TikTok after publishing; deleting CreatVid data does not remove provider-hosted content.
+              Scheduled posts can be cancelled from the Schedule Post dashboard before they are processed. Cancelling does not erase its CreatVid history record. Published videos must be managed on YouTube, Facebook, Instagram, Threads, TikTok, or X after publishing; deleting CreatVid data does not remove provider-hosted content.
             </p>
           ),
         },

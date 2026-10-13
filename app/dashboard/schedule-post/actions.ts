@@ -6,11 +6,13 @@ import { isSocialPlatformEnabled, socialPlatformAvailability } from "@/lib/socia
 import { revokeThreadsConnection } from "@/lib/social/threads";
 import { getValidTikTokAccessToken, queryTikTokCreatorInfo, revokeTikTokConnection, type TikTokCreatorInfo } from "@/lib/social/tiktok";
 import { revokeYouTubeConnection } from "@/lib/social/youtube";
+import { revokeXConnection } from "@/lib/social/x";
 import { createClient } from "@/lib/supabase/server";
 import type {
   FacebookTargetSettings, InstagramTargetSettings, Json, ScheduledPostStatus, ScheduledPostTargetStatus,
   SocialAccountRow, SocialAccountStatus, SocialPlatformId, TikTokTargetSettings,
-  ThreadsTargetSettings, VideoGenerationAspectId, VideoGenerationScene, YouTubePrivacyStatus, YouTubeTargetSettings,
+  ThreadsTargetSettings, VideoGenerationAspectId, VideoGenerationScene, XTargetSettings,
+  YouTubePrivacyStatus, YouTubeTargetSettings,
 } from "@/lib/types/database";
 import { revalidatePath } from "next/cache";
 
@@ -64,7 +66,8 @@ export type ScheduleTargetInput =
   | { platform: "instagram"; socialAccountId: string; settings: InstagramTargetSettings }
   | { platform: "facebook"; socialAccountId: string; settings: FacebookTargetSettings }
   | { platform: "threads"; socialAccountId: string; settings: ThreadsTargetSettings }
-  | { platform: "tiktok"; socialAccountId: string; settings: TikTokTargetSettings };
+  | { platform: "tiktok"; socialAccountId: string; settings: TikTokTargetSettings }
+  | { platform: "x"; socialAccountId: string; settings: XTargetSettings };
 
 function asRecord(value: Json): Record<string, Json | undefined> {
   return typeof value === "object" && value !== null && !Array.isArray(value) ? value : {};
@@ -155,6 +158,7 @@ export async function disconnectSocialAccount(accountId: string, platform: Socia
     }
     if (platform === "threads") await revokeThreadsConnection(account);
     if (platform === "tiktok") await revokeTikTokConnection(account);
+    if (platform === "x") await revokeXConnection(account);
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : "Could not revoke access." };
   }
@@ -232,6 +236,10 @@ function validateTarget(target: ScheduleTargetInput): string | null {
     if (target.settings.description.length > 5000) return "Facebook Reel descriptions must be 5,000 characters or less.";
   }
   if (target.platform === "threads" && target.settings.text.length > 500) return "Threads text must be 500 characters or less.";
+  if (target.platform === "x") {
+    if (target.settings.text.length > 280) return "X post text must be 280 characters or less.";
+    if (target.settings.madeWithAi !== true) return "X requires the AI-generated media disclosure for CreatVid videos.";
+  }
   if (target.platform === "tiktok") {
     if (!target.settings.privacyLevel) return "Choose TikTok visibility.";
     if (target.settings.caption.length > 2200) return "TikTok captions must be 2,200 characters or less.";
@@ -250,7 +258,7 @@ export async function createScheduledPost(input: {
   const scheduledAt = new Date(input.scheduledAt);
   if (Number.isNaN(scheduledAt.getTime())) return { ok: false, error: "Pick a valid publish time." };
   if (scheduledAt.getTime() < Date.now() + 2 * 60_000) return { ok: false, error: "Schedule at least 2 minutes from now." };
-  if (input.targets.length < 1 || input.targets.length > 5) return { ok: false, error: "Choose at least one platform." };
+  if (input.targets.length < 1 || input.targets.length > 6) return { ok: false, error: "Choose at least one platform." };
   if (new Set(input.targets.map((target) => target.platform)).size !== input.targets.length) return { ok: false, error: "Choose at most one account per platform." };
   for (const target of input.targets) {
     if (!isSocialPlatformEnabled(target.platform, user.id)) return { ok: false, error: `${target.platform} scheduling is not enabled.` };
@@ -298,7 +306,9 @@ export async function createScheduledPost(input: {
     platform: target.platform, socialAccountId: target.socialAccountId,
     settings: target.platform === "tiktok"
       ? { ...target.settings, consentedAt: new Date().toISOString(), isAigc: true }
-      : target.settings,
+      : target.platform === "x"
+        ? { ...target.settings, madeWithAi: true }
+        : target.settings,
   }));
   const { data: postId, error } = await supabase.rpc("create_scheduled_post_with_targets", {
     p_video_generation_id: input.videoGenerationId, p_title: displayTitle, p_description: description,

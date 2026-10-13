@@ -9,6 +9,8 @@ const profiles = {
     "YOUTUBE_CLIENT_SECRET",
     "TIKTOK_CLIENT_KEY",
     "TIKTOK_CLIENT_SECRET",
+    "X_CLIENT_ID",
+    "X_CLIENT_SECRET",
   ]),
   video: new Set(["VIDEO_WORKFLOW_TRIGGER_SECRET"]),
 };

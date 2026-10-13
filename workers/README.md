@@ -3,7 +3,7 @@
 Cloudflare Cron dispatches due rows from `scheduled_posts` every minute and
 pushes each platform target into the `creatvid-social-posts` queue. The consumer
 publishes completed MP4s to YouTube, Instagram Reels, Facebook Page Reels,
-Threads, and TikTok Direct Post,
+Threads, TikTok Direct Post, and X,
 then updates each target and recomputes the parent post status.
 
 Required Cloudflare secrets:
@@ -15,6 +15,8 @@ Required Cloudflare secrets:
 - `YOUTUBE_CLIENT_SECRET`
 - `TIKTOK_CLIENT_KEY`
 - `TIKTOK_CLIENT_SECRET`
+- `X_CLIENT_ID`
+- `X_CLIENT_SECRET`
 
 Queue setup:
 
@@ -28,10 +30,12 @@ npx wrangler secret put YOUTUBE_CLIENT_ID --config wrangler.social-scheduler.jso
 npx wrangler secret put YOUTUBE_CLIENT_SECRET --config wrangler.social-scheduler.jsonc
 npx wrangler secret put TIKTOK_CLIENT_KEY --config wrangler.social-scheduler.jsonc
 npx wrangler secret put TIKTOK_CLIENT_SECRET --config wrangler.social-scheduler.jsonc
+npx wrangler secret put X_CLIENT_ID --config wrangler.social-scheduler.jsonc
+npx wrangler secret put X_CLIENT_SECRET --config wrangler.social-scheduler.jsonc
 npx wrangler deploy --config wrangler.social-scheduler.jsonc
 ```
 
-For production, keep only the seven credentials above in
+For production, keep only the nine credentials above in
 `.env.social-scheduler.prod`. `SOCIAL_SCHEDULER_BATCH_SIZE` is a normal
 `vars` binding in `wrangler.social-scheduler.jsonc`; it must not be uploaded as
 a secret. Validate and upload the secret file with:
@@ -46,6 +50,14 @@ TikTok developer portal before using `PULL_FROM_URL`. Configure the
 `social-publish/` prefix to expire after one day so provider copies do not become
 permanent storage. Regenerate binding types after changing the Wrangler config
 with `npm run social-scheduler:types`.
+
+Run the scheduler locally with an ignored file containing the nine required
+secrets (prefer staging credentials):
+
+```bash
+npm run social-scheduler:dev -- --env-file .env.social-scheduler.local
+curl "http://localhost:8787/cdn-cgi/local/scheduled?cron=*+*+*+*+*&format=json"
+```
 
 The application-side OAuth, feature flags, provider review, database migration,
 and verification checklist are documented in `docs/social-scheduling-setup.md`.

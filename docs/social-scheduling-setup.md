@@ -1,16 +1,17 @@
 # Social scheduling setup
 
 CreatVid supports one scheduled video targeting any combination of YouTube,
-Instagram Reels, Facebook Page Reels, Threads, and TikTok. Each destination is tracked independently, so a
+Instagram Reels, Facebook Page Reels, Threads, TikTok, and X. Each destination is tracked independently, so a
 failure on one platform does not undo a successful publish on another.
 
-Instagram, Facebook, Threads, and TikTok are disabled by default. Keep them limited to test users
+Instagram, Facebook, Threads, TikTok, and X are disabled by default. Keep them limited to test users
 until provider review is complete.
 
 ## 1. Apply the database migration
 
 Apply `supabase/migrations/20261011120000_expand_social_scheduling_platforms.sql`
 and `supabase/migrations/20261012120000_add_facebook_threads_scheduling.sql`
+and `supabase/migrations/20261013120000_add_x_scheduling.sql`
 to the same Supabase project used by the app and Worker. It adds target-specific
 settings and attempts, partial-success status, and a transactional scheduling
 RPC. Back up production and apply this in staging first.
@@ -120,7 +121,51 @@ Copy the client key and client secret into the app and Worker environments as
 `TIKTOK_CLIENT_KEY` and `TIKTOK_CLIENT_SECRET`. Optionally set
 `TIKTOK_REDIRECT_URI`; otherwise it is derived from `NEXT_PUBLIC_APP_URL`.
 
-## 4. Configure the Next.js application
+Before submitting TikTok for audit, record a complete flow that shows: the
+creator identity returned by TikTok; every visibility option returned by the
+creator-info endpoint; disabled comment, Duet, and Stitch controls; the video
+duration check; commercial-content declarations; Music Usage Confirmation;
+explicit publish consent; the AI-generated disclosure; scheduling; the final
+private test post; and disconnect. The review account must be a real, active
+TikTok account controlled by the reviewer or provided test credentials. Do not
+hard-code public visibility during unaudited testing, add CreatVid watermarks,
+or let users publish without reviewing the provider-returned settings.
+
+## 4. Configure the X app
+
+Create an app in the X Developer Console and enable **OAuth 2.0** user
+authentication. Use the confidential web-app client and configure **Read and
+write** app permissions. Add this exact production callback URI:
+
+```text
+https://creatvid.com/api/social/x/callback
+```
+
+CreatVid requests only these OAuth 2.0 scopes:
+
+- `tweet.read`
+- `tweet.write`
+- `users.read`
+- `media.write`
+- `offline.access`
+
+`media.write` is required for video upload, and `offline.access` is required so
+the Worker can refresh the short-lived access token when a scheduled post is
+due. Add `https://creatvid.com`, the Privacy Policy, Terms, and Data Deletion
+URLs in the app settings. Enable the API billing or access required by the X
+Developer Console before live tests.
+
+Copy the OAuth 2.0 client ID and client secret—not the API key/secret or app-only
+Bearer Token—into the app and Worker environments as `X_CLIENT_ID` and
+`X_CLIENT_SECRET`. Optionally set `X_REDIRECT_URI`; otherwise it is derived from
+`NEXT_PUBLIC_APP_URL`.
+
+For local OAuth through a Cloudflare Tunnel, use the same HTTPS tunnel origin in
+both `NEXT_PUBLIC_APP_URL` and `X_REDIRECT_URI`, and add that exact callback to
+the X app. Quick Tunnel hostnames change on restart, so a named tunnel is more
+reliable for repeat testing.
+
+## 5. Configure the Next.js application
 
 Set these server-side values in staging and production. Never prefix secrets
 with `NEXT_PUBLIC_` and never commit them.
@@ -140,24 +185,29 @@ THREADS_REDIRECT_URI=https://creatvid.com/api/social/threads/callback
 TIKTOK_CLIENT_KEY=...
 TIKTOK_CLIENT_SECRET=...
 TIKTOK_REDIRECT_URI=https://creatvid.com/api/social/tiktok/callback
+X_CLIENT_ID=...
+X_CLIENT_SECRET=...
+X_REDIRECT_URI=https://creatvid.com/api/social/x/callback
 
 # Keep global flags false during review.
 SOCIAL_INSTAGRAM_ENABLED=false
 SOCIAL_FACEBOOK_ENABLED=false
 SOCIAL_THREADS_ENABLED=false
 SOCIAL_TIKTOK_ENABLED=false
+SOCIAL_X_ENABLED=false
 
 # Comma-separated Supabase user UUIDs for testers.
 SOCIAL_INSTAGRAM_BETA_USER_IDS=uuid-1,uuid-2
 SOCIAL_FACEBOOK_BETA_USER_IDS=uuid-1,uuid-2
 SOCIAL_THREADS_BETA_USER_IDS=uuid-1,uuid-2
 SOCIAL_TIKTOK_BETA_USER_IDS=uuid-1,uuid-2
+SOCIAL_X_BETA_USER_IDS=uuid-1,uuid-2
 ```
 
 The existing `SOCIAL_TOKEN_ENCRYPTION_KEY` must remain identical in the Next.js
 app and Social Scheduler Worker. Changing it invalidates stored provider tokens.
 
-## 5. Configure and deploy the Worker
+## 6. Configure and deploy the Worker
 
 Ensure the R2 bucket `creat-vid1` has the custom domain
 `https://media.creatvid.com`, then create both queues:
@@ -184,6 +234,8 @@ YOUTUBE_CLIENT_ID=...
 YOUTUBE_CLIENT_SECRET=...
 TIKTOK_CLIENT_KEY=...
 TIKTOK_CLIENT_SECRET=...
+X_CLIENT_ID=...
+X_CLIENT_SECRET=...
 ```
 
 Then upload secrets and deploy:
@@ -193,7 +245,44 @@ npm run social-scheduler:secrets:prod
 npm run social-scheduler:deploy
 ```
 
-## 6. Staging verification
+## 7. Local end-to-end verification
+
+Use a staging Supabase project and dedicated provider test accounts. Do not point
+the local Worker at production while testing queue or retry behavior.
+
+1. Put the current HTTPS Cloudflare Tunnel origin in the app's `.env.local` as
+   `NEXT_PUBLIC_APP_URL`, set each provider redirect URI to that origin, and add
+   each exact callback URL in the corresponding provider portal.
+2. Keep every global `SOCIAL_*_ENABLED` flag `false`; add only your Supabase user
+   UUID to each platform's `SOCIAL_*_BETA_USER_IDS` value.
+3. Apply all three social scheduling migrations to staging.
+4. Start the Next.js app with `npm run dev` and expose port 3000 through the
+   tunnel.
+5. Create an ignored `.env.social-scheduler.local` containing the same nine
+   Worker secrets listed above, but using the staging Supabase URL and service
+   role key. Start the Worker in a second terminal:
+
+   ```bash
+   npm run social-scheduler:dev -- --env-file .env.social-scheduler.local
+   ```
+
+6. Connect the test account from the Schedule Post dashboard and schedule a
+   completed video at least two minutes ahead. Once it is due, trigger the local
+   Cron handler:
+
+   ```bash
+   curl "http://localhost:8787/cdn-cgi/local/scheduled?cron=*+*+*+*+*&format=json"
+   ```
+
+   The local producer writes the target to Wrangler's local queue, and the same
+   Worker runs the queue consumer. Watch its logs and the staging
+   `scheduled_post_targets` row until it becomes `published` or `failed`.
+
+Local execution does not bypass provider restrictions. TikTok still requires a
+verified `media.creatvid.com` source for `PULL_FROM_URL`, and X still requires
+the configured OAuth scopes and API access.
+
+## 8. Staging verification
 
 Use dedicated test accounts and a short, rights-cleared 9:16 MP4. For each
 platform, connect, refresh the dashboard, disconnect, reconnect, and confirm the
@@ -211,16 +300,20 @@ Run these publish cases at least two minutes in the future:
 4. TikTok only: test every visibility returned for the account, disabled
    interaction controls, brand declarations, consent, AI label, duration limit,
    and final link/status. During unaudited testing, expect private-only posting.
-5. All five platforms: verify five independent targets and one parent status.
-6. Partial failure: deliberately use an unavailable test destination and verify
+5. X only: connect through OAuth 2.0 PKCE, verify the correct `@username`,
+   schedule a short MP4 with and without text, and confirm chunked media
+   processing, the AI-media disclosure, final post link, token refresh, and
+   disconnect/revocation behavior.
+6. All six platforms: verify six independent targets and one parent status.
+7. Partial failure: deliberately use an unavailable test destination and verify
    successful destinations stay published while only the failed target offers
    Retry.
-7. Cancellation: cancel before dispatch and confirm no provider receives it.
-8. Token expiry/revocation: revoke each provider connection, confirm a clear
+8. Cancellation: cancel before dispatch and confirm no provider receives it.
+9. Token expiry/revocation: revoke each provider connection, confirm a clear
    reconnect error, and confirm disconnect removes account tokens and stored
    external target identifiers.
-9. Timing: verify at least two time zones and the one-minute dispatch window.
-10. Operations: inspect Worker structured logs, queue backlog, DLQ, R2 object,
+10. Timing: verify at least two time zones and the one-minute dispatch window.
+11. Operations: inspect Worker structured logs, queue backlog, DLQ, R2 object,
    Supabase target attempt counts, and parent `partially_published` aggregation.
 
 After provider approvals and staging sign-off, enable one global flag at a time,

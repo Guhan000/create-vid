@@ -2,7 +2,7 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "creatvid-social-scheduler",
   "main": "workers/social-scheduler.ts",
-  "compatibility_date": "2026-10-11",
+  "compatibility_date": "2026-10-13",
   "compatibility_flags": ["nodejs_compat"],
   "triggers": {
     "crons": ["* * * * *"]
@@ -39,7 +39,9 @@
       "YOUTUBE_CLIENT_ID",
       "YOUTUBE_CLIENT_SECRET",
       "TIKTOK_CLIENT_KEY",
-      "TIKTOK_CLIENT_SECRET"
+      "TIKTOK_CLIENT_SECRET",
+      "X_CLIENT_ID",
+      "X_CLIENT_SECRET"
     ]
   },
   "observability": {

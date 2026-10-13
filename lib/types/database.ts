@@ -74,7 +74,8 @@ export type SocialPlatformId =
   | "instagram"
   | "facebook"
   | "threads"
-  | "tiktok";
+  | "tiktok"
+  | "x";
 export type SocialAccountStatus = "connected" | "needs_reauth" | "disconnected";
 export type ScheduledPostStatus =
   | "scheduled"
@@ -125,12 +126,17 @@ export type TikTokTargetSettings = {
   isAigc: true;
   consentedAt: string;
 };
+export type XTargetSettings = {
+  text: string;
+  madeWithAi: true;
+};
 export type SocialTargetSettings =
   | YouTubeTargetSettings
   | InstagramTargetSettings
   | FacebookTargetSettings
   | ThreadsTargetSettings
-  | TikTokTargetSettings;
+  | TikTokTargetSettings
+  | XTargetSettings;
 export type CreditTransactionType = "grant" | "debit" | "refund" | "adjustment";
 
 export type VideoGenerationMusicSettings = {

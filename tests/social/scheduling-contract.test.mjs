@@ -5,9 +5,10 @@ import test from "node:test";
 const read = (path) => readFile(new URL(`../../${path}`, import.meta.url), "utf8");
 
 test("migration keeps targets independent and scheduling transactional", async () => {
-  const [sql, metaSql] = await Promise.all([
+  const [sql, metaSql, xSql] = await Promise.all([
     read("supabase/migrations/20261011120000_expand_social_scheduling_platforms.sql"),
     read("supabase/migrations/20261012120000_add_facebook_threads_scheduling.sql"),
+    read("supabase/migrations/20261013120000_add_x_scheduling.sql"),
   ]);
   assert.match(sql, /partially_published/);
   assert.match(sql, /settings jsonb not null/);
@@ -19,14 +20,18 @@ test("migration keeps targets independent and scheduling transactional", async (
   assert.match(sql, /platform = v_target->>'platform'/);
   assert.match(metaSql, /'facebook', 'threads'/);
   assert.match(metaSql, /v_target_count > 5/);
+  assert.match(xSql, /'tiktok', 'x'/);
+  assert.match(xSql, /v_target_count > 6/);
+  assert.match(xSql, /platform = v_target->>'platform'/);
 });
 
 test("provider OAuth requests only the publishing scopes", async () => {
-  const [instagram, facebook, threads, tiktok] = await Promise.all([
+  const [instagram, facebook, threads, tiktok, x] = await Promise.all([
     read("lib/social/instagram.ts"),
     read("lib/social/facebook.ts"),
     read("lib/social/threads.ts"),
     read("lib/social/tiktok.ts"),
+    read("lib/social/x.ts"),
   ]);
   assert.match(instagram, /instagram_business_basic/);
   assert.match(instagram, /instagram_business_content_publish/);
@@ -43,6 +48,15 @@ test("provider OAuth requests only the publishing scopes", async () => {
   assert.match(tiktok, /user\.info\.basic/);
   assert.match(tiktok, /video\.publish/);
   assert.match(tiktok, /creator_info\/query/);
+  assert.match(tiktok, /refreshExpiresAt/);
+  for (const scope of ["tweet.read", "tweet.write", "users.read", "media.write", "offline.access"]) {
+    assert.match(x, new RegExp(scope.replace(".", "\\.")));
+  }
+  assert.match(x, /code_challenge_method/);
+  assert.match(x, /S256/);
+  assert.match(x, /oauth2\/token/);
+  assert.match(x, /oauth2\/revoke/);
+  assert.match(x, /users\/me/);
 });
 
 test("server action enforces flags and uses the atomic RPC", async () => {
@@ -54,6 +68,8 @@ test("server action enforces flags and uses the atomic RPC", async () => {
   assert.match(actions, /isAigc: true/);
   assert.match(actions, /revokeFacebookConnection/);
   assert.match(actions, /count: "exact", head: true/);
+  assert.match(actions, /revokeXConnection/);
+  assert.match(actions, /madeWithAi: true/);
 });
 
 test("public legal pages disclose every connected publishing platform", async () => {
@@ -62,7 +78,7 @@ test("public legal pages disclose every connected publishing platform", async ()
     read("app/data-deletion/page.tsx"),
     read("app/terms/page.tsx"),
   ]);
-  for (const platform of ["YouTube", "Facebook", "Instagram", "Threads", "TikTok"]) {
+  for (const platform of ["YouTube", "Facebook", "Instagram", "Threads", "TikTok", "X"]) {
     assert.match(privacy, new RegExp(platform));
     assert.match(deletion, new RegExp(platform));
     assert.match(terms, new RegExp(platform));
@@ -71,8 +87,10 @@ test("public legal pages disclose every connected publishing platform", async ()
   assert.match(deletion, /disconnecting the final Page/);
 });
 
-test("dashboard exposes all five platforms and target-level retry", async () => {
+test("dashboard exposes the five active platforms, keeps X dormant, and supports target-level retry", async () => {
   const ui = await read("app/dashboard/schedule-post/SchedulePostDashboard.tsx");
+  assert.match(ui, /VISIBLE_PLATFORMS[^=]*= \["youtube", "instagram", "facebook", "threads", "tiktok"\]/);
+  assert.doesNotMatch(ui, /VISIBLE_PLATFORMS[^=]*= \[[^\]]*"x"/);
   assert.match(ui, /getTikTokPostingOptions/);
   assert.match(ui, /Choose visibility/);
   assert.match(ui, /Music Usage Confirmation/);
@@ -80,6 +98,8 @@ test("dashboard exposes all five platforms and target-level retry", async () => 
   assert.match(ui, /retryScheduledTarget/);
   assert.match(ui, /facebookTitle/);
   assert.match(ui, /threadsText/);
+  assert.match(ui, /xText/);
+  assert.match(ui, /madeWithAi: true/);
 });
 
 test("Worker publishes all platforms with durable target state", async () => {
@@ -89,6 +109,8 @@ test("Worker publishes all platforms with durable target state", async () => {
   assert.match(worker, /message\.platform === "facebook"/);
   assert.match(worker, /message\.platform === "threads"/);
   assert.match(worker, /publishToTikTok/);
+  assert.match(worker, /message\.platform === "x"/);
+  assert.match(worker, /publishToX/);
   assert.match(worker, /media_type: "REELS"/);
   assert.match(worker, /source: "PULL_FROM_URL"/);
   assert.match(worker, /video_reels/);
@@ -100,6 +122,15 @@ test("Worker publishes all platforms with durable target state", async () => {
   assert.match(worker, /readBoundedResponseText/);
   assert.match(worker, /threads_publish/);
   assert.match(worker, /is_aigc: true/);
+  assert.match(worker, /creator_info\/query/);
+  assert.match(worker, /privacy_level_options/);
+  assert.match(worker, /commercial-content|brand_content_toggle/);
+  assert.match(worker, /media\/upload\/initialize/);
+  assert.match(worker, /media\/upload\/\$\{encodeURIComponent\(input\.mediaId\)\}\/append/);
+  assert.match(worker, /media\/upload\/\$\{encodeURIComponent\(mediaId\)\}\/finalize/);
+  assert.match(worker, /command", "STATUS"/);
+  assert.match(worker, /media_ids: \[mediaId\]/);
+  assert.match(worker, /made_with_ai: true/);
   assert.match(worker, /recompute_scheduled_post_status/);
   assert.match(worker, /attempt_count/);
 });
@@ -112,7 +143,7 @@ test("Worker deployment has media storage and a dead-letter queue", async () => 
   assert.match(config, /creatvid-social-posts-dlq/);
   assert.match(config, /SOCIAL_MEDIA_BUCKET/);
   assert.match(config, /SOCIAL_MEDIA_PUBLIC_BASE_URL/);
-  for (const secret of ["TIKTOK_CLIENT_KEY", "TIKTOK_CLIENT_SECRET"]) {
+  for (const secret of ["TIKTOK_CLIENT_KEY", "TIKTOK_CLIENT_SECRET", "X_CLIENT_ID", "X_CLIENT_SECRET"]) {
     assert.match(validator, new RegExp(secret));
   }
 });

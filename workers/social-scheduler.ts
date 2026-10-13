@@ -12,6 +12,7 @@ import type {
   TikTokTargetSettings,
   InstagramTargetSettings,
   ThreadsTargetSettings,
+  XTargetSettings,
   YouTubeTargetSettings,
   VideoGenerationRow,
   YouTubePrivacyStatus,
@@ -79,10 +80,13 @@ const INSTAGRAM_GRAPH_URL = "https://graph.instagram.com";
 const FACEBOOK_GRAPH_URL = "https://graph.facebook.com";
 const THREADS_GRAPH_URL = "https://graph.threads.net";
 const TIKTOK_API_URL = "https://open.tiktokapis.com/v2";
+const X_API_URL = "https://api.x.com/2";
 const ACCOUNT_RECHECK_INTERVAL_MS = 7 * 24 * 60 * 60 * 1000;
 const STALE_PUBLISH_ATTEMPT_MS = 20 * 60 * 1000;
 const FACEBOOK_STALE_UPLOAD_SESSION_MS = 10 * 60 * 1000;
 const FACEBOOK_STATUS_POLL_ATTEMPTS = 40;
+const X_MEDIA_CHUNK_SIZE = 5 * 1024 * 1024;
+const X_MEDIA_STATUS_POLL_ATTEMPTS = 40;
 const MAX_QUEUE_ATTEMPTS = 4;
 const MAX_ERROR_LENGTH = 2000;
 
@@ -518,6 +522,14 @@ function tiktokSettings(target: ScheduledPostTargetRow): TikTokTargetSettings {
   };
 }
 
+function xSettings(target: ScheduledPostTargetRow): XTargetSettings {
+  const value = jsonRecord(target.settings);
+  return {
+    text: typeof value.text === "string" ? value.text.slice(0, 280) : "",
+    madeWithAi: true,
+  };
+}
+
 function youtubeSettings(job: LoadedPublishJob): YouTubeTargetSettings {
   const value = jsonRecord(job.target.settings);
   return {
@@ -622,12 +634,17 @@ async function getValidTikTokAccessToken(
     }),
   });
   const data = await response.json().catch(() => null) as
-    | { access_token?: string; refresh_token?: string; expires_in?: number; scope?: string; error?: string; error_description?: string }
+    | { access_token?: string; refresh_token?: string; expires_in?: number; refresh_expires_in?: number;
+        scope?: string; error?: string; error_description?: string }
     | null;
   if (!response.ok || !data?.access_token || !data.refresh_token) {
     await client.from("social_accounts").update({ status: "needs_reauth" }).eq("id", account.id);
     throw new Error(data?.error_description || data?.error || "TikTok account needs reconnecting.");
   }
+  const previousMetadata = jsonRecord(account.metadata);
+  const previousRefreshExpiresAt = typeof previousMetadata.refreshExpiresAt === "string"
+    ? previousMetadata.refreshExpiresAt
+    : null;
   const { error } = await client.from("social_accounts").update({
     access_token_encrypted: await encryptSecret(data.access_token, env),
     refresh_token_encrypted: await encryptSecret(data.refresh_token, env),
@@ -635,9 +652,75 @@ async function getValidTikTokAccessToken(
     scopes: data.scope?.split(",").filter(Boolean) ?? account.scopes,
     status: "connected",
     last_verified_at: new Date().toISOString(),
+    metadata: {
+      ...previousMetadata,
+      refreshExpiresAt: data.refresh_expires_in
+        ? new Date(Date.now() + data.refresh_expires_in * 1000).toISOString()
+        : previousRefreshExpiresAt,
+    },
   }).eq("id", account.id);
   if (error) throw new Error(`Could not persist refreshed TikTok token: ${error.message}`);
   return data.access_token;
+}
+
+function xBasicAuthorization(env: Env): string {
+  return `Basic ${btoa(`${env.X_CLIENT_ID}:${env.X_CLIENT_SECRET}`)}`;
+}
+
+async function getValidXAccessToken(
+  client: SupabaseClient<Database>,
+  account: SocialAccountRow,
+  env: Env,
+): Promise<string> {
+  const expiresAt = account.expires_at ? new Date(account.expires_at).getTime() : 0;
+  if (expiresAt > Date.now() + 60_000) {
+    return decryptSecret(account.access_token_encrypted, env);
+  }
+  if (!account.refresh_token_encrypted) {
+    await client.from("social_accounts").update({ status: "needs_reauth" }).eq("id", account.id);
+    throw new Error("X account needs reconnecting.");
+  }
+
+  const currentRefreshToken = await decryptSecret(account.refresh_token_encrypted, env);
+  const response = await fetch(`${X_API_URL}/oauth2/token`, {
+    method: "POST",
+    headers: {
+      Authorization: xBasicAuthorization(env),
+      "Content-Type": "application/x-www-form-urlencoded",
+    },
+    body: new URLSearchParams({
+      grant_type: "refresh_token",
+      refresh_token: currentRefreshToken,
+    }),
+  });
+  const raw = await readBoundedResponseText(response);
+  const data = parseJsonRecord(raw);
+  const accessToken = typeof data.access_token === "string" ? data.access_token : null;
+  const refreshToken = typeof data.refresh_token === "string" ? data.refresh_token : currentRefreshToken;
+  if (!response.ok || !accessToken) {
+    if (response.status === 400 || response.status === 401) {
+      await client.from("social_accounts").update({ status: "needs_reauth" }).eq("id", account.id);
+    }
+    const detail = typeof data.error_description === "string" ? data.error_description
+      : typeof data.error === "string" ? data.error
+        : `X token refresh failed (${response.status}).`;
+    throw new Error(detail);
+  }
+
+  const expiresIn = typeof data.expires_in === "number" ? data.expires_in : 7_200;
+  const scope = typeof data.scope === "string"
+    ? data.scope.split(/\s+/).filter(Boolean)
+    : account.scopes;
+  const { error } = await client.from("social_accounts").update({
+    access_token_encrypted: await encryptSecret(accessToken, env),
+    refresh_token_encrypted: await encryptSecret(refreshToken, env),
+    expires_at: new Date(Date.now() + expiresIn * 1000).toISOString(),
+    scopes: scope,
+    status: "connected",
+    last_verified_at: new Date().toISOString(),
+  }).eq("id", account.id);
+  if (error) throw new Error(`Could not persist refreshed X token: ${error.message}`);
+  return accessToken;
 }
 
 async function ensurePublishableMedia(
@@ -1159,6 +1242,295 @@ async function publishToTikTok(
   throw new Error("TikTok is still processing the video. It will be retried.");
 }
 
+function xResponseDetail(payload: Record<string, unknown>, fallback: string): string {
+  if (typeof payload.detail === "string" && payload.detail) return payload.detail;
+  if (typeof payload.title === "string" && payload.title) return payload.title;
+  if (Array.isArray(payload.errors)) {
+    for (const value of payload.errors) {
+      const error = jsonRecord(value);
+      if (typeof error.message === "string" && error.message) return error.message;
+      if (typeof error.detail === "string" && error.detail) return error.detail;
+    }
+  }
+  return fallback;
+}
+
+function xMediaKey(mediaUrl: string, publicBaseUrl: string): string {
+  const media = new URL(mediaUrl);
+  const base = new URL(publicBaseUrl.endsWith("/") ? publicBaseUrl : `${publicBaseUrl}/`);
+  if (media.origin !== base.origin || !media.pathname.startsWith(base.pathname)) {
+    throw new Error("The X upload source is not in the configured social media bucket.");
+  }
+  const encodedKey = media.pathname.slice(base.pathname.length);
+  if (!encodedKey) throw new Error("The X upload source has no media key.");
+  try {
+    return decodeURIComponent(encodedKey);
+  } catch {
+    throw new Error("The X upload source has an invalid media key.");
+  }
+}
+
+type XMediaProcessing = {
+  state: "pending" | "in_progress" | "succeeded" | "failed";
+  checkAfterSecs: number;
+  error: string | null;
+};
+
+function parseXMediaProcessing(payload: Record<string, unknown>): XMediaProcessing {
+  const data = jsonRecord(payload.data);
+  const processing = jsonRecord(data.processing_info);
+  if (Object.keys(processing).length === 0) {
+    return { state: "succeeded", checkAfterSecs: 1, error: null };
+  }
+  const rawState = typeof processing.state === "string" ? processing.state : "pending";
+  const state = rawState === "in_progress" || rawState === "succeeded" || rawState === "failed"
+    ? rawState
+    : "pending";
+  const processingError = jsonRecord(processing.error);
+  const error = typeof processingError.message === "string" ? processingError.message
+    : typeof processingError.name === "string" ? processingError.name
+      : null;
+  const checkAfterSecs = typeof processing.check_after_secs === "number"
+    ? Math.max(1, Math.min(Math.ceil(processing.check_after_secs), 10))
+    : 1;
+  return { state, checkAfterSecs, error };
+}
+
+async function fetchXMediaStatus(
+  accessToken: string,
+  mediaId: string,
+): Promise<XMediaProcessing> {
+  const url = new URL(`${X_API_URL}/media/upload`);
+  url.searchParams.set("command", "STATUS");
+  url.searchParams.set("media_id", mediaId);
+  const response = await fetch(url, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    cache: "no-store",
+  });
+  const raw = await readBoundedResponseText(response);
+  const payload = parseJsonRecord(raw);
+  if (!response.ok) {
+    throw new Error(xResponseDetail(payload, `Could not check X media status (${response.status}).`));
+  }
+  return parseXMediaProcessing(payload);
+}
+
+async function waitForXMedia(accessToken: string, mediaId: string): Promise<void> {
+  for (let attempt = 0; attempt < X_MEDIA_STATUS_POLL_ATTEMPTS; attempt += 1) {
+    const processing = await fetchXMediaStatus(accessToken, mediaId);
+    if (processing.state === "succeeded") return;
+    if (processing.state === "failed") {
+      throw new Error(processing.error || "X video processing failed.");
+    }
+    await scheduler.wait(processing.checkAfterSecs * 1000);
+  }
+  throw new Error("X is still processing the video. It will be retried.");
+}
+
+async function initializeXMediaUpload(
+  accessToken: string,
+  totalBytes: number,
+): Promise<{ mediaId: string; expiresAfterSecs: number }> {
+  const response = await fetch(`${X_API_URL}/media/upload/initialize`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      media_type: "video/mp4",
+      total_bytes: totalBytes,
+      media_category: "tweet_video",
+    }),
+  });
+  const raw = await readBoundedResponseText(response);
+  const payload = parseJsonRecord(raw);
+  const data = jsonRecord(payload.data);
+  const mediaId = typeof data.id === "string" ? data.id
+    : typeof data.id === "number" ? String(data.id)
+      : null;
+  if (!response.ok || !mediaId) {
+    throw new Error(xResponseDetail(payload, `X media initialization failed (${response.status}).`));
+  }
+  return {
+    mediaId,
+    expiresAfterSecs: typeof data.expires_after_secs === "number" ? data.expires_after_secs : 86_400,
+  };
+}
+
+async function appendXMediaChunks(input: {
+  accessToken: string;
+  bucket: R2Bucket;
+  key: string;
+  mediaId: string;
+  totalBytes: number;
+}): Promise<void> {
+  let segmentIndex = 0;
+  for (let offset = 0; offset < input.totalBytes; offset += X_MEDIA_CHUNK_SIZE) {
+    const length = Math.min(X_MEDIA_CHUNK_SIZE, input.totalBytes - offset);
+    const object = await input.bucket.get(input.key, { range: { offset, length } });
+    if (!object) throw new Error("The staged video disappeared during the X upload.");
+    const chunk = await object.arrayBuffer();
+    if (chunk.byteLength !== length) {
+      throw new Error("Could not read a complete video chunk for X.");
+    }
+    const form = new FormData();
+    form.set("segment_index", String(segmentIndex));
+    form.set("media", new Blob([chunk], { type: "video/mp4" }), `segment-${segmentIndex}.mp4`);
+    const response = await fetch(
+      `${X_API_URL}/media/upload/${encodeURIComponent(input.mediaId)}/append`,
+      { method: "POST", headers: { Authorization: `Bearer ${input.accessToken}` }, body: form },
+    );
+    if (!response.ok) {
+      const raw = await readBoundedResponseText(response);
+      throw new Error(xResponseDetail(
+        parseJsonRecord(raw),
+        `X media chunk ${segmentIndex} upload failed (${response.status}).`,
+      ));
+    }
+    segmentIndex += 1;
+  }
+}
+
+async function finalizeXMediaUpload(
+  accessToken: string,
+  mediaId: string,
+): Promise<XMediaProcessing> {
+  const response = await fetch(
+    `${X_API_URL}/media/upload/${encodeURIComponent(mediaId)}/finalize`,
+    { method: "POST", headers: { Authorization: `Bearer ${accessToken}` } },
+  );
+  const raw = await readBoundedResponseText(response);
+  const payload = parseJsonRecord(raw);
+  if (!response.ok) {
+    throw new Error(xResponseDetail(payload, `X media finalization failed (${response.status}).`));
+  }
+  return parseXMediaProcessing(payload);
+}
+
+async function publishToX(
+  client: SupabaseClient<Database>,
+  job: LoadedPublishJob,
+  env: Env,
+): Promise<PublishResult> {
+  const accessToken = await getValidXAccessToken(client, job.account, env);
+  const settings = xSettings(job.target);
+  const metadata = jsonRecord(job.target.metadata);
+  const username = typeof jsonRecord(job.account.metadata).username === "string"
+    ? String(jsonRecord(job.account.metadata).username)
+    : null;
+  const existingPostId = typeof metadata.xPostId === "string" ? metadata.xPostId : null;
+  if (existingPostId) {
+    const externalUrl = username ? `https://x.com/${username}/status/${existingPostId}` : null;
+    return {
+      externalPostId: existingPostId,
+      externalUrl,
+      metadata: { ...metadata, xPostId: existingPostId, uploadedBy: "cloudflare-queue" },
+    };
+  }
+
+  const publishableMediaUrl = await ensurePublishableMedia(job, env);
+  const key = xMediaKey(publishableMediaUrl, env.SOCIAL_MEDIA_PUBLIC_BASE_URL);
+  const video = await env.SOCIAL_MEDIA_BUCKET.head(key);
+  if (!video || video.size < 1) throw new Error("The staged video for X is missing or empty.");
+
+  const storedExpiry = typeof metadata.xMediaExpiresAt === "string"
+    ? new Date(metadata.xMediaExpiresAt).getTime()
+    : 0;
+  let mediaId = typeof metadata.xMediaId === "string" && storedExpiry > Date.now() + 60_000
+    ? metadata.xMediaId
+    : null;
+  let mediaReady = mediaId !== null && metadata.xMediaReady === true;
+  let workingMetadata: Record<string, unknown> = { ...metadata, publishableMediaUrl };
+
+  if (!mediaId) {
+    const initialized = await initializeXMediaUpload(accessToken, video.size);
+    mediaId = initialized.mediaId;
+    await appendXMediaChunks({
+      accessToken,
+      bucket: env.SOCIAL_MEDIA_BUCKET,
+      key,
+      mediaId,
+      totalBytes: video.size,
+    });
+    const processing = await finalizeXMediaUpload(accessToken, mediaId);
+    if (processing.state === "failed") {
+      throw new Error(processing.error || "X video processing failed.");
+    }
+    mediaReady = processing.state === "succeeded";
+    workingMetadata = {
+      ...workingMetadata,
+      xMediaId: mediaId,
+      xMediaExpiresAt: new Date(Date.now() + initialized.expiresAfterSecs * 1000).toISOString(),
+      xMediaReady: mediaReady,
+    };
+    const { error } = await client.from("scheduled_post_targets").update({
+      metadata: workingMetadata as Json,
+    }).eq("id", job.target.id);
+    if (error) throw new Error(`Could not persist the X media upload: ${error.message}`);
+  }
+
+  if (!mediaReady) {
+    try {
+      await waitForXMedia(accessToken, mediaId);
+      mediaReady = true;
+      workingMetadata = { ...workingMetadata, xMediaReady: true };
+      const { error } = await client.from("scheduled_post_targets").update({
+        metadata: workingMetadata as Json,
+      }).eq("id", job.target.id);
+      if (error) throw new Error(`Could not persist X media readiness: ${error.message}`);
+    } catch (error) {
+      if (!errorMessage(error).includes("still processing")) {
+        await client.from("scheduled_post_targets").update({
+          metadata: {
+            ...workingMetadata,
+            xMediaId: null,
+            xMediaExpiresAt: null,
+            xMediaReady: false,
+          } as Json,
+        }).eq("id", job.target.id);
+      }
+      throw error;
+    }
+  }
+
+  const response = await fetch(`${X_API_URL}/tweets`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      text: settings.text,
+      media: { media_ids: [mediaId] },
+      made_with_ai: true,
+    }),
+  });
+  const raw = await readBoundedResponseText(response);
+  const payload = parseJsonRecord(raw);
+  const data = jsonRecord(payload.data);
+  const postId = typeof data.id === "string" ? data.id
+    : typeof data.id === "number" ? String(data.id)
+      : null;
+  if (!response.ok || !postId) {
+    throw new Error(xResponseDetail(payload, `X post creation failed (${response.status}).`));
+  }
+
+  const externalUrl = username ? `https://x.com/${username}/status/${postId}` : null;
+  const finalMetadata = {
+    ...workingMetadata,
+    xMediaId: mediaId,
+    xMediaReady: true,
+    xPostId: postId,
+    uploadedBy: "cloudflare-queue",
+  } satisfies Record<string, unknown>;
+  const { error: persistError } = await client.from("scheduled_post_targets").update({
+    metadata: finalMetadata as Json,
+  }).eq("id", job.target.id);
+  if (persistError) throw new Error(`Could not persist the published X post: ${persistError.message}`);
+  return { externalPostId: postId, externalUrl, metadata: finalMetadata as Json };
+}
+
 async function markTargetFailed(
   client: SupabaseClient<Database>,
   message: SocialPostQueueMessage,
@@ -1321,6 +1693,8 @@ async function publishQueuedPost(env: Env, message: SocialPostQueueMessage): Pro
     result = await publishToThreads(client, loaded, env);
   } else if (message.platform === "tiktok") {
     result = await publishToTikTok(client, loaded, env);
+  } else if (message.platform === "x") {
+    result = await publishToX(client, loaded, env);
   } else {
     const unsupported: never = message.platform;
     throw new Error(`Unsupported social platform: ${String(unsupported)}`);
