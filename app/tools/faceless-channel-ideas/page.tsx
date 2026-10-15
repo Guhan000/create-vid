@@ -7,7 +7,7 @@ import { H2, LEAD } from "../../components/seo/section-head";
 import { ChannelIdeasGenerator } from "../../components/tools/channel-ideas/ChannelIdeasGenerator";
 import { postPath } from "@/lib/content/blog";
 import { contentOgImage } from "@/lib/content/assets";
-import { LIVE_NICHES, nichePath } from "@/lib/content/niches";
+import { LIVE_NICHES, nicheLabel, nichePath } from "@/lib/content/niches";
 import { getTool, toolPath } from "@/lib/content/tools";
 import { SITE_NAME, SITE_URL } from "@/lib/seo/site";
 import { ArrowRight, Check } from "lucide-react";
@@ -265,7 +265,7 @@ export default function ChannelIdeasPage(): React.ReactElement {
                 {LIVE_NICHES.map((niche) => (
                   <li key={niche.slug}>
                     <Link href={nichePath(niche.slug)} className="inline-flex items-center gap-1.5 text-body-lg font-semibold text-cv-text-primary underline-offset-4 hover:underline">
-                      {niche.name} video generator
+                      {nicheLabel(niche)} video generator
                       <ArrowRight className="size-4" aria-hidden />
                     </Link>
                   </li>

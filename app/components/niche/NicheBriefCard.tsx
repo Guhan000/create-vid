@@ -32,7 +32,7 @@ export function NicheBriefCard({ niche }: { niche: NicheEntry }): React.ReactEle
           <span className="size-2.5 rounded-full bg-[#febc2e]" /> {/* design-tokens-ignore */}
           <span className="size-2.5 rounded-full bg-[#28c840]" /> {/* design-tokens-ignore */}
         </div>
-        <p className="flex-1 truncate text-center text-label font-semibold text-cv-text-primary">New {niche.name.toLowerCase()} video</p>
+        <p className="flex-1 truncate text-center text-label font-semibold text-cv-text-primary">New {niche.noun ?? niche.name.toLowerCase()} video</p>
         <span className="font-mono text-caption text-cv-text-tertiary">9:16 · 60s</span>
       </div>
 
@@ -84,7 +84,7 @@ export function NicheBriefCard({ niche }: { niche: NicheEntry }): React.ReactEle
 
         <div className="flex flex-col gap-2" onClickCapture={() => trackGoal("niche_cta_click", { niche: niche.slug })}>
           <ModeGenerateButton href={href} className="w-full">
-            Generate {niche.name.toLowerCase()} video
+            Generate {niche.noun ?? niche.name.toLowerCase()} video
           </ModeGenerateButton>
           <p className="text-center text-caption text-cv-text-tertiary">Your idea is carried into the studio. Tweak anything before you render.</p>
         </div>

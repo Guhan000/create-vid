@@ -1,6 +1,7 @@
 import { Callout, Figure, KeyTakeaways, Meme, Step, Steps, TextMeme, ToolEmbed } from "@/app/components/blog/ArticleBlocks";
 import { FormatCosts, IdeaList, MotivationShape, NicheCard, TensionCurve } from "@/app/components/blog/IdeaBlocks";
 import { CaseTest, SourceLadder } from "@/app/components/blog/CrimeBlocks";
+import { FourQuestions, PassageTimes } from "@/app/components/blog/FaithBlocks";
 import { CalcExample, CountryRpmChart, PoolSplit } from "@/app/components/blog/MoneyBlocks";
 import { AiVerdicts, PolicyMap, UploadsTest } from "@/app/components/blog/PolicyBlocks";
 import { LengthRule, PayCompare } from "@/app/components/blog/PlatformBlocks";
@@ -53,6 +54,7 @@ const components: MDXComponents = {
   CountryRpmChart,
   Figure,
   FormatCosts,
+  FourQuestions,
   HookAnatomy,
   HookExamples,
   HookFix,
@@ -62,6 +64,7 @@ const components: MDXComponents = {
   Meme,
   MotivationShape,
   NicheCard,
+  PassageTimes,
   PayCompare,
   PolicyMap,
   PoolSplit,

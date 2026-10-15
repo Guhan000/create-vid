@@ -220,6 +220,13 @@ export default function ScriptGeneratorPage(): React.ReactElement {
             <p className="mt-4 text-body text-cv-text-secondary">
               Captions, pauses and a beat of silence after the twist all eat into the time, so a script at the top of the range will feel fast. When in doubt, cut a sentence from the middle beat, never from the hook or the ending.
             </p>
+            <p className="mt-4 text-body text-cv-text-secondary">
+              Wrote your own? Paste it into the{" "}
+              <Link href={toolPath("words-to-minutes-calculator")} className="text-cv-text-primary underline decoration-cv-border-strong underline-offset-4 hover:decoration-cv-text-primary">
+                words to minutes calculator
+              </Link>{" "}
+              to see how long each line takes to say.
+            </p>
           </Reveal>
           <div className="overflow-hidden rounded-lg border border-cv-border">
             <table className="w-full text-left">

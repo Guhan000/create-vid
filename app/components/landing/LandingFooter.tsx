@@ -1,6 +1,6 @@
 import { FullLogo } from "@/app/components/BrandLogo";
 import { postPath, sortedPosts } from "@/lib/content/blog";
-import { NICHES, nichePath } from "@/lib/content/niches";
+import { NICHES, nicheLabel, nichePath } from "@/lib/content/niches";
 import { LIVE_TOOLS, toolPath } from "@/lib/content/tools";
 import { cn } from "@/lib/utils";
 import { DangBadge, TinyShelfBadge } from "./ListingBadges";
@@ -22,7 +22,7 @@ const columns: FooterColumn[] = [
       { label: "Avatar video", href: "/avatar-videos" },
       { label: "Talking character", href: "/talking-character-videos" },
       { label: "Gameplay video", href: "/gameplay-videos" },
-      ...NICHES.map((n) => ({ label: `${n.name} videos`, href: nichePath(n.slug) })),
+      ...NICHES.map((n) => ({ label: `${nicheLabel(n)} videos`, href: nichePath(n.slug) })),
     ],
     all: { label: "All videos", href: "/videos" },
   },

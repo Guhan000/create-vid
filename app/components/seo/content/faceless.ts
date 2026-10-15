@@ -192,6 +192,11 @@ export const FACELESS_PAGE: ModePageContent = {
         note: "The lanes to start in, a five-question test for any case, where facts should come from and the wording that keeps a channel safe.",
       },
       {
+        href: "/blog/christian-youtube-channel-ideas",
+        label: "Christian YouTube channel ideas",
+        note: "14 faceless faith formats with a first video for each, which passages fit a Short and which Bible translations you can read on camera.",
+      },
+      {
         href: "/blog/how-much-does-youtube-pay-for-shorts",
         label: "How much YouTube pays for Shorts",
         note: "What faceless Shorts earn per 1,000 engaged views, and why where your viewers live matters more than your niche.",

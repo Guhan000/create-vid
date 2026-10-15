@@ -6,7 +6,7 @@ import { MODE_PAGE_LINKS, type ModePageContent } from "./mode-pages";
 import { ModeMedia } from "./ModeMedia";
 import Link from "next/link";
 import { H2, LEAD, SECTION, SectionHead } from "./section-head";
-import { getNiche, nichePath } from "@/lib/content/niches";
+import { getNiche, nicheLabel, nichePath } from "@/lib/content/niches";
 import { ArrowRight, Check, Plus, Quote } from "lucide-react";
 
 /* ── How it works: a real sequence, so numbered. Each step has a mini mock. */
@@ -139,7 +139,7 @@ function NicheLink({ slug }: { slug?: string }): React.ReactElement | null {
       href={nichePath(niche.slug)}
       className="relative mt-4 inline-flex items-center gap-1.5 text-label font-semibold text-cv-text-primary underline-offset-4 hover:underline"
     >
-      {niche.name} video generator
+      {nicheLabel(niche)} video generator
       <ArrowRight className="size-3.5" aria-hidden />
     </Link>
   );

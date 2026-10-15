@@ -4,7 +4,7 @@
 # lib/content/assets.ts). Output goes to remotion/blog/out/ (git-ignored);
 # upload its contents to R2 as-is.
 #
-# Usage: bash remotion/blog/render.sh [all|reddit|horror|shorts|hooks|faceless|motivation|niches-2|channel-ideas|ideas-posts|oct-11|true-crime|tiktok]   (default: all)
+# Usage: bash remotion/blog/render.sh [all|reddit|horror|shorts|hooks|faceless|motivation|niches-2|channel-ideas|ideas-posts|oct-11|true-crime|tiktok|oct-15]   (default: all)
 # Needs internet (fonts, the R2 gameplay clip) and ImageMagick `convert`.
 set -euo pipefail
 
@@ -131,6 +131,16 @@ if [[ "$WHAT" == all || "$WHAT" == tiktok ]]; then
   og_from_cover PlatformPayCover 230 "$DEST/og/blog-tiktok-vs-youtube-shorts-vs-reels-pay.jpg"
   npx remotion still "$ENTRY" TikTokCalcOg "$TMP/tiktok-calc-og.png"
   convert "$TMP/tiktok-calc-og.png" -quality 85 "$DEST/og/tool-tiktok-money-calculator.jpg"
+fi
+
+if [[ "$WHAT" == all || "$WHAT" == oct-15 ]]; then
+  video ChristianIdeasCover "$DEST/blog/christian-channel-ideas/cover.mp4"
+  poster ChristianIdeasCover 0 "$DEST/blog/christian-channel-ideas/cover.webp"
+  og_from_cover ChristianIdeasCover 0 "$DEST/og/blog-christian-youtube-channel-ideas.jpg"
+  npx remotion still "$ENTRY" BibleStoriesOg "$TMP/bible-og.png"
+  convert "$TMP/bible-og.png" -quality 85 "$DEST/og/niche-bible-stories.jpg"
+  npx remotion still "$ENTRY" WordsTimerOg "$TMP/timer-og.png"
+  convert "$TMP/timer-og.png" -quality 85 "$DEST/og/tool-words-to-minutes-calculator.jpg"
 fi
 
 find "$DEST" -type f -newer "$ENTRY" -exec ls -lh {} \; 2>/dev/null || find "$DEST" -type f -exec ls -lh {} \;

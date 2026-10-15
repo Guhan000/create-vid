@@ -1,3 +1,4 @@
+import { BIBLE_STORIES } from "./niches/bible-stories";
 import { FUN_FACTS } from "./niches/fun-facts";
 import { HISTORY } from "./niches/history";
 import { HORROR_STORY } from "./niches/horror-story";
@@ -21,6 +22,8 @@ export type NicheEntry = {
   status: NicheStatus;
   /** Short name for cards and nav ("Horror story"). */
   name: string;
+  /** How the niche reads mid-sentence ("Make your first … video"). Defaults to the lowercased name; set it when the name has a proper noun. */
+  noun?: string;
   /** One line for hub cards. */
   summary: string;
   meta: { title: string; description: string; keywords: string[] };
@@ -50,12 +53,23 @@ export type NicheEntry = {
   related: { blog?: string; tool?: string; mode: string };
 };
 
-export const NICHES: NicheEntry[] = [HORROR_STORY, MOTIVATION, HISTORY, FUN_FACTS, TRUE_CRIME];
+export const NICHES: NicheEntry[] = [HORROR_STORY, MOTIVATION, HISTORY, FUN_FACTS, TRUE_CRIME, BIBLE_STORIES];
 
 export const LIVE_NICHES = NICHES.filter((n) => n.status === "live");
 
 export function getNiche(slug: string): NicheEntry | undefined {
   return NICHES.find((n) => n.slug === slug);
+}
+
+/** The niche name as it reads mid-sentence: "horror story", but "Bible story". */
+export function nicheNoun(niche: NicheEntry): string {
+  return niche.noun ?? niche.name.toLowerCase();
+}
+
+/** The niche name in front of "videos" or "video generator": "Horror story", "Bible story". */
+export function nicheLabel(niche: NicheEntry): string {
+  const noun = nicheNoun(niche);
+  return noun.charAt(0).toUpperCase() + noun.slice(1);
 }
 
 export function nichePath(slug: string): string {

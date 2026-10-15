@@ -16,7 +16,7 @@ export type ToolEntry = {
   /** Last material change to the page (YYYY-MM-DD), used as the sitemap lastmod. Live tools only. */
   updatedAt?: string;
   /** Lucide icon name used by ToolIcon. */
-  icon: "reddit" | "script" | "hook" | "calculator" | "message" | "idea" | "title";
+  icon: "reddit" | "script" | "hook" | "calculator" | "message" | "idea" | "title" | "timer";
 };
 
 export const TOOLS: ToolEntry[] = [
@@ -95,6 +95,15 @@ export const TOOLS: ToolEntry[] = [
     category: "Channel growth",
     status: "live",
     icon: "calculator",
+  },
+  {
+    slug: "words-to-minutes-calculator",
+    updatedAt: "2026-10-15",
+    name: "Words to Minutes Calculator",
+    summary: "Paste a script to see how long it takes to say, line by line, at five real speaking paces. Or turn a target length into a word count.",
+    category: "Writing",
+    status: "live",
+    icon: "timer",
   },
 ];
 

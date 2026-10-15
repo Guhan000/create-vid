@@ -20,6 +20,8 @@ import { AiPolicyCover, FakeTextOg, POLICY_COVER_FRAMES, POLICY_FPS, TitlesOg, t
 import { COVER_FPS, COVER_FRAMES, RedditStoryCover } from "./RedditStoryCover";
 import { PLATFORM_PAY_FPS, PLATFORM_PAY_FRAMES, PlatformPayCover, TikTokCalcOg, type TikTokCalcOgProps } from "./PlatformPayCover";
 import { TRUE_CRIME_FPS, TRUE_CRIME_FRAMES, TrueCrimeCover } from "./TrueCrimeCover";
+import { CHRISTIAN_FPS, CHRISTIAN_FRAMES, ChristianIdeasCover } from "./ChristianIdeasCover";
+import { WordsTimerOg, type WordsTimerOgProps } from "./WordsTimerOg";
 import { SHORTS_PAY_FPS, SHORTS_PAY_FRAMES, ShortsPayCover, ShortsPayOg, type ShortsPayOgProps } from "./ShortsPayCover";
 
 const HORROR_OG_DEFAULTS: HorrorOgProps = {
@@ -116,6 +118,22 @@ const TIKTOK_CALC_OG: TikTokCalcOgProps = {
   subtitle: "Only the views Creator Rewards actually pays on: 1-minute videos, qualified, in program countries.",
 };
 
+const BIBLE_STORIES_OG: MotivationOgProps = {
+  eyebrow: "Video generator · Bible stories",
+  title: "AI Bible story video generator",
+  accent: "Bible story",
+  subtitle: "A script that stays with the chapter, reverent AI scenes, a storyteller voice and the reference on screen.",
+  hook: "The king ordered the furnace heated seven times hotter than usual.",
+  badge: "60s · 9:16",
+};
+
+const WORDS_TIMER_OG: WordsTimerOgProps = {
+  eyebrow: "Free tool · No sign-up",
+  title: "Words to minutes calculator",
+  accent: "minutes",
+  subtitle: "Paste a script, see how long it takes to say, line by line, at five real speaking paces.",
+};
+
 const BlogRoot: React.FC = () => (
   <>
     <Composition
@@ -149,6 +167,9 @@ const BlogRoot: React.FC = () => (
     <Still id="TrueCrimeOg" component={MotivationOg} width={1200} height={630} defaultProps={TRUE_CRIME_OG} />
     <Composition id="PlatformPayCover" component={PlatformPayCover} fps={PLATFORM_PAY_FPS} width={1280} height={720} durationInFrames={PLATFORM_PAY_FRAMES} />
     <Still id="TikTokCalcOg" component={TikTokCalcOg} width={1200} height={630} defaultProps={TIKTOK_CALC_OG} />
+    <Composition id="ChristianIdeasCover" component={ChristianIdeasCover} fps={CHRISTIAN_FPS} width={1280} height={720} durationInFrames={CHRISTIAN_FRAMES} />
+    <Still id="BibleStoriesOg" component={MotivationOg} width={1200} height={630} defaultProps={BIBLE_STORIES_OG} />
+    <Still id="WordsTimerOg" component={WordsTimerOg} width={1200} height={630} defaultProps={WORDS_TIMER_OG} />
   </>
 );
 

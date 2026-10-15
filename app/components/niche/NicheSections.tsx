@@ -3,7 +3,7 @@ import { Reveal } from "../landing/Reveal";
 import { SpotlightLayer } from "../landing/SpotlightLayer";
 import { H2, LEAD, SECTION, SectionHead } from "../seo/section-head";
 import { CopyButton } from "./CopyButton";
-import type { NicheEntry } from "@/lib/content/niches";
+import { nicheLabel, type NicheEntry } from "@/lib/content/niches";
 import { Clapperboard, Quote } from "lucide-react";
 
 // Body sections of a niche page, in page order. Each reads one block of the
@@ -14,7 +14,7 @@ export function NicheSamples({ niche }: { niche: NicheEntry }): React.ReactEleme
   return (
     <section className={SECTION} aria-labelledby="samples-heading">
       <div className="mx-auto max-w-content">
-        <SectionHead id="samples-heading" title={`${niche.name} videos made in CreatVid`} lead="Real renders, straight from the generator. No editing afterwards." />
+        <SectionHead id="samples-heading" title={`${nicheLabel(niche)} videos made in CreatVid`} lead="Real renders, straight from the generator. No editing afterwards." />
         <ul className="flex flex-wrap justify-center gap-4">
           {niche.samples.map((s, i) => (
             <li key={s.video} className="w-[min(100%,260px)]">

@@ -8,6 +8,7 @@ import { DEFAULT_POST } from "../tools/reddit-post/presets";
 import { ChatScreen } from "../tools/fake-text/ChatScreen";
 import { DEFAULT_CHAT } from "../tools/fake-text/presets";
 import { TitlePreview } from "../tools/titles/TitlePreview";
+import { WordsToMinutesPreview } from "../tools/words-to-minutes/WordsToMinutesPreview";
 import { buttonClasses } from "../ui/Button";
 import { getTool, toolPath } from "@/lib/content/tools";
 import { cn } from "@/lib/utils";
@@ -195,6 +196,14 @@ const EMBEDS: Record<string, { preview: React.ReactNode; action: string }> = {
       </div>
     ),
     action: "Open the calculator",
+  },
+  "words-to-minutes-calculator": {
+    preview: (
+      <div className="flex justify-center bg-cv-bg-elevated px-4 py-8 sm:px-8">
+        <WordsToMinutesPreview />
+      </div>
+    ),
+    action: "Time my script",
   },
   "hook-generator": {
     preview: (

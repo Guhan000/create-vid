@@ -47,6 +47,9 @@ Check here before you create any page. Add the row **when you start writing**, n
 | how to start a true crime youtube channel | true crime youtube channel, faceless true crime channel, true crime channel tips, true crime youtube monetization | `/blog/how-to-start-true-crime-channel` | live |
 | tiktok money calculator | tiktok creator rewards calculator, tiktok earnings calculator, tiktok rpm calculator, how much does tiktok pay calculator | `/tools/tiktok-money-calculator` | live |
 | tiktok vs youtube shorts vs reels pay | tiktok creator rewards vs youtube shorts, does tiktok pay more than youtube shorts, instagram reels vs tiktok pay, which platform pays the most for short videos | `/blog/tiktok-vs-youtube-shorts-vs-reels-pay` | live |
+| ai bible video generator | bible story video generator, bible video maker, ai bible story video, christian video maker | `/videos/bible-stories` | live |
+| christian youtube channel ideas | faceless christian youtube channel, christian content ideas for youtube, bible youtube channel ideas, faith based youtube channel ideas | `/blog/christian-youtube-channel-ideas` | live |
+| words to minutes calculator | speech time calculator, script timer, script length calculator, how many words is a 1 minute speech, words per minute calculator | `/tools/words-to-minutes-calculator` | live |
 
 > Shorts-earnings keywords: the calculator owns "calculator" intent, the B5 post owns "how much / per 1000 views" intent. B18 (TikTok vs Shorts vs Reels) must stay a cross-platform comparison and link to both, not re-explain the Shorts pool.
 
@@ -70,6 +73,10 @@ Check here before you create any page. Add the row **when you start writing**, n
 
 > TikTok-pay keywords: T7 owns "TikTok calculator" intent (the qualified-view funnel, program countries, niche factor, eligibility). B18 owns the cross-platform "which pays more" comparison and links to both calculators; it doesn't re-explain the Shorts pool (B5) or the TikTok funnel in calculator depth. A future "how much does TikTok pay per 1,000 views" post would compete with T7 + B18: improve them instead. Rates for both live in `lib/content/tiktok-pay.ts`.
 
+> Faith keywords: N7 owns "bible video generator / maker" and keeps the settings, hooks, formats, example script and production rules (translation, picturing God and Jesus, made for kids). B14 owns "christian youtube channel ideas": the 14 channel concepts, passage lengths, the translation-rights table and channel-level mistakes. It links to N7 via `NicheCard` and doesn't repeat its settings or hooks. A future kids' Bible page (N11 overlap) or "bible verse video" page must not re-cover either.
+
+> Speech-length keywords: T8 owns "words to minutes / speech time / script timer" and the reference charts. T1 owns "script generator" and B4 owns "how to write a Shorts script"; both link to T8 instead of re-explaining pacing. Paces and limits live in `lib/content/speech-time.ts` (narrator pace comes from `SCRIPT_LENGTHS`, so it can't drift from the product).
+
 > Reddit-story keywords belong to `/gameplay-videos` + the tool + the guide. **Don't create a "reddit story" niche page.** It would compete with all three.
 
 ---
@@ -88,7 +95,7 @@ Template is live (`lib/content/niches.ts`, one file per niche in `lib/content/ni
 | N4 | true-crime | true crime video generator | true crime shorts | Moving image/Stock · Vintage Film/Minimalist · Alex · Subtitle box · Slow Tension | B12 | live (1 sample) |
 | N5 | fun-facts | facts video generator | did you know video maker | Moving image · Digital Art · Riley · Karaoke highlight · Hook Loop | B13 | live (1 sample) |
 | N6 | quotes | quote video generator | stoic quotes video, quote shorts | Stock, minimalist captions | B10 (link) | needs-assets |
-| N7 | bible-stories | bible story video generator | christian video maker | Full AI, cinematic | B14 | needs-assets |
+| N7 | bible-stories | ai bible video generator | bible story video generator, christian video maker | Full AI · Cinematic/Digital Art · George · Subtitle box · Quiet Impact | B14 | live (1 sample) |
 | N8 | mythology | mythology video generator | greek mythology shorts | Full AI, digital-art style | B11 (link) | needs-assets |
 | N9 | personal-finance | finance video generator | money tips shorts | Stock, clean captions; disclaimer section | B5 (link) | needs-assets |
 | N10 | space | space facts video generator | universe facts shorts | Full AI / stock | B13 (link) | needs-assets |
@@ -137,7 +144,7 @@ No template work needed. Write these while the niche and audience templates are 
 | B11 | history-video-ideas | history video ideas for youtube | Ideas | N3, N8, N13 | live |
 | B12 | how-to-start-true-crime-channel | how to start a true crime youtube channel | How-to | N4 | live |
 | B13 | fun-facts-video-ideas | facts channel ideas | Ideas | N5, N10 | todo |
-| B14 | christian-faceless-channel | christian youtube channel ideas | Ideas | N7 | todo |
+| B14 | christian-youtube-channel-ideas | christian youtube channel ideas | Ideas | N7, T8 | live |
 | B15 | kids-story-channel-guide | kids story youtube channel | How-to | N11 | todo |
 | B16 | how-to-make-top-10-videos | how to make top 10 videos | How-to | N14 | todo |
 | B17 | ai-news-channel-guide | ai news youtube channel | How-to | N15 | todo |
@@ -159,6 +166,7 @@ Registry: `lib/content/tools.ts` (entries with `status: "soon"` already show on 
 | T5 | faceless-channel-ideas | faceless channel ideas generator | LLM via `/api/tools/channel-ideas` (5 per 5 min + 10/day per visitor, 1,000/day global, `TOOLS_CHANNEL_IDEAS_DAILY_CAP`); 3 concepts with real setup, credit cost per pace and RPM estimate; `?interests=` prefill | live |
 | T6 | youtube-shorts-title-generator | youtube shorts title generator | LLM via `/api/tools/titles` (5 per 5 min + 10/day per visitor, 2,000/day global, `TOOLS_TITLES_DAILY_CAP`); 8 styles in `lib/content/titles.ts`; optional hook so titles don't repeat it; `?topic=&hook=` prefill | live |
 | T7 | tiktok-money-calculator | tiktok money calculator | Client-only; rates, niche factors and Creator Rewards rules in `lib/content/tiktok-pay.ts` (re-check `RATES_CHECKED` quarterly); funnel: total → 1-min+ videos → qualified → program countries; per-video 1,000 minimum warning; months to $50 payout | live |
+| T8 | words-to-minutes-calculator | words to minutes calculator | Client-only; paces, number-aware word count, platform limits and reference tables in `lib/content/speech-time.ts`; line-by-line timestamps; `?words=`, `?t=`, `?pace=`/`?wpm=` prefill; script hands off to the faceless form via `?brief=` | live |
 
 ### Video modes
 
@@ -226,3 +234,6 @@ If a day's niche page lacks samples, swap in the next `todo` blog post. Never pu
 | 2026-10-12 | `/videos/true-crime` | Niche (live, 1 sample) | true crime video generator |
 | 2026-10-13 | `/tools/tiktok-money-calculator` | Tool | tiktok money calculator |
 | 2026-10-13 | `/blog/tiktok-vs-youtube-shorts-vs-reels-pay` | Blog | tiktok vs youtube shorts vs reels pay |
+| 2026-10-15 | `/tools/words-to-minutes-calculator` | Tool | words to minutes calculator |
+| 2026-10-15 | `/blog/christian-youtube-channel-ideas` | Blog | christian youtube channel ideas |
+| 2026-10-15 | `/videos/bible-stories` | Niche (live, 1 sample) | ai bible video generator |

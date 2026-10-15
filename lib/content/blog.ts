@@ -38,6 +38,53 @@ export type BlogPost = {
 
 export const POSTS: BlogPost[] = [
   {
+    slug: "christian-youtube-channel-ideas",
+    title: "14 Faceless Christian YouTube Channel Ideas",
+    shortTitle: "Christian channel ideas",
+    description:
+      "14 faceless Christian YouTube channel ideas, each with a first video and a verse to check, plus which passages fit a Short and which Bibles you can use.",
+    dek: "Bible stories, verses in context, guided prayers, hymn stories and more, sorted by what viewers actually come looking for. Every idea has an opening line and a reference to check, and the end of the post covers the two things that trip up faith channels: passage length and translation rights.",
+    category: "Ideas",
+    keywords: [
+      "christian youtube channel ideas",
+      "faceless christian youtube channel",
+      "christian content ideas for youtube",
+      "bible youtube channel ideas",
+      "faith based youtube channel ideas",
+    ],
+    author: "author",
+    publishedAt: "2026-10-15",
+    updatedAt: "2026-10-15",
+    readingMinutes: 9,
+    cover: {
+      video: contentAssetUrl("blog/christian-channel-ideas/cover.mp4"),
+      poster: contentAssetUrl("blog/christian-channel-ideas/cover.webp"),
+      alt: "A vertical video card cycles through four Christian channel formats, a Bible story, a verse in context, a guided prayer and a kids' story, each with its opening line and reference",
+    },
+    ogImage: "blog-christian-youtube-channel-ideas.jpg",
+    tools: ["words-to-minutes-calculator", "faceless-channel-ideas"],
+    modePath: "/faceless-videos",
+    faqs: [
+      {
+        q: "Can a Christian YouTube channel be faceless?",
+        a: "Yes, and most faith formats work better that way. Bible stories, readings, verse explainers and guided prayers depend on the voice, the scenes and getting the text right, not on a presenter. What viewers notice is a careless quote or a rushed reading, so spend the time you save on camera work checking the script against the passage.",
+      },
+      {
+        q: "Do Christian YouTube channels make money?",
+        a: "They can earn from ads like any other channel once they join the YouTube Partner Program, and YouTube's ad rules don't treat faith content differently. What limits ads is the same as anywhere: graphic violence, which matters for crucifixion and martyr stories, and repetitive mass-produced videos, which can cost a channel its monetization entirely.",
+      },
+      {
+        q: "What should I name a Christian YouTube channel?",
+        a: "Name it after what viewers get, not after you: a name that says \"one Bible story a day\" or \"verses explained\" tells a stranger why to subscribe, while a pun only works once they already know you. Check the name is free as a YouTube handle and on the other apps you'll post to before you design anything around it.",
+      },
+    ],
+    cta: {
+      title: "Pick a passage. Make the first video.",
+      lead: "Name a chapter and a translation. CreatVid writes a script that stays with the text, builds reverent scenes, and adds a calm narrator and captions with the reference.",
+      href: "/dashboard/create/faceless",
+    },
+  },
+  {
     slug: "tiktok-vs-youtube-shorts-vs-reels-pay",
     title: "TikTok vs Shorts vs Reels: Who Pays More in 2026?",
     shortTitle: "TikTok vs Shorts vs Reels pay",
