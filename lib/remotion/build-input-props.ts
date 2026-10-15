@@ -12,6 +12,8 @@ import {
   type MusicSettings,
 } from "@/lib/music/catalog";
 import { secondsToFrames, VIDEO_FPS } from "@/lib/remotion/composition-config";
+import { contiguousFrameWindows } from "./frame-windows";
+import { narrationSourceDuration } from "./narration-alignment";
 import {
   alignScenesToTranscript,
   type AlignedScene,
@@ -108,10 +110,7 @@ function moveCaptionBackgroundToActiveWord(render: CaptionRender): CaptionRender
 }
 
 function transcriptDurationSeconds(transcript: VideoGenerationTranscript): number {
-  if (transcript.audioDurationSecs && transcript.audioDurationSecs > 0) {
-    return transcript.audioDurationSecs;
-  }
-  return transcript.words.reduce((max, word) => Math.max(max, word.end), 0);
+  return narrationSourceDuration(transcript);
 }
 
 function clampPlaybackRate(rate: number): number {
@@ -220,7 +219,10 @@ export function buildMainVideoInputProps(
       ? alignScenesEqually(input.scenes, totalSec)
       : input.sceneTimingMode === "scene_duration"
         ? alignScenesToSceneDurations(input.scenes, totalSec)
-      : alignScenesToTranscript(input.scenes, input.transcript);
+      : alignScenesToTranscript(input.scenes, {
+          ...input.transcript,
+          audioDurationSecs: transcriptDurationSeconds(input.transcript) || totalSec,
+        });
   const sourceDurationSec = usesFixedSceneTiming
     ? totalSec
     : Math.max(
@@ -238,18 +240,13 @@ export function buildMainVideoInputProps(
   const renderableAlignedScenes = aligned.filter((s) =>
     Boolean(input.preferSceneVideo ? s.videoUrl : s.imageUrl),
   );
+  const windows = contiguousFrameWindows(renderableAlignedScenes.map((scene) =>
+    scaleSeconds(scene.endSec, timingScale, totalSec)), durationInFrames, VIDEO_FPS);
 
   const renderScenes: RenderScene[] = renderableAlignedScenes
     .map((s, i) => {
-      const startSec = scaleSeconds(s.startSec, timingScale, totalSec);
-      const isLast = i === renderableAlignedScenes.length - 1;
-      const endSec = isLast
-        ? totalSec
-        : Math.max(
-            startSec + 0.1,
-            scaleSeconds(s.endSec, timingScale, totalSec),
-          );
-      const sceneDurationSeconds = Math.max(0.1, endSec - startSec);
+      const { startFrame, endFrame } = windows[i];
+      const sceneDurationSeconds = (endFrame - startFrame) / VIDEO_FPS;
       const videoPlaybackRate = input.loopSceneVideo
         ? 1
         : input.syncSceneVideoToTarget
@@ -273,8 +270,8 @@ export function buildMainVideoInputProps(
         transformPreset: input.preferSceneVideo
           ? null
           : normalizeVisualTransformPreset(input.transformPreset),
-        startFrame: secondsToFrames(startSec),
-        endFrame: secondsToFrames(endSec),
+        startFrame,
+        endFrame,
         animation: pickSceneAnimation(i),
       };
     });

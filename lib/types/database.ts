@@ -218,6 +218,11 @@ export type VideoGenerationTranscript = {
 };
 
 export type VideoGenerationRow = {
+  audio_timeline: import("@/lib/remotion/audio-timeline").AudioTimeline | null;
+  narration_locale: string;
+  script_model: string | null;
+  production_plan: import("@/lib/video-script/production-plan").ProductionPlan | null;
+  planning_status: "completed" | "failed" | null;
   id: string;
   user_id: string;
 
@@ -304,6 +309,7 @@ export type VideoGenerationInsert = Pick<
     Pick<
       VideoGenerationRow,
       | "status"
+      | "narration_locale"
       | "current_step"
       | "voice_id"
       | "image_quality"

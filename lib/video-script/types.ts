@@ -10,6 +10,10 @@ export type VideoScriptScene = {
  * Structured script output from step 1 — JSON-only, safe to pass to later steps (TTS, visuals).
  */
 export type VideoScriptPack = {
+  narrationLocale?: string;
+  scriptModel?: string;
+  productionPlan?: import("./production-plan").ProductionPlan | null;
+  planningStatus?: "completed" | "failed";
   title: string;
   fullVoiceoverScript: string;
   scenes: VideoScriptScene[];

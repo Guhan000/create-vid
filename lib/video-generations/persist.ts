@@ -13,6 +13,7 @@ import type {
   VideoGenerationTranscript,
 } from "@/lib/types/database";
 import type { VideoScriptPack } from "@/lib/video-script/types";
+import { buildAudioTimeline } from "@/lib/remotion/audio-timeline";
 
 /** Convert the OpenAI script pack into the JSONB scene array we store. */
 function scenesFromScript(script: VideoScriptPack): VideoGenerationScene[] {
@@ -55,6 +56,10 @@ export async function persistScriptResult(
     .update({
       title: script.title,
       full_voiceover_script: script.fullVoiceoverScript,
+      script_model: script.scriptModel ?? null,
+      production_plan: script.productionPlan ?? null,
+      planning_status: script.planningStatus ?? null,
+      audio_timeline: null,
       scenes: scenesFromScript(script),
       current_step: nextStep,
     })
@@ -91,10 +96,20 @@ export async function persistTranscriptResult(
   nextStep: "music" | "imaging" = "imaging",
 ): Promise<void> {
   const supabase = createAdminClient();
+  const { data: generation, error: readError } = await supabase.from("video_generations")
+    .select("scenes, production_plan, duration_seconds, narration_locale, generator_family")
+    .eq("id", generationId).single();
+  if (readError || !generation) throw new Error(`Failed to load timing inputs for ${generationId}.`);
+  const persistedTranscript = transcriptFromStepResult(transcript);
+  const timeline = generation.generator_family === "faceless" ? buildAudioTimeline({
+    scenes: generation.scenes ?? [], transcript: persistedTranscript,
+    plan: generation.production_plan, durationSeconds: generation.duration_seconds, locale: generation.narration_locale,
+  }) : null;
   const { error } = await supabase
     .from("video_generations")
     .update({
-      transcript: transcriptFromStepResult(transcript),
+      transcript: persistedTranscript,
+      audio_timeline: timeline,
       current_step: nextStep,
     })
     .eq("id", generationId);

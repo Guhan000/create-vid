@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "test:video-script": "node tests/video-script/contracts.test.mjs",
+    "test:video-timing": "node tests/video-script/alignment.test.mjs",
+    "eval:video-script": "node scripts/evaluate-video-scripts.mjs",
     "dev": "next dev",
     "build": "next build",
     "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",

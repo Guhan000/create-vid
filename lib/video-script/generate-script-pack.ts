@@ -4,7 +4,11 @@ import { requiredSceneCount, type ScriptPackDuration } from "./scene-count";
 import type { VideoScriptPack } from "./types";
 import { buildVideoStylePrompt, getVideoStyleLabel } from "@/lib/video-styles/catalog";
 
-const DEFAULT_SCRIPT_MODEL = "gpt-4.1-mini";
+import { textModel, textRequestOptions } from "./model-config";
+import { narrationProfile, countNarrationUnits } from "./locale";
+import { scriptResponseFormat } from "./schema";
+import { attachProductionPlan, createStoryOutline } from "./plan-script";
+import { observeScriptModel, type ScriptObserver } from "./telemetry";
 
 type SpokenWordBudget = {
   min: number;
@@ -51,7 +55,7 @@ function countSpokenWords(text: string): number {
 }
 
 export function scriptModel(): string {
-  return process.env.OPENAI_SCRIPT_MODEL?.trim() || DEFAULT_SCRIPT_MODEL;
+  return textModel("video_script");
 }
 
 function trimToSpokenWordLimit(text: string, maxWords: number): string {
@@ -82,7 +86,13 @@ function trimToSpokenWordLimit(text: string, maxWords: number): string {
 function spokenWordBudget(
   durationSeconds: ScriptPackDuration,
   visualMode: VisualMode = "generated",
+  locale = "en-US",
 ): SpokenWordBudget {
+  const profile = narrationProfile(locale);
+  if (profile.language !== "en") {
+    const target = Math.round(durationSeconds * profile.unitsPerSecond);
+    return { min: Math.floor(target * 0.88), target, max: Math.ceil(target * 1.1) };
+  }
   return visualMode === "talking_character"
     ? TALKING_CHARACTER_SPOKEN_WORD_BUDGETS[durationSeconds]
     : visualMode === "presenter"
@@ -94,8 +104,9 @@ function sceneWordBudget(
   durationSeconds: ScriptPackDuration,
   sceneCount: number,
   visualMode: VisualMode,
+  locale = "en-US",
 ): SceneWordBudget {
-  const budget = spokenWordBudget(durationSeconds, visualMode);
+  const budget = spokenWordBudget(durationSeconds, visualMode, locale);
   const slotSeconds = durationSeconds / sceneCount;
   const min = Math.max(4, Math.floor(budget.min / sceneCount));
   const target = Math.max(min, Math.round(budget.target / sceneCount));
@@ -270,13 +281,19 @@ function buildSystemPrompt(
   sceneCount: number,
   durationSeconds: ScriptPackDuration,
   visualMode: VisualMode,
+  locale = "en-US",
+  enhancedNarration = false,
 ): string {
-  const budget = spokenWordBudget(durationSeconds, visualMode);
+  const budget = spokenWordBudget(durationSeconds, visualMode, locale);
   const wordRange = `${budget.min}-${budget.max}`;
-  const perSceneBudget = sceneWordBudget(durationSeconds, sceneCount, visualMode);
-  const perSceneRange = sceneWordRange(durationSeconds, sceneCount, visualMode);
+  const perSceneBudget = sceneWordBudget(durationSeconds, sceneCount, visualMode, locale);
+  const perSceneRange = locale.startsWith("en") ? sceneWordRange(durationSeconds, sceneCount, visualMode) : `${perSceneBudget.min}-${perSceneBudget.max}`;
   return [
     "You write structured short-form vertical video (TikTok, Reels, YouTube Shorts) scripts.",
+    enhancedNarration
+      ? "Build a concrete opening hook, causal progression and earned payoff. Give each beat one narrative purpose and a visual change motivated by the spoken content. Use speakable sentences, varied rhythm and natural breath points. Avoid generic hooks, repeated conclusions, filler, invented quotations and unsupported factual claims. Preserve supplied facts; express uncertainty when necessary."
+      : null,
+    `Write the title and natural spoken narration in ${locale}; visual prompts and stock searches remain English. Word budgets refer to locale-aware word segments, not English-only tokens. Do not translate proper names unnecessarily.`,
     "Output MUST be a single valid JSON object only: no markdown, no code fences, no text before or after the JSON.",
     "The JSON shape is exactly:",
     visualMode === "stock"
@@ -322,6 +339,7 @@ function buildUserPrompt(params: {
   sceneCount: number;
   visualMode: VisualMode;
   generationId?: string | null;
+  narrationLocale?: string;
 }): string {
   const stylePrompt = buildVideoStylePrompt(params.videoStyle);
   const styleLabel = getVideoStyleLabel(params.videoStyle);
@@ -337,11 +355,12 @@ function buildUserPrompt(params: {
       : isPresenterVisualMode(params.visualMode)
         ? "Before writing scene directions, mentally define one presenter bible: identity, silhouette, wardrobe/materials, palette, lighting direction, camera family, and speaking style. Every scene direction should preserve that bible while adding a clear beat-specific expression, gesture, motion, or camera emphasis."
       : "Before writing scene prompts, mentally define a visual bible for the whole video: recurring subject traits, setting motifs, palette, lighting, lens, texture, and mood. Bake those details into each imagePrompt so generated images continue from one another.";
-  const budget = spokenWordBudget(params.durationSeconds, params.visualMode);
+  const budget = spokenWordBudget(params.durationSeconds, params.visualMode, params.narrationLocale);
   const perSceneBudget = sceneWordBudget(
     params.durationSeconds,
     params.sceneCount,
     params.visualMode,
+    params.narrationLocale,
   );
   const budgetLine = `Spoken narration budget: ${budget.min}-${budget.max} total words, target ${budget.target}. This limit overrides the length of the user's prompt.`;
   const presenterTimingLine =
@@ -395,12 +414,17 @@ function buildUserPrompt(params: {
  * Calls OpenAI and returns a validated {@link VideoScriptPack}.
  */
 export async function generateVideoScriptPack(params: {
+  observe?: ScriptObserver;
+  planningEligible?: boolean;
+  mediaMode?: "moving" | "full_ai" | "stock";
+  aspect?: "9:16" | "16:9" | "1:1";
   prompt: string;
   scriptMode: boolean;
   durationSeconds: ScriptPackDuration;
   videoStyle: string | null;
   visualMode?: VisualMode;
   generationId?: string | null;
+  narrationLocale?: string;
 }): Promise<VideoScriptPack> {
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey?.trim()) {
@@ -409,7 +433,22 @@ export async function generateVideoScriptPack(params: {
 
   const sceneCount = requiredSceneCount(params.durationSeconds);
   const visualMode = params.visualMode ?? "generated";
-  const openai = new OpenAI({ apiKey });
+  const profile = narrationProfile(params.narrationLocale);
+  const model = scriptModel();
+  const planningEnabled = params.planningEligible !== false && process.env.VIDEO_SCRIPT_PLANNING_ENABLED === "true";
+  const storyOutline = planningEnabled ? await createStoryOutline({
+    prompt: params.prompt, scriptMode: params.scriptMode, durationSeconds: params.durationSeconds,
+    locale: profile.locale, videoStyle: params.videoStyle, observe: params.observe,
+  }) : null;
+  const finish = (script: VideoScriptPack) => {
+    const result = { ...script, narrationLocale: profile.locale, scriptModel: model };
+    if (!planningEnabled) return Promise.resolve(result);
+    if (!storyOutline) return Promise.resolve({ ...result, planningStatus: "failed" as const, productionPlan: null });
+    return attachProductionPlan(result,
+      { durationSeconds: params.durationSeconds, locale: profile.locale, visualMode,
+        videoStyle: params.videoStyle, mediaMode: params.mediaMode, aspect: params.aspect, observe: params.observe, storyOutline });
+  };
+  const openai = new OpenAI({ apiKey, timeout: 90_000 });
   let revisionNote: string | null = null;
   let lastParsed: VideoScriptPack | null = null;
   let lastError: Error | null = null;
@@ -420,7 +459,9 @@ export async function generateVideoScriptPack(params: {
         ...params,
         sceneCount,
         visualMode,
+        narrationLocale: profile.locale,
       }),
+      storyOutline ? `STORY OUTLINE (creative direction, not spoken text; preserve its arc and continuity):\n${JSON.stringify(storyOutline)}` : null,
       revisionNote
         ? [
             "",
@@ -433,8 +474,9 @@ export async function generateVideoScriptPack(params: {
       .filter(Boolean)
       .join("\n");
 
+    const startedAt = Date.now();
     const completion = await openai.chat.completions.create({
-      model: scriptModel(),
+      ...textRequestOptions(model, 4096),
       store: false,
       temperature:
         isPresenterVisualMode(visualMode)
@@ -444,14 +486,11 @@ export async function generateVideoScriptPack(params: {
           : attempt === 0
             ? 0.62
             : 0.3,
-      frequency_penalty: attempt === 0 ? 0.15 : 0,
-      presence_penalty: attempt === 0 ? 0.1 : 0,
-      max_tokens: 4096,
-      response_format: { type: "json_object" },
+      response_format: scriptResponseFormat(visualMode === "stock"),
       messages: [
         {
           role: "system",
-          content: buildSystemPrompt(sceneCount, params.durationSeconds, visualMode),
+          content: buildSystemPrompt(sceneCount, params.durationSeconds, visualMode, profile.locale, Boolean(storyOutline)),
         },
         {
           role: "user",
@@ -460,7 +499,20 @@ export async function generateVideoScriptPack(params: {
       ],
     });
 
-    const content = completion.choices[0]?.message?.content;
+    observeScriptModel(params.observe, {
+      workload: "video_script", model, attempt: attempt + 1, latencyMs: Date.now() - startedAt,
+      inputTokens: completion.usage?.prompt_tokens ?? 0,
+      cachedInputTokens: completion.usage?.prompt_tokens_details?.cached_tokens ?? 0,
+      outputTokens: completion.usage?.completion_tokens ?? 0,
+      reasoningTokens: completion.usage?.completion_tokens_details?.reasoning_tokens ?? 0,
+    });
+    const choice = completion.choices[0];
+    if (choice?.message.refusal) throw new Error("OpenAI declined this script request.");
+    if (choice?.finish_reason !== "stop") {
+      lastError = new Error("OpenAI returned an incomplete script response.");
+      continue;
+    }
+    const content = choice.message.content;
     if (!content?.trim()) {
       lastError = new Error("OpenAI returned an empty script response.");
       continue;
@@ -474,33 +526,46 @@ export async function generateVideoScriptPack(params: {
       continue;
     }
 
-    const script = normalizeScriptNarration(parseVideoScriptPack(parsed, sceneCount));
-    const mismatch = scriptBudgetMismatch(
+    let script: VideoScriptPack;
+    try {
+      script = normalizeScriptNarration(parseVideoScriptPack(parsed, sceneCount));
+    } catch {
+      lastError = new Error("OpenAI returned an invalid script structure.");
+      revisionNote = "Follow the required schema with non-empty scenes indexed sequentially from 1.";
+      continue;
+    }
+    const localizedBudget = spokenWordBudget(params.durationSeconds, visualMode, profile.locale);
+    const localizedCount = countNarrationUnits(script.fullVoiceoverScript, profile.locale);
+    const mismatch = profile.language !== "en"
+      ? (localizedCount < localizedBudget.min || localizedCount > localizedBudget.max
+        ? `Narration has ${localizedCount} locale-aware word units; required ${localizedBudget.min}-${localizedBudget.max}. Rewrite naturally; do not truncate sentences.` : null)
+      : scriptBudgetMismatch(
       script,
       params.durationSeconds,
       visualMode,
     );
     if (!mismatch) {
-      return script;
+      return finish(script);
     }
     lastParsed = script;
     revisionNote = `${mismatch} The final narration and the combined scene voiceovers must both fit the selected ${params.durationSeconds}-second duration. For presenter mode, fix every individual scene duration by rewriting the scene voiceovers to the exact per-scene word budget.`;
   }
 
   if (lastParsed) {
+    if (profile.language !== "en") throw new Error("Narration could not fit the selected locale's duration budget. Try a shorter brief.");
     const mismatch = scriptBudgetMismatch(
       lastParsed,
       params.durationSeconds,
       visualMode,
     );
     if (isPresenterVisualMode(visualMode) && mismatch) {
-      return normalizePresenterScriptTiming(lastParsed, params.durationSeconds);
+      return finish(normalizePresenterScriptTiming(lastParsed, params.durationSeconds));
     }
-    return fitOverlongScriptToBudget(
+    return finish(fitOverlongScriptToBudget(
       lastParsed,
       params.durationSeconds,
       visualMode,
-    );
+    ));
   }
   throw lastError ?? new Error("OpenAI could not generate a valid script response.");
 }

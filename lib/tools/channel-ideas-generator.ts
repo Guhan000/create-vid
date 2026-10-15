@@ -23,7 +23,7 @@ import {
 import { MIX_PRESETS } from "@/lib/content/shorts-pay";
 import { MUSIC_LIBRARY } from "@/lib/music/catalog";
 import { VIDEO_STYLE_OPTIONS } from "@/lib/video-styles/catalog";
-import { scriptModel } from "@/lib/video-script/generate-script-pack";
+import { textModel, textRequestOptions } from "@/lib/video-script/model-config";
 
 // Server side of the free Faceless Channel Idea Generator
 // (/tools/faceless-channel-ideas). Every setting the model returns is mapped
@@ -195,10 +195,9 @@ export function channelIdeasMessages(req: ChannelIdeasRequest): OpenAI.Chat.Comp
 
 async function complete(openai: OpenAI, messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[]): Promise<string> {
   const completion = await openai.chat.completions.create({
-    model: process.env.OPENAI_CHANNEL_IDEAS_MODEL?.trim() || scriptModel(),
+    ...textRequestOptions(textModel("channel_ideas"), 3800),
     store: false,
     temperature: 0.8,
-    max_tokens: 3800,
     response_format: { type: "json_object" },
     messages,
   });

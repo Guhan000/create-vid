@@ -58,6 +58,7 @@ const HISTORY_SELECT = [
   "gameplay_game_id",
   "gameplay_clip_id",
   "script_mode",
+  "narration_locale",
   "voice_id",
   "music_track_id",
   "music_settings",
@@ -94,6 +95,7 @@ type HistoryRow = {
   gameplay_game_id: VideoGenerationGameplayGameId | null;
   gameplay_clip_id: string | null;
   script_mode: boolean;
+  narration_locale: string;
   voice_id: string | null;
   music_track_id: string | null;
   music_settings: VideoGenerationMusicSettings;
@@ -232,6 +234,7 @@ export async function retryVideoGeneration(
         "status",
         "prompt",
         "script_mode",
+        "narration_locale",
         "duration_seconds",
         "aspect",
         "generator_family",
@@ -269,6 +272,7 @@ export async function retryVideoGeneration(
     | "status"
     | "prompt"
     | "script_mode"
+    | "narration_locale"
     | "duration_seconds"
     | "aspect"
     | "generator_family"
@@ -416,6 +420,7 @@ export async function retryVideoGeneration(
       current_step: "scripting",
       prompt: source.prompt,
       script_mode: source.script_mode,
+      narration_locale: source.narration_locale,
       duration_seconds: source.duration_seconds,
       aspect: source.aspect,
       generator_family: source.generator_family,

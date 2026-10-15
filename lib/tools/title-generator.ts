@@ -13,7 +13,7 @@ import {
   type TitleNicheId,
   type TitleStyleId,
 } from "@/lib/content/titles";
-import { scriptModel } from "@/lib/video-script/generate-script-pack";
+import { textModel, textRequestOptions } from "@/lib/video-script/model-config";
 
 // Server side of the free YouTube Shorts Title Generator
 // (/tools/youtube-shorts-title-generator). Uses the same OpenAI key and model
@@ -105,10 +105,9 @@ export async function generateTitles(req: TitleRequest): Promise<GeneratedTitle[
   }
   const openai = new OpenAI({ apiKey, timeout: 25_000, maxRetries: 1 });
   const completion = await openai.chat.completions.create({
-    model: process.env.OPENAI_TITLES_MODEL?.trim() || scriptModel(),
+    ...textRequestOptions(textModel("titles"), 700),
     store: false,
     temperature: 0.7,
-    max_tokens: 700,
     response_format: { type: "json_object" },
     messages: [
       { role: "system", content: systemPrompt() },

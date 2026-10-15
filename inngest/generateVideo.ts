@@ -69,7 +69,7 @@ import type {
   VideoGenerationScene,
   VideoGenerationTranscript,
 } from "@/lib/types/database";
-import { generateVideoScriptPack } from "@/lib/video-script/generate-script-pack";
+import { generateVideoScriptForGeneration as generateVideoScriptPack } from "@/lib/video-generations/generate-script";
 import type { VideoScriptPack, VideoScriptScene } from "@/lib/video-script/types";
 import { presenterSpeechTargetDurationSeconds } from "@/lib/video-workflow/presenter-timing";
 import type { VideoGenerationWorkflowPayload } from "@/lib/video-workflow/types";

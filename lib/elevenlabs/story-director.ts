@@ -1,4 +1,5 @@
 import OpenAI from "openai";
+import { textModel, textRequestOptions } from "@/lib/video-script/model-config";
 
 export type VoiceStorySegment = {
   index: number;
@@ -26,8 +27,6 @@ type StoryDirection = {
   tone: StoryTone;
   pauseAfter: StoryPause;
 };
-
-const DEFAULT_VOICE_DIRECTOR_MODEL = "gpt-4.1-mini";
 
 const TONES = new Set<StoryTone>([
   "neutral",
@@ -61,11 +60,7 @@ const TONE_TAG: Record<Exclude<StoryTone, "neutral">, string> = {
 };
 
 function voiceDirectorModel(): string {
-  return (
-    process.env.OPENAI_VOICE_DIRECTOR_MODEL?.trim() ||
-    process.env.OPENAI_SCRIPT_MODEL?.trim() ||
-    DEFAULT_VOICE_DIRECTOR_MODEL
-  );
+  return textModel("voice_director");
 }
 
 function stripJsonFences(text: string): string {
@@ -192,11 +187,19 @@ export async function directStoryForSpeech(params: {
 
   const openai = new OpenAI({ apiKey });
   const completion = await openai.chat.completions.create({
-    model: voiceDirectorModel(),
+    ...textRequestOptions(voiceDirectorModel(), 800),
     store: false,
     temperature: 0.2,
-    max_tokens: 800,
-    response_format: { type: "json_object" },
+    response_format: { type: "json_schema", json_schema: {
+      name: "voice_directions", strict: true,
+      schema: { type: "object", additionalProperties: false, required: ["directions"],
+        properties: { directions: { type: "array", items: {
+          type: "object", additionalProperties: false, required: ["index", "tone", "pauseAfter"],
+          properties: { index: { type: "integer" }, tone: { type: "string", enum: [...TONES] },
+            pauseAfter: { type: "string", enum: [...PAUSES] } },
+        } } },
+      },
+    } },
     messages: [
       {
         role: "system",
@@ -218,7 +221,11 @@ export async function directStoryForSpeech(params: {
     ],
   });
 
-  const content = completion.choices[0]?.message?.content;
+  const choice = completion.choices[0];
+  if (choice?.finish_reason !== "stop" || choice.message.refusal) {
+    throw new Error("Voice director returned an incomplete or declined response.");
+  }
+  const content = choice.message.content;
   if (!content?.trim()) {
     throw new Error("Voice director returned an empty response.");
   }

@@ -43,6 +43,7 @@ import { createClient } from "@/lib/supabase/server";
 import { markGenerationFailed } from "@/lib/video-generations/persist";
 import { MAX_VIDEO_PROMPT_LENGTH } from "@/lib/video-script/limits";
 import { normalizeVideoStyleId } from "@/lib/video-styles/catalog";
+import { narrationProfile } from "@/lib/video-script/locale";
 
 const VIDEO_TYPE_IDS = new Set<VideoTypeId>(["moving", "full_ai", "stock"]);
 const DURATION_IDS = new Set<DurationSecondsId>([30, 60, 90]);
@@ -57,6 +58,7 @@ function toGenerationMode(videoType: VideoTypeId): VideoGenerationMode {
 }
 
 export async function requestFacelessVideoGeneration(input: {
+  narrationLocale?: string;
   prompt: string;
   videoType: VideoTypeId;
   durationSeconds: DurationSecondsId;
@@ -74,6 +76,12 @@ export async function requestFacelessVideoGeneration(input: {
   transitionPreset?: TransitionPresetId | null;
   transformPreset?: TransformPresetId | null;
 }): Promise<{ ok: true; generationId: string } | { ok: false; error: string }> {
+  let narrationLocale: string;
+  try {
+    narrationLocale = narrationProfile(input.narrationLocale).locale;
+  } catch {
+    return { ok: false, error: "Choose a supported narration locale: en, ta, hi, es, fr, ja, or zh." };
+  }
   const trimmed = input.prompt.trim();
   if (trimmed.length < 8) {
     return { ok: false, error: "Add at least 8 characters to continue." };
@@ -205,6 +213,7 @@ export async function requestFacelessVideoGeneration(input: {
       current_step: "scripting",
       prompt: trimmed,
       script_mode: Boolean(input.scriptMode),
+      narration_locale: narrationLocale,
       duration_seconds: input.durationSeconds,
       aspect: input.aspect,
       generator_family: "faceless",

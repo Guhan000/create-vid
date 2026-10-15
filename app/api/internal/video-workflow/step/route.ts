@@ -31,7 +31,7 @@ import {
   generateAndPersistTalkingCharacterVideo,
 } from "@/lib/scene-videos/persist-talking-character-video";
 import { generateAndPersistStockSceneVideo } from "@/lib/stock-video/persist-stock-video";
-import { generateVideoScriptPack } from "@/lib/video-script/generate-script-pack";
+import { generateVideoScriptForGeneration as generateVideoScriptPack } from "@/lib/video-generations/generate-script";
 import {
   markGenerationFailed,
   persistAvatarVideoAndStartRendering,

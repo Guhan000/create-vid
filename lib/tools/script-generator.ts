@@ -13,7 +13,7 @@ import {
   type ScriptFormatId,
   type ScriptLength,
 } from "@/lib/content/shorts-script";
-import { scriptModel } from "@/lib/video-script/generate-script-pack";
+import { textModel, textRequestOptions } from "@/lib/video-script/model-config";
 
 // Server side of the free Shorts Script Generator
 // (/tools/youtube-shorts-script-generator). Uses the same OpenAI key and model
@@ -103,10 +103,9 @@ export function parseScript(raw: string, format: ScriptFormatId): GeneratedScrip
 
 async function complete(openai: OpenAI, messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[]): Promise<string> {
   const completion = await openai.chat.completions.create({
-    model: process.env.OPENAI_SHORTS_SCRIPT_MODEL?.trim() || scriptModel(),
+    ...textRequestOptions(textModel("shorts_script"), 1400),
     store: false,
     temperature: 0.7,
-    max_tokens: 1400,
     response_format: { type: "json_object" },
     messages,
   });
