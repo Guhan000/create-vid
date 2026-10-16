@@ -50,6 +50,8 @@ Check here before you create any page. Add the row **when you start writing**, n
 | ai bible video generator | bible story video generator, bible video maker, ai bible story video, christian video maker | `/videos/bible-stories` | live |
 | christian youtube channel ideas | faceless christian youtube channel, christian content ideas for youtube, bible youtube channel ideas, faith based youtube channel ideas | `/blog/christian-youtube-channel-ideas` | live |
 | words to minutes calculator | speech time calculator, script timer, script length calculator, how many words is a 1 minute speech, words per minute calculator | `/tools/words-to-minutes-calculator` | live |
+| fun facts video ideas | facts channel ideas, did you know video ideas, fun facts for youtube shorts, facts shorts ideas | `/blog/fun-facts-video-ideas` | live |
+| space facts video generator | space video maker, ai space video generator, universe facts shorts, astronomy video maker | `/videos/space` | live |
 
 > Shorts-earnings keywords: the calculator owns "calculator" intent, the B5 post owns "how much / per 1000 views" intent. B18 (TikTok vs Shorts vs Reels) must stay a cross-platform comparison and link to both, not re-explain the Shorts pool.
 
@@ -77,6 +79,8 @@ Check here before you create any page. Add the row **when you start writing**, n
 
 > Speech-length keywords: T8 owns "words to minutes / speech time / script timer" and the reference charts. T1 owns "script generator" and B4 owns "how to write a Shorts script"; both link to T8 instead of re-explaining pacing. Paces and limits live in `lib/content/speech-time.ts` (narrator pace comes from `SCRIPT_LENGTHS`, so it can't drift from the product).
 
+> Facts keywords: N5 owns "facts video generator" and keeps the facts settings, the hook-first script shape and the six facts formats. B13 owns "fun facts video ideas / facts channel ideas": the eight lanes, 40 sourced ideas, the reword-a-viral-fact table and where to find new facts. N10 owns "space facts video generator" (space settings, measured vs theory, dated numbers, illustration vs photo). B13's space lane uses different facts from N10 and links to it via `NicheCard`. B3 keeps its one-row-per-niche tables and links to B13; don't add a second "facts ideas" post (animal facts, science facts) without checking it isn't one of B13's lanes, which should be grown in place instead.
+
 > Reddit-story keywords belong to `/gameplay-videos` + the tool + the guide. **Don't create a "reddit story" niche page.** It would compete with all three.
 
 ---
@@ -98,7 +102,7 @@ Template is live (`lib/content/niches.ts`, one file per niche in `lib/content/ni
 | N7 | bible-stories | ai bible video generator | bible story video generator, christian video maker | Full AI · Cinematic/Digital Art · George · Subtitle box · Quiet Impact | B14 | live (1 sample) |
 | N8 | mythology | mythology video generator | greek mythology shorts | Full AI, digital-art style | B11 (link) | needs-assets |
 | N9 | personal-finance | finance video generator | money tips shorts | Stock, clean captions; disclaimer section | B5 (link) | needs-assets |
-| N10 | space | space facts video generator | universe facts shorts | Full AI / stock | B13 (link) | needs-assets |
+| N10 | space | space facts video generator | universe facts shorts, astronomy video maker | Moving image · Digital Art/Cinematic · Alex · Minimal pill · Glass Atmosphere | B13 | live (1 sample) |
 | N11 | kids-stories | bedtime story video generator | kids story video maker | Full AI, claymotion/anime style | B15 | needs-assets |
 | N12 | mystery | unsolved mysteries video generator | mystery shorts | Full AI, dark | B9 (link) | needs-assets |
 | N13 | biography | biography video generator | celebrity story video | Stock/Full AI | B11 (link) | needs-assets |
@@ -143,7 +147,7 @@ No template work needed. Write these while the niche and audience templates are 
 | B10 | motivational-video-ideas | motivational video ideas | Ideas | N2, N6, N16 | live |
 | B11 | history-video-ideas | history video ideas for youtube | Ideas | N3, N8, N13 | live |
 | B12 | how-to-start-true-crime-channel | how to start a true crime youtube channel | How-to | N4 | live |
-| B13 | fun-facts-video-ideas | facts channel ideas | Ideas | N5, N10 | todo |
+| B13 | fun-facts-video-ideas | fun facts video ideas | Ideas | N5, N10, T3 | live |
 | B14 | christian-youtube-channel-ideas | christian youtube channel ideas | Ideas | N7, T8 | live |
 | B15 | kids-story-channel-guide | kids story youtube channel | How-to | N11 | todo |
 | B16 | how-to-make-top-10-videos | how to make top 10 videos | How-to | N14 | todo |
@@ -237,3 +241,5 @@ If a day's niche page lacks samples, swap in the next `todo` blog post. Never pu
 | 2026-10-15 | `/tools/words-to-minutes-calculator` | Tool | words to minutes calculator |
 | 2026-10-15 | `/blog/christian-youtube-channel-ideas` | Blog | christian youtube channel ideas |
 | 2026-10-15 | `/videos/bible-stories` | Niche (live, 1 sample) | ai bible video generator |
+| 2026-10-16 | `/blog/fun-facts-video-ideas` | Blog | fun facts video ideas |
+| 2026-10-16 | `/videos/space` | Niche (live, 1 sample) | space facts video generator |

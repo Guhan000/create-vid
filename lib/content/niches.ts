@@ -3,6 +3,7 @@ import { FUN_FACTS } from "./niches/fun-facts";
 import { HISTORY } from "./niches/history";
 import { HORROR_STORY } from "./niches/horror-story";
 import { MOTIVATION } from "./niches/motivation";
+import { SPACE } from "./niches/space";
 import { TRUE_CRIME } from "./niches/true-crime";
 
 // Registry of niche generator pages (/videos/<slug>). The hub, the
@@ -53,7 +54,7 @@ export type NicheEntry = {
   related: { blog?: string; tool?: string; mode: string };
 };
 
-export const NICHES: NicheEntry[] = [HORROR_STORY, MOTIVATION, HISTORY, FUN_FACTS, TRUE_CRIME, BIBLE_STORIES];
+export const NICHES: NicheEntry[] = [HORROR_STORY, MOTIVATION, HISTORY, FUN_FACTS, TRUE_CRIME, BIBLE_STORIES, SPACE];
 
 export const LIVE_NICHES = NICHES.filter((n) => n.status === "live");
 

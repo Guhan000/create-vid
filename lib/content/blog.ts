@@ -38,6 +38,53 @@ export type BlogPost = {
 
 export const POSTS: BlogPost[] = [
   {
+    slug: "fun-facts-video-ideas",
+    title: "40 Fun Facts Video Ideas, Each With Its Source",
+    shortTitle: "Fun facts video ideas",
+    description:
+      "40 fun facts video ideas in eight lanes, from space to word origins. Each has an opening line and its source, plus five viral facts that need rewording.",
+    dek: "Space, animals, the body, food, words, maps, everyday objects and numbers, five ideas each. Every one comes with a ready opening line and the source to check, and the second half covers what trips facts channels up: famous facts that are only half true, and where to find ones nobody has used yet.",
+    category: "Ideas",
+    keywords: [
+      "fun facts video ideas",
+      "facts channel ideas",
+      "did you know video ideas",
+      "fun facts for youtube shorts",
+      "facts shorts ideas",
+    ],
+    author: "author",
+    publishedAt: "2026-10-16",
+    updatedAt: "2026-10-16",
+    readingMinutes: 11,
+    cover: {
+      video: contentAssetUrl("blog/fun-facts-video-ideas/cover.mp4"),
+      poster: contentAssetUrl("blog/fun-facts-video-ideas/cover.webp"),
+      alt: "A vertical video card cycles through four facts lanes, space, animals, word origins and geography, each showing its opening line and the source to check",
+    },
+    ogImage: "blog-fun-facts-video-ideas.jpg",
+    tools: ["hook-generator", "faceless-channel-ideas", "youtube-shorts-title-generator"],
+    modePath: "/faceless-videos",
+    faqs: [
+      {
+        q: "Can I use facts I found on another channel?",
+        a: "Facts themselves aren't owned by anyone, but the way another channel wrote, voiced and illustrated them is. Treat their video as a lead: find the original source, check it, and write the script in your own words with your own visuals. Reposting or lightly rewording other people's videos is also what YouTube's reused content rules are aimed at.",
+      },
+      {
+        q: "How do I find new facts when I run out?",
+        a: "Go one level deeper in your lane instead of wider. A space channel that has covered the planets can do their moons, then the missions that visited them. For brand-new material, read the source pages in this post every week: Wikipedia's \"Did you know\", NASA's Astronomy Picture of the Day, university news pages and Etymonline all add new items daily.",
+      },
+      {
+        q: "Is a fun facts channel still worth starting?",
+        a: "A general \"random facts\" channel is a hard start, because it competes with thousands of near-identical ones and gives viewers no reason to follow. A lane with a clear promise, like word origins or facts about the body, is easier to grow and easier to keep original. Write 20 facts with sources before you start; if you can't, pick a wider lane.",
+      },
+    ],
+    cta: {
+      title: "Got a fact? Make the Short.",
+      lead: "Paste one checked fact. CreatVid writes a hook that states it and a script that proves it, then adds a visual for every line, an upbeat narrator and captions.",
+      href: "/dashboard/create/faceless",
+    },
+  },
+  {
     slug: "christian-youtube-channel-ideas",
     title: "14 Faceless Christian YouTube Channel Ideas",
     shortTitle: "Christian channel ideas",

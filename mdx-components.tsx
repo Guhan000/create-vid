@@ -1,6 +1,7 @@
 import { Callout, Figure, KeyTakeaways, Meme, Step, Steps, TextMeme, ToolEmbed } from "@/app/components/blog/ArticleBlocks";
 import { FormatCosts, IdeaList, MotivationShape, NicheCard, TensionCurve } from "@/app/components/blog/IdeaBlocks";
 import { CaseTest, SourceLadder } from "@/app/components/blog/CrimeBlocks";
+import { FactLanes, FactRewrite } from "@/app/components/blog/FactsBlocks";
 import { FourQuestions, PassageTimes } from "@/app/components/blog/FaithBlocks";
 import { CalcExample, CountryRpmChart, PoolSplit } from "@/app/components/blog/MoneyBlocks";
 import { AiVerdicts, PolicyMap, UploadsTest } from "@/app/components/blog/PolicyBlocks";
@@ -52,6 +53,8 @@ const components: MDXComponents = {
   Callout,
   CaseTest,
   CountryRpmChart,
+  FactLanes,
+  FactRewrite,
   Figure,
   FormatCosts,
   FourQuestions,

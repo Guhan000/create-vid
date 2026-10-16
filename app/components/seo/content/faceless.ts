@@ -146,7 +146,12 @@ export const FACELESS_PAGE: ModePageContent = {
         niche: "history",
       },
       { title: "Personal finance", body: "Money habits, investing basics and side-hustle breakdowns. Stock footage fits best.", hook: "Why $5 a day turns into $100,000." },
-      { title: "Science & space", body: "One big idea per video, with visuals no camera could get.", hook: "There is a planet where it rains glass sideways." },
+      {
+        title: "Science & space",
+        body: "One big idea per video, with visuals no camera could get.",
+        hook: "There is a planet where it rains glass sideways.",
+        niche: "space",
+      },
       {
         title: "Motivation & self-improvement",
         body: "Habits and mindset, told through one specific moment instead of a slogan.",
@@ -195,6 +200,11 @@ export const FACELESS_PAGE: ModePageContent = {
         href: "/blog/christian-youtube-channel-ideas",
         label: "Christian YouTube channel ideas",
         note: "14 faceless faith formats with a first video for each, which passages fit a Short and which Bible translations you can read on camera.",
+      },
+      {
+        href: "/blog/fun-facts-video-ideas",
+        label: "Fun facts video ideas",
+        note: "40 facts in eight lanes, from space to word origins, each with an opening line and its source, plus five viral facts that need rewording.",
       },
       {
         href: "/blog/how-much-does-youtube-pay-for-shorts",

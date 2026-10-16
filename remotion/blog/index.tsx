@@ -22,6 +22,7 @@ import { PLATFORM_PAY_FPS, PLATFORM_PAY_FRAMES, PlatformPayCover, TikTokCalcOg, 
 import { TRUE_CRIME_FPS, TRUE_CRIME_FRAMES, TrueCrimeCover } from "./TrueCrimeCover";
 import { CHRISTIAN_FPS, CHRISTIAN_FRAMES, ChristianIdeasCover } from "./ChristianIdeasCover";
 import { WordsTimerOg, type WordsTimerOgProps } from "./WordsTimerOg";
+import { FACTS_IDEAS_FPS, FACTS_IDEAS_FRAMES, FactsIdeasCover } from "./FactsIdeasCover";
 import { SHORTS_PAY_FPS, SHORTS_PAY_FRAMES, ShortsPayCover, ShortsPayOg, type ShortsPayOgProps } from "./ShortsPayCover";
 
 const HORROR_OG_DEFAULTS: HorrorOgProps = {
@@ -134,6 +135,15 @@ const WORDS_TIMER_OG: WordsTimerOgProps = {
   subtitle: "Paste a script, see how long it takes to say, line by line, at five real speaking paces.",
 };
 
+const SPACE_OG: MotivationOgProps = {
+  eyebrow: "Video generator · Space",
+  title: "Space facts video generator",
+  accent: "Space",
+  subtitle: "One checked fact, honest numbers, illustrated worlds and a calm documentary voice.",
+  hook: "Mars is the red planet. Its sunsets are blue.",
+  badge: "60s · 9:16",
+};
+
 const BlogRoot: React.FC = () => (
   <>
     <Composition
@@ -170,6 +180,8 @@ const BlogRoot: React.FC = () => (
     <Composition id="ChristianIdeasCover" component={ChristianIdeasCover} fps={CHRISTIAN_FPS} width={1280} height={720} durationInFrames={CHRISTIAN_FRAMES} />
     <Still id="BibleStoriesOg" component={MotivationOg} width={1200} height={630} defaultProps={BIBLE_STORIES_OG} />
     <Still id="WordsTimerOg" component={WordsTimerOg} width={1200} height={630} defaultProps={WORDS_TIMER_OG} />
+    <Composition id="FactsIdeasCover" component={FactsIdeasCover} fps={FACTS_IDEAS_FPS} width={1280} height={720} durationInFrames={FACTS_IDEAS_FRAMES} />
+    <Still id="SpaceOg" component={MotivationOg} width={1200} height={630} defaultProps={SPACE_OG} />
   </>
 );
 
