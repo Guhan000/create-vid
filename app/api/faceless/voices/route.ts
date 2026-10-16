@@ -26,6 +26,9 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
       accent: readQuery(req, "accent"),
       language: readQuery(req, "language"),
       locale: readQuery(req, "locale"),
+      modelId: readQuery(req, "modelId"),
+      style: readQuery(req, "style"),
+      useCase: readQuery(req, "useCase"),
       pageSize: 100,
     });
     return NextResponse.json({ voices }, { status: 200 });

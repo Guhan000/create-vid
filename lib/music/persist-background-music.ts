@@ -2,11 +2,26 @@ import { composeBackgroundMusicToMp3 } from "@/lib/elevenlabs/music";
 import { buildGenerationAssetKey } from "@/lib/r2/object-keys";
 import { uploadPublicMp3 } from "@/lib/r2/upload-public-mp3";
 import { getMusicTrackById, type MusicTrack } from "./catalog";
+import {
+  buildMusicCompositionPlan,
+  parseMusicPalette,
+} from "./composition-plan";
+import { readGenerationAudioContext } from "@/lib/video-generations/audio-context";
+import { narrationSourceDuration } from "@/lib/remotion/narration-alignment";
+import { musicModel } from "@/lib/elevenlabs/model-routing";
 
 const PUBLIC_AUDIO_READINESS_ATTEMPTS = 6;
 const PUBLIC_AUDIO_READINESS_DELAY_MS = 350;
 
+export type MusicGenerationMetadata = {
+  version: 1;
+  modelId: string;
+  durationSeconds: number;
+  compositionPlan: import("./composition-plan").MusicCompositionPlan | null;
+};
+
 export type BackgroundMusicStepResult = {
+  generation?: MusicGenerationMetadata;
   trackId: string;
   audioUrl: string;
   audioObjectKey: string;
@@ -21,7 +36,11 @@ function wait(ms: number): Promise<void> {
 async function assertPublicAudioIsReadable(audioUrl: string): Promise<void> {
   let lastError = "unknown error";
 
-  for (let attempt = 1; attempt <= PUBLIC_AUDIO_READINESS_ATTEMPTS; attempt += 1) {
+  for (
+    let attempt = 1;
+    attempt <= PUBLIC_AUDIO_READINESS_ATTEMPTS;
+    attempt += 1
+  ) {
     try {
       const headResponse = await fetch(audioUrl, {
         method: "HEAD",
@@ -91,7 +110,39 @@ export async function generateAndPersistBackgroundMusic(params: {
     return null;
   }
 
-  const musicDurationSeconds = Math.max(3, params.durationSeconds);
+  const context =
+    process.env.VIDEO_STORY_MUSIC_ENABLED === "true"
+      ? await readGenerationAudioContext(params.generationId)
+      : null;
+  const enhanced = context?.generator_family === "faceless";
+  const musicDurationSeconds = Math.max(
+    3,
+    enhanced && context.transcript
+      ? narrationSourceDuration(context.transcript)
+      : params.durationSeconds,
+  );
+  const modelId = musicModel();
+  const compositionPlan =
+    enhanced && modelId === "music_v2_5"
+      ? buildMusicCompositionPlan({
+          track,
+          durationSeconds: musicDurationSeconds,
+          story: context.production_plan?.story,
+          beatTimings:
+            context.audio_timeline?.scenes.method === "matched"
+              ? context.audio_timeline.scenes.segments.map((segment) => ({
+                  purpose:
+                    context.production_plan?.beats.find(
+                      (beat) => beat.sceneIndex === segment.index,
+                    )?.purpose ?? "",
+                  startSeconds: segment.startSec,
+                }))
+              : undefined,
+          palette: parseMusicPalette(
+            JSON.parse(process.env.VIDEO_MUSIC_PALETTE_JSON || "{}"),
+          ),
+        })
+      : undefined;
   const buffer = await composeBackgroundMusicToMp3({
     prompt: buildElevenMusicPrompt({
       track,
@@ -99,6 +150,8 @@ export async function generateAndPersistBackgroundMusic(params: {
       videoPrompt: params.videoPrompt,
     }),
     durationSeconds: musicDurationSeconds,
+    modelId,
+    compositionPlan,
   });
   const objectKey = buildGenerationAssetKey({
     userId: params.userId,
@@ -112,6 +165,12 @@ export async function generateAndPersistBackgroundMusic(params: {
   await assertPublicAudioIsReadable(audioUrl);
 
   return {
+    generation: {
+      version: 1,
+      modelId,
+      durationSeconds: musicDurationSeconds,
+      compositionPlan: compositionPlan ?? null,
+    },
     trackId: track.id,
     audioUrl,
     audioObjectKey: objectKey,

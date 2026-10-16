@@ -1,4 +1,10 @@
+export type VoiceDirectionMetadata = {
+  version: 1; locale: string; requestedModel: string; actualModel: string;
+  directed: boolean; performance: string; fallback: boolean;
+};
+
 export type VoiceoverStepResult = {
+  direction?: VoiceDirectionMetadata;
   format: "audio/mpeg";
   audioUrl: string | null;
   audioObjectKey: string | null;

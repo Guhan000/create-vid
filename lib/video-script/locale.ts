@@ -7,6 +7,8 @@ const PROFILES = {
   fr: { locale: "fr-FR", unitsPerSecond: 2.5 },
   ja: { locale: "ja-JP", unitsPerSecond: 3.0 },
   zh: { locale: "zh-CN", unitsPerSecond: 3.3 },
+  ar: { locale: "ar-SA", unitsPerSecond: 2.3 },
+  he: { locale: "he-IL", unitsPerSecond: 2.3 },
 } as const;
 
 export function narrationProfile(input?: string | null) {

@@ -64,6 +64,8 @@ export async function persistScriptResult(
       audio_timeline: null,
       edit_decision_list: null,
       visual_anchor: null,
+      voice_direction: null,
+      music_generation: null,
       scenes: scenesFromScript(script),
       current_step: nextStep,
     })
@@ -83,6 +85,7 @@ export async function persistVoiceResult(
     .update({
       voice_id: voice.elevenLabsVoiceId,
       voice_tts_model: voice.modelId,
+      voice_direction: voice.direction ?? null,
       voice_audio_url: voice.audioUrl,
       voice_audio_object_key: voice.audioObjectKey,
       voice_character_count: voice.characterCount,
@@ -137,6 +140,7 @@ export async function persistMusicResult(
       music_audio_object_key: music?.audioObjectKey ?? null,
       music_audio_content_type: music?.contentType ?? null,
       music_duration_secs: music?.durationSeconds ?? null,
+      music_generation: music?.generation ?? null,
       current_step: "imaging",
     })
     .eq("id", generationId);

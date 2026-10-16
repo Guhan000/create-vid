@@ -1,4 +1,5 @@
 import type { VideoGenerationTranscriptWord } from "@/lib/types/database";
+import { captionIsCjk, joinCaptionWords } from "./locale";
 
 export type CaptionWord = {
   text: string;
@@ -16,8 +17,8 @@ export type CaptionChunk = {
   words: CaptionWord[];
 };
 
-const SENTENCE_BREAKS = /[.!?…—]$/;
-const PHRASE_BREAKS = /[,;:]$/;
+const SENTENCE_BREAKS = /[.!?…—。！？؟।][”’"')\]】」』]*$/u;
+const PHRASE_BREAKS = /[,;:،؛、，：；]$/u;
 
 /**
  * Group transcript words into chunks for on-screen display. Optimised for
@@ -33,12 +34,13 @@ export function chunkTranscriptWords(
     maxWordsPerChunk: number;
     pauseSecBreakThreshold?: number;
     minReadableDurationSec?: number;
+    locale?: string;
   } = {
     maxWordsPerChunk: 3,
   },
 ): CaptionChunk[] {
   const onlyWords: CaptionWord[] = words
-    .filter((w) => w.type === "word" && w.text.trim().length > 0)
+    .filter((w) => w.type === "word" && w.text.trim().length > 0 && Number.isFinite(w.start) && Number.isFinite(w.end) && w.start >= 0 && w.end > w.start)
     .map((w) => ({ text: w.text.trim(), startSec: w.start, endSec: w.end }));
 
   if (onlyWords.length === 0 || options.maxWordsPerChunk <= 0) {
@@ -57,7 +59,7 @@ export function chunkTranscriptWords(
   const flush = () => {
     if (buffer.length === 0) return;
     chunks.push({
-      text: buffer.map((w) => w.text).join(" "),
+      text: joinCaptionWords(buffer.map((w) => w.text), options.locale),
       startSec: buffer[0].startSec,
       endSec: buffer[buffer.length - 1].endSec,
       words: buffer,
@@ -72,6 +74,7 @@ export function chunkTranscriptWords(
     const durationSec = current.endSec - buffer[0].startSec;
     const reachedSoftMax = buffer.length >= softMaxWords;
     const reachedHardMax = buffer.length >= hardMaxWords;
+    const reachedCharacterLimit = captionIsCjk(options.locale) && Array.from(buffer.map((w) => w.text).join("")).length >= 12;
     const endsSentence = SENTENCE_BREAKS.test(current.text);
     const endsPhrase = PHRASE_BREAKS.test(current.text);
     const nextWord = onlyWords[i + 1];
@@ -80,7 +83,7 @@ export function chunkTranscriptWords(
 
     const minWords = endsSentence || endsPhrase ? 1 : 2;
     if (
-      reachedHardMax ||
+      reachedHardMax || reachedCharacterLimit ||
       (reachedSoftMax && durationSec >= minReadableDurationSec) ||
       (buffer.length >= minWords &&
         (endsSentence || longPause) &&

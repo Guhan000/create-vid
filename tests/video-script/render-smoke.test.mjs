@@ -3,6 +3,8 @@ import { mkdtemp, mkdir, readFile, access, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createServer } from "node:http";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { bundle } from "@remotion/bundler";
 import { renderMedia, renderStill } from "@remotion/renderer";
 import { loadScriptModule } from "../../scripts/load-script-module.mjs";
@@ -15,6 +17,16 @@ await access(browserExecutable);
 const directory = await mkdtemp(join(tmpdir(), "creatvid-render-smoke-"));
 const { DEFAULT_INPUT_PROPS } = await loadScriptModule("lib/remotion/types.ts");
 const { mp4VideoDuration } = await loadScriptModule("lib/video-quality/mp4-duration.ts");
+const { buildMusicEnvelope } = await loadScriptModule("lib/music/ducking.ts");
+function syntheticWav() {
+  const rate = 44100, samples = rate, bytes = samples * 2, wav = Buffer.alloc(44 + bytes);
+  wav.write("RIFF"); wav.writeUInt32LE(36 + bytes, 4); wav.write("WAVEfmt ", 8);
+  wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(rate, 24); wav.writeUInt32LE(rate * 2, 28); wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34);
+  wav.write("data", 36); wav.writeUInt32LE(bytes, 40);
+  for (let i = 0; i < samples; i++) wav.writeInt16LE(Math.round(12000 * Math.sin(2 * Math.PI * 440 * i / rate)), 44 + i * 2);
+  return wav;
+}
 const svg = (color) => `data:image/svg+xml;base64,${Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="${color}"/></svg>`).toString("base64")}`;
 const still = (index, startFrame, endFrame, color) => ({ index, startFrame, endFrame, imageUrl: svg(color),
   sourceType: "image", animation: "fadeIn", editTransition: { kind: "cut", frames: 0 },
@@ -33,7 +45,11 @@ try {
     outputLocation: join(directory, "source.mp4"), concurrency: 1, logLevel: "error" });
   const source = await readFile(join(directory, "source.mp4"));
   assert.ok(Math.abs(mp4VideoDuration(source) - 1) < 0.04);
-  server = createServer((_request, response) => { response.writeHead(200, { "Content-Type": "video/mp4", "Content-Length": source.length }); response.end(source); });
+  const wav = syntheticWav();
+  server = createServer((request, response) => {
+    const isAudio = request.url === "/tone.wav", body = isAudio ? wav : source;
+    response.writeHead(200, { "Content-Type": isAudio ? "audio/wav" : "video/mp4", "Content-Length": body.length }); response.end(body);
+  });
   await new Promise((done) => server.listen(0, "127.0.0.1", done));
   const clipUrl = `http://127.0.0.1:${server.address().port}/clip.mp4`;
   const inputProps = { ...sourceProps, durationInFrames: 96,
@@ -57,6 +73,30 @@ try {
   const sample = await sampleVideoFrames(join(directory, "final.mp4"));
   assert.equal(sample.frames.length, 8); assert.equal(sample.width, 320);
   assert.ok(sample.frames.every((f) => f.startsWith("data:image/jpeg;base64,")));
+  const audioProps = { ...sourceProps, durationInFrames: 180, scenes: [still(1, 0, 180, "#000000")],
+    backgroundMusic: { trackId: "synthetic", url: clipUrl.replace("clip.mp4", "tone.wav"), volume: 0.2,
+      envelope: buildMusicEnvelope([{ type: "word", start: 0.75, end: 2 }, { type: "word", start: 4, end: 5 }], 30, 1, false) } };
+  await renderMedia({ serveUrl, browserExecutable, composition: { ...composition, durationInFrames: 180, props: audioProps },
+    inputProps: audioProps, codec: "h264", outputLocation: join(directory, "ducking.mp4"), concurrency: 1, logLevel: "error" });
+  const { stdout: decodedWav } = await promisify(execFile)(process.env.VIDEO_QA_FFMPEG_PATH || "ffmpeg", [
+    "-v", "error", "-i", join(directory, "ducking.mp4"), "-vn", "-ac", "1", "-ar", "44100", "-c:a", "pcm_s16le", "-f", "wav", "pipe:1",
+  ], { encoding: "buffer", maxBuffer: 2 * 1024 * 1024 });
+  let dataOffset = 12;
+  while (dataOffset + 8 <= decodedWav.length && decodedWav.toString("ascii", dataOffset, dataOffset + 4) !== "data") {
+    const size = decodedWav.readUInt32LE(dataOffset + 4);
+    dataOffset += 8 + size + (size % 2);
+  }
+  assert.ok(dataOffset + 8 < decodedWav.length, "Decoded WAV must contain a data chunk");
+  const pcm = decodedWav.subarray(dataOffset + 8);
+  const rms = (start, end) => {
+    let sum = 0, count = 0;
+    for (let i = Math.floor(start * 44100); i < Math.floor(end * 44100); i++) { sum += pcm.readInt16LE(i * 2) ** 2; count++; }
+    return Math.sqrt(sum / count);
+  };
+  const ratio = rms(1.2, 1.8) / rms(2.8, 3.4);
+  assert.ok(ratio > 0.4 && ratio < 0.6, `Rendered speech/pause music ratio should be 0.5, got ${ratio}`);
+  assert.ok(rms(0, 0.1) < rms(2.8, 3.4) * 0.3);
+  console.log("PASS real audio render: loop-aware speech ducking, pause lift and intro fade verified from decoded PCM");
   console.log("PASS real Remotion render: directed still, dissolve, hard cut, final-frame hold and 3.2s MP4 runtime (no provider calls)");
 } finally {
   if (server) await new Promise((done) => server.close(done));

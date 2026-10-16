@@ -1,4 +1,5 @@
 import type { MainVideoInputProps } from "../lib/remotion/types";
+import { musicGainAtFrame } from "../lib/music/ducking";
 import type { VisualTransitionPresetId } from "../lib/remotion/transitions";
 import { getVisualTransitionPreset } from "../lib/remotion/transitions";
 import {
@@ -88,10 +89,13 @@ export const MainVideo: React.FC<MainVideoInputProps> = (props) => {
       <CaptionTrack
         chunks={props.captions.chunks}
         render={props.captions.render}
+        locale={props.captions.locale}
       />
 
       {music ? (
-        <Html5Audio src={music.url} volume={music.volume} loop />
+        <Html5Audio src={music.url}
+          volume={music.envelope ? (frame) => music.volume * musicGainAtFrame(frame, props.durationInFrames, music.envelope!) : music.volume}
+          loopVolumeCurveBehavior="extend" loop />
       ) : null}
 
       {props.voiceAudioUrl ? (

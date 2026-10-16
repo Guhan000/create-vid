@@ -473,6 +473,7 @@ export default inngest.createFunction(
                 audioMp3Base64: persisted.audioMp3Base64,
                 elevenLabsVoiceId,
                 modelId: expressiveSpeech?.modelId ?? ELEVEN_TTS_MODEL,
+                direction: expressiveSpeech?.direction,
                 characterCount: text.length,
                 audioDurationSecs: timedSpeech?.audioDurationSecs ?? null,
                 voiceSpeed: timedSpeech?.voiceSpeed ?? null,

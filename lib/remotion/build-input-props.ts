@@ -1,4 +1,6 @@
 import { chunkTranscriptWords } from "@/lib/captions/chunk-words";
+import { buildMusicEnvelope } from "@/lib/music/ducking";
+import { reconcileCaptionWords } from "@/lib/captions/reconcile";
 import {
   applyCaptionSettings,
   CAPTION_OFF_ID,
@@ -320,11 +322,20 @@ export function buildMainVideoInputProps(
     ),
   );
 
+  if (backgroundMusic && process.env.VIDEO_MUSIC_DUCKING_ENABLED === "true") {
+    const track = getMusicTrackById(input.musicTrackId);
+    backgroundMusic.envelope = buildMusicEnvelope(input.transcript.words, VIDEO_FPS, timingScale,
+      track?.intensity === "high" || Boolean(track?.tags.some((tag) => /bass|808|trap/.test(tag))));
+  }
+  const captionLocale = process.env.VIDEO_MULTILINGUAL_CAPTIONS_ENABLED === "true" ? input.transcript.languageCode : undefined;
+  const captionWords = captionLocale ? reconcileCaptionWords(input.transcript.words,
+    [...input.scenes].sort((a, b) => a.index - b.index).map((scene) => scene.voiceover).join(" "), captionLocale) : input.transcript.words;
   const chunks: RenderCaptionChunk[] =
     resolvedStyle.id === "off"
       ? []
-      : chunkTranscriptWords(input.transcript.words, {
+      : chunkTranscriptWords(captionWords, {
           maxWordsPerChunk: resolvedStyle.render.maxWordsPerChunk,
+          locale: captionLocale,
         }).map((chunk) => ({
           text: chunk.text,
           startFrame: secondsToFrames(
@@ -370,6 +381,7 @@ export function buildMainVideoInputProps(
     title: input.title,
     scenes: renderScenes,
     captions: {
+      ...(captionLocale ? { locale: captionLocale } : {}),
       styleId: resolvedStyle.id,
       render: renderCaptionStyle,
       chunks,

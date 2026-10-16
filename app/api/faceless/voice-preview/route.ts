@@ -1,6 +1,7 @@
 import { isElevenLabsVoiceIdAvailable } from "@/lib/elevenlabs/voices";
 import { synthesizeSpeechToMp3 } from "@/lib/elevenlabs/synthesize";
-import { VOICE_PREVIEW_SAMPLE_TEXT } from "@/lib/elevenlabs/voice-preview-text";
+import { voicePreviewSample } from "@/lib/elevenlabs/voice-preview-text";
+import { previewModel } from "@/lib/elevenlabs/model-routing";
 import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
 
@@ -24,22 +25,43 @@ export async function POST(req: Request): Promise<Response> {
     typeof body === "object" &&
     body !== null &&
     "elevenLabsVoiceId" in body &&
-    typeof (body as { elevenLabsVoiceId: unknown }).elevenLabsVoiceId === "string"
+    typeof (body as { elevenLabsVoiceId: unknown }).elevenLabsVoiceId ===
+      "string"
       ? (body as { elevenLabsVoiceId: string }).elevenLabsVoiceId.trim()
       : "";
 
   if (!voiceId) {
-    return NextResponse.json({ error: "Invalid voice selection." }, { status: 400 });
+    return NextResponse.json(
+      { error: "Invalid voice selection." },
+      { status: 400 },
+    );
   }
 
-  const exists = await isElevenLabsVoiceIdAvailable(voiceId);
-  if (!exists) {
-    return NextResponse.json({ error: "Unknown or unavailable voice." }, { status: 400 });
+  let sample: ReturnType<typeof voicePreviewSample>;
+  try {
+    const locale = (body as { locale?: unknown }).locale;
+    if (locale !== undefined && typeof locale !== "string")
+      throw new Error("Invalid locale.");
+    sample = voicePreviewSample(locale);
+  } catch {
+    return NextResponse.json(
+      { error: "Unsupported preview locale." },
+      { status: 400 },
+    );
   }
 
   try {
+    const exists = await isElevenLabsVoiceIdAvailable(voiceId);
+    if (!exists) {
+      return NextResponse.json(
+        { error: "Unknown or unavailable voice." },
+        { status: 400 },
+      );
+    }
+
     const buffer = await synthesizeSpeechToMp3({
-      text: VOICE_PREVIEW_SAMPLE_TEXT,
+      ...sample,
+      modelId: previewModel(sample.languageCode),
       elevenLabsVoiceId: voiceId,
     });
     return new Response(new Uint8Array(buffer), {

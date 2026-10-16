@@ -220,6 +220,8 @@ export type VideoGenerationTranscript = {
 };
 
 export type VideoGenerationRow = {
+  voice_direction: import("@/lib/elevenlabs/voice-step-result").VoiceDirectionMetadata | null;
+  music_generation: import("@/lib/music/persist-background-music").MusicGenerationMetadata | null;
   edit_decision_list: import("@/lib/remotion/edit-decisions").EditDecisionList | null;
   script_rollout: import("@/lib/video-script/rollout").ScriptRollout | null;
   visual_anchor: import("@/lib/scene-images/visual-anchor").VisualAnchor | null;

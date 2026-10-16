@@ -1,6 +1,7 @@
 import type { CaptionRender } from "../lib/captions/styles";
 import type { RenderCaptionChunk } from "../lib/remotion/types";
 import { interpolate } from "remotion";
+import { captionIsCjk } from "../lib/captions/locale";
 
 /**
  * One caption chunk. Animates per-style:
@@ -14,7 +15,8 @@ export const CaptionChunkView: React.FC<{
   frame: number;
   baseFontSize: number;
   render: CaptionRender;
-}> = ({ chunk, frame, baseFontSize, render }) => {
+  locale?: string;
+}> = ({ chunk, frame, baseFontSize, render, locale }) => {
   const localFrame = frame - chunk.startFrame;
   const activeWordBackground =
     render.activeWordBackground ?? render.background ?? null;
@@ -117,15 +119,20 @@ export const CaptionChunkView: React.FC<{
                 ...baseTextStyle,
                 ...displayTextStyle,
                 color:
-                  active && render.animation === "karaoke" && render.highlightColor
+                  active &&
+                  render.animation === "karaoke" &&
+                  render.highlightColor
                     ? render.highlightColor
                     : baseTextStyle.color,
                 background: active
-                  ? activeWordBackground ?? undefined
+                  ? (activeWordBackground ?? undefined)
                   : activeWordBackground
                     ? "transparent"
                     : undefined,
-                marginRight: i === chunk.words.length - 1 ? 0 : "0.3em",
+                marginInlineEnd:
+                  i === chunk.words.length - 1 || captionIsCjk(locale)
+                    ? 0
+                    : "0.3em",
               }}
             >
               {word.text}

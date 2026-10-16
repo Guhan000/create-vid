@@ -149,6 +149,8 @@ The gate requires complete human-reviewed coverage, candidate scores >=4, no per
 
 ## Scope and phase-6 handoff
 
+Phase 6–7 implementation, configuration, migration and remaining quality gates are now documented in [video-quality-phases-6-7.md](./video-quality-phases-6-7.md). That handoff supersedes the future-tense voice/music roadmap below; it does not change the outstanding phase 0–5 live quality/cost gates.
+
 The previous metadata-only editing gap is closed in the opt-in path: v2 contract, distinct shot assets, durable edits, natural narration runtime, bounded clip fitting/replacement, per-cut transitions and continuity approval are implemented. The model rollout and evaluation gates are executable and tested. The final code audit is in `docs/video-quality-phases-0-5-audit.md`.
 
 Phase 6 (multilingual voice catalog, pronunciation/accent validation and story-tuned speech) may proceed as **development** after offline verification. Production quality/cost approval still requires migrations, coordinated deployment, account/model access checks and the live evaluation above. Additional hero-candidate selection, previous-ending-frame chaining, master-clip splitting and depth-aware parallax remain optional strategies from the original plan, not prerequisites to phase 6. Music expansion remains the later music phase. No UI/theme or billing price changes were made; extra shot/model/QA costs must be checked against current credits before public rollout.

@@ -43,6 +43,7 @@ export type RenderCaptionChunk = {
 };
 
 export type RenderBackgroundMusic = {
+  envelope?: import("../music/ducking").MusicEnvelope;
   trackId: string;
   url: string;
   volume: number;
@@ -66,6 +67,7 @@ export type MainVideoInputProps = {
   title: string | null;
   scenes: RenderScene[];
   captions: {
+    locale?: string;
     styleId: CaptionStyleId;
     /** Frozen at render time so the composition is self-contained. */
     render: CaptionRender;

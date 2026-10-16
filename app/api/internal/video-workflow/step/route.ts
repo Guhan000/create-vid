@@ -255,6 +255,7 @@ async function runAction(request: VideoWorkflowExecutorRequest): Promise<unknown
         audioMp3Base64: persisted.audioMp3Base64,
         elevenLabsVoiceId: request.payload.elevenLabsVoiceId,
         modelId: expressiveSpeech?.modelId ?? ELEVEN_TTS_MODEL,
+        direction: expressiveSpeech?.direction,
         characterCount: request.payload.text.length,
         audioDurationSecs,
         voiceSpeed: timedSpeech?.voiceSpeed ?? null,
