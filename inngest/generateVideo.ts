@@ -28,6 +28,8 @@ import {
 } from "@/lib/music/catalog";
 import { alignScenesToTranscript } from "@/lib/remotion/scene-alignment";
 import { buildMainVideoInputProps } from "@/lib/remotion/build-input-props";
+import { prepareGenerationEdit } from "@/lib/video-generations/prepare-edit";
+import { isVideoQualityFailure } from "@/lib/video-quality/errors";
 import { VIDEO_FPS } from "@/lib/remotion/composition-config";
 import type { VisualTransitionPresetId } from "@/lib/remotion/transitions";
 import type { VisualTransformPresetId } from "@/lib/remotion/transforms";
@@ -130,6 +132,8 @@ function sceneClipDurationMap(params: {
   transcript: VideoGenerationTranscript;
   totalDurationSeconds: 30 | 60 | 90;
 }): Map<number, number> {
+  if (params.script.editDecisionList) return new Map(params.script.editDecisionList.shots.map((shot) =>
+    [shot.index, Math.ceil((shot.endFrame - shot.startFrame + shot.transition.frames) / params.script.editDecisionList!.fps)]));
   const aligned = alignScenesToTranscript(
     scenesForTiming(params.script),
     params.transcript,
@@ -232,6 +236,7 @@ function toNonRetriableVoiceError(error: unknown): NonRetriableError | null {
 }
 
 function toNonRetriableImageError(error: unknown): NonRetriableError | null {
+  if (isVideoQualityFailure(error)) return new NonRetriableError((error as Error).message, { cause: error });
   if (!(error instanceof Error)) {
     return null;
   }
@@ -397,7 +402,7 @@ export default inngest.createFunction(
       generationMode === "talking_character" &&
       talkingCharacterVoiceSource === "manual";
 
-    const scriptResult = await step.run(
+    let scriptResult = await step.run(
       "generate-video-script",
       async (): Promise<VideoScriptPack> => {
         return await generateVideoScriptPack({
@@ -526,6 +531,14 @@ export default inngest.createFunction(
       );
     });
 
+    scriptResult = await step.run("prepare-shot-edit", async () => {
+      try { return await prepareGenerationEdit(generationId, scriptResult); }
+      catch (error) {
+        if (isVideoQualityFailure(error)) throw new NonRetriableError((error as Error).message, { cause: error });
+        throw error;
+      }
+    });
+
     // ─── 4. Scene images (Flux Schnell, parallel per scene) ───────────────
     const musicResult = await step.run(
       "generate-and-persist-background-music",
@@ -550,7 +563,11 @@ export default inngest.createFunction(
     );
 
     await step.run("persist-music", async () => {
-      await persistMusicResult(generationId, musicResult);
+      try { await persistMusicResult(generationId, musicResult); }
+      catch (error) {
+        if (isVideoQualityFailure(error)) throw new NonRetriableError((error as Error).message, { cause: error });
+        throw error;
+      }
     });
 
     const imageResults: SceneImageResult[] =
@@ -690,6 +707,7 @@ export default inngest.createFunction(
                         );
                       }
                       return await generateAndPersistSceneVideo({
+                        minimumDurationSeconds: scene.editDurationSeconds,
                         userId,
                         generationId,
                         sceneIndex: scene.index,
@@ -1056,6 +1074,7 @@ export default inngest.createFunction(
           talkingCharacterVoiceSource === "manual") &&
           persistedScenes.length > 1);
       return buildMainVideoInputProps({
+        editDecisionList: scriptResult.editDecisionList,
         aspect,
         title: scriptResult.title,
         voiceAudioUrl: useSceneVideoAudio ? "" : voiceResult?.audioUrl ?? "",

@@ -1,16 +1,59 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { generateVideoScriptPack } from "@/lib/video-script/generate-script-pack";
+import { scriptRollout, type ScriptRollout } from "@/lib/video-script/rollout";
+import type { ScriptModelObservation } from "@/lib/video-script/telemetry";
 
 /** Both orchestrators read the persisted locale, including legacy queued payloads. */
 export async function generateVideoScriptForGeneration(
   params: Parameters<typeof generateVideoScriptPack>[0] & { generationId: string },
 ) {
-  const { data, error } = await createAdminClient()
+  const db = createAdminClient();
+  const { data, error } = await db
     .from("video_generations")
-    .select("narration_locale, generator_family, video_type, aspect")
+    .select("narration_locale, generator_family, video_type, aspect, script_rollout")
     .eq("id", params.generationId)
     .single();
   if (error || !data) throw new Error("Could not load narration settings for this generation.");
-  return generateVideoScriptPack({ ...params, narrationLocale: data.narration_locale,
-    planningEligible: data.generator_family === "faceless", mediaMode: data.video_type ?? undefined, aspect: data.aspect });
+  const input = { ...params, narrationLocale: data.narration_locale,
+    planningEligible: data.generator_family === "faceless", mediaMode: data.video_type ?? undefined, aspect: data.aspect };
+  if (input.planningEligible && process.env.VIDEO_SHOT_EDITING_ENABLED === "true" && process.env.VIDEO_SCRIPT_PLANNING_ENABLED !== "true") {
+    throw new Error("Shot editing requires VIDEO_SCRIPT_PLANNING_ENABLED before generation starts.");
+  }
+  if (!data.script_rollout && process.env.VIDEO_SCRIPT_ROLLOUT_ENABLED !== "true") return generateVideoScriptPack(input);
+  if (process.env.VIDEO_SHOT_EDITING_ENABLED === "true") throw new Error("Parity rollout and shot editing are separate stages; disable parity rollout before enabling shot editing.");
+  let assignment: ScriptRollout | null = data.script_rollout;
+  if (!assignment) {
+    const { error: saveError } = await db.from("video_generations").update({ script_rollout: scriptRollout(params.generationId) })
+      .eq("id", params.generationId).is("script_rollout", null);
+    if (saveError) throw new Error("Could not persist script rollout assignment.");
+    const { data: saved, error: readError } = await db.from("video_generations").select("script_rollout").eq("id", params.generationId).single();
+    if (readError || !saved?.script_rollout) throw new Error("Could not confirm script rollout assignment.");
+    assignment = saved.script_rollout;
+  }
+  const primaryObservations: ScriptModelObservation[] = [];
+  // Parity cohorts use identical legacy prompts: no outline/shot redesign during migration comparison.
+  let primary;
+  try {
+    primary = await generateVideoScriptPack({ ...input, planningEligible: false, modelOverride: assignment.primaryModel,
+      observe: (event) => { primaryObservations.push(event); params.observe?.(event); } });
+  } catch (error) {
+    assignment.primary = { valid: false, observations: primaryObservations };
+    const { error: saveError } = await db.from("video_generations").update({ script_rollout: assignment }).eq("id", params.generationId);
+    if (saveError) throw new Error("Script failed and evaluation persistence was unavailable.");
+    throw error;
+  }
+  assignment.primary = { valid: true, observations: primaryObservations };
+  if (assignment.shadowModel && !assignment.shadow) {
+    const observations: ScriptModelObservation[] = [];
+    try {
+      const shadow = await generateVideoScriptPack({ ...input, planningEligible: false, modelOverride: assignment.shadowModel,
+        observe: (event) => observations.push(event) });
+      assignment.shadow = { valid: true, observations, script: { title: shadow.title, fullVoiceoverScript: shadow.fullVoiceoverScript } };
+    } catch {
+      assignment.shadow = { valid: false, observations };
+    }
+  }
+  const { error: saveError } = await db.from("video_generations").update({ script_rollout: assignment }).eq("id", params.generationId);
+  if (saveError) throw new Error("Could not persist script evaluation.");
+  return primary;
 }

@@ -28,10 +28,14 @@ globalThis.__scriptTest = {
     return result;
   },
   db: { from: () => {
-    const query = { select: () => query, eq: () => query,
+    let patch, condition;
+    const query = { select: () => query, eq: () => query, is: (key, value) => { condition = [key, value]; return query; },
       single: async () => ({ data: databaseRow, error: null }),
-      update: (data) => { saved = data; return query; },
-      then: (resolve) => Promise.resolve({ error: null }).then(resolve) };
+      update: (data) => { saved = data; patch = data; return query; },
+      then: (resolve) => {
+        if (patch?.script_rollout && (!condition || databaseRow[condition[0]] === condition[1])) databaseRow.script_rollout = patch.script_rollout;
+        return Promise.resolve({ error: null }).then(resolve);
+      } };
     return query;
   } },
 };
@@ -225,10 +229,41 @@ test("migration preserves legacy rows and rejects inconsistent planning metadata
   } finally { await db.close(); }
 });
 
+test("shadow rollout persists assignment and preserves primary output on shadow failure", async () => {
+  process.env.VIDEO_SCRIPT_ROLLOUT_ENABLED = "true";
+  process.env.VIDEO_SCRIPT_SHADOW_PERCENT = "100";
+  process.env.OPENAI_SCRIPT_CONTROL_MODEL = "gpt-4.1-mini";
+  databaseRow = { narration_locale: "en-US", generator_family: "faceless", video_type: "moving", aspect: "9:16", script_rollout: null };
+  responses = [completion(script), new Error("Shadow unavailable")];
+  const result = await persisted.generateVideoScriptForGeneration({ ...params, generationId: "shadow" });
+  assert.equal(result.scriptModel, "gpt-4.1-mini");
+  assert.deepEqual(requests.map((r) => r.model), ["gpt-4.1-mini", "gpt-6-luna"]);
+  assert.deepEqual(requests[0].messages, requests[1].messages);
+  assert.equal(databaseRow.script_rollout.shadow.valid, false);
+  assert.equal(databaseRow.script_rollout.primary.valid, true);
+});
+test("rollout assignment survives env changes and records primary failures", async () => {
+  process.env.VIDEO_SCRIPT_ROLLOUT_ENABLED = "true";
+  databaseRow = { narration_locale: "en-US", generator_family: "faceless", video_type: "moving", aspect: "9:16",
+    script_rollout: { version: 1, cohort: "control", primaryModel: "gpt-4.1-mini", shadowModel: null } };
+  process.env.OPENAI_VIDEO_SCRIPT_MODEL = "different-model";
+  responses = [new Error("Primary unavailable")];
+  await assert.rejects(persisted.generateVideoScriptForGeneration({ ...params, generationId: "stable" }));
+  assert.equal(requests[0].model, "gpt-4.1-mini");
+  assert.equal(databaseRow.script_rollout.primary.valid, false);
+});
+test("parity rollout cannot accidentally run the redesigned editor", async () => {
+  process.env.VIDEO_SCRIPT_ROLLOUT_ENABLED = "true"; process.env.VIDEO_SHOT_EDITING_ENABLED = "true";
+  process.env.VIDEO_SCRIPT_PLANNING_ENABLED = "true";
+  databaseRow = { narration_locale: "en-US", generator_family: "faceless", video_type: "moving", aspect: "9:16", script_rollout: null };
+  await assert.rejects(persisted.generateVideoScriptForGeneration({ ...params, generationId: "bad-combination" }), /separate stages/);
+  assert.equal(requests.length, 0);
+});
+
 try {
   for (const { name, run } of cases) {
     requests = []; responses = []; saved = undefined;
-    for (const key of Object.keys(process.env)) if (key.startsWith("OPENAI_") || key === "VIDEO_SCRIPT_PLANNING_ENABLED") delete process.env[key];
+    for (const key of Object.keys(process.env)) if (key.startsWith("OPENAI_") || key.startsWith("VIDEO_SCRIPT_") || key === "VIDEO_SHOT_EDITING_ENABLED") delete process.env[key];
     process.env.OPENAI_API_KEY = "offline-test-key";
     await run();
     console.log(`PASS ${name}`);

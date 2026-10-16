@@ -4,12 +4,16 @@ export type VideoScriptScene = {
   imagePrompt: string;
   /** Short stock-library search phrase for providers like Pexels/Pixabay. */
   stockSearchQuery?: string | null;
+  localizedStockSearchQuery?: string | null;
+  /** Measured edit span including incoming transition handle; absent on legacy scenes. */
+  editDurationSeconds?: number;
 };
 
 /**
  * Structured script output from step 1 — JSON-only, safe to pass to later steps (TTS, visuals).
  */
 export type VideoScriptPack = {
+  editDecisionList?: import("../remotion/edit-decisions").EditDecisionList;
   narrationLocale?: string;
   scriptModel?: string;
   productionPlan?: import("./production-plan").ProductionPlan | null;

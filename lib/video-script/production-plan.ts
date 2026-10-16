@@ -1,7 +1,7 @@
 import type { VideoScriptPack } from "./types";
 
 export type ProductionPlan = {
-  version: 1;
+  version: 1 | 2;
   locale: string;
   story: {
     audience: string; objective: string; hook: string; payoff: string; callToAction: string;
@@ -12,18 +12,27 @@ export type ProductionPlan = {
     sceneIndex: number; text: string; purpose: string; emotion: string;
     emphasis: string[]; pauseAfterMs: number; pronunciation: string[];
     estimatedDurationSeconds: number;
+    pauseBeforeMs?: number;
+    introducesSubject?: boolean;
+    introducesLocation?: boolean;
   }[];
   shots: {
     index: number; beatIndex: number; anchorPhrase: string; estimatedDurationSeconds: number;
-    sourcePreference: "image" | "video" | "stock";
+    sourcePreference: "image" | "video" | "stock" | "overlay";
     subject: string; action: string; location: string; camera: string; motion: string;
     continuity: string; focalPoint: string; imagePrompt: string; videoPrompt: string;
     transitionIntent: "cut" | "match_cut" | "dissolve"; negativePrompt: string;
+    motionIntensity?: number;
+    focalCoordinates?: { x: number; y: number };
+    estimatedStartSeconds?: number;
+    estimatedEndSeconds?: number;
+    stockSearchQuery?: string;
+    localizedStockSearchQuery?: string;
   }[];
 };
 
 type Schema = {
-  type: "object" | "array" | "string" | "number" | "integer";
+  type: "object" | "array" | "string" | "number" | "integer" | "boolean";
   properties?: Record<string, Schema>; items?: Schema; enum?: readonly (string | number)[];
   required?: string[]; additionalProperties?: false;
 };
@@ -34,7 +43,7 @@ const strings: Schema = { type: "array", items: string };
 function object(properties: Record<string, Schema>): Schema {
   return { type: "object", properties, required: Object.keys(properties), additionalProperties: false };
 }
-export const productionPlanSchema = object({
+const legacyProductionPlanSchema = object({
   version: { type: "integer", enum: [1] }, locale: string,
   story: object({ audience: string, objective: string, hook: string, payoff: string,
     callToAction: string, tone: string, emotionArc: string, visualBible: string,
@@ -48,6 +57,23 @@ export const productionPlanSchema = object({
     subject: string, action: string, location: string, camera: string, motion: string,
     continuity: string, focalPoint: string, imagePrompt: string, videoPrompt: string,
     transitionIntent: { type: "string", enum: ["cut", "match_cut", "dissolve"] }, negativePrompt: string }) },
+});
+
+// v1 remains readable; new requests use the complete v2 contract.
+export const productionPlanSchema = object({
+  ...legacyProductionPlanSchema.properties!,
+  version: { type: "integer", enum: [2] },
+  beats: { type: "array", items: object({
+    ...legacyProductionPlanSchema.properties!.beats.items!.properties!,
+    pauseBeforeMs: number, introducesSubject: { type: "boolean" }, introducesLocation: { type: "boolean" },
+  }) },
+  shots: { type: "array", items: object({
+    ...legacyProductionPlanSchema.properties!.shots.items!.properties!,
+    sourcePreference: { type: "string", enum: ["image", "video", "stock", "overlay"] },
+    motionIntensity: number, focalCoordinates: object({ x: number, y: number }),
+    estimatedStartSeconds: number, estimatedEndSeconds: number,
+    stockSearchQuery: string, localizedStockSearchQuery: string,
+  }) },
 });
 
 function assertShape(value: unknown, schema: Schema, path = "plan"): void {
@@ -64,6 +90,8 @@ function assertShape(value: unknown, schema: Schema, path = "plan"): void {
     value.forEach((item, index) => assertShape(item, schema.items!, `${path}[${index}]`));
   } else if (schema.type === "string") {
     if (typeof value !== "string" || !value.trim() || value.length > 5000) fail();
+  } else if (schema.type === "boolean") {
+    if (typeof value !== "boolean") fail();
   } else if (typeof value !== "number" || !Number.isFinite(value) || (schema.type === "integer" && !Number.isInteger(value))) fail();
 }
 
@@ -76,7 +104,8 @@ export function parseStoryOutline(raw: unknown): ProductionPlan["story"] {
 
 /** Estimates are editorial intent, never authoritative audio timestamps. */
 export function parseProductionPlan(raw: unknown, script: VideoScriptPack, duration: 30 | 60 | 90, locale: string): ProductionPlan {
-  assertShape(raw, productionPlanSchema);
+  const version = (raw as { version?: unknown } | null)?.version;
+  assertShape(raw, version === 1 ? legacyProductionPlanSchema : productionPlanSchema);
   const plan = raw as ProductionPlan;
   if (plan.locale !== locale) throw new Error("Production plan locale does not match narration.");
   if (plan.beats.length !== script.scenes.length) throw new Error("Plan must cover every narration beat.");
@@ -85,6 +114,7 @@ export function parseProductionPlan(raw: unknown, script: VideoScriptPack, durat
     if (beat.sceneIndex !== scene.index || beat.text !== scene.voiceover) throw new Error("Plan changed the approved narration.");
     if (beat.estimatedDurationSeconds <= 0 || beat.pauseAfterMs < 0 || beat.pauseAfterMs > 1000) throw new Error("Invalid beat timing estimate.");
     if (beat.emphasis.some((phrase) => !beat.text.includes(phrase))) throw new Error("Emphasis must quote narration.");
+    if (plan.version === 2 && (beat.pauseBeforeMs! < 0 || beat.pauseBeforeMs! > 1000)) throw new Error("Invalid pause-before guidance.");
   });
   if (plan.beats.at(-1)?.pauseAfterMs !== 0) throw new Error("Final beat cannot have a trailing pause.");
   const [min, max] = SHOT_RANGES[duration];
@@ -100,6 +130,13 @@ export function parseProductionPlan(raw: unknown, script: VideoScriptPack, durat
     previousAnchorEnd = anchorStart + shot.anchorPhrase.length;
     previousBeat = shot.beatIndex;
     if (shot.estimatedDurationSeconds <= 0 || shot.estimatedDurationSeconds > duration) throw new Error("Invalid shot duration estimate.");
+    if (plan.version === 2) {
+      if (shot.motionIntensity! < 0 || shot.motionIntensity! > 1
+        || Object.values(shot.focalCoordinates!).some((v) => v < 0 || v > 1)) throw new Error("Invalid shot motion/focal point.");
+      const expectedStart = plan.shots.slice(0, i).reduce((sum, s) => sum + s.estimatedDurationSeconds, 0);
+      if (Math.abs(shot.estimatedStartSeconds! - expectedStart) > 0.25
+        || Math.abs(shot.estimatedEndSeconds! - expectedStart - shot.estimatedDurationSeconds) > 0.25) throw new Error("Invalid shot estimate window.");
+    }
   });
   for (const beat of plan.beats) {
     const shots = plan.shots.filter((shot) => shot.beatIndex === beat.sceneIndex);

@@ -414,6 +414,7 @@ function buildUserPrompt(params: {
  * Calls OpenAI and returns a validated {@link VideoScriptPack}.
  */
 export async function generateVideoScriptPack(params: {
+  modelOverride?: string;
   observe?: ScriptObserver;
   planningEligible?: boolean;
   mediaMode?: "moving" | "full_ai" | "stock";
@@ -434,7 +435,7 @@ export async function generateVideoScriptPack(params: {
   const sceneCount = requiredSceneCount(params.durationSeconds);
   const visualMode = params.visualMode ?? "generated";
   const profile = narrationProfile(params.narrationLocale);
-  const model = scriptModel();
+  const model = params.modelOverride ?? scriptModel();
   const planningEnabled = params.planningEligible !== false && process.env.VIDEO_SCRIPT_PLANNING_ENABLED === "true";
   const storyOutline = planningEnabled ? await createStoryOutline({
     prompt: params.prompt, scriptMode: params.scriptMode, durationSeconds: params.durationSeconds,

@@ -14,6 +14,7 @@ import type {
 } from "@/lib/types/database";
 import type { VideoScriptPack } from "@/lib/video-script/types";
 import { buildAudioTimeline } from "@/lib/remotion/audio-timeline";
+import { prepareVisualAnchor } from "@/lib/scene-images/visual-anchor";
 
 /** Convert the OpenAI script pack into the JSONB scene array we store. */
 function scenesFromScript(script: VideoScriptPack): VideoGenerationScene[] {
@@ -22,6 +23,7 @@ function scenesFromScript(script: VideoScriptPack): VideoGenerationScene[] {
     voiceover: scene.voiceover,
     imagePrompt: scene.imagePrompt,
     stockSearchQuery: scene.stockSearchQuery ?? null,
+    localizedStockSearchQuery: scene.localizedStockSearchQuery ?? null,
     image: null,
     video: null,
   }));
@@ -60,6 +62,8 @@ export async function persistScriptResult(
       production_plan: script.productionPlan ?? null,
       planning_status: script.planningStatus ?? null,
       audio_timeline: null,
+      edit_decision_list: null,
+      visual_anchor: null,
       scenes: scenesFromScript(script),
       current_step: nextStep,
     })
@@ -139,6 +143,8 @@ export async function persistMusicResult(
   if (error) {
     throw new Error(`Failed to persist music for ${generationId}: ${error.message}`);
   }
+  // Both orchestration engines await this step before their parallel image jobs.
+  await prepareVisualAnchor(generationId);
 }
 
 /**
@@ -162,6 +168,7 @@ function scenesFromVisualResults(
       voiceover: scene.voiceover,
       imagePrompt: scene.imagePrompt,
       stockSearchQuery: scene.stockSearchQuery ?? null,
+      localizedStockSearchQuery: scene.localizedStockSearchQuery ?? null,
       image: image
         ? {
             url: image.imageUrl,
@@ -169,6 +176,7 @@ function scenesFromVisualResults(
             predictionId: image.predictionId,
             modelId: image.modelId,
             contentType: image.contentType,
+            qualityReview: image.qualityReview,
           }
         : null,
       video: video

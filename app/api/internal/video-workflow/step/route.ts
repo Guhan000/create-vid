@@ -15,6 +15,8 @@ import {
 } from "@/lib/gameplay/catalog";
 import { generateAndPersistBackgroundMusic } from "@/lib/music/persist-background-music";
 import { buildMainVideoInputProps } from "@/lib/remotion/build-input-props";
+import { prepareGenerationEdit } from "@/lib/video-generations/prepare-edit";
+import { isVideoQualityFailure } from "@/lib/video-quality/errors";
 import {
   LambdaRateLimitError,
   triggerRemotionRender,
@@ -96,6 +98,7 @@ function isNonRetriableByMessage(
   category: VideoWorkflowStepCategory,
   error: unknown,
 ): boolean {
+  if (isVideoQualityFailure(error)) return true;
   if (!(error instanceof Error)) {
     return false;
   }
@@ -394,6 +397,8 @@ async function runAction(request: VideoWorkflowExecutorRequest): Promise<unknown
     case "generate_talking_character_video":
       return await generateAndPersistTalkingCharacterVideo(request.payload);
 
+    case "prepare_edit":
+      return prepareGenerationEdit(request.payload.generationId, request.payload.script);
     case "build_remotion_input":
       return buildMainVideoInputProps(request.payload);
 

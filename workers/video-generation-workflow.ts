@@ -301,6 +301,8 @@ function sceneClipDurationMap(params: {
   transcript: TranscriptionStepResult;
   totalDurationSeconds: 30 | 60 | 90;
 }): Map<number, number> {
+  if (params.script.editDecisionList) return new Map(params.script.editDecisionList.shots.map((shot) =>
+    [shot.index, Math.ceil((shot.endFrame - shot.startFrame + shot.transition.frames) / params.script.editDecisionList!.fps)]));
   const normalizedTranscript: VideoGenerationTranscript = {
     text: params.transcript.text,
     languageCode: params.transcript.languageCode,
@@ -562,6 +564,7 @@ async function generateVideos(params: {
           {
             action: "generate_scene_video",
             payload: {
+              minimumDurationSeconds: scene.editDurationSeconds,
               userId,
               generationId,
               sceneIndex: scene.index,
@@ -874,7 +877,7 @@ export class VideoGenerationWorkflow extends WorkflowEntrypoint<
       const usesPresenterSceneVoice =
         payload.generationMode === "talking_character" &&
         (payload.talkingCharacterVoiceSource ?? "manual") !== "video";
-      const script = await executorStep<VideoScriptPack>(
+      let script = await executorStep<VideoScriptPack>(
         step,
         this.env,
         "generate-video-script",
@@ -993,6 +996,10 @@ export class VideoGenerationWorkflow extends WorkflowEntrypoint<
         PERSIST_RETRY,
       );
 
+      script = await executorStep<VideoScriptPack>(step, this.env, "prepare-shot-edit", {
+        action: "prepare_edit", payload: { generationId: payload.generationId, script },
+      }, PERSIST_RETRY);
+
       const music = await executorStep<BackgroundMusicStepResult | null>(
         step,
         this.env,
@@ -1057,6 +1064,7 @@ export class VideoGenerationWorkflow extends WorkflowEntrypoint<
         {
           action: "build_remotion_input",
           payload: {
+            editDecisionList: script.editDecisionList,
             aspect: payload.aspect,
             title: script.title,
             voiceAudioUrl: useSceneVideoAudio ? "" : voice?.audioUrl ?? "",

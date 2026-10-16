@@ -6,8 +6,18 @@ export async function readScriptPlan(generationId: string) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Sign in to read script planning metadata.");
   const { data, error } = await supabase.from("video_generations")
-    .select("narration_locale, script_model, production_plan, planning_status, audio_timeline")
+    .select("narration_locale, script_model, production_plan, planning_status, audio_timeline, visual_anchor, edit_decision_list, script_rollout")
     .eq("id", generationId).eq("user_id", user.id).single();
   if (error || !data) throw new Error("Could not read script planning metadata.");
+  return data;
+}
+
+export async function readVisualReviews(generationId: string) {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error("Sign in to read visual reviews.");
+  const { data, error } = await supabase.from("video_asset_reviews").select("*")
+    .eq("generation_id", generationId).eq("user_id", user.id).order("scene_index");
+  if (error) throw new Error("Could not read visual quality reviews.");
   return data;
 }

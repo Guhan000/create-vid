@@ -11,7 +11,7 @@ export type AudioTimeline = {
 };
 
 /** Split spoken text at ordered plan anchors; retain introductory text in the first shot. */
-function shotSegments(plan: ProductionPlan): NarrationSegment[] {
+export function shotSegments(plan: ProductionPlan): NarrationSegment[] {
   return plan.beats.flatMap((beat) => {
     const shots = plan.shots.filter((shot) => shot.beatIndex === beat.sceneIndex);
     let cursor = 0;

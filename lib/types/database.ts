@@ -160,6 +160,7 @@ export type VideoContentType = "video/mp4";
 
 /** Persisted scene image — mirrors `SceneImageResult`. */
 export type VideoGenerationSceneImage = {
+  qualityReview?: import("@/lib/video-quality/visual-review").VisualReview;
   url: string;
   objectKey: string;
   predictionId: string;
@@ -191,6 +192,7 @@ export type VideoGenerationSceneVideo = {
 
 /** A single beat of the video: script + (eventually) image. Persisted inside `scenes` jsonb. */
 export type VideoGenerationScene = {
+  localizedStockSearchQuery?: string | null;
   index: number;
   voiceover: string;
   imagePrompt: string;
@@ -218,6 +220,9 @@ export type VideoGenerationTranscript = {
 };
 
 export type VideoGenerationRow = {
+  edit_decision_list: import("@/lib/remotion/edit-decisions").EditDecisionList | null;
+  script_rollout: import("@/lib/video-script/rollout").ScriptRollout | null;
+  visual_anchor: import("@/lib/scene-images/visual-anchor").VisualAnchor | null;
   audio_timeline: import("@/lib/remotion/audio-timeline").AudioTimeline | null;
   narration_locale: string;
   script_model: string | null;
@@ -524,6 +529,10 @@ export type BillingPlanChangeRow = {
 };
 type BillingWebhookRow = { provider: string; event_id: string; event_type: string; processed_at: string };
 type BillingReversalRow = { provider: string; payment_id: string; reason: string; created_at: string };
+export type VideoAssetReviewRow = {
+  generation_id: string; user_id: string; asset_id: string; scene_index: number; asset_url: string;
+  review: import("@/lib/video-quality/visual-review").VisualReview; created_at: string;
+};
 type BillingTable<T, K extends keyof T> = { Row: T; Insert: Omit<T, K> & Partial<Pick<T, K>>; Update: Partial<T>; Relationships: [] };
 
 /** Fixed-window counters for the public LLM tools (service role only). */
@@ -576,6 +585,7 @@ export type Database = {
         Update: CreditTransactionUpdate;
         Relationships: [];
       };
+      video_asset_reviews: BillingTable<VideoAssetReviewRow, "created_at">;
       video_generations: {
         Row: VideoGenerationRow;
         Insert: VideoGenerationInsert;

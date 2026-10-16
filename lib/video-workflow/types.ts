@@ -80,6 +80,7 @@ export type VideoWorkflowStepCategory =
   | "render";
 
 export type VideoWorkflowExecutorRequest =
+  | { action: "prepare_edit"; payload: { generationId: string; script: VideoScriptPack } }
   | {
       action: "generate_script";
       payload: Pick<
@@ -186,6 +187,7 @@ export type VideoWorkflowExecutorRequest =
   | {
       action: "generate_scene_video";
       payload: {
+        minimumDurationSeconds?: number;
         userId: string;
         generationId: string;
         sceneIndex: number;
@@ -271,6 +273,7 @@ export type VideoWorkflowExecutorRequest =
   | {
       action: "build_remotion_input";
       payload: {
+        editDecisionList?: import("@/lib/remotion/edit-decisions").EditDecisionList;
         aspect: VideoGenerationAspect;
         title: string | null;
         voiceAudioUrl: string;

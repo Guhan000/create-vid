@@ -5,7 +5,13 @@
   "scripts": {
     "test:video-script": "node tests/video-script/contracts.test.mjs",
     "test:video-timing": "node tests/video-script/alignment.test.mjs",
+    "test:video-visuals": "node tests/video-script/visual-models.test.mjs",
+    "eval:video-visuals": "node scripts/evaluate-visual-models.mjs",
     "eval:video-script": "node scripts/evaluate-video-scripts.mjs",
+    "eval:video-quality": "node scripts/evaluate-video-quality.mjs",
+    "eval:video-frames": "node scripts/review-video-frames.mjs",
+    "test:video-quality": "node tests/video-script/quality-pipeline.test.mjs",
+    "test:video-render": "node tests/video-script/render-smoke.test.mjs",
     "dev": "next dev",
     "build": "next build",
     "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",

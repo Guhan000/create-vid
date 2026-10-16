@@ -1,8 +1,10 @@
 import type { SceneAnimation } from "../lib/remotion/types";
+import { directedStillStyle, type DirectedStillMotion } from "../lib/remotion/still-motion";
 import type { VisualTransformPresetId } from "../lib/remotion/transforms";
 import { normalizeVisualTransformPreset } from "../lib/remotion/transforms";
 import {
   AbsoluteFill,
+  Freeze,
   Img,
   Loop,
   OffthreadVideo,
@@ -18,6 +20,7 @@ import {
  * (first ~12 frames) so the scene then settles for readability.
  */
 export const Scene: React.FC<{
+  directedMotion?: DirectedStillMotion;
   sourceType: "image" | "video";
   imageUrl: string;
   videoUrl?: string | null;
@@ -25,10 +28,13 @@ export const Scene: React.FC<{
   videoPlaybackRate?: number;
   videoMuted?: boolean;
   videoShouldLoop?: boolean;
+  videoPlayFrames?: number;
+  videoHoldFrames?: number;
   transformPreset?: VisualTransformPresetId | null;
   animation: SceneAnimation;
   durationInFrames: number;
 }> = ({
+  directedMotion,
   sourceType,
   imageUrl,
   videoUrl,
@@ -36,6 +42,8 @@ export const Scene: React.FC<{
   videoPlaybackRate = 1,
   videoMuted = true,
   videoShouldLoop = false,
+  videoPlayFrames,
+  videoHoldFrames,
   transformPreset,
   animation,
   durationInFrames,
@@ -84,11 +92,13 @@ export const Scene: React.FC<{
             durationInFrames={videoLoopFrames}
           />
         ) : (
-          <SceneVideo
-            src={videoUrl}
-            muted={videoMuted}
-            playbackRate={videoPlaybackRate}
-          />
+          <Freeze frame={Math.max(0, (videoPlayFrames ?? durationInFrames) - 1)} active={Boolean(videoHoldFrames && frame >= (videoPlayFrames ?? durationInFrames))}>
+            <SceneVideo
+              src={videoUrl}
+              muted={videoMuted}
+              playbackRate={videoPlaybackRate}
+            />
+          </Freeze>
         )
       ) : (
         <Img
@@ -102,6 +112,7 @@ export const Scene: React.FC<{
             objectFit: "cover",
             transform,
             opacity,
+            ...(directedMotion ? directedStillStyle(directedMotion, frame, durationInFrames) : {}),
             willChange: "transform, opacity",
           }}
         />

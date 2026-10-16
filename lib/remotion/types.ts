@@ -9,6 +9,10 @@ import type { VideoGenerationAspectId } from "../types/database";
 export type SceneAnimation = "fadeIn" | "zoomIn" | "slideUp" | "slideDown";
 
 export type RenderScene = {
+  editTransition?: import("./edit-decisions").EditDecision["transition"];
+  videoPlayFrames?: number;
+  videoHoldFrames?: number;
+  directedMotion?: import("./still-motion").DirectedStillMotion;
   index: number;
   sourceType: "image" | "video";
   imageUrl: string;

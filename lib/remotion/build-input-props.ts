@@ -14,6 +14,8 @@ import {
 import { secondsToFrames, VIDEO_FPS } from "@/lib/remotion/composition-config";
 import { contiguousFrameWindows } from "./frame-windows";
 import { narrationSourceDuration } from "./narration-alignment";
+import { inferStillMotion } from "./still-motion";
+import { fitEditedClip, validateEditDecisionList, type EditDecisionList } from "./edit-decisions";
 import {
   alignScenesToTranscript,
   type AlignedScene,
@@ -51,6 +53,7 @@ function pickSceneAnimation(index: number): SceneAnimation {
 }
 
 export type BuildInputPropsInput = {
+  editDecisionList?: EditDecisionList;
   aspect: VideoGenerationAspectId;
   title: string | null;
   voiceAudioUrl: string;
@@ -210,12 +213,18 @@ function alignScenesToSceneDurations(
 export function buildMainVideoInputProps(
   input: BuildInputPropsInput,
 ): MainVideoInputProps {
-  const totalSec = input.targetDurationSeconds;
+  const edits = input.editDecisionList;
+  if (edits) validateEditDecisionList(edits, input.scenes.map((s) => s.index), transcriptDurationSeconds(input.transcript));
+  const totalSec = edits ? edits.durationInFrames / VIDEO_FPS : input.targetDurationSeconds;
   const usesFixedSceneTiming =
     input.sceneTimingMode === "equal" ||
     input.sceneTimingMode === "scene_duration";
-  const aligned =
-    input.sceneTimingMode === "equal"
+  const aligned = edits ? input.scenes.map((scene, i) => ({
+    index: scene.index, voiceover: scene.voiceover, imagePrompt: scene.imagePrompt,
+    imageUrl: scene.image?.url ?? null, videoUrl: scene.video?.url ?? null,
+    videoDurationSeconds: scene.video?.sourceDurationSeconds ?? scene.video?.durationSeconds ?? null,
+    videoMuted: true, startSec: edits.shots[i].startFrame / VIDEO_FPS, endSec: edits.shots[i].endFrame / VIDEO_FPS,
+  })) : input.sceneTimingMode === "equal"
       ? alignScenesEqually(input.scenes, totalSec)
       : input.sceneTimingMode === "scene_duration"
         ? alignScenesToSceneDurations(input.scenes, totalSec)
@@ -231,8 +240,8 @@ export function buildMainVideoInputProps(
           aligned[aligned.length - 1]?.endSec ||
           totalSec,
       );
-  const timingScale = usesFixedSceneTiming ? 1 : totalSec / sourceDurationSec;
-  const voicePlaybackRate = input.voiceAudioUrl
+  const timingScale = edits || usesFixedSceneTiming ? 1 : totalSec / sourceDurationSec;
+  const voicePlaybackRate = input.voiceAudioUrl && !edits
     ? clampPlaybackRate(sourceDurationSec / totalSec)
     : 1;
   const durationInFrames = secondsToFrames(totalSec);
@@ -240,6 +249,7 @@ export function buildMainVideoInputProps(
   const renderableAlignedScenes = aligned.filter((s) =>
     Boolean(input.preferSceneVideo ? s.videoUrl : s.imageUrl),
   );
+  if (edits && renderableAlignedScenes.length !== edits.shots.length) throw new Error("An edited shot is missing its asset; replacement is required.");
   const windows = contiguousFrameWindows(renderableAlignedScenes.map((scene) =>
     scaleSeconds(scene.endSec, timingScale, totalSec)), durationInFrames, VIDEO_FPS);
 
@@ -258,13 +268,22 @@ export function buildMainVideoInputProps(
               fallbackRate: 1,
             })
           : 1;
+      const edit = edits?.shots[i];
+      const clip = edit && input.preferSceneVideo ? fitEditedClip(s.videoDurationSeconds ?? 0,
+        endFrame - startFrame + edit.transition.frames) : null;
       return {
+        ...(edit ? { editTransition: edit.transition,
+          directedMotion: { ...inferStillMotion(edit.motion), focalPoint: input.scenes[i].image?.qualityReview?.focalPoint ?? edit.focalPoint,
+            intensity: edit.motionIntensity, focalSource: "provided" as const },
+          ...(clip ? { videoPlayFrames: clip.playFrames, videoHoldFrames: clip.holdFrames } : {}) } : {}),
+        ...(!edit && !input.preferSceneVideo && process.env.VIDEO_DIRECTED_STILL_MOTION_ENABLED === "true"
+          ? { directedMotion: inferStillMotion(s.imagePrompt, input.transformPreset) } : {}),
         index: s.index,
         sourceType: input.preferSceneVideo ? "video" : "image",
         imageUrl: s.imageUrl ?? "",
         videoUrl: s.videoUrl,
         videoDurationSeconds: s.videoDurationSeconds,
-        videoPlaybackRate,
+        videoPlaybackRate: clip?.rate ?? videoPlaybackRate,
         videoMuted: s.videoMuted,
         videoShouldLoop: Boolean(input.loopSceneVideo),
         transformPreset: input.preferSceneVideo
