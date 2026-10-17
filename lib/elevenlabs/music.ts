@@ -1,4 +1,5 @@
 import { ElevenLabsClient } from "@elevenlabs/elevenlabs-js";
+import { assertMasteringReady } from "@/lib/audio-mastering/client";
 import { readableStreamToBuffer } from "./stream-to-buffer";
 import { musicModel } from "./model-routing";
 import type { MusicCompositionPlan } from "@/lib/music/composition-plan";
@@ -25,6 +26,7 @@ export async function composeBackgroundMusicToMp3(params: {
   }
 
   const durationMs = clampMusicLengthMs(params.durationSeconds);
+  await assertMasteringReady();
   const modelId = params.modelId ?? musicModel();
   if (modelId === "music_v2_5") {
     // The installed SDK predates chunk-based plans; use the documented wire schema.

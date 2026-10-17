@@ -1,9 +1,16 @@
 export type VoiceDirectionMetadata = {
-  version: 1; locale: string; requestedModel: string; actualModel: string;
-  directed: boolean; performance: string; fallback: boolean;
+  version: 1;
+  locale: string;
+  requestedModel: string;
+  actualModel: string;
+  directed: boolean;
+  performance: string;
+  fallback: boolean;
+  beats?: import("./story-director").StoryDirection[];
 };
 
 export type VoiceoverStepResult = {
+  mastering?: import("@/lib/audio-mastering/contract").MasteringReport;
   direction?: VoiceDirectionMetadata;
   format: "audio/mpeg";
   audioUrl: string | null;

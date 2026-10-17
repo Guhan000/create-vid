@@ -12,6 +12,11 @@ export type MusicCompositionPlan = {
 };
 
 export type MusicPalette = {
+  mood?: string;
+  energy?: "low" | "mid" | "high";
+  bpmRange?: [number, number];
+  narrativeUseCase?: string;
+  presentation?: "cinematic" | "social";
   genre?: string;
   instruments?: string[];
   culturalProfile?: string;
@@ -26,6 +31,11 @@ export function parseMusicPalette(raw: unknown): MusicPalette {
     throw new Error("Invalid music palette.");
   const palette = raw as MusicPalette;
   const allowed = new Set([
+    "mood",
+    "energy",
+    "bpmRange",
+    "narrativeUseCase",
+    "presentation",
     "genre",
     "instruments",
     "culturalProfile",
@@ -36,7 +46,12 @@ export function parseMusicPalette(raw: unknown): MusicPalette {
   ]);
   if (Object.keys(raw).some((key) => !allowed.has(key)))
     throw new Error("Unknown music palette field.");
-  for (const text of [palette.genre, palette.culturalProfile]) {
+  for (const text of [
+    palette.genre,
+    palette.culturalProfile,
+    palette.mood,
+    palette.narrativeUseCase,
+  ]) {
     if (text !== undefined && (typeof text !== "string" || text.length > 160))
       throw new Error("Invalid music palette text.");
   }
@@ -64,6 +79,32 @@ export function parseMusicPalette(raw: unknown): MusicPalette {
     throw new Error("Invalid brightness.");
   if (palette.loopable !== undefined && typeof palette.loopable !== "boolean")
     throw new Error("Invalid loopability.");
+  if (
+    palette.energy !== undefined &&
+    !["low", "mid", "high"].includes(palette.energy)
+  )
+    throw new Error("Invalid energy.");
+  if (
+    palette.presentation !== undefined &&
+    !["cinematic", "social"].includes(palette.presentation)
+  )
+    throw new Error("Invalid presentation.");
+  if (
+    palette.bpmRange !== undefined &&
+    (!Array.isArray(palette.bpmRange) ||
+      palette.bpmRange.length !== 2 ||
+      palette.bpmRange.some(
+        (bpm) => !Number.isFinite(bpm) || bpm < 40 || bpm > 200,
+      ) ||
+      palette.bpmRange[0] > palette.bpmRange[1])
+  )
+    throw new Error("Invalid BPM range.");
+  if (
+    palette.bpm !== undefined &&
+    palette.bpmRange &&
+    (palette.bpm < palette.bpmRange[0] || palette.bpm > palette.bpmRange[1])
+  )
+    throw new Error("BPM must be within range.");
   return palette;
 }
 
@@ -80,10 +121,15 @@ export function buildMusicCompositionPlan(params: {
     throw new Error("Story music must be 3–120 seconds.");
   const p = parseMusicPalette(params.palette ?? {});
   const styles = [
-    params.track.mood,
+    p.mood ?? params.track.mood,
+    `${p.energy ?? params.track.intensity} energy`,
+    p.narrativeUseCase ? `Narrative use: ${p.narrativeUseCase}` : undefined,
+    p.presentation ? `${p.presentation} arrangement` : undefined,
     params.track.description,
     ...params.track.tags,
-    `${p.bpm ?? params.track.bpm} BPM`,
+    p.bpmRange
+      ? `${p.bpmRange[0]}–${p.bpmRange[1]} BPM${p.bpm ? `, target ${p.bpm}` : ""}`
+      : `${p.bpm ?? params.track.bpm} BPM`,
     "instrumental backing; space for narration",
     p.genre,
     p.culturalProfile

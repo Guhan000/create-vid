@@ -1,10 +1,12 @@
 import { buildGenerationAssetKey } from "@/lib/r2/object-keys";
 import { uploadPublicMp3 } from "@/lib/r2/upload-public-mp3";
+import { masterAudioBuffer } from "@/lib/audio-mastering/client";
 
 export type PersistedVoiceAudio = {
   audioUrl: string;
   audioObjectKey: string;
   audioMp3Base64: null;
+  mastering?: import("@/lib/audio-mastering/contract").MasteringReport;
 };
 
 /**
@@ -23,9 +25,15 @@ export async function persistVoiceMp3(params: {
     generationId: params.generationId,
     filename: params.filename ?? "voiceover.mp3",
   });
+  const mastered = await masterAudioBuffer(params.buffer, "voice");
   const audioUrl = await uploadPublicMp3({
     objectKey,
-    body: params.buffer,
+    body: mastered.buffer,
   });
-  return { audioUrl, audioObjectKey: objectKey, audioMp3Base64: null };
+  return {
+    audioUrl,
+    audioObjectKey: objectKey,
+    audioMp3Base64: null,
+    mastering: mastered.report,
+  };
 }

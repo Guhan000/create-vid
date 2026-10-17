@@ -14,6 +14,13 @@ function configuredModel(
 export function narrationModel(): string {
   return configuredModel("ELEVENLABS_NARRATION_MODEL", NARRATORS, "eleven_v3");
 }
+export function timedSpeechModel(): string {
+  return configuredModel(
+    "ELEVENLABS_TIMED_MODEL",
+    PREVIEWS,
+    "eleven_turbo_v2_5",
+  );
+}
 export function previewModel(languageCode?: string): string {
   const model = configuredModel(
     "ELEVENLABS_PREVIEW_MODEL",

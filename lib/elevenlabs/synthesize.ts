@@ -1,8 +1,14 @@
 import { ElevenLabsClient } from "@elevenlabs/elevenlabs-js";
-import { directStoryForSpeech, type VoiceStorySegment } from "./story-director";
+import { assertMasteringReady } from "@/lib/audio-mastering/client";
+import {
+  directStoryPerformance,
+  type StoryDirection,
+  type VoiceStorySegment,
+} from "./story-director";
 import { readableStreamToBuffer } from "./stream-to-buffer";
 import {
   narrationModel,
+  timedSpeechModel,
   supportsPerformanceTags,
   supportsNarrationLanguage,
 } from "./model-routing";
@@ -104,6 +110,7 @@ export async function synthesizeSpeechToMp3(params: {
   }
 
   const client = new ElevenLabsClient({ apiKey });
+  await assertMasteringReady();
   const stream = await client.textToSpeech.convert(params.elevenLabsVoiceId, {
     text: params.text,
     modelId: params.modelId ?? ELEVEN_TTS_MODEL,
@@ -144,6 +151,7 @@ export async function synthesizeExpressiveStoryToMp3(params: {
 }> {
   let speechText = params.text;
   let directed = false;
+  let beatDirections: StoryDirection[] = [];
   const context =
     process.env.VIDEO_STORY_VOICE_ENABLED === "true"
       ? await readGenerationAudioContext(params.generationId)
@@ -176,6 +184,7 @@ export async function synthesizeExpressiveStoryToMp3(params: {
           requestedModel: modelId,
           actualModel,
           directed: wasDirected,
+          beats: wasDirected ? beatDirections : [],
           performance: profile.name,
           fallback: actualModel !== modelId,
         }
@@ -183,7 +192,7 @@ export async function synthesizeExpressiveStoryToMp3(params: {
 
   if (supportsPerformanceTags(modelId)) {
     try {
-      speechText = await directStoryForSpeech({
+      const performance = await directStoryPerformance({
         fullText: params.text,
         segments: params.storySegments,
         context: enhanced
@@ -194,6 +203,8 @@ export async function synthesizeExpressiveStoryToMp3(params: {
             }
           : undefined,
       });
+      speechText = performance.text;
+      beatDirections = performance.directions;
       directed = true;
     } catch (error) {
       console.warn("Voice direction failed; using clean narration.", {
@@ -213,11 +224,19 @@ export async function synthesizeExpressiveStoryToMp3(params: {
       // Natural v3 stability balances tag adherence with repeatable narration.
       voiceSettings: enhanced
         ? {
-            stability: profile.stability,
-            speed: profile.speed,
+            stability: beatDirections.length
+              ? Math.round(
+                  (beatDirections.reduce(
+                    (sum, b) => sum + (b.stability ?? 0.5),
+                    0,
+                  ) /
+                    beatDirections.length) *
+                    2,
+                ) / 2
+              : profile.stability,
             ...(supportsPerformanceTags(modelId)
               ? {}
-              : { style: profile.style }),
+              : { style: profile.style, speed: profile.speed }),
           }
         : { stability: 0.5 },
       seed: stableSpeechSeed(params.generationId),
@@ -268,7 +287,9 @@ export async function synthesizeSpeechToTargetDurationMp3(params: {
   buffer: Buffer;
   audioDurationSecs: number | null;
   voiceSpeed: number;
+  modelId: string;
 }> {
+  const modelId = timedSpeechModel();
   let voiceSpeed = initialVoiceSpeed({
     text: params.text,
     targetDurationSeconds: params.targetDurationSeconds,
@@ -277,6 +298,7 @@ export async function synthesizeSpeechToTargetDurationMp3(params: {
     text: params.text,
     elevenLabsVoiceId: params.elevenLabsVoiceId,
     voiceSettings: { speed: voiceSpeed },
+    modelId,
   });
   let audioDurationSecs = estimateElevenLabsMp3DurationSeconds(buffer);
 
@@ -295,10 +317,11 @@ export async function synthesizeSpeechToTargetDurationMp3(params: {
         text: params.text,
         elevenLabsVoiceId: params.elevenLabsVoiceId,
         voiceSettings: { speed: voiceSpeed },
+        modelId,
       });
       audioDurationSecs = estimateElevenLabsMp3DurationSeconds(buffer);
     }
   }
 
-  return { buffer, audioDurationSecs, voiceSpeed };
+  return { buffer, audioDurationSecs, voiceSpeed, modelId };
 }

@@ -30,10 +30,8 @@ const { listElevenLabsVoices } = await loadScriptModule(
   "lib/elevenlabs/voices.ts",
   [plugin],
 );
-const { synthesizeExpressiveStoryToMp3 } = await loadScriptModule(
-  "lib/elevenlabs/synthesize.ts",
-  [plugin],
-);
+const { synthesizeExpressiveStoryToMp3, synthesizeSpeechToTargetDurationMp3 } =
+  await loadScriptModule("lib/elevenlabs/synthesize.ts", [plugin]);
 const { composeBackgroundMusicToMp3 } = await loadScriptModule(
   "lib/elevenlabs/music.ts",
   [plugin],
@@ -231,6 +229,35 @@ test("multilingual-v2 gets clean narration without performance tags", async () =
   await synthesizeExpressiveStoryToMp3(speechParams);
   assert.equal(calls[0].text, speechParams.text);
   assert.equal(calls.length, 1);
+});
+test("story performance records validated beat controls and avoids unsupported global speed/style", async () => {
+  process.env.VIDEO_STORY_VOICE_ENABLED = "true";
+  const result = await synthesizeExpressiveStoryToMp3(speechParams);
+  assert.equal(result.direction.beats[0].pace, "slow");
+  assert.equal(result.direction.beats[0].stability, 0.5);
+  assert.match(calls[0].text, /\[slowly\]/);
+  assert.equal(calls[0].voiceSettings.speed, undefined);
+  assert.equal(calls[0].voiceSettings.style, undefined);
+});
+test("timed Flash selection is used for both bounded timing attempts and returned provenance", async () => {
+  process.env.ELEVENLABS_TIMED_MODEL = "eleven_flash_v2_5";
+  globalThis.__audio.speech = async (id, params) => {
+    calls.push({ id, ...params });
+    return stream(new Uint8Array(320000));
+  };
+  const result = await synthesizeSpeechToTargetDurationMp3({
+    text: "A short story",
+    elevenLabsVoiceId: "same-speaker",
+    targetDurationSeconds: 10,
+  });
+  assert.equal(result.modelId, "eleven_flash_v2_5");
+  assert.equal(calls.length, 2);
+  assert.ok(
+    calls.every(
+      (call) =>
+        call.modelId === "eleven_flash_v2_5" && call.id === "same-speaker",
+    ),
+  );
 });
 test("music plans preserve millisecond totals and every section is at least 3s", () => {
   for (const duration of [3, 14.99, 15, 21.111, 30, 60, 90, 120]) {
@@ -491,7 +518,18 @@ try {
             finish_reason: "stop",
             message: {
               content: JSON.stringify({
-                directions: [{ index: 1, tone: "warm", pauseAfter: "none" }],
+                directions: [
+                  {
+                    index: 1,
+                    tone: "warm",
+                    pauseAfter: "none",
+                    energy: "low",
+                    pace: "slow",
+                    emphasis: [],
+                    stability: 0.5,
+                    expression: 0.3,
+                  },
+                ],
               }),
             },
           },

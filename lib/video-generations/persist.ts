@@ -65,6 +65,8 @@ export async function persistScriptResult(
       edit_decision_list: null,
       visual_anchor: null,
       voice_direction: null,
+      voice_mastering: null,
+      audio_mastering: null,
       music_generation: null,
       scenes: scenesFromScript(script),
       current_step: nextStep,
@@ -86,6 +88,7 @@ export async function persistVoiceResult(
       voice_id: voice.elevenLabsVoiceId,
       voice_tts_model: voice.modelId,
       voice_direction: voice.direction ?? null,
+      voice_mastering: voice.mastering ?? null,
       voice_audio_url: voice.audioUrl,
       voice_audio_object_key: voice.audioObjectKey,
       voice_character_count: voice.characterCount,
@@ -396,6 +399,7 @@ export async function persistVideoAndComplete(
     .from("video_generations")
     .update({
       video_url: result.outputUrl,
+      audio_mastering: result.mastering ?? null,
       video_object_key: result.outKey,
       video_size_bytes: result.outputSizeInBytes,
       video_duration_secs: Number.isFinite(videoDurationSecs)

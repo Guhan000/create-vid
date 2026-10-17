@@ -9,11 +9,13 @@ import {
 import { readGenerationAudioContext } from "@/lib/video-generations/audio-context";
 import { narrationSourceDuration } from "@/lib/remotion/narration-alignment";
 import { musicModel } from "@/lib/elevenlabs/model-routing";
+import { masterAudioBuffer } from "@/lib/audio-mastering/client";
 
 const PUBLIC_AUDIO_READINESS_ATTEMPTS = 6;
 const PUBLIC_AUDIO_READINESS_DELAY_MS = 350;
 
 export type MusicGenerationMetadata = {
+  mastering?: import("@/lib/audio-mastering/contract").MasteringReport;
   version: 1;
   modelId: string;
   durationSeconds: number;
@@ -158,9 +160,10 @@ export async function generateAndPersistBackgroundMusic(params: {
     generationId: params.generationId,
     filename: `music-${track.id}.mp3`,
   });
+  const mastered = await masterAudioBuffer(buffer, "music");
   const audioUrl = await uploadPublicMp3({
     objectKey,
-    body: buffer,
+    body: mastered.buffer,
   });
   await assertPublicAudioIsReadable(audioUrl);
 
@@ -170,6 +173,7 @@ export async function generateAndPersistBackgroundMusic(params: {
       modelId,
       durationSeconds: musicDurationSeconds,
       compositionPlan: compositionPlan ?? null,
+      mastering: mastered.report,
     },
     trackId: track.id,
     audioUrl,

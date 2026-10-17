@@ -23,10 +23,15 @@ type StoryTone =
 
 type StoryPause = "none" | "short" | "long";
 
-type StoryDirection = {
+export type StoryDirection = {
   index: number;
   tone: StoryTone;
   pauseAfter: StoryPause;
+  energy?: "low" | "medium" | "high";
+  pace?: "slow" | "normal" | "fast";
+  emphasis?: string[];
+  stability?: number;
+  expression?: number;
 };
 
 const TONES = new Set<StoryTone>([
@@ -74,9 +79,10 @@ function normalizeWhitespace(text: string): string {
   return text.trim().replace(/\s+/g, " ");
 }
 
-function parseDirections(
+export function parseDirections(
   raw: unknown,
   segments: VoiceStorySegment[],
+  rich = false,
 ): StoryDirection[] {
   if (!raw || typeof raw !== "object" || !("directions" in raw)) {
     throw new Error("Voice director response is missing directions.");
@@ -97,6 +103,11 @@ function parseDirections(
       index?: unknown;
       tone?: unknown;
       pauseAfter?: unknown;
+      energy?: unknown;
+      pace?: unknown;
+      emphasis?: unknown;
+      stability?: unknown;
+      expression?: unknown;
     };
     if (
       typeof candidate.index !== "number" ||
@@ -119,7 +130,39 @@ function parseDirections(
       throw new Error("Voice director returned an unsupported pause.");
     }
     seenIndexes.add(candidate.index);
+    const extra: Partial<StoryDirection> = {};
+    if (rich) {
+      const segment = segments.find((s) => s.index === candidate.index)!;
+      if (
+        !["low", "medium", "high"].includes(String(candidate.energy)) ||
+        !["slow", "normal", "fast"].includes(String(candidate.pace)) ||
+        !Array.isArray(candidate.emphasis) ||
+        candidate.emphasis.length > 2 ||
+        candidate.emphasis.some(
+          (text) =>
+            typeof text !== "string" ||
+            !text.trim() ||
+            !segment.text.includes(text),
+        ) ||
+        typeof candidate.stability !== "number" ||
+        ![0, 0.5, 1].includes(candidate.stability) ||
+        typeof candidate.expression !== "number" ||
+        !Number.isFinite(candidate.expression) ||
+        candidate.expression < 0 ||
+        candidate.expression > 1
+      ) {
+        throw new Error("Invalid beat performance controls.");
+      }
+      Object.assign(extra, {
+        energy: candidate.energy,
+        pace: candidate.pace,
+        emphasis: candidate.emphasis,
+        stability: candidate.stability,
+        expression: candidate.expression,
+      });
+    }
     return {
+      ...extra,
       index: candidate.index,
       tone: candidate.tone as StoryTone,
       pauseAfter: candidate.pauseAfter as StoryPause,
@@ -147,9 +190,10 @@ function parseDirections(
   });
 }
 
-function composeDirectedText(
+export function composeDirectedText(
   segments: VoiceStorySegment[],
   directions: StoryDirection[],
+  locale = "en-US",
 ): string {
   return segments
     .map((segment, position) => {
@@ -163,17 +207,41 @@ function composeDirectedText(
           : direction.pauseAfter === "long"
             ? " [long pause]"
             : " [short pause]";
-      return `${toneTag}${segment.text.trim()}${pauseTag}`;
+      const pace =
+        direction.pace === "slow"
+          ? "[slowly] "
+          : direction.pace === "fast"
+            ? "[rushed] "
+            : "";
+      const energy =
+        direction.energy === "low"
+          ? "[calm] "
+          : direction.energy === "high"
+            ? "[energetic] "
+            : "";
+      const expression =
+        direction.expression === undefined
+          ? ""
+          : direction.expression > 0.65
+            ? "[expressive] "
+            : direction.expression < 0.25
+              ? "[restrained] "
+              : "";
+      let spoken = segment.text.trim();
+      // Only casing changes are allowed for emphasis; original script/captions remain immutable.
+      for (const phrase of direction.emphasis ?? [])
+        spoken = spoken.replace(phrase, phrase.toLocaleUpperCase(locale));
+      return `${toneTag}${pace}${energy}${expression}${spoken}${pauseTag}`;
     })
     .join("\n\n");
 }
 
 /**
  * Builds Eleven v3 performance text without allowing the directing model to
- * rewrite narration. The model chooses only an allow-listed tone and pause for
- * each existing story beat; the original spoken text is inserted locally.
+ * rewrite narration. The model chooses validated performance controls for
+ * each existing story beat; approved text and emphasis casing are inserted locally.
  */
-export async function directStoryForSpeech(params: {
+export async function directStoryPerformance(params: {
   fullText: string;
   segments: VoiceStorySegment[];
   context?: {
@@ -181,7 +249,7 @@ export async function directStoryForSpeech(params: {
     plan: ProductionPlan | null;
     performance: string;
   };
-}): Promise<string> {
+}): Promise<{ text: string; directions: StoryDirection[] }> {
   const apiKey = process.env.OPENAI_API_KEY?.trim();
   if (!apiKey) {
     throw new Error("Missing OPENAI_API_KEY for voice direction.");
@@ -203,7 +271,7 @@ export async function directStoryForSpeech(params: {
 
   const openai = new OpenAI({ apiKey, timeout: 90_000, maxRetries: 1 });
   const completion = await openai.chat.completions.create({
-    ...textRequestOptions(voiceDirectorModel(), 800),
+    ...textRequestOptions(voiceDirectorModel(), params.context ? 3000 : 800),
     store: false,
     temperature: 0.2,
     response_format: {
@@ -221,11 +289,33 @@ export async function directStoryForSpeech(params: {
               items: {
                 type: "object",
                 additionalProperties: false,
-                required: ["index", "tone", "pauseAfter"],
+                required: [
+                  "index",
+                  "tone",
+                  "pauseAfter",
+                  ...(params.context
+                    ? ["energy", "pace", "emphasis", "stability", "expression"]
+                    : []),
+                ],
                 properties: {
                   index: { type: "integer" },
                   tone: { type: "string", enum: [...TONES] },
                   pauseAfter: { type: "string", enum: [...PAUSES] },
+                  ...(params.context
+                    ? {
+                        energy: {
+                          type: "string",
+                          enum: ["low", "medium", "high"],
+                        },
+                        pace: {
+                          type: "string",
+                          enum: ["slow", "normal", "fast"],
+                        },
+                        emphasis: { type: "array", items: { type: "string" } },
+                        stability: { type: "number", enum: [0, 0.5, 1] },
+                        expression: { type: "number" },
+                      }
+                    : {}),
                 },
               },
             },
@@ -238,9 +328,13 @@ export async function directStoryForSpeech(params: {
         role: "system",
         content: [
           "You are a restrained voice director for short-form story narration.",
-          "Analyze the emotional arc of each numbered segment, but never rewrite or quote the narration.",
-          "Return one direction per segment using exactly this JSON shape:",
-          '{"directions":[{"index":number,"tone":string,"pauseAfter":string}]}',
+          "Analyze the emotional arc of each numbered segment, but never rewrite narration. Only emphasis may quote exact source phrases.",
+          "Return one direction per segment following the supplied JSON schema. Every direction includes index, tone and pauseAfter.",
+          ...(params.context
+            ? [
+                "Also include per-beat energy (low/medium/high), pace (slow/normal/fast), emphasis (0–2 exact phrases from that beat), stability (0, 0.5 or 1), expression (0–1). Prefer normal pace and restrained energy; avoid rushed narration. Stability is a request-level recommendation aggregated across beats; tags express local performance. Never invent pronunciation replacements.",
+              ]
+            : []),
           "Allowed tone values: neutral, curious, thoughtful, serious, concerned, excited, sad, angry, surprised, whispering, confident, warm.",
           "Allowed pauseAfter values: none, short, long.",
           "Use natural variation across the story. Reserve excited, angry, surprised, whispering, and long pauses for moments that genuinely justify them.",
@@ -292,6 +386,15 @@ export async function directStoryForSpeech(params: {
     throw new Error("Voice director returned invalid JSON.");
   }
 
-  const directions = parseDirections(raw, segments);
-  return composeDirectedText(segments, directions);
+  const directions = parseDirections(raw, segments, Boolean(params.context));
+  return {
+    text: composeDirectedText(segments, directions, params.context?.locale),
+    directions,
+  };
+}
+
+export async function directStoryForSpeech(
+  params: Parameters<typeof directStoryPerformance>[0],
+): Promise<string> {
+  return (await directStoryPerformance(params)).text;
 }
