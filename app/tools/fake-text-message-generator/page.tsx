@@ -24,6 +24,7 @@ const DESCRIPTION =
   "Make a fake text conversation for TikTok and Shorts story videos. Export a 1080×1920 PNG, transparent bubbles, or a ZIP with one frame per message. Free.";
 const REDDIT_TOOL = toolPath("reddit-post-generator");
 const REDDIT_GUIDE = postPath("how-to-make-reddit-story-videos");
+const TEXT_STORY_GUIDE = postPath("how-to-make-fake-text-story-videos");
 const HOOK_TOOL = toolPath("hook-generator");
 const OG_IMAGE = contentOgImage("tool-fake-text-message-generator.jpg", "Fake text message generator - CreatVid");
 
@@ -200,7 +201,13 @@ export default function FakeTextMessageGeneratorPage(): React.ReactElement {
             <h2 id="video-heading" className={H2}>
               Turning the chat into a text story video
             </h2>
-            <p className={LEAD}>A still screenshot makes a good thumbnail. A video needs the conversation to build up one message at a time, which is what the ZIP is for.</p>
+            <p className={LEAD}>
+              A still screenshot makes a good thumbnail. A video needs the conversation to build up one message at a time, which is what the ZIP is for. The full walkthrough, with story shapes and how long to hold each message, is in{" "}
+              <Link href={TEXT_STORY_GUIDE} className="text-cv-text-primary underline underline-offset-4">
+                how to make fake text story videos
+              </Link>
+              .
+            </p>
             <ul className="mt-6 flex flex-col gap-3">
               {USES.map((u) => (
                 <li key={u} className="flex items-start gap-3 text-body-lg text-cv-text-primary">

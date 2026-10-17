@@ -52,6 +52,9 @@ Check here before you create any page. Add the row **when you start writing**, n
 | words to minutes calculator | speech time calculator, script timer, script length calculator, how many words is a 1 minute speech, words per minute calculator | `/tools/words-to-minutes-calculator` | live |
 | fun facts video ideas | facts channel ideas, did you know video ideas, fun facts for youtube shorts, facts shorts ideas | `/blog/fun-facts-video-ideas` | live |
 | space facts video generator | space video maker, ai space video generator, universe facts shorts, astronomy video maker | `/videos/space` | live |
+| youtube shorts algorithm | how does the youtube shorts algorithm work, youtube shorts algorithm 2026, youtube shorts original content update, how to get more views on youtube shorts | `/blog/youtube-shorts-algorithm` | live |
+| how to make minecraft parkour videos | minecraft parkour video, minecraft parkour gameplay for tiktok, minecraft parkour background, how to record minecraft parkour | `/blog/how-to-make-minecraft-parkour-videos` | live |
+| fake text story video | how to make text story videos, text message story video tiktok, texting story video, fake text conversation video | `/blog/how-to-make-fake-text-story-videos` | live |
 
 > Shorts-earnings keywords: the calculator owns "calculator" intent, the B5 post owns "how much / per 1000 views" intent. B18 (TikTok vs Shorts vs Reels) must stay a cross-platform comparison and link to both, not re-explain the Shorts pool.
 
@@ -80,6 +83,10 @@ Check here before you create any page. Add the row **when you start writing**, n
 > Speech-length keywords: T8 owns "words to minutes / speech time / script timer" and the reference charts. T1 owns "script generator" and B4 owns "how to write a Shorts script"; both link to T8 instead of re-explaining pacing. Paces and limits live in `lib/content/speech-time.ts` (narrator pace comes from `SCRIPT_LENGTHS`, so it can't drift from the product).
 
 > Facts keywords: N5 owns "facts video generator" and keeps the facts settings, the hook-first script shape and the six facts formats. B13 owns "fun facts video ideas / facts channel ideas": the eight lanes, 40 sourced ideas, the reword-a-viral-fact table and where to find new facts. N10 owns "space facts video generator" (space settings, measured vs theory, dated numbers, illustration vs photo). B13's space lane uses different facts from N10 and links to it via `NicheCard`. B3 keeps its one-row-per-niche tables and links to B13; don't add a second "facts ideas" post (animal facts, science facts) without checking it isn't one of B13's lanes, which should be grown in place instead.
+
+> Algorithm keywords: B22 owns "how the Shorts algorithm works", the dated change log (Mar 2025 → Feb 2027) and the October 2026 original-content change. B6 still owns monetization and the inauthentic content explainer (B22 links to it for earning); B7 owns hooks (B22 only points to it); B5 owns Shorts pay. When YouTube announces a new ranking or counting change, add it to `AlgoTimeline` in `app/components/blog/AlgorithmBlocks.tsx` and bump `updatedAt`; don't write a separate "algorithm update" post.
+
+> Parkour and text-story keywords: B8 owns "how to make Minecraft parkour videos" (formats on top, sourcing footage, recording + crop math, layouts). The Reddit story guide owns finding, rewriting and scripting stories; B8 links to it and doesn't re-teach it. `/gameplay-videos` owns "generator / maker". B19 owns "how to make fake text story videos" (story shapes, the timed worked example, sound, labeling fiction); T4 owns "generator" and its page keeps the short 5-step version, linking to B19. When `/fake-text-videos` ships it owns "fake text video generator / maker" and B19 links to it.
 
 > Reddit-story keywords belong to `/gameplay-videos` + the tool + the guide. **Don't create a "reddit story" niche page.** It would compete with all three.
 
@@ -142,7 +149,7 @@ No template work needed. Write these while the niche and audience templates are 
 | B5 | how-much-does-youtube-pay-for-shorts | how much does youtube pay for shorts | Money | T2 | live |
 | B6 | can-you-monetize-ai-videos-on-youtube | does youtube monetize ai videos | Money | /faceless-videos | live |
 | B7 | viral-hooks-for-shorts | viral hooks examples | Ideas | T3 | live |
-| B8 | how-to-make-minecraft-parkour-videos | minecraft parkour video | How-to | /gameplay-videos | todo |
+| B8 | how-to-make-minecraft-parkour-videos | how to make minecraft parkour videos | How-to | /gameplay-videos, T3, B19 | live |
 | B9 | horror-story-ideas | horror story ideas | Ideas | N1, N12 | live |
 | B10 | motivational-video-ideas | motivational video ideas | Ideas | N2, N6, N16 | live |
 | B11 | history-video-ideas | history video ideas for youtube | Ideas | N3, N8, N13 | live |
@@ -153,9 +160,10 @@ No template work needed. Write these while the niche and audience templates are 
 | B16 | how-to-make-top-10-videos | how to make top 10 videos | How-to | N14 | todo |
 | B17 | ai-news-channel-guide | ai news youtube channel | How-to | N15 | todo |
 | B18 | tiktok-vs-youtube-shorts-vs-reels-pay | tiktok vs youtube shorts vs reels pay | Money | B5, T2, T7 | live |
-| B19 | how-to-make-fake-text-story-videos | fake text story video | How-to | T4 | todo |
+| B19 | how-to-make-fake-text-story-videos | fake text story video | How-to | T4, /gameplay-videos, B8, B9 | live |
 | B20 | revid-alternatives | revid alternative | Comparisons | /faceless-videos | todo (user approval) |
 | B21 | crayo-alternatives | crayo alternative | Comparisons | /gameplay-videos | todo (user approval) |
+| B22 | youtube-shorts-algorithm | youtube shorts algorithm | How-to | /faceless-videos, T3, T6, T8, B6, B7 | live |
 
 ### Free tools: `/tools/<slug>`
 
@@ -243,3 +251,6 @@ If a day's niche page lacks samples, swap in the next `todo` blog post. Never pu
 | 2026-10-15 | `/videos/bible-stories` | Niche (live, 1 sample) | ai bible video generator |
 | 2026-10-16 | `/blog/fun-facts-video-ideas` | Blog | fun facts video ideas |
 | 2026-10-16 | `/videos/space` | Niche (live, 1 sample) | space facts video generator |
+| 2026-10-17 | `/blog/youtube-shorts-algorithm` | Blog | youtube shorts algorithm |
+| 2026-10-17 | `/blog/how-to-make-minecraft-parkour-videos` | Blog | how to make minecraft parkour videos |
+| 2026-10-17 | `/blog/how-to-make-fake-text-story-videos` | Blog | fake text story video |

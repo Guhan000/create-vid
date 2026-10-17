@@ -1,0 +1,129 @@
+A Minecraft parkour video is a vertical clip of someone running a parkour course in first person, with something else on top: a story, a set of facts, a quiz, a text conversation. To make one you need three things: parkour footage you're allowed to use, a top layer that's yours, and a 9:16 layout that keeps the two from fighting. The parkour is the easy part. What you put over it decides whether the video gets reach, and since YouTube's October 2026 Shorts update it decides that more than it used to.
+
+<KeyTakeaways
+  items={[
+    "The parkour is the background, not the content. Viewers come for the story, facts or quiz on top.",
+    "Mojang lets you earn from Minecraft videos only if you add enough of your own content. YouTube now shows less of channels that mainly re-upload other people's videos.",
+    "Never download someone else's parkour clip. Record your own, use clips licensed for reuse, or use a generator's built-in library.",
+    "Record vertical (a 1080×1920 OBS canvas) or at 1440p and above, or the 9:16 crop goes soft.",
+    "Run one long session and cut it into a different stretch for every video, so no two uploads share a background.",
+  ]}
+/>
+
+## Why the parkour isn't the point
+
+Parkour footage works as a background because it never stops moving and never tells its own story. The runner jumps, lands, turns, jumps again. That gives the eye something to do while the ear follows the narration, which is why the format spread from Reddit stories to facts, quizzes and podcast clips.
+
+It also means the footage on its own is worth almost nothing. Two rules make that official:
+
+- **Mojang's usage guidelines** let you post Minecraft footage on YouTube and earn ad revenue from it as long as, in their words, "you add enough of your own unique content to the video or stream to make it reasonable for you to make money through someone watching it." Commentary is their main example. A narrated story or a quiz counts. Parkour with music doesn't.
+- **YouTube's October 1, 2026 Shorts update** says "channels identified as primarily aggregating or re-uploading other creators' videos will likely see less distribution within the Shorts feed," and that "minor technical edits or template-based changes simply to alter a video" don't change that. Full breakdown in [how the Shorts algorithm works](/blog/youtube-shorts-algorithm).
+
+<Callout type="warning" title="Don't rip parkour clips from other channels">
+"Free Minecraft parkour gameplay" downloads from YouTube or TikTok are someone else's recording. Using them is re-uploading, it can earn you a copyright claim, and it's exactly what the October update targets. Record your own or use footage licensed for reuse.
+</Callout>
+
+## Step 1: Pick what goes on top
+
+Decide this first, because it sets the layout, the length and what kind of footage you need. A story wants long, calm runs. A quiz wants short bursts you can cut on each question.
+
+<ParkourFormats />
+
+If you're starting a channel, pick one format and stick with it for the first 30 videos. A channel that posts a story on Monday and a quiz on Tuesday is hard for viewers to subscribe to and hard for YouTube to match to an audience. Our [faceless channel ideas](/blog/faceless-youtube-channel-ideas) list has more formats that pair with gameplay.
+
+## Step 2: Get parkour footage you're allowed to use
+
+There are three honest routes. They trade cost against how unique your background is.
+
+| Route | Cost | What you own | Watch out for |
+|---|---|---|---|
+| Record it yourself | Free (you need the game) | The recording, start to finish | Takes an evening to set up and record |
+| Licensed clip packs | Free to paid | A license to use the clips | Read the terms: commercial use, credit, and whether the same pack is on 1,000 other channels |
+| A generator's library (like [CreatVid](/gameplay-videos)) | Part of the plan | Use in the videos you make | Other creators use the same clips, so your top layer has to carry the video |
+
+Recording your own is the best choice if you can. It's the only background no other channel has, and Mojang's guidelines are written for footage "of you playing".
+
+## Step 3: Record parkour gameplay yourself
+
+This is the setup most parkour backgrounds are made with: Minecraft Java Edition, a parkour map, and [OBS Studio](https://obsproject.com/) (free) to record.
+
+<Steps>
+  <Step n={1} title="Pick a map that looks good from behind the eyes">
+    Long courses with bright blocks, open sky and few dead ends. Planet Minecraft and Minecraft Maps have hundreds. Check the map page for the creator's rules on videos and credit them in the description if they ask.
+  </Step>
+  <Step n={2} title="Clean up the screen">
+    Press F1 to hide the hotbar, hand and crosshair. Turn off View Bobbing in Video Settings, so the camera doesn't sway on every step. Set the GUI and chat out of the way, and leave the FOV at its default or a little wider.
+  </Step>
+  <Step n={3} title="Record vertical, or record big">
+    In OBS, either set the canvas to 1080×1920 and size the game window to fit, or record at 1440p or higher and crop later. 60 fps, so jumps stay smooth when the footage is slowed or cropped. The crop math is below.
+  </Step>
+  <Step n={4} title="Run for twenty minutes, not two">
+    One long session gives you dozens of 60-second stretches. Keep moving forward and don't stop to look around. Falls are fine, you'll cut them.
+  </Step>
+  <Step n={5} title="Cut it into a library">
+    Trim out the falls and respawns, then save 60–90 second chunks with names like <code>parkour-sky-07.mp4</code>. Use each chunk once. Your hundredth video shouldn't have the same background as your first.
+  </Step>
+</Steps>
+
+<CropMath />
+
+Want smoother camera moves than your mouse can manage? Replay Mod, a free Java mod, records the session so you can render it afterwards along a camera path you set. It takes longer, but the result looks cinematic instead of handheld.
+
+## Step 4: Choose a layout
+
+Parkour videos use one of three layouts. Pick the one that fits the format from Step 1, then use it on every video so the channel looks the same from upload to upload.
+
+<ParkourLayouts />
+
+Whatever the layout, mute the game sound. Footstep and block noises under a narrator sound like a mistake. If you want music, keep it quiet enough that you can still follow the voice on phone speakers.
+
+## Step 5: Write the top layer
+
+This is where the video is won, and it's the same work as any faceless Short: a first line that stops the scroll, then a script with no slack.
+
+- **Stories:** our [Reddit story video guide](/blog/how-to-make-reddit-story-videos) covers finding stories, rewriting them in your own words and the script shape that holds people to the twist.
+- **Facts:** pick one lane and check every fact at its source. [Fun facts video ideas](/blog/fun-facts-video-ideas) has 40 with sources.
+- **Text stories:** write the chat, then time every message. See [how to make fake text story videos](/blog/how-to-make-fake-text-story-videos).
+- **Any format:** the first line matters most. Write it with the [viral hook generator](/tools/hook-generator), then check the script length with the [words to minutes calculator](/tools/words-to-minutes-calculator). About 150 words fill 60 seconds at a narrator's pace.
+
+<ToolEmbed slug="hook-generator" />
+
+## Step 6: Edit and export
+
+In CapCut or any editor:
+
+1. Start a 1080×1920 project at 30 fps (or 60 if your footage is 60).
+2. Drop in a parkour chunk you haven't used yet and mute it.
+3. Add the voiceover, then captions timed to it: 1–3 words at a time, in the middle of the screen.
+4. Add your card, question or clip on top if the layout has one.
+5. Cut the parkour to end with the voice, so there's no silent run at the end.
+6. Export MP4, H.264, 1080×1920.
+
+## The fast way: do it in CreatVid
+
+If you'd rather not record and edit, CreatVid's [Reddit story video generator](/gameplay-videos) does Steps 2 to 6 for you. Type or paste a story, pick Minecraft as the gameplay, choose a voice and caption style, and you get a narrated 9:16 video with word-by-word captions over a pre-cut parkour clip at 30, 60 or 90 seconds. There are five Minecraft clips, plus Subway Surfer, Temple Run, GTA 5 and Steep Surfing.
+
+Those clips are a shared library, so other creators' videos can have the same background. That's fine as long as the story is yours: rewrite pasted posts, or give CreatVid a one-line premise and let it write an original one. Then download the MP4 or schedule it straight to YouTube.
+
+## Is Minecraft parkour still worth it in 2026?
+
+Yes, for channels that treat it as a background. The format still holds attention, and viewers still watch stories and facts over it. What's getting harder is the lazy version: a viral Reddit post read word for word over the same downloaded clip a thousand other channels use. That's the "aggregating or re-uploading" YouTube is now showing less of, and the kind of video Mojang's guidelines don't cover for monetization.
+
+<TextMeme
+  alt="Text meme. Creator: uploads the same downloaded parkour clip with a different Reddit post read word for word. YouTube, October 2026: we're going to show this less."
+  lines={[
+    { who: "Me", says: "*same downloaded parkour clip, 400th Reddit post read word for word*" },
+    { who: "YouTube, Oct 2026", says: "\"Channels primarily re-uploading other creators' videos will likely see less distribution.\"" },
+  ]}
+/>
+
+The version that keeps working has your own footage or licensed footage, your own writing, one consistent voice and a format viewers can recognise in a second. That's more work per video, which is also why it still stands out.
+
+## Mistakes that sink parkour videos
+
+- **Game audio left on.** Footsteps and splashes under the narrator.
+- **A soft, cropped 1080p background.** Record vertical or at 1440p and above.
+- **The same stretch of parkour on every upload.** Viewers notice, and so do duplicate checks.
+- **Captions over the bottom fifth of the screen**, where the title and buttons cover them.
+- **Footage with its own story:** menus, deaths, chat messages, a cursor. Cut them.
+- **Mixing formats** before one is working.

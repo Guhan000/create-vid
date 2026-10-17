@@ -1,3 +1,4 @@
+import { AlgoTimeline, ShortsDiagnosis, ShortsFunnel } from "@/app/components/blog/AlgorithmBlocks";
 import { Callout, Figure, KeyTakeaways, Meme, Step, Steps, TextMeme, ToolEmbed } from "@/app/components/blog/ArticleBlocks";
 import { FormatCosts, IdeaList, MotivationShape, NicheCard, TensionCurve } from "@/app/components/blog/IdeaBlocks";
 import { CaseTest, SourceLadder } from "@/app/components/blog/CrimeBlocks";
@@ -5,9 +6,11 @@ import { FactLanes, FactRewrite } from "@/app/components/blog/FactsBlocks";
 import { FourQuestions, PassageTimes } from "@/app/components/blog/FaithBlocks";
 import { CalcExample, CountryRpmChart, PoolSplit } from "@/app/components/blog/MoneyBlocks";
 import { AiVerdicts, PolicyMap, UploadsTest } from "@/app/components/blog/PolicyBlocks";
+import { CropMath, ParkourFormats, ParkourLayouts } from "@/app/components/blog/ParkourBlocks";
 import { LengthRule, PayCompare } from "@/app/components/blog/PlatformBlocks";
 import { HookAnatomy, HookExamples, HookFix, ShortBeats, WordBudget } from "@/app/components/blog/ShortsBlocks";
 import { StoryPipeline } from "@/app/components/blog/StoryPipeline";
+import { ChatScript, ChatShapes, ChatTimer } from "@/app/components/blog/TextStoryBlocks";
 import { VideoLoop } from "@/app/components/blog/VideoLoop";
 import type { MDXComponents } from "mdx/types";
 import Link from "next/link";
@@ -49,10 +52,15 @@ const components: MDXComponents = {
     </div>
   ),
   AiVerdicts,
+  AlgoTimeline,
   CalcExample,
   Callout,
   CaseTest,
+  ChatScript,
+  ChatShapes,
+  ChatTimer,
   CountryRpmChart,
+  CropMath,
   FactLanes,
   FactRewrite,
   Figure,
@@ -67,11 +75,15 @@ const components: MDXComponents = {
   Meme,
   MotivationShape,
   NicheCard,
+  ParkourFormats,
+  ParkourLayouts,
   PassageTimes,
   PayCompare,
   PolicyMap,
   PoolSplit,
   ShortBeats,
+  ShortsDiagnosis,
+  ShortsFunnel,
   SourceLadder,
   Step,
   Steps,

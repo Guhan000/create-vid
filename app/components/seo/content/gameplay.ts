@@ -167,6 +167,11 @@ export const GAMEPLAY_PAGE: ModePageContent = {
         note: "Finding stories, rewriting them in your own words, the script shape, captions and export, step by step.",
       },
       {
+        href: "/blog/how-to-make-minecraft-parkour-videos",
+        label: "How to make Minecraft parkour videos",
+        note: "What to put over the parkour, recording footage you're allowed to use, 9:16 crop math and the three layouts.",
+      },
+      {
         href: "/tools/reddit-post-generator",
         label: "Reddit post generator",
         note: "Make the post card for the opening seconds of your video. Free, transparent PNG, nothing uploaded.",

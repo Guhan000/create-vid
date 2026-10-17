@@ -23,6 +23,9 @@ import { TRUE_CRIME_FPS, TRUE_CRIME_FRAMES, TrueCrimeCover } from "./TrueCrimeCo
 import { CHRISTIAN_FPS, CHRISTIAN_FRAMES, ChristianIdeasCover } from "./ChristianIdeasCover";
 import { WordsTimerOg, type WordsTimerOgProps } from "./WordsTimerOg";
 import { FACTS_IDEAS_FPS, FACTS_IDEAS_FRAMES, FactsIdeasCover } from "./FactsIdeasCover";
+import { PARKOUR_FPS, PARKOUR_FRAMES, ParkourCover } from "./ParkourCover";
+import { SHORTS_ALGO_FPS, SHORTS_ALGO_FRAMES, ShortsAlgorithmCover } from "./ShortsAlgorithmCover";
+import { TEXT_STORY_FPS, TEXT_STORY_FRAMES, TextStoryCover } from "./TextStoryCover";
 import { SHORTS_PAY_FPS, SHORTS_PAY_FRAMES, ShortsPayCover, ShortsPayOg, type ShortsPayOgProps } from "./ShortsPayCover";
 
 const HORROR_OG_DEFAULTS: HorrorOgProps = {
@@ -182,6 +185,17 @@ const BlogRoot: React.FC = () => (
     <Still id="WordsTimerOg" component={WordsTimerOg} width={1200} height={630} defaultProps={WORDS_TIMER_OG} />
     <Composition id="FactsIdeasCover" component={FactsIdeasCover} fps={FACTS_IDEAS_FPS} width={1280} height={720} durationInFrames={FACTS_IDEAS_FRAMES} />
     <Still id="SpaceOg" component={MotivationOg} width={1200} height={630} defaultProps={SPACE_OG} />
+    <Composition id="ShortsAlgorithmCover" component={ShortsAlgorithmCover} fps={SHORTS_ALGO_FPS} width={1280} height={720} durationInFrames={SHORTS_ALGO_FRAMES} />
+    <Composition
+      id="ParkourCover"
+      component={ParkourCover}
+      fps={PARKOUR_FPS}
+      width={1280}
+      height={720}
+      durationInFrames={PARKOUR_FRAMES}
+      defaultProps={{ gameplaySrc: "https://media.creatvid.com/gameplay/minecraft/minecraft_1_9-16.mp4" }}
+    />
+    <Composition id="TextStoryCover" component={TextStoryCover} fps={TEXT_STORY_FPS} width={1280} height={720} durationInFrames={TEXT_STORY_FRAMES} />
   </>
 );
 

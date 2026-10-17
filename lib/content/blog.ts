@@ -38,6 +38,149 @@ export type BlogPost = {
 
 export const POSTS: BlogPost[] = [
   {
+    slug: "youtube-shorts-algorithm",
+    title: "How the YouTube Shorts Algorithm Works in 2026",
+    shortTitle: "Shorts algorithm",
+    description:
+      "How the YouTube Shorts algorithm tests and widens every Short, what YouTube has confirmed, and every 2026 change, including October's originality update.",
+    dek: "No global ranking, no magic posting time. Each Short is tested on a small audience and widened if they respond, and 2026 changed what happens around that loop: dislikes gone, views counted from the first frame, and less reach for channels that re-upload other people's videos. Here's the loop, every dated change with its source, and how to read your own numbers.",
+    category: "How-to",
+    keywords: [
+      "youtube shorts algorithm",
+      "how does the youtube shorts algorithm work",
+      "youtube shorts algorithm 2026",
+      "youtube shorts original content update",
+      "how to get more views on youtube shorts",
+    ],
+    author: "author",
+    publishedAt: "2026-10-17",
+    updatedAt: "2026-10-17",
+    readingMinutes: 8,
+    cover: {
+      video: contentAssetUrl("blog/youtube-shorts-algorithm/cover.mp4"),
+      poster: contentAssetUrl("blog/youtube-shorts-algorithm/cover.webp"),
+      alt: "A diagram of the Shorts loop: a new Short is shown to a small ring of viewers, they stay or swipe, and the ring widens step by step while the four stages light up in turn",
+    },
+    ogImage: "blog-youtube-shorts-algorithm.jpg",
+    tools: ["hook-generator", "youtube-shorts-title-generator", "words-to-minutes-calculator"],
+    modePath: "/faceless-videos",
+    faqs: [
+      {
+        q: "How long does it take for a Short to get views?",
+        a: "Most Shorts get their first test audience within hours of going public, but there's no fixed schedule. Some take off in the first day, others sit quietly and pick up weeks later when they're tried on a new group of viewers. Judge a Short after a week, and compare it with your other Shorts rather than with a number from someone else's channel.",
+      },
+      {
+        q: "Why did my Shorts views drop in October 2026?",
+        a: "If most of your uploads are clips, compilations or reposts of other creators' videos, the likely cause is YouTube's October 1 change, which gives channels that mainly re-upload less reach in the Shorts feed. If your videos are original, look at your own numbers first: a falling stayed-to-watch rate points to weaker hooks, and a whole-channel drop after a topic change usually means the new videos are being tested on a different audience.",
+      },
+      {
+        q: "Do I need #shorts in the title?",
+        a: "No. A video up to three minutes long in a vertical or square format is treated as a Short without it. Hashtags can still help describe the topic, but #shorts itself doesn't decide whether a video goes to the Shorts feed.",
+      },
+      {
+        q: "Should I delete Shorts that didn't do well?",
+        a: "Usually not. A Short that stalled can still be shown to a new audience later, and deleting it throws that chance away. If an idea flopped, make a better version with a new hook rather than re-uploading the same video, which looks like duplicate content.",
+      },
+    ],
+    cta: {
+      title: "Spend your time on the idea, not the edit.",
+      lead: "Give CreatVid a topic. It writes an original script, adds a visual for every line, a narrator and word-by-word captions, ready to schedule to YouTube.",
+      href: "/dashboard/create/faceless",
+    },
+  },
+  {
+    slug: "how-to-make-minecraft-parkour-videos",
+    title: "How to Make Minecraft Parkour Videos in 2026",
+    shortTitle: "Minecraft parkour videos",
+    description:
+      "Make Minecraft parkour videos that still get reach: what to put on top, how to record footage you're allowed to use, 9:16 crop math and three layouts.",
+    dek: "The parkour is the background, never the content. This guide covers the part that decides whether a parkour video works: what you put on top, where footage you're allowed to use comes from, how to record and crop it for vertical, and the three layouts every parkour channel uses.",
+    category: "How-to",
+    keywords: [
+      "how to make minecraft parkour videos",
+      "minecraft parkour video",
+      "minecraft parkour gameplay for tiktok",
+      "minecraft parkour background",
+      "how to record minecraft parkour",
+    ],
+    author: "author",
+    publishedAt: "2026-10-17",
+    updatedAt: "2026-10-17",
+    readingMinutes: 8,
+    cover: {
+      video: contentAssetUrl("blog/minecraft-parkour-videos/cover.mp4"),
+      poster: contentAssetUrl("blog/minecraft-parkour-videos/cover.webp"),
+      alt: "Minecraft parkour gameplay plays inside a vertical phone frame that switches between three layouts, full screen with captions, split screen and a card on top, as each layout lights up in a list",
+    },
+    ogImage: "blog-how-to-make-minecraft-parkour-videos.jpg",
+    tools: ["hook-generator", "reddit-post-generator", "words-to-minutes-calculator"],
+    modePath: "/gameplay-videos",
+    faqs: [
+      {
+        q: "Can you monetize Minecraft parkour videos?",
+        a: "Yes, if the video adds something of yours. Mojang's usage guidelines allow ad revenue from Minecraft videos as long as you add enough of your own content, like commentary or a story, and YouTube's Partner Program wants the same. Parkour with music on top, or someone else's clip with a new caption, doesn't qualify.",
+      },
+      {
+        q: "Where can I get Minecraft parkour gameplay for free?",
+        a: "Record it yourself: Minecraft Java Edition, a free parkour map and OBS Studio are all you need, and one 20-minute session gives you dozens of backgrounds. Free clip packs exist too, but read the license for commercial use and credit. Don't download parkour clips from other people's YouTube or TikTok videos.",
+      },
+      {
+        q: "How long should a Minecraft parkour video be?",
+        a: "As long as what's on top needs: 30–45 seconds for facts or a quiz, 60–90 seconds for a narrated story. Cut the parkour to end with the voice. A run that keeps going after the story ends gives people a reason to swipe before the loop.",
+      },
+      {
+        q: "Java or Bedrock for recording parkour?",
+        a: "Java Edition is the easier choice. Most parkour maps are made for it, F1 hides the whole interface in one key, and mods like Replay Mod let you render smooth camera paths after you play. Bedrock works if it's what you have, with fewer parkour maps to choose from.",
+      },
+    ],
+  },
+  {
+    slug: "how-to-make-fake-text-story-videos",
+    title: "How to Make Fake Text Story Videos, Step by Step",
+    shortTitle: "Fake text story videos",
+    description:
+      "Write a text story that holds viewers, export a frame per message and time each bubble with a simple reading rule. With a full 14-message example, timed.",
+    dek: "Five story shapes that work as chats, a complete example you can paste into the generator, and the step most tutorials skip: how long to hold each message so people can read it without getting ahead of the twist.",
+    category: "How-to",
+    keywords: [
+      "fake text story video",
+      "how to make text story videos",
+      "text message story video tiktok",
+      "texting story video",
+      "fake text conversation video",
+    ],
+    author: "author",
+    publishedAt: "2026-10-17",
+    updatedAt: "2026-10-17",
+    readingMinutes: 8,
+    cover: {
+      video: contentAssetUrl("blog/fake-text-story-videos/cover.mp4"),
+      poster: contentAssetUrl("blog/fake-text-story-videos/cover.webp"),
+      alt: "A text conversation builds up one message at a time on a phone screen, with a typing bubble before each reply, while a timeline beside it shows how long each message is held",
+    },
+    ogImage: "blog-how-to-make-fake-text-story-videos.jpg",
+    tools: ["fake-text-message-generator", "hook-generator"],
+    modePath: "/gameplay-videos",
+    faqs: [
+      {
+        q: "How long should a text story video be?",
+        a: "Most work best at 30–60 seconds, which is 10–16 short messages once each is held long enough to read. The worked example in this guide is 14 messages and runs 44 seconds. If a story needs more than about 20 messages, split it into parts and end part one on an unanswered message.",
+      },
+      {
+        q: "Are fake text story videos allowed on TikTok and YouTube?",
+        a: "Yes, as fiction. Text-story skits are a long-running format on both. What gets them removed is misleading people or targeting someone: presenting a made-up chat as a real leak, or using real names, numbers or photos. Call it a story when viewers could take it as real.",
+      },
+      {
+        q: "Can you monetize text story videos?",
+        a: "Original ones, yes. A chat you wrote, with your own timing and sound, is your content. Re-posting text stories from other channels is re-uploading, which YouTube's monetization rules exclude and its October 2026 Shorts update shows less of.",
+      },
+      {
+        q: "Do text story videos need a voiceover?",
+        a: "No. Chats under about 30 seconds often work silent, with a message sound on each bubble and quiet music. For longer chats, two text-to-speech voices reading each side make the story easier to follow. Try both versions of the same story and keep whichever people watch longer.",
+      },
+    ],
+  },
+  {
     slug: "fun-facts-video-ideas",
     title: "40 Fun Facts Video Ideas, Each With Its Source",
     shortTitle: "Fun facts video ideas",

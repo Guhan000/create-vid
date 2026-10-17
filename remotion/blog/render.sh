@@ -4,7 +4,7 @@
 # lib/content/assets.ts). Output goes to remotion/blog/out/ (git-ignored);
 # upload its contents to R2 as-is.
 #
-# Usage: bash remotion/blog/render.sh [all|reddit|horror|shorts|hooks|faceless|motivation|niches-2|channel-ideas|ideas-posts|oct-11|true-crime|tiktok|oct-15|oct-16]   (default: all)
+# Usage: bash remotion/blog/render.sh [all|reddit|horror|shorts|hooks|faceless|motivation|niches-2|channel-ideas|ideas-posts|oct-11|true-crime|tiktok|oct-15|oct-16|oct-17]   (default: all)
 # Needs internet (fonts, the R2 gameplay clip) and ImageMagick `convert`.
 set -euo pipefail
 
@@ -149,6 +149,23 @@ if [[ "$WHAT" == all || "$WHAT" == oct-16 ]]; then
   og_from_cover FactsIdeasCover 0 "$DEST/og/blog-fun-facts-video-ideas.jpg"
   npx remotion still "$ENTRY" SpaceOg "$TMP/space-og.png"
   convert "$TMP/space-og.png" -quality 85 "$DEST/og/niche-space.jpg"
+fi
+
+if [[ "$WHAT" == all || "$WHAT" == oct-17 ]]; then
+  video ShortsAlgorithmCover "$DEST/blog/youtube-shorts-algorithm/cover.mp4"
+  poster ShortsAlgorithmCover 0 "$DEST/blog/youtube-shorts-algorithm/cover.webp"
+  og_from_cover ShortsAlgorithmCover 260 "$DEST/og/blog-youtube-shorts-algorithm.jpg"
+  # Parkour footage: the same R2 Minecraft clip as the Reddit cover, cut to 10s so it covers the 9.6s loop.
+  curl -sSL "https://media.creatvid.com/gameplay/minecraft/minecraft_1_9-16.mp4" -o "$TMP/raw.mp4"
+  npx remotion ffmpeg -y -loglevel error -ss 3 -t 10 -i "$TMP/raw.mp4" -vf scale=540:-2 -an \
+    -c:v libx264 -crf 23 -preset veryfast "$TMP/parkour.mp4"
+  P=(--public-dir="$TMP" --props='{"gameplaySrc":"parkour.mp4"}')
+  video ParkourCover "$DEST/blog/minecraft-parkour-videos/cover.mp4" "${P[@]}"
+  poster ParkourCover 0 "$DEST/blog/minecraft-parkour-videos/cover.webp" "${P[@]}"
+  og_from_cover ParkourCover 140 "$DEST/og/blog-how-to-make-minecraft-parkour-videos.jpg" "${P[@]}"
+  video TextStoryCover "$DEST/blog/fake-text-story-videos/cover.mp4"
+  poster TextStoryCover 0 "$DEST/blog/fake-text-story-videos/cover.webp"
+  og_from_cover TextStoryCover 230 "$DEST/og/blog-how-to-make-fake-text-story-videos.jpg"
 fi
 
 find "$DEST" -type f -newer "$ENTRY" -exec ls -lh {} \; 2>/dev/null || find "$DEST" -type f -exec ls -lh {} \;
