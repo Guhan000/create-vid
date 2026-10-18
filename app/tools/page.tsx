@@ -9,9 +9,10 @@ import { LIVE_TOOLS, TOOLS, toolPath } from "@/lib/content/tools";
 import { DEFAULT_OG_IMAGE, SITE_NAME, SITE_URL } from "@/lib/seo/site";
 import type { Metadata } from "next";
 
-// Rendered per request until page caching is set up. The HTML is the same for
-// every visitor: the header checks sign-in in the browser.
-export const dynamic = "force-dynamic";
+// Prerendered at build and served from the static assets cache
+// (open-next.config.ts). The HTML is the same for every visitor: the header
+// checks sign-in in the browser.
+export const dynamic = "force-static";
 
 const TITLE = "Free Tools for Faceless Creators";
 const DESCRIPTION =

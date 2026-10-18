@@ -2,9 +2,10 @@ import { TALKING_CHARACTER_PAGE } from "../components/seo/mode-pages";
 import { buildModeMetadata, ModePage } from "../components/seo/ModePage";
 import type { Metadata } from "next";
 
-// Rendered per request until page caching is set up. The HTML is the same for
-// every visitor: the header checks sign-in in the browser.
-export const dynamic = "force-dynamic";
+// Prerendered at build and served from the static assets cache
+// (open-next.config.ts). The HTML is the same for every visitor: the header
+// checks sign-in in the browser.
+export const dynamic = "force-static";
 
 export const metadata: Metadata = buildModeMetadata(TALKING_CHARACTER_PAGE);
 

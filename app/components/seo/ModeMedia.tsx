@@ -5,10 +5,14 @@ import { PRESENTER_NAMES } from "./mode-pages";
 import { publicObjectUrl } from "@/lib/r2/public-url";
 import { cn } from "@/lib/utils";
 
-/** Public URL for an R2 object, or null when the bucket URL isn't configured. */
+// Mode pages are prerendered at build, where the R2_PUBLIC_BASE_URL runtime
+// secret may not be set, so fall back to the production media domain.
+const R2_PUBLIC_BASE_URL = "https://media.creatvid.com";
+
+/** Public URL for an R2 object. */
 export function r2Url(key: string): string | null {
-  const base = process.env.R2_PUBLIC_BASE_URL?.trim();
-  return base ? publicObjectUrl(base, key) : null;
+  const base = process.env.R2_PUBLIC_BASE_URL?.trim() || R2_PUBLIC_BASE_URL;
+  return publicObjectUrl(base, key);
 }
 
 /** Presenter photos for the avatar page (server only - needs the bucket URL). */
