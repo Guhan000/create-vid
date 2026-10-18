@@ -1,5 +1,7 @@
 # Combined video-quality rollout — phases 0–5
 
+The consolidated current environment/deployment checklist is now [Phase 8 rollout guide](video-quality-phase-8.md). This document retains the earlier implementation details and benchmark instructions.
+
 This is the cumulative checklist for the implemented phase 0–5 paths. **Code readiness is not a production quality/cost approval.** Keep new paths disabled in production until staging evaluation passes. No deployment, paid model call, secret update, or remote migration was performed during implementation. A local synthetic Remotion render was tested.
 
 ## Required from you when ready

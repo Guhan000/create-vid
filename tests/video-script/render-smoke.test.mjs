@@ -1,5 +1,12 @@
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, readFile, access, rm } from "node:fs/promises";
+import {
+  mkdtemp,
+  mkdir,
+  readFile,
+  writeFile,
+  access,
+  rm,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createServer } from "node:http";
@@ -25,6 +32,9 @@ const { mp4VideoDuration } = await loadScriptModule(
 const { buildMusicEnvelope } = await loadScriptModule("lib/music/ducking.ts");
 const { masterFile } = await loadScriptModule(
   "services/audio-mastering/process.ts",
+);
+const { inspectMedia } = await loadScriptModule(
+  "services/audio-mastering/inspect.ts",
 );
 function syntheticWav() {
   const rate = 44100,
@@ -70,6 +80,7 @@ let server;
 const originalFfmpeg = process.env.VIDEO_QA_FFMPEG_PATH,
   originalFfprobe = process.env.VIDEO_QA_FFPROBE_PATH;
 const originalMasteringFfmpeg = process.env.AUDIO_MASTERING_FFMPEG;
+const originalMasteringFfprobe = process.env.AUDIO_MASTERING_FFPROBE;
 try {
   await mkdir(join(directory, "public"));
   const serveUrl = await bundle({
@@ -289,6 +300,28 @@ try {
   console.log(
     "PASS final MP4 mastering: encoded loudness/true peak and unchanged video runtime",
   );
+  process.env.AUDIO_MASTERING_FFPROBE =
+    process.env.VIDEO_QA_FFPROBE_PATH || "ffprobe";
+  const inspected = await inspectMedia(masteredPath, directory, "video");
+  assert.equal(inspected.width, 320);
+  assert.equal(inspected.height, 180);
+  assert.equal(inspected.frames.length, 8);
+  assert.equal(inspected.hasAudio, true);
+  assert.ok(
+    inspected.frames.every((f) => f.startsWith("data:image/jpeg;base64,")),
+  );
+  console.log(
+    "PASS native Phase 8 video inspection: measured resolution, audio presence and eight decoded frames",
+  );
+  const stillPath = join(directory, "inspection.png");
+  await writeFile(stillPath, opening);
+  const imageInspection = await inspectMedia(stillPath, directory, "image");
+  assert.equal(imageInspection.width, 320);
+  assert.equal(imageInspection.height, 180);
+  assert.equal(imageInspection.frames.length, 1);
+  console.log(
+    "PASS native Phase 8 still inspection: decoded image dimensions and one review frame",
+  );
   console.log(
     "PASS real Remotion render: directed still, dissolve, hard cut, final-frame hold and 3.2s MP4 runtime (no provider calls)",
   );
@@ -301,5 +334,8 @@ try {
   if (originalMasteringFfmpeg === undefined)
     delete process.env.AUDIO_MASTERING_FFMPEG;
   else process.env.AUDIO_MASTERING_FFMPEG = originalMasteringFfmpeg;
+  if (originalMasteringFfprobe === undefined)
+    delete process.env.AUDIO_MASTERING_FFPROBE;
+  else process.env.AUDIO_MASTERING_FFPROBE = originalMasteringFfprobe;
   await rm(directory, { recursive: true, force: true });
 }

@@ -6,6 +6,7 @@ import {
 import { MAIN_COMPOSITION_ID } from "@/lib/remotion/composition-config";
 import type { MainVideoInputProps } from "@/lib/remotion/types";
 import { masterRenderedVideo } from "@/lib/audio-mastering/client";
+import { reviewBeforeRender } from "@/lib/video-quality/gates";
 
 const DEFAULT_POLL_INTERVAL_MS = 2_000;
 const DEFAULT_MAX_WAIT_MS = 45 * 60 * 1000;
@@ -136,6 +137,7 @@ export async function triggerRemotionRender(params: {
   inputProps: MainVideoInputProps;
   outName: string;
 }): Promise<LambdaRenderHandle> {
+  await reviewBeforeRender(params.outName, params.inputProps);
   const env = readLambdaEnv();
   ensureAwsCredsInEnv(env);
 

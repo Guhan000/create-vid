@@ -3,7 +3,7 @@ import type { VideoGenerationTranscript } from "../types/database";
 export type NarrationSegment = { index: number; text: string };
 export type NarrationAlignment = {
   method: "matched" | "estimated";
-  reason: "matched" | "missing_words" | "invalid_timestamps" | "low_coverage" | "ambiguous_boundary" | "input_limit";
+  reason: "matched" | "missing_words" | "invalid_timestamps" | "low_coverage" | "ambiguous_boundary" | "input_limit" | "disabled";
   coverage: number;
   sourceDurationSeconds: number;
   segments: { index: number; startSec: number; endSec: number }[];
@@ -89,6 +89,7 @@ export function alignNarrationSegments(segments: NarrationSegment[], transcript:
     return { method: "estimated", reason, coverage, sourceDurationSeconds: duration,
       segments: segments.map((segment, i) => ({ index: segment.index, startSec: boundaries[i], endSec: boundaries[i + 1] })) };
   };
+  if (process.env.VIDEO_EXACT_ALIGNMENT_ENABLED === "false") return fallback("disabled");
   if (!segments.length) return fallback("missing_words");
   if (invalid) return fallback("invalid_timestamps");
   if (!actual.length || parts.some((part) => !part.length)) return fallback("missing_words");

@@ -3,6 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "check:video-quality-env": "node scripts/check-video-quality-env.mjs",
+    "test:video-qa": "node tests/video-script/phase8.test.mjs",
     "eval:video-audio": "node scripts/evaluate-audio-quality.mjs",
     "test:audio-mastering": "node tests/video-script/audio-mastering.test.mjs",
     "test:video-audio": "node tests/video-script/audio-production.test.mjs",

@@ -10,6 +10,7 @@ import { uploadPublicVideo } from "../../lib/r2/upload-public-video";
 import { publicObjectUrl } from "../../lib/r2/public-url";
 import { validateMasteringReport } from "../../lib/audio-mastering/contract";
 import { masterFile } from "./process";
+import { inspectMedia } from "./inspect";
 
 export function authorize(header: string | undefined, token: string): boolean {
   const actual = Buffer.from(header ?? ""),
@@ -145,7 +146,9 @@ export function startMasteringServer() {
     }
     if (
       request.method !== "POST" ||
-      !["/audio/voice", "/audio/music", "/video"].includes(request.url ?? "")
+      !["/audio/voice", "/audio/music", "/video", "/inspect"].includes(
+        request.url ?? "",
+      )
     ) {
       response.writeHead(404).end();
       return;
@@ -158,7 +161,44 @@ export function startMasteringServer() {
     let directory: string | undefined;
     try {
       directory = await mkdtemp(join(tmpdir(), "creatvid-master-"));
-      if (request.url === "/video") {
+      if (request.url === "/inspect") {
+        const payload = JSON.parse(
+          (await body(request, 8192)).toString("utf8"),
+        );
+        if (!["audio", "video", "image"].includes(payload.kind))
+          throw new Error("Invalid inspection kind.");
+        const url = approvedSource(
+          payload.sourceUrl,
+          (process.env.AUDIO_MASTERING_SOURCE_HOSTS ?? "")
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean),
+        );
+        const source = await fetch(url, {
+          redirect: "error",
+          signal: AbortSignal.timeout(60_000),
+        });
+        if (!source.ok || !source.body)
+          throw new Error("Inspection source unavailable.");
+        const path = join(
+          directory,
+          payload.kind === "audio" ? "source.mp3" : "source.mp4",
+        );
+        await writeFile(
+          path,
+          await body(
+            source.body as unknown as AsyncIterable<Uint8Array>,
+            payload.kind === "video" ? 256 * 1024 * 1024 : 32 * 1024 * 1024,
+          ),
+        );
+        const result = await inspectMedia(path, directory, payload.kind);
+        response
+          .writeHead(200, {
+            "Content-Type": "application/json",
+            "Cache-Control": "no-store",
+          })
+          .end(JSON.stringify(result));
+      } else if (request.url === "/video") {
         const result = await masterVideo(request, directory);
         response
           .writeHead(200, {
@@ -186,13 +226,11 @@ export function startMasteringServer() {
         errorType: error instanceof Error ? error.name : "UnknownError",
         route: request.url === "/video" ? "video" : "audio",
       });
-      response
-        .writeHead(422, { "Content-Type": "application/json" })
-        .end(
-          JSON.stringify({
-            error: "Mastering failed validation or processing.",
-          }),
-        );
+      response.writeHead(422, { "Content-Type": "application/json" }).end(
+        JSON.stringify({
+          error: "Mastering failed validation or processing.",
+        }),
+      );
     } finally {
       try {
         if (directory) await rm(directory, { recursive: true, force: true });

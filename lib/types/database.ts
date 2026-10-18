@@ -220,6 +220,9 @@ export type VideoGenerationTranscript = {
 };
 
 export type VideoGenerationRow = {
+  script_quality_report: import("@/lib/video-quality/gate-contract").QualityReport | null;
+  pre_render_quality_report: import("@/lib/video-quality/gate-contract").QualityReport | null;
+  final_quality_report: import("@/lib/video-quality/gate-contract").QualityReport | null;
   voice_mastering: import("@/lib/audio-mastering/contract").MasteringReport | null;
   audio_mastering: import("@/lib/audio-mastering/contract").MasteringReport | null;
   voice_direction: import("@/lib/elevenlabs/voice-step-result").VoiceDirectionMetadata | null;

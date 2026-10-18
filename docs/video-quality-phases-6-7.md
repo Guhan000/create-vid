@@ -1,5 +1,7 @@
 # Phases 6–7: voice and music implementation
 
+For the consolidated phases 0–8 environment and deployment checklist, see [Phase 8 rollout guide](video-quality-phase-8.md).
+
 ## Status
 
 Voice/catalog, beat direction, timed Flash routing, music composition/palette, captions, ducking, and measured mastering are implemented behind backward-compatible defaults. **Code readiness is not production quality-exit approval.** Native-speaker review, paid model A/B benchmarks and deployment remain outstanding. No dashboard/theme changes, provider purchases, deployments or remote migrations were performed. Phase 8 development can proceed after the checks below; public activation still requires live evidence.

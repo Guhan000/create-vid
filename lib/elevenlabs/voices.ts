@@ -78,7 +78,8 @@ export async function listElevenLabsVoices(
     voiceCache.clear();
     cacheAccount = process.env.ELEVENLABS_API_KEY;
   }
-  const cacheKey = JSON.stringify(filters);
+  const expanded = process.env.VIDEO_EXPANDED_VOICE_LIBRARY_ENABLED !== "false";
+  const cacheKey = JSON.stringify({ filters, expanded });
   const cached = voiceCache.get(cacheKey);
   if (cached && cached.expires > Date.now())
     return structuredClone(cached.voices);
@@ -91,7 +92,7 @@ export async function listElevenLabsVoices(
 
   const fallbackVoiceTypes = requestedVoiceType
     ? [requestedVoiceType]
-    : ["saved", "default", "personal", "workspace", "community"];
+    : expanded ? ["saved", "default", "personal", "workspace", "community"] : ["saved", "default"];
   const abortSignal = AbortSignal.timeout(30_000);
   let voices: Awaited<ReturnType<typeof client.voices.search>>["voices"] = [];
 

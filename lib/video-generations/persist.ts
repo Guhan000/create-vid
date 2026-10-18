@@ -15,6 +15,8 @@ import type {
 import type { VideoScriptPack } from "@/lib/video-script/types";
 import { buildAudioTimeline } from "@/lib/remotion/audio-timeline";
 import { prepareVisualAnchor } from "@/lib/scene-images/visual-anchor";
+import { reviewScriptBeforeSynthesis, reviewBeforeComplete } from "@/lib/video-quality/gates";
+import { qaPolicy } from "@/lib/video-quality/gate-contract";
 
 /** Convert the OpenAI script pack into the JSONB scene array we store. */
 function scenesFromScript(script: VideoScriptPack): VideoGenerationScene[] {
@@ -52,11 +54,13 @@ export async function persistScriptResult(
   script: VideoScriptPack,
   nextStep: "voicing" | "transcribing" = "voicing",
 ): Promise<void> {
+  await reviewScriptBeforeSynthesis(generationId, script);
   const supabase = createAdminClient();
   const { error } = await supabase
     .from("video_generations")
     .update({
       title: script.title,
+      ...(qaPolicy("script").mode === "off" ? { script_quality_report: null } : {}),
       full_voiceover_script: script.fullVoiceoverScript,
       script_model: script.scriptModel ?? null,
       production_plan: script.productionPlan ?? null,
@@ -67,6 +71,8 @@ export async function persistScriptResult(
       voice_direction: null,
       voice_mastering: null,
       audio_mastering: null,
+      pre_render_quality_report: null,
+      final_quality_report: null,
       music_generation: null,
       scenes: scenesFromScript(script),
       current_step: nextStep,
@@ -86,6 +92,8 @@ export async function persistVoiceResult(
     .from("video_generations")
     .update({
       voice_id: voice.elevenLabsVoiceId,
+      pre_render_quality_report: null,
+      final_quality_report: null,
       voice_tts_model: voice.modelId,
       voice_direction: voice.direction ?? null,
       voice_mastering: voice.mastering ?? null,
@@ -394,11 +402,13 @@ export async function persistVideoAndComplete(
   result: LambdaRenderResult,
   videoDurationSecs: number,
 ): Promise<void> {
+  await reviewBeforeComplete(generationId, result);
   const supabase = createAdminClient();
   const { error } = await supabase
     .from("video_generations")
     .update({
       video_url: result.outputUrl,
+      ...(qaPolicy("final").mode === "off" ? { final_quality_report: null } : {}),
       audio_mastering: result.mastering ?? null,
       video_object_key: result.outKey,
       video_size_bytes: result.outputSizeInBytes,

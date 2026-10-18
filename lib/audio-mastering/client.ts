@@ -4,7 +4,7 @@ import { validateMasteringReport, type MasteringReport } from "./contract";
 export function masteringEnabled(): boolean {
   return process.env.VIDEO_AUDIO_MASTERING_ENABLED === "true";
 }
-function service() {
+export function masteringServiceConfig() {
   const url = new URL(
     process.env.AUDIO_MASTERING_URL || "https://missing.invalid",
   );
@@ -28,7 +28,7 @@ function service() {
 /** Fail before paid synthesis if the configured mastering dependency is unavailable. */
 export async function assertMasteringReady(): Promise<void> {
   if (!masteringEnabled()) return;
-  const { url, token } = service();
+  const { url, token } = masteringServiceConfig();
   const response = await fetch(`${url}/ready`, {
     headers: { Authorization: `Bearer ${token}` },
     redirect: "error",
@@ -43,7 +43,7 @@ export async function masterAudioBuffer(
   kind: "voice" | "music",
 ): Promise<{ buffer: Buffer; report?: MasteringReport }> {
   if (!masteringEnabled()) return { buffer };
-  const { url, token } = service();
+  const { url, token } = masteringServiceConfig();
   const response = await fetch(`${url}/audio/${kind}`, {
     method: "POST",
     headers: {
@@ -80,7 +80,7 @@ export async function masterRenderedVideo(sourceUrl: string): Promise<{
   mastering: MasteringReport;
 } | null> {
   if (!masteringEnabled()) return null;
-  const { url, token } = service();
+  const { url, token } = masteringServiceConfig();
   const response = await fetch(`${url}/video`, {
     method: "POST",
     headers: {

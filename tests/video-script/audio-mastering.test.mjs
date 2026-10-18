@@ -10,6 +10,9 @@ const environment = { ...process.env },
 const { masterFile, parseLoudness } = await loadScriptModule(
   "services/audio-mastering/process.ts",
 );
+const { inspectMedia } = await loadScriptModule(
+  "services/audio-mastering/inspect.ts",
+);
 const { authorize, approvedSource } = await loadScriptModule(
   "services/audio-mastering/server.ts",
 );
@@ -300,6 +303,15 @@ test("real FFmpeg normalizes encoded voice/music and rejects silence", async () 
       );
       assert.ok(actual.after.truePeakDbtp <= -1);
     }
+    process.env.AUDIO_MASTERING_FFPROBE =
+      environment.AUDIO_MASTERING_FFPROBE ??
+      resolve("node_modules/@remotion/compositor-linux-x64-gnu/ffprobe");
+    wav.fill(0, 44 + rate * 2, 44 + rate * 5 * 2);
+    await writeFile(input, wav);
+    const inspected = await inspectMedia(input, directory, "audio");
+    assert.equal(inspected.hasAudio, true);
+    assert.ok(inspected.audio.longestSilenceSeconds >= 3.99);
+    assert.ok(Number.isFinite(inspected.audio.truePeakDbtp));
     wav.fill(0, 44);
     await writeFile(input, wav);
     await assert.rejects(

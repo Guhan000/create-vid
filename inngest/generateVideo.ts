@@ -293,6 +293,7 @@ function toNonRetriableStockError(error: unknown): NonRetriableError | null {
 }
 
 function toNonRetriableRenderError(error: unknown): NonRetriableError | null {
+  if (isVideoQualityFailure(error)) return new NonRetriableError((error as Error).message, { cause: error });
   if (!(error instanceof Error)) return null;
   const message = error.message;
   if (
@@ -418,13 +419,16 @@ export default inngest.createFunction(
     );
 
     await step.run("persist-script", async () => {
-      await persistScriptResult(
-        generationId,
-        scriptResult,
-        elevenLabsVoiceId && !usesPresenterSceneVoice
-          ? "voicing"
-          : "transcribing",
-      );
+      try {
+        await persistScriptResult(
+          generationId,
+          scriptResult,
+          elevenLabsVoiceId && !usesPresenterSceneVoice ? "voicing" : "transcribing",
+        );
+      } catch (error) {
+        if (isVideoQualityFailure(error)) throw new NonRetriableError((error as Error).message, { cause: error });
+        throw error;
+      }
     });
 
     // ─── 2. Voice (TTS) ───────────────────────────────────────────────────
@@ -1154,7 +1158,12 @@ export default inngest.createFunction(
     // ─── 9. Persist final MP4 + mark completed ────────────────────────────
     await step.run("persist-video-and-complete", async () => {
       const durationSecs = inputProps.durationInFrames / VIDEO_FPS;
-      await persistVideoAndComplete(generationId, renderResult, durationSecs);
+      try {
+        await persistVideoAndComplete(generationId, renderResult, durationSecs);
+      } catch (error) {
+        if (isVideoQualityFailure(error)) throw new NonRetriableError((error as Error).message, { cause: error });
+        throw error;
+      }
     });
 
     return {
