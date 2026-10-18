@@ -29,6 +29,7 @@
     "credits-scheduler:tail": "wrangler tail --config wrangler.credit-scheduler.jsonc --env production",
     "credits-scheduler:types": "wrangler types workers/credit-scheduler-env.d.ts --config wrangler.credit-scheduler.jsonc --env-interface CreditSchedulerEnv --include-runtime=false && node scripts/scope-credit-scheduler-types.mjs",
     "check:assets": "node scripts/check-content-assets.mjs",
+    "indexnow": "node scripts/indexnow.mjs",
     "lint:design": "node scripts/check-design-tokens.mjs",
     "lint:design:strict": "node scripts/check-design-tokens.mjs --strict --summary"
   },

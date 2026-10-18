@@ -150,7 +150,8 @@ Before publishing a niche or audience page, compare its unique text with the 3 c
 
 **After publishing**
 - [ ] Row moved from the queue to the Publish log in CONTENT_QUEUE.md with the date.
-- [ ] Indexing requested in Search Console for the new URL (user action, or IndexNow once set up).
+- [ ] After the deploy: `npm run indexnow` pings Bing and the other IndexNow engines with every sitemap URL whose `lastmod` is today (or pass URLs / `--since YYYY-MM-DD`). It refuses to ping until the key file is live.
+- [ ] Indexing requested in Search Console for the new URL (user action; Google doesn't use IndexNow).
 
 ---
 
@@ -182,7 +183,7 @@ Before publishing a niche or audience page, compare its unique text with the 3 c
 3. **Middleware allowlist:** `/videos` done. Add `/for` with the audience template.
 4. **Sitemap + footer:** niches done (footer "Videos" column = 4 formats + every niche page, drafts included; Tools and Blog columns list every live tool and post). Add audiences later.
 5. **`scripts/content-overlap.mjs`:** the shingle overlap check from §4d.
-6. **IndexNow ping** on publish (Bing/Yandex; helps Bing-powered AI search).
+6. ~~**IndexNow ping**~~ **done 2026-10-18.** `npm run indexnow` (`scripts/indexnow.mjs`), key file `public/<key>.txt`. Never rename or delete the key file: engines re-check it on every ping.
 7. **Header nav:** Generators · Tools · Blog · Pricing · FAQ. Don't add more top-level items. Audience pages go through the footer and internal links.
 
 ---
