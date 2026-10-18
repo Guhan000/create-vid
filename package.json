@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
-    "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
+    "deploy": "node --env-file=.env.prod node_modules/@opennextjs/cloudflare/dist/cli/index.js build && opennextjs-cloudflare deploy",
     "start": "next start",
     "lint": "eslint && npm run -s lint:design:strict",
     "social-scheduler:dev": "wrangler dev --config wrangler.social-scheduler.jsonc",
