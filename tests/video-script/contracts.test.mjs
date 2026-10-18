@@ -182,6 +182,65 @@ test("non-faceless callers can disable planning even when the flag is enabled", 
   assert.equal(requests.length, 1);
   assert.equal(result.planningStatus, undefined);
 });
+test("Tamil avatar and talking-character drafts recover from overlong scene narration", async () => {
+  for (const visualMode of ["presenter", "talking_character"]) {
+    requests = [];
+    const sceneVoice = Array(16).fill("வணக்கம்").join(" ");
+    const draft = { ...script, scenes: script.scenes.map((scene) => ({ ...scene, voiceover: sceneVoice })) };
+    responses = Array(3).fill(completion(draft));
+    const result = await generator.generateVideoScriptPack({ ...params, visualMode, narrationLocale: "ta-IN" });
+    assert.equal(requests.length, 3);
+    assert.equal(result.narrationLocale, "ta-IN");
+    assert.equal(result.fullVoiceoverScript, result.scenes.map((scene) => scene.voiceover).join(" "));
+    assert.ok(locale.countNarrationUnits(result.fullVoiceoverScript, "ta-IN") <= 63);
+    assert.ok(result.scenes.every((scene) => locale.countNarrationUnits(scene.voiceover, "ta-IN") <= 13));
+  }
+});
+test("Tamil presenter accepts a modest natural pacing shortfall but rejects a severe one", async () => {
+  const draftWith = (count) => ({ ...script, scenes: script.scenes.map((scene) => ({
+    ...scene, voiceover: Array(count).fill("வணக்கம்").join(" "),
+  })) });
+  responses = Array(3).fill(completion(draftWith(8)));
+  const result = await generator.generateVideoScriptPack({ ...params, visualMode: "presenter", narrationLocale: "ta-IN" });
+  assert.equal(result.scenes.length, 5);
+  responses = Array(3).fill(completion(draftWith(1)));
+  await assert.rejects(
+    generator.generateVideoScriptPack({ ...params, visualMode: "presenter", narrationLocale: "ta-IN" }),
+    /could not fit the selected locale's duration budget/,
+  );
+});
+test("all six video modes fit representative non-Latin, RTL, CJK and European scripts", async () => {
+  const modes = ["generated", "generated", "stock", "generated", "presenter", "talking_character"];
+  const samples = [
+    ["ta-IN", "வணக்கம்"], ["hi-IN", "नमस्ते"], ["ar-SA", "مرحبا"],
+    ["he-IL", "שלום"], ["ja-JP", "こんにちは"], ["zh-CN", "你好"],
+    ["th", "สวัสดี"], ["el", "γεια"],
+  ];
+  for (const [narrationLocale, word] of samples) {
+    for (const visualMode of modes) {
+      const sceneVoice = Array(28).fill(word).join(" ");
+      const draft = { ...script, scenes: script.scenes.map((scene) => ({
+        ...scene, voiceover: sceneVoice,
+        ...(visualMode === "stock" ? { stockSearchQuery: "person speaking" } : {}),
+      })) };
+      responses = Array(3).fill(completion(draft));
+      const result = await generator.generateVideoScriptPack({ ...params, visualMode, narrationLocale });
+      const budgetMax = Math.ceil(Math.round(30 * locale.narrationProfile(narrationLocale).unitsPerSecond) * 1.1);
+      assert.ok(locale.countNarrationUnits(result.fullVoiceoverScript, narrationLocale) <= budgetMax, `${visualMode}/${narrationLocale}`);
+      assert.ok(result.scenes.every((scene) => scene.voiceover.trim()), `${visualMode}/${narrationLocale} has empty scene`);
+      assert.equal(result.fullVoiceoverScript, result.scenes.map((scene) => scene.voiceover).join(" "));
+    }
+  }
+});
+test("a repairable earlier multilingual draft survives a severely short final revision", async () => {
+  const long = Array(16).fill("வணக்கம்").join(" ");
+  const short = "வணக்கம்";
+  const draftWith = (voiceover) => ({ ...script, scenes: script.scenes.map((scene) => ({ ...scene, voiceover })) });
+  responses = [completion(draftWith(long)), completion(draftWith(long)), completion(draftWith(short))];
+  const result = await generator.generateVideoScriptPack({ ...params, visualMode: "presenter", narrationLocale: "ta-IN" });
+  assert.ok(locale.countNarrationUnits(result.fullVoiceoverScript, "ta-IN") > 40);
+  assert.equal(requests.length, 3);
+});
 test("persisted locale reaches both orchestrators' shared script generator", async () => {
   const text = Array(11).fill("வணக்கம்").join(" ");
   const localized = { ...script, scenes: script.scenes.map((scene) => ({ ...scene, voiceover: text })) };

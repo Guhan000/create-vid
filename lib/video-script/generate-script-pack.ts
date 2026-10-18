@@ -171,9 +171,13 @@ function normalizeScriptNarration(script: VideoScriptPack): VideoScriptPack {
   };
 }
 
-function allocateSceneWordLimits(script: VideoScriptPack, maxWords: number): number[] {
+function allocateSceneWordLimits(
+  script: VideoScriptPack,
+  maxWords: number,
+  countWords: (text: string) => number = countSpokenWords,
+): number[] {
   const counts = script.scenes.map((scene) =>
-    Math.max(1, countSpokenWords(scene.voiceover)),
+    Math.max(1, countWords(scene.voiceover)),
   );
   const totalWords = counts.reduce((sum, count) => sum + count, 0);
   const limits = counts.map((count) =>
@@ -275,6 +279,58 @@ function normalizePresenterScriptTiming(
   });
 
   return normalized;
+}
+
+/**
+ * Locale-aware fallback for valid multilingual drafts that missed the narrow
+ * prompt-only word ranges. ElevenLabs measures the actual audio later, so
+ * short scenes can be paced naturally; overlong scenes must still be bounded.
+ */
+function normalizeLocalizedScriptTiming(
+  script: VideoScriptPack,
+  durationSeconds: ScriptPackDuration,
+  visualMode: VisualMode,
+  locale: string,
+): VideoScriptPack | null {
+  const budget = spokenWordBudget(durationSeconds, visualMode, locale);
+  const perSceneBudget = sceneWordBudget(durationSeconds, script.scenes.length, visualMode, locale);
+  const segmenter = new Intl.Segmenter(locale, { granularity: "word" });
+  const trimToUnits = (text: string, maxUnits: number): string => {
+    const words = [...segmenter.segment(text)].filter((part) => part.isWordLike);
+    if (words.length <= maxUnits) return text.trim();
+    const nextWord = words[maxUnits];
+    return text.slice(0, nextWord.index).trim().replace(/[\s,;:]+$/u, "");
+  };
+
+  let scenes = script.scenes.map((scene) => ({
+    ...scene,
+    voiceover: isPresenterVisualMode(visualMode)
+      ? trimToUnits(scene.voiceover, perSceneBudget.max)
+      : scene.voiceover,
+  }));
+  const total = countNarrationUnits(scenes.map((scene) => scene.voiceover).join(" "), locale);
+  if (total > budget.max) {
+    const limits = allocateSceneWordLimits(
+      { ...script, scenes },
+      budget.max,
+      (text) => countNarrationUnits(text, locale),
+    );
+    scenes = scenes.map((scene, index) => ({
+      ...scene,
+      voiceover: trimToUnits(scene.voiceover, limits[index]),
+    }));
+  }
+
+  const fitted = normalizeScriptNarration({ ...script, scenes });
+  const fittedTotal = countNarrationUnits(fitted.fullVoiceoverScript, locale);
+  // A severe shortfall cannot fill the chosen runtime and must not be passed
+  // off as a successful script. Mild shortfalls are checked against real TTS.
+  if (fittedTotal < Math.floor(budget.target * 0.7) || fittedTotal > budget.max) return null;
+  if (isPresenterVisualMode(visualMode) && scenes.some((scene) => {
+    const units = countNarrationUnits(scene.voiceover, locale);
+    return units < Math.floor(perSceneBudget.target * 0.7) || units > perSceneBudget.max;
+  })) return null;
+  return fitted;
 }
 
 function buildSystemPrompt(
@@ -452,6 +508,7 @@ export async function generateVideoScriptPack(params: {
   const openai = new OpenAI({ apiKey, timeout: 90_000 });
   let revisionNote: string | null = null;
   let lastParsed: VideoScriptPack | null = null;
+  const localizedDrafts: VideoScriptPack[] = [];
   let lastError: Error | null = null;
 
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -540,11 +597,20 @@ export async function generateVideoScriptPack(params: {
       return finish(script);
     }
     lastParsed = script;
+    if (profile.language !== "en") localizedDrafts.push(script);
     revisionNote = `${mismatch} The final narration and the combined scene voiceovers must both fit the selected ${params.durationSeconds}-second duration. For presenter mode, fix every individual scene duration by rewriting the scene voiceovers to the exact per-scene word budget.`;
   }
 
   if (lastParsed) {
-    if (profile.language !== "en") throw new Error("Narration could not fit the selected locale's duration budget. Try a shorter brief.");
+    if (profile.language !== "en") {
+      // The last revision can be worse than an earlier valid draft. Prefer the
+      // newest draft that can be bounded without leaving severely short scenes.
+      for (const draft of localizedDrafts.reverse()) {
+        const fitted = normalizeLocalizedScriptTiming(draft, params.durationSeconds, visualMode, profile.locale);
+        if (fitted) return finish(fitted);
+      }
+      throw new Error("Narration could not fit the selected locale's duration budget. Try a shorter brief.");
+    }
     const mismatch = scriptBudgetMismatch(
       lastParsed,
       params.durationSeconds,
