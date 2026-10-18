@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { HomeProjects } from "./components/home/HomeProjects";
 import { ModeGrid } from "./components/shared/ModeCard";
 import { listMyVideoHistory } from "./history/actions";
+import { serverRenderedAt } from "@/lib/time/server-rendered-at";
 
 export const dynamic = "force-dynamic";
 
@@ -37,6 +38,7 @@ export default async function DashboardPage(): Promise<React.ReactElement> {
     scheduledCount > 0
       ? `${scheduledCount} ${scheduledCount === 1 ? "post is" : "posts are"} scheduled to publish.`
       : "Pick a format to start a new video.";
+  const initialNow = serverRenderedAt();
 
   return (
     <PageContainer>
@@ -44,7 +46,7 @@ export default async function DashboardPage(): Promise<React.ReactElement> {
       <Section title="Start a video" aria-label="Video formats">
         <ModeGrid />
       </Section>
-      <HomeProjects initialItems={items} />
+      <HomeProjects initialItems={items} initialNow={initialNow} />
     </PageContainer>
   );
 }

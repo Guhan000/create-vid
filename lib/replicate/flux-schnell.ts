@@ -78,6 +78,22 @@ function getApiToken(): string {
 const POLL_INTERVAL_MS = 800;
 const MAX_TOTAL_WAIT_MS = 90_000;
 
+function transportError(
+  stage: "create" | "poll",
+  modelId: FluxImageModelId,
+  error: unknown,
+): Error {
+  const cause = error instanceof Error ? error.cause : undefined;
+  const code = cause && typeof cause === "object" && "code" in cause && typeof cause.code === "string"
+    ? ` (${cause.code})`
+    : "";
+  const detail = error instanceof Error ? error.message : String(error);
+  return new Error(
+    `Replicate image ${stage} transport failed for ${modelId}: ${detail}${code}`,
+    { cause: error },
+  );
+}
+
 /**
  * Generate a single image and return Replicate's hosted URL (valid ~1h).
  * Caller is responsible for downloading the bytes promptly and persisting them.
@@ -132,6 +148,8 @@ export async function generateFluxImageUrl(params: {
       }),
     }),
     signal,
+  }).catch((error: unknown) => {
+    throw transportError("create", params.modelId, error);
   });
 
   if (!createRes.ok) {
@@ -154,6 +172,8 @@ export async function generateFluxImageUrl(params: {
     const pollRes = await fetch(prediction.urls.get, {
       headers: { Authorization: `Bearer ${token}` },
       signal,
+    }).catch((error: unknown) => {
+      throw transportError("poll", params.modelId, error);
     });
     if (!pollRes.ok) {
       const body = await pollRes.text().catch(() => "");

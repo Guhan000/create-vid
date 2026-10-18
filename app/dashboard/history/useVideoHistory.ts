@@ -11,13 +11,25 @@ const POLL_INTERVAL_MS = 4_000;
  * Holds the history list and polls while any generation is still running, so
  * Home and Projects show live pipeline progress without a manual refresh.
  */
-export function useVideoHistory(initialItems: VideoHistoryItem[]): {
+export function useVideoHistory(initialItems: VideoHistoryItem[], initialNow: number): {
   items: VideoHistoryItem[];
   setItems: React.Dispatch<React.SetStateAction<VideoHistoryItem[]>>;
   refresh: () => Promise<void>;
+  relativeNow: number;
 } {
   const [items, setItems] = useState<VideoHistoryItem[]>(initialItems);
+  // The serialized server snapshot must also be the browser's first render.
+  const [relativeNow, setRelativeNow] = useState(initialNow);
   const inFlight = useRef(false);
+
+  useEffect(() => {
+    const initialRefresh = window.setTimeout(() => setRelativeNow(Date.now()), 0);
+    const interval = window.setInterval(() => setRelativeNow(Date.now()), 30_000);
+    return () => {
+      window.clearTimeout(initialRefresh);
+      window.clearInterval(interval);
+    };
+  }, []);
 
   const refresh = useCallback(async () => {
     if (inFlight.current) return;
@@ -37,7 +49,7 @@ export function useVideoHistory(initialItems: VideoHistoryItem[]): {
     return () => clearInterval(id);
   }, [hasRunning, refresh]);
 
-  return { items, setItems, refresh };
+  return { items, setItems, refresh, relativeNow };
 }
 
 export function displayTitle(item: Pick<VideoHistoryItem, "title" | "prompt">): string {
@@ -48,12 +60,13 @@ export function displayTitle(item: Pick<VideoHistoryItem, "title" | "prompt">): 
   return "Untitled video";
 }
 
-export function formatRelative(iso: string): string {
+export function formatRelative(iso: string, now: number): string {
   const then = new Date(iso).getTime();
   if (Number.isNaN(then)) return "";
-  const diffSec = Math.round((then - Date.now()) / 1000);
+  const diffSec = Math.round((then - now) / 1000);
   const abs = Math.abs(diffSec);
-  const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
+  // The dashboard is English; an explicit locale avoids server/browser defaults diverging.
+  const rtf = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
   if (abs < 60) return rtf.format(diffSec, "second");
   if (abs < 3600) return rtf.format(Math.round(diffSec / 60), "minute");
   if (abs < 86400) return rtf.format(Math.round(diffSec / 3600), "hour");

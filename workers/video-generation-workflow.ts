@@ -388,6 +388,23 @@ function renderTransformPreset(payload: VideoGenerationWorkflowPayload) {
     : null;
 }
 
+/** Limit simultaneous premium-image requests and settle each batch before a Workflow retry. */
+async function generatePremiumImages(
+  scenes: VideoScriptPack["scenes"],
+  generate: (scene: VideoScriptPack["scenes"][number]) => Promise<SceneImageResult>,
+): Promise<SceneImageResult[]> {
+  const images: SceneImageResult[] = [];
+  for (let index = 0; index < scenes.length; index += 2) {
+    const settled = await Promise.allSettled(scenes.slice(index, index + 2).map(generate));
+    const failure = settled.find((result) => result.status === "rejected");
+    if (failure?.status === "rejected") throw failure.reason;
+    for (const result of settled) {
+      if (result.status === "fulfilled") images.push(result.value);
+    }
+  }
+  return images;
+}
+
 async function generateImages(params: {
   step: WorkflowStep;
   env: Env;
@@ -416,26 +433,25 @@ async function generateImages(params: {
 
   if (generationMode === "talking_character") {
     if (payload.talkingCharacterVoiceSource === "video") {
-      return await Promise.all(
-        script.scenes.map((scene) =>
-          executorStep<SceneImageResult>(
-            step,
-            env,
-            `generate-talking-character-image-scene-${String(scene.index).padStart(2, "0")}`,
-            {
-              action: "generate_scene_image",
-              payload: {
-                userId,
-                generationId,
-                sceneIndex: scene.index,
-                prompt: `${prompt}\nScene direction: ${scene.imagePrompt}`,
-                promptMode: "talking_character",
-                title: script.title,
-                aspect,
-                imageModelId: "black-forest-labs/flux-2-max",
-              },
+      return await generatePremiumImages(
+        script.scenes,
+        (scene) => executorStep<SceneImageResult>(
+          step,
+          env,
+          `generate-talking-character-image-scene-${String(scene.index).padStart(2, "0")}`,
+          {
+            action: "generate_scene_image",
+            payload: {
+              userId,
+              generationId,
+              sceneIndex: scene.index,
+              prompt: `${prompt}\nScene direction: ${scene.imagePrompt}`,
+              promptMode: "talking_character",
+              title: script.title,
+              aspect,
+              imageModelId: "black-forest-labs/flux-2-max",
             },
-          ),
+          },
         ),
       );
     }
@@ -462,31 +478,31 @@ async function generateImages(params: {
     ];
   }
 
-  return await Promise.all(
-    script.scenes.map((scene) =>
-      executorStep<SceneImageResult>(
-        step,
-        env,
-        `generate-image-scene-${String(scene.index).padStart(2, "0")}`,
-        {
-          action: "generate_scene_image",
-          payload: {
-            userId,
-            generationId,
-            sceneIndex: scene.index,
-            prompt: scene.imagePrompt,
-            promptMode: "styled",
-            videoStyle,
-            aspect,
-            imageQuality:
-              generationMode === "full_ai"
-                ? fullAiQualityToImageQuality(fullAiQuality)
-                : imageQuality,
-          },
+  const generateSceneImage = (scene: VideoScriptPack["scenes"][number]) =>
+    executorStep<SceneImageResult>(
+      step,
+      env,
+      `generate-image-scene-${String(scene.index).padStart(2, "0")}`,
+      {
+        action: "generate_scene_image",
+        payload: {
+          userId,
+          generationId,
+          sceneIndex: scene.index,
+          prompt: scene.imagePrompt,
+          promptMode: "styled",
+          videoStyle,
+          aspect,
+          imageQuality:
+            generationMode === "full_ai"
+              ? fullAiQualityToImageQuality(fullAiQuality)
+              : imageQuality,
         },
-      ),
-    ),
-  );
+      },
+    );
+  return generationMode === "full_ai"
+    ? await generatePremiumImages(script.scenes, generateSceneImage)
+    : await Promise.all(script.scenes.map(generateSceneImage));
 }
 
 async function generateVideos(params: {

@@ -18,6 +18,7 @@ const voiceAccountMock = [{
   },
 }];
 const voiceSelection = await loadScriptModule("lib/elevenlabs/voice-selection.ts", voiceAccountMock);
+const catalogChoice = await loadScriptModule("lib/elevenlabs/voice-catalog-choice.ts");
 
 assert.ok(locale.NARRATION_LANGUAGE_CANDIDATES.length >= 80);
 assert.equal(new Set(locale.NARRATION_LANGUAGE_CANDIDATES).size, locale.NARRATION_LANGUAGE_CANDIDATES.length);
@@ -55,6 +56,9 @@ globalThis.__voiceLookups = [];
 assert.equal((await voiceSelection.validateGenerationVoice({ family: "avatar", locale: "xx", voiceId: "account" })).ok, false);
 assert.deepEqual(globalThis.__voiceLookups, [], "unknown languages fail before provider calls");
 assert.equal((await voiceSelection.validateGenerationVoice({ family: "avatar", locale: "en-US", voiceId: "preset" })).ok, true);
+assert.equal(catalogChoice.availableVoiceChoice([{ voiceId: "account" }], "preset"), "account");
+assert.equal(catalogChoice.availableVoiceChoice([{ voiceId: "account" }], "account"), "account");
+assert.equal(catalogChoice.availableVoiceChoice([], "preset"), null);
 assert.equal(music.MUSIC_LIBRARY.length, 36);
 assert.equal(new Set(music.MUSIC_LIBRARY.map((track) => track.id)).size, 36);
 assert.equal(new Set(music.MUSIC_LIBRARY.map((track) => track.assetKey)).size, 36);

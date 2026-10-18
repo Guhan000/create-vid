@@ -89,7 +89,9 @@ export function alignNarrationSegments(segments: NarrationSegment[], transcript:
     return { method: "estimated", reason, coverage, sourceDurationSeconds: duration,
       segments: segments.map((segment, i) => ({ index: segment.index, startSec: boundaries[i], endSec: boundaries[i + 1] })) };
   };
-  if (process.env.VIDEO_EXACT_ALIGNMENT_ENABLED === "false") return fallback("disabled");
+  // This pure alignment helper also runs inside the Cloudflare Workflow, where
+  // Node's `process` global does not exist unless Node compatibility is enabled.
+  if (typeof process !== "undefined" && process.env.VIDEO_EXACT_ALIGNMENT_ENABLED === "false") return fallback("disabled");
   if (!segments.length) return fallback("missing_words");
   if (invalid) return fallback("invalid_timestamps");
   if (!actual.length || parts.some((part) => !part.length)) return fallback("missing_words");

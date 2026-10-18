@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { runInNewContext } from "node:vm";
 import { PGlite } from "@electric-sql/pglite";
+import { transform } from "esbuild";
 import { loadScriptModule } from "../../scripts/load-script-module.mjs";
 
 const { alignNarrationSegments, narrationSourceDuration } = await loadScriptModule("lib/remotion/narration-alignment.ts");
@@ -29,6 +31,16 @@ test("matches content rather than allocating transcript word counts", () => {
   assert.equal(result.method, "matched");
   assert.equal(result.segments[1].startSec, 7.2);
   checkWindows(result);
+});
+test("aligns in a Worker runtime without the Node process global", async () => {
+  const source = await readFile("lib/remotion/narration-alignment.ts", "utf8");
+  const { code } = await transform(source, { loader: "ts", format: "cjs" });
+  const module = { exports: {} };
+  runInNewContext(code, { module, exports: module.exports });
+  const result = module.exports.alignNarrationSegments(
+    segments(["hello", "world"]), transcript(["hello", "world"]),
+  );
+  assert.equal(result.method, "matched");
 });
 test("preserves initial silence, internal pauses and final tail", () => {
   const input = transcript(["hello", "world"], 9);

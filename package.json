@@ -9,6 +9,7 @@
     "test:audio-mastering": "node tests/video-script/audio-mastering.test.mjs",
     "test:video-audio": "node tests/video-script/audio-production.test.mjs",
     "test:multilingual": "node tests/video-script/multilingual-modes.test.mjs",
+    "test:dashboard-hydration": "node tests/dashboard/relative-time-hydration.test.mjs",
     "music:prewarm-previews": "node scripts/prewarm-music-previews.mjs",
     "test:video-script": "node tests/video-script/contracts.test.mjs",
     "test:video-timing": "node tests/video-script/alignment.test.mjs",

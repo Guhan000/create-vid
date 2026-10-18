@@ -34,7 +34,6 @@ import {
   type VideoTypeId,
   VIDEO_STYLES,
   VIDEO_TYPES,
-  VOICE_OPTIONS,
 } from "./constants";
 import { requestFacelessVideoGeneration } from "@/app/dashboard/create/faceless/actions";
 import { requestGameplayVideoGeneration } from "@/app/dashboard/create/gameplay/actions";
@@ -52,6 +51,7 @@ import { NarrationLanguageField } from "./NarrationLanguageField";
 import { VoiceDeliveryField } from "./VoiceDeliveryField";
 import type { VoiceDeliveryStyle } from "@/lib/elevenlabs/delivery-style";
 import { MusicDirectionFields } from "./MusicDirectionFields";
+import { availableVoiceChoice } from "@/lib/elevenlabs/voice-catalog-choice";
 import { captionIsRtl, captionPreviewSample } from "@/lib/captions/locale";
 import { PickerModal } from "./PickerModal";
 import { VideoPreviewPanel } from "./VideoPreviewPanel";
@@ -115,19 +115,6 @@ type FacelessVoiceOption = {
   verifiedLanguages?: { language: string; modelId: string; locale?: string; previewUrl?: string }[];
   recommended?: boolean;
 };
-const FALLBACK_VOICE_OPTIONS: FacelessVoiceOption[] = VOICE_OPTIONS.map(
-  (v) =>
-    ({
-      voiceId: v.elevenLabsVoiceId,
-      name: v.label,
-      category: "premade",
-      description: v.description,
-      previewUrl: null,
-      labels: { gender: v.tag },
-      isOwner: false,
-    }) satisfies FacelessVoiceOption,
-);
-
 const RECENT_VOICES_STORAGE_KEY = "cv.recentVoiceIds.v1";
 const MAX_RECENT_VOICES = 5;
 const NO_CREDITS_BILLING_PATH = "/dashboard/billing?notice=no-credits";
@@ -329,10 +316,8 @@ export function FacelessVideoForm({
   const [durationSeconds, setDurationSeconds] = useState<DurationSecondsId>(30);
   const [narrationLocale, setNarrationLocale] = useState("en-US");
   const [voiceDeliveryStyle, setVoiceDeliveryStyle] = useState<VoiceDeliveryStyle>("auto");
-  const [selectedVoiceId, setSelectedVoiceId] = useState<string | null>(
-    VOICE_OPTIONS[0]?.elevenLabsVoiceId ?? "",
-  );
-  const [selectedVoiceName, setSelectedVoiceName] = useState(VOICE_OPTIONS[0]?.label ?? "Voice");
+  const [selectedVoiceId, setSelectedVoiceId] = useState<string | null>(null);
+  const [selectedVoiceName, setSelectedVoiceName] = useState("Choose a voice");
   const [musicId, setMusicId] = useState<string | null>(
     isGameplay
       ? MUSIC_LIBRARY.find((track) => track.id === "action-drive")?.id ??
@@ -365,7 +350,7 @@ export function FacelessVideoForm({
   const [voiceGenderFilter, setVoiceGenderFilter] = useState("all");
   const [voiceAccentFilter, setVoiceAccentFilter] = useState("all");
   const [voiceAgeFilter, setVoiceAgeFilter] = useState("all");
-  const [voiceOptions, setVoiceOptions] = useState<FacelessVoiceOption[]>(FALLBACK_VOICE_OPTIONS);
+  const [voiceOptions, setVoiceOptions] = useState<FacelessVoiceOption[]>([]);
   const [isVoiceOptionsLoading, setIsVoiceOptionsLoading] = useState(false);
   const [voiceCatalogError, setVoiceCatalogError] = useState<string | null>(null);
   const [voiceRefreshKey, setVoiceRefreshKey] = useState(0);
@@ -556,16 +541,11 @@ export function FacelessVideoForm({
           throw new Error(err?.error || "Could not fetch voices.");
         }
         const data = (await res.json()) as { voices?: FacelessVoiceOption[] };
-        const nextVoicesApi = Array.isArray(data.voices) ? data.voices : [];
-        const deduped = new Map<string, FacelessVoiceOption>();
-        for (const voice of [...nextVoicesApi, ...FALLBACK_VOICE_OPTIONS]) {
-          if (!deduped.has(voice.voiceId)) {
-            deduped.set(voice.voiceId, voice);
-          }
-        }
-        const nextVoices = Array.from(deduped.values());
+        const nextVoices = Array.isArray(data.voices) ? data.voices : [];
+        if (controller.signal.aborted) return;
         setVoiceOptions(nextVoices);
-        const selected = nextVoices.find((voice) => voice.voiceId === selectedVoiceIdRef.current) ?? nextVoices[0];
+        const chosenId = availableVoiceChoice(nextVoices, selectedVoiceIdRef.current);
+        const selected = nextVoices.find((voice) => voice.voiceId === chosenId);
         selectedVoiceIdRef.current = selected?.voiceId ?? null;
         setSelectedVoiceId(selected?.voiceId ?? null);
         setSelectedVoiceName(selected?.name ?? "Choose a voice");
@@ -573,12 +553,11 @@ export function FacelessVideoForm({
         if (controller.signal.aborted) {
           return;
         }
-        setVoiceOptions(FALLBACK_VOICE_OPTIONS);
+        setVoiceOptions([]);
         setVoiceCatalogError(error instanceof Error ? error.message : "Could not load voices.");
-        const fallback = FALLBACK_VOICE_OPTIONS[0];
-        selectedVoiceIdRef.current = fallback?.voiceId ?? null;
-        setSelectedVoiceId(fallback?.voiceId ?? null);
-        setSelectedVoiceName(fallback?.name ?? "Choose a voice");
+        selectedVoiceIdRef.current = null;
+        setSelectedVoiceId(null);
+        setSelectedVoiceName("Choose a voice");
       } finally {
         if (!controller.signal.aborted) {
           setIsVoiceOptionsLoading(false);
@@ -836,25 +815,7 @@ export function FacelessVideoForm({
       }
     }
   }
-  const fallbackVoice =
-    selectedVoiceId === null
-      ? null
-      : VOICE_OPTIONS.find((v) => v.elevenLabsVoiceId === selectedVoiceId) ?? VOICE_OPTIONS[0];
-  const voice =
-    selectedVoiceId === null
-      ? null
-      : (voiceOptions.find((v) => v.voiceId === selectedVoiceId) ??
-        (fallbackVoice
-          ? ({
-              voiceId: fallbackVoice.elevenLabsVoiceId,
-              name: fallbackVoice.label,
-              category: null,
-              description: fallbackVoice.description,
-              previewUrl: null,
-              labels: { gender: fallbackVoice.tag },
-              isOwner: false,
-            } satisfies FacelessVoiceOption)
-          : null));
+  const voice = voiceOptions.find((v) => v.voiceId === selectedVoiceId) ?? null;
   const availableCategories = useMemo(
     () =>
       Array.from(
@@ -1073,7 +1034,8 @@ export function FacelessVideoForm({
 
   const canSubmit =
     brief.trim().length >= 8 &&
-    (isGameplay ? Boolean(selectedGameplayClip) : Boolean(selectedVoiceId) && !isVoiceOptionsLoading);
+    Boolean(selectedVoiceId) && !isVoiceOptionsLoading &&
+    (!isGameplay || Boolean(selectedGameplayClip));
 
   function onGenerateVideoClick(): void {
     if (!canSubmit || isGeneratePending) {
@@ -1597,7 +1559,7 @@ export function FacelessVideoForm({
           <div className="cv-scrollbar-dashboard min-h-0 flex-1 overflow-y-auto pr-1 pt-4">
             {voiceCatalogError ? (
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-cv-danger/30 bg-cv-danger/8 px-3 py-2 text-caption text-cv-danger" role="alert">
-                <span>{voiceCatalogError} Showing built-in choices; retry to load your full account library.</span>
+                <span>{voiceCatalogError} Retry to load voices available on your ElevenLabs account.</span>
                 <button type="button" onClick={() => setVoiceRefreshKey((key) => key + 1)} className="min-h-8 rounded-sm px-2 font-semibold underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent">
                   Retry voice search
                 </button>

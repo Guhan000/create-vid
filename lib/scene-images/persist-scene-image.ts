@@ -131,7 +131,12 @@ export async function generateAndPersistSceneImage(params: {
     outputFormat,
   });
 
-  const downloadRes = await fetch(replicateUrl);
+  const downloadRes = await fetch(replicateUrl).catch((error: unknown) => {
+    throw new Error(
+      `Flux image download transport failed for scene ${params.sceneIndex} (${modelId}): ${error instanceof Error ? error.message : String(error)}`,
+      { cause: error },
+    );
+  });
   if (!downloadRes.ok) {
     throw new Error(
       `Failed to download Flux image (${downloadRes.status} ${downloadRes.statusText}).`,
@@ -161,6 +166,11 @@ export async function generateAndPersistSceneImage(params: {
     objectKey,
     body: buffer,
     contentType,
+  }).catch((error: unknown) => {
+    throw new Error(
+      `Scene image R2 upload failed for scene ${params.sceneIndex} (${modelId}): ${error instanceof Error ? error.message : String(error)}`,
+      { cause: error },
+    );
   });
 
   const qualityReview = process.env.VIDEO_VISUAL_QA_ENABLED === "true" && (!params.imageModelId || params.assetRole === "continuity_anchor")

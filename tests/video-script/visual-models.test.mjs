@@ -29,7 +29,7 @@ const { Scene } = await loadScriptModule("remotion/Scene.tsx", [{ name: "render-
     export const useCurrentFrame=()=>15, useVideoConfig=()=>({fps:30});
     export const spring=()=>1, interpolate=()=>0.5;` }));
 } }]);
-let row, requests, uploads, failProvider, reviewScores, reviewRecords, videoDurations;
+let row, requests, uploads, failProvider, failTransportAt, reviewScores, reviewRecords, videoDurations;
 const db = { from: () => {
   let patch, condition;
   const q = { select: () => q, eq: () => q, is: (key, value) => { condition = [key, value]; return q; }, single: async () => ({ data: row, error: null }),
@@ -41,17 +41,19 @@ const db = { from: () => {
     } };
   return q;
 } };
-globalThis.__visualTest = { db, upload: (value) => { uploads.push(value); return `https://stored.example/${value.objectKey}`; },
+globalThis.__visualTest = { db, upload: (value) => { if (failTransportAt === "upload") throw new TypeError("fetch failed"); uploads.push(value); return `https://stored.example/${value.objectKey}`; },
   review: async () => ({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify({ scores: Object.fromEntries(["identity","anatomy","artifacts","composition","relevance","temporalConsistency"].map((key) => [key, reviewScores.shift() ?? 5])), reasons: [], focalPoint: { x: 0.3, y: 0.4 } }) } }] }) };
 const originalFetch = globalThis.fetch;
 const originalEnv = { ...process.env };
 globalThis.fetch = async (url, options) => {
   if (String(url).startsWith("https://api.replicate.com/v1/models/")) {
+    if (failTransportAt === "create") throw new TypeError("fetch failed", { cause: Object.assign(new Error("connection reset"), { code: "ECONNRESET" }) });
     requests.push({ url, ...JSON.parse(options.body) });
     if (failProvider) return new Response("Rejected", { status: 422 });
     return Response.json({ id: `prediction-${requests.length}`, status: "succeeded", output: "https://output.example/asset", urls: {} });
   }
   if (url === "https://output.example/asset") {
+    if (failTransportAt === "download") throw new TypeError("fetch failed");
     if (videoDurations.length) {
       const box = (type, ...parts) => { const body = Buffer.concat(parts), header = Buffer.alloc(8); header.writeUInt32BE(body.length + 8); header.write(type, 4); return Buffer.concat([header, body]); };
       const handler = Buffer.alloc(12); handler.write("vide", 8);
@@ -80,6 +82,17 @@ test("legacy still tiers remain unchanged when flags are off", async () => {
     const result = await generateAndPersistSceneImage({ ...imageParams, imageQuality: quality });
     assert.equal(result.modelId, `black-forest-labs/${model}`);
   }
+});
+test("image transport failures identify create, download and storage stages", async () => {
+  for (const [stage, expected] of [
+    ["create", /Replicate image create transport failed for black-forest-labs\/flux-2-pro: fetch failed \(ECONNRESET\)/],
+    ["download", /Flux image download transport failed for scene 2 \(black-forest-labs\/flux-2-pro\): fetch failed/],
+    ["upload", /Scene image R2 upload failed for scene 2 \(black-forest-labs\/flux-2-pro\): fetch failed/],
+  ]) {
+    failTransportAt = stage;
+    await assert.rejects(generateAndPersistSceneImage(imageParams), expected);
+  }
+  failTransportAt = null;
 });
 test("premium candidate does not override draft, standard or explicit avatar models", async () => {
   process.env.VIDEO_FLUX3_PREMIUM_ENABLED = "true";
@@ -226,7 +239,7 @@ try {
   for (const { name, run } of cases) {
     for (const key of Object.keys(process.env)) if (key.startsWith("VIDEO_FLUX3_") || key.startsWith("VIDEO_PVIDEO2_") || key === "VIDEO_VISUAL_QA_ENABLED" || key === "VIDEO_DIRECTED_STILL_MOTION_ENABLED") delete process.env[key];
     process.env.REPLICATE_API_TOKEN = "offline-test";
-    requests = []; uploads = []; failProvider = false; reviewScores = []; reviewRecords = []; videoDurations = [];
+    requests = []; uploads = []; failProvider = false; failTransportAt = null; reviewScores = []; reviewRecords = []; videoDurations = [];
     row = { user_id: "user", generator_family: "faceless", video_type: "moving", aspect: "9:16", video_style: null, production_plan: null, visual_anchor: null,
       scenes: [{ index: 1, imagePrompt: "A rider in a red coat" }, { index: 2, image: { url: "https://stored.example/second.webp" } }] };
     await run(); console.log(`PASS ${name}`);

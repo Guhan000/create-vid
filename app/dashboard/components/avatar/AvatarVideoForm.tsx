@@ -6,6 +6,7 @@ import { VideoPreviewPanel } from "@/app/dashboard/components/faceless/VideoPrev
 import { NarrationLanguageField } from "@/app/dashboard/components/faceless/NarrationLanguageField";
 import { VoiceDeliveryField } from "@/app/dashboard/components/faceless/VoiceDeliveryField";
 import { MusicDirectionFields } from "@/app/dashboard/components/faceless/MusicDirectionFields";
+import { availableVoiceChoice } from "@/lib/elevenlabs/voice-catalog-choice";
 import type { VoiceDeliveryStyle } from "@/lib/elevenlabs/delivery-style";
 import { captionIsRtl, captionPreviewSample } from "@/lib/captions/locale";
 import { PickerModal } from "@/app/dashboard/components/faceless/PickerModal";
@@ -36,7 +37,6 @@ import {
 } from "../faceless/constants";
 import {
   AVATAR_QUALITY_OPTIONS,
-  UGC_AVATAR_VOICES,
   type AvatarQualityId,
   type AvatarStyleOption,
 } from "./constants";
@@ -196,10 +196,8 @@ export function AvatarVideoForm({
   const [durationSeconds, setDurationSeconds] = useState<DurationSecondsId>(30);
   const [narrationLocale, setNarrationLocale] = useState("en-US");
   const [voiceDeliveryStyle, setVoiceDeliveryStyle] = useState<VoiceDeliveryStyle>("auto");
-  const [selectedVoiceId, setSelectedVoiceId] = useState(
-    UGC_AVATAR_VOICES[0]?.voiceId ?? "",
-  );
-  const [voiceOptions, setVoiceOptions] = useState<AvatarVoiceOption[]>([...UGC_AVATAR_VOICES]);
+  const [selectedVoiceId, setSelectedVoiceId] = useState("");
+  const [voiceOptions, setVoiceOptions] = useState<AvatarVoiceOption[]>([]);
   const [isVoiceOptionsLoading, setIsVoiceOptionsLoading] = useState(false);
   const [voiceCatalogError, setVoiceCatalogError] = useState<string | null>(null);
   const [voiceRefreshKey, setVoiceRefreshKey] = useState(0);
@@ -282,16 +280,13 @@ export function AvatarVideoForm({
         const voices = (data.voices ?? []).map((voice) => ({ id: voice.voiceId, voiceId: voice.voiceId,
           label: voice.name, tag: [voice.labels.gender, voice.labels.accent].filter(Boolean).join(" · ") || "Narrator",
           description: voice.description ?? "ElevenLabs voice" }));
-        const merged = new Map<string, AvatarVoiceOption>();
-        for (const voice of [...voices, ...UGC_AVATAR_VOICES]) merged.set(voice.voiceId, voice);
         if (controller.signal.aborted) return;
-        const next = [...merged.values()];
-        setVoiceOptions(next);
-        setSelectedVoiceId((current) => next.some((voice) => voice.voiceId === current) ? current : next[0]?.voiceId ?? "");
+        setVoiceOptions(voices);
+        setSelectedVoiceId((current) => availableVoiceChoice(voices, current) ?? "");
       } catch (error) {
         if (controller.signal.aborted) return;
-        setVoiceOptions([...UGC_AVATAR_VOICES]);
-        setSelectedVoiceId(UGC_AVATAR_VOICES[0]?.voiceId ?? "");
+        setVoiceOptions([]);
+        setSelectedVoiceId("");
         setVoiceCatalogError(error instanceof Error ? error.message : "Could not load voices.");
       } finally {
         if (!controller.signal.aborted) setIsVoiceOptionsLoading(false);
@@ -483,8 +478,8 @@ export function AvatarVideoForm({
   const canSubmit =
     brief.trim().length >= 8 &&
     (isTalkingCharacter
-      ? voiceSource === "video" || Boolean(selectedVoiceId)
-      : Boolean(avatarPresetId) && Boolean(selectedVoiceId));
+      ? voiceSource === "video" || (Boolean(selectedVoiceId) && !isVoiceOptionsLoading)
+      : Boolean(avatarPresetId) && Boolean(selectedVoiceId) && !isVoiceOptionsLoading);
   const disabledHint = brief.trim().length < 8
     ? "Add a short brief to generate."
     : isTalkingCharacter && voiceSource === "manual" && !selectedVoiceId

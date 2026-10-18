@@ -15,8 +15,8 @@ import Link from "next/link";
 const RECENT_COUNT = 6;
 
 /** Home's live sections: "In progress" (only while jobs run) and "Recent projects". */
-export function HomeProjects({ initialItems }: { initialItems: VideoHistoryItem[] }): React.ReactElement {
-  const { items } = useVideoHistory(initialItems);
+export function HomeProjects({ initialItems, initialNow }: { initialItems: VideoHistoryItem[]; initialNow: number }): React.ReactElement {
+  const { items, relativeNow } = useVideoHistory(initialItems, initialNow);
   const running = items.filter((it) => it.status === "running");
   const recent = items.filter((it) => it.status !== "running").slice(0, RECENT_COUNT);
 
@@ -31,7 +31,7 @@ export function HomeProjects({ initialItems }: { initialItems: VideoHistoryItem[
                   <div className="min-w-0">
                     <p className="truncate text-body font-semibold text-cv-text-primary">{displayTitle(item)}</p>
                     <p className="text-caption text-cv-text-tertiary">
-                      {modeMeta[item.generatorFamily]?.label ?? "Video"} · started {formatRelative(item.createdAt)}
+                      {modeMeta[item.generatorFamily]?.label ?? "Video"} · started {formatRelative(item.createdAt, relativeNow)}
                     </p>
                   </div>
                 </div>
@@ -63,7 +63,7 @@ export function HomeProjects({ initialItems }: { initialItems: VideoHistoryItem[
                 key={item.id}
                 href={item.status === "completed" ? `/dashboard/history?play=${item.id}` : "/dashboard/history"}
                 title={displayTitle(item)}
-                meta={`${modeMeta[item.generatorFamily]?.label ?? "Video"} · ${formatRelative(item.completedAt ?? item.createdAt)}`}
+                meta={`${modeMeta[item.generatorFamily]?.label ?? "Video"} · ${formatRelative(item.completedAt ?? item.createdAt, relativeNow)}`}
                 status={item.status}
                 family={item.generatorFamily}
                 thumbnailUrl={item.thumbnailUrl}
