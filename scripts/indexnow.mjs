@@ -18,7 +18,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
-const SITE = (process.env.INDEXNOW_SITE ?? "https://creatvid.com").replace(/\/+$/, "");
+const SITE = ("https://creatvid.com").replace(/\/+$/, "");
 const ENDPOINT = "https://api.indexnow.org/indexnow";
 const MAX_URLS = 10_000;
 
