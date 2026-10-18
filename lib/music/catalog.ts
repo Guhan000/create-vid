@@ -5,6 +5,7 @@
  * generated MP3 is persisted to R2 per generation before Remotion render. The
  * picker UI resolves real MP3 previews through a same-origin route.
  */
+import { parseMusicPalette } from "./composition-plan";
 
 export type MusicMood =
   | "Cinematic"
@@ -23,6 +24,8 @@ export type MusicIntensity = "low" | "mid" | "high";
 
 export type MusicSettings = {
   volume: number;
+  /** Optional per-video direction; absent preserves the original preset behavior. */
+  palette?: import("./composition-plan").MusicPalette;
 };
 
 export const DEFAULT_MUSIC_SETTINGS: MusicSettings = {
@@ -33,8 +36,12 @@ export function normalizeMusicSettings(
   settings: Partial<MusicSettings> | null | undefined,
 ): MusicSettings {
   const volume = Number(settings?.volume ?? DEFAULT_MUSIC_SETTINGS.volume);
+  const palette = settings?.palette === undefined
+    ? undefined
+    : parseMusicPalette(settings.palette);
   return {
     volume: Number.isFinite(volume) ? Math.max(0, Math.min(1, volume)) : 0.2,
+    ...(palette && Object.keys(palette).length ? { palette } : {}),
   };
 }
 
@@ -89,6 +96,18 @@ export const MUSIC_LIBRARY: MusicTrack[] = [
     creditCost: 0,
     assetKey: "music/cinematic-rise.mp3",
   },
+  { id: "cin-noir", title: "Noir Strings", mood: "Cinematic", bpm: 78, durationSeconds: 42, intensity: "low", description: "Sparse cello and piano for reflective mysteries.", tags: ["noir", "cello", "mystery"], creditCost: 0, assetKey: "music/noir-strings.mp3" },
+  { id: "hype-sprint", title: "Sprint Signal", mood: "Hype", bpm: 148, durationSeconds: 32, intensity: "high", description: "Fast electronic percussion and sharp synth stabs for energetic cuts.", tags: ["sports", "electronic", "fast"], creditCost: 0, assetKey: "music/sprint-signal.mp3" },
+  { id: "trend-glow", title: "Neon Glow", mood: "Trending", bpm: 116, durationSeconds: 30, intensity: "mid", description: "Clean modern pop groove with bright synth hooks.", tags: ["pop", "neon", "social"], creditCost: 0, assetKey: "music/neon-glow.mp3" },
+  { id: "insp-dawn", title: "First Light", mood: "Inspirational", bpm: 90, durationSeconds: 44, intensity: "low", description: "Gentle piano and rising strings for hopeful stories.", tags: ["hope", "piano", "strings"], creditCost: 0, assetKey: "music/first-light.mp3" },
+  { id: "corp-spark", title: "Clear Spark", mood: "Corporate", bpm: 106, durationSeconds: 38, intensity: "mid", description: "Light mallets and restrained electronic pulse for product explainers.", tags: ["product", "clean", "mallets"], creditCost: 0, assetKey: "music/clear-spark.mp3" },
+  { id: "lofi-rain", title: "Rain Notes", mood: "Lofi", bpm: 74, durationSeconds: 50, intensity: "low", description: "Mellow keys, soft vinyl texture, and brushed beats.", tags: ["rain", "chill", "keys"], creditCost: 0, assetKey: "music/rain-notes.mp3" },
+  { id: "cozy-cafe", title: "Corner Café", mood: "Cozy", bpm: 88, durationSeconds: 45, intensity: "low", description: "Intimate acoustic guitar and light hand percussion.", tags: ["acoustic", "cafe", "lifestyle"], creditCost: 0, assetKey: "music/corner-cafe.mp3" },
+  { id: "drama-reveal", title: "Hidden Reveal", mood: "Dramatic", bpm: 82, durationSeconds: 40, intensity: "mid", description: "Low brass and tense strings resolving into a clean reveal.", tags: ["reveal", "brass", "tension"], creditCost: 0, assetKey: "music/hidden-reveal.mp3" },
+  { id: "susp-whisper", title: "Quiet Clue", mood: "Suspense", bpm: 70, durationSeconds: 42, intensity: "low", description: "Minimal plucks and distant pulse for investigative narration.", tags: ["investigation", "minimal", "pulse"], creditCost: 0, assetKey: "music/quiet-clue.mp3" },
+  { id: "action-chase", title: "Chase Line", mood: "Action", bpm: 134, durationSeconds: 32, intensity: "high", description: "Driving drums and rhythmic bass for chase or gameplay edits.", tags: ["chase", "gameplay", "drums"], creditCost: 0, assetKey: "music/chase-line.mp3" },
+  { id: "quirky-tap", title: "Tap Dance", mood: "Quirky", bpm: 120, durationSeconds: 30, intensity: "mid", description: "Pizzicato strings and playful percussion for comic beats.", tags: ["comedy", "pizzicato", "playful"], creditCost: 0, assetKey: "music/tap-dance.mp3" },
+  { id: "cin-heritage", title: "Heritage Frame", mood: "Cinematic", bpm: 92, durationSeconds: 45, intensity: "mid", description: "Organic percussion and warm strings for documentary storytelling.", tags: ["documentary", "organic", "heritage"], creditCost: 0, assetKey: "music/heritage-frame.mp3" },
   {
     id: "cin-impact",
     title: "Quiet Impact",

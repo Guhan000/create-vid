@@ -55,13 +55,13 @@ const { chunkTranscriptWords } = await loadScriptModule(
 const { reconcileCaptionWords } = await loadScriptModule(
   "lib/captions/reconcile.ts",
 );
-const { captionIsRtl, captionLanguage } = await loadScriptModule(
+const { captionIsRtl, captionLanguage, captionPreviewSample } = await loadScriptModule(
   "lib/captions/locale.ts",
 );
 const { readableStreamToBuffer } = await loadScriptModule(
   "lib/elevenlabs/stream-to-buffer.ts",
 );
-const { MUSIC_LIBRARY } = await loadScriptModule("lib/music/catalog.ts");
+const { MUSIC_LIBRARY, normalizeMusicSettings } = await loadScriptModule("lib/music/catalog.ts");
 const { narrationModel, previewModel } = await loadScriptModule(
   "lib/elevenlabs/model-routing.ts",
 );
@@ -86,14 +86,14 @@ const speechParams = {
 };
 const word = (text, start, end) => ({ text, start, end, type: "word" });
 
-test("catalog exhausts every category and page, deduplicates, then caches", async () => {
+test("catalog pages all account voices without a category gate, then caches", async () => {
   globalThis.__audio.search = async (params) => {
     calls.push(params);
     return {
       voices: [
         {
-          voiceId: params.nextPageToken ? "second" : params.voiceType,
-          name: params.voiceType,
+          voiceId: params.nextPageToken ? "second" : "first",
+          name: params.nextPageToken ? "Second" : "First",
         },
       ],
       hasMore: !params.nextPageToken,
@@ -101,10 +101,11 @@ test("catalog exhausts every category and page, deduplicates, then caches", asyn
     };
   };
   const result = await listElevenLabsVoices({});
-  assert.equal(calls.length, 10);
-  assert.equal(result.length, 6);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].voiceType, undefined);
+  assert.equal(result.length, 2);
   await listElevenLabsVoices({});
-  assert.equal(calls.length, 10);
+  assert.equal(calls.length, 2);
   result[0].name = "mutated";
   assert.notEqual((await listElevenLabsVoices({}))[0].name, "mutated");
 });
@@ -139,6 +140,17 @@ test("catalog matches verified locale/model and never treats missing labels as m
     ["native"],
   );
   assert.equal((await listElevenLabsVoices({ gender: "male" })).length, 0);
+});
+test("language preference ranks native voices without hiding multilingual voices", async () => {
+  globalThis.__audio.search = async () => ({
+    hasMore: false,
+    voices: [
+      { voiceId: "unlabelled", name: "A", labels: {} },
+      { voiceId: "native", name: "Z", labels: { language: "ta" }, verifiedLanguages: [{ language: "ta", modelId: "eleven_v3" }] },
+    ],
+  });
+  const voices = await listElevenLabsVoices({ preferredLanguage: "ta", preferredModelId: "eleven_v3" });
+  assert.deepEqual(voices.map((voice) => voice.voiceId), ["native", "unlabelled"]);
 });
 test("catalog rejects looping pagination instead of serving an incomplete catalog", async () => {
   globalThis.__audio.search = async () => ({
@@ -259,6 +271,22 @@ test("timed Flash selection is used for both bounded timing attempts and returne
     ),
   );
 });
+test("non-English presenter uses expressive TTS, corrects pace, and guards lip-sync length", async () => {
+  globalThis.__audio.speech = async (id, params) => {
+    calls.push({ id, ...params });
+    return stream(new Uint8Array(calls.length === 1 ? 240000 : 145000));
+  };
+  const result = await synthesizeSpeechToTargetDurationMp3({
+    text: "नमस्ते, यह कहानी है।", elevenLabsVoiceId: "same-speaker",
+    targetDurationSeconds: 9, maxDurationSeconds: 10, narrationLocale: "hi-IN", voiceDeliveryStyle: "warm",
+  });
+  assert.equal(result.modelId, "eleven_v3");
+  assert.equal(calls.length, 2);
+  assert.ok(calls.every((call) => call.languageCode === "hi" && call.voiceSettings.speed === undefined));
+  assert.match(calls[0].text, /^\[warmly\]/);
+  assert.match(calls[1].text, /^\[speaking quickly\]/);
+  assert.ok(result.audioDurationSecs <= 10);
+});
 test("music plans preserve millisecond totals and every section is at least 3s", () => {
   for (const duration of [3, 14.99, 15, 21.111, 30, 60, 90, 120]) {
     const plan = buildMusicCompositionPlan({
@@ -296,6 +324,12 @@ test("palettes are explicit and validated, with no locale stereotyping", () => {
     },
   });
   assert.ok(plan.chunks[0].positive_styles.includes("flute"));
+});
+test("per-video music direction preserves volume and validates the selected palette", () => {
+  assert.deepEqual(normalizeMusicSettings({ volume: 0.35, palette: { genre: "Jazz", instruments: ["Piano"] } }),
+    { volume: 0.35, palette: { genre: "Jazz", instruments: ["Piano"] } });
+  assert.deepEqual(normalizeMusicSettings({ volume: 0.2, palette: {} }), { volume: 0.2 });
+  assert.throws(() => normalizeMusicSettings({ volume: 0.2, palette: { instruments: "not-an-array" } }));
 });
 test("matched narration beats move music section boundaries within provider limits", () => {
   const plan = buildMusicCompositionPlan({
@@ -386,6 +420,29 @@ test("shared music step uses source-audio duration and returns persisted provena
   );
   assert.equal(calls.length, 1);
 });
+test("per-video direction reaches both v1 prompt and v2.5 composition plan", async () => {
+  const params = { userId: "user", generationId: "generation", musicTrackId: MUSIC_LIBRARY[0].id,
+    title: "Story", videoPrompt: "Story", durationSeconds: 30,
+    musicSettings: { volume: 0.2, palette: { genre: "Jazz", instruments: ["Flute"], culturalProfile: "User-selected Andalusian style" } } };
+  globalThis.fetch = async (url, init) => {
+    if (url === "https://audio.example/music.mp3" && init.method === "HEAD") return new Response(null);
+    if (String(url).includes("api.elevenlabs.io")) {
+      calls.push(JSON.parse(init.body));
+      return new Response(new Uint8Array([1, 2]), { headers: { "content-type": "audio/mpeg" } });
+    }
+    throw new Error("Unexpected request");
+  };
+  await generateAndPersistBackgroundMusic(params);
+  assert.match(calls[0].prompt, /Genre: Jazz/);
+  assert.match(calls[0].prompt, /Featured instruments: Flute/);
+  calls = [];
+  process.env.VIDEO_STORY_MUSIC_ENABLED = "true";
+  process.env.ELEVENLABS_MUSIC_MODEL = "music_v2_5";
+  const result = await generateAndPersistBackgroundMusic(params);
+  assert.ok(result.generation.compositionPlan.chunks[0].positive_styles.includes("Jazz"));
+  assert.ok(result.generation.compositionPlan.chunks[0].positive_styles.includes("Flute"));
+  assert.ok(result.generation.compositionPlan.chunks[0].positive_styles.some((style) => style.includes("Andalusian")));
+});
 test("music-none never loads context or makes a paid request", async () => {
   process.env.VIDEO_STORY_MUSIC_ENABLED = "true";
   context = null;
@@ -429,6 +486,7 @@ test("CJK chunks avoid artificial spaces and RTL language aliases resolve", () =
   assert.equal(chunks[0].text, "你好世界。");
   assert.equal(captionLanguage("tam"), "ta");
   assert.ok(captionIsRtl("heb"));
+  assert.match(captionPreviewSample("ar-SA"), /[\u0600-\u06ff]/);
 });
 test("audio collectors reject empty and oversized provider responses", async () => {
   await assert.rejects(readableStreamToBuffer(stream([])), /empty/);
@@ -470,6 +528,16 @@ test("audio metadata migration keeps legacy rows nullable and rejects invalid ve
   } finally {
     await db.close();
   }
+});
+test("music direction migration preserves old settings and rejects malformed palettes", async () => {
+  const db = new PGlite();
+  try {
+    await db.exec("create table public.video_generations (id integer primary key, music_settings jsonb not null default '{\"volume\":0.2}'::jsonb); insert into public.video_generations(id) values (1);");
+    await db.exec(await readFile("supabase/migrations/20261018110000_add_music_direction_settings.sql", "utf8"));
+    assert.equal((await db.query("select music_settings from public.video_generations")).rows[0].music_settings.volume, 0.2);
+    await db.exec("update public.video_generations set music_settings = '{\"volume\":0.3,\"palette\":{\"genre\":\"Jazz\"}}'");
+    await assert.rejects(db.exec("update public.video_generations set music_settings = '{\"volume\":0.3,\"palette\":[]}'"));
+  } finally { await db.close(); }
 });
 
 try {

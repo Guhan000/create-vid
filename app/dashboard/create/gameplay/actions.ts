@@ -4,7 +4,6 @@ import {
   ASPECT_RATIOS,
   DURATION_OPTIONS,
   getVoiceOptionByFormId,
-  isAllowedElevenLabsVoiceId,
   isValidVoiceFormId,
   type AspectRatioId,
   type DurationSecondsId,
@@ -19,7 +18,8 @@ import {
   normalizeCaptionSettings,
   type CaptionSettings,
 } from "@/lib/captions/styles";
-import { isElevenLabsVoiceIdAvailable } from "@/lib/elevenlabs/voices";
+import { validateGenerationVoice } from "@/lib/elevenlabs/voice-selection";
+import { isVoiceDeliveryStyle, type VoiceDeliveryStyle } from "@/lib/elevenlabs/delivery-style";
 import {
   getGameplayClipById,
   getGameplayGameById,
@@ -47,6 +47,8 @@ const ASPECT_IDS = new Set<AspectRatioId>(
 const DEFAULT_GAMEPLAY_CAPTION_STYLE_ID = "tiktok";
 
 export async function requestGameplayVideoGeneration(input: {
+  narrationLocale?: string;
+  voiceDeliveryStyle?: VoiceDeliveryStyle;
   prompt: string;
   gameId: string;
   clipId: string;
@@ -111,12 +113,12 @@ export async function requestGameplayVideoGeneration(input: {
   if (!elevenLabsVoiceId) {
     return { ok: false, error: "Pick a voiceover voice to continue." };
   }
-  if (elevenLabsVoiceId && !isAllowedElevenLabsVoiceId(elevenLabsVoiceId)) {
-    const isAvailable = await isElevenLabsVoiceIdAvailable(elevenLabsVoiceId);
-    if (!isAvailable) {
-      return { ok: false, error: "Voice is not available on your ElevenLabs account." };
-    }
-  }
+  const voiceDeliveryStyle = input.voiceDeliveryStyle ?? "auto";
+  if (!isVoiceDeliveryStyle(voiceDeliveryStyle)) return { ok: false, error: "Choose a valid voice delivery style." };
+  const voiceCheck = await validateGenerationVoice({ family: "gameplay", locale: input.narrationLocale,
+    voiceId: elevenLabsVoiceId });
+  if (!voiceCheck.ok) return voiceCheck;
+  const narrationLocale = voiceCheck.locale;
 
   const rawMusicId = input.musicTrackId?.trim() ?? null;
   const musicTrackId = rawMusicId && rawMusicId !== MUSIC_NONE_ID ? rawMusicId : null;
@@ -163,6 +165,8 @@ export async function requestGameplayVideoGeneration(input: {
       current_step: "scripting",
       prompt: trimmed,
       script_mode: Boolean(input.scriptMode),
+      narration_locale: narrationLocale,
+      voice_delivery_style: voiceDeliveryStyle,
       duration_seconds: input.durationSeconds,
       aspect: "9:16",
       generator_family: "gameplay",
@@ -187,6 +191,8 @@ export async function requestGameplayVideoGeneration(input: {
   try {
     await dispatchVideoGenerationWorkflow({
       generationId,
+      narrationLocale,
+      voiceDeliveryStyle,
       userId: user.id,
       prompt: trimmed,
       generationMode: "gameplay",

@@ -1,4 +1,5 @@
 /** Short line for UI preview requests (keeps ElevenLabs cost low). */
+import { NARRATION_LANGUAGE_CANDIDATES } from "@/lib/video-script/locale";
 export const VOICE_PREVIEW_SAMPLE_TEXT =
   "This is CreatVid — a quick preview of how this voice will sound on your short-form video.";
 
@@ -19,7 +20,11 @@ export function voicePreviewSample(locale = "en-US"): {
   languageCode: string;
 } {
   const languageCode = new Intl.Locale(locale).language;
-  const text = SAMPLES[languageCode];
+  if (!(NARRATION_LANGUAGE_CANDIDATES as readonly string[]).includes(languageCode))
+    throw new Error(`Unsupported preview language: ${languageCode}`);
+  // Newly verified languages can use their self-name until a reviewed sample is added.
+  const nativeName = new Intl.DisplayNames([locale], { type: "language" }).of(languageCode);
+  const text = SAMPLES[languageCode] ?? (nativeName ? `${nativeName}. ${nativeName}. CreatVid.` : null);
   if (!text) throw new Error(`Unsupported preview language: ${languageCode}`);
   return { text, languageCode };
 }

@@ -127,17 +127,17 @@ function scriptBudgetMismatch(
   script: VideoScriptPack,
   durationSeconds: ScriptPackDuration,
   visualMode: VisualMode,
+  locale = "en-US",
 ): string | null {
-  const budget = spokenWordBudget(durationSeconds, visualMode);
-  const fullScriptWords = countSpokenWords(script.fullVoiceoverScript);
-  const sceneWords = countSpokenWords(
-    script.scenes.map((scene) => scene.voiceover).join(" "),
-  );
+  const budget = spokenWordBudget(durationSeconds, visualMode, locale);
+  const fullScriptWords = countNarrationUnits(script.fullVoiceoverScript, locale);
+  const sceneWords = countNarrationUnits(script.scenes.map((scene) => scene.voiceover).join(" "), locale);
   const range = `${budget.min}-${budget.max}`;
   const perSceneBudget = sceneWordBudget(
     durationSeconds,
     script.scenes.length,
     visualMode,
+    locale,
   );
 
   if (fullScriptWords < budget.min || fullScriptWords > budget.max) {
@@ -148,11 +148,11 @@ function scriptBudgetMismatch(
   }
   if (isPresenterVisualMode(visualMode)) {
     const badScene = script.scenes.find((scene) => {
-      const count = countSpokenWords(scene.voiceover);
+      const count = countNarrationUnits(scene.voiceover, locale);
       return count < perSceneBudget.min || count > perSceneBudget.max;
     });
     if (badScene) {
-      const count = countSpokenWords(badScene.voiceover);
+      const count = countNarrationUnits(badScene.voiceover, locale);
       return `scene ${badScene.index} has ${count} spoken words; presenter scenes must each be ${perSceneBudget.min}-${perSceneBudget.max} words, target ${perSceneBudget.target}, for a ${perSceneBudget.slotSeconds.toFixed(1)}-second slot.`;
     }
   }
@@ -535,16 +535,7 @@ export async function generateVideoScriptPack(params: {
       revisionNote = "Follow the required schema with non-empty scenes indexed sequentially from 1.";
       continue;
     }
-    const localizedBudget = spokenWordBudget(params.durationSeconds, visualMode, profile.locale);
-    const localizedCount = countNarrationUnits(script.fullVoiceoverScript, profile.locale);
-    const mismatch = profile.language !== "en"
-      ? (localizedCount < localizedBudget.min || localizedCount > localizedBudget.max
-        ? `Narration has ${localizedCount} locale-aware word units; required ${localizedBudget.min}-${localizedBudget.max}. Rewrite naturally; do not truncate sentences.` : null)
-      : scriptBudgetMismatch(
-      script,
-      params.durationSeconds,
-      visualMode,
-    );
+    const mismatch = scriptBudgetMismatch(script, params.durationSeconds, visualMode, profile.locale);
     if (!mismatch) {
       return finish(script);
     }

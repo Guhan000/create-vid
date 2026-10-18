@@ -59,6 +59,7 @@ const HISTORY_SELECT = [
   "gameplay_clip_id",
   "script_mode",
   "narration_locale",
+  "voice_delivery_style",
   "voice_id",
   "music_track_id",
   "music_settings",
@@ -96,6 +97,7 @@ type HistoryRow = {
   gameplay_clip_id: string | null;
   script_mode: boolean;
   narration_locale: string;
+  voice_delivery_style: import("@/lib/elevenlabs/delivery-style").VoiceDeliveryStyle;
   voice_id: string | null;
   music_track_id: string | null;
   music_settings: VideoGenerationMusicSettings;
@@ -235,6 +237,7 @@ export async function retryVideoGeneration(
         "prompt",
         "script_mode",
         "narration_locale",
+        "voice_delivery_style",
         "duration_seconds",
         "aspect",
         "generator_family",
@@ -273,6 +276,7 @@ export async function retryVideoGeneration(
     | "prompt"
     | "script_mode"
     | "narration_locale"
+    | "voice_delivery_style"
     | "duration_seconds"
     | "aspect"
     | "generator_family"
@@ -421,6 +425,7 @@ export async function retryVideoGeneration(
       prompt: source.prompt,
       script_mode: source.script_mode,
       narration_locale: source.narration_locale,
+      voice_delivery_style: source.voice_delivery_style,
       duration_seconds: source.duration_seconds,
       aspect: source.aspect,
       generator_family: source.generator_family,
@@ -449,6 +454,8 @@ export async function retryVideoGeneration(
   try {
     await dispatchVideoGenerationWorkflow({
       generationId,
+      narrationLocale: source.narration_locale,
+      voiceDeliveryStyle: source.voice_delivery_style,
       userId: user.id,
       prompt: source.prompt,
       generationMode:

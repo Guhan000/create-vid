@@ -1,6 +1,7 @@
 # Phases 6–7: voice and music implementation
 
 For the consolidated phases 0–8 environment and deployment checklist, see [Phase 8 rollout guide](video-quality-phase-8.md).
+The later [faceless user-controls update](video-quality-user-controls.md) supersedes this document's statements that language and per-video music-direction controls are absent; the original 24 preview tracks still remain unchanged.
 
 ## Status
 

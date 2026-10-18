@@ -141,6 +141,7 @@ export type CreditTransactionType = "grant" | "debit" | "refund" | "adjustment";
 
 export type VideoGenerationMusicSettings = {
   volume: number;
+  palette?: import("@/lib/music/composition-plan").MusicPalette;
 };
 
 export type VideoGenerationCaptionSettings = {
@@ -232,6 +233,7 @@ export type VideoGenerationRow = {
   visual_anchor: import("@/lib/scene-images/visual-anchor").VisualAnchor | null;
   audio_timeline: import("@/lib/remotion/audio-timeline").AudioTimeline | null;
   narration_locale: string;
+  voice_delivery_style: import("@/lib/elevenlabs/delivery-style").VoiceDeliveryStyle;
   script_model: string | null;
   production_plan: import("@/lib/video-script/production-plan").ProductionPlan | null;
   planning_status: "completed" | "failed" | null;
@@ -322,6 +324,7 @@ export type VideoGenerationInsert = Pick<
       VideoGenerationRow,
       | "status"
       | "narration_locale"
+      | "voice_delivery_style"
       | "current_step"
       | "voice_id"
       | "image_quality"

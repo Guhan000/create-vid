@@ -733,6 +733,9 @@ async function generateVideos(params: {
               elevenLabsVoiceId: payload.elevenLabsVoiceId!,
               audioFilename: `voiceover-scene-${sceneIdPadded}.mp3`,
               targetDurationSeconds: speechTargetDurationSeconds,
+              maxDurationSeconds: targetDurationSeconds,
+              narrationLocale: payload.narrationLocale,
+              voiceDeliveryStyle: payload.voiceDeliveryStyle,
             },
           },
         );
@@ -935,6 +938,8 @@ export class VideoGenerationWorkflow extends WorkflowEntrypoint<
                   payload.generationMode === "avatar"
                     ? payload.durationSeconds
                     : undefined,
+                narrationLocale: payload.narrationLocale,
+                voiceDeliveryStyle: payload.voiceDeliveryStyle,
               },
             },
           )
@@ -966,7 +971,7 @@ export class VideoGenerationWorkflow extends WorkflowEntrypoint<
           "transcribe-voice-with-elevenlabs-stt",
           {
             action: "transcribe_voice",
-            payload: { audioUrl: voice.audioUrl },
+            payload: { audioUrl: voice.audioUrl, narrationLocale: payload.narrationLocale },
           },
         );
       } else {
@@ -1010,6 +1015,7 @@ export class VideoGenerationWorkflow extends WorkflowEntrypoint<
             userId: payload.userId,
             generationId: payload.generationId,
             musicTrackId: payload.musicTrackId,
+            musicSettings: payload.musicSettings,
             title: script.title,
             videoPrompt: payload.prompt,
             durationSeconds: payload.durationSeconds,
@@ -1065,6 +1071,7 @@ export class VideoGenerationWorkflow extends WorkflowEntrypoint<
           action: "build_remotion_input",
           payload: {
             editDecisionList: script.editDecisionList,
+            narrationLocale: payload.narrationLocale,
             aspect: payload.aspect,
             title: script.title,
             voiceAudioUrl: useSceneVideoAudio ? "" : voice?.audioUrl ?? "",

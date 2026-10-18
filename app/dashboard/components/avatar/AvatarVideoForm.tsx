@@ -3,6 +3,11 @@
 import { requestAvatarVideoGeneration } from "@/app/dashboard/create/avatar/actions";
 import { requestTalkingCharacterVideoGeneration } from "@/app/dashboard/create/talking-character/actions";
 import { VideoPreviewPanel } from "@/app/dashboard/components/faceless/VideoPreviewPanel";
+import { NarrationLanguageField } from "@/app/dashboard/components/faceless/NarrationLanguageField";
+import { VoiceDeliveryField } from "@/app/dashboard/components/faceless/VoiceDeliveryField";
+import { MusicDirectionFields } from "@/app/dashboard/components/faceless/MusicDirectionFields";
+import type { VoiceDeliveryStyle } from "@/lib/elevenlabs/delivery-style";
+import { captionIsRtl, captionPreviewSample } from "@/lib/captions/locale";
 import { PickerModal } from "@/app/dashboard/components/faceless/PickerModal";
 import { estimateVideoCredits } from "@/lib/billing/credits";
 import { MAX_VIDEO_PROMPT_LENGTH } from "@/lib/video-script/limits";
@@ -71,6 +76,7 @@ import {
 type PickerKind = "voice" | "music" | "caption";
 type FormMode = "avatar" | "talking-character";
 type VoiceSource = "manual" | "video";
+type AvatarVoiceOption = { id: string; label: string; voiceId: string; tag: string; description: string };
 
 const INTENSITY_LABEL: Record<MusicIntensity, string> = {
   low: "Soft",
@@ -188,9 +194,15 @@ export function AvatarVideoForm({
   );
   const [aspect, setAspect] = useState<AspectRatioId>("9:16");
   const [durationSeconds, setDurationSeconds] = useState<DurationSecondsId>(30);
+  const [narrationLocale, setNarrationLocale] = useState("en-US");
+  const [voiceDeliveryStyle, setVoiceDeliveryStyle] = useState<VoiceDeliveryStyle>("auto");
   const [selectedVoiceId, setSelectedVoiceId] = useState(
     UGC_AVATAR_VOICES[0]?.voiceId ?? "",
   );
+  const [voiceOptions, setVoiceOptions] = useState<AvatarVoiceOption[]>([...UGC_AVATAR_VOICES]);
+  const [isVoiceOptionsLoading, setIsVoiceOptionsLoading] = useState(false);
+  const [voiceCatalogError, setVoiceCatalogError] = useState<string | null>(null);
+  const [voiceRefreshKey, setVoiceRefreshKey] = useState(0);
   const [musicId, setMusicId] = useState<string | null>(null);
   const [musicSettings, setMusicSettings] =
     useState<MusicSettings>(DEFAULT_MUSIC_SETTINGS);
@@ -209,6 +221,7 @@ export function AvatarVideoForm({
   const [voicePreviewLoadingId, setVoicePreviewLoadingId] = useState<string | null>(null);
   const [voicePreviewError, setVoicePreviewError] = useState<string | null>(null);
   const voicePreviewAudioRef = useRef<HTMLAudioElement | null>(null);
+  const voicePreviewAbortRef = useRef<AbortController | null>(null);
   const voicePreviewCacheRef = useRef<Map<string, string>>(new Map());
 
   const [musicSearch, setMusicSearch] = useState("");
@@ -256,11 +269,44 @@ export function AvatarVideoForm({
   }, [isTalkingCharacter]);
 
   useEffect(() => {
+    const controller = new AbortController();
+    const language = new Intl.Locale(narrationLocale).language;
+    setIsVoiceOptionsLoading(true);
+    setVoiceCatalogError(null);
+    void (async () => {
+      try {
+        const query = new URLSearchParams({ language, family: isTalkingCharacter ? "talking_character" : "avatar" });
+        const response = await fetch(`/api/faceless/voices?${query}`, { credentials: "include", signal: controller.signal });
+        if (!response.ok) throw new Error("Could not load voices for this language.");
+        const data = await response.json() as { voices?: Array<{ voiceId: string; name: string; description: string | null; labels: Record<string, string> }> };
+        const voices = (data.voices ?? []).map((voice) => ({ id: voice.voiceId, voiceId: voice.voiceId,
+          label: voice.name, tag: [voice.labels.gender, voice.labels.accent].filter(Boolean).join(" · ") || "Narrator",
+          description: voice.description ?? "ElevenLabs voice" }));
+        const merged = new Map<string, AvatarVoiceOption>();
+        for (const voice of [...voices, ...UGC_AVATAR_VOICES]) merged.set(voice.voiceId, voice);
+        if (controller.signal.aborted) return;
+        const next = [...merged.values()];
+        setVoiceOptions(next);
+        setSelectedVoiceId((current) => next.some((voice) => voice.voiceId === current) ? current : next[0]?.voiceId ?? "");
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        setVoiceOptions([...UGC_AVATAR_VOICES]);
+        setSelectedVoiceId(UGC_AVATAR_VOICES[0]?.voiceId ?? "");
+        setVoiceCatalogError(error instanceof Error ? error.message : "Could not load voices.");
+      } finally {
+        if (!controller.signal.aborted) setIsVoiceOptionsLoading(false);
+      }
+    })();
+    return () => controller.abort();
+  }, [narrationLocale, isTalkingCharacter, voiceRefreshKey]);
+
+  useEffect(() => {
     const voiceCache = voicePreviewCacheRef.current;
     const musicCache = musicPreviewCacheRef.current;
     const voiceAudio = voicePreviewAudioRef.current;
     const musicAudio = musicPreviewAudioRef.current;
     return () => {
+      voicePreviewAbortRef.current?.abort();
       for (const url of voiceCache.values()) URL.revokeObjectURL(url);
       for (const url of musicCache.values()) URL.revokeObjectURL(url);
       voiceCache.clear();
@@ -358,7 +404,7 @@ export function AvatarVideoForm({
     return () => window.clearTimeout(t);
   }, [previewOpen]);
 
-  const selectedVoice = UGC_AVATAR_VOICES.find((voice) => voice.voiceId === selectedVoiceId);
+  const selectedVoice = voiceOptions.find((voice) => voice.voiceId === selectedVoiceId);
   const selectedMusicTrack = getMusicTrackById(musicId) ?? null;
   const caption = CAPTION_OPTIONS.find((c) => c.id === captionId) ?? CAPTION_OPTIONS[0];
   const voiceMeta = selectedVoice
@@ -409,11 +455,11 @@ export function AvatarVideoForm({
 
   const filteredVoices = useMemo(() => {
     const q = voiceSearch.trim().toLowerCase();
-    if (!q) return UGC_AVATAR_VOICES;
-    return UGC_AVATAR_VOICES.filter((voice) =>
+    if (!q) return voiceOptions;
+    return voiceOptions.filter((voice) =>
       [voice.label, voice.tag, voice.description].join(" ").toLowerCase().includes(q),
     );
-  }, [voiceSearch]);
+  }, [voiceSearch, voiceOptions]);
 
   const filteredMusicTracks = useMemo(() => {
     const q = musicSearch.trim().toLowerCase();
@@ -452,7 +498,29 @@ export function AvatarVideoForm({
   const generateHintTone =
     generateMessage && !generateMessage.startsWith("Preparing") ? "error" : "muted";
 
-  async function toggleVoicePreview(voice: (typeof UGC_AVATAR_VOICES)[number]): Promise<void> {
+  function onNarrationLocaleChange(locale: string): void {
+    if (locale === narrationLocale) return;
+    voicePreviewAbortRef.current?.abort();
+    voicePreviewAudioRef.current?.pause();
+    setVoicePreviewLoadingId(null);
+    setActiveVoiceId(null);
+    setVoicePreviewError(null);
+    setVoiceSearch("");
+    setSelectedVoiceId("");
+    setNarrationLocale(locale);
+    if (isTalkingCharacter && new Intl.Locale(locale).language !== "en") setVoiceSource("manual");
+  }
+
+  function onVoiceDeliveryChange(style: VoiceDeliveryStyle): void {
+    voicePreviewAbortRef.current?.abort();
+    voicePreviewAudioRef.current?.pause();
+    setVoicePreviewLoadingId(null);
+    setActiveVoiceId(null);
+    setVoicePreviewError(null);
+    setVoiceDeliveryStyle(style);
+  }
+
+  async function toggleVoicePreview(voice: AvatarVoiceOption): Promise<void> {
     setVoicePreviewError(null);
     musicPreviewAudioRef.current?.pause();
     const audio = voicePreviewAudioRef.current;
@@ -463,7 +531,8 @@ export function AvatarVideoForm({
       return;
     }
 
-    const cached = voicePreviewCacheRef.current.get(voice.voiceId);
+    const cacheKey = `${narrationLocale}:${voiceDeliveryStyle}:${voice.voiceId}`;
+    const cached = voicePreviewCacheRef.current.get(cacheKey);
     if (cached) {
       audio.pause();
       audio.src = cached;
@@ -477,21 +546,26 @@ export function AvatarVideoForm({
 
     if (voicePreviewLoadingId) return;
     setVoicePreviewLoadingId(voice.voiceId);
+    const controller = new AbortController();
+    voicePreviewAbortRef.current = controller;
     try {
       const res = await fetch("/api/faceless/voice-preview", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ elevenLabsVoiceId: voice.voiceId }),
+        signal: controller.signal,
+        body: JSON.stringify({ elevenLabsVoiceId: voice.voiceId, locale: narrationLocale,
+          family: isTalkingCharacter ? "talking_character" : "avatar", voiceDeliveryStyle }),
       });
       if (!res.ok) {
         const err = (await res.json().catch(() => null)) as { error?: string } | null;
         throw new Error(err?.error || "Could not load voice preview.");
       }
       const blob = await res.blob();
+      if (controller.signal.aborted) return;
       if (blob.size === 0) throw new Error("Voice preview is empty.");
       const url = URL.createObjectURL(blob);
-      voicePreviewCacheRef.current.set(voice.voiceId, url);
+      voicePreviewCacheRef.current.set(cacheKey, url);
       audio.pause();
       audio.src = url;
       setActiveVoiceId(voice.voiceId);
@@ -500,12 +574,16 @@ export function AvatarVideoForm({
         setVoicePreviewError("Tap Play again - your browser needs a direct tap.");
       });
     } catch (error) {
+      if (controller.signal.aborted) return;
       setActiveVoiceId(null);
       setVoicePreviewError(
         error instanceof Error ? error.message : "Could not load voice preview.",
       );
     } finally {
-      setVoicePreviewLoadingId(null);
+      if (voicePreviewAbortRef.current === controller) {
+        voicePreviewAbortRef.current = null;
+        setVoicePreviewLoadingId(null);
+      }
     }
   }
 
@@ -598,6 +676,8 @@ export function AvatarVideoForm({
         const result = isTalkingCharacter
           ? await requestTalkingCharacterVideoGeneration({
               prompt: brief,
+              narrationLocale,
+              voiceDeliveryStyle,
               talkingCharacterQuality: avatarQuality,
               voiceSource,
               durationSeconds,
@@ -612,6 +692,8 @@ export function AvatarVideoForm({
             })
           : await requestAvatarVideoGeneration({
               prompt: brief,
+              narrationLocale,
+              voiceDeliveryStyle,
               avatarPresetId,
               avatarQuality,
               durationSeconds,
@@ -798,6 +880,7 @@ export function AvatarVideoForm({
                   />
                 </div>
               </div>
+              <div className="mt-4"><NarrationLanguageField value={narrationLocale} onChange={onNarrationLocaleChange} family={isTalkingCharacter ? "talking_character" : "avatar"} /></div>
             </FormSection>
 
             <FormSection
@@ -817,7 +900,7 @@ export function AvatarVideoForm({
                         label: "Voice from video",
                         description: "Let Video Model generate speech/audio from the script.",
                       },
-                    ].map((option) => (
+                    ].filter((option) => option.id !== "video" || new Intl.Locale(narrationLocale).language === "en").map((option) => (
                       <OptionCard
                         key={option.id}
                         selected={voiceSource === option.id}
@@ -827,6 +910,9 @@ export function AvatarVideoForm({
                       />
                     ))}
                   </div>
+                ) : null}
+                {isTalkingCharacter && new Intl.Locale(narrationLocale).language !== "en" ? (
+                  <p className="text-caption text-cv-text-secondary">Non-English speech uses ElevenLabs voice-driven lip-sync. Video-model speech is currently English only.</p>
                 ) : null}
 
                 <SettingGrid>
@@ -857,6 +943,7 @@ export function AvatarVideoForm({
                     onClick={() => setPicker("caption")}
                   />
                 </SettingGrid>
+                {(!isTalkingCharacter || voiceSource === "manual") ? <VoiceDeliveryField value={voiceDeliveryStyle} onChange={onVoiceDeliveryChange} /> : null}
               </div>
             </FormSection>
               </div>
@@ -911,6 +998,8 @@ export function AvatarVideoForm({
       >
         <div className="flex h-full min-h-0 flex-col">
           <div className="space-y-3 border-b border-cv-border pb-4">
+            <NarrationLanguageField value={narrationLocale} onChange={onNarrationLocaleChange} family={isTalkingCharacter ? "talking_character" : "avatar"} compact />
+            <VoiceDeliveryField value={voiceDeliveryStyle} onChange={onVoiceDeliveryChange} />
             <label className="flex h-10 items-center gap-2.5 rounded-md border border-cv-border bg-cv-bg-deep px-3 transition-[border-color,box-shadow] duration-fast hover:border-cv-border-strong focus-within:border-cv-border-strong focus-within:ring-3 focus-within:ring-cv-accent/35">
               <Search className="h-4 w-4 shrink-0 text-cv-text-tertiary" aria-hidden />
               <input
@@ -925,10 +1014,13 @@ export function AvatarVideoForm({
                 {voicePreviewError}
               </p>
             ) : null}
+            {voiceCatalogError ? <p role="alert" className="text-caption text-cv-danger">{voiceCatalogError} <button type="button" className="underline" onClick={() => setVoiceRefreshKey((key) => key + 1)}>Retry</button></p> : null}
           </div>
 
           <div className="cv-scrollbar-dashboard min-h-0 flex-1 overflow-y-auto pr-1 pt-4">
             <ul className="space-y-2 sm:space-y-2.5">
+              {isVoiceOptionsLoading ? <li className="text-body text-cv-text-secondary">Loading voices…</li> : null}
+              {!isVoiceOptionsLoading && filteredVoices.length === 0 ? <li className="text-body text-cv-text-secondary">No voices match your search.</li> : null}
               {filteredVoices.map((voice) => {
                 const selected = selectedVoiceId === voice.voiceId;
                 const isPlaying = activeVoiceId === voice.voiceId;
@@ -1009,7 +1101,7 @@ export function AvatarVideoForm({
         }}
         size="wide"
         title="Background music"
-        description="Tracks tuned for short-form. Preview the real MP3 before adding it to the render."
+        description="Preview a style example; the final instrumental is generated for your video and may sound different."
       >
         <div className="flex h-full min-h-0 flex-col">
           <div className="space-y-3 border-b border-cv-border pb-4">
@@ -1072,13 +1164,13 @@ export function AvatarVideoForm({
                 step={5}
                 value={Math.round(musicSettings.volume * 100)}
                 onChange={(e) =>
-                  setMusicSettings({
-                    volume: Number(e.target.value) / 100,
-                  })
+                  setMusicSettings((current) => ({ ...current, volume: Number(e.target.value) / 100 }))
                 }
                 className="mt-3 w-full accent-cv-accent"
               />
             </div>
+            <MusicDirectionFields value={musicSettings.palette ?? {}} disabled={!musicId}
+              onChange={(palette) => setMusicSettings((current) => ({ ...current, palette }))} />
             {musicPreviewError ? (
               <p role="alert" className="rounded-lg border border-cv-danger/30 bg-cv-danger/8 px-3 py-2 text-caption text-cv-danger">
                 {musicPreviewError}
@@ -1358,7 +1450,7 @@ export function AvatarVideoForm({
                           : "border-cv-border bg-cv-bg-card hover:border-cv-border-strong hover:bg-cv-bg-elevated",
                       )}
                     >
-                      <CaptionPreview style={c} settings={captionSettings} />
+                      <CaptionPreview style={c} settings={captionSettings} locale={narrationLocale} />
                       <div className="flex items-start justify-between gap-2 px-1 pb-1">
                         <div className="min-w-0">
                           <p className="truncate text-body font-semibold text-cv-text-primary">
@@ -1446,9 +1538,11 @@ export function AvatarVideoForm({
 function CaptionPreview({
   style,
   settings,
+  locale,
 }: {
   style: import("@/lib/captions/styles").CaptionStyle;
   settings?: CaptionSettings;
+  locale?: string;
 }): React.ReactElement {
   const r = applyCaptionSettings(style.render, settings ?? DEFAULT_CAPTION_SETTINGS);
   const stroke =
@@ -1464,6 +1558,8 @@ function CaptionPreview({
       style={{ background: style.preview.background }}
     >
       <span
+        lang={locale}
+        dir={captionIsRtl(locale) ? "rtl" : "ltr"}
         style={{
           fontFamily: r.fontFamily,
           fontWeight: r.fontWeight,
@@ -1478,7 +1574,7 @@ function CaptionPreview({
           ...stroke,
         }}
       >
-        {style.preview.sample}
+        {locale && new Intl.Locale(locale).language !== "en" ? captionPreviewSample(locale) : style.preview.sample}
       </span>
     </div>
   );

@@ -1,10 +1,11 @@
 import { composeBackgroundMusicToMp3 } from "@/lib/elevenlabs/music";
 import { buildGenerationAssetKey } from "@/lib/r2/object-keys";
 import { uploadPublicMp3 } from "@/lib/r2/upload-public-mp3";
-import { getMusicTrackById, type MusicTrack } from "./catalog";
+import { getMusicTrackById, normalizeMusicSettings, type MusicSettings, type MusicTrack } from "./catalog";
 import {
   buildMusicCompositionPlan,
   parseMusicPalette,
+  type MusicPalette,
 } from "./composition-plan";
 import { readGenerationAudioContext } from "@/lib/video-generations/audio-context";
 import { narrationSourceDuration } from "@/lib/remotion/narration-alignment";
@@ -82,14 +83,22 @@ function buildElevenMusicPrompt(params: {
   track: MusicTrack;
   title: string | null;
   videoPrompt: string;
+  palette: MusicPalette;
 }): string {
-  const { track } = params;
+  const { track, palette } = params;
   return [
     "Instrumental background music for a short-form AI video.",
     "No vocals, no lyrics, no spoken words. Leave clear space for narration.",
-    `Mood: ${track.mood}. Intensity: ${track.intensity}. Target tempo: around ${track.bpm} BPM.`,
+    `Mood: ${palette.mood ?? track.mood}. Intensity: ${palette.energy ?? track.intensity}. Target tempo: around ${palette.bpm ?? track.bpm} BPM.`,
     `Creative direction: ${track.description}`,
     `Style tags: ${track.tags.join(", ")}.`,
+    palette.genre ? `Genre: ${palette.genre}.` : null,
+    palette.instruments?.length ? `Featured instruments: ${palette.instruments.join(", ")}.` : null,
+    palette.culturalProfile ? `User-selected regional sound: ${palette.culturalProfile}.` : null,
+    palette.presentation ? `Arrangement: ${palette.presentation}.` : null,
+    palette.brightness ? `Brightness: ${palette.brightness}.` : null,
+    palette.percussion ? `Percussion: ${palette.percussion}.` : null,
+    palette.loopable ? "Resolve to a loop-friendly ending." : null,
     params.title ? `Video title: ${params.title}.` : null,
     `Video topic/context: ${params.videoPrompt}.`,
     "Polished social-video backing track, clean mix, emotionally supportive, not distracting.",
@@ -103,6 +112,7 @@ export async function generateAndPersistBackgroundMusic(params: {
   userId: string;
   generationId: string;
   musicTrackId: string | null;
+  musicSettings?: MusicSettings | null;
   title: string | null;
   videoPrompt: string;
   durationSeconds: number;
@@ -111,6 +121,16 @@ export async function generateAndPersistBackgroundMusic(params: {
   if (!track) {
     return null;
   }
+
+  const modelId = musicModel();
+  const userPalette = normalizeMusicSettings(params.musicSettings).palette;
+  const operatorPalette = process.env.VIDEO_STORY_MUSIC_ENABLED === "true" && modelId === "music_v2_5"
+    ? parseMusicPalette(JSON.parse(process.env.VIDEO_MUSIC_PALETTE_JSON || "{}"))
+    : {};
+  const palette = parseMusicPalette({
+    ...operatorPalette,
+    ...userPalette,
+  });
 
   const context =
     process.env.VIDEO_STORY_MUSIC_ENABLED === "true"
@@ -123,7 +143,6 @@ export async function generateAndPersistBackgroundMusic(params: {
       ? narrationSourceDuration(context.transcript)
       : params.durationSeconds,
   );
-  const modelId = musicModel();
   const compositionPlan =
     enhanced && modelId === "music_v2_5"
       ? buildMusicCompositionPlan({
@@ -140,9 +159,7 @@ export async function generateAndPersistBackgroundMusic(params: {
                   startSeconds: segment.startSec,
                 }))
               : undefined,
-          palette: parseMusicPalette(
-            JSON.parse(process.env.VIDEO_MUSIC_PALETTE_JSON || "{}"),
-          ),
+          palette,
         })
       : undefined;
   const buffer = await composeBackgroundMusicToMp3({
@@ -150,6 +167,7 @@ export async function generateAndPersistBackgroundMusic(params: {
       track,
       title: params.title,
       videoPrompt: params.videoPrompt,
+      palette,
     }),
     durationSeconds: musicDurationSeconds,
     modelId,

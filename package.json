@@ -8,6 +8,8 @@
     "eval:video-audio": "node scripts/evaluate-audio-quality.mjs",
     "test:audio-mastering": "node tests/video-script/audio-mastering.test.mjs",
     "test:video-audio": "node tests/video-script/audio-production.test.mjs",
+    "test:multilingual": "node tests/video-script/multilingual-modes.test.mjs",
+    "music:prewarm-previews": "node scripts/prewarm-music-previews.mjs",
     "test:video-script": "node tests/video-script/contracts.test.mjs",
     "test:video-timing": "node tests/video-script/alignment.test.mjs",
     "test:video-visuals": "node tests/video-script/visual-models.test.mjs",

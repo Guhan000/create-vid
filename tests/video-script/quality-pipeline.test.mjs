@@ -122,6 +122,9 @@ test("renderer consumes edits, keeps voice/captions natural and validates assets
   const video = buildMainVideoInputProps({ ...input, preferSceneVideo: true });
   assert.ok(video.scenes.every((s) => s.videoPlaybackRate === 1));
   assert.throws(() => buildMainVideoInputProps({ ...input, scenes: scenes.slice(1) }), /do not match/);
+  const localized = buildMainVideoInputProps({ ...input, narrationLocale: "ar-SA" });
+  assert.equal(localized.captions.locale, "ar-SA");
+  assert.equal(props.captions.locale, undefined);
 });
 test("canary allocation is deterministic, independent and strictly validated", () => {
   process.env.OPENAI_SCRIPT_CONTROL_MODEL = "gpt-4.1-mini";
@@ -168,6 +171,8 @@ test("both orchestrators persist edits before images and pass edits to the rende
     const source = await readFile(file, "utf8");
     assert.match(source, /prepare-shot-edit/); assert.match(source, /editDecisionList: script/);
     assert.match(source, /params\.script\.editDecisionList\.shots/);
+    assert.match(source, /narrationLocale/);
+    assert.match(source, /musicSettings/);
   }
 });
 test("shared edit barrier atomically persists shot assets and reuses frozen decisions", async () => {

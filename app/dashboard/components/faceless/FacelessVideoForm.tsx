@@ -48,6 +48,11 @@ import {
 } from "@/lib/gameplay/catalog";
 import { estimateVideoCredits } from "@/lib/billing/credits";
 import { MAX_VIDEO_PROMPT_LENGTH } from "@/lib/video-script/limits";
+import { NarrationLanguageField } from "./NarrationLanguageField";
+import { VoiceDeliveryField } from "./VoiceDeliveryField";
+import type { VoiceDeliveryStyle } from "@/lib/elevenlabs/delivery-style";
+import { MusicDirectionFields } from "./MusicDirectionFields";
+import { captionIsRtl, captionPreviewSample } from "@/lib/captions/locale";
 import { PickerModal } from "./PickerModal";
 import { VideoPreviewPanel } from "./VideoPreviewPanel";
 import {
@@ -107,6 +112,8 @@ type FacelessVoiceOption = {
   previewUrl: string | null;
   labels: Record<string, string>;
   isOwner: boolean;
+  verifiedLanguages?: { language: string; modelId: string; locale?: string; previewUrl?: string }[];
+  recommended?: boolean;
 };
 const FALLBACK_VOICE_OPTIONS: FacelessVoiceOption[] = VOICE_OPTIONS.map(
   (v) =>
@@ -149,14 +156,6 @@ function persistRecentVoiceIds(ids: string[]): void {
     // ignore quota / private-mode errors
   }
 }
-
-/** Approximate per-scene visual cost shown on the video-type cards (matches the
- *  design's source cards). The right-rail cost estimate remains the source of truth. */
-const VIDEO_TYPE_COST_HINT: Record<VideoTypeId, string> = {
-  stock: "~10 cr",
-  moving: "~24 cr",
-  full_ai: "~60 cr",
-};
 
 const INTENSITY_LABEL: Record<MusicIntensity, string> = {
   low: "Soft",
@@ -328,6 +327,8 @@ export function FacelessVideoForm({
   );
   const [aspect, setAspect] = useState<AspectRatioId>("9:16");
   const [durationSeconds, setDurationSeconds] = useState<DurationSecondsId>(30);
+  const [narrationLocale, setNarrationLocale] = useState("en-US");
+  const [voiceDeliveryStyle, setVoiceDeliveryStyle] = useState<VoiceDeliveryStyle>("auto");
   const [selectedVoiceId, setSelectedVoiceId] = useState<string | null>(
     VOICE_OPTIONS[0]?.elevenLabsVoiceId ?? "",
   );
@@ -366,6 +367,8 @@ export function FacelessVideoForm({
   const [voiceAgeFilter, setVoiceAgeFilter] = useState("all");
   const [voiceOptions, setVoiceOptions] = useState<FacelessVoiceOption[]>(FALLBACK_VOICE_OPTIONS);
   const [isVoiceOptionsLoading, setIsVoiceOptionsLoading] = useState(false);
+  const [voiceCatalogError, setVoiceCatalogError] = useState<string | null>(null);
+  const [voiceRefreshKey, setVoiceRefreshKey] = useState(0);
   const [recentVoiceIds, setRecentVoiceIds] = useState<string[]>([]);
   const [moreVoiceFiltersOpen, setMoreVoiceFiltersOpen] = useState(false);
   const [musicMoodFilter, setMusicMoodFilter] = useState<"all" | MusicMood>("all");
@@ -375,11 +378,18 @@ export function FacelessVideoForm({
   const [musicPreviewError, setMusicPreviewError] = useState<string | null>(null);
   const voicePreviewAudioRef = useRef<HTMLAudioElement | null>(null);
   const musicPreviewAudioRef = useRef<HTMLAudioElement | null>(null);
-  /** Cached preview blob URLs keyed by ElevenLabs voice id (do not revoke until unmount or replace). */
+  /** Generated preview bytes are language-specific; never reuse an English sample for another locale. */
   const voicePreviewCacheRef = useRef<Map<string, string>>(new Map());
   /** Cached preview blob URLs keyed by music track id. */
   const musicPreviewCacheRef = useRef<Map<string, string>>(new Map());
   const voiceFetchAbortRef = useRef<AbortController | null>(null);
+  const voicePreviewAbortRef = useRef<AbortController | null>(null);
+  const previewLocaleRef = useRef(narrationLocale);
+  const selectedVoiceIdRef = useRef(selectedVoiceId);
+
+  useEffect(() => {
+    selectedVoiceIdRef.current = selectedVoiceId;
+  }, [selectedVoiceId]);
 
   useEffect(() => {
     setRecentVoiceIds(loadRecentVoiceIds());
@@ -443,6 +453,7 @@ export function FacelessVideoForm({
 
     return () => {
       voiceFetchAbortRef.current?.abort();
+      voicePreviewAbortRef.current?.abort();
       for (const url of voicePreviewCache.values()) {
         URL.revokeObjectURL(url);
       }
@@ -529,9 +540,13 @@ export function FacelessVideoForm({
     const controller = new AbortController();
     voiceFetchAbortRef.current = controller;
     setIsVoiceOptionsLoading(true);
+    setVoiceCatalogError(null);
     void (async () => {
       try {
-        const res = await fetch("/api/faceless/voices", {
+        const language = new Intl.Locale(narrationLocale).language;
+        const query = new URLSearchParams({ family: isGameplay ? "gameplay" : "faceless" });
+        query.set("language", language);
+        const res = await fetch(`/api/faceless/voices?${query}`, {
           method: "GET",
           credentials: "include",
           signal: controller.signal,
@@ -550,14 +565,20 @@ export function FacelessVideoForm({
         }
         const nextVoices = Array.from(deduped.values());
         setVoiceOptions(nextVoices);
-        if (selectedVoiceId === "" && nextVoices[0]) {
-          setSelectedVoiceId(nextVoices[0].voiceId);
-          setSelectedVoiceName(nextVoices[0].name);
-        }
-      } catch {
+        const selected = nextVoices.find((voice) => voice.voiceId === selectedVoiceIdRef.current) ?? nextVoices[0];
+        selectedVoiceIdRef.current = selected?.voiceId ?? null;
+        setSelectedVoiceId(selected?.voiceId ?? null);
+        setSelectedVoiceName(selected?.name ?? "Choose a voice");
+      } catch (error) {
         if (controller.signal.aborted) {
           return;
         }
+        setVoiceOptions(FALLBACK_VOICE_OPTIONS);
+        setVoiceCatalogError(error instanceof Error ? error.message : "Could not load voices.");
+        const fallback = FALLBACK_VOICE_OPTIONS[0];
+        selectedVoiceIdRef.current = fallback?.voiceId ?? null;
+        setSelectedVoiceId(fallback?.voiceId ?? null);
+        setSelectedVoiceName(fallback?.name ?? "Choose a voice");
       } finally {
         if (!controller.signal.aborted) {
           setIsVoiceOptionsLoading(false);
@@ -568,9 +589,38 @@ export function FacelessVideoForm({
     return () => {
       controller.abort();
     };
-  }, [
-    selectedVoiceId,
-  ]);
+  }, [narrationLocale, voiceRefreshKey, isGameplay]);
+
+  function onNarrationLocaleChange(locale: string): void {
+    if (locale === narrationLocale) return;
+    previewLocaleRef.current = locale;
+    voicePreviewAbortRef.current?.abort();
+    voicePreviewAudioRef.current?.pause();
+    setActiveVoiceId(null);
+    setVoicePreviewLoadingId(null);
+    setVoicePreviewError(null);
+    setVoiceCatalogError(null);
+    setVoiceSearch("");
+    setVoiceTypeFilter("all");
+    setVoiceCategoryFilter("all");
+    setVoiceGenderFilter("all");
+    setVoiceAccentFilter("all");
+    setVoiceAgeFilter("all");
+    setVoiceOptions([]);
+    selectedVoiceIdRef.current = null;
+    setSelectedVoiceId(null);
+    setSelectedVoiceName("Choose a voice");
+    setNarrationLocale(locale);
+  }
+
+  function onVoiceDeliveryChange(style: VoiceDeliveryStyle): void {
+    voicePreviewAbortRef.current?.abort();
+    voicePreviewAudioRef.current?.pause();
+    setVoicePreviewLoadingId(null);
+    setActiveVoiceId(null);
+    setVoicePreviewError(null);
+    setVoiceDeliveryStyle(style);
+  }
 
   function stopMusicPreview(): void {
     const audio = musicPreviewAudioRef.current;
@@ -688,9 +738,9 @@ export function FacelessVideoForm({
     }
   }
 
-  function playCachedPreview(elevenLabsVoiceId: string): void {
+  function playCachedPreview(elevenLabsVoiceId: string, locale: string): void {
     const audio = voicePreviewAudioRef.current;
-    const url = voicePreviewCacheRef.current.get(elevenLabsVoiceId);
+    const url = voicePreviewCacheRef.current.get(`${locale}:${voiceDeliveryStyle}:${elevenLabsVoiceId}`);
     if (!audio || !url) {
       return;
     }
@@ -716,7 +766,8 @@ export function FacelessVideoForm({
       return;
     }
 
-    if (v.previewUrl?.trim()) {
+    // Provider-native clips may be recorded in another language; synthesize the selected locale.
+    if (narrationLocale === "en-US" && voiceDeliveryStyle === "auto" && v.previewUrl?.trim()) {
       audio.pause();
       audio.src = v.previewUrl;
       setActiveVoiceId(v.voiceId);
@@ -727,8 +778,10 @@ export function FacelessVideoForm({
       return;
     }
 
-    if (voicePreviewCacheRef.current.has(v.voiceId)) {
-      playCachedPreview(v.voiceId);
+    const requestedLocale = narrationLocale;
+    const cacheKey = `${requestedLocale}:${voiceDeliveryStyle}:${v.voiceId}`;
+    if (voicePreviewCacheRef.current.has(cacheKey)) {
+      playCachedPreview(v.voiceId, requestedLocale);
       return;
     }
 
@@ -737,13 +790,18 @@ export function FacelessVideoForm({
     }
 
     setVoicePreviewLoadingId(v.voiceId);
+    const controller = new AbortController();
+    voicePreviewAbortRef.current = controller;
     try {
       const res = await fetch("/api/faceless/voice-preview", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ elevenLabsVoiceId: v.voiceId }),
+        signal: controller.signal,
+        body: JSON.stringify({ elevenLabsVoiceId: v.voiceId, locale: requestedLocale,
+          family: isGameplay ? "gameplay" : "faceless", voiceDeliveryStyle }),
       });
+      if (controller.signal.aborted || previewLocaleRef.current !== requestedLocale) return;
       if (!res.ok) {
         const err = (await res.json().catch(() => null)) as { error?: string } | null;
         setVoicePreviewError(
@@ -752,16 +810,17 @@ export function FacelessVideoForm({
         return;
       }
       const blob = await res.blob();
+      if (controller.signal.aborted || previewLocaleRef.current !== requestedLocale) return;
       if (blob.size === 0) {
         setVoicePreviewError("Empty preview from server.");
         return;
       }
       const url = URL.createObjectURL(blob);
-      const existing = voicePreviewCacheRef.current.get(v.voiceId);
+      const existing = voicePreviewCacheRef.current.get(cacheKey);
       if (existing) {
         URL.revokeObjectURL(existing);
       }
-      voicePreviewCacheRef.current.set(v.voiceId, url);
+      voicePreviewCacheRef.current.set(cacheKey, url);
       audio.src = url;
       setActiveVoiceId(v.voiceId);
       void audio.play().catch(() => {
@@ -769,9 +828,12 @@ export function FacelessVideoForm({
         setVoicePreviewError("Preview loaded. Tap Play once more to hear it.");
       });
     } catch {
-      setVoicePreviewError("Could not load preview.");
+      if (!controller.signal.aborted) setVoicePreviewError("Could not load preview.");
     } finally {
-      setVoicePreviewLoadingId(null);
+      if (voicePreviewAbortRef.current === controller) {
+        voicePreviewAbortRef.current = null;
+        setVoicePreviewLoadingId(null);
+      }
     }
   }
   const fallbackVoice =
@@ -920,7 +982,7 @@ export function FacelessVideoForm({
   const caption = CAPTION_OPTIONS.find((c) => c.id === captionId) ?? CAPTION_OPTIONS[0];
   const voiceMeta =
     voice === null
-      ? "No voiceover"
+      ? isVoiceOptionsLoading ? "Finding voices for this language…" : "Choose a narrator for this language"
       : [
           voice.labels.gender,
           voice.labels.accent,
@@ -932,7 +994,7 @@ export function FacelessVideoForm({
         voice.description ||
         "ElevenLabs voice";
   const musicMeta = selectedMusicTrack
-    ? `${selectedMusicTrack.mood} · ${selectedMusicTrack.bpm} BPM · ${
+    ? `${musicSettings.palette?.genre ?? selectedMusicTrack.mood} · ${selectedMusicTrack.bpm} BPM · ${
         INTENSITY_LABEL[selectedMusicTrack.intensity]
       }`
     : "No background music";
@@ -1010,7 +1072,8 @@ export function FacelessVideoForm({
   }
 
   const canSubmit =
-    brief.trim().length >= 8 && (!isGameplay || Boolean(selectedGameplayClip));
+    brief.trim().length >= 8 &&
+    (isGameplay ? Boolean(selectedGameplayClip) : Boolean(selectedVoiceId) && !isVoiceOptionsLoading);
 
   function onGenerateVideoClick(): void {
     if (!canSubmit || isGeneratePending) {
@@ -1042,6 +1105,8 @@ export function FacelessVideoForm({
               aspect: "9:16",
               scriptMode: false,
               elevenLabsVoiceId: selectedVoiceId,
+              narrationLocale,
+              voiceDeliveryStyle,
               musicTrackId: musicId ?? MUSIC_NONE_ID,
               musicSettings,
               captionStyleId: captionId,
@@ -1049,6 +1114,8 @@ export function FacelessVideoForm({
             })
           : await requestFacelessVideoGeneration({
               prompt: brief,
+              narrationLocale,
+              voiceDeliveryStyle,
               videoType,
               durationSeconds,
               aspect,
@@ -1278,6 +1345,9 @@ export function FacelessVideoForm({
                   />
                 </div>
               </div>
+              <div className="mt-4">
+                <NarrationLanguageField value={narrationLocale} onChange={onNarrationLocaleChange} family={isGameplay ? "gameplay" : "faceless"} />
+              </div>
             </FormSection>
             {!isGameplay && videoType !== "stock" ? (
               <FormSection
@@ -1316,7 +1386,7 @@ export function FacelessVideoForm({
                 <SettingRow
                   icon={Mic}
                   label="Voice"
-                  value={voice?.name ?? selectedVoiceName}
+                  value={voice?.name ?? (selectedVoiceId ? selectedVoiceName : "Choose a voice")}
                   detail={voiceMeta}
                   actionLabel="Change voice"
                   onClick={() => setPicker("voice")}
@@ -1350,6 +1420,7 @@ export function FacelessVideoForm({
                   />
                 ) : null}
               </SettingGrid>
+              <div className="mt-4"><VoiceDeliveryField value={voiceDeliveryStyle} onChange={onVoiceDeliveryChange} /></div>
             </FormSection>
               </div>
 
@@ -1409,10 +1480,12 @@ export function FacelessVideoForm({
         }}
         size="wide"
         title="Narrator voice"
-        description="Search ElevenLabs voices, preview with one tap, and lock in the one that fits your hook."
+        description={`Search voices for ${narrationLocale}, hear a sample in that language, and choose your narrator.`}
       >
         <div className="flex h-full min-h-0 flex-col">
           <div className="space-y-3 border-b border-cv-border pb-4">
+            <NarrationLanguageField value={narrationLocale} onChange={onNarrationLocaleChange} family={isGameplay ? "gameplay" : "faceless"} compact />
+            <VoiceDeliveryField value={voiceDeliveryStyle} onChange={onVoiceDeliveryChange} />
             <label className={MODAL_SEARCH_CLASS}>
               <Search className="h-4 w-4 shrink-0 text-cv-text-tertiary" aria-hidden />
               <input
@@ -1522,6 +1595,14 @@ export function FacelessVideoForm({
           </div>
 
           <div className="cv-scrollbar-dashboard min-h-0 flex-1 overflow-y-auto pr-1 pt-4">
+            {voiceCatalogError ? (
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-cv-danger/30 bg-cv-danger/8 px-3 py-2 text-caption text-cv-danger" role="alert">
+                <span>{voiceCatalogError} Showing built-in choices; retry to load your full account library.</span>
+                <button type="button" onClick={() => setVoiceRefreshKey((key) => key + 1)} className="min-h-8 rounded-sm px-2 font-semibold underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent">
+                  Retry voice search
+                </button>
+              </div>
+            ) : null}
             {recentVoices.length > 0 ? (
               <div className="mb-4 space-y-2">
                 <div className="flex items-center gap-2">
@@ -1585,7 +1666,7 @@ export function FacelessVideoForm({
               ) : null}
               {!isVoiceOptionsLoading && filteredVoiceOptions.length === 0 ? (
                 <li className="rounded-lg border border-dashed border-cv-border-strong px-4 py-6 text-center text-body text-cv-text-secondary">
-                  No voices match the current filters.
+                  {voiceCatalogError ? "Could not load account voices right now." : "No voices match the current filters."}
                 </li>
               ) : null}
               {filteredVoiceOptions.map((v) => {
@@ -1620,7 +1701,7 @@ export function FacelessVideoForm({
                         {v.description ?? "No description from ElevenLabs."}
                       </span>
                       <span className="mt-1 text-caption text-cv-text-tertiary">
-                        {v.category ?? "uncategorized"} · {v.previewUrl ? "native preview" : "generated preview"}
+                        {v.category ?? "uncategorized"} · {narrationLocale} generated preview
                       </span>
                     </button>
                     <VoicePreviewButton
@@ -1651,11 +1732,12 @@ export function FacelessVideoForm({
             <div className="min-w-0">
               <p className={MONO_KICKER_CLASS}>Selected voice</p>
               <p className="mt-0.5 truncate text-body font-semibold text-cv-text-primary">
-                {voice?.name ?? selectedVoiceName}
+                {voice?.name ?? (selectedVoiceId ? selectedVoiceName : "No voice selected")}
               </p>
             </div>
             <button
               type="button"
+              disabled={!selectedVoiceId}
               onClick={() => {
                 if (selectedVoiceId) {
                   rememberVoiceId(selectedVoiceId);
@@ -1678,7 +1760,7 @@ export function FacelessVideoForm({
         }}
         size="wide"
         title="Background music"
-        description="Tracks tuned for short-form. Preview the real MP3 before adding it to the render."
+        description="Choose a reference track, then direct the instrumental music generated for your story."
       >
         <div className="flex h-full min-h-0 flex-col">
           <div className="space-y-3 border-b border-cv-border pb-4">
@@ -1731,13 +1813,19 @@ export function FacelessVideoForm({
                 step={5}
                 value={Math.round(musicSettings.volume * 100)}
                 onChange={(e) =>
-                  setMusicSettings({
+                  setMusicSettings((current) => ({
+                    ...current,
                     volume: Number(e.target.value) / 100,
-                  })
+                  }))
                 }
                 className="mt-3 w-full accent-cv-accent"
               />
             </div>
+            <MusicDirectionFields
+              value={musicSettings.palette ?? {}}
+              disabled={!musicId}
+              onChange={(palette) => setMusicSettings((current) => ({ ...current, palette }))}
+            />
             {musicPreviewError ? (
               <p role="alert" className="rounded-lg border border-cv-danger/30 bg-cv-danger/8 px-3 py-2 text-caption text-cv-danger">
                 {musicPreviewError}
@@ -2025,7 +2113,7 @@ export function FacelessVideoForm({
                           : "border-cv-border bg-cv-bg-card hover:border-cv-border-strong hover:bg-cv-bg-elevated",
                       )}
                     >
-                      <CaptionPreview style={c} settings={captionSettings} />
+                      <CaptionPreview style={c} settings={captionSettings} locale={narrationLocale} />
                       <div className="flex items-start justify-between gap-2 px-1 pb-1">
                         <div className="min-w-0">
                           <p className="truncate text-body font-semibold text-cv-text-primary">
@@ -2215,11 +2303,14 @@ export function FacelessVideoForm({
 function CaptionPreview({
   style,
   settings,
+  locale,
 }: {
   style: import("@/lib/captions/styles").CaptionStyle;
   settings?: CaptionSettings;
+  locale: string;
 }): React.ReactElement {
   const r = applyCaptionSettings(style.render, settings ?? DEFAULT_CAPTION_SETTINGS);
+  const sample = captionPreviewSample(locale);
   const stroke =
     r.strokeColor && r.strokeWidth > 0
       ? {
@@ -2233,6 +2324,9 @@ function CaptionPreview({
       style={{ background: style.preview.background }}
     >
       <span
+        className="line-clamp-2 break-words"
+        lang={locale}
+        dir={captionIsRtl(locale) ? "rtl" : "ltr"}
         style={{
           fontFamily: r.fontFamily,
           fontWeight: r.fontWeight,
@@ -2245,9 +2339,11 @@ function CaptionPreview({
           padding: r.background ? "4px 10px" : undefined,
           borderRadius: r.background ? 6 : undefined,
           ...stroke,
+          maxWidth: "92%",
+          textAlign: "center",
         }}
       >
-        {style.preview.sample}
+        {sample}
       </span>
     </div>
   );

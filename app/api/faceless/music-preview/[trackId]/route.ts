@@ -4,6 +4,8 @@ import {
   type MusicTrack,
 } from "@/lib/music/catalog";
 import { composeBackgroundMusicToMp3 } from "@/lib/elevenlabs/music";
+import { buildMusicPreviewPrompt } from "@/lib/music/preview-prompt";
+import { uploadPublicMp3 } from "@/lib/r2/upload-public-mp3";
 import { createClient } from "@/lib/supabase/server";
 import { NextResponse, type NextRequest } from "next/server";
 
@@ -67,20 +69,6 @@ function normalizeAudioAsset(buffer: Buffer): {
   throw new Error(
     "Music asset is not playable audio. Re-upload the preview as a binary MP3 file.",
   );
-}
-
-function buildMusicPreviewPrompt(track: MusicTrack): string {
-  return [
-    "Short instrumental preview for a background music picker in an AI video generator.",
-    "No vocals, no lyrics, no spoken words.",
-    `Mood: ${track.mood}. Intensity: ${track.intensity}. Tempo around ${track.bpm} BPM.`,
-    `Creative direction: ${track.description}`,
-    `Style tags: ${track.tags.join(", ")}.`,
-    "Make it immediately recognizable in a few seconds, cleanly mixed, and suitable under narration.",
-  ]
-    .filter(Boolean)
-    .join(" ")
-    .slice(0, 1000);
 }
 
 function toResponseBody(buffer: Buffer): ArrayBuffer {
@@ -213,11 +201,27 @@ export async function GET(
   }
 
   const audioUrl = resolveMusicAssetUrl(track.assetKey);
+  const libraryBase = process.env.MUSIC_LIBRARY_BASE_URL?.trim().replace(/\/+$/, "");
+  const r2Base = process.env.R2_PUBLIC_BASE_URL?.trim().replace(/\/+$/, "");
+  const canCacheInR2 = Boolean(audioUrl && r2Base && (!libraryBase || libraryBase === r2Base));
 
   try {
-    const normalized =
-      (await fetchStaticPreviewAsset(audioUrl)) ??
-      (await generatePreviewAsset(track));
+    let normalized = await fetchStaticPreviewAsset(audioUrl);
+    if (!normalized) {
+      normalized = await generatePreviewAsset(track);
+      if (canCacheInR2) {
+        try {
+          // Persist once so subsequent creators hear the same example without
+          // repeated provider calls; playback still succeeds if storage is down.
+          await uploadPublicMp3({ objectKey: track.assetKey, body: normalized.body });
+        } catch (error) {
+          console.warn("Could not cache music preview", {
+            trackId: track.id,
+            message: error instanceof Error ? error.message : String(error),
+          });
+        }
+      }
+    }
 
     return rangedAudioResponse({
       ...normalized,

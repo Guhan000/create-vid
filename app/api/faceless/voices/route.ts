@@ -1,4 +1,6 @@
 import { listElevenLabsVoices } from "@/lib/elevenlabs/voices";
+import { generationNarrationModel, type NarrationFamily } from "@/lib/elevenlabs/model-routing";
+import { isAvailableNarrationLocale } from "@/lib/video-script/locale";
 import { createClient } from "@/lib/supabase/server";
 import { NextResponse, type NextRequest } from "next/server";
 
@@ -17,6 +19,14 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   }
 
   try {
+    const language = readQuery(req, "language");
+    const familyValue = readQuery(req, "family") ?? "faceless";
+    const family: NarrationFamily = ["faceless", "gameplay", "avatar", "talking_character"].includes(familyValue)
+      ? familyValue as NarrationFamily : "faceless";
+    if (language && !isAvailableNarrationLocale(language, family)) {
+      return NextResponse.json({ error: "Unsupported narration language." }, { status: 400 });
+    }
+    const modelId = language ? generationNarrationModel(family, language) : undefined;
     const voices = await listElevenLabsVoices({
       search: readQuery(req, "search"),
       category: readQuery(req, "category"),
@@ -24,9 +34,9 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
       gender: readQuery(req, "gender"),
       age: readQuery(req, "age"),
       accent: readQuery(req, "accent"),
-      language: readQuery(req, "language"),
+      preferredLanguage: language,
       locale: readQuery(req, "locale"),
-      modelId: readQuery(req, "modelId"),
+      preferredModelId: modelId,
       style: readQuery(req, "style"),
       useCase: readQuery(req, "useCase"),
       pageSize: 100,

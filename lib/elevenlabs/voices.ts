@@ -27,6 +27,9 @@ export type ElevenLabsVoiceFilters = {
   age?: string;
   accent?: string;
   language?: string;
+  /** Ranking hints only: ElevenLabs voices are multilingual. */
+  preferredLanguage?: string;
+  preferredModelId?: string;
   locale?: string;
   pageSize?: number;
   modelId?: string;
@@ -78,8 +81,7 @@ export async function listElevenLabsVoices(
     voiceCache.clear();
     cacheAccount = process.env.ELEVENLABS_API_KEY;
   }
-  const expanded = process.env.VIDEO_EXPANDED_VOICE_LIBRARY_ENABLED !== "false";
-  const cacheKey = JSON.stringify({ filters, expanded });
+  const cacheKey = JSON.stringify(filters);
   const cached = voiceCache.get(cacheKey);
   if (cached && cached.expires > Date.now())
     return structuredClone(cached.voices);
@@ -90,40 +92,35 @@ export async function listElevenLabsVoices(
   const search = filters.search?.trim() || undefined;
   const category = filters.category?.trim() || undefined;
 
-  const fallbackVoiceTypes = requestedVoiceType
-    ? [requestedVoiceType]
-    : expanded ? ["saved", "default", "personal", "workspace", "community"] : ["saved", "default"];
   const abortSignal = AbortSignal.timeout(30_000);
   let voices: Awaited<ReturnType<typeof client.voices.search>>["voices"] = [];
 
-  for (const voiceType of fallbackVoiceTypes) {
-    let nextPageToken: string | undefined;
-    const tokens = new Set<string>();
-    for (let page = 0; page < 20; page++) {
-      const response = await client.voices.search(
-        {
-          pageSize,
-          search,
-          category,
-          voiceType,
-          sort: "name",
-          sortDirection: "asc",
-          nextPageToken,
-          includeTotalCount: false,
-        },
-        { abortSignal },
+  let nextPageToken: string | undefined;
+  const tokens = new Set<string>();
+  for (let page = 0; page < 20; page++) {
+    const response = await client.voices.search(
+      {
+        pageSize,
+        search,
+        category,
+        voiceType: requestedVoiceType,
+        sort: "name",
+        sortDirection: "asc",
+        nextPageToken,
+        includeTotalCount: false,
+      },
+      { abortSignal },
+    );
+    voices.push(...(response.voices ?? []));
+    if (!response.hasMore) break;
+    const token = response.nextPageToken;
+    if (!token || tokens.has(token) || page === 19) {
+      throw new Error(
+        "Voice catalog pagination incomplete; narrow the search and retry.",
       );
-      voices.push(...(response.voices ?? []));
-      if (!response.hasMore) break;
-      const token = response.nextPageToken;
-      if (!token || tokens.has(token) || page === 19) {
-        throw new Error(
-          "Voice catalog pagination incomplete; narrow the search and retry.",
-        );
-      }
-      tokens.add(token);
-      nextPageToken = token;
     }
+    tokens.add(token);
+    nextPageToken = token;
   }
 
   if (voices.length === 0 && !requestedVoiceType) {
@@ -222,21 +219,25 @@ export async function listElevenLabsVoices(
       );
     });
 
+  const preferredLanguage = filters.preferredLanguage ?? filters.language;
   const nativeScore = (voice: (typeof normalized)[number]) =>
     voice.verifiedLanguages.some(
       (v) =>
         (filters.locale &&
           normalizeLabelValue(v.locale) ===
             normalizeLabelValue(filters.locale)) ||
-        (filters.language &&
+        (preferredLanguage &&
           normalizeLabelValue(v.language) ===
-            normalizeLabelValue(filters.language)),
+            normalizeLabelValue(preferredLanguage)),
     )
+      || (preferredLanguage && matchesLabelFilter(voice.labels, "language", preferredLanguage))
       ? 1
       : 0;
   const result = normalized.sort(
     (a, b) =>
       nativeScore(b) - nativeScore(a) ||
+      Number(Boolean(filters.preferredModelId && b.compatibleModelIds.includes(filters.preferredModelId))) -
+        Number(Boolean(filters.preferredModelId && a.compatibleModelIds.includes(filters.preferredModelId))) ||
       Number(b.recommended) - Number(a.recommended) ||
       a.name.localeCompare(b.name),
   );

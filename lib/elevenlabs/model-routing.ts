@@ -14,6 +14,20 @@ function configuredModel(
 export function narrationModel(): string {
   return configuredModel("ELEVENLABS_NARRATION_MODEL", NARRATORS, "eleven_v3");
 }
+export function activeFacelessNarrationModel(): string {
+  return process.env.VIDEO_STORY_VOICE_ENABLED === "true" ? narrationModel() : "eleven_v3";
+}
+export type NarrationFamily = "faceless" | "gameplay" | "avatar" | "talking_character";
+export function generationNarrationModel(family: NarrationFamily, locale: string): string {
+  const language = new Intl.Locale(locale).language;
+  if (family === "avatar" || family === "talking_character") {
+    return language === "en" ? timedSpeechModel() : "eleven_v3";
+  }
+  if (family !== "faceless") return "eleven_v3";
+  const configured = activeFacelessNarrationModel();
+  // The configured long-form model may cover fewer languages than the catalog.
+  return supportsNarrationLanguage(configured, language) ? configured : "eleven_v3";
+}
 export function timedSpeechModel(): string {
   return configuredModel(
     "ELEVENLABS_TIMED_MODEL",
@@ -35,9 +49,11 @@ export function supportsNarrationLanguage(
   languageCode: string,
 ): boolean {
   if (supportsPerformanceTags(model)) return true;
-  return ["en", "ta", "hi", "es", "fr", "ja", "zh", "ar"].includes(
-    languageCode,
-  );
+  const multilingual = ["en", "ja", "zh", "de", "hi", "fr", "ko", "pt", "it", "es", "id", "nl", "tr", "fil", "pl", "sv", "bg", "ro", "ar", "cs", "el", "fi", "hr", "ms", "sk", "da", "ta", "uk", "ru"];
+  if (model === "eleven_multilingual_v2") return multilingual.includes(languageCode);
+  if (model === "eleven_flash_v2_5" || model === "eleven_turbo_v2_5")
+    return multilingual.includes(languageCode) || ["hu", "no", "vi"].includes(languageCode);
+  return false;
 }
 export function supportsPerformanceTags(model: string): boolean {
   return model === "eleven_v3" || model === "eleven_v4";

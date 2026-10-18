@@ -1,6 +1,6 @@
 # Phase 8 — QA implementation and complete rollout checklist
 
-Status: backend QA implementation; no UI/theme, billing-price, deployment or secret changes. Automated reports are evidence, not a guarantee of artistic quality. **Do not enable everything on public traffic at once.** This document consolidates configuration for phases 0–8 and supersedes older rollout instructions where they differ.
+Status: backend QA implementation; no QA review UI, billing-price, deployment or secret changes. The faceless Create form now has narration-language and generated-music-direction controls; see [user controls](video-quality-user-controls.md). Automated reports are evidence, not a guarantee of artistic quality. **Do not enable everything on public traffic at once.** This document consolidates configuration for phases 0–8 and supersedes older rollout instructions where they differ.
 
 ## What runs now
 
@@ -47,6 +47,7 @@ Apply only pending migrations, in order, through your normal Supabase process:
 20261016160000_add_audio_production_metadata.sql
 20261017100000_add_measured_audio_mastering.sql
 20261018100000_add_pipeline_quality_reports.sql   <-- new for Phase 8
+20261018110000_add_music_direction_settings.sql     <-- per-video music direction validation
 ```
 
 Existing rows remain nullable/backward-compatible. Keep additive columns on rollback. Do not drop them while the updated backend is running. Confirm owner access and cross-user denial for generation reports and asset reviews.
@@ -86,7 +87,6 @@ VIDEO_STORY_VOICE_ENABLED=false
 ELEVENLABS_NARRATION_MODEL=eleven_v3
 ELEVENLABS_PREVIEW_MODEL=eleven_turbo_v2_5
 ELEVENLABS_TIMED_MODEL=eleven_turbo_v2_5
-VIDEO_EXPANDED_VOICE_LIBRARY_ENABLED=true
 VIDEO_MULTILINGUAL_CAPTIONS_ENABLED=false
 
 # Music / mastering
@@ -108,9 +108,11 @@ AUDIO_MASTERING_URL=https://YOUR_PRIVATE_MEDIA_SERVICE_HOST
 AUDIO_MASTERING_TOKEN=YOUR_RANDOM_SHARED_SECRET_AT_LEAST_32_CHARACTERS
 ```
 
+The multilingual-caption flag still controls the legacy opt-in path, but selected non-English locales now carry locale-aware caption props across the six video modes. This does not prove native-language output quality; review deployed samples before making quality claims.
+
 Supported ElevenLabs candidates: narration `eleven_v4` or `eleven_multilingual_v2`, preview/timed `eleven_flash_v2_5`, music `music_v2_5`. These are adapter choices, not promises of account entitlement. Hebrew previews use v3; v2/v2.5 coverage is not equivalent to expressive models. Test names, phone numbers, prices, code-switching and native accents.
 
-`VIDEO_EXPANDED_VOICE_LIBRARY_ENABLED=false` restricts default catalog discovery to saved/default categories. Explicit category/type searches remain supported. The default is **true** to preserve Phase 6 behavior. `VIDEO_EXACT_ALIGNMENT_ENABLED=false` restores estimated allocation, labelled `disabled`; turn shot editing off first because it requires matched boundaries. These two controls deliberately do not default off like newly added QA.
+Voice catalog discovery now lists all voices accessible to the connected ElevenLabs account and ranks native-language matches first; the old `VIDEO_EXPANDED_VOICE_LIBRARY_ENABLED` gate is retired. `VIDEO_EXACT_ALIGNMENT_ENABLED=false` restores estimated allocation, labelled `disabled`; turn shot editing off first because it requires matched boundaries.
 
 Workload-specific OpenAI model overrides win over legacy `OPENAI_SCRIPT_MODEL`. Changing only the legacy variable does not roll back explicit overrides. Do not rely on an old control model after its provider retirement; confirm access/date with the provider before running parity.
 
@@ -122,7 +124,7 @@ ELEVENLABS_PRONUNCIATION_DICTIONARIES_JSON={"ta-IN":[{"pronunciationDictionaryId
 VIDEO_MUSIC_PALETTE_JSON={"mood":"hopeful","genre":"ambient acoustic","energy":"low","instruments":["piano","soft strings"],"percussion":"light","brightness":"neutral","bpmRange":[80,95],"narrativeUseCase":"documentary","presentation":"cinematic","loopable":true}
 ```
 
-Leave optional palette/dictionary/recommended-ID variables unset until approved values exist. Do not copy placeholder IDs. Culture is explicit, not inferred from language. Music presets/previews remain the existing catalog; generated compositions use ElevenLabs. `MUSIC_LIBRARY_BASE_URL` (or the existing R2 public base fallback) still serves library preview assets. No new UI controls or preview tracks were added.
+Leave optional palette/dictionary/recommended-ID variables unset until approved values exist. Do not copy placeholder IDs. Culture is explicit, not inferred from language. Music presets/previews remain the existing catalog; generated compositions use ElevenLabs. `MUSIC_LIBRARY_BASE_URL` (or the existing R2 public base fallback) still serves library preview assets. Per-video music direction overrides the operator palette where provided; no new preview tracks were added.
 
 Existing infrastructure secrets remain necessary and unchanged: OpenAI, ElevenLabs, Replicate, Supabase server/auth configuration, R2, stock provider keys, AWS/Remotion credentials and Inngest/Cloudflare executor authentication. Preserve your existing values. No new third-party provider key is introduced. Public-tool model overrides (`OPENAI_SHORTS_SCRIPT_MODEL`, `OPENAI_HOOKS_MODEL`, `OPENAI_TITLES_MODEL`, `OPENAI_CHANNEL_IDEAS_MODEL`) remain independent.
 

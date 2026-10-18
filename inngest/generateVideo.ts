@@ -9,10 +9,8 @@ import { buildSyntheticTranscriptFromScript } from "@/lib/captions/synthetic-tra
 import { persistVoiceMp3 } from "@/lib/elevenlabs/persist-voice-audio";
 import { transcribeAudioFromUrl } from "@/lib/elevenlabs/speech-to-text";
 import {
-  ELEVEN_TTS_MODEL,
   synthesizeExpressiveStoryToMp3,
   synthesizeSpeechToTargetDurationMp3,
-  synthesizeSpeechToMp3,
 } from "@/lib/elevenlabs/synthesize";
 import type { VoiceoverStepResult } from "@/lib/elevenlabs/voice-step-result";
 import {
@@ -179,6 +177,8 @@ async function generatePresenterSceneVoice(params: {
   scene: VideoScriptScene;
   elevenLabsVoiceId: string;
   targetDurationSeconds: number;
+  narrationLocale?: string;
+  voiceDeliveryStyle?: import("@/lib/elevenlabs/delivery-style").VoiceDeliveryStyle;
 }): Promise<VoiceoverStepResult & { audioUrl: string }> {
   const sceneIdPadded = String(params.scene.index).padStart(2, "0");
   const timedSpeech = await synthesizeSpeechToTargetDurationMp3({
@@ -187,6 +187,9 @@ async function generatePresenterSceneVoice(params: {
     targetDurationSeconds: presenterSpeechTargetDurationSeconds(
       params.targetDurationSeconds,
     ),
+    maxDurationSeconds: params.targetDurationSeconds,
+    narrationLocale: params.narrationLocale,
+    voiceDeliveryStyle: params.voiceDeliveryStyle,
   });
   const persisted = await persistVoiceMp3({
     userId: params.userId,
@@ -349,6 +352,8 @@ export default inngest.createFunction(
       generationId,
       userId,
       prompt,
+      narrationLocale,
+      voiceDeliveryStyle = "auto",
       generationMode,
       durationSeconds,
       scriptMode,
@@ -445,6 +450,8 @@ export default inngest.createFunction(
                       text,
                       elevenLabsVoiceId,
                       targetDurationSeconds: durationSeconds,
+                      narrationLocale,
+                      voiceDeliveryStyle,
                     })
                   : null;
               const expressiveSpeech =
@@ -457,15 +464,13 @@ export default inngest.createFunction(
                       })),
                       elevenLabsVoiceId,
                       generationId,
+                      narrationLocale,
+                      voiceDeliveryStyle,
                     })
                   : null;
-              const buffer =
-                timedSpeech?.buffer ??
-                expressiveSpeech?.buffer ??
-                (await synthesizeSpeechToMp3({
-                  text,
-                  elevenLabsVoiceId,
-                }));
+              const speech = timedSpeech ?? expressiveSpeech;
+              if (!speech) throw new Error("Narration synthesis returned no audio.");
+              const buffer = speech.buffer;
               const persisted = await persistVoiceMp3({
                 userId,
                 generationId,
@@ -477,7 +482,7 @@ export default inngest.createFunction(
                 audioObjectKey: persisted.audioObjectKey,
                 audioMp3Base64: persisted.audioMp3Base64,
                 elevenLabsVoiceId,
-                modelId: timedSpeech?.modelId ?? expressiveSpeech?.modelId ?? ELEVEN_TTS_MODEL,
+                modelId: speech.modelId,
                 direction: expressiveSpeech?.direction,
                 mastering: persisted.mastering,
                 characterCount: text.length,
@@ -519,7 +524,10 @@ export default inngest.createFunction(
           );
         }
         try {
-          return await transcribeAudioFromUrl({ audioUrl: voiceResult.audioUrl });
+          return await transcribeAudioFromUrl({
+            audioUrl: voiceResult.audioUrl,
+            languageCode: narrationLocale ? new Intl.Locale(narrationLocale).language : undefined,
+          });
         } catch (error) {
           const nonRetriable = toNonRetriableVoiceError(error);
           if (nonRetriable) {
@@ -555,6 +563,7 @@ export default inngest.createFunction(
             userId,
             generationId,
             musicTrackId,
+            musicSettings,
             title: scriptResult.title,
             videoPrompt: prompt,
             durationSeconds,
@@ -980,6 +989,8 @@ export default inngest.createFunction(
                               scene,
                               elevenLabsVoiceId: elevenLabsVoiceId!,
                               targetDurationSeconds,
+                              narrationLocale,
+                              voiceDeliveryStyle,
                             });
                             return await generateAndPersistTalkingCharacterVideo({
                               userId,
@@ -1082,6 +1093,7 @@ export default inngest.createFunction(
           persistedScenes.length > 1);
       return buildMainVideoInputProps({
         editDecisionList: scriptResult.editDecisionList,
+        narrationLocale,
         aspect,
         title: scriptResult.title,
         voiceAudioUrl: useSceneVideoAudio ? "" : voiceResult?.audioUrl ?? "",

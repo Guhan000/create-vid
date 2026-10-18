@@ -1,6 +1,7 @@
 import { chunkTranscriptWords } from "@/lib/captions/chunk-words";
 import { buildMusicEnvelope } from "@/lib/music/ducking";
 import { reconcileCaptionWords } from "@/lib/captions/reconcile";
+import { captionLanguage } from "@/lib/captions/locale";
 import {
   applyCaptionSettings,
   CAPTION_OFF_ID,
@@ -56,6 +57,7 @@ function pickSceneAnimation(index: number): SceneAnimation {
 
 export type BuildInputPropsInput = {
   editDecisionList?: EditDecisionList;
+  narrationLocale?: string;
   aspect: VideoGenerationAspectId;
   title: string | null;
   voiceAudioUrl: string;
@@ -327,7 +329,11 @@ export function buildMainVideoInputProps(
     backgroundMusic.envelope = buildMusicEnvelope(input.transcript.words, VIDEO_FPS, timingScale,
       track?.intensity === "high" || Boolean(track?.tags.some((tag) => /bass|808|trap/.test(tag))));
   }
-  const captionLocale = process.env.VIDEO_MULTILINGUAL_CAPTIONS_ENABLED === "true" ? input.transcript.languageCode : undefined;
+  const captionLocale = process.env.VIDEO_MULTILINGUAL_CAPTIONS_ENABLED === "true"
+    ? input.narrationLocale ?? input.transcript.languageCode
+    : input.narrationLocale && captionLanguage(input.narrationLocale) !== "en"
+      ? input.narrationLocale
+      : undefined;
   const captionWords = captionLocale ? reconcileCaptionWords(input.transcript.words,
     [...input.scenes].sort((a, b) => a.index - b.index).map((scene) => scene.voiceover).join(" "), captionLocale) : input.transcript.words;
   const chunks: RenderCaptionChunk[] =

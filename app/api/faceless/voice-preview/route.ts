@@ -1,7 +1,9 @@
-import { isElevenLabsVoiceIdAvailable } from "@/lib/elevenlabs/voices";
+import { validateGenerationVoice } from "@/lib/elevenlabs/voice-selection";
 import { synthesizeSpeechToMp3 } from "@/lib/elevenlabs/synthesize";
 import { voicePreviewSample } from "@/lib/elevenlabs/voice-preview-text";
-import { previewModel } from "@/lib/elevenlabs/model-routing";
+import { generationNarrationModel, supportsPerformanceTags, type NarrationFamily } from "@/lib/elevenlabs/model-routing";
+import { directedSpeechText, isVoiceDeliveryStyle, timedVoiceStyle } from "@/lib/elevenlabs/delivery-style";
+import { isAvailableNarrationLocale } from "@/lib/video-script/locale";
 import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
 
@@ -38,11 +40,20 @@ export async function POST(req: Request): Promise<Response> {
   }
 
   let sample: ReturnType<typeof voicePreviewSample>;
+  let family: NarrationFamily;
+  let style: import("@/lib/elevenlabs/delivery-style").VoiceDeliveryStyle;
   try {
     const locale = (body as { locale?: unknown }).locale;
     if (locale !== undefined && typeof locale !== "string")
       throw new Error("Invalid locale.");
+    const rawFamily = (body as { family?: unknown }).family ?? "faceless";
+    if (rawFamily !== "faceless" && rawFamily !== "gameplay" && rawFamily !== "avatar" && rawFamily !== "talking_character") throw new Error("Invalid family.");
+    family = rawFamily;
+    if (!isAvailableNarrationLocale(locale ?? "en-US", family)) throw new Error("Unsupported locale.");
     sample = voicePreviewSample(locale);
+    const rawStyle = (body as { voiceDeliveryStyle?: unknown }).voiceDeliveryStyle ?? "auto";
+    if (!isVoiceDeliveryStyle(rawStyle)) throw new Error("Invalid delivery style.");
+    style = rawStyle;
   } catch {
     return NextResponse.json(
       { error: "Unsupported preview locale." },
@@ -51,17 +62,24 @@ export async function POST(req: Request): Promise<Response> {
   }
 
   try {
-    const exists = await isElevenLabsVoiceIdAvailable(voiceId);
-    if (!exists) {
+    const voice = await validateGenerationVoice({
+      family,
+      locale: sample.languageCode,
+      voiceId,
+    });
+    if (!voice.ok) {
       return NextResponse.json(
-        { error: "Unknown or unavailable voice." },
+        { error: voice.error },
         { status: 400 },
       );
     }
 
+    const modelId = generationNarrationModel(family, sample.languageCode);
     const buffer = await synthesizeSpeechToMp3({
-      ...sample,
-      modelId: previewModel(sample.languageCode),
+      text: supportsPerformanceTags(modelId) ? directedSpeechText(sample.text, style) : sample.text,
+      languageCode: sample.languageCode,
+      modelId,
+      voiceSettings: supportsPerformanceTags(modelId) ? { stability: 0.5 } : { style: timedVoiceStyle(style) },
       elevenLabsVoiceId: voiceId,
     });
     return new Response(new Uint8Array(buffer), {
