@@ -1,7 +1,10 @@
-import { generatePVideoUrl, type PVideoResolution } from "@/lib/replicate/p-video";
+import { generatePVideoUrl, P_VIDEO_MODEL_ID, P_VIDEO_2_MODEL_ID, type PVideoResolution } from "@/lib/replicate/p-video";
 import { buildGenerationAssetKey } from "@/lib/r2/object-keys";
 import { uploadPublicVideo } from "@/lib/r2/upload-public-video";
 import { buildImageStylePrompt } from "@/lib/video-styles/catalog";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { mp4VideoDuration } from "@/lib/video-quality/mp4-duration";
+import { fitEditedClip } from "@/lib/remotion/edit-decisions";
 
 export type SceneVideoResult = {
   sceneIndex: number;
@@ -55,13 +58,19 @@ export function composeImageToVideoPrompt(params: {
     stylePrompt
       ? `${stylePrompt} Preserve this style exactly; do not change the character design, wardrobe, environment, palette, or lighting from the source image.`
       : "Preserve the source image's visual style, palette, lighting, environment, and subject identity.",
-    "Use subtle cinematic motion: parallax, gentle camera drift, natural subject movement, atmospheric movement, and believable depth.",
+    "Subject/action/setting: follow the scene direction above; keep the source subject recognizable throughout.",
+    "Camera: preserve the source framing and use one slow, controlled camera move, not simultaneous pan, orbit and zoom.",
+    "Lighting/environment: retain the source lighting and palette; only subtle physically plausible environmental motion.",
+    "Start pose: match the supplied first frame. End pose: settle naturally after the described action, without a new subject or scene cut.",
+    "Identity constraints: preserve face, anatomy, clothing, product geometry and distinguishing details. Avoid extra limbs, warped hands, morphing faces and flicker.",
     "No captions, no subtitles, no UI, no logos, no watermarks, no generated text overlays.",
     "No audio is needed; final voiceover and background music are added separately.",
   ].join(" ");
 }
 
 export async function generateAndPersistSceneVideo(params: {
+  minimumDurationSeconds?: number;
+  lastFrameImageUrl?: string | null;
   userId: string;
   generationId: string;
   sceneIndex: number;
@@ -71,30 +80,70 @@ export async function generateAndPersistSceneVideo(params: {
   durationSeconds: number;
   resolution: PVideoResolution;
 }): Promise<SceneVideoResult> {
-  const pVideoResult = await generatePVideoUrl({
-    prompt: composeImageToVideoPrompt({
-      imagePrompt: params.prompt,
-      videoStyle: params.videoStyle,
-      clipDurationSeconds: params.durationSeconds,
-    }),
-    imageUrl: params.imageUrl,
-    durationSeconds: params.durationSeconds,
-    resolution: params.resolution,
-    fps: 24,
-    draft: false,
-    promptUpsampling: true,
-  });
+  if (params.minimumDurationSeconds !== undefined && (!Number.isFinite(params.minimumDurationSeconds) || params.minimumDurationSeconds <= 0)) {
+    throw new Error("Invalid minimum clip duration.");
+  }
+  const useV2 = process.env.VIDEO_PVIDEO2_ENABLED === "true";
+  if (useV2 && process.env.VIDEO_PVIDEO2_PROFILE
+    && !["preview", "final"].includes(process.env.VIDEO_PVIDEO2_PROFILE)) {
+    throw new Error("VIDEO_PVIDEO2_PROFILE must be final or preview.");
+  }
+  const preview = useV2 && process.env.VIDEO_PVIDEO2_PROFILE === "preview";
+  const resolution = useV2 ? (preview ? "720p" : "1080p") : params.resolution;
+  let lastFrameImageUrl = params.lastFrameImageUrl;
+  if (useV2 && !lastFrameImageUrl && process.env.VIDEO_PVIDEO2_END_FRAME_ENABLED === "true") {
+    const { data, error } = await createAdminClient().from("video_generations").select("scenes")
+      .eq("id", params.generationId).eq("user_id", params.userId).single();
+    if (error || !data) throw new Error("Could not read the next scene's ending-frame reference.");
+    lastFrameImageUrl = data.scenes?.find((scene) => scene.index === params.sceneIndex + 1)?.image?.url;
+  }
+  async function candidate(durationSeconds: number) {
+    const result = await generatePVideoUrl({
+      modelId: useV2 ? P_VIDEO_2_MODEL_ID : P_VIDEO_MODEL_ID,
+      lastFrameImageUrl: useV2 ? lastFrameImageUrl : undefined,
+      saveAudio: false,
+      prompt: composeImageToVideoPrompt({
+        imagePrompt: params.prompt,
+        videoStyle: params.videoStyle,
+        clipDurationSeconds: durationSeconds,
+      }),
+      imageUrl: params.imageUrl,
+      durationSeconds,
+      resolution,
+      fps: 24,
+      draft: preview,
+      promptUpsampling: true,
+    });
 
-  const downloadRes = await fetch(pVideoResult.videoUrl);
-  if (!downloadRes.ok) {
-    throw new Error(
-      `Failed to download P-Video clip (${downloadRes.status} ${downloadRes.statusText}).`,
-    );
+    const downloadRes = await fetch(result.videoUrl, { signal: AbortSignal.timeout(60_000) });
+    if (!downloadRes.ok) {
+      throw new Error(
+        `Failed to download P-Video clip (${downloadRes.status} ${downloadRes.statusText}).`,
+      );
+    }
+    const arrayBuffer = await downloadRes.arrayBuffer();
+    if (arrayBuffer.byteLength === 0) {
+      throw new Error("P-Video returned an empty video body.");
+    }
+    const sourceDurationSeconds = params.minimumDurationSeconds !== undefined
+      ? mp4VideoDuration(new Uint8Array(arrayBuffer)) : undefined;
+    return { result, arrayBuffer, sourceDurationSeconds };
   }
-  const arrayBuffer = await downloadRes.arrayBuffer();
-  if (arrayBuffer.byteLength === 0) {
-    throw new Error("P-Video returned an empty video body.");
+
+  let requestedDuration = Math.round(params.durationSeconds);
+  let selected = await candidate(requestedDuration);
+  if (params.minimumDurationSeconds !== undefined) {
+    const frames = Math.ceil(params.minimumDurationSeconds * 30);
+    try { fitEditedClip(selected.sourceDurationSeconds!, frames); }
+    catch {
+      // One bounded replacement for a successfully generated but undersized clip.
+      // Provider/safety failures above are never bypassed by a second model call.
+      requestedDuration = Math.min(useV2 ? 20 : 10, requestedDuration + 1);
+      selected = await candidate(requestedDuration);
+      fitEditedClip(selected.sourceDurationSeconds!, frames);
+    }
   }
+  const { result: pVideoResult, arrayBuffer, sourceDurationSeconds } = selected;
 
   const sceneIdPadded = String(params.sceneIndex).padStart(2, "0");
   const objectKey = buildGenerationAssetKey({
@@ -115,7 +164,10 @@ export async function generateAndPersistSceneVideo(params: {
     predictionId: pVideoResult.predictionId,
     modelId: pVideoResult.modelId,
     contentType: "video/mp4",
-    durationSeconds: params.durationSeconds,
-    resolution: params.resolution,
+    durationSeconds: requestedDuration,
+    ...(sourceDurationSeconds ? { sourceDurationSeconds } : {}),
+    resolution,
+    fps: 24,
+    muted: true,
   };
 }

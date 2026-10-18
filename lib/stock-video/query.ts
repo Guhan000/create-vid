@@ -73,7 +73,7 @@ function buildKeywordQuery(text: string): string | null {
 function normalizeQuery(query: string): string {
   return query
     .replace(/\s+/g, " ")
-    .replace(/[^\w\s-]/g, "")
+    .replace(/[^\p{L}\p{M}\p{N}\s-]/gu, "")
     .trim()
     .slice(0, 96);
 }
@@ -85,6 +85,7 @@ export function buildStockSearchQueries(params: {
 }): string[] {
   const candidates = [
     params.scene.stockSearchQuery,
+    params.scene.localizedStockSearchQuery,
     buildKeywordQuery(`${params.scene.imagePrompt} ${params.scene.voiceover}`),
     buildKeywordQuery(params.title),
     buildKeywordQuery(params.originalPrompt),

@@ -4,7 +4,6 @@ import {
   ASPECT_RATIOS,
   DURATION_OPTIONS,
   getVoiceOptionByFormId,
-  isAllowedElevenLabsVoiceId,
   isValidVoiceFormId,
   type AspectRatioId,
   type DurationSecondsId,
@@ -20,7 +19,8 @@ import {
   normalizeCaptionSettings,
   type CaptionSettings,
 } from "@/lib/captions/styles";
-import { isElevenLabsVoiceIdAvailable } from "@/lib/elevenlabs/voices";
+import { validateGenerationVoice } from "@/lib/elevenlabs/voice-selection";
+import { isVoiceDeliveryStyle, type VoiceDeliveryStyle } from "@/lib/elevenlabs/delivery-style";
 import {
   DEFAULT_MUSIC_SETTINGS,
   isValidMusicSelection,
@@ -45,6 +45,8 @@ const ASPECT_IDS = new Set<AspectRatioId>(
 const AVATAR_QUALITY_IDS = new Set<AvatarQualityId>(["high", "ultra_high"]);
 
 export async function requestAvatarVideoGeneration(input: {
+  narrationLocale?: string;
+  voiceDeliveryStyle?: VoiceDeliveryStyle;
   prompt: string;
   avatarPresetId: string;
   avatarQuality: AvatarQualityId;
@@ -105,12 +107,12 @@ export async function requestAvatarVideoGeneration(input: {
     }
     elevenLabsVoiceId = voice.elevenLabsVoiceId;
   }
-  if (elevenLabsVoiceId && !isAllowedElevenLabsVoiceId(elevenLabsVoiceId)) {
-    const isAvailable = await isElevenLabsVoiceIdAvailable(elevenLabsVoiceId);
-    if (!isAvailable) {
-      return { ok: false, error: "Voice is not available on your ElevenLabs account." };
-    }
-  }
+  const voiceDeliveryStyle = input.voiceDeliveryStyle ?? "auto";
+  if (!isVoiceDeliveryStyle(voiceDeliveryStyle)) return { ok: false, error: "Choose a valid voice delivery style." };
+  const voiceCheck = await validateGenerationVoice({ family: "avatar", locale: input.narrationLocale,
+    voiceId: elevenLabsVoiceId });
+  if (!voiceCheck.ok) return voiceCheck;
+  const narrationLocale = voiceCheck.locale;
 
   const rawMusicId = input.musicTrackId?.trim() ?? null;
   const musicTrackId = rawMusicId && rawMusicId !== MUSIC_NONE_ID ? rawMusicId : null;
@@ -157,6 +159,8 @@ export async function requestAvatarVideoGeneration(input: {
       current_step: "scripting",
       prompt: trimmed,
       script_mode: Boolean(input.scriptMode),
+      narration_locale: narrationLocale,
+      voice_delivery_style: voiceDeliveryStyle,
       duration_seconds: input.durationSeconds,
       aspect: input.aspect,
       generator_family: "avatar",
@@ -179,6 +183,8 @@ export async function requestAvatarVideoGeneration(input: {
   try {
     await dispatchVideoGenerationWorkflow({
       generationId,
+      narrationLocale,
+      voiceDeliveryStyle,
       userId: user.id,
       prompt: trimmed,
       generationMode: "avatar",

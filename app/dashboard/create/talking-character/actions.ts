@@ -6,7 +6,6 @@ import {
   type AspectRatioId,
   type DurationSecondsId,
 } from "@/app/dashboard/components/faceless/constants";
-import { UGC_AVATAR_VOICES } from "@/app/dashboard/components/avatar/constants";
 import { estimateVideoCredits } from "@/lib/billing/credits";
 import { createGenerationWithCredits } from "@/lib/billing/server";
 import type { VideoGenerationAspect } from "@/lib/video-workflow/types";
@@ -18,7 +17,9 @@ import {
   normalizeCaptionSettings,
   type CaptionSettings,
 } from "@/lib/captions/styles";
-import { isElevenLabsVoiceIdAvailable } from "@/lib/elevenlabs/voices";
+import { validateGenerationVoice } from "@/lib/elevenlabs/voice-selection";
+import { isVoiceDeliveryStyle, type VoiceDeliveryStyle } from "@/lib/elevenlabs/delivery-style";
+import { isAvailableNarrationLocale, narrationProfile } from "@/lib/video-script/locale";
 import {
   DEFAULT_MUSIC_SETTINGS,
   isValidMusicSelection,
@@ -47,11 +48,10 @@ const TALKING_CHARACTER_QUALITY_IDS = new Set<TalkingCharacterQualityId>([
   "ultra_high",
 ]);
 const VOICE_SOURCES = new Set<TalkingCharacterVoiceSource>(["manual", "video"]);
-const ALLOWED_UGC_VOICE_IDS = new Set(
-  UGC_AVATAR_VOICES.map((voice) => voice.voiceId),
-);
 
 export async function requestTalkingCharacterVideoGeneration(input: {
+  narrationLocale?: string;
+  voiceDeliveryStyle?: VoiceDeliveryStyle;
   prompt: string;
   talkingCharacterQuality: TalkingCharacterQualityId;
   voiceSource: TalkingCharacterVoiceSource;
@@ -96,12 +96,19 @@ export async function requestTalkingCharacterVideoGeneration(input: {
   if (input.voiceSource === "manual" && !elevenLabsVoiceId) {
     return { ok: false, error: "Pick a voice for manual lip-sync." };
   }
-  if (
-    elevenLabsVoiceId &&
-    !ALLOWED_UGC_VOICE_IDS.has(elevenLabsVoiceId) &&
-    !(await isElevenLabsVoiceIdAvailable(elevenLabsVoiceId))
-  ) {
-    return { ok: false, error: "Voice is not available on your ElevenLabs account." };
+  const voiceDeliveryStyle = input.voiceDeliveryStyle ?? "auto";
+  if (!isVoiceDeliveryStyle(voiceDeliveryStyle)) return { ok: false, error: "Choose a valid voice delivery style." };
+  let narrationLocale: string;
+  try { narrationLocale = narrationProfile(input.narrationLocale).locale; }
+  catch { return { ok: false, error: "Choose a supported narration language." }; }
+  if (!isAvailableNarrationLocale(narrationLocale, "talking_character")) return { ok: false, error: "Choose a supported narration language." };
+  if (input.voiceSource === "video" && new Intl.Locale(narrationLocale).language !== "en") {
+    return { ok: false, error: "Use manual lip-sync for non-English talking-character speech." };
+  }
+  if (input.voiceSource === "manual") {
+    const voiceCheck = await validateGenerationVoice({ family: "talking_character", locale: narrationLocale,
+      voiceId: elevenLabsVoiceId });
+    if (!voiceCheck.ok) return voiceCheck;
   }
 
   const rawMusicId = input.musicTrackId?.trim() ?? null;
@@ -149,6 +156,8 @@ export async function requestTalkingCharacterVideoGeneration(input: {
       current_step: "scripting",
       prompt: trimmed,
       script_mode: Boolean(input.scriptMode),
+      narration_locale: narrationLocale,
+      voice_delivery_style: voiceDeliveryStyle,
       duration_seconds: input.durationSeconds,
       aspect: input.aspect,
       generator_family: "talking_character",
@@ -174,6 +183,8 @@ export async function requestTalkingCharacterVideoGeneration(input: {
   try {
     await dispatchVideoGenerationWorkflow({
       generationId,
+      narrationLocale,
+      voiceDeliveryStyle,
       userId: user.id,
       prompt: trimmed,
       generationMode: "talking_character",

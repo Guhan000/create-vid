@@ -12,7 +12,7 @@ import {
   type HookPatternId,
   type HookToneId,
 } from "@/lib/content/hooks";
-import { scriptModel } from "@/lib/video-script/generate-script-pack";
+import { textModel, textRequestOptions } from "@/lib/video-script/model-config";
 
 // Server side of the free Viral Hook Generator (/tools/hook-generator). Uses
 // the same OpenAI key and model as the video script writer, unless
@@ -108,10 +108,9 @@ export async function generateHooks(req: HookRequest): Promise<GeneratedHook[]> 
   }
   const openai = new OpenAI({ apiKey, timeout: 25_000, maxRetries: 1 });
   const completion = await openai.chat.completions.create({
-    model: process.env.OPENAI_HOOKS_MODEL?.trim() || scriptModel(),
+    ...textRequestOptions(textModel("hooks"), 900),
     store: false,
     temperature: 0.8,
-    max_tokens: 900,
     response_format: { type: "json_object" },
     messages: [
       { role: "system", content: systemPrompt() },

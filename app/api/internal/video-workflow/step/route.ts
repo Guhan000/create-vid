@@ -3,11 +3,9 @@ import { buildSyntheticTranscriptFromScript } from "@/lib/captions/synthetic-tra
 import { persistVoiceMp3 } from "@/lib/elevenlabs/persist-voice-audio";
 import { transcribeAudioFromUrl } from "@/lib/elevenlabs/speech-to-text";
 import {
-  ELEVEN_TTS_MODEL,
   estimateElevenLabsMp3DurationSeconds,
   synthesizeExpressiveStoryToMp3,
   synthesizeSpeechToTargetDurationMp3,
-  synthesizeSpeechToMp3,
 } from "@/lib/elevenlabs/synthesize";
 import {
   getGameplayClipById,
@@ -15,6 +13,8 @@ import {
 } from "@/lib/gameplay/catalog";
 import { generateAndPersistBackgroundMusic } from "@/lib/music/persist-background-music";
 import { buildMainVideoInputProps } from "@/lib/remotion/build-input-props";
+import { prepareGenerationEdit } from "@/lib/video-generations/prepare-edit";
+import { isVideoQualityFailure } from "@/lib/video-quality/errors";
 import {
   LambdaRateLimitError,
   triggerRemotionRender,
@@ -31,7 +31,7 @@ import {
   generateAndPersistTalkingCharacterVideo,
 } from "@/lib/scene-videos/persist-talking-character-video";
 import { generateAndPersistStockSceneVideo } from "@/lib/stock-video/persist-stock-video";
-import { generateVideoScriptPack } from "@/lib/video-script/generate-script-pack";
+import { generateVideoScriptForGeneration as generateVideoScriptPack } from "@/lib/video-generations/generate-script";
 import {
   markGenerationFailed,
   persistAvatarVideoAndStartRendering,
@@ -96,6 +96,7 @@ function isNonRetriableByMessage(
   category: VideoWorkflowStepCategory,
   error: unknown,
 ): boolean {
+  if (isVideoQualityFailure(error)) return true;
   if (!(error instanceof Error)) {
     return false;
   }
@@ -219,6 +220,9 @@ async function runAction(request: VideoWorkflowExecutorRequest): Promise<unknown
             text: request.payload.text,
             elevenLabsVoiceId: request.payload.elevenLabsVoiceId,
             targetDurationSeconds: request.payload.targetDurationSeconds,
+            maxDurationSeconds: request.payload.maxDurationSeconds,
+            narrationLocale: request.payload.narrationLocale,
+            voiceDeliveryStyle: request.payload.voiceDeliveryStyle,
           })
         : null;
       const expressiveSpeech =
@@ -228,15 +232,13 @@ async function runAction(request: VideoWorkflowExecutorRequest): Promise<unknown
               storySegments: request.payload.storySegments,
               elevenLabsVoiceId: request.payload.elevenLabsVoiceId,
               generationId: request.payload.generationId,
+              narrationLocale: request.payload.narrationLocale,
+              voiceDeliveryStyle: request.payload.voiceDeliveryStyle,
             })
           : null;
-      const buffer =
-        timedSpeech?.buffer ??
-        expressiveSpeech?.buffer ??
-        (await synthesizeSpeechToMp3({
-          text: request.payload.text,
-          elevenLabsVoiceId: request.payload.elevenLabsVoiceId,
-        }));
+      const speech = timedSpeech ?? expressiveSpeech;
+      if (!speech) throw new Error("Narration synthesis requires a timed target or story segments.");
+      const buffer = speech.buffer;
       const audioDurationSecs =
         timedSpeech?.audioDurationSecs ?? estimateElevenLabsMp3DurationSeconds(buffer);
       const persisted = await persistVoiceMp3({
@@ -251,7 +253,9 @@ async function runAction(request: VideoWorkflowExecutorRequest): Promise<unknown
         audioObjectKey: persisted.audioObjectKey,
         audioMp3Base64: persisted.audioMp3Base64,
         elevenLabsVoiceId: request.payload.elevenLabsVoiceId,
-        modelId: expressiveSpeech?.modelId ?? ELEVEN_TTS_MODEL,
+        modelId: speech.modelId,
+        direction: expressiveSpeech?.direction,
+        mastering: persisted.mastering,
         characterCount: request.payload.text.length,
         audioDurationSecs,
         voiceSpeed: timedSpeech?.voiceSpeed ?? null,
@@ -263,7 +267,12 @@ async function runAction(request: VideoWorkflowExecutorRequest): Promise<unknown
       return { ok: true };
 
     case "transcribe_voice":
-      return await transcribeAudioFromUrl({ audioUrl: request.payload.audioUrl });
+      return await transcribeAudioFromUrl({
+        audioUrl: request.payload.audioUrl,
+        languageCode: request.payload.narrationLocale
+          ? new Intl.Locale(request.payload.narrationLocale).language
+          : undefined,
+      });
 
     case "build_synthetic_transcript":
       return buildSyntheticTranscriptFromScript(request.payload);
@@ -394,6 +403,8 @@ async function runAction(request: VideoWorkflowExecutorRequest): Promise<unknown
     case "generate_talking_character_video":
       return await generateAndPersistTalkingCharacterVideo(request.payload);
 
+    case "prepare_edit":
+      return prepareGenerationEdit(request.payload.generationId, request.payload.script);
     case "build_remotion_input":
       return buildMainVideoInputProps(request.payload);
 

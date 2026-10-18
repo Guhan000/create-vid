@@ -5,6 +5,8 @@ import {
 } from "@remotion/lambda/client";
 import { MAIN_COMPOSITION_ID } from "@/lib/remotion/composition-config";
 import type { MainVideoInputProps } from "@/lib/remotion/types";
+import { masterRenderedVideo } from "@/lib/audio-mastering/client";
+import { reviewBeforeRender } from "@/lib/video-quality/gates";
 
 const DEFAULT_POLL_INTERVAL_MS = 2_000;
 const DEFAULT_MAX_WAIT_MS = 45 * 60 * 1000;
@@ -35,6 +37,7 @@ export type LambdaRenderHandle = {
 };
 
 export type LambdaRenderResult = {
+  mastering?: import("@/lib/audio-mastering/contract").MasteringReport;
   outputUrl: string;
   bucketName: string;
   outKey: string | null;
@@ -134,6 +137,7 @@ export async function triggerRemotionRender(params: {
   inputProps: MainVideoInputProps;
   outName: string;
 }): Promise<LambdaRenderHandle> {
+  await reviewBeforeRender(params.outName, params.inputProps);
   const env = readLambdaEnv();
   ensureAwsCredsInEnv(env);
 
@@ -219,11 +223,13 @@ export async function waitForRemotionRender(
       }
 
       if (progress.done && progress.outputFile) {
+        const mastered = await masterRenderedVideo(progress.outputFile);
         return {
           outputUrl: progress.outputFile,
           bucketName: progress.bucket ?? handle.bucketName,
           outKey: progress.outKey ?? null,
           outputSizeInBytes: progress.outputSizeInBytes ?? null,
+          ...(mastered ?? {}),
         };
       }
     } catch (error) {

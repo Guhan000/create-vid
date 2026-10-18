@@ -37,8 +37,8 @@ function downloadNameFor(item: VideoHistoryItem): string {
  *   ?play=<id>                 open playback
  *   ?new=<id> | ?highlight=<id> ring the just-created tile
  */
-export function ProjectsView({ initialItems }: { initialItems: VideoHistoryItem[] }): React.ReactElement {
-  const { items, refresh } = useVideoHistory(initialItems);
+export function ProjectsView({ initialItems, initialNow }: { initialItems: VideoHistoryItem[]; initialNow: number }): React.ReactElement {
+  const { items, refresh, relativeNow } = useVideoHistory(initialItems, initialNow);
   const searchParams = useSearchParams();
   const router = useRouter();
 
@@ -189,7 +189,7 @@ export function ProjectsView({ initialItems }: { initialItems: VideoHistoryItem[
               <VideoTile
                 key={item.id}
                 title={title}
-                meta={`${modeMeta[item.generatorFamily]?.label ?? "Video"} · ${formatRelative(item.completedAt ?? item.createdAt)}`}
+                meta={`${modeMeta[item.generatorFamily]?.label ?? "Video"} · ${formatRelative(item.completedAt ?? item.createdAt, relativeNow)}`}
                 note={item.status === "failed" ? item.errorMessage ?? "Generation failed." : null}
                 status={item.status}
                 statusLabel={item.status === "running" ? stageLabelFor(item.status, item.currentStep) : undefined}
@@ -236,7 +236,7 @@ export function ProjectsView({ initialItems }: { initialItems: VideoHistoryItem[
         </VideoTileGrid>
       )}
 
-      <PlaybackDialog item={playing} onClose={() => setPlaying(null)} />
+      <PlaybackDialog item={playing} relativeNow={relativeNow} onClose={() => setPlaying(null)} />
     </div>
   );
 }
@@ -253,9 +253,11 @@ const playerAspect: Record<VideoHistoryItem["aspect"], string> = {
 
 function PlaybackDialog({
   item,
+  relativeNow,
   onClose,
 }: {
   item: VideoHistoryItem | null;
+  relativeNow: number;
   onClose: () => void;
 }): React.ReactElement {
   return (
@@ -266,7 +268,7 @@ function PlaybackDialog({
       title={item ? displayTitle(item) : ""}
       description={
         item
-          ? `${modeMeta[item.generatorFamily]?.label ?? "Video"} · ${item.aspect} · ${formatRelative(item.completedAt ?? item.createdAt)}`
+          ? `${modeMeta[item.generatorFamily]?.label ?? "Video"} · ${item.aspect} · ${formatRelative(item.completedAt ?? item.createdAt, relativeNow)}`
           : undefined
       }
       footer={

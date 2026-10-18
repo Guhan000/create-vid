@@ -141,6 +141,7 @@ export type CreditTransactionType = "grant" | "debit" | "refund" | "adjustment";
 
 export type VideoGenerationMusicSettings = {
   volume: number;
+  palette?: import("@/lib/music/composition-plan").MusicPalette;
 };
 
 export type VideoGenerationCaptionSettings = {
@@ -160,6 +161,7 @@ export type VideoContentType = "video/mp4";
 
 /** Persisted scene image — mirrors `SceneImageResult`. */
 export type VideoGenerationSceneImage = {
+  qualityReview?: import("@/lib/video-quality/visual-review").VisualReview;
   url: string;
   objectKey: string;
   predictionId: string;
@@ -191,6 +193,7 @@ export type VideoGenerationSceneVideo = {
 
 /** A single beat of the video: script + (eventually) image. Persisted inside `scenes` jsonb. */
 export type VideoGenerationScene = {
+  localizedStockSearchQuery?: string | null;
   index: number;
   voiceover: string;
   imagePrompt: string;
@@ -218,6 +221,22 @@ export type VideoGenerationTranscript = {
 };
 
 export type VideoGenerationRow = {
+  script_quality_report: import("@/lib/video-quality/gate-contract").QualityReport | null;
+  pre_render_quality_report: import("@/lib/video-quality/gate-contract").QualityReport | null;
+  final_quality_report: import("@/lib/video-quality/gate-contract").QualityReport | null;
+  voice_mastering: import("@/lib/audio-mastering/contract").MasteringReport | null;
+  audio_mastering: import("@/lib/audio-mastering/contract").MasteringReport | null;
+  voice_direction: import("@/lib/elevenlabs/voice-step-result").VoiceDirectionMetadata | null;
+  music_generation: import("@/lib/music/persist-background-music").MusicGenerationMetadata | null;
+  edit_decision_list: import("@/lib/remotion/edit-decisions").EditDecisionList | null;
+  script_rollout: import("@/lib/video-script/rollout").ScriptRollout | null;
+  visual_anchor: import("@/lib/scene-images/visual-anchor").VisualAnchor | null;
+  audio_timeline: import("@/lib/remotion/audio-timeline").AudioTimeline | null;
+  narration_locale: string;
+  voice_delivery_style: import("@/lib/elevenlabs/delivery-style").VoiceDeliveryStyle;
+  script_model: string | null;
+  production_plan: import("@/lib/video-script/production-plan").ProductionPlan | null;
+  planning_status: "completed" | "failed" | null;
   id: string;
   user_id: string;
 
@@ -304,6 +323,8 @@ export type VideoGenerationInsert = Pick<
     Pick<
       VideoGenerationRow,
       | "status"
+      | "narration_locale"
+      | "voice_delivery_style"
       | "current_step"
       | "voice_id"
       | "image_quality"
@@ -518,6 +539,10 @@ export type BillingPlanChangeRow = {
 };
 type BillingWebhookRow = { provider: string; event_id: string; event_type: string; processed_at: string };
 type BillingReversalRow = { provider: string; payment_id: string; reason: string; created_at: string };
+export type VideoAssetReviewRow = {
+  generation_id: string; user_id: string; asset_id: string; scene_index: number; asset_url: string;
+  review: import("@/lib/video-quality/visual-review").VisualReview; created_at: string;
+};
 type BillingTable<T, K extends keyof T> = { Row: T; Insert: Omit<T, K> & Partial<Pick<T, K>>; Update: Partial<T>; Relationships: [] };
 
 /** Fixed-window counters for the public LLM tools (service role only). */
@@ -570,6 +595,7 @@ export type Database = {
         Update: CreditTransactionUpdate;
         Relationships: [];
       };
+      video_asset_reviews: BillingTable<VideoAssetReviewRow, "created_at">;
       video_generations: {
         Row: VideoGenerationRow;
         Insert: VideoGenerationInsert;

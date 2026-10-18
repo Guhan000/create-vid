@@ -24,6 +24,7 @@ async function searchProvider(
 }
 
 async function findStockVideoForScene(params: {
+  minimumDurationSeconds?: number;
   queries: string[];
   aspect: VideoGenerationAspectId;
   targetDurationSeconds: number;
@@ -41,7 +42,7 @@ async function findStockVideoForScene(params: {
           targetDurationSeconds: params.targetDurationSeconds,
           excludeSourceIds: params.excludeSourceIds,
         });
-        if (candidate) {
+        if (candidate && (params.minimumDurationSeconds === undefined || candidate.durationSeconds >= params.minimumDurationSeconds)) {
           return candidate;
         }
       } catch (error) {
@@ -75,6 +76,7 @@ export async function generateAndPersistStockSceneVideo(params: {
     originalPrompt: params.originalPrompt,
   });
   const candidate = await findStockVideoForScene({
+    minimumDurationSeconds: params.scene.editDurationSeconds,
     queries,
     aspect: params.aspect,
     targetDurationSeconds: params.targetDurationSeconds,

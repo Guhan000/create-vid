@@ -8,6 +8,15 @@ export type ElevenLabsVoiceOption = {
   previewUrl: string | null;
   labels: Record<string, string>;
   isOwner: boolean;
+  verifiedLanguages?: {
+    language: string;
+    modelId: string;
+    accent?: string;
+    locale?: string;
+    previewUrl?: string;
+  }[];
+  compatibleModelIds?: string[];
+  recommended?: boolean;
 };
 
 export type ElevenLabsVoiceFilters = {
@@ -18,8 +27,14 @@ export type ElevenLabsVoiceFilters = {
   age?: string;
   accent?: string;
   language?: string;
+  /** Ranking hints only: ElevenLabs voices are multilingual. */
+  preferredLanguage?: string;
+  preferredModelId?: string;
   locale?: string;
   pageSize?: number;
+  modelId?: string;
+  style?: string;
+  useCase?: string;
 };
 
 function getClient(): ElevenLabsClient {
@@ -27,7 +42,7 @@ function getClient(): ElevenLabsClient {
   if (!apiKey) {
     throw new Error("Missing ELEVENLABS_API_KEY for voices.");
   }
-  return new ElevenLabsClient({ apiKey });
+  return new ElevenLabsClient({ apiKey, timeoutInSeconds: 15, maxRetries: 1 });
 }
 
 function normalizeLabelValue(value: string | undefined): string {
@@ -40,7 +55,7 @@ function normalizeLabelValue(value: string | undefined): string {
 
 function matchesLabelFilter(
   labels: Record<string, string>,
-  key: "gender" | "age" | "accent" | "language" | "locale",
+  key: string,
   expected?: string,
 ): boolean {
   if (!expected?.trim()) {
@@ -48,38 +63,71 @@ function matchesLabelFilter(
   }
   const actual = normalizeLabelValue(labels[key]);
   const wanted = normalizeLabelValue(expected);
-  return actual === wanted || actual.includes(wanted) || wanted.includes(actual);
+  return Boolean(actual) && actual === wanted;
 }
+
+const voiceCache = new Map<
+  string,
+  { expires: number; voices: ElevenLabsVoiceOption[] }
+>();
+let cacheAccount: string | undefined;
 
 export async function listElevenLabsVoices(
   filters: ElevenLabsVoiceFilters,
 ): Promise<ElevenLabsVoiceOption[]> {
   const client = getClient();
-  const pageSize = Math.max(1, Math.min(100, filters.pageSize ?? 100));
+  // Metadata only; bounded, short-lived, and invalidated when the account key changes.
+  if (cacheAccount !== process.env.ELEVENLABS_API_KEY) {
+    voiceCache.clear();
+    cacheAccount = process.env.ELEVENLABS_API_KEY;
+  }
+  const cacheKey = JSON.stringify(filters);
+  const cached = voiceCache.get(cacheKey);
+  if (cached && cached.expires > Date.now())
+    return structuredClone(cached.voices);
+  const pageSize = Number.isFinite(filters.pageSize)
+    ? Math.max(1, Math.min(100, Math.floor(filters.pageSize!)))
+    : 100;
   const requestedVoiceType = filters.voiceType?.trim() || undefined;
   const search = filters.search?.trim() || undefined;
   const category = filters.category?.trim() || undefined;
 
-  const fallbackVoiceTypes = requestedVoiceType ? [requestedVoiceType] : ["saved", "default", "community", "non-default"];
+  const abortSignal = AbortSignal.timeout(30_000);
   let voices: Awaited<ReturnType<typeof client.voices.search>>["voices"] = [];
 
-  for (const voiceType of fallbackVoiceTypes) {
-    const response = await client.voices.search({
-      pageSize,
-      search,
-      category,
-      voiceType,
-      sort: "name",
-      sortDirection: "asc",
-    });
-    voices = response.voices ?? [];
-    if (voices.length > 0 || requestedVoiceType) {
-      break;
+  let nextPageToken: string | undefined;
+  const tokens = new Set<string>();
+  for (let page = 0; page < 20; page++) {
+    const response = await client.voices.search(
+      {
+        pageSize,
+        search,
+        category,
+        voiceType: requestedVoiceType,
+        sort: "name",
+        sortDirection: "asc",
+        nextPageToken,
+        includeTotalCount: false,
+      },
+      { abortSignal },
+    );
+    voices.push(...(response.voices ?? []));
+    if (!response.hasMore) break;
+    const token = response.nextPageToken;
+    if (!token || tokens.has(token) || page === 19) {
+      throw new Error(
+        "Voice catalog pagination incomplete; narrow the search and retry.",
+      );
     }
+    tokens.add(token);
+    nextPageToken = token;
   }
 
   if (voices.length === 0 && !requestedVoiceType) {
-    const fallback = await client.voices.getAll({ showLegacy: true });
+    const fallback = await client.voices.getAll(
+      { showLegacy: true },
+      { abortSignal },
+    );
     voices = fallback.voices ?? [];
   }
 
@@ -93,27 +141,117 @@ export async function listElevenLabsVoices(
   const normalized = Array.from(deduped.values())
     .map((voice) => {
       const labels = voice.labels ?? {};
+      const localizedPreview = voice.verifiedLanguages?.find(
+        (entry) =>
+          (!filters.modelId || entry.modelId === filters.modelId) &&
+          (!filters.locale ||
+            normalizeLabelValue(entry.locale) ===
+              normalizeLabelValue(filters.locale)) &&
+          (!filters.language ||
+            normalizeLabelValue(entry.language) ===
+              normalizeLabelValue(filters.language)),
+      );
       return {
         voiceId: voice.voiceId,
         name: (voice.name ?? "").trim() || "Untitled voice",
         category: voice.category ?? null,
         description: voice.description?.trim() || null,
-        previewUrl: voice.previewUrl?.trim() || null,
+        previewUrl:
+          filters.locale || filters.language
+            ? localizedPreview?.previewUrl?.trim() || null
+            : voice.previewUrl?.trim() || null,
         labels,
         isOwner: Boolean(voice.isOwner),
+        verifiedLanguages: voice.verifiedLanguages ?? [],
+        compatibleModelIds: voice.highQualityBaseModelIds ?? [],
+        recommended: (process.env.ELEVENLABS_RECOMMENDED_VOICE_IDS ?? "")
+          .split(",")
+          .map((id) => id.trim())
+          .includes(voice.voiceId),
       } satisfies ElevenLabsVoiceOption;
     })
     .filter((voice) => Boolean(voice.voiceId))
-    .filter((voice) => matchesLabelFilter(voice.labels, "gender", filters.gender))
+    .filter((voice) =>
+      matchesLabelFilter(voice.labels, "gender", filters.gender),
+    )
     .filter((voice) => matchesLabelFilter(voice.labels, "age", filters.age))
-    .filter((voice) => matchesLabelFilter(voice.labels, "accent", filters.accent))
-    .filter((voice) => matchesLabelFilter(voice.labels, "language", filters.language))
-    .filter((voice) => matchesLabelFilter(voice.labels, "locale", filters.locale));
+    .filter(
+      (voice) =>
+        matchesLabelFilter(voice.labels, "accent", filters.accent) ||
+        voice.verifiedLanguages.some((v) =>
+          matchesLabelFilter(
+            { accent: v.accent ?? "" },
+            "accent",
+            filters.accent,
+          ),
+        ),
+    )
+    .filter((voice) => matchesLabelFilter(voice.labels, "style", filters.style))
+    .filter((voice) =>
+      matchesLabelFilter(voice.labels, "use_case", filters.useCase),
+    )
+    .filter(
+      (voice) =>
+        !filters.modelId ||
+        voice.compatibleModelIds.includes(filters.modelId) ||
+        voice.verifiedLanguages.some((v) => v.modelId === filters.modelId),
+    )
+    .filter((voice) => {
+      if (!filters.language && !filters.locale) return true;
+      const matchingVerified = voice.verifiedLanguages.some(
+        (v) =>
+          (!filters.modelId || v.modelId === filters.modelId) &&
+          matchesLabelFilter(
+            { language: v.language, locale: v.locale ?? "" },
+            "language",
+            filters.language,
+          ) &&
+          matchesLabelFilter(
+            { locale: v.locale ?? "" },
+            "locale",
+            filters.locale,
+          ),
+      );
+      return (
+        matchingVerified ||
+        (matchesLabelFilter(voice.labels, "language", filters.language) &&
+          matchesLabelFilter(voice.labels, "locale", filters.locale))
+      );
+    });
 
-  return normalized.sort((a, b) => a.name.localeCompare(b.name));
+  const preferredLanguage = filters.preferredLanguage ?? filters.language;
+  const nativeScore = (voice: (typeof normalized)[number]) =>
+    voice.verifiedLanguages.some(
+      (v) =>
+        (filters.locale &&
+          normalizeLabelValue(v.locale) ===
+            normalizeLabelValue(filters.locale)) ||
+        (preferredLanguage &&
+          normalizeLabelValue(v.language) ===
+            normalizeLabelValue(preferredLanguage)),
+    )
+      || (preferredLanguage && matchesLabelFilter(voice.labels, "language", preferredLanguage))
+      ? 1
+      : 0;
+  const result = normalized.sort(
+    (a, b) =>
+      nativeScore(b) - nativeScore(a) ||
+      Number(Boolean(filters.preferredModelId && b.compatibleModelIds.includes(filters.preferredModelId))) -
+        Number(Boolean(filters.preferredModelId && a.compatibleModelIds.includes(filters.preferredModelId))) ||
+      Number(b.recommended) - Number(a.recommended) ||
+      a.name.localeCompare(b.name),
+  );
+  if (voiceCache.size >= 32) voiceCache.delete(voiceCache.keys().next().value!);
+  voiceCache.set(cacheKey, {
+    expires: Date.now() + 60_000,
+    voices: structuredClone(result),
+  });
+  return result;
 }
 
-export async function isElevenLabsVoiceIdAvailable(voiceId: string): Promise<boolean> {
+export async function isElevenLabsVoiceIdAvailable(
+  voiceId: string,
+): Promise<boolean> {
   const id = voiceId.trim();
   if (!id) {
     return false;

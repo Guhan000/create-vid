@@ -1,0 +1,252 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { PGlite } from "@electric-sql/pglite";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { loadScriptModule } from "../../scripts/load-script-module.mjs";
+
+const { buildFluxInput } = await loadScriptModule("lib/replicate/flux-schnell.ts");
+const { buildPVideoInput, generatePVideoUrl } = await loadScriptModule("lib/replicate/p-video.ts");
+const { inferStillMotion, directedStillStyle } = await loadScriptModule("lib/remotion/still-motion.ts");
+const { buildMainVideoInputProps } = await loadScriptModule("lib/remotion/build-input-props.ts");
+const externalMocks = [{ name: "visual-boundaries", setup(build) {
+  build.onResolve({ filter: /^openai$/ }, () => ({ path: "openai", namespace: "mock" }));
+  build.onResolve({ filter: /^@\/lib\/supabase\/admin$/ }, () => ({ path: "db", namespace: "mock" }));
+  build.onResolve({ filter: /^@\/lib\/r2\/upload-public-(image|video)$/ }, () => ({ path: "upload", namespace: "mock" }));
+  build.onLoad({ filter: /.*/, namespace: "mock" }, ({ path }) => ({ contents: path === "openai"
+    ? "export default class OpenAI { chat = {completions:{create: (request)=>globalThis.__visualTest.review(request)}} }"
+    : path === "db"
+    ? "export const createAdminClient = () => globalThis.__visualTest.db;"
+    : "export const uploadPublicImage = async (value) => globalThis.__visualTest.upload(value); export const uploadPublicVideo = uploadPublicImage;" }));
+} }];
+const { prepareVisualAnchor } = await loadScriptModule("lib/scene-images/visual-anchor.ts", externalMocks);
+const { generateAndPersistSceneImage } = await loadScriptModule("lib/scene-images/persist-scene-image.ts", externalMocks);
+const { generateAndPersistSceneVideo } = await loadScriptModule("lib/scene-videos/persist-scene-video.ts", externalMocks);
+const { Scene } = await loadScriptModule("remotion/Scene.tsx", [{ name: "render-context", setup(build) {
+  build.onResolve({ filter: /^remotion$/ }, () => ({ path: "remotion", namespace: "mock" }));
+  build.onLoad({ filter: /.*/, namespace: "mock" }, () => ({ contents: `
+    export const AbsoluteFill='div', Img='img', Loop='div', OffthreadVideo='video', Freeze='div';
+    export const useCurrentFrame=()=>15, useVideoConfig=()=>({fps:30});
+    export const spring=()=>1, interpolate=()=>0.5;` }));
+} }]);
+let row, requests, uploads, failProvider, failTransportAt, reviewScores, reviewRecords, videoDurations;
+const db = { from: () => {
+  let patch, condition;
+  const q = { select: () => q, eq: () => q, is: (key, value) => { condition = [key, value]; return q; }, single: async () => ({ data: row, error: null }),
+    update: (value) => { patch = value; return q; },
+    upsert: (value) => { reviewRecords.push(value); return q; },
+    then: (resolve) => {
+      if (patch && (!condition || row[condition[0]] === condition[1])) Object.assign(row, patch);
+      return Promise.resolve({ error: null }).then(resolve);
+    } };
+  return q;
+} };
+globalThis.__visualTest = { db, upload: (value) => { if (failTransportAt === "upload") throw new TypeError("fetch failed"); uploads.push(value); return `https://stored.example/${value.objectKey}`; },
+  review: async () => ({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify({ scores: Object.fromEntries(["identity","anatomy","artifacts","composition","relevance","temporalConsistency"].map((key) => [key, reviewScores.shift() ?? 5])), reasons: [], focalPoint: { x: 0.3, y: 0.4 } }) } }] }) };
+const originalFetch = globalThis.fetch;
+const originalEnv = { ...process.env };
+globalThis.fetch = async (url, options) => {
+  if (String(url).startsWith("https://api.replicate.com/v1/models/")) {
+    if (failTransportAt === "create") throw new TypeError("fetch failed", { cause: Object.assign(new Error("connection reset"), { code: "ECONNRESET" }) });
+    requests.push({ url, ...JSON.parse(options.body) });
+    if (failProvider) return new Response("Rejected", { status: 422 });
+    return Response.json({ id: `prediction-${requests.length}`, status: "succeeded", output: "https://output.example/asset", urls: {} });
+  }
+  if (url === "https://output.example/asset") {
+    if (failTransportAt === "download") throw new TypeError("fetch failed");
+    if (videoDurations.length) {
+      const box = (type, ...parts) => { const body = Buffer.concat(parts), header = Buffer.alloc(8); header.writeUInt32BE(body.length + 8); header.write(type, 4); return Buffer.concat([header, body]); };
+      const handler = Buffer.alloc(12); handler.write("vide", 8);
+      const mdhd = Buffer.alloc(24); mdhd.writeUInt32BE(1000, 12); mdhd.writeUInt32BE(videoDurations.shift() * 1000, 16);
+      return new Response(box("moov", box("trak", box("mdia", box("hdlr", handler), box("mdhd", mdhd)))));
+    }
+    return new Response(new Uint8Array([1, 2, 3]));
+  }
+  throw new Error("Unexpected network boundary");
+};
+const cases = [];
+const test = (name, run) => cases.push({ name, run });
+const imageParams = { userId: "user", generationId: "generation", sceneIndex: 2, prompt: "A rider checks the bicycle", aspectRatio: "9:16", imageQuality: "high" };
+const videoParams = { userId: "user", generationId: "generation", sceneIndex: 1, imageUrl: "https://stored.example/first.webp", prompt: "A rider checks the wheel", videoStyle: null, durationSeconds: 6, resolution: "720p" };
+
+test("Flux 3 uses its own schema without unsupported legacy parameters", () => {
+  const input = buildFluxInput({ modelId: "black-forest-labs/flux-3-image", prompt: "scene", aspectRatio: "9:16", outputFormat: "webp", seed: 42, referenceImages: ["https://stored.example/anchor.webp"] });
+  assert.deepEqual(input.images, ["https://stored.example/anchor.webp"]);
+  assert.equal(input.grounding, false); assert.equal(input.resolution, "2k");
+  for (const key of ["seed", "num_inference_steps", "go_fast"]) assert.ok(!(key in input));
+  assert.throws(() => buildFluxInput({ modelId: "black-forest-labs/flux-2-pro", referenceImages: input.images }));
+  assert.throws(() => buildFluxInput({ modelId: "black-forest-labs/flux-3-image", referenceImages: Array(11).fill(input.images[0]) }));
+});
+test("legacy still tiers remain unchanged when flags are off", async () => {
+  for (const [quality, model] of [["low", "flux-schnell"], ["high", "flux-2-pro"], ["ultra_high", "flux-2-max"]]) {
+    const result = await generateAndPersistSceneImage({ ...imageParams, imageQuality: quality });
+    assert.equal(result.modelId, `black-forest-labs/${model}`);
+  }
+});
+test("image transport failures identify create, download and storage stages", async () => {
+  for (const [stage, expected] of [
+    ["create", /Replicate image create transport failed for black-forest-labs\/flux-2-pro: fetch failed \(ECONNRESET\)/],
+    ["download", /Flux image download transport failed for scene 2 \(black-forest-labs\/flux-2-pro\): fetch failed/],
+    ["upload", /Scene image R2 upload failed for scene 2 \(black-forest-labs\/flux-2-pro\): fetch failed/],
+  ]) {
+    failTransportAt = stage;
+    await assert.rejects(generateAndPersistSceneImage(imageParams), expected);
+  }
+  failTransportAt = null;
+});
+test("premium candidate does not override draft, standard or explicit avatar models", async () => {
+  process.env.VIDEO_FLUX3_PREMIUM_ENABLED = "true";
+  assert.equal((await generateAndPersistSceneImage({ ...imageParams, imageQuality: "ultra_high" })).modelId, "black-forest-labs/flux-3-image");
+  assert.equal((await generateAndPersistSceneImage(imageParams)).modelId, "black-forest-labs/flux-2-pro");
+  assert.equal((await generateAndPersistSceneImage({ ...imageParams, imageModelId: "black-forest-labs/flux-2-max" })).modelId, "black-forest-labs/flux-2-max");
+});
+test("continuity prepares one durable anchor then conditions subsequent scenes", async () => {
+  process.env.VIDEO_FLUX3_CONTINUITY_ENABLED = "true";
+  await prepareVisualAnchor("generation");
+  assert.equal(requests.length, 1);
+  assert.equal(row.visual_anchor.reviewStatus, "pending");
+  assert.match(row.visual_anchor.image.objectKey, /anchor-prediction-1\.webp$/);
+  await prepareVisualAnchor("generation");
+  const first = await generateAndPersistSceneImage({ ...imageParams, sceneIndex: 1 });
+  assert.equal(requests.length, 1);
+  assert.equal(first.imageUrl, row.visual_anchor.image.imageUrl);
+  const second = await generateAndPersistSceneImage(imageParams);
+  assert.deepEqual(requests[1].input.images, [first.imageUrl]);
+  assert.match(second.prompt, /preserve recurring identity/);
+  assert.equal(uploads.length, 2);
+});
+test("missing anchors fail closed rather than silently losing continuity", async () => {
+  process.env.VIDEO_FLUX3_CONTINUITY_ENABLED = "true";
+  await assert.rejects(generateAndPersistSceneImage(imageParams), /prepared/);
+  assert.equal(requests.length, 0);
+});
+test("concurrent preparations cannot overwrite the winning anchor or its bytes", async () => {
+  process.env.VIDEO_FLUX3_CONTINUITY_ENABLED = "true";
+  await Promise.all([prepareVisualAnchor("generation"), prepareVisualAnchor("generation")]);
+  assert.equal(uploads.length, 2);
+  assert.notEqual(uploads[0].objectKey, uploads[1].objectKey);
+  assert.equal(row.visual_anchor.image.objectKey, uploads[0].objectKey);
+  const reused = await generateAndPersistSceneImage({ ...imageParams, sceneIndex: 1 });
+  assert.equal(reused.objectKey, uploads[0].objectKey);
+});
+test("continuity excludes avatar and stock workflows", async () => {
+  process.env.VIDEO_FLUX3_CONTINUITY_ENABLED = "true";
+  row.generator_family = "avatar"; await prepareVisualAnchor("generation");
+  row.generator_family = "faceless"; row.video_type = "stock"; await prepareVisualAnchor("generation");
+  assert.equal(requests.length, 0);
+});
+test("P-Video 2 schema includes controlled endings, muted audio and enabled safety", () => {
+  const input = buildPVideoInput({ ...videoParams, modelId: "prunaai/p-video-2", durationSeconds: 20, lastFrameImageUrl: "https://stored.example/end.webp" });
+  assert.equal(input.duration, 20); assert.equal(input.last_frame_image, "https://stored.example/end.webp");
+  assert.equal(input.save_audio, false); assert.equal(input.disable_safety_filter, false);
+  assert.equal(input.fps, 24); assert.equal(input.draft, false);
+  assert.throws(() => buildPVideoInput({ ...videoParams, modelId: "prunaai/p-video-2", durationSeconds: 21 }));
+});
+test("legacy video routing stays available independently of the candidate", async () => {
+  const result = await generateAndPersistSceneVideo(videoParams);
+  assert.equal(result.modelId, "prunaai/p-video");
+  assert.equal(result.resolution, "720p");
+});
+test("P-Video 2 final and preview profiles persist actual resolution and model", async () => {
+  process.env.VIDEO_PVIDEO2_ENABLED = "true";
+  const final = await generateAndPersistSceneVideo(videoParams);
+  assert.equal(final.modelId, "prunaai/p-video-2"); assert.equal(final.resolution, "1080p");
+  assert.equal(final.muted, true); assert.equal(requests[0].input.draft, false);
+  process.env.VIDEO_PVIDEO2_PROFILE = "preview";
+  const preview = await generateAndPersistSceneVideo(videoParams);
+  assert.equal(preview.resolution, "720p"); assert.equal(requests[1].input.draft, true);
+});
+test("optional next-anchor conditioning is scoped to P-Video 2", async () => {
+  process.env.VIDEO_PVIDEO2_ENABLED = "true"; process.env.VIDEO_PVIDEO2_END_FRAME_ENABLED = "true";
+  await generateAndPersistSceneVideo(videoParams);
+  assert.equal(requests[0].input.last_frame_image, "https://stored.example/second.webp");
+});
+test("provider rejection does not trigger hidden paid fallback", async () => {
+  failProvider = true;
+  await assert.rejects(generatePVideoUrl({ ...videoParams, modelId: "prunaai/p-video-2" }));
+  assert.equal(requests.length, 1);
+});
+test("motion inference chooses exactly one restrained motion", () => {
+  assert.equal(inferStillMotion("portrait of a person").kind, "push");
+  assert.equal(inferStillMotion("product diagram").kind, "hold");
+  assert.equal(inferStillMotion("a waterfall").kind, "reveal");
+  assert.equal(inferStillMotion("landscape", "handheld_sway").kind, "handheld");
+  for (const kind of ["push", "pan", "reveal", "hold", "handheld", "focus"]) {
+    for (const frame of [-1, 0, 30, 89, 1000]) {
+      const style = directedStillStyle({ kind, focalPoint: { x: 0.5, y: 0.42 } }, frame, 90);
+      assert.equal(style.opacity, 1); assert.ok(!style.transform.includes("NaN"));
+    }
+  }
+});
+test("directed renderer does not stack legacy entrance and drift on a static hold", () => {
+  const html = renderToStaticMarkup(React.createElement(Scene, { sourceType: "image", imageUrl: "https://stored.example/image.webp",
+    animation: "zoomIn", transformPreset: "punch_zoom", durationInFrames: 90,
+    directedMotion: { kind: "hold", focalPoint: { x: 0.5, y: 0.5 }, focalSource: "provided" } }));
+  assert.match(html, /transform:none/); assert.match(html, /opacity:1/);
+});
+test("motion opt-in is frozen in render props and absent from videos", () => {
+  const input = { aspect: "9:16", title: null, voiceAudioUrl: "", targetDurationSeconds: 30,
+    scenes: [{ index: 1, voiceover: "hello", imagePrompt: "portrait", image: { url: "https://stored.example/1" }, video: { url: "https://stored.example/1.mp4", durationSeconds: 30 } }],
+    transcript: { text: "", words: [], audioDurationSecs: 30, languageCode: "eng", modelId: "test" }, captionStyleId: null, musicTrackId: null, musicAudioUrl: null };
+  assert.equal(buildMainVideoInputProps(input).scenes[0].directedMotion, undefined);
+  process.env.VIDEO_DIRECTED_STILL_MOTION_ENABLED = "true";
+  assert.equal(buildMainVideoInputProps(input).scenes[0].directedMotion.kind, "push");
+  assert.equal(buildMainVideoInputProps({ ...input, preferSceneVideo: true }).scenes[0].directedMotion, undefined);
+});
+test("visual-anchor migration leaves old rows nullable and rejects malformed metadata", async () => {
+  const db = await PGlite.create();
+  try {
+    await db.exec("create table video_generations(id integer); insert into video_generations values(1)");
+    await db.exec(await readFile("supabase/migrations/20261016120000_add_visual_anchor.sql", "utf8"));
+    assert.equal((await db.query("select visual_anchor from video_generations")).rows[0].visual_anchor, null);
+    await assert.rejects(db.exec("update video_generations set visual_anchor='{}'"));
+  } finally { await db.close(); }
+});
+
+test("visual QA approves anchors and persists model-derived focal points", async () => {
+  process.env.VIDEO_VISUAL_QA_ENABLED = "true";
+  process.env.VIDEO_FLUX3_CONTINUITY_ENABLED = "true";
+  await prepareVisualAnchor("generation");
+  assert.equal(row.visual_anchor.reviewStatus, "approved");
+  assert.deepEqual(row.visual_anchor.image.qualityReview.focalPoint, { x: 0.3, y: 0.4 });
+  assert.equal(reviewRecords.length, 1);
+});
+test("rejected images get one replacement with immutable evidence and then stop", async () => {
+  process.env.VIDEO_VISUAL_QA_ENABLED = "true";
+  reviewScores = Array(12).fill(2);
+  await assert.rejects(generateAndPersistSceneImage(imageParams), /after two candidates/);
+  assert.equal(requests.length, 2); assert.equal(reviewRecords.length, 2);
+  assert.notEqual(uploads[0].objectKey, uploads[1].objectKey);
+});
+test("explicit presenter images do not enter faceless QA", async () => {
+  process.env.VIDEO_VISUAL_QA_ENABLED = "true";
+  await generateAndPersistSceneImage({ ...imageParams, imageModelId: "black-forest-labs/flux-2-max" });
+  assert.equal(reviewRecords.length, 0);
+});
+test("undersized generated video is measured and replaced once, not stretched", async () => {
+  videoDurations = [1, 4];
+  const result = await generateAndPersistSceneVideo({ ...videoParams, durationSeconds: 3, minimumDurationSeconds: 3 });
+  assert.equal(requests.length, 2); assert.equal(result.sourceDurationSeconds, 4);
+  assert.equal(result.durationSeconds, 4); assert.equal(uploads.length, 1);
+});
+test("two short video candidates fail without uploading an unusable clip", async () => {
+  videoDurations = [1, 1];
+  await assert.rejects(generateAndPersistSceneVideo({ ...videoParams, durationSeconds: 3, minimumDurationSeconds: 3 }), /replace/);
+  assert.equal(requests.length, 2); assert.equal(uploads.length, 0);
+});
+
+try {
+  for (const { name, run } of cases) {
+    for (const key of Object.keys(process.env)) if (key.startsWith("VIDEO_FLUX3_") || key.startsWith("VIDEO_PVIDEO2_") || key === "VIDEO_VISUAL_QA_ENABLED" || key === "VIDEO_DIRECTED_STILL_MOTION_ENABLED") delete process.env[key];
+    process.env.REPLICATE_API_TOKEN = "offline-test";
+    requests = []; uploads = []; failProvider = false; failTransportAt = null; reviewScores = []; reviewRecords = []; videoDurations = [];
+    row = { user_id: "user", generator_family: "faceless", video_type: "moving", aspect: "9:16", video_style: null, production_plan: null, visual_anchor: null,
+      scenes: [{ index: 1, imagePrompt: "A rider in a red coat" }, { index: 2, image: { url: "https://stored.example/second.webp" } }] };
+    await run(); console.log(`PASS ${name}`);
+  }
+  console.log(`${cases.length} visual model/motion tests passed (no network).`);
+} finally {
+  globalThis.fetch = originalFetch; delete globalThis.__visualTest;
+  for (const key of Object.keys(process.env)) if (!(key in originalEnv)) delete process.env[key];
+  Object.assign(process.env, originalEnv);
+}

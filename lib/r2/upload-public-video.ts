@@ -6,6 +6,7 @@ export async function uploadPublicVideo(params: {
   objectKey: string;
   body: Buffer;
   contentType: "video/mp4";
+  metadata?: Record<string, string>;
 }): Promise<string> {
   const bucket = process.env.R2_BUCKET_NAME?.trim();
   const publicBase = process.env.R2_PUBLIC_BASE_URL?.trim();
@@ -25,6 +26,7 @@ export async function uploadPublicVideo(params: {
       Key: params.objectKey,
       Body: params.body,
       ContentType: params.contentType,
+      Metadata: params.metadata,
       CacheControl: "public, max-age=31536000, immutable",
     }),
   );

@@ -9,8 +9,11 @@ import {
 import { uploadPublicImage } from "@/lib/r2/upload-public-image";
 import type { VideoGenerationImageQualityId } from "@/lib/types/database";
 import { buildImageStylePrompt, getVideoStyleLabel } from "@/lib/video-styles/catalog";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { reviewVisualFrames, type VisualReview } from "@/lib/video-quality/visual-review";
 
 export type SceneImageResult = {
+  qualityReview?: VisualReview;
   sceneIndex: number;
   /** Permanent R2 URL of the persisted image. */
   imageUrl: string;
@@ -85,6 +88,8 @@ export function imageQualityToFluxModel(
  * the step returns.
  */
 export async function generateAndPersistSceneImage(params: {
+  assetRole?: "continuity_anchor";
+  referenceImages?: string[];
   userId: string;
   generationId: string;
   sceneIndex: number;
@@ -93,19 +98,45 @@ export async function generateAndPersistSceneImage(params: {
   imageQuality?: VideoGenerationImageQualityId | null;
   imageModelId?: FluxImageModelId;
   outputFormat?: FluxOutputFormat;
-}): Promise<SceneImageResult> {
+}, qualityAttempt = 0): Promise<SceneImageResult> {
   const outputFormat = params.outputFormat ?? DEFAULT_OUTPUT_FORMAT;
-  const modelId =
+  let modelId =
     params.imageModelId ?? imageQualityToFluxModel(params.imageQuality ?? "low");
+  if (!params.imageModelId && params.imageQuality === "ultra_high"
+    && process.env.VIDEO_FLUX3_PREMIUM_ENABLED === "true") modelId = "black-forest-labs/flux-3-image";
+  let references = params.referenceImages;
+  let prompt = params.prompt;
+  // Explicit model requests (including anchor preparation and talking characters)
+  // retain their existing routing. Only faceless pipeline calls omit imageModelId.
+  if (!params.imageModelId && process.env.VIDEO_FLUX3_CONTINUITY_ENABLED === "true") {
+    const { data, error } = await createAdminClient().from("video_generations")
+      .select("generator_family, video_type, visual_anchor")
+      .eq("id", params.generationId).eq("user_id", params.userId).single();
+    if (error || !data) throw new Error("Could not load visual continuity anchor.");
+    if (data.generator_family === "faceless" && ["moving", "full_ai"].includes(data.video_type ?? "")) {
+      if (!data.visual_anchor) throw new Error("Visual anchor must be prepared before scene images.");
+      if (process.env.VIDEO_VISUAL_QA_ENABLED === "true" && data.visual_anchor.reviewStatus !== "approved") throw new Error("Visual continuity anchor has not passed quality review.");
+      if (params.sceneIndex === 1) return data.visual_anchor.image;
+      modelId = "black-forest-labs/flux-3-image";
+      references = [data.visual_anchor.image.imageUrl];
+      prompt = `${prompt}\nUse the reference image to preserve recurring identity, clothing, materials and visual style, not to copy its pose or composition. Follow this scene's action and location. Continuity bible: ${data.visual_anchor.visualBible}`;
+    }
+  }
 
   const { imageUrl: replicateUrl, predictionId } = await generateFluxImageUrl({
     modelId,
-    prompt: params.prompt,
+    prompt,
+    referenceImages: references,
     aspectRatio: params.aspectRatio,
     outputFormat,
   });
 
-  const downloadRes = await fetch(replicateUrl);
+  const downloadRes = await fetch(replicateUrl).catch((error: unknown) => {
+    throw new Error(
+      `Flux image download transport failed for scene ${params.sceneIndex} (${modelId}): ${error instanceof Error ? error.message : String(error)}`,
+      { cause: error },
+    );
+  });
   if (!downloadRes.ok) {
     throw new Error(
       `Failed to download Flux image (${downloadRes.status} ${downloadRes.statusText}).`,
@@ -121,7 +152,13 @@ export async function generateAndPersistSceneImage(params: {
   const objectKey = buildGenerationAssetKey({
     userId: params.userId,
     generationId: params.generationId,
-    filename: `scene-${sceneIdPadded}.${outputFormat}`,
+    // Anchor candidates must be immutable: a concurrent/retried preparation may
+    // lose the database claim and must not overwrite the winning reference bytes.
+    filename: params.assetRole === "continuity_anchor"
+      ? `anchor-${predictionId.replace(/[^a-zA-Z0-9_-]/g, "")}.${outputFormat}`
+      : process.env.VIDEO_VISUAL_QA_ENABLED === "true"
+        ? `scene-${sceneIdPadded}-${predictionId.replace(/[^a-zA-Z0-9_-]/g, "")}.${outputFormat}`
+        : `scene-${sceneIdPadded}.${outputFormat}`,
   });
   const contentType = fluxOutputContentType(outputFormat);
 
@@ -129,13 +166,33 @@ export async function generateAndPersistSceneImage(params: {
     objectKey,
     body: buffer,
     contentType,
+  }).catch((error: unknown) => {
+    throw new Error(
+      `Scene image R2 upload failed for scene ${params.sceneIndex} (${modelId}): ${error instanceof Error ? error.message : String(error)}`,
+      { cause: error },
+    );
   });
 
+  const qualityReview = process.env.VIDEO_VISUAL_QA_ENABLED === "true" && (!params.imageModelId || params.assetRole === "continuity_anchor")
+    ? await reviewVisualFrames({ frames: [imageUrl], referenceUrl: references?.[0], brief: prompt }) : undefined;
+  if (qualityReview) {
+    const { error } = await createAdminClient().from("video_asset_reviews").upsert({
+      generation_id: params.generationId, user_id: params.userId, asset_id: predictionId,
+      scene_index: params.sceneIndex, asset_url: imageUrl, review: qualityReview,
+    }, { onConflict: "generation_id,asset_id" });
+    if (error) throw new Error("Could not persist visual quality review.");
+    if (qualityReview.status !== "approved") {
+      if (qualityAttempt === 0) return generateAndPersistSceneImage(params, 1);
+      throw new Error(`Visual quality rejected scene ${params.sceneIndex} after two candidates; revise the brief or anchor before retrying.`);
+    }
+  }
+
   return {
+    ...(qualityReview ? { qualityReview } : {}),
     sceneIndex: params.sceneIndex,
     imageUrl,
     objectKey,
-    prompt: params.prompt,
+    prompt,
     predictionId,
     modelId,
     contentType,

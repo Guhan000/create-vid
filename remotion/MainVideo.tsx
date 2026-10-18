@@ -1,4 +1,5 @@
 import type { MainVideoInputProps } from "../lib/remotion/types";
+import { musicGainAtFrame } from "../lib/music/ducking";
 import type { VisualTransitionPresetId } from "../lib/remotion/transitions";
 import { getVisualTransitionPreset } from "../lib/remotion/transitions";
 import {
@@ -25,6 +26,15 @@ export const MainVideo: React.FC<MainVideoInputProps> = (props) => {
   return (
     <AbsoluteFill style={{ backgroundColor: "#000000" }}>
       {props.scenes.map((scene) => {
+        if (scene.editTransition) {
+          const overlap = scene.editTransition.frames;
+          const duration = scene.endFrame - scene.startFrame + overlap;
+          return <Sequence key={scene.index} from={scene.startFrame - overlap} durationInFrames={duration} layout="none">
+            <EditedShotFrame transition={scene.editTransition} index={scene.index}>
+              <Scene {...scene} durationInFrames={duration} />
+            </EditedShotFrame>
+          </Sequence>;
+        }
         const preset = getVisualTransitionPreset(props.transitionPreset);
         const transitionFrames = preset.durationFrames;
         const carriesAudio = scene.sourceType === "video" && scene.videoMuted === false;
@@ -59,6 +69,7 @@ export const MainVideo: React.FC<MainVideoInputProps> = (props) => {
               zIndex={scene.index}
             >
               <Scene
+                directedMotion={scene.directedMotion}
                 sourceType={scene.sourceType}
                 imageUrl={scene.imageUrl}
                 videoUrl={scene.videoUrl}
@@ -78,10 +89,13 @@ export const MainVideo: React.FC<MainVideoInputProps> = (props) => {
       <CaptionTrack
         chunks={props.captions.chunks}
         render={props.captions.render}
+        locale={props.captions.locale}
       />
 
       {music ? (
-        <Html5Audio src={music.url} volume={music.volume} loop />
+        <Html5Audio src={music.url}
+          volume={music.envelope ? (frame) => music.volume * musicGainAtFrame(frame, props.durationInFrames, music.envelope!) : music.volume}
+          loopVolumeCurveBehavior="extend" loop />
       ) : null}
 
       {props.voiceAudioUrl ? (
@@ -94,6 +108,17 @@ export const MainVideo: React.FC<MainVideoInputProps> = (props) => {
     </AbsoluteFill>
   );
 };
+
+function EditedShotFrame({ transition, index, children }: {
+  transition: NonNullable<MainVideoInputProps["scenes"][number]["editTransition"]>;
+  index: number; children: React.ReactNode;
+}) {
+  const frame = useCurrentFrame();
+  const progress = transition.frames ? Math.min(1, frame / transition.frames) : 1;
+  // The outgoing shot stays opaque underneath; avoid double-fade black dips.
+  return <AbsoluteFill style={{ zIndex: index, opacity: transition.kind === "cut" || transition.kind === "match_cut" ? 1 : progress,
+    filter: transition.kind === "accent" ? `brightness(${1 + (1 - progress) * 0.2})` : undefined }}>{children}</AbsoluteFill>;
+}
 
 function TransitionSceneFrame({
   preset,

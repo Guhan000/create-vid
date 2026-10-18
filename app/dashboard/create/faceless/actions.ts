@@ -6,7 +6,6 @@ import {
   type FullAiQualityId,
   getVoiceOptionByFormId,
   type ImageQualityId,
-  isAllowedElevenLabsVoiceId,
   isVisualTransformPresetId,
   isVisualTransitionPresetId,
   normalizeVisualTransformPreset,
@@ -25,7 +24,8 @@ import {
   normalizeCaptionSettings,
   type CaptionSettings,
 } from "@/lib/captions/styles";
-import { isElevenLabsVoiceIdAvailable } from "@/lib/elevenlabs/voices";
+import { validateGenerationVoice } from "@/lib/elevenlabs/voice-selection";
+import { isVoiceDeliveryStyle, type VoiceDeliveryStyle } from "@/lib/elevenlabs/delivery-style";
 import type {
   VideoGenerationAspect,
   VideoGenerationMode,
@@ -57,6 +57,8 @@ function toGenerationMode(videoType: VideoTypeId): VideoGenerationMode {
 }
 
 export async function requestFacelessVideoGeneration(input: {
+  narrationLocale?: string;
+  voiceDeliveryStyle?: VoiceDeliveryStyle;
   prompt: string;
   videoType: VideoTypeId;
   durationSeconds: DurationSecondsId;
@@ -74,6 +76,8 @@ export async function requestFacelessVideoGeneration(input: {
   transitionPreset?: TransitionPresetId | null;
   transformPreset?: TransformPresetId | null;
 }): Promise<{ ok: true; generationId: string } | { ok: false; error: string }> {
+  const voiceDeliveryStyle = input.voiceDeliveryStyle ?? "auto";
+  if (!isVoiceDeliveryStyle(voiceDeliveryStyle)) return { ok: false, error: "Choose a valid voice delivery style." };
   const trimmed = input.prompt.trim();
   if (trimmed.length < 8) {
     return { ok: false, error: "Add at least 8 characters to continue." };
@@ -127,21 +131,24 @@ export async function requestFacelessVideoGeneration(input: {
     return { ok: false, error: "Pick a voiceover voice to continue." };
   }
 
-  if (elevenLabsVoiceId && !isAllowedElevenLabsVoiceId(elevenLabsVoiceId)) {
-    const isAvailable = await isElevenLabsVoiceIdAvailable(elevenLabsVoiceId);
-    if (!isAvailable) {
-      return { ok: false, error: "Voice is not available on your ElevenLabs account." };
-    }
-  }
+  const voiceCheck = await validateGenerationVoice({ family: "faceless", locale: input.narrationLocale,
+    voiceId: elevenLabsVoiceId });
+  if (!voiceCheck.ok) return voiceCheck;
+  const narrationLocale = voiceCheck.locale;
 
   const rawMusicId = input.musicTrackId?.trim() ?? null;
   const musicTrackId = rawMusicId && rawMusicId !== MUSIC_NONE_ID ? rawMusicId : null;
   if (!isValidMusicSelection(musicTrackId)) {
     return { ok: false, error: "Unknown background music track." };
   }
-  const musicSettings = musicTrackId
-    ? normalizeMusicSettings(input.musicSettings ?? DEFAULT_MUSIC_SETTINGS)
-    : DEFAULT_MUSIC_SETTINGS;
+  let musicSettings: MusicSettings;
+  try {
+    musicSettings = musicTrackId
+      ? normalizeMusicSettings(input.musicSettings ?? DEFAULT_MUSIC_SETTINGS)
+      : DEFAULT_MUSIC_SETTINGS;
+  } catch {
+    return { ok: false, error: "Choose a valid music direction." };
+  }
 
   const captionStyleId =
     input.captionStyleId?.trim() && isValidCaptionStyleId(input.captionStyleId)
@@ -205,6 +212,8 @@ export async function requestFacelessVideoGeneration(input: {
       current_step: "scripting",
       prompt: trimmed,
       script_mode: Boolean(input.scriptMode),
+      narration_locale: narrationLocale,
+      voice_delivery_style: voiceDeliveryStyle,
       duration_seconds: input.durationSeconds,
       aspect: input.aspect,
       generator_family: "faceless",
@@ -227,6 +236,8 @@ export async function requestFacelessVideoGeneration(input: {
   try {
     await dispatchVideoGenerationWorkflow({
       generationId,
+      narrationLocale,
+      voiceDeliveryStyle,
       userId: user.id,
       prompt: trimmed,
       generationMode: toGenerationMode(input.videoType),

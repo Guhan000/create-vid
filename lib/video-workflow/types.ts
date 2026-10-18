@@ -1,6 +1,7 @@
 import type { TranscriptionStepResult } from "@/lib/captions/types";
 import type { CaptionSettings } from "@/lib/captions/styles";
 import type { VoiceoverStepResult } from "@/lib/elevenlabs/voice-step-result";
+import type { VoiceDeliveryStyle } from "@/lib/elevenlabs/delivery-style";
 import type { MusicSettings } from "@/lib/music/catalog";
 import type { BackgroundMusicStepResult } from "@/lib/music/persist-background-music";
 import type {
@@ -47,6 +48,8 @@ export type VideoWorkflowImageModelId =
 
 export type VideoGenerationWorkflowPayload = {
   generationId: string;
+  narrationLocale?: string;
+  voiceDeliveryStyle?: VoiceDeliveryStyle;
   userId: string;
   prompt: string;
   generationMode: VideoGenerationMode;
@@ -80,6 +83,7 @@ export type VideoWorkflowStepCategory =
   | "render";
 
 export type VideoWorkflowExecutorRequest =
+  | { action: "prepare_edit"; payload: { generationId: string; script: VideoScriptPack } }
   | {
       action: "generate_script";
       payload: Pick<
@@ -111,12 +115,15 @@ export type VideoWorkflowExecutorRequest =
         elevenLabsVoiceId: string;
         audioFilename?: string;
         targetDurationSeconds?: number;
+        maxDurationSeconds?: number;
+        narrationLocale?: string;
+        voiceDeliveryStyle?: VoiceDeliveryStyle;
       };
     }
   | { action: "persist_voice"; payload: { generationId: string; voice: VoiceoverStepResult } }
   | {
       action: "transcribe_voice";
-      payload: { audioUrl: string };
+      payload: { audioUrl: string; narrationLocale?: string };
     }
   | {
       action: "build_synthetic_transcript";
@@ -139,6 +146,7 @@ export type VideoWorkflowExecutorRequest =
         userId: string;
         generationId: string;
         musicTrackId: string | null;
+        musicSettings?: MusicSettings | null;
         title: string | null;
         videoPrompt: string;
         durationSeconds: number;
@@ -186,6 +194,7 @@ export type VideoWorkflowExecutorRequest =
   | {
       action: "generate_scene_video";
       payload: {
+        minimumDurationSeconds?: number;
         userId: string;
         generationId: string;
         sceneIndex: number;
@@ -271,6 +280,8 @@ export type VideoWorkflowExecutorRequest =
   | {
       action: "build_remotion_input";
       payload: {
+        editDecisionList?: import("@/lib/remotion/edit-decisions").EditDecisionList;
+        narrationLocale?: string;
         aspect: VideoGenerationAspect;
         title: string | null;
         voiceAudioUrl: string;

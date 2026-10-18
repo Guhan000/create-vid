@@ -13,6 +13,10 @@ import type {
   VideoGenerationTranscript,
 } from "@/lib/types/database";
 import type { VideoScriptPack } from "@/lib/video-script/types";
+import { buildAudioTimeline } from "@/lib/remotion/audio-timeline";
+import { prepareVisualAnchor } from "@/lib/scene-images/visual-anchor";
+import { reviewScriptBeforeSynthesis, reviewBeforeComplete } from "@/lib/video-quality/gates";
+import { qaPolicy } from "@/lib/video-quality/gate-contract";
 
 /** Convert the OpenAI script pack into the JSONB scene array we store. */
 function scenesFromScript(script: VideoScriptPack): VideoGenerationScene[] {
@@ -21,6 +25,7 @@ function scenesFromScript(script: VideoScriptPack): VideoGenerationScene[] {
     voiceover: scene.voiceover,
     imagePrompt: scene.imagePrompt,
     stockSearchQuery: scene.stockSearchQuery ?? null,
+    localizedStockSearchQuery: scene.localizedStockSearchQuery ?? null,
     image: null,
     video: null,
   }));
@@ -49,12 +54,26 @@ export async function persistScriptResult(
   script: VideoScriptPack,
   nextStep: "voicing" | "transcribing" = "voicing",
 ): Promise<void> {
+  await reviewScriptBeforeSynthesis(generationId, script);
   const supabase = createAdminClient();
   const { error } = await supabase
     .from("video_generations")
     .update({
       title: script.title,
+      ...(qaPolicy("script").mode === "off" ? { script_quality_report: null } : {}),
       full_voiceover_script: script.fullVoiceoverScript,
+      script_model: script.scriptModel ?? null,
+      production_plan: script.productionPlan ?? null,
+      planning_status: script.planningStatus ?? null,
+      audio_timeline: null,
+      edit_decision_list: null,
+      visual_anchor: null,
+      voice_direction: null,
+      voice_mastering: null,
+      audio_mastering: null,
+      pre_render_quality_report: null,
+      final_quality_report: null,
+      music_generation: null,
       scenes: scenesFromScript(script),
       current_step: nextStep,
     })
@@ -73,7 +92,11 @@ export async function persistVoiceResult(
     .from("video_generations")
     .update({
       voice_id: voice.elevenLabsVoiceId,
+      pre_render_quality_report: null,
+      final_quality_report: null,
       voice_tts_model: voice.modelId,
+      voice_direction: voice.direction ?? null,
+      voice_mastering: voice.mastering ?? null,
       voice_audio_url: voice.audioUrl,
       voice_audio_object_key: voice.audioObjectKey,
       voice_character_count: voice.characterCount,
@@ -91,10 +114,20 @@ export async function persistTranscriptResult(
   nextStep: "music" | "imaging" = "imaging",
 ): Promise<void> {
   const supabase = createAdminClient();
+  const { data: generation, error: readError } = await supabase.from("video_generations")
+    .select("scenes, production_plan, duration_seconds, narration_locale, generator_family")
+    .eq("id", generationId).single();
+  if (readError || !generation) throw new Error(`Failed to load timing inputs for ${generationId}.`);
+  const persistedTranscript = transcriptFromStepResult(transcript);
+  const timeline = generation.generator_family === "faceless" ? buildAudioTimeline({
+    scenes: generation.scenes ?? [], transcript: persistedTranscript,
+    plan: generation.production_plan, durationSeconds: generation.duration_seconds, locale: generation.narration_locale,
+  }) : null;
   const { error } = await supabase
     .from("video_generations")
     .update({
-      transcript: transcriptFromStepResult(transcript),
+      transcript: persistedTranscript,
+      audio_timeline: timeline,
       current_step: nextStep,
     })
     .eq("id", generationId);
@@ -118,12 +151,15 @@ export async function persistMusicResult(
       music_audio_object_key: music?.audioObjectKey ?? null,
       music_audio_content_type: music?.contentType ?? null,
       music_duration_secs: music?.durationSeconds ?? null,
+      music_generation: music?.generation ?? null,
       current_step: "imaging",
     })
     .eq("id", generationId);
   if (error) {
     throw new Error(`Failed to persist music for ${generationId}: ${error.message}`);
   }
+  // Both orchestration engines await this step before their parallel image jobs.
+  await prepareVisualAnchor(generationId);
 }
 
 /**
@@ -147,6 +183,7 @@ function scenesFromVisualResults(
       voiceover: scene.voiceover,
       imagePrompt: scene.imagePrompt,
       stockSearchQuery: scene.stockSearchQuery ?? null,
+      localizedStockSearchQuery: scene.localizedStockSearchQuery ?? null,
       image: image
         ? {
             url: image.imageUrl,
@@ -154,6 +191,7 @@ function scenesFromVisualResults(
             predictionId: image.predictionId,
             modelId: image.modelId,
             contentType: image.contentType,
+            qualityReview: image.qualityReview,
           }
         : null,
       video: video
@@ -364,11 +402,14 @@ export async function persistVideoAndComplete(
   result: LambdaRenderResult,
   videoDurationSecs: number,
 ): Promise<void> {
+  await reviewBeforeComplete(generationId, result);
   const supabase = createAdminClient();
   const { error } = await supabase
     .from("video_generations")
     .update({
       video_url: result.outputUrl,
+      ...(qaPolicy("final").mode === "off" ? { final_quality_report: null } : {}),
+      audio_mastering: result.mastering ?? null,
       video_object_key: result.outKey,
       video_size_bytes: result.outputSizeInBytes,
       video_duration_secs: Number.isFinite(videoDurationSecs)

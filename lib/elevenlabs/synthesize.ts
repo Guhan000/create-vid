@@ -1,9 +1,25 @@
 import { ElevenLabsClient } from "@elevenlabs/elevenlabs-js";
+import { assertMasteringReady } from "@/lib/audio-mastering/client";
 import {
-  directStoryForSpeech,
+  directStoryPerformance,
+  type StoryDirection,
   type VoiceStorySegment,
 } from "./story-director";
 import { readableStreamToBuffer } from "./stream-to-buffer";
+import {
+  generationNarrationModel,
+  timedSpeechModel,
+  supportsPerformanceTags,
+  supportsNarrationLanguage,
+} from "./model-routing";
+import { performanceProfile } from "./performance-profile";
+import { readGenerationAudioContext } from "@/lib/video-generations/audio-context";
+import type { VoiceDirectionMetadata } from "./voice-step-result";
+import { directedSpeechText, timedVoiceStyle, type VoiceDeliveryStyle } from "./delivery-style";
+import {
+  pronunciationDictionaries,
+  type PronunciationLocator,
+} from "./pronunciation";
 
 type SpeechVoiceSettings = {
   stability?: number;
@@ -41,7 +57,9 @@ function id3v2TagSize(buffer: Buffer): number {
   return Math.min(buffer.length, 10 + size);
 }
 
-export function estimateElevenLabsMp3DurationSeconds(buffer: Buffer): number | null {
+export function estimateElevenLabsMp3DurationSeconds(
+  buffer: Buffer,
+): number | null {
   if (buffer.length === 0) return null;
   const start = id3v2TagSize(buffer);
   const hasId3v1 =
@@ -84,6 +102,8 @@ export async function synthesizeSpeechToMp3(params: {
   voiceSettings?: SpeechVoiceSettings;
   modelId?: string;
   seed?: number;
+  languageCode?: string;
+  pronunciationDictionaryLocators?: PronunciationLocator[];
 }): Promise<Buffer> {
   const apiKey = process.env.ELEVENLABS_API_KEY?.trim();
   if (!apiKey) {
@@ -91,12 +111,15 @@ export async function synthesizeSpeechToMp3(params: {
   }
 
   const client = new ElevenLabsClient({ apiKey });
+  await assertMasteringReady();
   const stream = await client.textToSpeech.convert(params.elevenLabsVoiceId, {
     text: params.text,
     modelId: params.modelId ?? ELEVEN_TTS_MODEL,
     outputFormat: ELEVEN_TTS_OUTPUT_FORMAT,
     voiceSettings: params.voiceSettings,
     seed: params.seed,
+    languageCode: params.languageCode,
+    pronunciationDictionaryLocators: params.pronunciationDictionaryLocators,
   });
 
   return readableStreamToBuffer(stream);
@@ -121,48 +144,144 @@ export async function synthesizeExpressiveStoryToMp3(params: {
   storySegments: VoiceStorySegment[];
   elevenLabsVoiceId: string;
   generationId: string;
+  narrationLocale?: string;
+  voiceDeliveryStyle?: VoiceDeliveryStyle;
 }): Promise<{
   buffer: Buffer;
   modelId: string;
   directed: boolean;
+  direction?: VoiceDirectionMetadata;
 }> {
   let speechText = params.text;
   let directed = false;
+  let beatDirections: StoryDirection[] = [];
+  const context =
+    process.env.VIDEO_STORY_VOICE_ENABLED === "true"
+      ? await readGenerationAudioContext(params.generationId)
+      : null;
+  const enhanced = context?.generator_family === "faceless";
+  const locale = params.narrationLocale ?? context?.narration_locale ?? "en-US";
+  const modelId = enhanced ? generationNarrationModel("faceless", locale) : ELEVEN_EXPRESSIVE_TTS_MODEL;
+  const plan = enhanced ? context.production_plan : null;
+  const profile = performanceProfile(
+    `${plan?.story.narratorProfile ?? ""} ${plan?.story.tone ?? ""}`,
+  );
+  const languageCode = new Intl.Locale(locale).language;
+  const dictionaries = enhanced
+    ? pronunciationDictionaries(context.narration_locale)
+    : undefined;
+  if (languageCode && !supportsNarrationLanguage(modelId, languageCode)) {
+    throw new Error(
+      `Narration model ${modelId} does not support ${languageCode}. Use eleven_v3 or eleven_v4.`,
+    );
+  }
+  const metadata = (
+    actualModel: string,
+    wasDirected: boolean,
+  ): VoiceDirectionMetadata | undefined =>
+    enhanced
+      ? {
+          version: 1,
+          locale: context.narration_locale,
+          requestedModel: modelId,
+          actualModel,
+          directed: wasDirected,
+          beats: wasDirected ? beatDirections : [],
+          performance: profile.name,
+          fallback: actualModel !== modelId,
+        }
+      : undefined;
 
-  try {
-    speechText = await directStoryForSpeech({
-      fullText: params.text,
-      segments: params.storySegments,
-    });
-    directed = true;
-  } catch (error) {
-    console.warn("Voice direction failed; using clean narration with Eleven v3.", {
-      generationId: params.generationId,
-      message: error instanceof Error ? error.message : String(error),
-    });
+  if (supportsPerformanceTags(modelId)) {
+    try {
+      const performance = await directStoryPerformance({
+        fullText: params.text,
+        segments: params.storySegments,
+        context: enhanced
+          ? {
+              locale: context.narration_locale,
+              plan,
+              performance: profile.name,
+            }
+          : undefined,
+      });
+      speechText = performance.text;
+      beatDirections = performance.directions;
+      directed = true;
+    } catch (error) {
+      console.warn("Voice direction failed; using clean narration.", {
+        generationId: params.generationId,
+        message: error instanceof Error ? error.message : String(error),
+      });
+    }
   }
 
   try {
     const buffer = await synthesizeSpeechToMp3({
-      text: speechText,
+      text: supportsPerformanceTags(modelId)
+        ? directedSpeechText(speechText, params.voiceDeliveryStyle ?? "auto")
+        : speechText,
       elevenLabsVoiceId: params.elevenLabsVoiceId,
-      modelId: ELEVEN_EXPRESSIVE_TTS_MODEL,
+      modelId,
+      languageCode,
+      pronunciationDictionaryLocators: dictionaries,
       // Natural v3 stability balances tag adherence with repeatable narration.
-      voiceSettings: { stability: 0.5 },
+      voiceSettings: enhanced
+        ? {
+            stability: beatDirections.length
+              ? Math.round(
+                  (beatDirections.reduce(
+                    (sum, b) => sum + (b.stability ?? 0.5),
+                    0,
+                  ) /
+                    beatDirections.length) *
+                    2,
+                ) / 2
+              : profile.stability,
+            ...(supportsPerformanceTags(modelId)
+              ? {}
+              : { style: timedVoiceStyle(params.voiceDeliveryStyle ?? "auto") ?? profile.style, speed: profile.speed }),
+          }
+        : { stability: 0.5 },
       seed: stableSpeechSeed(params.generationId),
     });
-    return { buffer, modelId: ELEVEN_EXPRESSIVE_TTS_MODEL, directed };
+    return {
+      buffer,
+      modelId,
+      directed,
+      direction: metadata(modelId, directed),
+    };
   } catch (error) {
-    console.warn("Expressive ElevenLabs synthesis failed; using timed-model fallback.", {
-      generationId: params.generationId,
-      message: error instanceof Error ? error.message : String(error),
-    });
+    console.warn(
+      "ElevenLabs narration failed; trying the configured safe fallback.",
+      {
+        generationId: params.generationId,
+        message: error instanceof Error ? error.message : String(error),
+      },
+    );
+    const fallback = enhanced
+      ? modelId === "eleven_v4"
+        ? "eleven_v3"
+        : "eleven_multilingual_v2"
+      : ELEVEN_TTS_MODEL;
+    if (fallback === modelId) throw error;
+    if (languageCode && !supportsNarrationLanguage(fallback, languageCode))
+      throw error;
     const buffer = await synthesizeSpeechToMp3({
-      text: params.text,
+      text: supportsPerformanceTags(fallback)
+        ? directedSpeechText(params.text, params.voiceDeliveryStyle ?? "auto")
+        : params.text,
       elevenLabsVoiceId: params.elevenLabsVoiceId,
-      modelId: ELEVEN_TTS_MODEL,
+      modelId: fallback,
+      languageCode,
+      pronunciationDictionaryLocators: dictionaries,
     });
-    return { buffer, modelId: ELEVEN_TTS_MODEL, directed: false };
+    return {
+      buffer,
+      modelId: fallback,
+      directed: false,
+      direction: metadata(fallback, false),
+    };
   }
 }
 
@@ -170,11 +289,48 @@ export async function synthesizeSpeechToTargetDurationMp3(params: {
   text: string;
   elevenLabsVoiceId: string;
   targetDurationSeconds: number;
+  maxDurationSeconds?: number;
+  narrationLocale?: string;
+  voiceDeliveryStyle?: VoiceDeliveryStyle;
 }): Promise<{
   buffer: Buffer;
   audioDurationSecs: number | null;
   voiceSpeed: number;
+  modelId: string;
 }> {
+  const languageCode = new Intl.Locale(params.narrationLocale ?? "en-US").language;
+  const modelId = languageCode === "en" ? timedSpeechModel() : "eleven_v3";
+  if (modelId === "eleven_v3") {
+    const baseText = directedSpeechText(params.text, params.voiceDeliveryStyle ?? "auto");
+    let buffer = await synthesizeSpeechToMp3({
+      text: baseText,
+      elevenLabsVoiceId: params.elevenLabsVoiceId,
+      modelId,
+      languageCode,
+      voiceSettings: { stability: 0.5 },
+    });
+    let audioDurationSecs = estimateElevenLabsMp3DurationSeconds(buffer);
+    if (audioDurationSecs && params.targetDurationSeconds > 0 &&
+      (audioDurationSecs > params.targetDurationSeconds * 1.1 || audioDurationSecs < params.targetDurationSeconds * 0.88)) {
+      const cue = audioDurationSecs > params.targetDurationSeconds ? "[speaking quickly]" : "[speaking slowly]";
+      const retry = await synthesizeSpeechToMp3({
+        text: `${cue} ${baseText}`, elevenLabsVoiceId: params.elevenLabsVoiceId,
+        modelId, languageCode, voiceSettings: { stability: 0.5 },
+      });
+      const retryDuration = estimateElevenLabsMp3DurationSeconds(retry);
+      if (retryDuration && Math.abs(retryDuration - params.targetDurationSeconds) < Math.abs(audioDurationSecs - params.targetDurationSeconds)) {
+        buffer = retry;
+        audioDurationSecs = retryDuration;
+      }
+    }
+    if (audioDurationSecs && (audioDurationSecs > params.targetDurationSeconds * 1.25 || audioDurationSecs < params.targetDurationSeconds * 0.7)) {
+      throw new Error("Narration timing did not fit the selected video duration. Try a shorter brief.");
+    }
+    if (audioDurationSecs && params.maxDurationSeconds && audioDurationSecs > params.maxDurationSeconds) {
+      throw new Error("Scene narration exceeds its lip-sync clip. Try a shorter brief.");
+    }
+    return { buffer, audioDurationSecs, voiceSpeed: 1, modelId };
+  }
   let voiceSpeed = initialVoiceSpeed({
     text: params.text,
     targetDurationSeconds: params.targetDurationSeconds,
@@ -182,7 +338,9 @@ export async function synthesizeSpeechToTargetDurationMp3(params: {
   let buffer = await synthesizeSpeechToMp3({
     text: params.text,
     elevenLabsVoiceId: params.elevenLabsVoiceId,
-    voiceSettings: { speed: voiceSpeed },
+    voiceSettings: { speed: voiceSpeed, style: timedVoiceStyle(params.voiceDeliveryStyle ?? "auto") },
+    modelId,
+    languageCode,
   });
   let audioDurationSecs = estimateElevenLabsMp3DurationSeconds(buffer);
 
@@ -201,10 +359,12 @@ export async function synthesizeSpeechToTargetDurationMp3(params: {
         text: params.text,
         elevenLabsVoiceId: params.elevenLabsVoiceId,
         voiceSettings: { speed: voiceSpeed },
+        modelId,
+        languageCode,
       });
       audioDurationSecs = estimateElevenLabsMp3DurationSeconds(buffer);
     }
   }
 
-  return { buffer, audioDurationSecs, voiceSpeed };
+  return { buffer, audioDurationSecs, voiceSpeed, modelId };
 }

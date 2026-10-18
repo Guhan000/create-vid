@@ -1,10 +1,10 @@
 import type { TranscriptionStepResult, TranscriptWord } from "./types";
 import type { VideoScriptPack } from "@/lib/video-script/types";
 
-function tokenizeWords(text: string): string[] {
-  return text
-    .split(/\s+/)
-    .map((word) => word.trim())
+function tokenizeWords(text: string, locale: string): string[] {
+  return [...new Intl.Segmenter(locale, { granularity: "word" }).segment(text)]
+    .filter((part) => part.isWordLike)
+    .map((part) => part.segment.trim())
     .filter(Boolean);
 }
 
@@ -13,7 +13,8 @@ export function buildSyntheticTranscriptFromScript(params: {
   durationSeconds: number;
 }): TranscriptionStepResult {
   const text = params.script.fullVoiceoverScript;
-  const words = tokenizeWords(text);
+  const locale = params.script.narrationLocale ?? "en-US";
+  const words = tokenizeWords(text, locale);
   const duration = Math.max(3, params.durationSeconds);
   const wordDuration = words.length > 0 ? duration / words.length : duration;
 
@@ -30,7 +31,7 @@ export function buildSyntheticTranscriptFromScript(params: {
 
   return {
     text,
-    languageCode: "script",
+    languageCode: locale,
     modelId: "script_timing_v1",
     words: timedWords,
     audioDurationSecs: duration,
