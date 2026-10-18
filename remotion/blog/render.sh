@@ -4,7 +4,7 @@
 # lib/content/assets.ts). Output goes to remotion/blog/out/ (git-ignored);
 # upload its contents to R2 as-is.
 #
-# Usage: bash remotion/blog/render.sh [all|reddit|horror|shorts|hooks|faceless|motivation|niches-2|channel-ideas|ideas-posts|oct-11|true-crime|tiktok|oct-15|oct-16|oct-17]   (default: all)
+# Usage: bash remotion/blog/render.sh [all|reddit|horror|shorts|hooks|faceless|motivation|niches-2|channel-ideas|ideas-posts|oct-11|true-crime|tiktok|oct-15|oct-16|oct-17|oct-18]   (default: all)
 # Needs internet (fonts, the R2 gameplay clip) and ImageMagick `convert`.
 set -euo pipefail
 
@@ -166,6 +166,18 @@ if [[ "$WHAT" == all || "$WHAT" == oct-17 ]]; then
   video TextStoryCover "$DEST/blog/fake-text-story-videos/cover.mp4"
   poster TextStoryCover 0 "$DEST/blog/fake-text-story-videos/cover.webp"
   og_from_cover TextStoryCover 230 "$DEST/og/blog-how-to-make-fake-text-story-videos.jpg"
+fi
+
+if [[ "$WHAT" == all || "$WHAT" == oct-18 ]]; then
+  video KidsStoryCover "$DEST/blog/kids-story-channel/cover.mp4"
+  poster KidsStoryCover 0 "$DEST/blog/kids-story-channel/cover.webp"
+  og_from_cover KidsStoryCover 200 "$DEST/og/blog-how-to-start-kids-story-channel.jpg"
+  npx remotion still "$ENTRY" BedtimeStoryOg "$TMP/bedtime-og.png"
+  convert "$TMP/bedtime-og.png" -quality 85 "$DEST/og/tool-bedtime-story-generator.jpg"
+  npx remotion still "$ENTRY" KidsStoriesOg "$TMP/kids-og.png"
+  convert "$TMP/kids-og.png" -quality 85 "$DEST/og/niche-kids-stories.jpg"
+  npx remotion still "$ENTRY" MysteryOg "$TMP/mystery-og.png"
+  convert "$TMP/mystery-og.png" -quality 85 "$DEST/og/niche-mystery.jpg"
 fi
 
 find "$DEST" -type f -newer "$ENTRY" -exec ls -lh {} \; 2>/dev/null || find "$DEST" -type f -exec ls -lh {} \;

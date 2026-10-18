@@ -26,6 +26,7 @@ import { FACTS_IDEAS_FPS, FACTS_IDEAS_FRAMES, FactsIdeasCover } from "./FactsIde
 import { PARKOUR_FPS, PARKOUR_FRAMES, ParkourCover } from "./ParkourCover";
 import { SHORTS_ALGO_FPS, SHORTS_ALGO_FRAMES, ShortsAlgorithmCover } from "./ShortsAlgorithmCover";
 import { TEXT_STORY_FPS, TEXT_STORY_FRAMES, TextStoryCover } from "./TextStoryCover";
+import { BedtimeStoryOg, KIDS_STORY_FPS, KIDS_STORY_FRAMES, KidsStoryCover, type BedtimeOgProps } from "./KidsStoryCover";
 import { SHORTS_PAY_FPS, SHORTS_PAY_FRAMES, ShortsPayCover, ShortsPayOg, type ShortsPayOgProps } from "./ShortsPayCover";
 
 const HORROR_OG_DEFAULTS: HorrorOgProps = {
@@ -147,6 +148,31 @@ const SPACE_OG: MotivationOgProps = {
   badge: "60s · 9:16",
 };
 
+const BEDTIME_TOOL_OG: BedtimeOgProps = {
+  eyebrow: "Free tool · No sign-up",
+  title: "Bedtime story generator",
+  accent: "Bedtime",
+  subtitle: "An original story to read aloud tonight, pitched to your child's age, with an ending that winds down.",
+};
+
+const KIDS_STORIES_OG: MotivationOgProps = {
+  eyebrow: "Video generator · Kids' stories",
+  title: "Bedtime story video generator",
+  accent: "Bedtime story",
+  subtitle: "Original stories, soft illustrated scenes, a gentle narrator and read-along captions.",
+  hook: "At the bottom of the garden lived a snail who had never seen the stars.",
+  badge: "90s · 9:16",
+};
+
+const MYSTERY_OG: MotivationOgProps = {
+  eyebrow: "Video generator · Mysteries",
+  title: "Unsolved mysteries video generator",
+  accent: "mysteries",
+  subtitle: "One real case: what was found, what's missing, the best theory and the open question.",
+  hook: "In December 1872, sailors found a ship drifting in the Atlantic. Not a single person aboard.",
+  badge: "60s · 9:16",
+};
+
 const BlogRoot: React.FC = () => (
   <>
     <Composition
@@ -196,6 +222,10 @@ const BlogRoot: React.FC = () => (
       defaultProps={{ gameplaySrc: "https://media.creatvid.com/gameplay/minecraft/minecraft_1_9-16.mp4" }}
     />
     <Composition id="TextStoryCover" component={TextStoryCover} fps={TEXT_STORY_FPS} width={1280} height={720} durationInFrames={TEXT_STORY_FRAMES} />
+    <Composition id="KidsStoryCover" component={KidsStoryCover} fps={KIDS_STORY_FPS} width={1280} height={720} durationInFrames={KIDS_STORY_FRAMES} />
+    <Still id="BedtimeStoryOg" component={BedtimeStoryOg} width={1200} height={630} defaultProps={BEDTIME_TOOL_OG} />
+    <Still id="KidsStoriesOg" component={MotivationOg} width={1200} height={630} defaultProps={KIDS_STORIES_OG} />
+    <Still id="MysteryOg" component={MotivationOg} width={1200} height={630} defaultProps={MYSTERY_OG} />
   </>
 );
 

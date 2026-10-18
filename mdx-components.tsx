@@ -4,6 +4,7 @@ import { FormatCosts, IdeaList, MotivationShape, NicheCard, TensionCurve } from 
 import { CaseTest, SourceLadder } from "@/app/components/blog/CrimeBlocks";
 import { FactLanes, FactRewrite } from "@/app/components/blog/FactsBlocks";
 import { FourQuestions, PassageTimes } from "@/app/components/blog/FaithBlocks";
+import { ChannelBible, KidsTimeline, MadeForKidsSwitch, QualityCheck } from "@/app/components/blog/KidsBlocks";
 import { CalcExample, CountryRpmChart, PoolSplit } from "@/app/components/blog/MoneyBlocks";
 import { AiVerdicts, PolicyMap, UploadsTest } from "@/app/components/blog/PolicyBlocks";
 import { CropMath, ParkourFormats, ParkourLayouts } from "@/app/components/blog/ParkourBlocks";
@@ -57,6 +58,7 @@ const components: MDXComponents = {
   Callout,
   CaseTest,
   ChatScript,
+  ChannelBible,
   ChatShapes,
   ChatTimer,
   CountryRpmChart,
@@ -71,7 +73,9 @@ const components: MDXComponents = {
   HookFix,
   IdeaList,
   KeyTakeaways,
+  KidsTimeline,
   LengthRule,
+  MadeForKidsSwitch,
   Meme,
   MotivationShape,
   NicheCard,
@@ -81,6 +85,7 @@ const components: MDXComponents = {
   PayCompare,
   PolicyMap,
   PoolSplit,
+  QualityCheck,
   ShortBeats,
   ShortsDiagnosis,
   ShortsFunnel,

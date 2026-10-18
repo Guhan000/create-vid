@@ -9,6 +9,7 @@ import { ChatScreen } from "../tools/fake-text/ChatScreen";
 import { DEFAULT_CHAT } from "../tools/fake-text/presets";
 import { TitlePreview } from "../tools/titles/TitlePreview";
 import { WordsToMinutesPreview } from "../tools/words-to-minutes/WordsToMinutesPreview";
+import { BedtimeStoryPreview } from "../tools/bedtime-story/BedtimeStoryPreview";
 import { buttonClasses } from "../ui/Button";
 import { getTool, toolPath } from "@/lib/content/tools";
 import { cn } from "@/lib/utils";
@@ -204,6 +205,14 @@ const EMBEDS: Record<string, { preview: React.ReactNode; action: string }> = {
       </div>
     ),
     action: "Time my script",
+  },
+  "bedtime-story-generator": {
+    preview: (
+      <div className="flex justify-center bg-cv-bg-elevated px-4 py-8 sm:px-8">
+        <BedtimeStoryPreview />
+      </div>
+    ),
+    action: "Write a story",
   },
   "hook-generator": {
     preview: (

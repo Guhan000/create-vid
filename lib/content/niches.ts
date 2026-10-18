@@ -2,7 +2,9 @@ import { BIBLE_STORIES } from "./niches/bible-stories";
 import { FUN_FACTS } from "./niches/fun-facts";
 import { HISTORY } from "./niches/history";
 import { HORROR_STORY } from "./niches/horror-story";
+import { KIDS_STORIES } from "./niches/kids-stories";
 import { MOTIVATION } from "./niches/motivation";
+import { MYSTERY } from "./niches/mystery";
 import { SPACE } from "./niches/space";
 import { TRUE_CRIME } from "./niches/true-crime";
 
@@ -54,7 +56,7 @@ export type NicheEntry = {
   related: { blog?: string; tool?: string; mode: string };
 };
 
-export const NICHES: NicheEntry[] = [HORROR_STORY, MOTIVATION, HISTORY, FUN_FACTS, TRUE_CRIME, BIBLE_STORIES, SPACE];
+export const NICHES: NicheEntry[] = [HORROR_STORY, MOTIVATION, HISTORY, FUN_FACTS, TRUE_CRIME, BIBLE_STORIES, SPACE, KIDS_STORIES, MYSTERY];
 
 export const LIVE_NICHES = NICHES.filter((n) => n.status === "live");
 

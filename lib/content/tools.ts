@@ -16,7 +16,7 @@ export type ToolEntry = {
   /** Last material change to the page (YYYY-MM-DD), used as the sitemap lastmod. Live tools only. */
   updatedAt?: string;
   /** Lucide icon name used by ToolIcon. */
-  icon: "reddit" | "script" | "hook" | "calculator" | "message" | "idea" | "title" | "timer";
+  icon: "reddit" | "script" | "hook" | "calculator" | "message" | "idea" | "title" | "timer" | "moon";
 };
 
 export const TOOLS: ToolEntry[] = [
@@ -104,6 +104,16 @@ export const TOOLS: ToolEntry[] = [
     category: "Writing",
     status: "live",
     icon: "timer",
+  },
+  {
+    slug: "bedtime-story-generator",
+    updatedAt: "2026-10-18",
+    name: "Bedtime Story Generator",
+    summary: "An original story to read aloud tonight: your child as the hero, words for their age, 3 to 8 minutes long, with an ending that winds down.",
+    category: "Writing",
+    status: "live",
+    runsOnServer: true,
+    icon: "moon",
   },
 ];
 

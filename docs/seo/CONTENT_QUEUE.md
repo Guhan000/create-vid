@@ -55,6 +55,10 @@ Check here before you create any page. Add the row **when you start writing**, n
 | youtube shorts algorithm | how does the youtube shorts algorithm work, youtube shorts algorithm 2026, youtube shorts original content update, how to get more views on youtube shorts | `/blog/youtube-shorts-algorithm` | live |
 | how to make minecraft parkour videos | minecraft parkour video, minecraft parkour gameplay for tiktok, minecraft parkour background, how to record minecraft parkour | `/blog/how-to-make-minecraft-parkour-videos` | live |
 | fake text story video | how to make text story videos, text message story video tiktok, texting story video, fake text conversation video | `/blog/how-to-make-fake-text-story-videos` | live |
+| bedtime story generator | ai bedtime story generator, bedtime stories for kids, personalized bedtime story, story generator for kids, kids story generator | `/tools/bedtime-story-generator` | live |
+| how to start a kids story youtube channel | kids story youtube channel, bedtime story youtube channel, faceless kids youtube channel, made for kids youtube monetization | `/blog/how-to-start-kids-story-channel` | live |
+| bedtime story video generator | kids story video maker, ai bedtime story video, animated story video maker for kids, children's story video generator | `/videos/kids-stories` | live |
+| unsolved mysteries video generator | mystery video maker, mystery shorts maker, ai mystery video generator, unexplained mysteries shorts | `/videos/mystery` | live |
 
 > Shorts-earnings keywords: the calculator owns "calculator" intent, the B5 post owns "how much / per 1000 views" intent. B18 (TikTok vs Shorts vs Reels) must stay a cross-platform comparison and link to both, not re-explain the Shorts pool.
 
@@ -88,6 +92,10 @@ Check here before you create any page. Add the row **when you start writing**, n
 
 > Parkour and text-story keywords: B8 owns "how to make Minecraft parkour videos" (formats on top, sourcing footage, recording + crop math, layouts). The Reddit story guide owns finding, rewriting and scripting stories; B8 links to it and doesn't re-teach it. `/gameplay-videos` owns "generator / maker". B19 owns "how to make fake text story videos" (story shapes, the timed worked example, sound, labeling fiction); T4 owns "generator" and its page keeps the short 5-step version, linking to B19. When `/fake-text-videos` ships it owns "fake text video generator / maker" and B19 links to it.
 
+> Kids' story keywords: T9 owns "bedtime story generator" (writing a story to read aloud): the wind-down shape, the age-band rules, reading tips. N11 owns "bedtime story video generator / kids story video maker" (settings, formats, the example script, the scene rules). B15 owns "how to start a kids story channel": the 2026 AI kids' content timeline, made for kids setup, YouTube's kids & family quality principles and the money. B15 embeds T9 and links N11 via `NicheCard`; it doesn't repeat N11's settings or T9's story shape. B14's kids' Bible lane links to B15 and N11. A future "made for kids" explainer would compete with B15: grow B15 instead.
+
+> Mystery keywords: N12 owns "unsolved mysteries video generator" and stays on unexplained events, objects, codes and signals, never crimes (N4/B12) or invented scares (N1/B9). Its cases (Mary Celeste, Eilean Mòr, Voynich, Wow! signal, Taos Hum, Tunguska, Roanoke, Hessdalen, the Bloop, Flight 19, Rongorongo, Upsweep, ball lightning, sailing stones, Oak Island) are its own; other pages shouldn't reuse them as examples. B9 and B12 link to it via `NicheCard`.
+
 > Reddit-story keywords belong to `/gameplay-videos` + the tool + the guide. **Don't create a "reddit story" niche page.** It would compete with all three.
 
 ---
@@ -110,8 +118,8 @@ Template is live (`lib/content/niches.ts`, one file per niche in `lib/content/ni
 | N8 | mythology | mythology video generator | greek mythology shorts | Full AI, digital-art style | B11 (link) | needs-assets |
 | N9 | personal-finance | finance video generator | money tips shorts | Stock, clean captions; disclaimer section | B5 (link) | needs-assets |
 | N10 | space | space facts video generator | universe facts shorts, astronomy video maker | Moving image · Digital Art/Cinematic · Alex · Minimal pill · Glass Atmosphere | B13 | live (1 sample) |
-| N11 | kids-stories | bedtime story video generator | kids story video maker | Full AI, claymotion/anime style | B15 | needs-assets |
-| N12 | mystery | unsolved mysteries video generator | mystery shorts | Full AI, dark | B9 (link) | needs-assets |
+| N11 | kids-stories | bedtime story video generator | kids story video maker | Moving image · Claymotion/Digital Art · Lily · Karaoke highlight · Soft Horizon · 16:9 | B15, T9 | live (1 sample) |
+| N12 | mystery | unsolved mysteries video generator | mystery shorts | Moving image · Vintage Film/Cinematic · George · Subtitle box · Pulse In The Dark | B9, B12 (links) | live (1 sample) |
 | N13 | biography | biography video generator | celebrity story video | Stock/Full AI | B11 (link) | needs-assets |
 | N14 | top-10 | top 10 video maker | list video generator | Stock/moving, numbered captions | B16 | needs-assets |
 | N15 | ai-news | ai news video generator | tech news shorts | Stock/avatar | B17 | needs-assets |
@@ -156,7 +164,7 @@ No template work needed. Write these while the niche and audience templates are 
 | B12 | how-to-start-true-crime-channel | how to start a true crime youtube channel | How-to | N4 | live |
 | B13 | fun-facts-video-ideas | fun facts video ideas | Ideas | N5, N10, T3 | live |
 | B14 | christian-youtube-channel-ideas | christian youtube channel ideas | Ideas | N7, T8 | live |
-| B15 | kids-story-channel-guide | kids story youtube channel | How-to | N11 | todo |
+| B15 | how-to-start-kids-story-channel | how to start a kids story youtube channel | How-to | N11, T9 | live |
 | B16 | how-to-make-top-10-videos | how to make top 10 videos | How-to | N14 | todo |
 | B17 | ai-news-channel-guide | ai news youtube channel | How-to | N15 | todo |
 | B18 | tiktok-vs-youtube-shorts-vs-reels-pay | tiktok vs youtube shorts vs reels pay | Money | B5, T2, T7 | live |
@@ -179,6 +187,7 @@ Registry: `lib/content/tools.ts` (entries with `status: "soon"` already show on 
 | T6 | youtube-shorts-title-generator | youtube shorts title generator | LLM via `/api/tools/titles` (5 per 5 min + 10/day per visitor, 2,000/day global, `TOOLS_TITLES_DAILY_CAP`); 8 styles in `lib/content/titles.ts`; optional hook so titles don't repeat it; `?topic=&hook=` prefill | live |
 | T7 | tiktok-money-calculator | tiktok money calculator | Client-only; rates, niche factors and Creator Rewards rules in `lib/content/tiktok-pay.ts` (re-check `RATES_CHECKED` quarterly); funnel: total → 1-min+ videos → qualified → program countries; per-video 1,000 minimum warning; months to $50 payout | live |
 | T8 | words-to-minutes-calculator | words to minutes calculator | Client-only; paces, number-aware word count, platform limits and reference tables in `lib/content/speech-time.ts`; line-by-line timestamps; `?words=`, `?t=`, `?pace=`/`?wpm=` prefill; script hands off to the faceless form via `?brief=` | live |
+| T9 | bedtime-story-generator | bedtime story generator | LLM via `/api/tools/bedtime-story` (5 per 5 min + 10/day per visitor, 1,000/day global, `TOOLS_BEDTIME_DAILY_CAP`); ages/lengths/themes/shape in `lib/content/bedtime-stories.ts`; one word-count revision pass; child's name never stored or logged; `?topic=` prefill; hands the story to the faceless form via `?brief=` | live |
 
 ### Video modes
 
@@ -254,3 +263,8 @@ If a day's niche page lacks samples, swap in the next `todo` blog post. Never pu
 | 2026-10-17 | `/blog/youtube-shorts-algorithm` | Blog | youtube shorts algorithm |
 | 2026-10-17 | `/blog/how-to-make-minecraft-parkour-videos` | Blog | how to make minecraft parkour videos |
 | 2026-10-17 | `/blog/how-to-make-fake-text-story-videos` | Blog | fake text story video |
+| 2026-10-18 | `/tools/bedtime-story-generator` | Tool | bedtime story generator |
+| 2026-10-18 | `/blog/how-to-start-kids-story-channel` | Blog | how to start a kids story youtube channel |
+| 2026-10-18 | `/videos/kids-stories` | Niche (live, 1 sample) | bedtime story video generator |
+| 2026-10-18 | `/videos/mystery` | Niche (live, 1 sample) | unsolved mysteries video generator |
+| 2026-10-18 | `/blog/faceless-youtube-channel-ideas` | Refresh | Kids' bedtime row now recommends Moving image (matches N11); links to B15 and T9 |

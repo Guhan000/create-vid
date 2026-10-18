@@ -38,6 +38,57 @@ export type BlogPost = {
 
 export const POSTS: BlogPost[] = [
   {
+    slug: "how-to-start-kids-story-channel",
+    title: "How to Start a Kids Story YouTube Channel (2026)",
+    shortTitle: "Kids' story channel",
+    description:
+      "Start a kids' story YouTube channel that lasts: one age, a reusable cast, made for kids set right, and the scene check 2026's AI crackdown made essential.",
+    dek: "A kids' story channel is a made for kids channel, and in 2026 that means something new. After a newspaper investigation into bizarre AI videos for children, YouTube started pulling channels from its Partner Program. Here's how to build one parents trust: the age, the cast, the setting, the quality bar and what it really earns.",
+    category: "How-to",
+    keywords: [
+      "how to start a kids story youtube channel",
+      "kids story youtube channel",
+      "bedtime story youtube channel",
+      "faceless kids youtube channel",
+      "made for kids youtube monetization",
+    ],
+    author: "author",
+    publishedAt: "2026-10-18",
+    updatedAt: "2026-10-18",
+    readingMinutes: 9,
+    cover: {
+      video: contentAssetUrl("blog/kids-story-channel/cover.mp4"),
+      poster: contentAssetUrl("blog/kids-story-channel/cover.webp"),
+      alt: "A clay snail climbs a sunflower at dusk while a checklist beside it ticks off made for kids, one age group, a recurring cast and a scene check",
+    },
+    ogImage: "blog-how-to-start-kids-story-channel.jpg",
+    tools: ["bedtime-story-generator", "words-to-minutes-calculator"],
+    modePath: "/faceless-videos",
+    faqs: [
+      {
+        q: "Can you make money from a made for kids channel?",
+        a: "Yes. Made for kids videos still show ads and count toward the Partner Program, but the ads aren't personalized, so they pay less per view than the same video for adults. Kids' channels make up for it with volume and shelf life: children rewatch stories, and a good one keeps getting views for years.",
+      },
+      {
+        q: "Can I use AI to make kids' videos on YouTube?",
+        a: "Yes, and many channels do, but they're under more scrutiny since 2026. YouTube's quality principles say kids' videos that are hard to follow, mass produced or bizarre can get limited or no ads, and five AI kids' channels were suspended from the Partner Program in February 2026. Check every scene before you upload, and keep realistic AI scenes labeled.",
+      },
+      {
+        q: "Is a faceless kids' channel allowed?",
+        a: "Yes. Many of the biggest children's channels are animated and never show a presenter. What matters is that the videos are original, set as made for kids, and meet YouTube's quality principles for kids and family content.",
+      },
+      {
+        q: "What happens if I don't mark a video as made for kids?",
+        a: "YouTube can change the setting itself if it decides your video is aimed at children, and it can take action on the channel if you keep getting it wrong. More seriously, COPPA, the US children's privacy law, lets the Federal Trade Commission fine creators whose child-directed videos are set up to collect data from children.",
+      },
+    ],
+    cta: {
+      title: "Turn a story into a calm, illustrated video",
+      lead: "Paste a story and your channel bible into CreatVid and get a narrated video back: soft clay or storybook scenes, a gentle voice and read-along captions, in 16:9 or 9:16.",
+      href: "/dashboard/create/faceless",
+    },
+  },
+  {
     slug: "youtube-shorts-algorithm",
     title: "How the YouTube Shorts Algorithm Works in 2026",
     shortTitle: "Shorts algorithm",

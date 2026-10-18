@@ -245,6 +245,13 @@ export default async function WordsToMinutesPage({ searchParams }: { searchParam
               For comparison, a large review of reading studies put the average adult reading aloud at {ORAL_READING_WPM} words a minute and reading silently at {SILENT_READING_WPM}. Reading a page aloud is quicker than performing
               a script for listeners, so every preset sits below that.
             </p>
+            <p className="mt-4 text-body text-cv-text-secondary">
+              Reading to a child at bedtime? The{" "}
+              <Link href={toolPath("bedtime-story-generator")} className="text-cv-text-primary underline decoration-cv-border-strong underline-offset-4 hover:decoration-cv-text-primary">
+                bedtime story generator
+              </Link>{" "}
+              writes original stories to the calm pace, in 3, 5 or 8 minute lengths.
+            </p>
           </Reveal>
           <ol className="flex flex-col divide-y divide-cv-border border-y border-cv-border">
             {PACES.map((p, i) => (
