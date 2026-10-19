@@ -9,6 +9,8 @@ type PickerModalProps = {
   title: string;
   description?: string;
   size?: "default" | "wide";
+  /** Header glyph that gives each picker its own identity (voice, music, captions…). */
+  icon?: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
   onClose: () => void;
   children: React.ReactNode;
 };
@@ -18,6 +20,7 @@ export function PickerModal({
   title,
   description,
   size = "default",
+  icon: Icon,
   onClose,
   children,
 }: PickerModalProps): React.ReactElement | null {
@@ -80,7 +83,12 @@ export function PickerModal({
           <span className="h-1 w-10 rounded-full bg-cv-border-strong" />
         </div>
         <div className="flex shrink-0 items-start justify-between gap-4 border-b border-cv-border px-4 py-4 sm:px-6 sm:py-5">
-          <div className="min-w-0 flex-1">
+          {Icon ? (
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-md border border-cv-border bg-cv-bg-deep text-cv-text-secondary">
+              <Icon className="h-4 w-4" aria-hidden />
+            </span>
+          ) : null}
+          <div className="min-w-0 flex-1 self-center">
             <h2
               id="picker-modal-title"
               className="font-sans text-section font-semibold tracking-[-0.01em] text-cv-text-primary"

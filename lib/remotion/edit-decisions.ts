@@ -133,7 +133,8 @@ export function scriptForEdits(script: VideoScriptPack, edits: EditDecisionList)
   return { ...script, editDecisionList: edits, scenes: plan.shots.map((shot, i) => ({
     index: shot.index, voiceover: narration.get(shot.index)!,
     editDurationSeconds: (edits.shots[i].endFrame - edits.shots[i].startFrame + edits.shots[i].transition.frames) / edits.fps,
-    imagePrompt: [shot.imagePrompt, `Action: ${shot.action}. Camera: ${shot.camera}. Motion: ${shot.motion}.`, shot.videoPrompt, shot.negativePrompt].join("\n"),
+    imagePrompt: [shot.imagePrompt, `Continuity: ${shot.continuity}.`, `Subject: ${shot.subject}. Location: ${shot.location}. Focal point: ${shot.focalPoint}.`, shot.negativePrompt].join("\n"),
+    videoPrompt: [`Action: ${shot.action}. Camera: ${shot.camera}. Motion: ${shot.motion}.`, shot.videoPrompt, `Continuity: ${shot.continuity}.`, shot.negativePrompt].join("\n"),
     stockSearchQuery: shot.stockSearchQuery === "none" ? shot.subject : shot.stockSearchQuery ?? shot.subject,
     localizedStockSearchQuery: shot.localizedStockSearchQuery === "none" ? null : shot.localizedStockSearchQuery,
   })) };

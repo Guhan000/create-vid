@@ -17,15 +17,37 @@ export type CaptionStyleId =
   | "minimal"
   | "subtitle"
   | "center_bold"
-  | "typewriter";
+  | "typewriter"
+  | "broadcast"
+  | "focus_underline"
+  | "editorial"
+  | "social_label";
 
 export type CaptionPlacement = "top" | "center" | "bottom";
+export type CaptionSize = "small" | "standard" | "large";
+export type CaptionAspect = "9:16" | "1:1" | "16:9";
 
 export type CaptionSettings = {
   placement: CaptionPlacement;
+  size: CaptionSize;
   textColor: string;
   backgroundColor: string;
 };
+
+export const CAPTION_SIZES: CaptionSize[] = ["small", "standard", "large"];
+
+export function captionLayout(aspect: CaptionAspect, size: CaptionSize) {
+  const fontSizePx = aspect === "9:16"
+    ? { small: 60, standard: 72, large: 84 }[size]
+    : { small: 48, standard: 56, large: 64 }[size];
+  return {
+    fontSizePx,
+    laneWidthPx: aspect === "16:9" ? 1200 : 864,
+    maxLines: 2,
+    safeTopFraction: 0.12,
+    safeBottomFraction: 0.88,
+  };
+}
 
 export type CaptionAnimation =
   /** Each chunk pops in with a small scale + opacity ramp. */
@@ -64,6 +86,7 @@ export type CaptionRender = {
   activeWordBackgroundPaddingX?: number;
   activeWordBackgroundPaddingY?: number;
   activeWordBackgroundRadius?: number;
+  underlineActiveWord?: boolean;
   animation: CaptionAnimation;
   /** Max words shown at once. */
   maxWordsPerChunk: number;
@@ -85,14 +108,15 @@ export type CaptionStyle = {
 
 export const DEFAULT_CAPTION_SETTINGS: CaptionSettings = {
   placement: "bottom",
+  size: "standard",
   textColor: "#FFFFFF",
-  backgroundColor: "#7C2D12",
+  backgroundColor: "#111827",
 };
 
 const CAPTION_POSITION_Y: Record<CaptionPlacement, number> = {
   top: 0.2,
   center: 0.5,
-  bottom: 0.8,
+  bottom: 0.76,
 };
 
 function normalizeColor(value: string | null | undefined, fallback: string): string {
@@ -106,16 +130,15 @@ export function normalizeCaptionSettings(
   settings: Partial<CaptionSettings> | null | undefined,
 ): CaptionSettings {
   const placement = settings?.placement;
+  const size = settings?.size;
   return {
     placement:
       placement === "top" || placement === "center" || placement === "bottom"
         ? placement
         : DEFAULT_CAPTION_SETTINGS.placement,
+    size: size === "small" || size === "standard" || size === "large" ? size : "standard",
     textColor: normalizeColor(settings?.textColor, DEFAULT_CAPTION_SETTINGS.textColor),
-    backgroundColor: normalizeColor(
-      settings?.backgroundColor,
-      DEFAULT_CAPTION_SETTINGS.backgroundColor,
-    ),
+    backgroundColor: normalizeColor(settings?.backgroundColor, DEFAULT_CAPTION_SETTINGS.backgroundColor),
   };
 }
 
@@ -124,22 +147,16 @@ export function applyCaptionSettings(
   settings: Partial<CaptionSettings> | null | undefined,
 ): CaptionRender {
   const normalized = normalizeCaptionSettings(settings);
-  const hasCustomBackground = normalized.backgroundColor !== "transparent";
-
+  const hasBackground = normalized.backgroundColor !== "transparent";
   return {
     ...render,
     positionY: CAPTION_POSITION_Y[normalized.placement],
     color: normalized.textColor,
-    background: hasCustomBackground ? normalized.backgroundColor : null,
-    backgroundPaddingX: hasCustomBackground
-      ? Math.max(render.backgroundPaddingX, 18)
-      : render.backgroundPaddingX,
-    backgroundPaddingY: hasCustomBackground
-      ? Math.max(render.backgroundPaddingY, 8)
-      : render.backgroundPaddingY,
-    backgroundRadius: hasCustomBackground
-      ? Math.max(render.backgroundRadius, 10)
-      : render.backgroundRadius,
+    background: null,
+    activeWordBackground: hasBackground ? normalized.backgroundColor : null,
+    activeWordBackgroundPaddingX: hasBackground ? Math.max(render.backgroundPaddingX, 20) : 0,
+    activeWordBackgroundPaddingY: hasBackground ? Math.max(render.backgroundPaddingY, 10) : 0,
+    activeWordBackgroundRadius: hasBackground ? Math.max(render.backgroundRadius, 10) : 0,
   };
 }
 
@@ -304,6 +321,50 @@ const typewriterRender: CaptionRender = {
   maxWordsPerChunk: 3,
 };
 
+const broadcastRender: CaptionRender = {
+  ...subtitleRender,
+  fontWeight: 800,
+  letterSpacing: 0.035,
+  textTransform: "uppercase",
+  backgroundPaddingX: 36,
+  backgroundRadius: 2,
+  animation: "none",
+  maxWordsPerChunk: 4,
+};
+
+const focusUnderlineRender: CaptionRender = {
+  ...karaokeRender,
+  fontWeight: 750,
+  strokeWidth: 0,
+  strokeColor: null,
+  highlightColor: "#FDE047",
+  underlineActiveWord: true,
+  animation: "karaoke",
+};
+
+const editorialRender: CaptionRender = {
+  ...minimalRender,
+  fontFamily: "Georgia, Noto Serif, serif",
+  fontWeight: 700,
+  letterSpacing: 0.005,
+  animation: "none",
+  maxWordsPerChunk: 4,
+};
+
+const socialLabelRender: CaptionRender = {
+  ...hormoziRender,
+  fontWeight: 850,
+  letterSpacing: 0.06,
+  textTransform: "uppercase",
+  strokeWidth: 0,
+  strokeColor: null,
+  backgroundRadius: 32,
+  backgroundPaddingX: 28,
+  backgroundPaddingY: 12,
+  animation: "pop",
+  maxWordsPerChunk: 2,
+};
+
 export const CAPTION_OFF_ID: CaptionStyleId = "off";
 
 export const CAPTION_STYLES: CaptionStyle[] = [
@@ -383,7 +444,42 @@ export const CAPTION_STYLES: CaptionStyle[] = [
     preview: { sample: "system online", background: "linear-gradient(140deg,#082f49,#020617)" },
     render: typewriterRender,
   },
+  {
+    id: "broadcast",
+    label: "Broadcast lower-third",
+    description: "Steady, bold captions for explainers and interviews.",
+    credits: 0,
+    preview: { sample: "The story begins", background: "linear-gradient(140deg,#1f2937,#030712)" },
+    render: broadcastRender,
+  },
+  {
+    id: "focus_underline",
+    label: "Underline focus",
+    description: "A precise underline tracks the spoken word.",
+    credits: 0,
+    preview: { sample: "Follow every word", background: "linear-gradient(140deg,#0f172a,#020617)" },
+    render: focusUnderlineRender,
+  },
+  {
+    id: "editorial",
+    label: "Editorial serif",
+    description: "A quieter literary treatment for narrated stories.",
+    credits: 0,
+    preview: { sample: "A new chapter", background: "linear-gradient(140deg,#312e2b,#111827)" },
+    render: editorialRender,
+  },
+  {
+    id: "social_label",
+    label: "Social label",
+    description: "Compact, energetic labels for fast social clips.",
+    credits: 0,
+    preview: { sample: "Look closer", background: "linear-gradient(140deg,#3b1d1d,#111827)" },
+    render: socialLabelRender,
+  },
 ];
+
+/** Selectable caption looks, excluding "Off" - used by marketing copy. */
+export const CAPTION_LOOK_COUNT = CAPTION_STYLES.filter((style) => style.id !== CAPTION_OFF_ID).length;
 
 const STYLE_BY_ID = new Map(CAPTION_STYLES.map((s) => [s.id, s] as const));
 

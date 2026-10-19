@@ -4,9 +4,10 @@ import { reconcileCaptionWords } from "@/lib/captions/reconcile";
 import { captionLanguage } from "@/lib/captions/locale";
 import {
   applyCaptionSettings,
+  captionLayout,
   CAPTION_OFF_ID,
   getCaptionStyleById,
-  type CaptionRender,
+  normalizeCaptionSettings,
   type CaptionSettings,
 } from "@/lib/captions/styles";
 import {
@@ -92,27 +93,6 @@ function resolveBackgroundMusic(
     trackId: track.id,
     url: musicAudioUrl,
     volume: settings.volume,
-  };
-}
-
-function moveCaptionBackgroundToActiveWord(render: CaptionRender): CaptionRender {
-  if (!render.background) {
-    return render;
-  }
-
-  return {
-    ...render,
-    activeWordBackground: render.background,
-    activeWordBackgroundPaddingX: render.backgroundPaddingX,
-    activeWordBackgroundPaddingY: render.backgroundPaddingY,
-    activeWordBackgroundRadius: render.backgroundRadius,
-    // Do not send a phrase-wide background to Remotion renders. Older bundles
-    // read this field as a whole-chunk box; the video should only highlight
-    // the currently spoken word.
-    background: null,
-    backgroundPaddingX: 0,
-    backgroundPaddingY: 0,
-    backgroundRadius: 0,
   };
 }
 
@@ -219,7 +199,9 @@ export function buildMainVideoInputProps(
 ): MainVideoInputProps {
   const edits = input.editDecisionList;
   if (edits) validateEditDecisionList(edits, input.scenes.map((s) => s.index), transcriptDurationSeconds(input.transcript));
-  const totalSec = edits ? edits.durationInFrames / VIDEO_FPS : input.targetDurationSeconds;
+  // Edit decisions are stored in source-audio frames; the finished video still
+  // has the user's selected runtime, even when TTS is slightly longer/shorter.
+  const totalSec = input.targetDurationSeconds;
   const usesFixedSceneTiming =
     input.sceneTimingMode === "equal" ||
     input.sceneTimingMode === "scene_duration";
@@ -238,14 +220,16 @@ export function buildMainVideoInputProps(
         });
   const sourceDurationSec = usesFixedSceneTiming
     ? totalSec
+    : edits
+      ? edits.sourceDurationSeconds
     : Math.max(
         0.1,
         transcriptDurationSeconds(input.transcript) ||
           aligned[aligned.length - 1]?.endSec ||
           totalSec,
       );
-  const timingScale = edits || usesFixedSceneTiming ? 1 : totalSec / sourceDurationSec;
-  const voicePlaybackRate = input.voiceAudioUrl && !edits
+  const timingScale = usesFixedSceneTiming ? 1 : totalSec / sourceDurationSec;
+  const voicePlaybackRate = input.voiceAudioUrl
     ? clampPlaybackRate(sourceDurationSec / totalSec)
     : 1;
   const durationInFrames = secondsToFrames(totalSec);
@@ -317,12 +301,9 @@ export function buildMainVideoInputProps(
     input.musicAudioUrl,
     input.musicSettings,
   );
-  const renderCaptionStyle = moveCaptionBackgroundToActiveWord(
-    applyCaptionSettings(
-      resolvedStyle.render,
-      input.captionSettings,
-    ),
-  );
+  const normalizedCaptionSettings = normalizeCaptionSettings(input.captionSettings);
+  const renderCaptionStyle = applyCaptionSettings(resolvedStyle.render, normalizedCaptionSettings);
+  const captionMetrics = captionLayout(input.aspect, normalizedCaptionSettings.size);
 
   if (backgroundMusic && process.env.VIDEO_MUSIC_DUCKING_ENABLED === "true") {
     const track = getMusicTrackById(input.musicTrackId);
@@ -342,6 +323,7 @@ export function buildMainVideoInputProps(
       : chunkTranscriptWords(captionWords, {
           maxWordsPerChunk: resolvedStyle.render.maxWordsPerChunk,
           locale: captionLocale,
+          maxTextUnits: Math.floor(captionMetrics.laneWidthPx * 2 / captionMetrics.fontSizePx),
         }).map((chunk) => ({
           text: chunk.text,
           startFrame: secondsToFrames(
@@ -389,6 +371,7 @@ export function buildMainVideoInputProps(
     captions: {
       ...(captionLocale ? { locale: captionLocale } : {}),
       styleId: resolvedStyle.id,
+      size: normalizedCaptionSettings.size,
       render: renderCaptionStyle,
       chunks,
     },

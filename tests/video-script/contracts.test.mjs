@@ -11,7 +11,10 @@ const locale = await loadScriptModule("lib/video-script/locale.ts");
 const plans = await loadScriptModule("lib/video-script/production-plan.ts");
 const schema = await loadScriptModule("lib/video-script/schema.ts");
 const parser = await loadScriptModule("lib/video-script/parse-script-pack.ts");
-let requests = [], responses = [], databaseRow, saved;
+let requests = [], responses = [], databaseRow, saved, analysisRequests = [], analysisResponse;
+const inputAnalysis = { sourceKind: "brief", delivery: "story", viewpoint: "third person", audience: "general",
+  tone: "warm", setting: "workshop", chronology: "repair then ride", requiredDetails: ["red bicycle"],
+  recurringSubject: "young rider with a red bicycle", visualBible: "Same rider, red bicycle, warm workshop light." };
 const mocks = [{ name: "script-external-doubles", setup(build) {
   build.onResolve({ filter: /^openai$/ }, () => ({ path: "openai", namespace: "mock" }));
   build.onResolve({ filter: /^@\/lib\/supabase\/admin$/ }, () => ({ path: "db", namespace: "mock" }));
@@ -21,6 +24,10 @@ const mocks = [{ name: "script-external-doubles", setup(build) {
 } }];
 globalThis.__scriptTest = {
   complete: async (request) => {
+    if (request.response_format?.json_schema?.name === "video_input_analysis_v1") {
+      analysisRequests.push(request);
+      return (Array.isArray(analysisResponse) ? analysisResponse.shift() : analysisResponse) ?? completion(inputAnalysis);
+    }
     requests.push(request);
     const result = responses.shift();
     if (!result) throw new Error("Unexpected provider call");
@@ -124,6 +131,52 @@ test("generation uses Luna none, strict JSON, bounded output and no planning by 
   assert.equal(result.productionPlan, undefined);
   assert.deepEqual(result.scenes.map((s) => s.voiceover), script.scenes.map((s) => s.voiceover));
   assert.equal(observations[0].cachedInputTokens, 20);
+});
+test("input analysis preserves direct supplied narration without inventing a story", async () => {
+  analysisResponse = completion({ ...inputAnalysis, sourceKind: "narration", delivery: "direct", viewpoint: "first person" });
+  responses = [completion(script)];
+  await generator.generateVideoScriptPack({ ...params, prompt: "I repair a bicycle, then explain how it works." });
+  assert.equal(analysisRequests.length, 1);
+  assert.equal(analysisRequests[0].response_format.json_schema.strict, true);
+  assert.match(requests[0].messages[1].content, /user provided source narration/);
+  assert.match(requests[0].messages[1].content, /direct format/);
+  assert.doesNotMatch(requests[0].messages[1].content, /Write a chronological story/);
+});
+test("explicit source-script setting overrides a brief classification", async () => {
+  analysisResponse = completion(inputAnalysis);
+  responses = [completion(script)];
+  await generator.generateVideoScriptPack({ ...params, scriptMode: true });
+  assert.match(requests[0].messages[1].content, /source narration/);
+});
+test("blank optional analysis fields do not fail a valid brief", async () => {
+  analysisResponse = completion({ ...inputAnalysis, audience: "  ", visualBible: "", requiredDetails: ["red bicycle", "", "red bicycle"] });
+  responses = [completion(script)];
+  await generator.generateVideoScriptPack(params);
+  assert.equal(analysisRequests.length, 1);
+  assert.equal(requests.length, 1);
+  assert.match(requests[0].messages[1].content, /none specified/);
+});
+test("malformed input analysis is repaired before Workflow retries", async () => {
+  analysisResponse = [completion({ sourceKind: "brief" }), completion(inputAnalysis)];
+  responses = [completion(script)];
+  await generator.generateVideoScriptPack(params);
+  assert.equal(analysisRequests.length, 2);
+  assert.equal(analysisRequests[1].max_completion_tokens, 2400);
+  assert.match(analysisRequests[1].messages[1].content, /Previous analysis was unusable/);
+  assert.equal(requests.length, 1);
+});
+test("incomplete input analysis gets one bounded internal retry", async () => {
+  analysisResponse = [completion(inputAnalysis, "length"), completion(inputAnalysis)];
+  responses = [completion(script)];
+  await generator.generateVideoScriptPack(params);
+  assert.equal(analysisRequests.length, 2);
+  assert.equal(requests.length, 1);
+});
+test("persistently invalid input analysis fails once without blaming the brief", async () => {
+  analysisResponse = completion({ sourceKind: "brief" });
+  await assert.rejects(generator.generateVideoScriptPack(params), /could not produce a valid input analysis after 2 attempts/);
+  assert.equal(analysisRequests.length, 2);
+  assert.equal(requests.length, 0);
 });
 test("rollback requests omit reasoning and preserve schemas", async () => {
   process.env.OPENAI_SCRIPT_MODEL = "gpt-4.1-mini";
@@ -321,7 +374,7 @@ test("parity rollout cannot accidentally run the redesigned editor", async () =>
 
 try {
   for (const { name, run } of cases) {
-    requests = []; responses = []; saved = undefined;
+    requests = []; responses = []; analysisRequests = []; analysisResponse = undefined; saved = undefined;
     for (const key of Object.keys(process.env)) if (key.startsWith("OPENAI_") || key.startsWith("VIDEO_SCRIPT_") || key === "VIDEO_SHOT_EDITING_ENABLED") delete process.env[key];
     process.env.OPENAI_API_KEY = "offline-test-key";
     await run();

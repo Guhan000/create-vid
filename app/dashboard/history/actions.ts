@@ -31,6 +31,7 @@ import type {
 import { dispatchVideoGenerationWorkflow } from "@/lib/video-workflow/dispatch";
 import { normalizeVideoStyleId } from "@/lib/video-styles/catalog";
 import { DEFAULT_STOCK_SETTINGS } from "@/lib/stock-video/types";
+import { normalizeCaptionSettings } from "@/lib/captions/styles";
 import { getGameplayClipById } from "@/lib/gameplay/catalog";
 import type { VideoHistoryItem } from "./types";
 
@@ -483,7 +484,7 @@ export async function retryVideoGeneration(
       musicTrackId: source.music_track_id,
       musicSettings: source.music_settings,
       captionStyleId: source.caption_style_id,
-      captionSettings: source.caption_settings,
+      captionSettings: normalizeCaptionSettings(source.caption_settings),
       transitionPreset: source.transition_preset,
       transformPreset: source.transform_preset,
     });

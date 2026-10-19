@@ -25,8 +25,7 @@ const PHRASE_BREAKS = /[,;:،؛、，：；]$/u;
  * short-form video: compact chunks that can expand during fast speech, with
  * breaks on punctuation or audible pauses so the visible text follows phrasing.
  *
- * We extend each chunk's `endSec` to just before the next chunk starts so
- * captions never go blank between chunks (no gaps).
+ * Brief word gaps stay readable; noticeable silence clears the caption.
  */
 export function chunkTranscriptWords(
   words: VideoGenerationTranscriptWord[],
@@ -35,13 +34,20 @@ export function chunkTranscriptWords(
     pauseSecBreakThreshold?: number;
     minReadableDurationSec?: number;
     locale?: string;
+    /** Approximate two-line capacity in full-width glyph units. */
+    maxTextUnits?: number;
   } = {
     maxWordsPerChunk: 3,
   },
 ): CaptionChunk[] {
-  const onlyWords: CaptionWord[] = words
+  const textUnits = (text: string) => Array.from(text).reduce((sum, char) =>
+    sum + (/\s/u.test(char) ? 0.3 : /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Arabic}\p{Script=Devanagari}\p{Script=Tamil}]/u.test(char) ? 1 : 0.62), 0);
+  const sourceWords: CaptionWord[] = words
     .filter((w) => w.type === "word" && w.text.trim().length > 0 && Number.isFinite(w.start) && Number.isFinite(w.end) && w.start >= 0 && w.end > w.start)
     .map((w) => ({ text: w.text.trim(), startSec: w.start, endSec: w.end }));
+  // Never invent word fragments or timestamps to make a line fit. The renderer
+  // keeps each transcript token intact and fits rare lane-wide tokens as a unit.
+  const onlyWords = sourceWords;
 
   if (onlyWords.length === 0 || options.maxWordsPerChunk <= 0) {
     return [];
@@ -69,6 +75,10 @@ export function chunkTranscriptWords(
 
   for (let i = 0; i < onlyWords.length; i++) {
     const current = onlyWords[i];
+    if (buffer.length && options.maxTextUnits &&
+      textUnits(joinCaptionWords([...buffer.map((word) => word.text), current.text], options.locale)) > options.maxTextUnits) {
+      flush();
+    }
     buffer.push(current);
 
     const durationSec = current.endSec - buffer[0].startSec;
@@ -95,12 +105,11 @@ export function chunkTranscriptWords(
   }
   flush();
 
-  // Stretch each chunk to right before the next one starts so captions never
-  // disappear between chunks during continuous speech.
+  // Keep only a short hold across connected speech; real pauses stay blank.
   for (let i = 0; i < chunks.length - 1; i++) {
     const nextStart = chunks[i + 1].startSec;
-    if (nextStart > chunks[i].endSec) {
-      chunks[i].endSec = Math.max(chunks[i].endSec, nextStart - 0.02);
+    if (nextStart > chunks[i].endSec && nextStart - chunks[i].endSec <= 0.18) {
+      chunks[i].endSec = Math.max(chunks[i].endSec, nextStart);
     }
   }
 

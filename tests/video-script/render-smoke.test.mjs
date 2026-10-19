@@ -14,6 +14,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { bundle } from "@remotion/bundler";
 import { renderMedia, renderStill } from "@remotion/renderer";
+import sharp from "sharp";
 import { loadScriptModule } from "../../scripts/load-script-module.mjs";
 import { sampleVideoFrames } from "../../scripts/review-video-frames.mjs";
 
@@ -175,6 +176,40 @@ try {
     "Short tail must freeze the last decoded frame",
   );
   assert.notDeepEqual(holdEnd, hardCut);
+  const longWord = "understood".repeat(8);
+  const captionProps = {
+    ...sourceProps,
+    aspect: "9:16",
+    scenes: [still(1, 0, 30, "#000000")],
+    captions: {
+      ...sourceProps.captions,
+      styleId: "minimal",
+      size: "large",
+      render: { ...sourceProps.captions.render, color: "#FFFFFF", maxWordsPerChunk: 1 },
+      chunks: [{ text: longWord, startFrame: 0, endFrame: 30,
+        words: [{ text: longWord, startFrame: 0, endFrame: 30 }] }],
+    },
+  };
+  const captionStill = await renderStill({
+    serveUrl,
+    browserExecutable,
+    composition: { ...composition, width: 1080, height: 1920, props: captionProps },
+    inputProps: captionProps,
+    frame: 10,
+    imageFormat: "png",
+    logLevel: "error",
+  });
+  const captionPixels = await sharp(captionStill.buffer).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  let minX = 1080, maxX = 0, minY = 1920, maxY = 0;
+  for (let y = 0; y < 1920; y++) for (let x = 0; x < 1080; x++) {
+    const offset = (y * 1080 + x) * 3;
+    if (captionPixels.data[offset] < 160 || captionPixels.data[offset + 1] < 160 || captionPixels.data[offset + 2] < 160) continue;
+    minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+    minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+  }
+  assert.ok(minX >= 108 && maxX <= 972, `Caption crossed the safe lane: ${minX}-${maxX}`);
+  assert.ok(maxY - minY < 100, `A single word wrapped across lines: ${minY}-${maxY}`);
+  console.log("PASS real caption frame: one long word stays on one line inside the portrait safe lane");
   await renderMedia({
     serveUrl,
     browserExecutable,

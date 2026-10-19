@@ -146,6 +146,7 @@ export type VideoGenerationMusicSettings = {
 
 export type VideoGenerationCaptionSettings = {
   placement: "top" | "center" | "bottom";
+  size?: "small" | "standard" | "large";
   textColor: string;
   backgroundColor: string;
 };
@@ -197,6 +198,7 @@ export type VideoGenerationScene = {
   index: number;
   voiceover: string;
   imagePrompt: string;
+  videoPrompt?: string;
   stockSearchQuery?: string | null;
   image: VideoGenerationSceneImage | null;
   video?: VideoGenerationSceneVideo | null;

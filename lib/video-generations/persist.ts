@@ -24,6 +24,7 @@ function scenesFromScript(script: VideoScriptPack): VideoGenerationScene[] {
     index: scene.index,
     voiceover: scene.voiceover,
     imagePrompt: scene.imagePrompt,
+    ...(scene.videoPrompt ? { videoPrompt: scene.videoPrompt } : {}),
     stockSearchQuery: scene.stockSearchQuery ?? null,
     localizedStockSearchQuery: scene.localizedStockSearchQuery ?? null,
     image: null,
@@ -138,6 +139,18 @@ export async function persistTranscriptResult(
   }
 }
 
+/** Final-clip captions arrive during rendering; do not reset the job's lifecycle step. */
+export async function persistFinalCaptionTranscript(
+  generationId: string,
+  transcript: TranscriptionStepResult,
+): Promise<void> {
+  const { error } = await createAdminClient()
+    .from("video_generations")
+    .update({ transcript: transcriptFromStepResult(transcript) })
+    .eq("id", generationId);
+  if (error) throw new Error(`Failed to persist final caption transcript for ${generationId}: ${error.message}`);
+}
+
 export async function persistMusicResult(
   generationId: string,
   music: BackgroundMusicStepResult | null,
@@ -182,6 +195,7 @@ function scenesFromVisualResults(
       index: scene.index,
       voiceover: scene.voiceover,
       imagePrompt: scene.imagePrompt,
+      ...(scene.videoPrompt ? { videoPrompt: scene.videoPrompt } : {}),
       stockSearchQuery: scene.stockSearchQuery ?? null,
       localizedStockSearchQuery: scene.localizedStockSearchQuery ?? null,
       image: image
@@ -257,6 +271,7 @@ export async function persistImagesAndStartRendering(
     .from("video_generations")
     .update({
       scenes,
+      full_voiceover_script: script.fullVoiceoverScript,
       current_step: "rendering",
     })
     .eq("id", generationId);
@@ -311,6 +326,7 @@ export async function persistAvatarVideoAndStartRendering(
     .from("video_generations")
     .update({
       scenes,
+      full_voiceover_script: script.fullVoiceoverScript,
       current_step: "rendering",
     })
     .eq("id", generationId);

@@ -5,6 +5,7 @@ import { buildImageStylePrompt } from "@/lib/video-styles/catalog";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { mp4VideoDuration } from "@/lib/video-quality/mp4-duration";
 import { fitEditedClip } from "@/lib/remotion/edit-decisions";
+import { continuesPlannedVisual } from "@/lib/scene-images/continuity";
 
 export type SceneVideoResult = {
   sceneIndex: number;
@@ -47,6 +48,7 @@ export function fullAiClipDurationSeconds(params: {
 
 export function composeImageToVideoPrompt(params: {
   imagePrompt: string;
+  videoPrompt?: string;
   videoStyle: string | null;
   clipDurationSeconds: number;
 }): string {
@@ -54,14 +56,15 @@ export function composeImageToVideoPrompt(params: {
   return [
     "Animate the provided image into a polished short-form video clip.",
     `Clip length: ${params.clipDurationSeconds} seconds.`,
-    params.imagePrompt.trim(),
+    `Source frame and stable visual facts: ${params.imagePrompt.trim()}`,
+    params.videoPrompt?.trim() ? `Motion direction: ${params.videoPrompt.trim()}` : "Motion direction: animate the scene's single main action naturally.",
     stylePrompt
       ? `${stylePrompt} Preserve this style exactly; do not change the character design, wardrobe, environment, palette, or lighting from the source image.`
       : "Preserve the source image's visual style, palette, lighting, environment, and subject identity.",
     "Subject/action/setting: follow the scene direction above; keep the source subject recognizable throughout.",
-    "Camera: preserve the source framing and use one slow, controlled camera move, not simultaneous pan, orbit and zoom.",
+    "Camera: preserve recognizable source framing. Follow only the requested shot motion; otherwise use one slow controlled move, not simultaneous pan, orbit and zoom.",
     "Lighting/environment: retain the source lighting and palette; only subtle physically plausible environmental motion.",
-    "Start pose: match the supplied first frame. End pose: settle naturally after the described action, without a new subject or scene cut.",
+    "Start pose: match the supplied first frame. End pose: settle naturally after one described action, preserving all identity, wardrobe, props and spatial relationships. No new subject or scene cut.",
     "Identity constraints: preserve face, anatomy, clothing, product geometry and distinguishing details. Avoid extra limbs, warped hands, morphing faces and flicker.",
     "No captions, no subtitles, no UI, no logos, no watermarks, no generated text overlays.",
     "No audio is needed; final voiceover and background music are added separately.",
@@ -76,6 +79,7 @@ export async function generateAndPersistSceneVideo(params: {
   sceneIndex: number;
   imageUrl: string;
   prompt: string;
+  videoPrompt?: string;
   videoStyle: string | null;
   durationSeconds: number;
   resolution: PVideoResolution;
@@ -92,10 +96,12 @@ export async function generateAndPersistSceneVideo(params: {
   const resolution = useV2 ? (preview ? "720p" : "1080p") : params.resolution;
   let lastFrameImageUrl = params.lastFrameImageUrl;
   if (useV2 && !lastFrameImageUrl && process.env.VIDEO_PVIDEO2_END_FRAME_ENABLED === "true") {
-    const { data, error } = await createAdminClient().from("video_generations").select("scenes")
+    const { data, error } = await createAdminClient().from("video_generations").select("scenes, production_plan, edit_decision_list")
       .eq("id", params.generationId).eq("user_id", params.userId).single();
     if (error || !data) throw new Error("Could not read the next scene's ending-frame reference.");
-    lastFrameImageUrl = data.scenes?.find((scene) => scene.index === params.sceneIndex + 1)?.image?.url;
+    if (data.edit_decision_list && continuesPlannedVisual(data.production_plan?.shots, params.sceneIndex + 1)) {
+      lastFrameImageUrl = data.scenes?.find((scene) => scene.index === params.sceneIndex + 1)?.image?.url;
+    }
   }
   async function candidate(durationSeconds: number) {
     const result = await generatePVideoUrl({
@@ -104,6 +110,7 @@ export async function generateAndPersistSceneVideo(params: {
       saveAudio: false,
       prompt: composeImageToVideoPrompt({
         imagePrompt: params.prompt,
+        videoPrompt: params.videoPrompt,
         videoStyle: params.videoStyle,
         clipDurationSeconds: durationSeconds,
       }),

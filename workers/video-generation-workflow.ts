@@ -20,6 +20,7 @@ import type {
   VideoGenerationTranscript,
 } from "../lib/types/database";
 import type { VideoScriptPack } from "../lib/video-script/types";
+import { continuesPreviousVisual } from "../lib/scene-images/continuity";
 import { presenterSpeechTargetDurationSeconds } from "../lib/video-workflow/presenter-timing";
 import type {
   VideoGenerationWorkflowPayload,
@@ -478,7 +479,7 @@ async function generateImages(params: {
     ];
   }
 
-  const generateSceneImage = (scene: VideoScriptPack["scenes"][number]) =>
+  const generateSceneImage = (scene: VideoScriptPack["scenes"][number], referenceImages?: string[]) =>
     executorStep<SceneImageResult>(
       step,
       env,
@@ -489,6 +490,7 @@ async function generateImages(params: {
           userId,
           generationId,
           sceneIndex: scene.index,
+          referenceImages,
           prompt: scene.imagePrompt,
           promptMode: "styled",
           videoStyle,
@@ -500,9 +502,18 @@ async function generateImages(params: {
         },
       },
     );
-  return generationMode === "full_ai"
-    ? await generatePremiumImages(script.scenes, generateSceneImage)
-    : await Promise.all(script.scenes.map(generateSceneImage));
+  if (!script.scenes.some((scene) => continuesPreviousVisual(script, scene.index))) {
+    return generationMode === "full_ai"
+      ? await generatePremiumImages(script.scenes, (scene) => generateSceneImage(scene))
+      : await Promise.all(script.scenes.map((scene) => generateSceneImage(scene)));
+  }
+  const images: SceneImageResult[] = [];
+  for (const scene of script.scenes) {
+    const previous = images.at(-1);
+    images.push(await generateSceneImage(scene,
+      previous && continuesPreviousVisual(script, scene.index) ? [previous.imageUrl] : undefined));
+  }
+  return images;
 }
 
 async function generateVideos(params: {
@@ -586,6 +597,7 @@ async function generateVideos(params: {
               sceneIndex: scene.index,
               imageUrl: image.imageUrl,
               prompt: scene.imagePrompt,
+              videoPrompt: scene.videoPrompt,
               videoStyle,
               durationSeconds:
                 clipDurationBySceneIndex.get(scene.index) ?? defaultClipDuration,
@@ -730,61 +742,69 @@ async function generateVideos(params: {
         "Talking-character generation is missing its Flux character image.",
       );
     }
-    return await Promise.all(
-      script.scenes.map(async (scene) => {
-        const sceneIdPadded = String(scene.index).padStart(2, "0");
-        const targetDurationSeconds = presenterClipDuration;
-        const speechTargetDurationSeconds =
-          presenterSpeechTargetDurationSeconds(targetDurationSeconds);
-        const sceneVoice = await executorStep<VoiceoverStepResult>(
-          step,
-          env,
-          `generate-talking-character-scene-voice-${sceneIdPadded}`,
-          {
-            action: "generate_voice",
-            payload: {
-              userId,
-              generationId,
-              text: scene.voiceover,
-              elevenLabsVoiceId: payload.elevenLabsVoiceId!,
-              audioFilename: `voiceover-scene-${sceneIdPadded}.mp3`,
-              targetDurationSeconds: speechTargetDurationSeconds,
-              maxDurationSeconds: targetDurationSeconds,
-              narrationLocale: payload.narrationLocale,
-              voiceDeliveryStyle: payload.voiceDeliveryStyle,
-            },
+    const talkingCharacterVideos: SceneVideoResult[] = [];
+    // Each scene performs its own ElevenLabs TTS request. Keep these
+    // sequential so one video cannot consume several shared TTS slots.
+    for (const scene of script.scenes) {
+      const sceneIdPadded = String(scene.index).padStart(2, "0");
+      const targetDurationSeconds = presenterClipDuration;
+      const speechTargetDurationSeconds =
+        presenterSpeechTargetDurationSeconds(targetDurationSeconds);
+      const sceneVoice = await executorStep<VoiceoverStepResult & { spokenText?: string }>(
+        step,
+        env,
+        `generate-talking-character-scene-voice-${sceneIdPadded}`,
+        {
+          action: "generate_voice",
+          payload: {
+            userId,
+            generationId,
+            text: scene.voiceover,
+            elevenLabsVoiceId: payload.elevenLabsVoiceId!,
+            audioFilename: `voiceover-scene-${sceneIdPadded}.mp3`,
+            targetDurationSeconds: speechTargetDurationSeconds,
+            maxDurationSeconds: targetDurationSeconds,
+            fitPresenterScene: true,
+            narrationLocale: payload.narrationLocale,
+            voiceDeliveryStyle: payload.voiceDeliveryStyle,
           },
+        },
+      );
+      if (!sceneVoice.audioUrl) {
+        throw new Error(
+          `Talking-character scene ${scene.index} voice requires a public audio URL.`,
         );
-        if (!sceneVoice.audioUrl) {
-          throw new Error(
-            `Talking-character scene ${scene.index} voice requires a public audio URL.`,
-          );
-        }
-        return await executorStep<SceneVideoResult>(
-          step,
-          env,
-          `generate-talking-character-video-scene-${sceneIdPadded}`,
-          {
-            action: "generate_talking_character_video",
-            payload: {
-              userId,
-              generationId,
-              sceneIndex: scene.index,
-              image,
-              prompt,
-              script,
-              speechText: scene.voiceover,
-              voiceSource,
-              audioUrl: sceneVoice.audioUrl,
-              audioDurationSeconds:
-                sceneVoice.audioDurationSecs ?? targetDurationSeconds,
-              targetDurationSeconds,
-              resolution,
-            },
+      }
+      if (sceneVoice.spokenText && sceneVoice.spokenText !== scene.voiceover) {
+        scene.voiceover = sceneVoice.spokenText;
+        script.fullVoiceoverScript = script.scenes.map((part) => part.voiceover).join(" ");
+      }
+      const sceneVideo = await executorStep<SceneVideoResult>(
+        step,
+        env,
+        `generate-talking-character-video-scene-${sceneIdPadded}`,
+        {
+          action: "generate_talking_character_video",
+          payload: {
+            userId,
+            generationId,
+            sceneIndex: scene.index,
+            image,
+            prompt,
+            script,
+            speechText: scene.voiceover,
+            voiceSource,
+            audioUrl: sceneVoice.audioUrl,
+            audioDurationSeconds:
+              sceneVoice.audioDurationSecs ?? targetDurationSeconds,
+            targetDurationSeconds,
+            resolution,
           },
-        );
-      }),
-    );
+        },
+      );
+      talkingCharacterVideos.push(sceneVideo);
+    }
+    return talkingCharacterVideos;
   }
 
   return [];
@@ -931,7 +951,7 @@ export class VideoGenerationWorkflow extends WorkflowEntrypoint<
         PERSIST_RETRY,
       );
 
-      const voice = payload.elevenLabsVoiceId && !usesPresenterSceneVoice
+      let voice = payload.elevenLabsVoiceId && !usesPresenterSceneVoice
         ? await executorStep<VoiceoverStepResult>(
             step,
             this.env,
@@ -1000,6 +1020,30 @@ export class VideoGenerationWorkflow extends WorkflowEntrypoint<
             payload: { script, durationSeconds: payload.durationSeconds },
           },
         );
+      }
+
+      if (voice) {
+        const corrected = await executorStep<Awaited<ReturnType<typeof import("../lib/video-script/reconcile-narration").reconcileNarrationTiming>>>(
+          step, this.env, "reconcile-narration-timing", { action: "reconcile_narration_timing",
+            payload: { script, transcript, voice, targetSeconds: payload.durationSeconds,
+              userId: payload.userId, generationId: payload.generationId,
+              narrationLocale: script.narrationLocale ?? payload.narrationLocale ?? "en-US", voiceDeliveryStyle: payload.voiceDeliveryStyle ?? "auto",
+              generationMode: payload.generationMode, videoStyle: payload.videoStyle, aspect: payload.aspect,
+              mediaMode: payload.generationMode === "moving_ai" ? "moving" :
+                payload.generationMode === "full_ai" || payload.generationMode === "stock" ? payload.generationMode : undefined },
+          },
+        );
+        if (corrected.revised) {
+          script = corrected.script;
+          voice = corrected.voice;
+          transcript = corrected.transcript;
+          await executorStep(step, this.env, "persist-timing-revised-script", {
+            action: "persist_script", payload: { generationId: payload.generationId, script, nextStep: "voicing" },
+          }, PERSIST_RETRY);
+          await executorStep(step, this.env, "persist-timing-revised-voice", {
+            action: "persist_voice", payload: { generationId: payload.generationId, voice },
+          }, PERSIST_RETRY);
+        }
       }
 
       await executorStep(
@@ -1079,13 +1123,7 @@ export class VideoGenerationWorkflow extends WorkflowEntrypoint<
           payload.talkingCharacterVoiceSource !== "video") &&
           persistedScenes.length > 1);
 
-      const inputProps = await executorStep<MainVideoInputProps>(
-        step,
-        this.env,
-        "build-remotion-input-props",
-        {
-          action: "build_remotion_input",
-          payload: {
+      const renderInput: Extract<VideoWorkflowExecutorRequest, { action: "build_remotion_input" }>["payload"] = {
             editDecisionList: script.editDecisionList,
             narrationLocale: payload.narrationLocale,
             aspect: payload.aspect,
@@ -1097,11 +1135,7 @@ export class VideoGenerationWorkflow extends WorkflowEntrypoint<
             musicTrackId: payload.musicTrackId,
             musicAudioUrl: music?.audioUrl ?? null,
             musicSettings: payload.musicSettings,
-            captionStyleId:
-              payload.generationMode === "gameplay" &&
-              (!payload.captionStyleId || payload.captionStyleId === "off")
-                ? "tiktok"
-                : payload.captionStyleId,
+            captionStyleId: payload.captionStyleId,
             captionSettings: payload.captionSettings,
             transitionPreset: renderTransitionPreset(payload),
             transformPreset: renderTransformPreset(payload),
@@ -1111,10 +1145,6 @@ export class VideoGenerationWorkflow extends WorkflowEntrypoint<
               payload.generationMode === "avatar" ||
               payload.generationMode === "talking_character" ||
               payload.generationMode === "gameplay",
-            syncSceneVideoToTarget:
-              payload.generationMode === "talking_character" &&
-                payload.talkingCharacterVoiceSource !== "video" &&
-                persistedScenes.length === 1,
             loopSceneVideo:
               payload.generationMode === "gameplay" &&
               payload.durationSeconds > 30,
@@ -1124,10 +1154,26 @@ export class VideoGenerationWorkflow extends WorkflowEntrypoint<
                 : payload.generationMode === "avatar"
                   ? "scene_duration"
                   : "transcript",
-          },
-        },
-        PERSIST_RETRY,
-      );
+      };
+      const presenterCaptions =
+        (payload.generationMode === "avatar" || payload.generationMode === "talking_character") &&
+        renderInput.captionStyleId && renderInput.captionStyleId !== "off";
+      if (presenterCaptions) {
+        const preliminaryProps = await executorStep<MainVideoInputProps>(step, this.env,
+          "build-preliminary-presenter-input", { action: "build_remotion_input", payload: renderInput }, PERSIST_RETRY);
+        const finalTranscript = await executorStep<TranscriptionStepResult>(step, this.env,
+          "transcribe-final-presenter-clips", {
+            action: "transcribe_final_scene_videos",
+            payload: { inputProps: preliminaryProps, languageCode: payload.narrationLocale },
+          }, DEFAULT_RETRY);
+        await executorStep(step, this.env, "persist-final-caption-transcript", {
+          action: "persist_final_caption_transcript",
+          payload: { generationId: payload.generationId, transcript: finalTranscript },
+        }, PERSIST_RETRY);
+        renderInput.transcript = normalizeTranscript(finalTranscript);
+      }
+      const inputProps = await executorStep<MainVideoInputProps>(step, this.env,
+        "build-remotion-input-props", { action: "build_remotion_input", payload: renderInput }, PERSIST_RETRY);
 
       const renderHandle = await executorStep<LambdaRenderHandle>(
         step,

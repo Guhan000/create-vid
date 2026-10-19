@@ -7,6 +7,7 @@ import { uploadPublicVideo } from "@/lib/r2/upload-public-video";
 import type { VideoScriptPack } from "@/lib/video-script/types";
 import type { SceneImageResult } from "@/lib/scene-images/persist-scene-image";
 import type { SceneVideoResult } from "./persist-scene-video";
+import { assertPresenterClipCoversSpeech, assertPresenterClipPlaybackPace, mp4VideoDuration } from "@/lib/video-quality/mp4-duration";
 
 export type TalkingCharacterQualityId = "high" | "ultra_high";
 export type TalkingCharacterVoiceSource = "manual" | "video";
@@ -61,53 +62,6 @@ export function composeTalkingCharacterVideoPrompt(params: {
   ]
     .filter(Boolean)
     .join(" ");
-}
-
-function parseMp4DurationSeconds(buffer: Buffer): number | null {
-  function readBoxSize(offset: number, end: number): { size: number; header: number } | null {
-    if (offset + 8 > end) return null;
-    const size32 = buffer.readUInt32BE(offset);
-    if (size32 === 0) return { size: end - offset, header: 8 };
-    if (size32 === 1) {
-      if (offset + 16 > end) return null;
-      const size64 = buffer.readBigUInt64BE(offset + 8);
-      if (size64 > BigInt(Number.MAX_SAFE_INTEGER)) return null;
-      return { size: Number(size64), header: 16 };
-    }
-    return { size: size32, header: 8 };
-  }
-
-  function findMvhd(start: number, end: number): number | null {
-    let offset = start;
-    while (offset + 8 <= end) {
-      const box = readBoxSize(offset, end);
-      if (!box || box.size < box.header || offset + box.size > end) return null;
-      const type = buffer.toString("ascii", offset + 4, offset + 8);
-      if (type === "mvhd") return offset + box.header;
-      if (type === "moov") {
-        const nested = findMvhd(offset + box.header, offset + box.size);
-        if (nested != null) return nested;
-      }
-      offset += box.size;
-    }
-    return null;
-  }
-
-  const mvhd = findMvhd(0, buffer.length);
-  if (mvhd == null || mvhd + 20 > buffer.length) return null;
-  const version = buffer.readUInt8(mvhd);
-  const timingOffset = version === 1 ? mvhd + 20 : mvhd + 12;
-  if (version !== 0 && version !== 1) return null;
-  if (timingOffset + (version === 1 ? 12 : 8) > buffer.length) return null;
-
-  const timescale = buffer.readUInt32BE(timingOffset);
-  if (!Number.isFinite(timescale) || timescale <= 0) return null;
-  const duration =
-    version === 1
-      ? Number(buffer.readBigUInt64BE(timingOffset + 4))
-      : buffer.readUInt32BE(timingOffset + 4);
-  const seconds = duration / timescale;
-  return Number.isFinite(seconds) && seconds > 0 ? seconds : null;
 }
 
 export async function generateAndPersistTalkingCharacterVideo(params: {
@@ -166,7 +120,11 @@ export async function generateAndPersistTalkingCharacterVideo(params: {
     throw new Error("P-Video returned an empty talking-character video body.");
   }
   const videoBuffer = Buffer.from(arrayBuffer);
-  const actualDurationSeconds = parseMp4DurationSeconds(videoBuffer);
+  const actualDurationSeconds = mp4VideoDuration(videoBuffer);
+  if (params.voiceSource === "manual") {
+    assertPresenterClipCoversSpeech(actualDurationSeconds, params.audioDurationSeconds);
+  }
+  assertPresenterClipPlaybackPace(actualDurationSeconds, params.targetDurationSeconds);
 
   const sceneIndex = params.sceneIndex ?? 1;
   const sceneIdPadded = String(sceneIndex).padStart(2, "0");
@@ -196,13 +154,7 @@ export async function generateAndPersistTalkingCharacterVideo(params: {
     sourceId: params.voiceSource,
     sourceUrl: params.image.imageUrl,
     thumbnailUrl: params.image.imageUrl,
-    sourceDurationSeconds:
-      actualDurationSeconds ??
-      (params.voiceSource === "manual"
-        ? params.audioDurationSeconds && params.audioDurationSeconds > 0
-          ? params.audioDurationSeconds
-          : params.targetDurationSeconds
-        : params.targetDurationSeconds),
+    sourceDurationSeconds: actualDurationSeconds,
     searchQuery: params.script.title,
     muted: params.voiceSource === "manual" && params.sceneIndex == null,
   };

@@ -1,4 +1,4 @@
-import type { CaptionRender } from "../lib/captions/styles";
+import { captionLayout, type CaptionRender, type CaptionSize } from "../lib/captions/styles";
 import type { RenderCaptionChunk } from "../lib/remotion/types";
 import {
   AbsoluteFill,
@@ -22,9 +22,12 @@ export const CaptionTrack: React.FC<{
   chunks: RenderCaptionChunk[];
   render: CaptionRender;
   locale?: string;
-}> = ({ chunks, render, locale }) => {
+  size?: CaptionSize;
+}> = ({ chunks, render, locale, size = "standard" }) => {
   const frame = useCurrentFrame();
-  const { height } = useVideoConfig();
+  const { width, height } = useVideoConfig();
+  const aspect = width > height ? "16:9" : width === height ? "1:1" : "9:16";
+  const layout = captionLayout(aspect, size);
   const [fontFamily, setFontFamily] = useState<string | null>(null);
   const [fontHandle] = useState(() =>
     locale && chunks.length ? delayRender("Load narration-script font") : null,
@@ -55,8 +58,6 @@ export const CaptionTrack: React.FC<{
     return null;
   }
 
-  const baseFontSize = height / 18;
-
   return (
     <AbsoluteFill
       style={{
@@ -71,16 +72,20 @@ export const CaptionTrack: React.FC<{
         dir={locale ? (captionIsRtl(locale) ? "rtl" : "ltr") : undefined}
         style={{
           position: "absolute",
+          left: "50%",
           top: `${render.positionY * 100}%`,
-          transform: "translateY(-50%)",
-          maxWidth: "82%",
+          transform: "translate(-50%, -50%)",
+          width: layout.laneWidthPx,
+          maxWidth: "80%",
           textAlign: "center",
+          boxSizing: "border-box",
         }}
       >
         <CaptionChunkView
           chunk={active}
           frame={frame}
-          baseFontSize={baseFontSize}
+          baseFontSize={layout.fontSizePx}
+          laneWidthPx={layout.laneWidthPx}
           render={
             fontFamily
               ? {

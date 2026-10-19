@@ -1,6 +1,6 @@
 import { DEFAULT_OG_IMAGE, SITE_DESCRIPTION, SITE_NAME, SITE_TITLE, SITE_URL } from "@/lib/seo/site";
 import type { Metadata, Viewport } from "next";
-import { Hanken_Grotesk, JetBrains_Mono, Space_Grotesk } from "next/font/google";
+import { Hanken_Grotesk, JetBrains_Mono, Noto_Color_Emoji, Space_Grotesk } from "next/font/google";
 import "./globals.css";
 import Script from "next/script";
 
@@ -14,6 +14,10 @@ export const viewport: Viewport = {
 const displayFont = Space_Grotesk({ subsets: ["latin"], variable: "--font-space-grotesk", display: "swap" });
 const bodyFont = Hanken_Grotesk({ subsets: ["latin"], variable: "--font-hanken-grotesk", display: "swap" });
 const monoFont = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains-mono", display: "swap" });
+// Flag glyphs for language pickers and the landing language section (`font-cv-flag`).
+// Windows ships no flag emoji; unicode-range limits the fetch to the flag chunk, and
+// only pages that render a flag download it.
+const flagFont = Noto_Color_Emoji({ weight: "400", subsets: ["emoji"], variable: "--font-cv-flag", display: "block", preload: false });
 
 // Site-wide defaults. Pages override title/description/canonical/openGraph;
 // Next merges openGraph shallowly, so pages that set it pass a full object.
@@ -76,7 +80,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${displayFont.variable} ${bodyFont.variable} ${monoFont.variable}`}>
+    <html lang="en" className={`${displayFont.variable} ${bodyFont.variable} ${monoFont.variable} ${flagFont.variable}`}>
       <head>
         <Script
           data-website-id="dfid_meWtFiHOO0S8p8ITKGca8"

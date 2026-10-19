@@ -4,6 +4,7 @@ import { SpotlightLayer } from "./SpotlightLayer";
 import { HoverVideo } from "./HoverVideo";
 import { SAMPLES, type Sample } from "./landing-samples";
 import { ArrowRight, Check } from "lucide-react";
+import { NARRATION_LANGUAGE_COUNT_LABEL } from "@/lib/video-script/language-display";
 
 function FormatBadges({ formats }: { formats: string[] }): React.ReactElement {
   return (
@@ -147,7 +148,7 @@ export function LandingFeatures(): React.ReactElement {
               <p className="mt-2 max-w-[46ch] text-body leading-relaxed text-cv-text-secondary">
                 Narrated shorts from a one-line brief. The pipeline writes the
                 script, records the voice, times the captions and scores the
-                music - no camera required.
+                music - in {NARRATION_LANGUAGE_COUNT_LABEL} languages, no camera required.
               </p>
               <ul className="mt-4 flex flex-wrap gap-2">
                 {["Script", "Voice", "Captions", "Music"].map((s) => (

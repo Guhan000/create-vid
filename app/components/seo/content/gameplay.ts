@@ -1,10 +1,12 @@
 import { SAMPLES } from "../../landing/landing-samples";
 import type { ModePageContent } from "../mode-pages";
 import { COST_60, STARTER_PLAN, n, perMonth } from "@/lib/content/video-costs";
+import { NARRATION_LANGUAGE_COUNT_LABEL as LANGUAGES } from "@/lib/video-script/language-display";
+import { CAPTION_LOOK_COUNT } from "@/lib/captions/styles";
 
 export const GAMEPLAY_PAGE: ModePageContent = {
   path: "/gameplay-videos",
-  updatedAt: "2026-10-10",
+  updatedAt: "2026-10-19",
   dashboardHref: "/dashboard/create/gameplay",
   breadcrumb: "Gameplay videos",
   gradientClass: "bg-cv-mode-gameplay",
@@ -33,7 +35,7 @@ export const GAMEPLAY_PAGE: ModePageContent = {
     facts: [
       { value: "5", label: "games" },
       { value: "25", label: "gameplay clips" },
-      { value: "8", label: "caption looks" },
+      { value: String(CAPTION_LOOK_COUNT), label: "caption looks" },
       { value: "9:16", label: "native format" },
     ],
   },
@@ -117,7 +119,7 @@ export const GAMEPLAY_PAGE: ModePageContent = {
     items: [
       { icon: "games", title: "5 games, 25 clips", body: "Minecraft, Subway Surfer, Temple Run, GTA 5 and Steep Surfing, licensed and pre-cut for vertical video." },
       { icon: "script", title: "Story scripts with a turn", body: "Paste a post and CreatVid tightens it to your length, or give it a premise and it writes a story with a hook, build-up and twist." },
-      { icon: "voice", title: "Narrators for long stories", body: "ElevenLabs voices that stay clear at a fast pace. Keep one per channel so viewers recognize the storyteller." },
+      { icon: "voice", title: "Narrators for long stories", body: `ElevenLabs voices that stay clear at a fast pace, in ${LANGUAGES} languages. Keep one per channel so viewers recognize the storyteller.` },
       { icon: "captions", title: "Bold, synced captions", body: "Big word-by-word captions over the gameplay, the signature look of the format." },
       { icon: "music", title: "Background music", body: "Energetic tracks mixed low under the narration." },
       { icon: "format", title: "Native 9:16", body: "Built vertical for TikTok, YouTube Shorts and Instagram Reels." },
@@ -208,6 +210,10 @@ export const GAMEPLAY_PAGE: ModePageContent = {
     {
       q: "How much does it cost?",
       a: `Plans start at $${STARTER_PLAN.monthlyPrice}/month with ${n(STARTER_PLAN.credits)} credits. A 60-second story video uses about ${n(COST_60.gameplay)} credits, so that's roughly ${perMonth(COST_60.gameplay)} a month. Longer stories work best split into parts, with Part 1 ending just before the twist.`,
+    },
+    {
+      q: "Can I make gameplay stories in other languages?",
+      a: `Yes. Choose from ${LANGUAGES} narration languages: the story is written in that language, narrated in it, and the big word-by-word captions follow it, including right-to-left and CJK scripts. It is an easy way to run the same format for a Spanish or Hindi audience.`,
     },
   ],
   cta: {

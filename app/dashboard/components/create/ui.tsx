@@ -311,6 +311,7 @@ export function OptionCard({
  */
 export function SettingRow({
   icon: Icon,
+  leading,
   label,
   value,
   detail,
@@ -318,6 +319,8 @@ export function SettingRow({
   onClick,
 }: {
   icon: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
+  /** Replaces the icon inside the well, e.g. a language flag. */
+  leading?: React.ReactNode;
   label: string;
   value: string;
   detail?: string;
@@ -334,7 +337,7 @@ export function SettingRow({
       className="group flex w-full min-w-0 items-center gap-3 rounded-lg border border-cv-border bg-cv-bg-card p-3.5 text-left transition-colors duration-fast ease-cv hover:border-cv-border-strong hover:bg-cv-bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cv-bg-surface"
     >
       <span className="flex size-10 shrink-0 items-center justify-center rounded-md border border-cv-border bg-cv-bg-deep text-cv-text-secondary transition-colors duration-fast group-hover:text-cv-accent">
-        <Icon className="h-4 w-4" aria-hidden />
+        {leading ?? <Icon className="h-4 w-4" aria-hidden />}
       </span>
       <span className="min-w-0 flex-1">
         <span className="block text-caption text-cv-text-tertiary">{label}</span>

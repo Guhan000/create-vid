@@ -699,7 +699,7 @@ export const POSTS: BlogPost[] = [
     ],
     author: "author",
     publishedAt: "2026-10-08",
-    updatedAt: "2026-10-08",
+    updatedAt: "2026-10-19",
     readingMinutes: 10,
     cover: {
       video: contentAssetUrl("blog/faceless-shorts/cover.mp4"),
@@ -854,7 +854,7 @@ export const POSTS: BlogPost[] = [
     ],
     author: "author",
     publishedAt: "2026-10-06",
-    updatedAt: "2026-10-10",
+    updatedAt: "2026-10-19",
     readingMinutes: 8,
     cover: {
       video: contentAssetUrl("blog/reddit-story-videos/anatomy.mp4"),

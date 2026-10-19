@@ -116,11 +116,16 @@ export type VideoWorkflowExecutorRequest =
         audioFilename?: string;
         targetDurationSeconds?: number;
         maxDurationSeconds?: number;
+        fitPresenterScene?: boolean;
         narrationLocale?: string;
         voiceDeliveryStyle?: VoiceDeliveryStyle;
       };
     }
   | { action: "persist_voice"; payload: { generationId: string; voice: VoiceoverStepResult } }
+  | {
+      action: "reconcile_narration_timing";
+      payload: Parameters<typeof import("@/lib/video-script/reconcile-narration").reconcileNarrationTiming>[0];
+    }
   | {
       action: "transcribe_voice";
       payload: { audioUrl: string; narrationLocale?: string };
@@ -172,6 +177,7 @@ export type VideoWorkflowExecutorRequest =
         aspect: VideoGenerationAspect;
         imageQuality?: VideoGenerationImageQualityId | null;
         imageModelId?: VideoWorkflowImageModelId;
+        referenceImages?: string[];
       };
     }
   | {
@@ -200,6 +206,7 @@ export type VideoWorkflowExecutorRequest =
         sceneIndex: number;
         imageUrl: string;
         prompt: string;
+        videoPrompt?: string;
         videoStyle: string | null;
         durationSeconds: number;
         resolution: VideoWorkflowVideoResolution;
@@ -276,6 +283,14 @@ export type VideoWorkflowExecutorRequest =
         targetDurationSeconds: number;
         resolution: VideoWorkflowVideoResolution;
       };
+    }
+  | {
+      action: "transcribe_final_scene_videos";
+      payload: { inputProps: MainVideoInputProps; languageCode?: string };
+    }
+  | {
+      action: "persist_final_caption_transcript";
+      payload: { generationId: string; transcript: TranscriptionStepResult };
     }
   | {
       action: "build_remotion_input";

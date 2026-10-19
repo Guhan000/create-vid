@@ -5,7 +5,6 @@ import { cn } from "@/lib/utils";
 import {
   ASPECT_RATIOS,
   CAPTION_OPTIONS,
-  applyCaptionSettings,
   DEFAULT_CAPTION_SETTINGS,
   DEFAULT_MUSIC_SETTINGS,
   DEFAULT_VISUAL_TRANSFORM_PRESET,
@@ -20,7 +19,6 @@ import {
   MUSIC_MOODS,
   MUSIC_NONE_ID,
   type AspectRatioId,
-  type CaptionPlacement,
   type CaptionSettings,
   type DurationSecondsId,
   type MusicIntensity,
@@ -47,12 +45,16 @@ import {
 } from "@/lib/gameplay/catalog";
 import { estimateVideoCredits } from "@/lib/billing/credits";
 import { MAX_VIDEO_PROMPT_LENGTH } from "@/lib/video-script/limits";
-import { NarrationLanguageField } from "./NarrationLanguageField";
+import {
+  NarrationLanguageBar,
+  NarrationLanguagePickerContent,
+  NarrationLanguageRow,
+} from "@/app/dashboard/components/create/NarrationLanguage";
 import { VoiceDeliveryField } from "./VoiceDeliveryField";
 import type { VoiceDeliveryStyle } from "@/lib/elevenlabs/delivery-style";
 import { MusicDirectionFields } from "./MusicDirectionFields";
 import { availableVoiceChoice } from "@/lib/elevenlabs/voice-catalog-choice";
-import { captionIsRtl, captionPreviewSample } from "@/lib/captions/locale";
+import { CaptionPickerContent } from "@/app/dashboard/components/create/CaptionPickerContent";
 import { PickerModal } from "./PickerModal";
 import { VideoPreviewPanel } from "./VideoPreviewPanel";
 import {
@@ -71,6 +73,7 @@ import {
   Captions,
   ChevronDown,
   Gauge,
+  Languages,
   Loader2,
   Mic,
   Music,
@@ -98,7 +101,7 @@ const transitionPreviewSrc = (id: string): string =>
 const transformPreviewSrc = (id: string): string =>
   dashboardAssetUrl(`transforms/${id}.gif`);
 
-type PickerKind = "voice" | "music" | "caption" | "advanced";
+type PickerKind = "voice" | "music" | "caption" | "advanced" | "language";
 type VoiceTypeFilter =
   | "all"
   | "mine"
@@ -150,21 +153,6 @@ const INTENSITY_LABEL: Record<MusicIntensity, string> = {
   high: "Driving",
 };
 
-const CAPTION_PLACEMENTS: { id: CaptionPlacement; label: string }[] = [
-  { id: "top", label: "Top" },
-  { id: "center", label: "Center" },
-  { id: "bottom", label: "Bottom" },
-];
-
-const CAPTION_TEXT_COLORS = ["#FFFFFF", "#FDE047", "#BEF264", "#DFF7FF", "#FFEDD5"]; // design-tokens-ignore: caption content colors
-const CAPTION_BACKGROUND_COLORS = [
-  "#7C2D12", // design-tokens-ignore
-  "#1D4ED8", // design-tokens-ignore
-  "transparent",
-  "#000000", // design-tokens-ignore
-  "#111827", // design-tokens-ignore
-  "#052E16", // design-tokens-ignore
-];
 
 /** Option row inside pickers, per the design's voice modal: elevated card, gold outline + wash when selected. */
 function voiceRowClass(selected: boolean): string {
@@ -206,9 +194,13 @@ const GAMEPLAY_BRIEF_PLACEHOLDER =
 /** Small group labels inside pickers ("Recently used", "Selected voice", …). */
 const MONO_KICKER_CLASS = "text-caption font-medium text-cv-text-tertiary";
 
-/** Sticky picker footer + its primary button, per the design's modal footer. */
+/**
+ * Sticky picker footer + its primary button, per the design's modal footer.
+ * Negative bottom offset/margin cancel the scroll body's padding so the bar
+ * sits flush with the dialog edge instead of letting rows show beneath it.
+ */
 const MODAL_FOOTER_CLASS =
-  "sticky bottom-0 -mx-4 mt-4 flex items-center justify-between gap-4 border-t border-cv-border bg-cv-bg-elevated px-4 pb-2 pt-3 sm:-mx-6 sm:px-6 sm:py-4";
+  "sticky -bottom-4 -mx-4 -mb-4 mt-4 flex items-center justify-between gap-4 border-t border-cv-border bg-cv-bg-elevated px-4 py-3 sm:-bottom-5 sm:-mx-6 sm:-mb-5 sm:px-6 sm:py-4";
 const MODAL_FOOTER_BUTTON_CLASS = buttonClasses({ variant: "primary", size: "md", className: "min-h-11 sm:min-h-10" });
 
 function PlayingBars({ label }: { label: string }): React.ReactElement {
@@ -335,6 +327,8 @@ export function FacelessVideoForm({
     DEFAULT_CAPTION_SETTINGS,
   );
   const [picker, setPicker] = useState<PickerKind | null>(null);
+  /** Picker to reopen when the language picker was opened from inside another one. */
+  const [languageReturnTo, setLanguageReturnTo] = useState<PickerKind | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const previewCloseButtonRef = useRef<HTMLButtonElement | null>(null);
   const previewReturnFocusRef = useRef<HTMLElement | null>(null);
@@ -590,6 +584,18 @@ export function FacelessVideoForm({
     setSelectedVoiceId(null);
     setSelectedVoiceName("Choose a voice");
     setNarrationLocale(locale);
+  }
+
+  function openLanguageFromVoicePicker(): void {
+    voicePreviewAudioRef.current?.pause();
+    setVoicePreviewError(null);
+    setLanguageReturnTo("voice");
+    setPicker("language");
+  }
+
+  function closeLanguagePicker(): void {
+    setPicker(languageReturnTo);
+    setLanguageReturnTo(null);
   }
 
   function onVoiceDeliveryChange(style: VoiceDeliveryStyle): void {
@@ -962,7 +968,7 @@ export function FacelessVideoForm({
   const captionMeta =
     captionId === "off"
       ? "Captions disabled"
-      : `${captionSettings.placement} placement · ${captionSettings.textColor}`;
+      : `${captionSettings.placement[0].toUpperCase()}${captionSettings.placement.slice(1)} · ${captionSettings.size} size`;
   const selectedTransition =
     TRANSITION_PRESETS.find((preset) => preset.id === transitionPreset) ??
     TRANSITION_PRESETS[0];
@@ -1308,7 +1314,7 @@ export function FacelessVideoForm({
                 </div>
               </div>
               <div className="mt-4">
-                <NarrationLanguageField value={narrationLocale} onChange={onNarrationLocaleChange} family={isGameplay ? "gameplay" : "faceless"} />
+                <NarrationLanguageRow value={narrationLocale} onClick={() => setPicker("language")} />
               </div>
             </FormSection>
             {!isGameplay && videoType !== "stock" ? (
@@ -1382,7 +1388,9 @@ export function FacelessVideoForm({
                   />
                 ) : null}
               </SettingGrid>
-              <div className="mt-4"><VoiceDeliveryField value={voiceDeliveryStyle} onChange={onVoiceDeliveryChange} /></div>
+              <div className="mt-5 border-t border-cv-border pt-5">
+                <VoiceDeliveryField value={voiceDeliveryStyle} onChange={onVoiceDeliveryChange} />
+              </div>
             </FormSection>
               </div>
 
@@ -1441,13 +1449,18 @@ export function FacelessVideoForm({
           setPicker(null);
         }}
         size="wide"
+        icon={Mic}
         title="Narrator voice"
         description={`Search voices for ${narrationLocale}, hear a sample in that language, and choose your narrator.`}
       >
         <div className="flex h-full min-h-0 flex-col">
           <div className="space-y-3 border-b border-cv-border pb-4">
-            <NarrationLanguageField value={narrationLocale} onChange={onNarrationLocaleChange} family={isGameplay ? "gameplay" : "faceless"} compact />
-            <VoiceDeliveryField value={voiceDeliveryStyle} onChange={onVoiceDeliveryChange} />
+            <div className="space-y-4 rounded-lg border border-cv-border bg-cv-bg-deep/50 p-3 sm:p-4">
+              <NarrationLanguageBar value={narrationLocale} onChange={openLanguageFromVoicePicker} />
+              <div className="border-t border-cv-border pt-4">
+                <VoiceDeliveryField value={voiceDeliveryStyle} onChange={onVoiceDeliveryChange} />
+              </div>
+            </div>
             <label className={MODAL_SEARCH_CLASS}>
               <Search className="h-4 w-4 shrink-0 text-cv-text-tertiary" aria-hidden />
               <input
@@ -1721,6 +1734,7 @@ export function FacelessVideoForm({
           setPicker(null);
         }}
         size="wide"
+        icon={Music}
         title="Background music"
         description="Choose a reference track, then direct the instrumental music generated for your story."
       >
@@ -1938,188 +1952,42 @@ export function FacelessVideoForm({
         open={picker === "caption"}
         onClose={() => setPicker(null)}
         size="wide"
+        icon={Captions}
         title="Captions"
-        description="Choose a caption preset, then tune placement and colors for the final render."
+        description="Choose a caption style, placement, size, and readable color pair."
       >
-        <div className="flex h-full min-h-0 flex-col gap-4">
-          <div className="grid gap-4 rounded-lg border border-cv-border bg-cv-bg-deep/50 p-4 sm:grid-cols-3">
-            <div>
-              <p className="mb-2 text-label font-medium text-cv-text-primary">
-                Placement
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {CAPTION_PLACEMENTS.map((placement) => (
-                  <button
-                    key={placement.id}
-                    type="button"
-                    onClick={() =>
-                      setCaptionSettings((prev) => ({
-                        ...prev,
-                        placement: placement.id,
-                      }))
-                    }
-                    className={filterPillClass(captionSettings.placement === placement.id)}
-                  >
-                    {placement.label}
-                  </button>
-                ))}
-              </div>
-            </div>
+        <CaptionPickerContent
+          styleId={captionId}
+          onStyleChange={setCaptionId}
+          settings={captionSettings}
+          onSettingsChange={setCaptionSettings}
+          aspect={isGameplay ? "9:16" : aspect}
+          locale={narrationLocale}
+          onDone={() => setPicker(null)}
+        />
+      </PickerModal>
 
-            <div>
-              <p className="mb-2 text-label font-medium text-cv-text-primary">
-                Caption color
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {CAPTION_TEXT_COLORS.map((color) => (
-                  <button
-                    key={color}
-                    type="button"
-                    aria-label={`Use caption color ${color}`}
-                    onClick={() =>
-                      setCaptionSettings((prev) => ({
-                        ...prev,
-                        textColor: color,
-                      }))
-                    }
-                    className={cn(
-                      "size-8 rounded-full border-2 transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
-                      captionSettings.textColor === color
-                        ? "border-cv-accent ring-2 ring-cv-accent/30"
-                        : "border-cv-border hover:border-cv-border-strong",
-                    )}
-                    style={{ backgroundColor: color }}
-                  />
-                ))}
-                <input
-                  type="color"
-                  value={captionSettings.textColor}
-                  onChange={(e) =>
-                    setCaptionSettings((prev) => ({
-                      ...prev,
-                      textColor: e.target.value,
-                    }))
-                  }
-                  className="size-8 cursor-pointer rounded-full border border-cv-border bg-cv-bg-deep"
-                  aria-label="Pick custom caption color"
-                />
-              </div>
-            </div>
-
-            <div>
-              <p className="mb-2 text-label font-medium text-cv-text-primary">
-                Background
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {CAPTION_BACKGROUND_COLORS.map((color) => {
-                  const transparent = color === "transparent";
-                  return (
-                    <button
-                      key={color}
-                      type="button"
-                      aria-label={
-                        transparent ? "Use transparent caption background" : `Use ${color} background`
-                      }
-                      onClick={() =>
-                        setCaptionSettings((prev) => ({
-                          ...prev,
-                          backgroundColor: color,
-                        }))
-                      }
-                      className={cn(
-                        "h-8 min-w-8 rounded-full border-2 px-2 text-caption font-medium transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
-                        captionSettings.backgroundColor === color
-                          ? "border-cv-accent ring-2 ring-cv-accent/30"
-                          : "border-cv-border hover:border-cv-border-strong",
-                        transparent ? "bg-cv-bg-deep text-cv-text-tertiary" : "",
-                      )}
-                      style={transparent ? undefined : { backgroundColor: color }}
-                    >
-                      {transparent ? "None" : ""}
-                    </button>
-                  );
-                })}
-                <input
-                  type="color"
-                  value={
-                    captionSettings.backgroundColor === "transparent"
-                      ? "#000000" // design-tokens-ignore: color input fallback
-                      : captionSettings.backgroundColor
-                  }
-                  onChange={(e) =>
-                    setCaptionSettings((prev) => ({
-                      ...prev,
-                      backgroundColor: e.target.value,
-                    }))
-                  }
-                  className="size-8 cursor-pointer rounded-full border border-cv-border bg-cv-bg-deep"
-                  aria-label="Pick custom caption background"
-                />
-              </div>
-            </div>
-          </div>
-
-          <div className="cv-scrollbar-dashboard min-h-0 flex-1 overflow-y-auto pr-1">
-            <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {CAPTION_OPTIONS.map((c) => {
-                const selected = captionId === c.id;
-                return (
-                  <li key={c.id}>
-                    <button
-                      type="button"
-                      onClick={() => setCaptionId(c.id)}
-                      className={cn(
-                        "flex w-full flex-col gap-3 overflow-hidden rounded-lg border p-2 text-left transition-colors duration-fast ease-cv focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
-                        selected
-                          ? "border-cv-accent/70 bg-cv-accent/6 shadow-[0_0_0_1px_var(--cv-gold-muted)]"
-                          : "border-cv-border bg-cv-bg-card hover:border-cv-border-strong hover:bg-cv-bg-elevated",
-                      )}
-                    >
-                      <CaptionPreview style={c} settings={captionSettings} locale={narrationLocale} />
-                      <div className="flex items-start justify-between gap-2 px-1 pb-1">
-                        <div className="min-w-0">
-                          <p className="truncate text-body font-semibold text-cv-text-primary">
-                            {c.label}
-                          </p>
-                          <p className="mt-0.5 line-clamp-2 text-caption text-cv-text-tertiary">
-                            {c.description}
-                          </p>
-                        </div>
-                        {selected ? (
-                          <span className="shrink-0 rounded-full border border-cv-gold-muted bg-cv-accent-wash px-2 py-0.5 text-caption font-medium text-cv-accent">
-                            Selected
-                          </span>
-                        ) : null}
-                      </div>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-
-          <div className={cn(MODAL_FOOTER_CLASS, "mt-0")}>
-            <div className="min-w-0">
-              <p className={MONO_KICKER_CLASS}>Selected captions</p>
-              <p className="mt-0.5 truncate text-body font-semibold text-cv-text-primary">
-                {caption?.label} · {captionSettings.placement}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setPicker(null)}
-              className={MODAL_FOOTER_BUTTON_CLASS}
-            >
-              Use captions
-            </button>
-          </div>
-        </div>
+      <PickerModal
+        open={picker === "language"}
+        onClose={closeLanguagePicker}
+        size="wide"
+        icon={Languages}
+        title="Narration language"
+        description="The script, voiceover, and captions are written in this language. Voices refresh to match."
+      >
+        <NarrationLanguagePickerContent
+          value={narrationLocale}
+          onChange={onNarrationLocaleChange}
+          family={isGameplay ? "gameplay" : "faceless"}
+          onDone={closeLanguagePicker}
+        />
       </PickerModal>
 
       <PickerModal
         open={picker === "advanced"}
         onClose={() => setPicker(null)}
         size="wide"
+        icon={Settings2}
         title="Visual motion"
         description={
           videoType === "moving"
@@ -2254,60 +2122,6 @@ export function FacelessVideoForm({
       </div>
       ) : null}
     </>
-  );
-}
-
-/**
- * Renders a tiny preview of the caption style using the same CSS bag that
- * the Remotion <Caption /> reads. Gives the picker an accurate "this is what
- * you'll get" feel.
- */
-function CaptionPreview({
-  style,
-  settings,
-  locale,
-}: {
-  style: import("@/lib/captions/styles").CaptionStyle;
-  settings?: CaptionSettings;
-  locale: string;
-}): React.ReactElement {
-  const r = applyCaptionSettings(style.render, settings ?? DEFAULT_CAPTION_SETTINGS);
-  const sample = captionPreviewSample(locale);
-  const stroke =
-    r.strokeColor && r.strokeWidth > 0
-      ? {
-          WebkitTextStroke: `${Math.max(1, r.strokeWidth / 6)}px ${r.strokeColor}`,
-          paintOrder: "stroke fill" as const,
-        }
-      : {};
-  return (
-    <div
-      className="relative flex h-20 w-full items-center justify-center overflow-hidden rounded-lg"
-      style={{ background: style.preview.background }}
-    >
-      <span
-        className="line-clamp-2 break-words"
-        lang={locale}
-        dir={captionIsRtl(locale) ? "rtl" : "ltr"}
-        style={{
-          fontFamily: r.fontFamily,
-          fontWeight: r.fontWeight,
-          fontSize: 18,
-          color: r.color,
-          letterSpacing: `${r.letterSpacing}em`,
-          textTransform: r.textTransform,
-          textShadow: r.textShadow ?? undefined,
-          background: r.background ?? undefined,
-          padding: r.background ? "4px 10px" : undefined,
-          borderRadius: r.background ? 6 : undefined,
-          ...stroke,
-          maxWidth: "92%",
-          textAlign: "center",
-        }}
-      >
-        {sample}
-      </span>
-    </div>
   );
 }
 

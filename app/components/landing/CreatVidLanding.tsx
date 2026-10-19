@@ -9,6 +9,7 @@ import { LandingFooter } from "./LandingFooter";
 import { LandingHeader } from "./LandingHeader";
 import { LandingHero } from "./LandingHero";
 import { LandingHowItWorks } from "./LandingHowItWorks";
+import { LandingLanguages } from "./LandingLanguages";
 import { LandingPipeline } from "./LandingPipeline";
 import { LandingPricing } from "./LandingPricing";
 import { LandingProductShot } from "./LandingProductShot";
@@ -45,6 +46,7 @@ export function CreatVidLanding(): React.ReactElement {
         <Deferred h={1100}><LandingFeatures /></Deferred>
         <Deferred h={720}><LandingStyles /></Deferred>
         <Deferred h={900}><LandingCaptions /></Deferred>
+        <Deferred h={1000}><LandingLanguages /></Deferred>
         <Deferred h={820}><LandingSound /></Deferred>
         <Deferred h={760}><LandingHowItWorks /></Deferred>
         <Deferred h={640}><LandingAutopilot /></Deferred>
