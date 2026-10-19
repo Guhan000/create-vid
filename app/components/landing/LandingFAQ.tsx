@@ -1,5 +1,6 @@
 import { Reveal } from "./Reveal";
 import { Plus } from "lucide-react";
+import { NARRATION_LANGUAGE_COUNT_LABEL } from "@/lib/video-script/language-display";
 
 const faqs = [
   {
@@ -19,6 +20,10 @@ const faqs = [
     a: "Narration is generated with ElevenLabs' most natural voice models. You can browse a library of voices with different tones, accents and pacing, and preview any of them before you render.",
   },
     {
+    q: "Can I make videos in other languages?",
+    a: `Yes - pick from ${NARRATION_LANGUAGE_COUNT_LABEL} narration languages, including Spanish, Hindi, Tamil, French, Japanese, Chinese, Arabic and Hebrew. The script is written in that language, the voiceover speaks it, and the captions are timed to it, right-to-left scripts included. Preview a voice in your language before you generate.`,
+  },
+  {
     q: "How to cancel my plan?",
     a: "You can cancel your subscription from Manage Subscription Button from billing page, Until paid plan term ends, you can still access your remaining credits",
   },

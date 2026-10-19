@@ -1,10 +1,12 @@
 import { SAMPLES } from "../../landing/landing-samples";
 import type { ModePageContent } from "../mode-pages";
 import { COST_60, STARTER_PLAN, n, perMonth } from "@/lib/content/video-costs";
+import { NARRATION_LANGUAGE_COUNT_LABEL as LANGUAGES } from "@/lib/video-script/language-display";
+import { CAPTION_LOOK_COUNT } from "@/lib/captions/styles";
 
 export const AVATAR_PAGE: ModePageContent = {
   path: "/avatar-videos",
-  updatedAt: "2026-10-10",
+  updatedAt: "2026-10-19",
   dashboardHref: "/dashboard/create/avatar",
   breadcrumb: "Avatar videos",
   gradientClass: "bg-cv-mode-avatar",
@@ -33,7 +35,7 @@ export const AVATAR_PAGE: ModePageContent = {
     facts: [
       { value: "19", label: "presenters" },
       { value: "9", label: "UGC voices" },
-      { value: "8", label: "caption looks" },
+      { value: String(CAPTION_LOOK_COUNT), label: "caption looks" },
       { value: "1080p", label: "max quality" },
     ],
   },
@@ -114,9 +116,9 @@ export const AVATAR_PAGE: ModePageContent = {
     voices: ["Jessica", "Will", "Lily", "Jordan", "Matilda"],
     items: [
       { icon: "presenters", title: "Photo-based presenters", body: "Presenters of different ages and styles. Each video keeps the photo's framing, outfit, lighting and background." },
-      { icon: "voice", title: "UGC voices", body: "9 ElevenLabs voices picked for a casual, creator-style read, from bright to authoritative." },
+      { icon: "voice", title: "UGC voices", body: `ElevenLabs voices picked for a casual, creator-style read, from bright to authoritative, in ${LANGUAGES} languages.` },
       { icon: "script", title: "Script or prompt", body: "Paste an exact script for word-for-word delivery, or describe the video and let AI write it." },
-      { icon: "captions", title: "Word-level captions", body: "Captions synced to every word the avatar speaks, in eight looks." },
+      { icon: "captions", title: "Word-level captions", body: `Captions synced to every word the avatar speaks, in ${CAPTION_LOOK_COUNT} looks.` },
       { icon: "lipsync", title: "Natural lip-sync", body: "Mouth movement, blinks and small head motions matched to the voiceover." },
       { icon: "quality", title: "Up to 1080p", body: "High (720p) for quick social clips, Ultra High (1080p) for sharper talking-head detail." },
       { icon: "format", title: "Every format", body: "9:16 for Reels and TikTok, 16:9 for YouTube and sites, 1:1 for feeds." },
@@ -191,6 +193,10 @@ export const AVATAR_PAGE: ModePageContent = {
     {
       q: "How much does it cost?",
       a: `Plans start at $${STARTER_PLAN.monthlyPrice}/month with ${n(STARTER_PLAN.credits)} credits, about ${perMonth(COST_60.avatarHigh)} one-minute avatar videos at High quality. 30-second videos cost roughly half.`,
+    },
+    {
+      q: "Can my avatar speak other languages?",
+      a: `Yes. Choose from ${LANGUAGES} narration languages and the script, voiceover and captions all follow it. The lip-sync is driven by the voice, so the presenter speaks Spanish, Hindi or Japanese as naturally as English. Preview a voice in your language before you generate.`,
     },
   ],
   cta: {

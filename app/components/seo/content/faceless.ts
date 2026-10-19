@@ -1,10 +1,12 @@
 import { SAMPLES, STYLE_IMAGES } from "../../landing/landing-samples";
 import type { ModePageContent } from "../mode-pages";
 import { COST_60, STARTER_PLAN, n, perMonth } from "@/lib/content/video-costs";
+import { NARRATION_LANGUAGE_COUNT_LABEL as LANGUAGES } from "@/lib/video-script/language-display";
+import { CAPTION_LOOK_COUNT } from "@/lib/captions/styles";
 
 export const FACELESS_PAGE: ModePageContent = {
   path: "/faceless-videos",
-  updatedAt: "2026-10-10",
+  updatedAt: "2026-10-19",
   dashboardHref: "/dashboard/create/faceless",
   gradientClass: "bg-cv-mode-faceless",
   ogImage: "faceless.jpg",
@@ -34,7 +36,7 @@ export const FACELESS_PAGE: ModePageContent = {
     facts: [
       { value: "3", label: "visual engines" },
       { value: "10", label: "visual styles" },
-      { value: "8", label: "caption looks" },
+      { value: String(CAPTION_LOOK_COUNT), label: "caption looks" },
       { value: "~2-10m", label: "typical render" },
     ],
   },
@@ -116,8 +118,8 @@ export const FACELESS_PAGE: ModePageContent = {
     voices: ["Avery", "Jordan", "Riley", "Morgan", "Casey"],
     items: [
       { icon: "script", title: "AI script writer", body: "A scene-by-scene script sized to your length, with the hook in the first line. Or paste your own script." },
-      { icon: "voice", title: "16 narrator voices", body: "ElevenLabs voices in US, UK and Australian accents, from calm storyteller to newsroom. Preview each before you render." },
-      { icon: "captions", title: "Word-level captions", body: "Captions timed to every spoken word, in 8 looks from TikTok bold to Typewriter." },
+      { icon: "voice", title: `Narrators in ${LANGUAGES} languages`, body: "ElevenLabs voices from calm storyteller to newsroom, in US, UK and Australian English and dozens of other languages. Preview each in your language before you render." },
+      { icon: "captions", title: "Word-level captions", body: `Captions timed to every spoken word, in ${CAPTION_LOOK_COUNT} looks from TikTok bold to Typewriter.` },
       { icon: "styles", title: "10 visual styles", body: "Cinematic, anime, claymotion, cyberpunk, vintage film and more, held consistent across every scene." },
       { icon: "motion", title: "Motion & transitions", body: "Camera moves and scene transitions applied for you, so stills never sit still." },
       { icon: "music", title: "24 music tracks", body: "Sorted by mood, from suspense to upbeat, mixed under the voice at the right level." },
@@ -238,6 +240,10 @@ export const FACELESS_PAGE: ModePageContent = {
     {
       q: "How much does it cost?",
       a: `Plans start at $${STARTER_PLAN.monthlyPrice}/month with ${n(STARTER_PLAN.credits)} credits, which covers about ${perMonth(COST_60.stock)} one-minute stock videos or ${perMonth(COST_60.fullAiHigh)} one-minute full AI videos. Most renders take a few minutes; full AI video takes the longest.`,
+    },
+    {
+      q: "Can I make faceless videos in other languages?",
+      a: `Yes. Pick from ${LANGUAGES} narration languages, including Spanish, Hindi, Tamil, French, Japanese, Chinese and Arabic. The script is written in that language, the voiceover speaks it, and the captions are timed to it, right-to-left scripts included. Visual prompts stay in English behind the scenes, so the visuals look the same in every language.`,
     },
   ],
   cta: {

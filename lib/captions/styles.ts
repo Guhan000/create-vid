@@ -478,6 +478,9 @@ export const CAPTION_STYLES: CaptionStyle[] = [
   },
 ];
 
+/** Selectable caption looks, excluding "Off" - used by marketing copy. */
+export const CAPTION_LOOK_COUNT = CAPTION_STYLES.filter((style) => style.id !== CAPTION_OFF_ID).length;
+
 const STYLE_BY_ID = new Map(CAPTION_STYLES.map((s) => [s.id, s] as const));
 
 export function getCaptionStyleById(id: string): CaptionStyle | undefined {
