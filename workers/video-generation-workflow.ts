@@ -20,6 +20,7 @@ import type {
   VideoGenerationTranscript,
 } from "../lib/types/database";
 import type { VideoScriptPack } from "../lib/video-script/types";
+import { continuesPreviousVisual } from "../lib/scene-images/continuity";
 import { presenterSpeechTargetDurationSeconds } from "../lib/video-workflow/presenter-timing";
 import type {
   VideoGenerationWorkflowPayload,
@@ -478,7 +479,7 @@ async function generateImages(params: {
     ];
   }
 
-  const generateSceneImage = (scene: VideoScriptPack["scenes"][number]) =>
+  const generateSceneImage = (scene: VideoScriptPack["scenes"][number], referenceImages?: string[]) =>
     executorStep<SceneImageResult>(
       step,
       env,
@@ -489,6 +490,7 @@ async function generateImages(params: {
           userId,
           generationId,
           sceneIndex: scene.index,
+          referenceImages,
           prompt: scene.imagePrompt,
           promptMode: "styled",
           videoStyle,
@@ -500,9 +502,18 @@ async function generateImages(params: {
         },
       },
     );
-  return generationMode === "full_ai"
-    ? await generatePremiumImages(script.scenes, generateSceneImage)
-    : await Promise.all(script.scenes.map(generateSceneImage));
+  if (!script.scenes.some((scene) => continuesPreviousVisual(script, scene.index))) {
+    return generationMode === "full_ai"
+      ? await generatePremiumImages(script.scenes, (scene) => generateSceneImage(scene))
+      : await Promise.all(script.scenes.map((scene) => generateSceneImage(scene)));
+  }
+  const images: SceneImageResult[] = [];
+  for (const scene of script.scenes) {
+    const previous = images.at(-1);
+    images.push(await generateSceneImage(scene,
+      previous && continuesPreviousVisual(script, scene.index) ? [previous.imageUrl] : undefined));
+  }
+  return images;
 }
 
 async function generateVideos(params: {
@@ -586,6 +597,7 @@ async function generateVideos(params: {
               sceneIndex: scene.index,
               imageUrl: image.imageUrl,
               prompt: scene.imagePrompt,
+              videoPrompt: scene.videoPrompt,
               videoStyle,
               durationSeconds:
                 clipDurationBySceneIndex.get(scene.index) ?? defaultClipDuration,
@@ -934,7 +946,7 @@ export class VideoGenerationWorkflow extends WorkflowEntrypoint<
         PERSIST_RETRY,
       );
 
-      const voice = payload.elevenLabsVoiceId && !usesPresenterSceneVoice
+      let voice = payload.elevenLabsVoiceId && !usesPresenterSceneVoice
         ? await executorStep<VoiceoverStepResult>(
             step,
             this.env,
@@ -1003,6 +1015,30 @@ export class VideoGenerationWorkflow extends WorkflowEntrypoint<
             payload: { script, durationSeconds: payload.durationSeconds },
           },
         );
+      }
+
+      if (voice) {
+        const corrected = await executorStep<Awaited<ReturnType<typeof import("../lib/video-script/reconcile-narration").reconcileNarrationTiming>>>(
+          step, this.env, "reconcile-narration-timing", { action: "reconcile_narration_timing",
+            payload: { script, transcript, voice, targetSeconds: payload.durationSeconds,
+              userId: payload.userId, generationId: payload.generationId,
+              narrationLocale: script.narrationLocale ?? payload.narrationLocale ?? "en-US", voiceDeliveryStyle: payload.voiceDeliveryStyle ?? "auto",
+              generationMode: payload.generationMode, videoStyle: payload.videoStyle, aspect: payload.aspect,
+              mediaMode: payload.generationMode === "moving_ai" ? "moving" :
+                payload.generationMode === "full_ai" || payload.generationMode === "stock" ? payload.generationMode : undefined },
+          },
+        );
+        if (corrected.revised) {
+          script = corrected.script;
+          voice = corrected.voice;
+          transcript = corrected.transcript;
+          await executorStep(step, this.env, "persist-timing-revised-script", {
+            action: "persist_script", payload: { generationId: payload.generationId, script, nextStep: "voicing" },
+          }, PERSIST_RETRY);
+          await executorStep(step, this.env, "persist-timing-revised-voice", {
+            action: "persist_voice", payload: { generationId: payload.generationId, voice },
+          }, PERSIST_RETRY);
+        }
       }
 
       await executorStep(

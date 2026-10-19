@@ -198,6 +198,7 @@ export type VideoGenerationScene = {
   index: number;
   voiceover: string;
   imagePrompt: string;
+  videoPrompt?: string;
   stockSearchQuery?: string | null;
   image: VideoGenerationSceneImage | null;
   video?: VideoGenerationSceneVideo | null;

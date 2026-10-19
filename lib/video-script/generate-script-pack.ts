@@ -9,6 +9,7 @@ import { narrationProfile, countNarrationUnits } from "./locale";
 import { scriptResponseFormat } from "./schema";
 import { attachProductionPlan, createStoryOutline } from "./plan-script";
 import { observeScriptModel, type ScriptObserver } from "./telemetry";
+import { analyzeVideoInput, type VideoInputAnalysis } from "./analyze-input";
 
 type SpokenWordBudget = {
   min: number;
@@ -23,9 +24,9 @@ export const SPOKEN_WORD_BUDGETS: Record<ScriptPackDuration, SpokenWordBudget> =
 };
 
 const PRESENTER_SPOKEN_WORD_BUDGETS: Record<ScriptPackDuration, SpokenWordBudget> = {
-  30: { min: 95, target: 105, max: 115 },
-  60: { min: 180, target: 198, max: 216 },
-  90: { min: 270, target: 297, max: 324 },
+  30: { min: 64, target: 72, max: 82 },
+  60: { min: 128, target: 144, max: 164 },
+  90: { min: 192, target: 216, max: 246 },
 };
 
 const TALKING_CHARACTER_SPOKEN_WORD_BUDGETS: Record<ScriptPackDuration, SpokenWordBudget> = {
@@ -79,6 +80,11 @@ function trimToSpokenWordLimit(text: string, maxWords: number): string {
   const trimmed = kept.join(" ").replace(/[\s,;:]+$/, "");
   if (!trimmed) {
     return "";
+  }
+  const lastSentenceEnd = Math.max(trimmed.lastIndexOf("."), trimmed.lastIndexOf("!"), trimmed.lastIndexOf("?"));
+  if (lastSentenceEnd >= 0) {
+    const complete = trimmed.slice(0, lastSentenceEnd + 1).trim();
+    if (countSpokenWords(complete) >= Math.floor(maxWords * 0.75)) return complete;
   }
   return /[.!?]$/.test(trimmed) ? trimmed : `${trimmed}.`;
 }
@@ -299,7 +305,11 @@ function normalizeLocalizedScriptTiming(
     const words = [...segmenter.segment(text)].filter((part) => part.isWordLike);
     if (words.length <= maxUnits) return text.trim();
     const nextWord = words[maxUnits];
-    return text.slice(0, nextWord.index).trim().replace(/[\s,;:]+$/u, "");
+    const bounded = text.slice(0, nextWord.index).trim().replace(/[\s,;:]+$/u, "");
+    if (/[.!?।。؟！]$/u.test(bounded)) return bounded;
+    const sentences = [...new Intl.Segmenter(locale, { granularity: "sentence" }).segment(bounded)];
+    const complete = sentences.slice(0, -1).map((part) => part.segment).join("").trim();
+    return complete && countNarrationUnits(complete, locale) >= Math.floor(maxUnits * 0.75) ? complete : bounded;
   };
 
   let scenes = script.scenes.map((scene) => ({
@@ -339,6 +349,7 @@ function buildSystemPrompt(
   visualMode: VisualMode,
   locale = "en-US",
   enhancedNarration = false,
+  delivery: VideoInputAnalysis["delivery"] = "story",
 ): string {
   const budget = spokenWordBudget(durationSeconds, visualMode, locale);
   const wordRange = `${budget.min}-${budget.max}`;
@@ -347,7 +358,9 @@ function buildSystemPrompt(
   return [
     "You write structured short-form vertical video (TikTok, Reels, YouTube Shorts) scripts.",
     enhancedNarration
-      ? "Build a concrete opening hook, causal progression and earned payoff. Give each beat one narrative purpose and a visual change motivated by the spoken content. Use speakable sentences, varied rhythm and natural breath points. Avoid generic hooks, repeated conclusions, filler, invented quotations and unsupported factual claims. Preserve supplied facts; express uncertainty when necessary."
+      ? delivery === "story"
+        ? "Build a concrete opening, causal progression and earned payoff. Preserve the user's chronology and point of view. Give each beat one narrative purpose and a visual change motivated by the spoken content. Use speakable sentences and natural breath points. Avoid filler, invented quotations and unsupported factual claims."
+        : "Write a direct voiceover, not a fictional story. Open with the user's clearest point, explain it in a logical order, and end with an appropriate takeaway or requested CTA. Give each beat one purpose and a visual motivated by the spoken content. Avoid generic hooks, filler, invented quotations and unsupported factual claims."
       : null,
     `Write the title and natural spoken narration in ${locale}; visual prompts and stock searches remain English. Word budgets refer to locale-aware word segments, not English-only tokens. Do not translate proper names unnecessarily.`,
     "Output MUST be a single valid JSON object only: no markdown, no code fences, no text before or after the JSON.",
@@ -363,6 +376,7 @@ function buildSystemPrompt(
       : `- fullVoiceoverScript: one continuous narration suitable for voiceover/TTS, ${wordRange} spoken words total, aiming near ${budget.target} words.`,
     `- Never make the script longer because the creative brief is long. Compress, prioritize, and omit weaker details so the spoken word count stays inside ${wordRange}.`,
     `- If the brief is short, expand only enough to reach the selected duration. Do not pad with filler.`,
+    `- Keep a natural conversational pace with short speakable sentences and room for breath. Do not depend on rushed delivery, long theatrical pauses, or artificially slowed TTS to fill the runtime.`,
     `- Each scene voiceover is one beat of the same narration; read in order they must flow naturally and together match fullVoiceoverScript.`,
     isPresenterVisualMode(visualMode)
       ? `- Hard presenter timing rule: each scene is exactly ${perSceneBudget.slotSeconds.toFixed(1)} seconds in the final edit. EACH scene voiceover must be ${perSceneRange} spoken words, target ${perSceneBudget.target}. End each scene on a complete sentence with no trailing conjunction, cliffhanger fragment, or unfinished phrase.`
@@ -380,6 +394,7 @@ function buildSystemPrompt(
       ? `- Establish a reusable presenter bible in scene 1, then repeat key identity traits and compatible production details where relevant.`
       : `- Establish reusable continuity anchors in scene 1, then repeat them where relevant: main subject description, wardrobe, color palette, era, location motifs, lens language, lighting direction, and material/illustration style.`,
     `- If a recurring person, character, object, or place appears, describe it consistently in every relevant imagePrompt using the same key traits.`,
+    `- Each imagePrompt depicts exactly this scene's spoken beat: one concrete subject/action and a visually legible state. Preserve stable attributes but update position, action, and prop state causally. Avoid contradictory details, impossible simultaneous actions, and excessive camera/style adjectives.`,
     `- Title: short, scroll-stopping, no clickbait lies.`,
     `- Keep language natural for spoken voiceover; avoid bullet symbols and meta stage directions unless essential.`,
   ]
@@ -396,6 +411,7 @@ function buildUserPrompt(params: {
   visualMode: VisualMode;
   generationId?: string | null;
   narrationLocale?: string;
+  analysis: VideoInputAnalysis;
 }): string {
   const stylePrompt = buildVideoStylePrompt(params.videoStyle);
   const styleLabel = getVideoStyleLabel(params.videoStyle);
@@ -427,12 +443,12 @@ function buildUserPrompt(params: {
     ? `Run-specific uniqueness seed: ${params.generationId}. Use it only to avoid repeated generic structure; do not mention it, invent facts from it, or include it in output.`
     : null;
   const analysisLine =
-    "Before writing, silently analyze the prompt for topic, audience, intended emotion, concrete entities, setting, stakes, chronology, and strongest hook. Preserve specific user details and avoid generic boilerplate.";
+    `Approved input analysis (direction only; user input remains the source of truth): ${JSON.stringify(params.analysis)}. Preserve its ${params.analysis.delivery} delivery, viewpoint, chronology, required details, and continuity bible. Do not invent unsupported claims.`;
 
-  if (params.scriptMode) {
+  if (params.scriptMode || params.analysis.sourceKind === "narration") {
     return [
-      `The user provided source narration. Adapt it to the selected runtime while preserving the core meaning, hook, tone, and strongest details.`,
-      `If the source is too long, condense it. If it is too short, expand it slightly. The final spoken script must fit ${params.durationSeconds} seconds.`,
+      `The user provided source narration. Preserve its wording, ${params.analysis.delivery} format, point of view, order, tone, and specific details wherever possible.`,
+      `Make only the minimum edits needed for natural delivery at ${params.durationSeconds} seconds: condense if too long, expand lightly if too short. Never change the core meaning.`,
       analysisLine,
       uniquenessLine,
       budgetLine,
@@ -449,7 +465,7 @@ function buildUserPrompt(params: {
   }
 
   return [
-    `Write from this creative brief for a ${params.durationSeconds}-second short-form video.`,
+    `Write a ${params.analysis.delivery === "story" ? "chronological story" : "direct voiceover"} from this creative brief for a ${params.durationSeconds}-second short-form video.`,
     analysisLine,
     uniquenessLine,
     budgetLine,
@@ -492,10 +508,14 @@ export async function generateVideoScriptPack(params: {
   const visualMode = params.visualMode ?? "generated";
   const profile = narrationProfile(params.narrationLocale);
   const model = params.modelOverride ?? scriptModel();
+  const analysis = await analyzeVideoInput({
+    prompt: params.prompt, scriptMode: params.scriptMode, locale: profile.locale,
+    durationSeconds: params.durationSeconds, modelOverride: model, observe: params.observe,
+  });
   const planningEnabled = params.planningEligible !== false && process.env.VIDEO_SCRIPT_PLANNING_ENABLED === "true";
   const storyOutline = planningEnabled ? await createStoryOutline({
     prompt: params.prompt, scriptMode: params.scriptMode, durationSeconds: params.durationSeconds,
-    locale: profile.locale, videoStyle: params.videoStyle, observe: params.observe,
+    locale: profile.locale, videoStyle: params.videoStyle, observe: params.observe, analysis,
   }) : null;
   const finish = (script: VideoScriptPack) => {
     const result = { ...script, narrationLocale: profile.locale, scriptModel: model };
@@ -518,6 +538,7 @@ export async function generateVideoScriptPack(params: {
         sceneCount,
         visualMode,
         narrationLocale: profile.locale,
+        analysis,
       }),
       storyOutline ? `STORY OUTLINE (creative direction, not spoken text; preserve its arc and continuity):\n${JSON.stringify(storyOutline)}` : null,
       revisionNote
@@ -548,7 +569,7 @@ export async function generateVideoScriptPack(params: {
       messages: [
         {
           role: "system",
-          content: buildSystemPrompt(sceneCount, params.durationSeconds, visualMode, profile.locale, Boolean(storyOutline)),
+          content: buildSystemPrompt(sceneCount, params.durationSeconds, visualMode, profile.locale, Boolean(storyOutline), analysis.delivery),
         },
         {
           role: "user",

@@ -37,8 +37,10 @@ export const ELEVEN_EXPRESSIVE_TTS_MODEL = "eleven_v3";
 export const ELEVEN_TTS_OUTPUT_FORMAT = "mp3_44100_128" as const;
 const ELEVEN_TTS_BITRATE_BITS_PER_SECOND = 128_000;
 const TARGET_TTS_WORDS_PER_SECOND = 3.35;
-const MIN_TTS_SPEED = 0.7;
-const MAX_TTS_SPEED = 1.2;
+// Voices have different baseline speaking rates. Bound adjustments, then use
+// measured audio and revise text if the selected voice still misses the slot.
+const MIN_TTS_SPEED = 0.75;
+const MAX_TTS_SPEED = 1.08;
 
 function id3v2TagSize(buffer: Buffer): number {
   if (
@@ -310,7 +312,7 @@ export async function synthesizeSpeechToTargetDurationMp3(params: {
       voiceSettings: { stability: 0.5 },
     });
     let audioDurationSecs = estimateElevenLabsMp3DurationSeconds(buffer);
-    if (audioDurationSecs && params.targetDurationSeconds > 0 &&
+    if (params.maxDurationSeconds && audioDurationSecs && params.targetDurationSeconds > 0 &&
       (audioDurationSecs > params.targetDurationSeconds * 1.1 || audioDurationSecs < params.targetDurationSeconds * 0.88)) {
       const cue = audioDurationSecs > params.targetDurationSeconds ? "[speaking quickly]" : "[speaking slowly]";
       const retry = await synthesizeSpeechToMp3({
@@ -323,7 +325,7 @@ export async function synthesizeSpeechToTargetDurationMp3(params: {
         audioDurationSecs = retryDuration;
       }
     }
-    if (audioDurationSecs && (audioDurationSecs > params.targetDurationSeconds * 1.25 || audioDurationSecs < params.targetDurationSeconds * 0.7)) {
+    if (params.maxDurationSeconds && audioDurationSecs && (audioDurationSecs > params.targetDurationSeconds * 1.25 || audioDurationSecs < params.targetDurationSeconds * 0.7)) {
       throw new Error("Narration timing did not fit the selected video duration. Try a shorter brief.");
     }
     if (audioDurationSecs && params.maxDurationSeconds && audioDurationSecs > params.maxDurationSeconds) {

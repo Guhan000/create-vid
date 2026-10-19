@@ -24,6 +24,7 @@ function scenesFromScript(script: VideoScriptPack): VideoGenerationScene[] {
     index: scene.index,
     voiceover: scene.voiceover,
     imagePrompt: scene.imagePrompt,
+    ...(scene.videoPrompt ? { videoPrompt: scene.videoPrompt } : {}),
     stockSearchQuery: scene.stockSearchQuery ?? null,
     localizedStockSearchQuery: scene.localizedStockSearchQuery ?? null,
     image: null,
@@ -194,6 +195,7 @@ function scenesFromVisualResults(
       index: scene.index,
       voiceover: scene.voiceover,
       imagePrompt: scene.imagePrompt,
+      ...(scene.videoPrompt ? { videoPrompt: scene.videoPrompt } : {}),
       stockSearchQuery: scene.stockSearchQuery ?? null,
       localizedStockSearchQuery: scene.localizedStockSearchQuery ?? null,
       image: image

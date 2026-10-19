@@ -118,7 +118,7 @@ async function runGate(
       );
     if (report.checks.every((c) => c.status === "passed")) {
       try {
-        const review = await reviewScript(script, row.narration_locale);
+        const review = await reviewScript(script, row.narration_locale, row.prompt, row.script_mode);
         report.checks.push(...review.checks);
         report.reviewer = review.reviewer;
       } catch {

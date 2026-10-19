@@ -45,9 +45,10 @@ export function composeStyledImagePrompt(
   const styleLabel = getVideoStyleLabel(videoStyle);
   const videoFrameDirection = [
     "Create one frame from a continuous AI-generated short-form video sequence, not a standalone poster.",
-    "Strong subject readability, clear foreground/midground/background separation, dynamic composition, detailed environment, and motion-friendly framing.",
+    "One decisive cinematic moment with a clearly identifiable subject and action, plausible anatomy and geometry, intentional focal point, clean foreground/midground/background separation, natural material detail, and motion-friendly composition within the requested aspect ratio.",
     "Maintain continuity with the other scenes: same visual universe, consistent color palette, lighting direction, lens/composition language, texture level, era, wardrobe logic, props, and recurring character/object traits.",
     "If the prompt includes a recurring person or character, keep face shape, age, hairstyle, outfit, body type, and accessories consistent with the same character across scenes.",
+    "Preserve the exact stated prop condition and spatial relationships. Do not add unsupported people, products, signage, or story events. Leave breathing room for captions without making the subject tiny.",
     "No captions, no subtitles, no UI, no watermark, no random logos, no unreadable text blocks.",
   ].join(" ");
   if (!stylePrompt) {
@@ -104,22 +105,25 @@ export async function generateAndPersistSceneImage(params: {
     params.imageModelId ?? imageQualityToFluxModel(params.imageQuality ?? "low");
   if (!params.imageModelId && params.imageQuality === "ultra_high"
     && process.env.VIDEO_FLUX3_PREMIUM_ENABLED === "true") modelId = "black-forest-labs/flux-3-image";
-  let references = params.referenceImages;
+  let references = params.imageModelId === "black-forest-labs/flux-3-image" ? params.referenceImages : undefined;
   let prompt = params.prompt;
   // Explicit model requests (including anchor preparation and talking characters)
   // retain their existing routing. Only faceless pipeline calls omit imageModelId.
   if (!params.imageModelId && process.env.VIDEO_FLUX3_CONTINUITY_ENABLED === "true") {
     const { data, error } = await createAdminClient().from("video_generations")
-      .select("generator_family, video_type, visual_anchor")
+      .select("generator_family, video_type, visual_anchor, production_plan, edit_decision_list")
       .eq("id", params.generationId).eq("user_id", params.userId).single();
     if (error || !data) throw new Error("Could not load visual continuity anchor.");
     if (data.generator_family === "faceless" && ["moving", "full_ai"].includes(data.video_type ?? "")) {
       if (!data.visual_anchor) throw new Error("Visual anchor must be prepared before scene images.");
       if (process.env.VIDEO_VISUAL_QA_ENABLED === "true" && data.visual_anchor.reviewStatus !== "approved") throw new Error("Visual continuity anchor has not passed quality review.");
-      if (params.sceneIndex === 1) return data.visual_anchor.image;
+      if (params.sceneIndex === 1 && data.visual_anchor.reuseAsFirstScene !== false) return data.visual_anchor.image;
       modelId = "black-forest-labs/flux-3-image";
-      references = [data.visual_anchor.image.imageUrl];
-      prompt = `${prompt}\nUse the reference image to preserve recurring identity, clothing, materials and visual style, not to copy its pose or composition. Follow this scene's action and location. Continuity bible: ${data.visual_anchor.visualBible}`;
+      const subject = data.production_plan?.shots.find((shot) => shot.index === params.sceneIndex)?.subject.trim().toLocaleLowerCase("en");
+      const useAnchor = !data.edit_decision_list || !data.visual_anchor.referenceSubject ||
+        subject === data.visual_anchor.referenceSubject.toLocaleLowerCase("en");
+      references = [...new Set([...(useAnchor ? [data.visual_anchor.image.imageUrl] : []), ...(params.referenceImages ?? [])])].slice(0, 2);
+      prompt = `${prompt}\n${useAnchor ? "Use the reference image to preserve recurring identity, clothing, materials and visual style, not to copy its pose or composition." : "Do not insert the anchor's unrelated subject into this scene."} Follow this scene's action and location. Continuity bible: ${data.visual_anchor.visualBible}`;
     }
   }
 

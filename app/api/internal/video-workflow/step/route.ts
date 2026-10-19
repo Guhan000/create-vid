@@ -3,6 +3,7 @@ import { buildSyntheticTranscriptFromScript } from "@/lib/captions/synthetic-tra
 import { transcribeFinalSceneVideos } from "@/lib/captions/final-video-transcript";
 import { persistVoiceMp3 } from "@/lib/elevenlabs/persist-voice-audio";
 import { transcribeAudioFromUrl } from "@/lib/elevenlabs/speech-to-text";
+import { reconcileNarrationTiming } from "@/lib/video-script/reconcile-narration";
 import {
   estimateElevenLabsMp3DurationSeconds,
   synthesizeExpressiveStoryToMp3,
@@ -268,6 +269,9 @@ async function runAction(request: VideoWorkflowExecutorRequest): Promise<unknown
       await persistVoiceResult(request.payload.generationId, request.payload.voice);
       return { ok: true };
 
+    case "reconcile_narration_timing":
+      return await reconcileNarrationTiming(request.payload);
+
     case "transcribe_voice":
       return await transcribeAudioFromUrl({
         audioUrl: request.payload.audioUrl,
@@ -316,6 +320,7 @@ async function runAction(request: VideoWorkflowExecutorRequest): Promise<unknown
         aspectRatio: request.payload.aspect,
         imageQuality: request.payload.imageQuality,
         imageModelId: request.payload.imageModelId,
+        referenceImages: request.payload.referenceImages,
       });
     }
 

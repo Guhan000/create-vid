@@ -113,7 +113,26 @@ test("continuity prepares one durable anchor then conditions subsequent scenes",
   const second = await generateAndPersistSceneImage(imageParams);
   assert.deepEqual(requests[1].input.images, [first.imageUrl]);
   assert.match(second.prompt, /preserve recurring identity/);
-  assert.equal(uploads.length, 2);
+  await generateAndPersistSceneImage({ ...imageParams, sceneIndex: 3, referenceImages: [second.imageUrl] });
+  assert.deepEqual(requests[2].input.images, [first.imageUrl, second.imageUrl]);
+  assert.equal(uploads.length, 3);
+});
+test("a recurring subject absent from the opening gets its own anchor", async () => {
+  process.env.VIDEO_FLUX3_CONTINUITY_ENABLED = "true";
+  row.edit_decision_list = { version: 1 };
+  row.production_plan = { story: { visualBible: "A recurring rider in a red coat." }, shots: [
+    { index: 1, subject: "City skyline", location: "City" },
+    { index: 2, subject: "Rider", location: "Workshop" },
+    { index: 3, subject: "Rider", location: "Road" },
+  ] };
+  await prepareVisualAnchor("generation");
+  assert.equal(row.visual_anchor.reuseAsFirstScene, false);
+  assert.equal(row.visual_anchor.referenceSubject, "Rider");
+  const opening = await generateAndPersistSceneImage({ ...imageParams, sceneIndex: 1 });
+  assert.notEqual(opening.imageUrl, row.visual_anchor.image.imageUrl);
+  assert.deepEqual(requests[1].input.images, []);
+  await generateAndPersistSceneImage({ ...imageParams, sceneIndex: 2 });
+  assert.deepEqual(requests[2].input.images, [row.visual_anchor.image.imageUrl]);
 });
 test("missing anchors fail closed rather than silently losing continuity", async () => {
   process.env.VIDEO_FLUX3_CONTINUITY_ENABLED = "true";
@@ -158,8 +177,22 @@ test("P-Video 2 final and preview profiles persist actual resolution and model",
 });
 test("optional next-anchor conditioning is scoped to P-Video 2", async () => {
   process.env.VIDEO_PVIDEO2_ENABLED = "true"; process.env.VIDEO_PVIDEO2_END_FRAME_ENABLED = "true";
+  row.edit_decision_list = { version: 1 };
+  row.production_plan = { shots: [{ index: 1, subject: "rider", location: "workshop" }, { index: 2, subject: "rider", location: "road" }] };
   await generateAndPersistSceneVideo(videoParams);
   assert.equal(requests[0].input.last_frame_image, "https://stored.example/second.webp");
+});
+test("unrelated next shot cannot become the current clip's end frame", async () => {
+  process.env.VIDEO_PVIDEO2_ENABLED = "true"; process.env.VIDEO_PVIDEO2_END_FRAME_ENABLED = "true";
+  row.edit_decision_list = { version: 1 };
+  row.production_plan = { shots: [{ index: 1, subject: "rider", location: "workshop" }, { index: 2, subject: "sunset", location: "beach" }] };
+  await generateAndPersistSceneVideo(videoParams);
+  assert.equal(requests[0].input.last_frame_image, undefined);
+});
+test("motion prompts stay separate from source-frame descriptions", async () => {
+  await generateAndPersistSceneVideo({ ...videoParams, videoPrompt: "Turn the repaired wheel once; camera remains still." });
+  assert.match(requests[0].input.prompt, /Source frame and stable visual facts: A rider checks the wheel/);
+  assert.match(requests[0].input.prompt, /Motion direction: Turn the repaired wheel once/);
 });
 test("provider rejection does not trigger hidden paid fallback", async () => {
   failProvider = true;

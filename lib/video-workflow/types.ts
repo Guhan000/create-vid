@@ -122,6 +122,10 @@ export type VideoWorkflowExecutorRequest =
     }
   | { action: "persist_voice"; payload: { generationId: string; voice: VoiceoverStepResult } }
   | {
+      action: "reconcile_narration_timing";
+      payload: Parameters<typeof import("@/lib/video-script/reconcile-narration").reconcileNarrationTiming>[0];
+    }
+  | {
       action: "transcribe_voice";
       payload: { audioUrl: string; narrationLocale?: string };
     }
@@ -172,6 +176,7 @@ export type VideoWorkflowExecutorRequest =
         aspect: VideoGenerationAspect;
         imageQuality?: VideoGenerationImageQualityId | null;
         imageModelId?: VideoWorkflowImageModelId;
+        referenceImages?: string[];
       };
     }
   | {
@@ -200,6 +205,7 @@ export type VideoWorkflowExecutorRequest =
         sceneIndex: number;
         imageUrl: string;
         prompt: string;
+        videoPrompt?: string;
         videoStyle: string | null;
         durationSeconds: number;
         resolution: VideoWorkflowVideoResolution;

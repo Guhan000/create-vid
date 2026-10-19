@@ -10,6 +10,7 @@ import { transcribeFinalSceneVideos } from "@/lib/captions/final-video-transcrip
 import { persistVoiceMp3 } from "@/lib/elevenlabs/persist-voice-audio";
 import { transcribeAudioFromUrl } from "@/lib/elevenlabs/speech-to-text";
 import {
+  estimateElevenLabsMp3DurationSeconds,
   synthesizeExpressiveStoryToMp3,
   synthesizeSpeechToTargetDurationMp3,
 } from "@/lib/elevenlabs/synthesize";
@@ -73,6 +74,8 @@ import type {
 import { generateVideoScriptForGeneration as generateVideoScriptPack } from "@/lib/video-generations/generate-script";
 import type { VideoScriptPack, VideoScriptScene } from "@/lib/video-script/types";
 import { presenterSpeechTargetDurationSeconds } from "@/lib/video-workflow/presenter-timing";
+import { reconcileNarrationTiming } from "@/lib/video-script/reconcile-narration";
+import { continuesPreviousVisual } from "@/lib/scene-images/continuity";
 import type { VideoGenerationWorkflowPayload } from "@/lib/video-workflow/types";
 import {
   markGenerationFailed,
@@ -439,7 +442,7 @@ export default inngest.createFunction(
     });
 
     // ─── 2. Voice (TTS) ───────────────────────────────────────────────────
-    const voiceResult: VoiceoverStepResult | null =
+    let voiceResult: VoiceoverStepResult | null =
       elevenLabsVoiceId && !usesPresenterSceneVoice
         ? await step.run(
           "generate-voice-elevenlabs-tts",
@@ -488,7 +491,7 @@ export default inngest.createFunction(
                 direction: expressiveSpeech?.direction,
                 mastering: persisted.mastering,
                 characterCount: text.length,
-                audioDurationSecs: timedSpeech?.audioDurationSecs ?? null,
+                audioDurationSecs: timedSpeech?.audioDurationSecs ?? estimateElevenLabsMp3DurationSeconds(buffer),
                 voiceSpeed: timedSpeech?.voiceSpeed ?? null,
               };
             } catch (error) {
@@ -504,12 +507,12 @@ export default inngest.createFunction(
 
     if (voiceResult) {
       await step.run("persist-voice", async () => {
-        await persistVoiceResult(generationId, voiceResult);
+        await persistVoiceResult(generationId, voiceResult!);
       });
     }
 
     // ─── 3. Transcript / Captions (STT) ───────────────────────────────────
-    const transcriptResult = await step.run(
+    let transcriptResult = await step.run(
       voiceResult
         ? "transcribe-voice-with-elevenlabs-stt"
         : "build-script-timed-transcript",
@@ -539,6 +542,23 @@ export default inngest.createFunction(
         }
       },
     );
+
+    if (voiceResult) {
+      const corrected = await step.run("reconcile-narration-timing", () => reconcileNarrationTiming({
+        script: scriptResult, transcript: transcriptResult, voice: voiceResult!,
+        targetSeconds: durationSeconds, userId, generationId, narrationLocale,
+        voiceDeliveryStyle, generationMode, videoStyle, aspect,
+        mediaMode: generationMode === "moving_ai" ? "moving" :
+          generationMode === "full_ai" || generationMode === "stock" ? generationMode : undefined,
+      }));
+      if (corrected.revised) {
+        scriptResult = corrected.script;
+        voiceResult = corrected.voice;
+        transcriptResult = corrected.transcript;
+        await step.run("persist-timing-revised-script", () => persistScriptResult(generationId, scriptResult, "voicing"));
+        await step.run("persist-timing-revised-voice", () => persistVoiceResult(generationId, voiceResult!));
+      }
+    }
 
     await step.run("persist-transcript", async () => {
       await persistTranscriptResult(
@@ -652,8 +672,8 @@ export default inngest.createFunction(
                   },
                 ),
               ]
-        : await Promise.all(
-            scriptResult.scenes.map((scene) => {
+        : await (async () => {
+            const generateImage = (scene: VideoScriptPack["scenes"][number], referenceImages?: string[]) => {
               const sceneIdPadded = String(scene.index).padStart(2, "0");
               const sceneImageQuality =
                 generationMode === "full_ai"
@@ -670,6 +690,7 @@ export default inngest.createFunction(
                       prompt: composeStyledImagePrompt(scene.imagePrompt, videoStyle),
                       aspectRatio: aspect,
                       imageQuality: sceneImageQuality,
+                      referenceImages,
                     });
                   } catch (error) {
                     const nonRetriable = toNonRetriableImageError(error);
@@ -680,8 +701,19 @@ export default inngest.createFunction(
                   }
                 },
               );
-            }),
-          );
+            };
+            if (process.env.VIDEO_FLUX3_CONTINUITY_ENABLED !== "true" ||
+              !scriptResult.scenes.some((scene) => continuesPreviousVisual(scriptResult, scene.index))) {
+              return Promise.all(scriptResult.scenes.map((scene) => generateImage(scene)));
+            }
+            const images: SceneImageResult[] = [];
+            for (const scene of scriptResult.scenes) {
+              const previous = images.at(-1);
+              images.push(await generateImage(scene,
+                previous && continuesPreviousVisual(scriptResult, scene.index) ? [previous.imageUrl] : undefined));
+            }
+            return images;
+          })();
 
     // ─── 5. Persist scenes + transition to 'rendering' ────────────────────
     const videoResults: SceneVideoResult[] =
@@ -730,7 +762,8 @@ export default inngest.createFunction(
                         generationId,
                         sceneIndex: scene.index,
                         imageUrl: image.imageUrl,
-                        prompt: composeStyledImagePrompt(scene.imagePrompt, videoStyle),
+                        prompt: scene.imagePrompt,
+                        videoPrompt: scene.videoPrompt,
                         videoStyle,
                         durationSeconds:
                           clipDurationBySceneIndex.get(scene.index) ??

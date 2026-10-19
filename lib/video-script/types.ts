@@ -2,6 +2,8 @@ export type VideoScriptScene = {
   index: number;
   voiceover: string;
   imagePrompt: string;
+  /** Motion-only direction for image-to-video generation, when a shot plan exists. */
+  videoPrompt?: string;
   /** Short stock-library search phrase for providers like Pexels/Pixabay. */
   stockSearchQuery?: string | null;
   localizedStockSearchQuery?: string | null;
