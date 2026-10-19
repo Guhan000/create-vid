@@ -146,7 +146,8 @@ function isNonRetriableByMessage(
       message.includes("Replicate P-Video Avatar request failed: 401") ||
       message.includes("Replicate P-Video Avatar request failed: 402") ||
       message.includes("Replicate P-Video Avatar request failed: 403") ||
-      message.includes("Replicate P-Video Avatar request failed: 422")
+      message.includes("Replicate P-Video Avatar request failed: 422") ||
+      message.includes("Flux image exceeds the maximum supported size.")
     );
   }
 

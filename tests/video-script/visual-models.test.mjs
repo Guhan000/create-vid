@@ -22,6 +22,19 @@ const externalMocks = [{ name: "visual-boundaries", setup(build) {
 const { prepareVisualAnchor } = await loadScriptModule("lib/scene-images/visual-anchor.ts", externalMocks);
 const { generateAndPersistSceneImage } = await loadScriptModule("lib/scene-images/persist-scene-image.ts", externalMocks);
 const { generateAndPersistSceneVideo } = await loadScriptModule("lib/scene-videos/persist-scene-video.ts", externalMocks);
+const r2Writes = [];
+globalThis.__imageUploadTest = { send: async (command) => {
+  const chunks = [];
+  for await (const chunk of command.input.Body) chunks.push(chunk);
+  r2Writes.push({ input: command.input, body: Buffer.concat(chunks) });
+} };
+const { uploadPublicImage } = await loadScriptModule("lib/r2/upload-public-image.ts", [{ name: "r2-upload-boundary", setup(build) {
+  build.onResolve({ filter: /^@aws-sdk\/client-s3$/ }, () => ({ path: "s3", namespace: "r2-mock" }));
+  build.onResolve({ filter: /^\.\/client$/ }, () => ({ path: "client", namespace: "r2-mock" }));
+  build.onLoad({ filter: /.*/, namespace: "r2-mock" }, ({ path }) => ({ contents: path === "s3"
+    ? "export class PutObjectCommand { constructor(input) { this.input = input; } }"
+    : "export const getR2S3Client = () => globalThis.__imageUploadTest;" }));
+} }]);
 const { Scene } = await loadScriptModule("remotion/Scene.tsx", [{ name: "render-context", setup(build) {
   build.onResolve({ filter: /^remotion$/ }, () => ({ path: "remotion", namespace: "mock" }));
   build.onLoad({ filter: /.*/, namespace: "mock" }, () => ({ contents: `
@@ -29,7 +42,7 @@ const { Scene } = await loadScriptModule("remotion/Scene.tsx", [{ name: "render-
     export const useCurrentFrame=()=>15, useVideoConfig=()=>({fps:30});
     export const spring=()=>1, interpolate=()=>0.5;` }));
 } }]);
-let row, requests, uploads, failProvider, failTransportAt, reviewScores, reviewRecords, videoDurations;
+let row, requests, uploads, failProvider, failTransportAt, reviewScores, reviewRecords, videoDurations, imageLengthHeader, headLengthHeader;
 const db = { from: () => {
   let patch, condition;
   const q = { select: () => q, eq: () => q, is: (key, value) => { condition = [key, value]; return q; }, single: async () => ({ data: row, error: null }),
@@ -54,13 +67,14 @@ globalThis.fetch = async (url, options) => {
   }
   if (url === "https://output.example/asset") {
     if (failTransportAt === "download") throw new TypeError("fetch failed");
+    if (options?.method === "HEAD") return new Response(null, { headers: headLengthHeader ? { "content-length": "3" } : undefined });
     if (videoDurations.length) {
       const box = (type, ...parts) => { const body = Buffer.concat(parts), header = Buffer.alloc(8); header.writeUInt32BE(body.length + 8); header.write(type, 4); return Buffer.concat([header, body]); };
       const handler = Buffer.alloc(12); handler.write("vide", 8);
       const mdhd = Buffer.alloc(24); mdhd.writeUInt32BE(1000, 12); mdhd.writeUInt32BE(videoDurations.shift() * 1000, 16);
       return new Response(box("moov", box("trak", box("mdia", box("hdlr", handler), box("mdhd", mdhd)))));
     }
-    return new Response(new Uint8Array([1, 2, 3]));
+    return new Response(new Uint8Array([1, 2, 3]), imageLengthHeader ? { headers: { "content-length": String(imageLengthHeader === true ? 3 : imageLengthHeader) } } : undefined);
   }
   throw new Error("Unexpected network boundary");
 };
@@ -81,6 +95,62 @@ test("legacy still tiers remain unchanged when flags are off", async () => {
   for (const [quality, model] of [["low", "flux-schnell"], ["high", "flux-2-pro"], ["ultra_high", "flux-2-max"]]) {
     const result = await generateAndPersistSceneImage({ ...imageParams, imageQuality: quality });
     assert.equal(result.modelId, `black-forest-labs/${model}`);
+  }
+});
+test("known-size Flux images stream to storage without buffering in the app Worker", async () => {
+  imageLengthHeader = true;
+  await generateAndPersistSceneImage({ ...imageParams, imageModelId: "black-forest-labs/flux-2-max", sceneIndex: 1 });
+  assert.equal(uploads.length, 1);
+  assert.ok(uploads[0].body instanceof ReadableStream);
+  assert.equal(uploads[0].contentLength, 3);
+  assert.deepEqual(new Uint8Array(await new Response(uploads[0].body).arrayBuffer()), new Uint8Array([1, 2, 3]));
+});
+test("missing GET size uses HEAD metadata to keep the image streaming", async () => {
+  headLengthHeader = true;
+  await generateAndPersistSceneImage({ ...imageParams, imageModelId: "black-forest-labs/flux-2-max", sceneIndex: 1 });
+  assert.ok(uploads[0].body instanceof ReadableStream);
+  assert.equal(uploads[0].contentLength, 3);
+});
+test("oversized images fail before buffering or uploading", async () => {
+  imageLengthHeader = 33 * 1024 * 1024;
+  await assert.rejects(generateAndPersistSceneImage(imageParams), /maximum supported size/);
+  assert.equal(uploads.length, 0);
+});
+test("R2 uploader sends a stream with exact content length", async () => {
+  process.env.R2_BUCKET_NAME = "offline-test-bucket";
+  process.env.R2_PUBLIC_BASE_URL = "https://stored.example";
+  const body = new Response(new Uint8Array([4, 5, 6])).body;
+  await uploadPublicImage({ objectKey: "image.webp", body, contentLength: 3, contentType: "image/webp" });
+  assert.equal(r2Writes.at(-1).input.ContentLength, 3);
+  assert.deepEqual(r2Writes.at(-1).body, Buffer.from([4, 5, 6]));
+  await assert.rejects(uploadPublicImage({ objectKey: "bad.webp", body: new Response("x").body, contentType: "image/webp" }), /measured content length/);
+});
+test("real R2 client signs a streamed image request without buffering or chunked framing", async () => {
+  process.env.R2_BUCKET_NAME = "offline-test-bucket";
+  process.env.R2_PUBLIC_BASE_URL = "https://stored.example";
+  process.env.R2_ACCOUNT_ID = "offline-account";
+  process.env.R2_ACCESS_KEY_ID = "offline-key";
+  process.env.R2_SECRET_ACCESS_KEY = "offline-secret";
+  const { uploadPublicImage: uploadReal } = await loadScriptModule("lib/r2/upload-public-image.ts");
+  const priorFetch = globalThis.fetch;
+  let uploadedBytes, uploadHeaders;
+  globalThis.fetch = async (request) => {
+    assert.match(request.url, /offline-account\.r2\.cloudflarestorage\.com/);
+    uploadHeaders = request.headers;
+    uploadedBytes = Buffer.from(await request.arrayBuffer());
+    return new Response(null, { status: 200, headers: { etag: '"offline-etag"' } });
+  };
+  try {
+    const stream = new Response(new Uint8Array([7, 8, 9])).body;
+    const url = await uploadReal({ objectKey: "stream.webp", body: stream, contentLength: 3, contentType: "image/webp" });
+    assert.equal(url, "https://stored.example/stream.webp");
+    assert.deepEqual(uploadedBytes, Buffer.from([7, 8, 9]));
+    assert.equal(uploadHeaders.get("content-length"), "3");
+    assert.equal(uploadHeaders.get("content-encoding"), null);
+    await uploadReal({ objectKey: "buffer.webp", body: Buffer.from([1, 2]), contentType: "image/webp" });
+    assert.deepEqual(uploadedBytes, Buffer.from([1, 2]));
+  } finally {
+    globalThis.fetch = priorFetch;
   }
 });
 test("image transport failures identify create, download and storage stages", async () => {
@@ -272,14 +342,14 @@ try {
   for (const { name, run } of cases) {
     for (const key of Object.keys(process.env)) if (key.startsWith("VIDEO_FLUX3_") || key.startsWith("VIDEO_PVIDEO2_") || key === "VIDEO_VISUAL_QA_ENABLED" || key === "VIDEO_DIRECTED_STILL_MOTION_ENABLED") delete process.env[key];
     process.env.REPLICATE_API_TOKEN = "offline-test";
-    requests = []; uploads = []; failProvider = false; failTransportAt = null; reviewScores = []; reviewRecords = []; videoDurations = [];
+    requests = []; uploads = []; failProvider = false; failTransportAt = null; reviewScores = []; reviewRecords = []; videoDurations = []; imageLengthHeader = false; headLengthHeader = false;
     row = { user_id: "user", generator_family: "faceless", video_type: "moving", aspect: "9:16", video_style: null, production_plan: null, visual_anchor: null,
       scenes: [{ index: 1, imagePrompt: "A rider in a red coat" }, { index: 2, image: { url: "https://stored.example/second.webp" } }] };
     await run(); console.log(`PASS ${name}`);
   }
   console.log(`${cases.length} visual model/motion tests passed (no network).`);
 } finally {
-  globalThis.fetch = originalFetch; delete globalThis.__visualTest;
+  globalThis.fetch = originalFetch; delete globalThis.__visualTest; delete globalThis.__imageUploadTest;
   for (const key of Object.keys(process.env)) if (!(key in originalEnv)) delete process.env[key];
   Object.assign(process.env, originalEnv);
 }

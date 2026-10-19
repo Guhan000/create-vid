@@ -10,7 +10,8 @@ export type ImageContentType = "image/webp" | "image/png" | "image/jpeg";
  */
 export async function uploadPublicImage(params: {
   objectKey: string;
-  body: Buffer;
+  body: Buffer | ReadableStream<Uint8Array>;
+  contentLength?: number;
   contentType: ImageContentType;
 }): Promise<string> {
   const bucket = process.env.R2_BUCKET_NAME?.trim();
@@ -25,11 +26,16 @@ export async function uploadPublicImage(params: {
   }
 
   const client = getR2S3Client();
+  const isStream = !Buffer.isBuffer(params.body);
+  if (isStream && (!Number.isSafeInteger(params.contentLength) || params.contentLength! <= 0)) {
+    throw new Error("Streaming an image to R2 requires a measured content length.");
+  }
   await client.send(
     new PutObjectCommand({
       Bucket: bucket,
       Key: params.objectKey,
       Body: params.body,
+      ...(isStream ? { ContentLength: params.contentLength } : {}),
       ContentType: params.contentType,
       CacheControl: "public, max-age=31536000, immutable",
     }),
