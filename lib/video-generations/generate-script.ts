@@ -2,6 +2,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { generateVideoScriptPack } from "@/lib/video-script/generate-script-pack";
 import { scriptRollout, type ScriptRollout } from "@/lib/video-script/rollout";
 import type { ScriptModelObservation } from "@/lib/video-script/telemetry";
+import { permanentStepError } from "@/lib/video-workflow/errors";
 
 /** Both orchestrators read the persisted locale, including legacy queued payloads. */
 export async function generateVideoScriptForGeneration(
@@ -17,10 +18,11 @@ export async function generateVideoScriptForGeneration(
   const input = { ...params, narrationLocale: data.narration_locale,
     planningEligible: data.generator_family === "faceless", mediaMode: data.video_type ?? undefined, aspect: data.aspect };
   if (input.planningEligible && process.env.VIDEO_SHOT_EDITING_ENABLED === "true" && process.env.VIDEO_SCRIPT_PLANNING_ENABLED !== "true") {
-    throw new Error("Shot editing requires VIDEO_SCRIPT_PLANNING_ENABLED before generation starts.");
+    // Configuration errors fail identically on every retry.
+    throw permanentStepError("Shot editing requires VIDEO_SCRIPT_PLANNING_ENABLED before generation starts.");
   }
   if (!data.script_rollout && process.env.VIDEO_SCRIPT_ROLLOUT_ENABLED !== "true") return generateVideoScriptPack(input);
-  if (process.env.VIDEO_SHOT_EDITING_ENABLED === "true") throw new Error("Parity rollout and shot editing are separate stages; disable parity rollout before enabling shot editing.");
+  if (process.env.VIDEO_SHOT_EDITING_ENABLED === "true") throw permanentStepError("Parity rollout and shot editing are separate stages; disable parity rollout before enabling shot editing.");
   let assignment: ScriptRollout | null = data.script_rollout;
   if (!assignment) {
     const { error: saveError } = await db.from("video_generations").update({ script_rollout: scriptRollout(params.generationId) })

@@ -139,9 +139,17 @@ test("enforced rejection is saved before throwing and invalid output cannot publ
   };
   await assert.rejects(
     reviewScriptBeforeSynthesis("id", script),
-    /Video quality rejected/,
+    (error) => /Video quality rejected/.test(error.message) && error.stepErrorKind === "retriable",
   );
   assert.equal(row.script_quality_report.status, "failed");
+  // An outage-only rejection is not served from cache: the retry reviews again.
+  let outageCalls = 0;
+  globalThis.__qa.judge = async () => {
+    outageCalls++;
+    throw new Error("refusal");
+  };
+  await assert.rejects(reviewScriptBeforeSynthesis("id", script), /Video quality rejected/);
+  assert.equal(outageCalls, 1);
   process.env.VIDEO_QA_FINAL_MODE = "enforce";
   await assert.rejects(
     reviewBeforeComplete("id", {

@@ -243,11 +243,18 @@ export function preflightChecks(
   }
   if (props.backgroundMusic && props.backgroundMusic.volume > 0) {
     checks.push(
-      check(
-        "music_ducking",
-        Boolean(props.backgroundMusic.envelope),
-        "Speech ducking/fades must be serialized for an audible music bed.",
-      ),
+      // With ducking switched off no envelope is ever built, so a hard check
+      // would reject every video that has music.
+      process.env.VIDEO_MUSIC_DUCKING_ENABLED === "true"
+        ? check(
+            "music_ducking",
+            Boolean(props.backgroundMusic.envelope),
+            "Speech ducking/fades must be serialized for an audible music bed.",
+          )
+        : unverified(
+            "music_ducking",
+            "Music ducking is disabled (VIDEO_MUSIC_DUCKING_ENABLED); the mix relies on the fixed music volume.",
+          ),
     );
     checks.push(
       unverified(

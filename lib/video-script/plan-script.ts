@@ -48,6 +48,46 @@ export async function createStoryOutline(params: {
   }
 }
 
+/** Whitespace and quote-style drift are not content changes. */
+function normalizedCopy(value: unknown): string {
+  const normalize = (item: unknown): unknown =>
+    typeof item === "string"
+      ? item.replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"').replace(/\s+/g, " ").trim()
+      : Array.isArray(item)
+        ? item.map(normalize)
+        : item;
+  return JSON.stringify(normalize(value ?? null));
+}
+
+/**
+ * The planner must copy the story outline and each narration beat verbatim.
+ * Exact byte comparison discarded whole plans over whitespace or curly-quote
+ * drift, so accept copies that match after normalisation and store the
+ * trusted originals. Substantive changes are still rejected.
+ */
+function withTrustedCopies(raw: unknown, script: VideoScriptPack, story: ProductionPlan["story"]): unknown {
+  if (!raw || typeof raw !== "object") return raw;
+  const plan = raw as { story?: Record<string, unknown>; beats?: Array<Record<string, unknown>> };
+  for (const key of Object.keys(story)) {
+    const field = key as keyof ProductionPlan["story"];
+    if (normalizedCopy(plan.story?.[field]) !== normalizedCopy(story[field])) {
+      throw new Error("Planner changed the story outline.");
+    }
+  }
+  const beats = Array.isArray(plan.beats)
+    ? plan.beats.map((beat, i) => {
+        const scene = script.scenes[i];
+        if (!beat || typeof beat !== "object" || !scene || beat.sceneIndex !== scene.index) return beat;
+        if (normalizedCopy(beat.text) !== normalizedCopy(scene.voiceover)) return beat;
+        const emphasis = Array.isArray(beat.emphasis)
+          ? beat.emphasis.filter((phrase) => typeof phrase === "string" && scene.voiceover.includes(phrase))
+          : beat.emphasis;
+        return { ...beat, text: scene.voiceover, emphasis };
+      })
+    : plan.beats;
+  return { ...plan, story, beats };
+}
+
 /** Planning preserves narration; the opt-in editor later resolves shots against audio. */
 export async function attachProductionPlan(script: VideoScriptPack, params: {
   durationSeconds: 30 | 60 | 90; locale: string; visualMode: string; videoStyle: string | null;
@@ -59,10 +99,12 @@ export async function attachProductionPlan(script: VideoScriptPack, params: {
   if (process.env.VIDEO_SCRIPT_PLANNING_ENABLED !== "true") return script;
   const model = textModel("shot_planner");
   try {
-    const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 90_000, maxRetries: 1 });
+    // A 90s plan carries up to 28 detailed shots; 14k tokens / 90s truncated it.
+    const maxShots = SHOT_RANGES[params.durationSeconds][1];
+    const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 180_000, maxRetries: 1 });
     const startedAt = Date.now();
     const response = await client.chat.completions.create({
-      ...textRequestOptions(model, 14000), store: false,
+      ...textRequestOptions(model, 4000 + 750 * maxShots), store: false,
       response_format: { type: "json_schema", json_schema: {
         name: "production_plan_v2", strict: true, schema: productionPlanSchema,
       } },
@@ -79,7 +121,7 @@ export async function attachProductionPlan(script: VideoScriptPack, params: {
           "Beat estimatedDurationSeconds include pauses and sum to the requested runtime; shot durations sum to their beat duration.",
           "PauseAfterMs must be 0..1000 and the final beat must use 0. All shot durations must be positive.",
           "Also provide pauseBeforeMs (0..1000), introducesSubject and introducesLocation per beat. These are direction, not measured pauses.",
-          "Hook shots target 0.8–2 seconds, ordinary shots 2.5–4 seconds, emotional reveals 5–6 seconds. Anchor cuts at sentence/phrase boundaries, emphasis or reveals.",
+          "Hook shots target 0.8–2 seconds, ordinary shots 2.5–5 seconds, emotional reveals 5–6 seconds. Anchor cuts at sentence/phrase boundaries, emphasis or reveals.",
           "Provide motionIntensity and focalCoordinates x/y in [0,1]. Estimated start/end seconds form a contiguous global timeline covering the requested runtime.",
           "Provide short English stockSearchQuery and native localizedStockSearchQuery; use 'none' when inappropriate. An overlay preference uses a generated illustrative insert, never generated typography.",
           "Favor clean cuts and motivated shot changes. Vary shot size without losing identity, wardrobe, palette, setting or lighting continuity.",
@@ -103,11 +145,10 @@ export async function attachProductionPlan(script: VideoScriptPack, params: {
     });
     const choice = response.choices[0];
     if (choice?.finish_reason !== "stop" || choice.message.refusal || !choice.message.content) throw new Error("Incomplete plan response.");
-    const plan = parseProductionPlan(JSON.parse(choice.message.content), script, params.durationSeconds, params.locale);
-    for (const key of Object.keys(params.storyOutline)) {
-      const field = key as keyof ProductionPlan["story"];
-      if (JSON.stringify(plan.story[field]) !== JSON.stringify(params.storyOutline[field])) throw new Error("Planner changed the story outline.");
-    }
+    const plan = parseProductionPlan(
+      withTrustedCopies(JSON.parse(choice.message.content), script, params.storyOutline),
+      script, params.durationSeconds, params.locale,
+    );
     return { ...script, productionPlan: plan, planningStatus: "completed" };
   } catch {
     // Optional metadata must never prevent an otherwise valid generation; no prompt/secret logs.

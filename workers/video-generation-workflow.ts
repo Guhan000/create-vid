@@ -1012,6 +1012,23 @@ async function markFailed(params: {
   );
 }
 
+/** Same up-front checks as the Inngest fallback, before any paid step runs. */
+function assertRunnablePayload(payload: VideoGenerationWorkflowPayload): void {
+  if (payload.generationMode === "avatar" && !payload.elevenLabsVoiceId) {
+    throw new Error("Avatar video generation requires a voiceover.");
+  }
+  if (payload.generationMode === "gameplay" && !payload.elevenLabsVoiceId) {
+    throw new Error("Gameplay video generation requires a voiceover.");
+  }
+  if (
+    payload.generationMode === "talking_character" &&
+    (payload.talkingCharacterVoiceSource ?? "manual") === "manual" &&
+    !payload.elevenLabsVoiceId
+  ) {
+    throw new Error("Manual talking-character generation requires a voiceover.");
+  }
+}
+
 export class VideoGenerationWorkflow extends WorkflowEntrypoint<
   Env,
   VideoGenerationWorkflowPayload
@@ -1022,6 +1039,7 @@ export class VideoGenerationWorkflow extends WorkflowEntrypoint<
   ) {
     const payload = event.payload;
     try {
+      assertRunnablePayload(payload);
       const usesPresenterSceneVoice =
         payload.generationMode === "talking_character" &&
         (payload.talkingCharacterVoiceSource ?? "manual") !== "video";

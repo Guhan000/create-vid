@@ -16,6 +16,8 @@ const ledgerMock = [{ name: "jobs-ledger", setup(build) {
 const { pollPrediction, predictionFailure, startOrResumePrediction } = await loadScriptModule("lib/replicate/poll.ts", ledgerMock);
 const { runWithStepDeadline, isStepPending } = await loadScriptModule("lib/video-workflow/step-deadline.ts");
 const { versionedFilename, contentVersion } = await loadScriptModule("lib/r2/object-keys.ts");
+const { validateQualityEnvironment } = await loadScriptModule("lib/video-quality/rollout-config.ts");
+const { SHOT_RANGES } = await loadScriptModule("lib/video-script/production-plan.ts");
 const { userFacingFailureMessage } = await loadScriptModule("lib/video-workflow/user-facing-error.ts");
 const { subsetsForText, parseUnicodeRanges } = await loadScriptModule("remotion/caption-font.ts");
 
@@ -272,4 +274,32 @@ await test("render props reject impossible durations and keep every caption word
   assert.throws(() => buildMainVideoInputProps({ ...base, scenes: [{ ...base.scenes[0], image: null }] }), /No scene has a rendered/);
 });
 
-console.log("Workflow error handling and Phase A/B/C regressions passed.");
+await test("every action the Cloudflare workflow sends is handled by the executor route", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const workflow = await readFile("workers/video-generation-workflow.ts", "utf8");
+  const route = await readFile("app/api/internal/video-workflow/step/route.ts", "utf8");
+  const sent = new Set([...workflow.matchAll(/action: "([a-z_]+)"/g)].map((m) => m[1]));
+  const handled = new Set([...route.matchAll(/case "([a-z_]+)":/g)].map((m) => m[1]));
+  assert.ok(sent.size > 10);
+  assert.deepEqual([...sent].filter((action) => !handled.has(action)), []);
+});
+
+await test("env validation rejects flag combinations that fail every generation", () => {
+  assert.equal(validateQualityEnvironment({}).valid, true);
+  const strict = validateQualityEnvironment({ VIDEO_QA_REQUIRE_COMPLETE: "true", VIDEO_QA_FINAL_MODE: "enforce" });
+  assert.equal(strict.valid, false);
+  assert.match(strict.errors.join(" "), /rejects every generation/);
+  assert.equal(validateQualityEnvironment({ VIDEO_QA_REQUIRE_COMPLETE: "true", VIDEO_QA_FINAL_MODE: "shadow" }).valid, true);
+  assert.equal(validateQualityEnvironment({ VIDEO_SHOT_EDITING_ENABLED: "true", VIDEO_SCRIPT_PLANNING_ENABLED: "true",
+    VIDEO_SCRIPT_ROLLOUT_ENABLED: "true", VIDEO_SCRIPT_CONTROL_MODEL: "x", OPENAI_SCRIPT_CONTROL_MODEL: "other" }).valid, false);
+});
+
+await test("allowed shot counts can always fill the narration within edit pacing", () => {
+  // Hook <= 2s, ordinary shots <= 5s; reconciled narration runs at most 1.08x the target.
+  for (const [seconds, [minShots]] of Object.entries(SHOT_RANGES)) {
+    const longestEdit = 2 + (minShots - 1) * 5;
+    assert.ok(longestEdit >= Number(seconds) * 1.08, `${seconds}s: ${minShots} shots reach only ${longestEdit}s`);
+  }
+});
+
+console.log("Workflow error handling and Phase A/B/C/D regressions passed.");

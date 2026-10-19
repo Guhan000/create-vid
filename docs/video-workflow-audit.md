@@ -142,7 +142,7 @@ Generations fail often during the workflow across video types (faceless moving /
 - `OffthreadVideo`/`Img` `onError` fallbacks; scoped font subsets; load Inter.
 - User-friendly error messages.
 
-**Phase D — ops and before enabling flags**
+**Phase D — ops and before enabling flags** — ✅ implemented 2026-10-20. Stalled-generation sweep (rows `running` with no update for 120 min → failed + refunded) runs in `workers/credit-scheduler.ts` every 15 min. `validateQualityEnvironment` rejects strict coverage + enforce and shot editing + script rollout; the ducking gate is `unverified` while ducking is off; reviewer/inspector outages are retriable and never served from cache; shot ranges/pacing fixed (60s: 15–20 shots, 90s: 21–28, ordinary shots up to 5s); planner budget 180s and 4000+750/shot tokens; story/beat copies compared after whitespace/quote normalisation; shot editing falls back to standard timing instead of failing; config errors are permanent; Cloudflare workflow validates payloads like Inngest; a test asserts every workflow action is handled by the executor. Inngest was kept (fallback only) — retiring it is a product decision.
 - Stale-job sweeper and refund (`workers/credit-scheduler.ts`).
 - Retire the Inngest duplicate, or factor the shared step logic so the two can't drift.
 - Set and verify the `VIDEO_*` flags as Worker secrets, and extend `validateQualityEnvironment` (`lib/video-quality/rollout-config.ts`) to reject the deadly combinations (ducking-off + ducking gate, REQUIRE_COMPLETE + enforce, shot editing without planning).
@@ -157,3 +157,13 @@ Generations fail often during the workflow across video types (faceless moving /
 - Run a manual smoke with `npm run video-workflow:dev` and `npm run dev`, one generation per type (moving, full_ai, stock, avatar, TC manual, TC video, gameplay) at 90 s / 9:16 in a non-English locale. Watch `wrangler tail` for step retries and duplicate prediction ids in the Replicate dashboard.
 - `npm run test:video-render` for the Remotion smoke test after the Lambda redeploy.
 
+
+---
+
+## 6. Deploy checklist (all phases)
+
+1. Apply migration `supabase/migrations/20261020100000_add_video_generation_jobs.sql` to production.
+2. Redeploy the Remotion Lambda function (`npm run remotion:lambda:deploy-function`, now 600s) and put the new `-600sec` name in `REMOTION_FUNCTION_NAME` (`.env.prod` / Worker secrets).
+3. Redeploy the Remotion site (`npm run remotion:lambda:deploy-site`) — Scene and caption-font changes run inside the render.
+4. Deploy the app (`npm run deploy`), the video workflow worker (`npm run video-workflow:deploy`) and the credit scheduler (`npm run credits-scheduler:deploy`), at a quiet time.
+5. Run `npm run check:video-quality-env` against `.env.prod`, then one 90s 9:16 generation per type (moving, full AI, stock, avatar, talking-character manual + video voice, gameplay), one in a non-English locale.

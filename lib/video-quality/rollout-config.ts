@@ -110,9 +110,20 @@ export function validateQualityEnvironment(
     )
       errors.push("Control and candidate script models must differ.");
   }
-  if (env.VIDEO_QA_REQUIRE_COMPLETE === "true")
+  const enforcedStages = ["SCRIPT", "PRE_RENDER", "FINAL"].filter(
+    (stage) => env[`VIDEO_QA_${stage}_MODE`] === "enforce",
+  );
+  if (env.VIDEO_QA_REQUIRE_COMPLETE === "true" && enforcedStages.length)
+    // Facts, spoken duration, acoustic pronunciation and perceptual review are
+    // always "unverified", so strict coverage rejects 100% of enforced jobs.
+    errors.push(
+      `VIDEO_QA_REQUIRE_COMPLETE=true with enforced QA (${enforcedStages.join(", ")}) rejects every generation; use shadow mode or disable strict coverage.`,
+    );
+  else if (env.VIDEO_QA_REQUIRE_COMPLETE === "true")
     warnings.push(
       "Strict coverage blocks unverified facts, pronunciation and perceptual evidence. It is not an automatic production approval.",
     );
+  if (env.VIDEO_SHOT_EDITING_ENABLED === "true" && env.VIDEO_SCRIPT_ROLLOUT_ENABLED === "true")
+    errors.push("Shot editing cannot run with the script rollout enabled; resumed rollout jobs would fail.");
   return { valid: errors.length === 0, errors, warnings };
 }

@@ -228,6 +228,17 @@ test("shot planner cannot silently replace the story outline", async () => {
   assert.equal(result.planningStatus, "failed");
   assert.equal(result.productionPlan, null);
 });
+test("planner whitespace drift in copied text keeps the plan and stores trusted copies", async () => {
+  process.env.VIDEO_SCRIPT_PLANNING_ENABLED = "true";
+  const drifted = planFixture();
+  drifted.story.hook = `  ${drifted.story.hook.replace(/ /g, "  ")} `;
+  drifted.beats[0].text = `${drifted.beats[0].text} `;
+  responses = [completion(planFixture().story), completion(script), completion(drifted)];
+  const result = await generator.generateVideoScriptPack(params);
+  assert.equal(result.planningStatus, "completed");
+  assert.equal(result.productionPlan.story.hook, planFixture().story.hook);
+  assert.equal(result.productionPlan.beats[0].text, script.scenes[0].voiceover);
+});
 test("non-faceless callers can disable planning even when the flag is enabled", async () => {
   process.env.VIDEO_SCRIPT_PLANNING_ENABLED = "true";
   responses = [completion(script)];
