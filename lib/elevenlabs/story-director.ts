@@ -1,4 +1,4 @@
-import OpenAI from "openai";
+import { aiObservabilityProperties, createAiObservation, createObservedOpenAI } from "@/lib/analytics/posthog-ai";
 import { textModel, textRequestOptions } from "@/lib/video-script/model-config";
 import type { ProductionPlan } from "@/lib/video-script/production-plan";
 
@@ -269,9 +269,11 @@ export async function directStoryPerformance(params: {
     throw new Error("Voice direction segments do not match the narration.");
   }
 
-  const openai = new OpenAI({ apiKey, timeout: 90_000, maxRetries: 1 });
+  const observation = createAiObservation();
+  const { client: openai, flush } = createObservedOpenAI(apiKey, observation, { timeout: 90_000, maxRetries: 1 });
   const completion = await openai.chat.completions.create({
     ...textRequestOptions(voiceDirectorModel(), params.context ? 3000 : 800),
+    ...aiObservabilityProperties(observation),
     store: false,
     temperature: 0.2,
     response_format: {
@@ -368,6 +370,7 @@ export async function directStoryPerformance(params: {
     ],
   });
 
+  await flush();
   const choice = completion.choices[0];
   if (choice?.finish_reason !== "stop" || choice.message.refusal) {
     throw new Error(

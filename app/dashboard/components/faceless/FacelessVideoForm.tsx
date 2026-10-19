@@ -85,6 +85,7 @@ import {
   X,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { captureEvent } from "@/lib/analytics/posthog-client";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
 
 /**
@@ -1103,6 +1104,15 @@ export function FacelessVideoForm({
               transformPreset: videoType === "moving" ? transformPreset : null,
             });
         if (result.ok) {
+          captureEvent("video_generation_started", {
+            generation_type: isGameplay ? "gameplay" : "faceless",
+            video_type: isGameplay ? undefined : videoType,
+            duration_seconds: durationSeconds,
+            aspect_ratio: isGameplay ? "9:16" : aspect,
+            credit_cost: creditEstimate.total,
+            has_music: Boolean(musicId && musicId !== MUSIC_NONE_ID),
+            has_captions: captionId !== "off",
+          });
           window.dispatchEvent(new Event("cv:credits-refresh"));
           // Land the user on the History page so they can watch the new card
           // tick through scripting → voicing → captions → images.

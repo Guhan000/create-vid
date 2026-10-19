@@ -6,7 +6,6 @@ import {
   XIcon,
   YouTubeIcon,
 } from "../icons/BrandIcons";
-import { LoginPopupProvider } from "../LoginPopupProvider";
 import { LandingFooter } from "../landing/LandingFooter";
 import { LandingHeader } from "../landing/LandingHeader";
 import type { ModePageContent, Presenter } from "./mode-pages";
@@ -191,22 +190,20 @@ function ModeHero({ content, presenters }: { content: ModePageContent; presenter
 export function ModePage({ content }: { content: ModePageContent }): React.ReactElement {
   const presenters = content.form.presenters ? resolvePresenters() : [];
   return (
-    <LoginPopupProvider>
-      <div className="min-h-screen bg-cv-bg-deep text-cv-text-primary antialiased">
-        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(content) }} />
-        <LandingHeader />
-        <main id="main">
-          <ModeHero content={content} presenters={presenters} />
-          <ModeLooks content={content} />
-          <ModeFeatures content={content} presenters={presenters} />
-          <ModeSteps content={content} />
-          <ModeNiches content={content} />
-          <ModeGuides content={content} />
-          <ModeFAQ content={content} />
-          <ModeCTA content={content} />
-        </main>
-        <LandingFooter />
-      </div>
-    </LoginPopupProvider>
+    <div className="min-h-screen bg-cv-bg-deep text-cv-text-primary antialiased">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(content) }} />
+      <LandingHeader />
+      <main id="main">
+        <ModeHero content={content} presenters={presenters} />
+        <ModeLooks content={content} />
+        <ModeFeatures content={content} presenters={presenters} />
+        <ModeSteps content={content} />
+        <ModeNiches content={content} />
+        <ModeGuides content={content} />
+        <ModeFAQ content={content} />
+        <ModeCTA content={content} />
+      </main>
+      <LandingFooter />
+    </div>
   );
 }

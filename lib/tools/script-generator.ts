@@ -1,4 +1,5 @@
-import OpenAI from "openai";
+import type OpenAI from "openai";
+import { aiObservabilityProperties, createAiObservation, createObservedOpenAI, type AiObservation } from "@/lib/analytics/posthog-ai";
 import {
   EXAMPLE_SCRIPT,
   EXAMPLE_SCRIPT_FORMAT,
@@ -101,14 +102,16 @@ export function parseScript(raw: string, format: ScriptFormatId): GeneratedScrip
   return { title, beats: beats.slice(0, labels.length + 1) };
 }
 
-async function complete(openai: OpenAI, messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[]): Promise<string> {
+async function complete(openai: OpenAI, observation: AiObservation, flush: () => Promise<void>, messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[]): Promise<string> {
   const completion = await openai.chat.completions.create({
     ...textRequestOptions(textModel("shorts_script"), 1400),
+    ...aiObservabilityProperties(observation),
     store: false,
     temperature: 0.7,
     response_format: { type: "json_object" },
     messages,
   });
+  await flush();
   const content = completion.choices[0]?.message?.content;
   if (!content?.trim()) {
     throw new ScriptGenerationError("The model returned an empty response.");
@@ -121,12 +124,13 @@ export async function generateScript(req: ScriptRequest): Promise<GeneratedScrip
   if (!apiKey?.trim()) {
     throw new Error("Missing OPENAI_API_KEY for the script generator.");
   }
-  const openai = new OpenAI({ apiKey, timeout: 30_000, maxRetries: 1 });
+  const observation = createAiObservation();
+  const { client: openai, flush } = createObservedOpenAI(apiKey, observation, { timeout: 30_000, maxRetries: 1 });
   const messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = [
     { role: "system", content: systemPrompt() },
     { role: "user", content: userPrompt(req) },
   ];
-  const first = await complete(openai, messages);
+  const first = await complete(openai, observation, flush, messages);
   const script = parseScript(first, req.format);
 
   // Models undershoot word counts badly; one revision pass fixes most of it.
@@ -134,7 +138,7 @@ export async function generateScript(req: ScriptRequest): Promise<GeneratedScrip
   const words = countWords(script.beats.map((b) => b.line).join(" "));
   if (words >= min && words <= max) return script;
   try {
-    const revised = await complete(openai, [
+    const revised = await complete(openai, observation, flush, [
       ...messages,
       { role: "assistant", content: first },
       {

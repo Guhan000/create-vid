@@ -1,4 +1,4 @@
-import OpenAI from "openai";
+import { aiObservabilityProperties, createAiObservation, createObservedOpenAI } from "@/lib/analytics/posthog-ai";
 import type { TranscriptionStepResult } from "@/lib/captions/types";
 import { persistVoiceMp3 } from "@/lib/elevenlabs/persist-voice-audio";
 import { transcribeAudioFromUrl } from "@/lib/elevenlabs/speech-to-text";
@@ -55,7 +55,8 @@ export async function reconcileNarrationTiming(params: {
   if (!issue) return { script: params.script, transcript: params.transcript, voice: params.voice, revised: false };
   if (!params.voice.elevenLabsVoiceId) throw new NarrationTimingFitError(issue);
   const model = textModel("video_script");
-  const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 90_000, maxRetries: 1 });
+  const observation = createAiObservation(params.generationId, params.userId);
+  const { client, flush } = createObservedOpenAI(process.env.OPENAI_API_KEY, observation, { timeout: 90_000, maxRetries: 1 });
   const targetVoiceSeconds = params.targetSeconds - 0.8;
   let currentScript = params.script;
   let currentTranscript = params.transcript;
@@ -64,7 +65,8 @@ export async function reconcileNarrationTiming(params: {
     const previousDuration = measuredDuration && Number.isFinite(measuredDuration) && measuredDuration > 0
       ? measuredDuration : params.targetSeconds;
     const response = await client.chat.completions.create({
-      ...textRequestOptions(model, 3000), store: false,
+      ...textRequestOptions(model, 3000),
+      ...aiObservabilityProperties(observation), store: false,
       response_format: { type: "json_schema", json_schema: { name: "narration_timing_revision_v1", strict: true,
         schema: { type: "object", additionalProperties: false, required: ["scenes"], properties: {
           scenes: { type: "array", items: { type: "object", additionalProperties: false,
@@ -83,6 +85,7 @@ export async function reconcileNarrationTiming(params: {
           locale: params.narrationLocale, scenes: currentScript.scenes.map(({ index, voiceover }) => ({ index, voiceover })) }) },
       ],
     });
+    await flush();
     const choice = response.choices[0];
     if (choice?.message.refusal || choice?.finish_reason !== "stop" || !choice.message.content) throw new NarrationTimingFitError("Could not revise narration timing.");
     let raw: { scenes?: { index?: number; voiceover?: string }[] };
@@ -121,7 +124,7 @@ export async function reconcileNarrationTiming(params: {
         ? await attachProductionPlan(script, { durationSeconds: params.targetSeconds, locale: params.narrationLocale,
             visualMode: params.generationMode === "avatar" ? "presenter" : params.generationMode,
             videoStyle: params.videoStyle, mediaMode: params.mediaMode, aspect: params.aspect,
-            storyOutline: params.script.productionPlan.story })
+            storyOutline: params.script.productionPlan.story, aiObservation: observation })
         : script;
       return { script: plannedScript, voice, transcript, revised: true };
     }

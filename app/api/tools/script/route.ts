@@ -1,7 +1,8 @@
 import { SCRIPT_FORMATS, SCRIPT_LENGTHS, SCRIPT_TOPIC_MAX, SCRIPT_TOPIC_MIN, type ScriptFormatId, type ScriptLength } from "@/lib/content/shorts-script";
 import { ScriptGenerationError, generateScript } from "@/lib/tools/script-generator";
 import { clientIp, consumeToolRateLimit, type ToolLimits } from "@/lib/tools/rate-limit";
-import { NextResponse, type NextRequest } from "next/server";
+import { emitScriptGeneratorLog, flushPostHogLogs } from "@/lib/analytics/posthog-logs";
+import { after, NextResponse, type NextRequest } from "next/server";
 
 // Public endpoint behind /tools/youtube-shorts-script-generator (allowlisted
 // in lib/supabase/middleware.ts). No sign-in, so every call is rate limited
@@ -74,14 +75,42 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     });
   }
 
+  const startedAt = Date.now();
+  emitScriptGeneratorLog({
+    event: "script_generator_started",
+    format,
+    length_seconds: length,
+  });
+
   try {
     const script = await generateScript({ topic, format, length });
+    emitScriptGeneratorLog({
+      event: "script_generator_completed",
+      format,
+      length_seconds: length,
+      duration_ms: Date.now() - startedAt,
+      status_code: 200,
+    });
+    after(async () => {
+      await flushPostHogLogs();
+    });
     return NextResponse.json({ script, remaining: limit.remaining }, { headers: { "Cache-Control": "no-store" } });
   } catch (e) {
-    if (e instanceof ScriptGenerationError && e.message === "unsafe") {
-      return error("We can't write a script for that topic. Try a different one.", 422);
+    const statusCode = e instanceof ScriptGenerationError && e.message === "unsafe" ? 422 : 502;
+    emitScriptGeneratorLog({
+      event: "script_generator_failed",
+      format,
+      length_seconds: length,
+      duration_ms: Date.now() - startedAt,
+      status_code: statusCode,
+    });
+    after(async () => {
+      await flushPostHogLogs();
+    });
+    if (statusCode === 422) {
+      return error("We can't write a script for that topic. Try a different one.", statusCode);
     }
     console.error("[tools/script] generation failed", e);
-    return error("Couldn't write a script this time. Try again.", 502);
+    return error("Couldn't write a script this time. Try again.", statusCode);
   }
 }
