@@ -1,4 +1,4 @@
-import OpenAI from "openai";
+import { aiObservabilityProperties, createAiObservation, createObservedOpenAI } from "@/lib/analytics/posthog-ai";
 import {
   EXAMPLE_TITLES,
   EXAMPLE_TITLE_HOOK,
@@ -103,9 +103,11 @@ export async function generateTitles(req: TitleRequest): Promise<GeneratedTitle[
   if (!apiKey?.trim()) {
     throw new Error("Missing OPENAI_API_KEY for the title generator.");
   }
-  const openai = new OpenAI({ apiKey, timeout: 25_000, maxRetries: 1 });
+  const observation = createAiObservation();
+  const { client: openai, flush } = createObservedOpenAI(apiKey, observation, { timeout: 25_000, maxRetries: 1 });
   const completion = await openai.chat.completions.create({
     ...textRequestOptions(textModel("titles"), 700),
+    ...aiObservabilityProperties(observation),
     store: false,
     temperature: 0.7,
     response_format: { type: "json_object" },
@@ -114,6 +116,7 @@ export async function generateTitles(req: TitleRequest): Promise<GeneratedTitle[
       { role: "user", content: userPrompt(req) },
     ],
   });
+  await flush();
   const content = completion.choices[0]?.message?.content;
   if (!content?.trim()) {
     throw new TitleGenerationError("The model returned an empty response.");

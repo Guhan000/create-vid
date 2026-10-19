@@ -1,4 +1,4 @@
-import OpenAI from "openai";
+import { aiObservabilityProperties, createAiObservation, createObservedOpenAI } from "@/lib/analytics/posthog-ai";
 import { textModel, textRequestOptions } from "../video-script/model-config";
 
 export const VISUAL_DIMENSIONS = ["identity", "anatomy", "artifacts", "composition", "relevance", "temporalConsistency"] as const;
@@ -31,8 +31,9 @@ export async function reviewVisualFrames(params: { frames: string[]; referenceUr
   for (const url of urls) if (!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(url) && new URL(url).protocol !== "https:") throw new Error("Visual QA images must use HTTPS or image data URLs.");
   const model = textModel("visual_qa");
   const started = Date.now();
-  const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 60_000, maxRetries: 1 });
-  const response = await client.chat.completions.create({ ...textRequestOptions(model, 1800), store: false,
+  const observation = createAiObservation();
+  const { client, flush } = createObservedOpenAI(process.env.OPENAI_API_KEY, observation, { timeout: 60_000, maxRetries: 1 });
+  const response = await client.chat.completions.create({ ...textRequestOptions(model, 1800), ...aiObservabilityProperties(observation), store: false,
     response_format: { type: "json_schema", json_schema: { name: "visual_review_v1", strict: true, schema: {
       type: "object", additionalProperties: false, required: ["scores", "reasons", "focalPoint"], properties: {
         scores: { type: "object", additionalProperties: false, required: [...VISUAL_DIMENSIONS], properties: Object.fromEntries(VISUAL_DIMENSIONS.map((key) => [key, { type: "integer", enum: [1, 2, 3, 4, 5] }])) },
@@ -44,6 +45,7 @@ export async function reviewVisualFrames(params: { frames: string[]; referenceUr
       { role: "user", content: [{ type: "text", text: JSON.stringify({ brief: params.brief.slice(0, 6000), firstImageIsReference: Boolean(params.referenceUrl), orderedCandidateFrames: params.frames.length }) },
         ...urls.map((url) => ({ type: "image_url" as const, image_url: { url, detail: "high" as const } }))] }],
   });
+  await flush();
   const choice = response.choices[0];
   if (choice?.finish_reason !== "stop" || choice.message.refusal || !choice.message.content) throw new Error("Visual review unavailable; quality gate remains closed.");
   const result = validateVisualReview(JSON.parse(choice.message.content));

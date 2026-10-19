@@ -51,3 +51,6 @@ next-env.d.ts
 .env.prod
 # blog motion-graphic renders (uploaded to R2, not committed)
 /remotion/blog/out/
+
+.posthog
+.posthog-wizard-cache

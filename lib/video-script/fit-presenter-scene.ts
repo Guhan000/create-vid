@@ -1,4 +1,4 @@
-import OpenAI from "openai";
+import { aiObservabilityProperties, createAiObservation, createObservedOpenAI } from "@/lib/analytics/posthog-ai";
 import { synthesizeSpeechToTargetDurationMp3 } from "@/lib/elevenlabs/synthesize";
 import type { VoiceDeliveryStyle } from "@/lib/elevenlabs/delivery-style";
 import { countNarrationUnits, narrationProfile } from "./locale";
@@ -68,9 +68,11 @@ async function requestSceneNarrationRevision(params: {
   const targetUnits = Math.max(1, params.direction === "shorter"
     ? Math.floor(currentUnits * ratio * 0.9)
     : Math.ceil(currentUnits * ratio * 0.95));
-  const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 90_000, maxRetries: 1 });
+  const observation = createAiObservation();
+  const { client, flush } = createObservedOpenAI(process.env.OPENAI_API_KEY, observation, { timeout: 90_000, maxRetries: 1 });
   const response = await client.chat.completions.create({
     ...textRequestOptions(textModel("video_script"), 800),
+    ...aiObservabilityProperties(observation),
     store: false,
     response_format: { type: "json_schema", json_schema: {
       name: "presenter_scene_narration_fit_v1", strict: true,
@@ -94,6 +96,7 @@ async function requestSceneNarrationRevision(params: {
         targetSeconds: params.targetSeconds, maximumSpokenUnits: targetUnits, voiceover: params.text }) },
     ],
   });
+  await flush();
   const choice = response.choices[0];
   if (choice?.message.refusal || choice?.finish_reason !== "stop" || !choice.message.content) {
     throw new PresenterSceneTimingError("Could not revise the scene narration to fit its lip-sync clip.");

@@ -4,6 +4,8 @@ import "./globals.css";
 import { Button } from "@/app/components/ui/Button";
 import { SystemMessage } from "@/app/components/SystemMessage";
 import { RotateCcw } from "lucide-react";
+import { captureClientException } from "@/lib/analytics/posthog-client";
+import { useEffect } from "react";
 
 /** Replaces the root layout when it fails, so it must render <html>/<body> itself. */
 export default function GlobalError({
@@ -13,6 +15,10 @@ export default function GlobalError({
   error: Error & { digest?: string };
   reset: () => void;
 }): React.ReactElement {
+  useEffect(() => {
+    captureClientException(error);
+  }, [error]);
+
   return (
     <html lang="en">
       <body className="antialiased">

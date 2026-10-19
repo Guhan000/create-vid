@@ -66,6 +66,7 @@ import {
   X,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { captureEvent } from "@/lib/analytics/posthog-client";
 import {
   useCallback,
   useEffect,
@@ -702,6 +703,14 @@ export function AvatarVideoForm({
               captionSettings,
             });
         if (result.ok) {
+          captureEvent("video_generation_started", {
+            generation_type: isTalkingCharacter ? "talking_character" : "avatar",
+            duration_seconds: durationSeconds,
+            aspect_ratio: aspect,
+            credit_cost: creditEstimate.total,
+            has_music: Boolean(musicId && musicId !== MUSIC_NONE_ID),
+            has_captions: captionId !== "off",
+          });
           window.dispatchEvent(new Event("cv:credits-refresh"));
           router.push(`/dashboard/history?highlight=${result.generationId}`);
         } else {

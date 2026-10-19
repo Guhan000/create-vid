@@ -6,6 +6,7 @@ import { ArrowRight, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { getBillingPlan, type BillingInterval, type BillingPlanId } from "@/lib/billing/credits";
+import { captureEvent } from "@/lib/analytics/posthog-client";
 
 export function PaymentButton({ plan, interval, portal = false, upgradeFrom, disabled = false, resume = false, label, className }: {
   plan?: BillingPlanId; interval?: BillingInterval; portal?: boolean; upgradeFrom?: BillingPlanId; disabled?: boolean; resume?: boolean; label?: string; className?: string;
@@ -65,6 +66,11 @@ export function PaymentButton({ plan, interval, portal = false, upgradeFrom, dis
       });
       const data = await response.json() as { url?: string; error?: string };
       if (!response.ok || !data.url) throw new Error(data.error || "Unable to open billing. Please try again.");
+      captureEvent("billing_checkout_started", {
+        billing_flow: portal ? "portal" : upgradeFrom ? "upgrade" : "subscribe",
+        plan_id: plan,
+        billing_interval: interval,
+      });
       window.location.assign(data.url);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to open billing.");

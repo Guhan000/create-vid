@@ -1,4 +1,4 @@
-import OpenAI from "openai";
+import { aiObservabilityProperties, createAiObservation, createObservedOpenAI, type AiObservation } from "@/lib/analytics/posthog-ai";
 import { textModel, textRequestOptions } from "./model-config";
 import { parseProductionPlan, parseStoryOutline, productionPlanSchema, SHOT_RANGES, type ProductionPlan } from "./production-plan";
 import type { VideoScriptPack } from "./types";
@@ -9,13 +9,16 @@ export async function createStoryOutline(params: {
   prompt: string; scriptMode: boolean; durationSeconds: 30 | 60 | 90;
   locale: string; videoStyle: string | null; observe?: ScriptObserver;
   analysis?: VideoInputAnalysis;
+  aiObservation?: AiObservation;
 }): Promise<ProductionPlan["story"] | null> {
   const model = textModel("video_script");
+  const observation = params.aiObservation ?? createAiObservation();
   try {
-    const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 60_000, maxRetries: 1 });
+    const { client, flush } = createObservedOpenAI(process.env.OPENAI_API_KEY, observation, { timeout: 60_000, maxRetries: 1 });
     const startedAt = Date.now();
     const response = await client.chat.completions.create({
-      ...textRequestOptions(model, 2200), store: false,
+      ...textRequestOptions(model, 2200),
+      ...aiObservabilityProperties(observation), store: false,
       response_format: { type: "json_schema", json_schema: { name: "story_outline_v1", strict: true,
         schema: productionPlanSchema.properties!.story } },
       messages: [
@@ -29,9 +32,17 @@ export async function createStoryOutline(params: {
           "List facts needing verification without claiming verification was performed. Use [] when none; use 'none' for an unnecessary CTA.",
           "Narration will be native to the supplied locale; visual direction remains English. Do not generate the spoken script yet.",
         ].join("\n") },
-        { role: "user", content: JSON.stringify(params) },
+        { role: "user", content: JSON.stringify({
+          prompt: params.prompt,
+          scriptMode: params.scriptMode,
+          durationSeconds: params.durationSeconds,
+          locale: params.locale,
+          videoStyle: params.videoStyle,
+          analysis: params.analysis,
+        }) },
       ],
     });
+    await flush();
     observeScriptModel(params.observe, {
       workload: "story_outline", model, attempt: 1, latencyMs: Date.now() - startedAt,
       inputTokens: response.usage?.prompt_tokens ?? 0,
@@ -95,16 +106,19 @@ export async function attachProductionPlan(script: VideoScriptPack, params: {
   mediaMode?: "moving" | "full_ai" | "stock";
   aspect?: "9:16" | "16:9" | "1:1";
   storyOutline: ProductionPlan["story"];
+  aiObservation?: AiObservation;
 }): Promise<VideoScriptPack> {
   if (process.env.VIDEO_SCRIPT_PLANNING_ENABLED !== "true") return script;
   const model = textModel("shot_planner");
+  const observation = params.aiObservation ?? createAiObservation();
   try {
     // A 90s plan carries up to 28 detailed shots; 14k tokens / 90s truncated it.
     const maxShots = SHOT_RANGES[params.durationSeconds][1];
-    const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 180_000, maxRetries: 1 });
+    const { client, flush } = createObservedOpenAI(process.env.OPENAI_API_KEY, observation, { timeout: 180_000, maxRetries: 1 });
     const startedAt = Date.now();
     const response = await client.chat.completions.create({
-      ...textRequestOptions(model, 4000 + 750 * maxShots), store: false,
+      ...textRequestOptions(model, 4000 + 750 * maxShots),
+      ...aiObservabilityProperties(observation), store: false,
       response_format: { type: "json_schema", json_schema: {
         name: "production_plan_v2", strict: true, schema: productionPlanSchema,
       } },
@@ -133,9 +147,20 @@ export async function attachProductionPlan(script: VideoScriptPack, params: {
           "Source preference: stock for stock mode, video for full_ai mode, image for moving mode. Respect the selected aspect ratio in composition. Do not choose provider/model IDs.",
           "Timings are estimates for future audio alignment, not measured timestamps. No UI or renderer instructions.",
         ].join("\n") },
-        { role: "user", content: JSON.stringify({ ...params, shotCountRange: SHOT_RANGES[params.durationSeconds], script }) },
+        { role: "user", content: JSON.stringify({
+          durationSeconds: params.durationSeconds,
+          locale: params.locale,
+          visualMode: params.visualMode,
+          videoStyle: params.videoStyle,
+          mediaMode: params.mediaMode,
+          aspect: params.aspect,
+          storyOutline: params.storyOutline,
+          shotCountRange: SHOT_RANGES[params.durationSeconds],
+          script,
+        }) },
       ],
     });
+    await flush();
     observeScriptModel(params.observe, {
       workload: "shot_planner", model, attempt: 1, latencyMs: Date.now() - startedAt,
       inputTokens: response.usage?.prompt_tokens ?? 0,

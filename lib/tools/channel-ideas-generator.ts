@@ -1,4 +1,5 @@
-import OpenAI from "openai";
+import type OpenAI from "openai";
+import { aiObservabilityProperties, createAiObservation, createObservedOpenAI, type AiObservation } from "@/lib/analytics/posthog-ai";
 import { VOICE_OPTIONS } from "@/app/dashboard/components/faceless/constants";
 import { CAPTION_STYLES } from "@/lib/captions/styles";
 import {
@@ -193,14 +194,16 @@ export function channelIdeasMessages(req: ChannelIdeasRequest): OpenAI.Chat.Comp
   ];
 }
 
-async function complete(openai: OpenAI, messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[]): Promise<string> {
+async function complete(openai: OpenAI, observation: AiObservation, flush: () => Promise<void>, messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[]): Promise<string> {
   const completion = await openai.chat.completions.create({
     ...textRequestOptions(textModel("channel_ideas"), 3800),
+    ...aiObservabilityProperties(observation),
     store: false,
     temperature: 0.8,
     response_format: { type: "json_object" },
     messages,
   });
+  await flush();
   const content = completion.choices[0]?.message?.content;
   if (!content?.trim()) {
     throw new ChannelIdeasError("The model returned an empty response.");
@@ -213,16 +216,17 @@ export async function generateChannelIdeas(req: ChannelIdeasRequest): Promise<Ch
   if (!apiKey?.trim()) {
     throw new Error("Missing OPENAI_API_KEY for the channel idea generator.");
   }
-  const openai = new OpenAI({ apiKey, timeout: 50_000, maxRetries: 1 });
+  const observation = createAiObservation();
+  const { client: openai, flush } = createObservedOpenAI(apiKey, observation, { timeout: 50_000, maxRetries: 1 });
   const messages = channelIdeasMessages(req);
-  const first = await complete(openai, messages);
+  const first = await complete(openai, observation, flush, messages);
   try {
     return parseChannelIdeas(first, req.look);
   } catch (e) {
     if (e instanceof ChannelIdeasError && e.message === "unsafe") throw e;
   }
   // The model sometimes stops after one concept or drops fields; one correction pass fixes most of it.
-  const retry = await complete(openai, [
+  const retry = await complete(openai, observation, flush, [
     ...messages,
     { role: "assistant", content: first },
     {
