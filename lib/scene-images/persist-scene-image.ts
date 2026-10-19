@@ -30,6 +30,29 @@ export type SceneImageResult = {
 };
 
 const DEFAULT_OUTPUT_FORMAT: FluxOutputFormat = "webp";
+const MAX_IMAGE_BYTES = 32 * 1024 * 1024;
+
+async function readBoundedImage(body: ReadableStream<Uint8Array>, maxBytes: number): Promise<Buffer> {
+  const reader = body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) throw new Error("Flux image exceeds the maximum supported size.");
+      chunks.push(value);
+    }
+  } catch (error) {
+    await reader.cancel().catch(() => undefined);
+    throw error;
+  } finally {
+    reader.releaseLock();
+  }
+  if (total === 0) throw new Error("Flux returned an empty image body.");
+  return Buffer.concat(chunks, total);
+}
 
 /**
  * Apply the user's chosen style as an explicit suffix even though the script
@@ -127,6 +150,8 @@ export async function generateAndPersistSceneImage(params: {
     }
   }
 
+  const tracePresenterImage = params.sceneIndex === 1 && modelId === "black-forest-labs/flux-2-max";
+  if (tracePresenterImage) console.info("Presenter image generation started", { generationId: params.generationId, modelId });
   const { imageUrl: replicateUrl, predictionId } = await generateFluxImageUrl({
     modelId,
     prompt,
@@ -134,6 +159,7 @@ export async function generateAndPersistSceneImage(params: {
     aspectRatio: params.aspectRatio,
     outputFormat,
   });
+  if (tracePresenterImage) console.info("Presenter image prediction ready", { generationId: params.generationId, predictionId });
 
   const downloadRes = await fetch(replicateUrl).catch((error: unknown) => {
     throw new Error(
@@ -146,11 +172,26 @@ export async function generateAndPersistSceneImage(params: {
       `Failed to download Flux image (${downloadRes.status} ${downloadRes.statusText}).`,
     );
   }
-  const arrayBuffer = await downloadRes.arrayBuffer();
-  if (arrayBuffer.byteLength === 0) {
-    throw new Error("Flux returned an empty image body.");
+  if (!downloadRes.body) throw new Error("Flux returned an empty image body.");
+  let reportedLength = Number(downloadRes.headers.get("content-length"));
+  const contentEncoding = downloadRes.headers.get("content-encoding")?.toLowerCase();
+  const unencoded = !contentEncoding || contentEncoding === "identity";
+  if ((!Number.isSafeInteger(reportedLength) || reportedLength <= 0) && unencoded) {
+    // Some output hosts omit Content-Length on GET while exposing it on HEAD.
+    // A short best-effort HEAD lets those images use the streaming path too.
+    const head = await fetch(replicateUrl, { method: "HEAD", signal: AbortSignal.timeout(5_000) }).catch(() => null);
+    if (head?.ok) reportedLength = Number(head.headers.get("content-length"));
   }
-  const buffer = Buffer.from(arrayBuffer);
+  const canStream = Number.isSafeInteger(reportedLength) && reportedLength > 0 &&
+    unencoded;
+  if (tracePresenterImage) console.info("Presenter image download ready", {
+    generationId: params.generationId, contentLength: Number.isSafeInteger(reportedLength) ? reportedLength : null,
+    streamedUpload: canStream,
+  });
+  if (reportedLength > MAX_IMAGE_BYTES) {
+    await downloadRes.body.cancel().catch(() => undefined);
+    throw new Error("Flux image exceeds the maximum supported size.");
+  }
 
   const sceneIdPadded = String(params.sceneIndex).padStart(2, "0");
   const objectKey = buildGenerationAssetKey({
@@ -166,9 +207,15 @@ export async function generateAndPersistSceneImage(params: {
   });
   const contentType = fluxOutputContentType(outputFormat);
 
+  // In an OpenNext Worker, buffering each image competes for the same 128 MB
+  // isolate memory as other concurrent video-generation requests.
+  const body = canStream
+    ? downloadRes.body
+    : await readBoundedImage(downloadRes.body, MAX_IMAGE_BYTES);
   const imageUrl = await uploadPublicImage({
     objectKey,
-    body: buffer,
+    body,
+    ...(canStream ? { contentLength: reportedLength } : {}),
     contentType,
   }).catch((error: unknown) => {
     throw new Error(
@@ -176,6 +223,7 @@ export async function generateAndPersistSceneImage(params: {
       { cause: error },
     );
   });
+  if (tracePresenterImage) console.info("Presenter image stored", { generationId: params.generationId, predictionId });
 
   const qualityReview = process.env.VIDEO_VISUAL_QA_ENABLED === "true" && (!params.imageModelId || params.assetRole === "continuity_anchor")
     ? await reviewVisualFrames({ frames: [imageUrl], referenceUrl: references?.[0], brief: prompt }) : undefined;

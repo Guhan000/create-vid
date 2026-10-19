@@ -1,4 +1,5 @@
 import { S3Client } from "@aws-sdk/client-s3";
+import { FetchHttpHandler } from "@smithy/fetch-http-handler";
 
 let cached: S3Client | null = null;
 
@@ -22,6 +23,10 @@ export function getR2S3Client(): S3Client {
     region: "auto",
     endpoint: `https://${accountId}.r2.cloudflarestorage.com`,
     credentials: { accessKeyId, secretAccessKey },
+    requestHandler: new FetchHttpHandler(),
+    // The SDK's optional default checksum wraps streamed uploads in
+    // aws-chunked framing. R2 does not require that optional checksum.
+    requestChecksumCalculation: "WHEN_REQUIRED",
   });
   return cached;
 }
