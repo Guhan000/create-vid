@@ -142,10 +142,13 @@ export async function generateAndPersistSceneVideo(params: {
   if (params.minimumDurationSeconds !== undefined) {
     const frames = Math.ceil(params.minimumDurationSeconds * 30);
     try { fitEditedClip(selected.sourceDurationSeconds!, frames); }
-    catch {
+    catch (error) {
       // One bounded replacement for a successfully generated but undersized clip.
       // Provider/safety failures above are never bypassed by a second model call.
-      requestedDuration = Math.min(useV2 ? 20 : 10, requestedDuration + 1);
+      const maxDuration = useV2 ? 20 : 10;
+      // Asking for the same capped length again would pay for an identical clip.
+      if (requestedDuration >= maxDuration) throw error;
+      requestedDuration = Math.min(maxDuration, requestedDuration + 1);
       selected = await candidate(requestedDuration);
       fitEditedClip(selected.sourceDurationSeconds!, frames);
     }

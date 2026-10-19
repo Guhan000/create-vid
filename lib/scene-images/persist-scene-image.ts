@@ -161,7 +161,7 @@ export async function generateAndPersistSceneImage(params: {
   });
   if (tracePresenterImage) console.info("Presenter image prediction ready", { generationId: params.generationId, predictionId });
 
-  const downloadRes = await fetch(replicateUrl).catch((error: unknown) => {
+  const downloadRes = await fetch(replicateUrl, { signal: AbortSignal.timeout(60_000) }).catch((error: unknown) => {
     throw new Error(
       `Flux image download transport failed for scene ${params.sceneIndex} (${modelId}): ${error instanceof Error ? error.message : String(error)}`,
       { cause: error },

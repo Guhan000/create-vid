@@ -41,6 +41,11 @@ const PERSIST_RETRY: WorkflowStepConfig = {
   retries: { limit: 2, delay: "5 seconds", backoff: "exponential" },
 };
 const REPLICATE_P_VIDEO_CREATE_PACE = "12 seconds";
+const MAX_RENDER_ATTEMPTS = 3;
+const EXECUTOR_TIMEOUT_MS = 9.5 * 60 * 1000;
+const RENDER_RETRY_PAUSE = "45 seconds";
+/** Mirrors RENDER_FAILED_PREFIX in lib/remotion/render-lambda.ts. */
+const RENDER_FAILED_PREFIX = "Lambda render failed:";
 
 type Env = {
   VIDEO_GENERATION_WORKFLOW: Workflow<VideoGenerationWorkflowPayload>;
@@ -159,6 +164,9 @@ async function callExecutor(
       "Content-Type": "application/json",
     },
     body: JSON.stringify(request),
+    // Workflow steps time out at 10 minutes; fail just before that with a
+    // clear, retriable message instead of an opaque platform timeout.
+    signal: AbortSignal.timeout(EXECUTOR_TIMEOUT_MS),
   });
   const responseText = await response.text();
   let result: ExecutorResponseEnvelope | null = null;
@@ -882,6 +890,64 @@ async function persistScenes(params: {
   );
 }
 
+/**
+ * A fatal Lambda render (chunk crash, mid-render throttling) leaves a dead
+ * renderId; polling it again can never succeed. Start a fresh render a
+ * bounded number of times instead. Step names keep attempt 1 unchanged so
+ * in-flight instances replay their existing results.
+ */
+async function renderWithFreshAttempts(params: {
+  step: WorkflowStep;
+  env: Env;
+  generationId: string;
+  inputProps: MainVideoInputProps;
+}): Promise<LambdaRenderResult> {
+  const { step, env, generationId, inputProps } = params;
+  for (let attempt = 1; ; attempt += 1) {
+    const suffix = attempt === 1 ? "" : `-attempt-${attempt}`;
+    const renderHandle = await executorStep<LambdaRenderHandle>(
+      step,
+      env,
+      `trigger-remotion-render${suffix}`,
+      {
+        action: "trigger_render",
+        payload: { inputProps, outName: `${generationId}.mp4` },
+      },
+      RENDER_RETRY,
+    );
+    await executorStep(
+      step,
+      env,
+      `persist-render-handle${suffix}`,
+      {
+        action: "persist_render_handle",
+        payload: { generationId, handle: renderHandle },
+      },
+      PERSIST_RETRY,
+    );
+    try {
+      return await executorStep<LambdaRenderResult>(
+        step,
+        env,
+        `wait-for-remotion-render${suffix}`,
+        { action: "wait_render", payload: { handle: renderHandle } },
+        RENDER_RETRY,
+      );
+    } catch (error) {
+      if (attempt >= MAX_RENDER_ATTEMPTS || !errorMessage(error).includes(RENDER_FAILED_PREFIX)) {
+        throw error;
+      }
+      console.error("Lambda render failed; starting a fresh render", {
+        generationId,
+        attempt,
+        message: errorMessage(error),
+      });
+      // Give AWS concurrency a moment to drain if throttling killed the render.
+      await step.sleep(`pause-before-render-attempt-${attempt + 1}`, RENDER_RETRY_PAUSE);
+    }
+  }
+}
+
 async function markFailed(params: {
   step: WorkflowStep;
   env: Env;
@@ -1065,23 +1131,35 @@ export class VideoGenerationWorkflow extends WorkflowEntrypoint<
         action: "prepare_edit", payload: { generationId: payload.generationId, script },
       }, PERSIST_RETRY);
 
-      const music = await executorStep<BackgroundMusicStepResult | null>(
-        step,
-        this.env,
-        "generate-and-persist-background-music",
-        {
-          action: "generate_music",
-          payload: {
-            userId: payload.userId,
-            generationId: payload.generationId,
-            musicTrackId: payload.musicTrackId,
-            musicSettings: payload.musicSettings,
-            title: script.title,
-            videoPrompt: payload.prompt,
-            durationSeconds: payload.durationSeconds,
+      // Music is decoration: a refused prompt or provider outage must not cost
+      // the user the whole video, so render without it after retries run out.
+      let music: BackgroundMusicStepResult | null = null;
+      try {
+        music = await executorStep<BackgroundMusicStepResult | null>(
+          step,
+          this.env,
+          "generate-and-persist-background-music",
+          {
+            action: "generate_music",
+            payload: {
+              userId: payload.userId,
+              generationId: payload.generationId,
+              musicTrackId: payload.musicTrackId,
+              musicSettings: payload.musicSettings,
+              title: script.title,
+              videoPrompt: payload.prompt,
+              durationSeconds: payload.durationSeconds,
+            },
           },
-        },
-      );
+          PERSIST_RETRY,
+        );
+      } catch (error) {
+        console.error("Background music failed; rendering without music", {
+          generationId: payload.generationId,
+          message: errorMessage(error),
+        });
+        music = null;
+      }
 
       await executorStep(
         step,
@@ -1175,44 +1253,12 @@ export class VideoGenerationWorkflow extends WorkflowEntrypoint<
       const inputProps = await executorStep<MainVideoInputProps>(step, this.env,
         "build-remotion-input-props", { action: "build_remotion_input", payload: renderInput }, PERSIST_RETRY);
 
-      const renderHandle = await executorStep<LambdaRenderHandle>(
+      const renderResult = await renderWithFreshAttempts({
         step,
-        this.env,
-        "trigger-remotion-render",
-        {
-          action: "trigger_render",
-          payload: {
-            inputProps,
-            outName: `${payload.generationId}.mp4`,
-          },
-        },
-        RENDER_RETRY,
-      );
-
-      await executorStep(
-        step,
-        this.env,
-        "persist-render-handle",
-        {
-          action: "persist_render_handle",
-          payload: {
-            generationId: payload.generationId,
-            handle: renderHandle,
-          },
-        },
-        PERSIST_RETRY,
-      );
-
-      const renderResult = await executorStep<LambdaRenderResult>(
-        step,
-        this.env,
-        "wait-for-remotion-render",
-        {
-          action: "wait_render",
-          payload: { handle: renderHandle },
-        },
-        RENDER_RETRY,
-      );
+        env: this.env,
+        generationId: payload.generationId,
+        inputProps,
+      });
 
       await executorStep(
         step,

@@ -20,6 +20,11 @@ import { buildMainVideoInputProps } from "@/lib/remotion/build-input-props";
 import { prepareGenerationEdit } from "@/lib/video-generations/prepare-edit";
 import { isVideoQualityFailure } from "@/lib/video-quality/errors";
 import {
+  isContentModerationMessage,
+  isPermanentHttpStatus,
+  stepErrorKind,
+} from "@/lib/video-workflow/errors";
+import {
   LambdaRateLimitError,
   triggerRemotionRender,
   waitForRemotionRender,
@@ -101,6 +106,9 @@ function isNonRetriableByMessage(
   category: VideoWorkflowStepCategory,
   error: unknown,
 ): boolean {
+  // Typed errors know best; message matching below is the legacy fallback.
+  const typedKind = stepErrorKind(error);
+  if (typedKind) return typedKind === "permanent";
   if (isVideoQualityFailure(error)) return true;
   if (error instanceof PresenterSceneTimingError) return true;
   if (error instanceof NarrationTimingFitError) return true;
@@ -123,7 +131,13 @@ function isNonRetriableByMessage(
     return true;
   }
 
-  if (category === "voice" && maybeStatusCode.statusCode === 402) {
+  // ElevenLabs SDK errors carry statusCode: quota (401), bad voice (404),
+  // over-long text or unsupported language (400/422) never fix themselves.
+  if (
+    category === "voice" &&
+    typeof maybeStatusCode.statusCode === "number" &&
+    isPermanentHttpStatus(maybeStatusCode.statusCode)
+  ) {
     return true;
   }
   if (category === "voice" && (
@@ -134,6 +148,7 @@ function isNonRetriableByMessage(
   }
 
   if (category === "image") {
+    if (isContentModerationMessage(message)) return true;
     return (
       message.includes("Replicate request failed: 401") ||
       message.includes("Replicate request failed: 402") ||
@@ -152,13 +167,12 @@ function isNonRetriableByMessage(
   }
 
   if (category === "stock") {
+    // Rate limits (429) are deliberately absent: they clear with backoff.
     return (
       message.includes("Pexels video search failed: 401") ||
       message.includes("Pexels video search failed: 403") ||
-      message.includes("Pexels video search failed: 429") ||
       message.includes("Pixabay video search failed: 401") ||
-      message.includes("Pixabay video search failed: 403") ||
-      message.includes("Pixabay video search failed: 429")
+      message.includes("Pixabay video search failed: 403")
     );
   }
 
@@ -298,9 +312,8 @@ async function runAction(request: VideoWorkflowExecutorRequest): Promise<unknown
     case "transcribe_voice":
       return await transcribeAudioFromUrl({
         audioUrl: request.payload.audioUrl,
-        languageCode: request.payload.narrationLocale
-          ? new Intl.Locale(request.payload.narrationLocale).language
-          : undefined,
+        languageCode: request.payload.narrationLocale,
+        requireSpokenWords: true,
       });
 
     case "build_synthetic_transcript":

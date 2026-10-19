@@ -143,7 +143,7 @@ export function scriptForEdits(script: VideoScriptPack, edits: EditDecisionList)
 /** Trim at normal speed, use small slowdowns only when needed, hold <=0.4s.
  * Larger mismatches fail before rendering and require asset replacement. */
 export function fitEditedClip(sourceSeconds: number, frames: number, fps = VIDEO_FPS) {
-  if (!Number.isFinite(sourceSeconds) || sourceSeconds <= 0 || frames < 1) throw new Error("Missing measured clip duration.");
+  if (!Number.isFinite(sourceSeconds) || sourceSeconds <= 0 || frames < 1) throw new Error("Clip duration could not be measured; regenerate the clip.");
   const seconds = frames / fps;
   const rate = sourceSeconds >= seconds ? 1 : sourceSeconds / seconds >= 0.95 ? sourceSeconds / seconds : 0.95;
   const playFrames = Math.min(frames, Math.floor(sourceSeconds / rate * fps));

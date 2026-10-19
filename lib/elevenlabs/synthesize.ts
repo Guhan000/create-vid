@@ -112,7 +112,8 @@ export async function synthesizeSpeechToMp3(params: {
     throw new Error("Missing ELEVENLABS_API_KEY for text-to-speech.");
   }
 
-  const client = new ElevenLabsClient({ apiKey });
+  // Bounded so a stalled TTS request fails inside the workflow step window.
+  const client = new ElevenLabsClient({ apiKey, timeoutInSeconds: 150, maxRetries: 1 });
   await assertMasteringReady();
   const stream = await client.textToSpeech.convert(params.elevenLabsVoiceId, {
     text: params.text,

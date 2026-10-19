@@ -13,7 +13,8 @@ export async function persistPresenterVideo(params: {
   speechDurationSeconds?: number | null;
   targetDurationSeconds: number;
 }): Promise<{ videoUrl: string; sourceDurationSeconds: number }> {
-  const response = await fetch(params.sourceUrl);
+  // Covers the whole streamed download, not just the response headers.
+  const response = await fetch(params.sourceUrl, { signal: AbortSignal.timeout(300_000) });
   if (!response.ok) {
     throw new Error(`Failed to download ${params.label} clip (${response.status} ${response.statusText}).`);
   }

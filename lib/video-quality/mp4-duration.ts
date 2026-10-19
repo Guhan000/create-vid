@@ -1,3 +1,5 @@
+import { retriableStepError } from "@/lib/video-workflow/errors";
+
 /** Read the video media clock from an ISO-BMFF MP4, not the requested provider
  * duration. Bounded box traversal; no native executable needed in serverless. */
 export function mp4VideoDuration(bytes: Uint8Array): number {
@@ -8,18 +10,18 @@ export function mp4VideoDuration(bytes: Uint8Array): number {
     for (let cursor = start; cursor + 8 <= end;) {
       let size = view.getUint32(cursor), header = 8;
       if (size === 1) {
-        if (cursor + 16 > end) throw new Error("Truncated MP4 box.");
+        if (cursor + 16 > end) throw retriableStepError("Truncated MP4 box.");
         size = Number(view.getBigUint64(cursor + 8)); header = 16;
       } else if (size === 0) size = end - cursor;
-      if (!Number.isSafeInteger(size) || size < header || cursor + size > end) throw new Error("Invalid MP4 box length.");
+      if (!Number.isSafeInteger(size) || size < header || cursor + size > end) throw retriableStepError("Invalid MP4 box length.");
       result.push({ type: text(cursor + 4), start: cursor + header, end: cursor + size });
-      if (result.length > 10000) throw new Error("MP4 box limit exceeded.");
+      if (result.length > 10000) throw retriableStepError("MP4 box limit exceeded.");
       cursor += size;
     }
     return result;
   }
   const moov = boxes(0, bytes.length).find((b) => b.type === "moov");
-  if (!moov) throw new Error("Video has no MP4 metadata; replace the clip.");
+  if (!moov) throw retriableStepError("Video has no MP4 metadata; replace the clip.");
   for (const track of boxes(moov.start, moov.end).filter((b) => b.type === "trak")) {
     const media = boxes(track.start, track.end).find((b) => b.type === "mdia");
     if (!media) continue;
@@ -28,13 +30,13 @@ export function mp4VideoDuration(bytes: Uint8Array): number {
     const header = children.find((b) => b.type === "mdhd");
     if (!header) continue;
     const version = view.getUint8(header.start), offset = version === 1 ? 20 : 12;
-    if (version > 1 || header.end < header.start + offset + (version === 1 ? 12 : 8)) throw new Error("Invalid MP4 video clock.");
+    if (version > 1 || header.end < header.start + offset + (version === 1 ? 12 : 8)) throw retriableStepError("Invalid MP4 video clock.");
     const scale = view.getUint32(header.start + offset);
     const ticks = version === 1 ? Number(view.getBigUint64(header.start + offset + 4)) : view.getUint32(header.start + offset + 4);
     const seconds = ticks / scale;
     if (Number.isFinite(seconds) && seconds > 0 && seconds <= 600) return seconds;
   }
-  throw new Error("Cannot measure video duration; replace the clip instead of assuming its requested length.");
+  throw retriableStepError("Cannot measure video duration; replace the clip instead of assuming its requested length.");
 }
 
 /** Find the video clock while an MP4 is streamed, retaining only its moov box. */
@@ -67,15 +69,22 @@ export class StreamingMp4Duration {
           continue;
         }
         const size = shortSize === 1 ? Number(view.getBigUint64(8)) : shortSize;
-        if (!Number.isSafeInteger(size) || size < this.headerSize) {
-          throw new Error("Invalid streaming MP4 box length.");
-        }
         const type = String.fromCharCode(...this.header.subarray(4, 8));
+        if (size === 0 && type !== "moov") {
+          // A zero size means "until end of file" (legal for a trailing mdat).
+          this.boxRemaining = Number.POSITIVE_INFINITY;
+          this.headerLength = 0;
+          this.headerSize = 8;
+          continue;
+        }
+        if (!Number.isSafeInteger(size) || size < this.headerSize) {
+          throw retriableStepError("Invalid streaming MP4 box length.");
+        }
         this.collectingMoov = type === "moov";
         this.boxRemaining = size - this.headerSize;
         if (this.collectingMoov) {
           if (size > StreamingMp4Duration.MAX_METADATA_BYTES) {
-            throw new Error("MP4 metadata exceeds the streaming inspection limit.");
+            throw retriableStepError("MP4 metadata exceeds the streaming inspection limit.");
           }
           this.moovChunks = [this.header.slice(0, this.headerSize)];
           this.moovBytes = this.headerSize;
@@ -83,6 +92,7 @@ export class StreamingMp4Duration {
         this.headerLength = 0;
         this.headerSize = 8;
         if (this.boxRemaining === 0) this.finishBox();
+        if (this.duration !== null) return;
         continue;
       }
 
@@ -94,6 +104,7 @@ export class StreamingMp4Duration {
       offset += take;
       this.boxRemaining -= take;
       if (this.boxRemaining === 0) this.finishBox();
+      if (this.duration !== null) return;
     }
   }
 
@@ -106,7 +117,7 @@ export class StreamingMp4Duration {
 
   finish(): number {
     if (this.duration === null) {
-      throw new Error("Cannot measure streamed MP4 video duration; metadata is missing or truncated.");
+      throw retriableStepError("Cannot measure streamed MP4 video duration; metadata is missing or truncated.");
     }
     return this.duration;
   }

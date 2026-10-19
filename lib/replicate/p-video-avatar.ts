@@ -1,3 +1,5 @@
+import { pollPrediction, predictionFailure } from "./poll";
+import { providerHttpError } from "@/lib/video-workflow/errors";
 export const P_VIDEO_AVATAR_MODEL_ID = "prunaai/p-video-avatar" as const;
 export type PVideoAvatarResolution = "720p" | "1080p";
 
@@ -90,9 +92,12 @@ export async function generatePVideoAvatarUrl(params: {
 
   if (!createRes.ok) {
     const body = await createRes.text().catch(() => "");
-    throw new Error(
-      `Replicate P-Video Avatar request failed: ${createRes.status} ${body}`,
-    );
+    throw providerHttpError({
+      provider: "replicate",
+      status: createRes.status,
+      headers: createRes.headers,
+      message: `Replicate P-Video Avatar request failed: ${createRes.status} ${body}`,
+    });
   }
 
   const initialBody = (await createRes.json()) as unknown;
@@ -100,35 +105,19 @@ export async function generatePVideoAvatarUrl(params: {
     throw new Error("Replicate P-Video Avatar returned an unexpected response shape.");
   }
 
-  let prediction: ReplicatePrediction = initialBody;
-  const startedAt = Date.now();
-  while (prediction.status === "starting" || prediction.status === "processing") {
-    if (Date.now() - startedAt > (params.maxWaitMs ?? MAX_TOTAL_WAIT_MS)) {
-      throw new Error("Replicate P-Video Avatar prediction timed out after 15 minutes.");
-    }
-    await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
-    const pollRes = await fetch(prediction.urls.get, {
-      headers: { Authorization: `Bearer ${token}` },
-      signal: params.signal,
-    });
-    if (!pollRes.ok) {
-      const body = await pollRes.text().catch(() => "");
-      throw new Error(
-        `Replicate P-Video Avatar poll failed: ${pollRes.status} ${body}`,
-      );
-    }
-    const nextBody = (await pollRes.json()) as unknown;
-    if (!isReplicatePrediction(nextBody)) {
-      throw new Error(
-        "Replicate P-Video Avatar returned an unexpected response shape on poll.",
-      );
-    }
-    prediction = nextBody;
-  }
+  const maxWaitMs = params.maxWaitMs ?? MAX_TOTAL_WAIT_MS;
+  const prediction = await pollPrediction({
+    prediction: initialBody,
+    token,
+    label: "Replicate P-Video Avatar",
+    maxWaitMs,
+    intervalMs: POLL_INTERVAL_MS,
+    signal: params.signal,
+    isPrediction: isReplicatePrediction,
+  });
 
   if (prediction.status !== "succeeded") {
-    const detail = prediction.error ?? "unknown error";
-    throw new Error(`Replicate P-Video Avatar prediction ${prediction.status}: ${detail}`);
+    throw predictionFailure("Replicate P-Video Avatar", prediction);
   }
 
   const output = prediction.output;

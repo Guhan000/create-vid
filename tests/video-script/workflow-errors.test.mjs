@@ -1,0 +1,157 @@
+import assert from "node:assert/strict";
+import { loadScriptModule } from "../../scripts/load-script-module.mjs";
+
+const errors = await loadScriptModule("lib/video-workflow/errors.ts");
+const { pickBestStockCandidate, stockAspectFits } = await loadScriptModule("lib/stock-video/scoring.ts");
+const { captionLanguage } = await loadScriptModule("lib/captions/locale.ts");
+const { mapFinalClipTranscript } = await loadScriptModule("lib/captions/final-video-transcript.ts");
+const { alignNarrationSegments } = await loadScriptModule("lib/remotion/narration-alignment.ts");
+const { buildMainVideoInputProps } = await loadScriptModule("lib/remotion/build-input-props.ts");
+const { StreamingMp4Duration } = await loadScriptModule("lib/video-quality/mp4-duration.ts");
+const { SPOKEN_WORD_BUDGETS } = await loadScriptModule("lib/video-script/generate-script-pack.ts");
+const { pollPrediction, predictionFailure } = await loadScriptModule("lib/replicate/poll.ts");
+
+function test(name, fn) {
+  return Promise.resolve().then(fn).then(() => console.log(`PASS ${name}`));
+}
+
+await test("provider HTTP errors are classified by status, rate limits stay retriable", () => {
+  const status = (code) => errors.stepErrorKind(errors.providerHttpError({ provider: "pexels", status: code, message: `failed: ${code}` }));
+  assert.equal(status(429), "retriable");
+  assert.equal(status(503), "retriable");
+  assert.equal(status(401), "permanent");
+  assert.equal(status(422), "permanent");
+  const headers = new Headers({ "retry-after": "7" });
+  assert.equal(errors.providerHttpError({ provider: "x", status: 429, headers, message: "m" }).retryAfterSeconds, 7);
+  assert.equal(errors.stepErrorKind(new Error("plain")), null);
+});
+
+await test("content moderation verdicts are permanent; other prediction failures retry", () => {
+  const prediction = (error) => ({ id: "p", status: "failed", output: null, error, urls: { get: "", cancel: "" } });
+  assert.equal(errors.stepErrorKind(predictionFailure("Replicate", prediction("NSFW content detected"))), "permanent");
+  assert.equal(errors.stepErrorKind(predictionFailure("Replicate", prediction("The input was flagged as sensitive (E005)"))), "permanent");
+  assert.equal(errors.stepErrorKind(predictionFailure("Replicate", prediction("CUDA out of memory"))), "retriable");
+});
+
+await test("a transient poll error does not abandon a running prediction; timeouts cancel it", async () => {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  const isPrediction = (value) => typeof value?.id === "string";
+  const running = { id: "p", status: "processing", output: null, error: null, urls: { get: "https://r/get", cancel: "https://r/cancel" } };
+  try {
+    let polls = 0;
+    globalThis.fetch = async (url, init) => {
+      calls.push([url, init?.method ?? "GET"]);
+      polls += 1;
+      if (polls === 1) return new Response("bad gateway", { status: 502 });
+      return Response.json({ ...running, status: "succeeded", output: "https://out" });
+    };
+    const done = await pollPrediction({ prediction: running, token: "t", label: "Test", maxWaitMs: 5_000, intervalMs: 1, isPrediction });
+    assert.equal(done.status, "succeeded");
+
+    calls.length = 0;
+    globalThis.fetch = async (url, init) => {
+      calls.push([url, init?.method ?? "GET"]);
+      return Response.json(running);
+    };
+    await assert.rejects(
+      pollPrediction({ prediction: running, token: "t", label: "Test", maxWaitMs: 5, intervalMs: 2, isPrediction }),
+      (error) => errors.stepErrorKind(error) === "retriable" && /timed out/.test(error.message),
+    );
+    assert.ok(calls.some(([url, method]) => url === "https://r/cancel" && method === "POST"));
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+await test("stock picking skips short and reused clips and prefers a fitting aspect", () => {
+  const clip = (sourceId, width, height, durationSeconds) => ({ provider: "pexels", sourceId, sourceUrl: "", downloadUrl: "",
+    thumbnailUrl: null, durationSeconds, width, height, fps: null, authorName: null, authorUrl: null, searchQuery: "q" });
+  const input = { query: "q", aspect: "9:16", targetDurationSeconds: 6, minimumDurationSeconds: 5, excludeSourceIds: new Set(["used"]) };
+  const landscape = clip("wide", 1920, 1080, 8);
+  const portrait = clip("tall", 1080, 1920, 7);
+  assert.equal(stockAspectFits(landscape, input), false);
+  assert.equal(pickBestStockCandidate([landscape, clip("short", 1080, 1920, 3), clip("used", 1080, 1920, 8), portrait], input).sourceId, "tall");
+  // When nothing fits the aspect, the best cropped clip is still returned.
+  assert.equal(pickBestStockCandidate([landscape], input).sourceId, "wide");
+});
+
+await test("stock clips play at natural speed instead of fast-forwarding", () => {
+  const props = buildMainVideoInputProps({
+    aspect: "9:16", title: null, voiceAudioUrl: "", targetDurationSeconds: 30,
+    transcript: { text: "a", languageCode: "en", modelId: "t", audioDurationSecs: 30, words: [] },
+    scenes: [1, 2].map((index) => ({ index, voiceover: "a", imagePrompt: "a", image: null,
+      video: { url: `https://v/${index}.mp4`, provider: "pexels", sourceDurationSeconds: index === 1 ? 45 : 10, durationSeconds: 15 } })),
+    musicTrackId: null, musicAudioUrl: null, captionStyleId: "off", preferSceneVideo: true, sceneTimingMode: "equal",
+  });
+  assert.equal(props.scenes[0].videoPlaybackRate, 1);
+  assert.ok(props.scenes[1].videoPlaybackRate < 1);
+});
+
+await test("ISO-639-3 transcript languages map to caption languages", () => {
+  for (const [input, expected] of [["deu", "de"], ["kor", "ko"], ["por", "pt"], ["cmn", "zh"], ["ja-JP", "ja"], ["fil", "fil"], [undefined, "en"]]) {
+    assert.equal(captionLanguage(input), expected);
+  }
+});
+
+await test("one silent presenter scene loses captions without failing the video", () => {
+  const scene = (index, startFrame, endFrame) => ({ index, startFrame, endFrame, videoPlaybackRate: 1 });
+  const word = (text, start, end) => ({ text, start, end, type: "word" });
+  const transcript = (words) => ({ text: "", languageCode: "en", modelId: "scribe_v2", words, audioDurationSecs: null });
+  const mapped = mapFinalClipTranscript([
+    { scene: scene(1, 0, 90), transcript: transcript([word("hello", 0.2, 0.6)]) },
+    { scene: scene(2, 90, 180), transcript: transcript([]) },
+  ], 30, 180);
+  assert.deepEqual(mapped.words.map((w) => w.text), ["hello"]);
+  assert.throws(() => mapFinalClipTranscript([{ scene: scene(1, 0, 90), transcript: transcript([]) }], 30, 90), /No usable spoken-word/);
+});
+
+await test("alignment tolerates STT jitter but still rejects real disorder", () => {
+  const segments = [{ index: 1, text: "one two" }, { index: 2, text: "three four" }];
+  const words = [["one", 0.1, 0.5], ["two", 0.48, 0.9], ["three", 1.0, 1.4], ["four", 1.4, 2.05]]
+    .map(([text, start, end]) => ({ text, start, end, type: "word" }));
+  const jitter = alignNarrationSegments(segments, { text: "", languageCode: "en", modelId: "t", audioDurationSecs: 2, words });
+  assert.equal(jitter.method, "matched");
+  const disorder = words.map((w, i) => i === 2 ? { ...w, start: 0.3 } : w);
+  assert.equal(alignNarrationSegments(segments, { text: "", languageCode: "en", modelId: "t", audioDurationSecs: 2, words: disorder }).reason, "invalid_timestamps");
+});
+
+await test("English word budgets stay inside the natural-speed narration window", () => {
+  for (const [seconds, budget] of Object.entries(SPOKEN_WORD_BUDGETS)) {
+    assert.ok(budget.min / budget.target >= 0.92, `${seconds}s min`);
+    assert.ok(budget.max / budget.target <= 1.08, `${seconds}s max`);
+  }
+});
+
+await test("streaming MP4 parser accepts a trailing size-0 box and stops after moov", () => {
+  const box = (type, payload) => {
+    const out = new Uint8Array(8 + payload.length);
+    new DataView(out.buffer).setUint32(0, 8 + payload.length);
+    out.set(new TextEncoder().encode(type), 4);
+    out.set(payload, 8);
+    return out;
+  };
+  const concat = (...parts) => {
+    const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+    let offset = 0;
+    for (const part of parts) { out.set(part, offset); offset += part.length; }
+    return out;
+  };
+  const hdlr = box("hdlr", concat(new Uint8Array(8), new TextEncoder().encode("vide"), new Uint8Array(12)));
+  const mdhdPayload = new Uint8Array(24);
+  new DataView(mdhdPayload.buffer).setUint32(12, 1000);
+  new DataView(mdhdPayload.buffer).setUint32(16, 6500);
+  const moov = box("moov", box("trak", box("mdia", concat(hdlr, box("mdhd", mdhdPayload)))));
+  const openEnded = new Uint8Array(16);
+  new DataView(openEnded.buffer).setUint32(0, 0);
+  openEnded.set(new TextEncoder().encode("mdat"), 4);
+  const probe = new StreamingMp4Duration();
+  probe.push(concat(box("ftyp", new Uint8Array(8)), openEnded));
+  // A size-0 mdat before moov means the rest is media; nothing more to measure.
+  assert.throws(() => probe.finish(), /Cannot measure/);
+  const ordered = new StreamingMp4Duration();
+  ordered.push(concat(box("ftyp", new Uint8Array(8)), moov, openEnded));
+  assert.equal(ordered.finish(), 6.5);
+});
+
+console.log("Workflow error handling and Phase A regressions passed.");

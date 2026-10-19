@@ -7,6 +7,7 @@ import { MAIN_COMPOSITION_ID } from "@/lib/remotion/composition-config";
 import type { MainVideoInputProps } from "@/lib/remotion/types";
 import { masterRenderedVideo } from "@/lib/audio-mastering/client";
 import { reviewBeforeRender } from "@/lib/video-quality/gates";
+import { permanentStepError, stepErrorKind } from "@/lib/video-workflow/errors";
 
 const DEFAULT_POLL_INTERVAL_MS = 2_000;
 const DEFAULT_MAX_WAIT_MS = 45 * 60 * 1000;
@@ -22,6 +23,7 @@ const DEFAULT_MAX_WAIT_MS = 45 * 60 * 1000;
  * uses 8192MB disk instead of the low 2048MB default.
  */
 const DEFAULT_FRAMES_PER_LAMBDA = 120;
+const RENDER_DELAY_TIMEOUT_MS = 120_000;
 
 // Note: Remotion enforces that you set EITHER `framesPerLambda` OR
 // `concurrency` (not both). We picked `framesPerLambda` because it produces
@@ -50,6 +52,17 @@ export class LambdaRateLimitError extends Error {
     super(message, options);
     this.name = "LambdaRateLimitError";
   }
+}
+
+/**
+ * The render itself died (fatal chunk error, mid-render throttling). Polling
+ * the same renderId again can never succeed, so this is permanent for the
+ * wait step; the orchestrator starts a fresh render instead.
+ */
+export const RENDER_FAILED_PREFIX = "Lambda render failed:";
+
+export function isRenderFailedMessage(message: string): boolean {
+  return message.includes(RENDER_FAILED_PREFIX);
 }
 
 /** Heuristic — true if the error message looks like an AWS throttling error. */
@@ -154,6 +167,9 @@ export async function triggerRemotionRender(params: {
       downloadBehavior: { type: "download", fileName: params.outName },
       // AWS / Remotion-side retries on throttled chunk invocations.
       maxRetries: 3,
+      // Remote stock/presenter MP4s can take longer than the 30s default
+      // delayRender window to reach their first frame inside a chunk.
+      timeoutInMilliseconds: RENDER_DELAY_TIMEOUT_MS,
       // Bigger chunks → fewer parallel workers (less AWS concurrency
       // pressure). Remotion forbids passing `concurrency` together with this,
       // so this single value is the lever for "Rate Exceeded" mitigation.
@@ -214,12 +230,12 @@ export async function waitForRemotionRender(
       if (progress.fatalErrorEncountered) {
         const detail =
           progress.errors?.[0]?.message ?? "Render failed without details.";
-        if (isRateLimitError(new Error(detail))) {
-          throw new LambdaRateLimitError(
-            `Lambda render hit AWS throttling: ${detail}`,
-          );
-        }
-        throw new Error(`Lambda render failed: ${detail}`);
+        throw permanentStepError(
+          isRateLimitError(new Error(detail))
+            ? `${RENDER_FAILED_PREFIX} AWS throttling stopped the render: ${detail}`
+            : `${RENDER_FAILED_PREFIX} ${detail}`,
+          { provider: "remotion-lambda" },
+        );
       }
 
       if (progress.done && progress.outputFile) {
@@ -233,9 +249,9 @@ export async function waitForRemotionRender(
         };
       }
     } catch (error) {
-      // Already wrapped — propagate up so the Inngest step can retry the
-      // whole render with backoff.
-      if (error instanceof LambdaRateLimitError) {
+      // Already classified — propagate so the orchestrator decides whether to
+      // poll again (rate limit) or start a fresh render (render failed).
+      if (error instanceof LambdaRateLimitError || stepErrorKind(error)) {
         throw error;
       }
       if (isRateLimitError(error)) {

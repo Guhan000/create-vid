@@ -1,3 +1,23 @@
+const STREAM_IDLE_TIMEOUT_MS = 60_000;
+
+/** SDK timeouts stop once headers arrive; guard against a body that stalls. */
+async function readWithIdleTimeout(
+  reader: ReadableStreamDefaultReader<Uint8Array>,
+): Promise<ReadableStreamReadResult<Uint8Array>> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const idle = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error("Audio stream stalled before completing.")),
+      STREAM_IDLE_TIMEOUT_MS,
+    );
+  });
+  try {
+    return await Promise.race([reader.read(), idle]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Collect ElevenLabs `textToSpeech.convert` stream into a single buffer. */
 export async function readableStreamToBuffer(
   stream: ReadableStream<Uint8Array>,
@@ -8,7 +28,14 @@ export async function readableStreamToBuffer(
   let size = 0;
   try {
     for (;;) {
-      const { done, value } = await reader.read();
+      let result: ReadableStreamReadResult<Uint8Array>;
+      try {
+        result = await readWithIdleTimeout(reader);
+      } catch (error) {
+        await reader.cancel().catch(() => undefined);
+        throw error;
+      }
+      const { done, value } = result;
       if (done) {
         break;
       }

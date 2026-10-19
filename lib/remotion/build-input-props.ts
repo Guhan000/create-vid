@@ -129,6 +129,19 @@ function fitVideoPlaybackRate(params: {
   return clampPlaybackRate(params.videoDurationSeconds / params.sceneDurationSeconds);
 }
 
+/**
+ * Stock footage is real-time video: play it at natural speed and let the
+ * scene window trim the rest. Only slow it down when the clip is too short.
+ */
+function fitStockPlaybackRate(params: {
+  videoDurationSeconds: number | null;
+  sceneDurationSeconds: number;
+}): number {
+  return Math.min(1, fitVideoPlaybackRate({ ...params, fallbackRate: 1 }));
+}
+
+const STOCK_VIDEO_PROVIDERS = new Set(["pexels", "pixabay"]);
+
 function alignScenesEqually(
   scenes: VideoGenerationScene[],
   totalSeconds: number,
@@ -234,6 +247,9 @@ export function buildMainVideoInputProps(
     : 1;
   const durationInFrames = secondsToFrames(totalSec);
 
+  const stockSceneIndexes = new Set(input.scenes
+    .filter((scene) => STOCK_VIDEO_PROVIDERS.has(scene.video?.provider ?? ""))
+    .map((scene) => scene.index));
   const renderableAlignedScenes = aligned.filter((s) =>
     Boolean(input.preferSceneVideo ? s.videoUrl : s.imageUrl),
   );
@@ -250,11 +266,16 @@ export function buildMainVideoInputProps(
         : input.syncSceneVideoToTarget
         ? voicePlaybackRate
         : input.preferSceneVideo
-          ? fitVideoPlaybackRate({
-              videoDurationSeconds: s.videoDurationSeconds,
-              sceneDurationSeconds,
-              fallbackRate: 1,
-            })
+          ? stockSceneIndexes.has(s.index)
+            ? fitStockPlaybackRate({
+                videoDurationSeconds: s.videoDurationSeconds,
+                sceneDurationSeconds,
+              })
+            : fitVideoPlaybackRate({
+                videoDurationSeconds: s.videoDurationSeconds,
+                sceneDurationSeconds,
+                fallbackRate: 1,
+              })
           : 1;
       const edit = edits?.shots[i];
       const clip = edit && input.preferSceneVideo ? fitEditedClip(s.videoDurationSeconds ?? 0,

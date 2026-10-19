@@ -17,10 +17,13 @@ type SpokenWordBudget = {
   max: number;
 };
 
+// min/max stay inside the narration timing check's natural-speed window
+// (0.92–1.08× of the target, see reconcile-narration.ts) so a script that
+// fits its own budget is not rewritten after paid TTS.
 export const SPOKEN_WORD_BUDGETS: Record<ScriptPackDuration, SpokenWordBudget> = {
-  30: { min: 65, target: 74, max: 82 },
-  60: { min: 130, target: 148, max: 162 },
-  90: { min: 195, target: 222, max: 242 },
+  30: { min: 69, target: 74, max: 79 },
+  60: { min: 138, target: 148, max: 158 },
+  90: { min: 207, target: 222, max: 237 },
 };
 
 const PRESENTER_SPOKEN_WORD_BUDGETS: Record<ScriptPackDuration, SpokenWordBudget> = {
@@ -97,7 +100,7 @@ function spokenWordBudget(
   const profile = narrationProfile(locale);
   if (profile.language !== "en") {
     const target = Math.round(durationSeconds * profile.unitsPerSecond);
-    return { min: Math.floor(target * 0.88), target, max: Math.ceil(target * 1.1) };
+    return { min: Math.ceil(target * 0.93), target, max: Math.floor(target * 1.07) };
   }
   return visualMode === "talking_character"
     ? TALKING_CHARACTER_SPOKEN_WORD_BUDGETS[durationSeconds]

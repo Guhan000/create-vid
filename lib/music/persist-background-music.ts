@@ -48,6 +48,7 @@ async function assertPublicAudioIsReadable(audioUrl: string): Promise<void> {
       const headResponse = await fetch(audioUrl, {
         method: "HEAD",
         cache: "no-store",
+        signal: AbortSignal.timeout(10_000),
       });
 
       if (headResponse.ok) {
@@ -60,6 +61,7 @@ async function assertPublicAudioIsReadable(audioUrl: string): Promise<void> {
         method: "GET",
         headers: { Range: "bytes=0-1" },
         cache: "no-store",
+        signal: AbortSignal.timeout(10_000),
       });
 
       if (getResponse.ok || getResponse.status === 206) {
@@ -82,7 +84,7 @@ async function assertPublicAudioIsReadable(audioUrl: string): Promise<void> {
 function buildElevenMusicPrompt(params: {
   track: MusicTrack;
   title: string | null;
-  videoPrompt: string;
+  videoPrompt: string | null;
   palette: MusicPalette;
 }): string {
   const { track, palette } = params;
@@ -100,12 +102,30 @@ function buildElevenMusicPrompt(params: {
     palette.percussion ? `Percussion: ${palette.percussion}.` : null,
     palette.loopable ? "Resolve to a loop-friendly ending." : null,
     params.title ? `Video title: ${params.title}.` : null,
-    `Video topic/context: ${params.videoPrompt}.`,
+    params.videoPrompt ? `Video topic/context: ${params.videoPrompt}.` : null,
     "Polished social-video backing track, clean mix, emotionally supportive, not distracting.",
   ]
     .filter(Boolean)
     .join(" ")
     .slice(0, 2000);
+}
+
+function readOperatorPalette(): MusicPalette {
+  try {
+    return parseMusicPalette(JSON.parse(process.env.VIDEO_MUSIC_PALETTE_JSON || "{}"));
+  } catch (error) {
+    console.error("Ignoring invalid VIDEO_MUSIC_PALETTE_JSON", {
+      message: error instanceof Error ? error.message : String(error),
+    });
+    return {};
+  }
+}
+
+function isRejectedMusicPrompt(error: unknown): boolean {
+  const status =
+    (error as { statusCode?: unknown; status?: unknown })?.statusCode ??
+    (error as { status?: unknown })?.status;
+  return status === 400 || status === 422;
 }
 
 export async function generateAndPersistBackgroundMusic(params: {
@@ -125,10 +145,14 @@ export async function generateAndPersistBackgroundMusic(params: {
   const modelId = musicModel();
   const userPalette = normalizeMusicSettings(params.musicSettings).palette;
   const operatorPalette = process.env.VIDEO_STORY_MUSIC_ENABLED === "true" && modelId === "music_v2_5"
-    ? parseMusicPalette(JSON.parse(process.env.VIDEO_MUSIC_PALETTE_JSON || "{}"))
+    ? readOperatorPalette()
     : {};
+  // An explicit user tempo wins over the operator's suggested range instead of
+  // failing validation.
+  const { bpmRange: operatorBpmRange, ...operatorDefaults } = operatorPalette;
   const palette = parseMusicPalette({
-    ...operatorPalette,
+    ...operatorDefaults,
+    ...(userPalette?.bpm === undefined && operatorBpmRange ? { bpmRange: operatorBpmRange } : {}),
     ...userPalette,
   });
 
@@ -162,17 +186,26 @@ export async function generateAndPersistBackgroundMusic(params: {
           palette,
         })
       : undefined;
-  const buffer = await composeBackgroundMusicToMp3({
+  const compose = (withVideoContext: boolean) => composeBackgroundMusicToMp3({
     prompt: buildElevenMusicPrompt({
       track,
-      title: params.title,
-      videoPrompt: params.videoPrompt,
+      title: withVideoContext ? params.title : null,
+      videoPrompt: withVideoContext ? params.videoPrompt : null,
       palette,
     }),
     durationSeconds: musicDurationSeconds,
     modelId,
     compositionPlan,
   });
+  let buffer: Buffer;
+  try {
+    buffer = await compose(true);
+  } catch (error) {
+    // Free-form user text (artist, song or brand names) is the usual cause of
+    // a rejected music prompt; retry once with the catalog direction only.
+    if (compositionPlan || !isRejectedMusicPrompt(error)) throw error;
+    buffer = await compose(false);
+  }
   const objectKey = buildGenerationAssetKey({
     userId: params.userId,
     generationId: params.generationId,

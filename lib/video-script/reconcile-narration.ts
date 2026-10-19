@@ -114,7 +114,7 @@ export async function reconcileNarrationTiming(params: {
       audioDurationSecs: timed?.audioDurationSecs ?? estimateElevenLabsMp3DurationSeconds(speech.buffer),
       voiceSpeed: timed?.voiceSpeed ?? null };
     const transcript = await transcribeAudioFromUrl({ audioUrl: persisted.audioUrl,
-      languageCode: new Intl.Locale(params.narrationLocale).language });
+      languageCode: params.narrationLocale, requireSpokenWords: true });
     issue = narrationTimingIssue(transcript, params.targetSeconds);
     if (!issue) {
       const plannedScript = params.script.productionPlan && process.env.VIDEO_SCRIPT_PLANNING_ENABLED === "true"
