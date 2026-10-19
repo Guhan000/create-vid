@@ -12,6 +12,7 @@ export class PresenterSceneTimingError extends Error {
 }
 
 type SceneSpeech = Awaited<ReturnType<typeof synthesizeSpeechToTargetDurationMp3>>;
+const MAX_SCENE_REVISIONS = 4;
 
 const WRITING_SYSTEMS = [
   /\p{Script=Tamil}/u, /\p{Script=Devanagari}/u, /\p{Script=Arabic}/u,
@@ -61,6 +62,9 @@ async function reviseSceneNarration(params: {
           : "Use a natural complete sentence. Elaborate only on the same stated idea without adding facts or filler.",
         "Do not add unsupported facts, pronunciation tricks, or performance tags.",
         "The original narration was measured by TTS and misses a fixed lip-sync clip duration.",
+        params.direction === "shorter"
+          ? "The current narration is too long. Substantially reduce spoken length while retaining the key fact and a complete sentence. Obey maximumSpokenUnits as a strict upper bound."
+          : "The current narration is too short. Add only meaningful detail already present in the original idea; aim for maximumSpokenUnits spoken units.",
       ].join("\n") },
       { role: "user", content: JSON.stringify({ locale: params.locale, measuredSeconds: params.measuredSeconds,
         targetSeconds: params.targetSeconds, maximumSpokenUnits: targetUnits, voiceover: params.text }) },
@@ -93,7 +97,8 @@ export async function fitPresenterSceneSpeech(params: {
 }): Promise<{ text: string; speech: SceneSpeech }> {
   const locale = params.narrationLocale ?? "en-US";
   let text = params.text.trim();
-  for (let revision = 0; revision <= 2; revision += 1) {
+  let lastDuration = 0;
+  for (let revision = 0; revision <= MAX_SCENE_REVISIONS; revision += 1) {
     const speech = await synthesizeSpeechToTargetDurationMp3({
       ...params, text, narrationLocale: locale, allowTimingMismatch: true,
     });
@@ -101,13 +106,23 @@ export async function fitPresenterSceneSpeech(params: {
     if (!duration || !Number.isFinite(duration)) {
       throw new PresenterSceneTimingError("Scene narration duration could not be measured for lip-sync.");
     }
+    lastDuration = duration;
     if (duration <= params.maxDurationSeconds && duration >= params.targetDurationSeconds * 0.85) {
       return { text, speech };
     }
-    if (revision === 2) break;
+    if (revision === MAX_SCENE_REVISIONS) break;
+    console.info("Presenter scene narration timing adjustment", {
+      revision: revision + 1,
+      measuredSeconds: Number(duration.toFixed(2)),
+      targetSeconds: params.targetDurationSeconds,
+      maximumSeconds: params.maxDurationSeconds,
+      locale,
+    });
     text = await reviseSceneNarration({ text, locale, measuredSeconds: duration,
       targetSeconds: params.targetDurationSeconds,
       direction: duration > params.maxDurationSeconds ? "shorter" : "longer" });
   }
-  throw new PresenterSceneTimingError("Scene narration could not fit its lip-sync clip after two revisions.");
+  throw new PresenterSceneTimingError(
+    `Scene narration remained ${lastDuration.toFixed(1)}s for a ${params.maxDurationSeconds}s lip-sync clip after ${MAX_SCENE_REVISIONS} revisions.`,
+  );
 }

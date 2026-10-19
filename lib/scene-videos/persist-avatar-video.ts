@@ -4,10 +4,9 @@ import {
   type PVideoAvatarResolution,
 } from "@/lib/replicate/p-video-avatar";
 import { buildGenerationAssetKey } from "@/lib/r2/object-keys";
-import { uploadPublicVideo } from "@/lib/r2/upload-public-video";
 import type { VideoScriptScene } from "@/lib/video-script/types";
 import type { SceneVideoResult } from "./persist-scene-video";
-import { assertPresenterClipCoversSpeech, assertPresenterClipPlaybackPace, mp4VideoDuration } from "@/lib/video-quality/mp4-duration";
+import { persistPresenterVideo } from "./persist-presenter-video";
 
 export type AvatarQualityId = "high" | "ultra_high";
 
@@ -44,22 +43,6 @@ export async function generateAndPersistAvatarVideo(params: {
     disablePromptUpsampling: false,
   });
 
-  const downloadRes = await fetch(avatarResult.videoUrl);
-  if (!downloadRes.ok) {
-    throw new Error(
-      `Failed to download P-Video Avatar clip (${downloadRes.status} ${downloadRes.statusText}).`,
-    );
-  }
-  const arrayBuffer = await downloadRes.arrayBuffer();
-  if (arrayBuffer.byteLength === 0) {
-    throw new Error("P-Video Avatar returned an empty video body.");
-  }
-
-  const videoBuffer = Buffer.from(arrayBuffer);
-  const actualDurationSeconds = mp4VideoDuration(videoBuffer);
-  assertPresenterClipCoversSpeech(actualDurationSeconds, params.audioDurationSeconds);
-  assertPresenterClipPlaybackPace(actualDurationSeconds, params.targetDurationSeconds);
-
   const sceneIndex = params.sceneIndex ?? 1;
   const sceneIdPadded = String(sceneIndex).padStart(2, "0");
   const objectKey = buildGenerationAssetKey({
@@ -69,10 +52,12 @@ export async function generateAndPersistAvatarVideo(params: {
       ? `avatar-scene-${sceneIdPadded}.mp4`
       : "avatar-video.mp4",
   });
-  const videoUrl = await uploadPublicVideo({
+  const { videoUrl, sourceDurationSeconds } = await persistPresenterVideo({
+    sourceUrl: avatarResult.videoUrl,
     objectKey,
-    body: videoBuffer,
-    contentType: "video/mp4",
+    label: "P-Video Avatar",
+    speechDurationSeconds: params.audioDurationSeconds,
+    targetDurationSeconds: params.targetDurationSeconds,
   });
 
   return {
@@ -87,7 +72,7 @@ export async function generateAndPersistAvatarVideo(params: {
     sourceId: params.avatarPreset.id,
     sourceUrl: params.avatarImageUrl,
     thumbnailUrl: params.avatarImageUrl,
-    sourceDurationSeconds: actualDurationSeconds,
+    sourceDurationSeconds,
     muted: false,
     searchQuery: params.avatarPreset.label,
   };

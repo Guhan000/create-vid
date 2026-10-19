@@ -18,7 +18,7 @@
     "eval:video-script": "node scripts/evaluate-video-scripts.mjs",
     "eval:video-quality": "node scripts/evaluate-video-quality.mjs",
     "eval:video-frames": "node scripts/review-video-frames.mjs",
-    "test:video-quality": "node tests/video-script/quality-pipeline.test.mjs",
+    "test:video-quality": "node tests/video-script/quality-pipeline.test.mjs && node tests/video-script/presenter-video-stream.test.mjs && node tests/video-script/presenter-scene-fit.test.mjs",
     "test:video-render": "node tests/video-script/render-smoke.test.mjs",
     "dev": "next dev",
     "build": "next build",

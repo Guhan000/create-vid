@@ -37,6 +37,81 @@ export function mp4VideoDuration(bytes: Uint8Array): number {
   throw new Error("Cannot measure video duration; replace the clip instead of assuming its requested length.");
 }
 
+/** Find the video clock while an MP4 is streamed, retaining only its moov box. */
+export class StreamingMp4Duration {
+  private static readonly MAX_METADATA_BYTES = 8 * 1024 * 1024;
+  private readonly header = new Uint8Array(16);
+  private headerLength = 0;
+  private headerSize = 8;
+  private boxRemaining = 0;
+  private collectingMoov = false;
+  private moovBytes = 0;
+  private moovChunks: Uint8Array[] = [];
+  private duration: number | null = null;
+
+  push(bytes: Uint8Array): void {
+    if (this.duration !== null) return;
+    let offset = 0;
+    while (offset < bytes.length) {
+      if (this.boxRemaining === 0) {
+        const take = Math.min(this.headerSize - this.headerLength, bytes.length - offset);
+        this.header.set(bytes.subarray(offset, offset + take), this.headerLength);
+        this.headerLength += take;
+        offset += take;
+        if (this.headerLength < this.headerSize) return;
+
+        const view = new DataView(this.header.buffer);
+        const shortSize = view.getUint32(0);
+        if (shortSize === 1 && this.headerSize === 8) {
+          this.headerSize = 16;
+          continue;
+        }
+        const size = shortSize === 1 ? Number(view.getBigUint64(8)) : shortSize;
+        if (!Number.isSafeInteger(size) || size < this.headerSize) {
+          throw new Error("Invalid streaming MP4 box length.");
+        }
+        const type = String.fromCharCode(...this.header.subarray(4, 8));
+        this.collectingMoov = type === "moov";
+        this.boxRemaining = size - this.headerSize;
+        if (this.collectingMoov) {
+          if (size > StreamingMp4Duration.MAX_METADATA_BYTES) {
+            throw new Error("MP4 metadata exceeds the streaming inspection limit.");
+          }
+          this.moovChunks = [this.header.slice(0, this.headerSize)];
+          this.moovBytes = this.headerSize;
+        }
+        this.headerLength = 0;
+        this.headerSize = 8;
+        if (this.boxRemaining === 0) this.finishBox();
+        continue;
+      }
+
+      const take = Math.min(this.boxRemaining, bytes.length - offset);
+      if (this.collectingMoov) {
+        this.moovChunks.push(bytes.slice(offset, offset + take));
+        this.moovBytes += take;
+      }
+      offset += take;
+      this.boxRemaining -= take;
+      if (this.boxRemaining === 0) this.finishBox();
+    }
+  }
+
+  private finishBox(): void {
+    if (!this.collectingMoov) return;
+    this.duration = mp4VideoDuration(Buffer.concat(this.moovChunks, this.moovBytes));
+    this.moovChunks = [];
+    this.collectingMoov = false;
+  }
+
+  finish(): number {
+    if (this.duration === null) {
+      throw new Error("Cannot measure streamed MP4 video duration; metadata is missing or truncated.");
+    }
+    return this.duration;
+  }
+}
+
 /** Prevent a presenter render from silently cropping supplied narration. */
 export function assertPresenterClipCoversSpeech(
   clipSeconds: number,
