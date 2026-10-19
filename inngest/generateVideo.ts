@@ -227,6 +227,17 @@ async function generatePresenterSceneVoice(params: {
 }
 
 const MAX_RENDER_ATTEMPTS = 3;
+const REPLICATE_PARALLEL_LIMIT = 2;
+
+/** Limit simultaneous Replicate requests (same pacing as the Cloudflare workflow). */
+async function inReplicateBatches<T, R>(items: T[], run: (item: T) => Promise<R>): Promise<R[]> {
+  const results: R[] = [];
+  for (let index = 0; index < items.length; index += REPLICATE_PARALLEL_LIMIT) {
+    results.push(...await Promise.all(items.slice(index, index + REPLICATE_PARALLEL_LIMIT).map(run)));
+  }
+  return results;
+}
+
 
 export type VideoGenerationRequestedEvent = {
   name: "app/video.generation.requested";
@@ -674,8 +685,7 @@ export default inngest.createFunction(
         ? []
         : generationMode === "talking_character"
           ? talkingCharacterVoiceSource === "video"
-            ? await Promise.all(
-                scriptResult.scenes.map((scene) => {
+            ? await inReplicateBatches(scriptResult.scenes, (scene) => {
                   const sceneIdPadded = String(scene.index).padStart(2, "0");
                   return step.run(
                     `generate-talking-character-image-scene-${sceneIdPadded}`,
@@ -702,8 +712,7 @@ export default inngest.createFunction(
                       }
                     },
                   );
-                }),
-              )
+                })
             : [
                 await step.run(
                   "generate-talking-character-anchor-image",
@@ -763,7 +772,7 @@ export default inngest.createFunction(
             };
             if (process.env.VIDEO_FLUX3_CONTINUITY_ENABLED !== "true" ||
               !scriptResult.scenes.some((scene) => continuesPreviousVisual(scriptResult, scene.index))) {
-              return Promise.all(scriptResult.scenes.map((scene) => generateImage(scene)));
+              return inReplicateBatches(scriptResult.scenes, (scene) => generateImage(scene));
             }
             const images: SceneImageResult[] = [];
             for (const scene of scriptResult.scenes) {
@@ -802,8 +811,7 @@ export default inngest.createFunction(
               imageResults.map((image) => [image.sceneIndex, image]),
             );
 
-            return await Promise.all(
-              scriptResult.scenes.map((scene) => {
+            return await inReplicateBatches(scriptResult.scenes, (scene) => {
                 const sceneIdPadded = String(scene.index).padStart(2, "0");
                 return step.run(
                   `develop-video-from-image-scene-${sceneIdPadded}`,
@@ -838,8 +846,7 @@ export default inngest.createFunction(
                     }
                   },
                 );
-              }),
-            );
+              });
           })()
           : generationMode === "stock"
           ? await (async () => {
@@ -1018,8 +1025,7 @@ export default inngest.createFunction(
                     const imageBySceneIndex = new Map(
                       imageResults.map((image) => [image.sceneIndex, image]),
                     );
-                    return await Promise.all(
-                      scriptResult.scenes.map((scene) => {
+                    return await inReplicateBatches(scriptResult.scenes, (scene) => {
                         const sceneIdPadded = String(scene.index).padStart(2, "0");
                         const targetDurationSeconds = clipDurationSeconds;
                         return step.run(
@@ -1054,8 +1060,7 @@ export default inngest.createFunction(
                             }
                           },
                         );
-                      }),
-                    );
+                      });
                   }
 
                   const image = imageResults[0];
@@ -1258,6 +1263,7 @@ export default inngest.createFunction(
             return await triggerRemotionRender({
               inputProps,
               outName: `${generationId}.mp4`,
+              job: { generationId, jobKey: `render:attempt-${attempt}` },
             });
           } catch (error) {
             const nonRetriable = toNonRetriableRenderError(error);

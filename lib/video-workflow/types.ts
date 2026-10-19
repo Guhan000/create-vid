@@ -321,6 +321,9 @@ export type VideoWorkflowExecutorRequest =
       payload: {
         inputProps: MainVideoInputProps;
         outName: string;
+        /** With attempt, the render is recorded so a retried trigger reuses it. */
+        generationId?: string;
+        attempt?: number;
       };
     }
   | {

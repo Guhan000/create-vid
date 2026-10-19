@@ -5,6 +5,9 @@ import {
   StreamingMp4Duration,
 } from "@/lib/video-quality/mp4-duration";
 
+/** Leave room for the streamed download + upload after a long presenter wait. */
+export const PRESENTER_RESUME_RESERVE_MS = 180_000;
+
 /** Store a generated presenter MP4 and validate its real video clock before publishing. */
 export async function persistPresenterVideo(params: {
   sourceUrl: string;

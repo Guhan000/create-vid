@@ -55,6 +55,11 @@ import {
   persistVideoAndComplete,
   persistVoiceResult,
 } from "@/lib/video-generations/persist";
+import {
+  isStepPending,
+  pendingStepResult,
+  runWithStepDeadline,
+} from "@/lib/video-workflow/step-deadline";
 import type {
   VideoGenerationMode,
   VideoWorkflowExecutorRequest,
@@ -63,6 +68,10 @@ import type {
 } from "@/lib/video-workflow/types";
 
 export const runtime = "nodejs";
+
+// Workflow steps time out at 10 minutes and the worker aborts its request at
+// 9.5; long provider waits pause at this deadline and resume in a new step.
+const EXECUTOR_DEADLINE_MS = 7 * 60 * 1000;
 
 function json(data: VideoWorkflowExecutorResult, init?: ResponseInit): Response {
   return Response.json(data, {
@@ -459,7 +468,13 @@ async function runAction(request: VideoWorkflowExecutorRequest): Promise<unknown
       return { ok: true };
 
     case "trigger_render":
-      return await triggerRemotionRender(request.payload);
+      return await triggerRemotionRender({
+        inputProps: request.payload.inputProps,
+        outName: request.payload.outName,
+        job: request.payload.generationId
+          ? { generationId: request.payload.generationId, jobKey: `render:attempt-${request.payload.attempt ?? 1}` }
+          : undefined,
+      });
 
     case "persist_render_handle":
       await persistRenderHandle(
@@ -503,9 +518,17 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   try {
-    const data = await runAction(body);
+    const data = await runWithStepDeadline(
+      Date.now() + EXECUTOR_DEADLINE_MS,
+      () => runAction(body),
+    );
     return json({ ok: true, data });
   } catch (error) {
+    if (isStepPending(error)) {
+      // Not a failure: the provider job is recorded and still running. The
+      // workflow sleeps, then calls this action again to resume it.
+      return json({ ok: true, data: pendingStepResult(error.message) });
+    }
     const category = categoryForAction(body.action);
     const retriable = !isNonRetriableByMessage(category, error);
     console.error("Video workflow executor action failed", {

@@ -123,6 +123,11 @@ export class StreamingMp4Duration {
   }
 }
 
+/** True for a clip the provider made but we rejected; a fresh prediction may pass. */
+export function isPresenterClipRejection(error: unknown): boolean {
+  return error instanceof Error && /^Presenter (clip needs|MP4 truncates)/.test(error.message);
+}
+
 /** Prevent a presenter render from silently cropping supplied narration. */
 export function assertPresenterClipCoversSpeech(
   clipSeconds: number,

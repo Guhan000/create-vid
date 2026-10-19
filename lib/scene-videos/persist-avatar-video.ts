@@ -1,12 +1,14 @@
+import { forgetWorkflowJob, type WorkflowJobKey } from "@/lib/video-workflow/jobs";
+import { isPresenterClipRejection } from "@/lib/video-quality/mp4-duration";
 import type { AvatarPreset } from "@/lib/avatar/presets";
 import {
   generatePVideoAvatarUrl,
   type PVideoAvatarResolution,
 } from "@/lib/replicate/p-video-avatar";
-import { buildGenerationAssetKey } from "@/lib/r2/object-keys";
+import { buildGenerationAssetKey, versionedFilename } from "@/lib/r2/object-keys";
 import type { VideoScriptScene } from "@/lib/video-script/types";
 import type { SceneVideoResult } from "./persist-scene-video";
-import { persistPresenterVideo } from "./persist-presenter-video";
+import { persistPresenterVideo, PRESENTER_RESUME_RESERVE_MS } from "./persist-presenter-video";
 
 export type AvatarQualityId = "high" | "ultra_high";
 
@@ -32,7 +34,15 @@ export async function generateAndPersistAvatarVideo(params: {
   targetDurationSeconds: number;
   resolution: PVideoAvatarResolution;
 }): Promise<SceneVideoResult> {
+  const job: WorkflowJobKey = {
+    generationId: params.generationId,
+    jobKey: params.sceneIndex
+      ? `avatar:scene-${String(params.sceneIndex).padStart(2, "0")}`
+      : "avatar:full",
+  };
   const avatarResult = await generatePVideoAvatarUrl({
+    job,
+    resumeReserveMs: PRESENTER_RESUME_RESERVE_MS,
     imageUrl: params.avatarImageUrl,
     audioUrl: params.audioUrl,
     resolution: params.resolution,
@@ -48,9 +58,10 @@ export async function generateAndPersistAvatarVideo(params: {
   const objectKey = buildGenerationAssetKey({
     userId: params.userId,
     generationId: params.generationId,
-    filename: params.sceneIndex
-      ? `avatar-scene-${sceneIdPadded}.mp4`
-      : "avatar-video.mp4",
+    filename: versionedFilename(
+      params.sceneIndex ? `avatar-scene-${sceneIdPadded}.mp4` : "avatar-video.mp4",
+      avatarResult.predictionId,
+    ),
   });
   const { videoUrl, sourceDurationSeconds } = await persistPresenterVideo({
     sourceUrl: avatarResult.videoUrl,
@@ -58,6 +69,10 @@ export async function generateAndPersistAvatarVideo(params: {
     label: "P-Video Avatar",
     speechDurationSeconds: params.audioDurationSeconds,
     targetDurationSeconds: params.targetDurationSeconds,
+  }).catch(async (error: unknown) => {
+    // A rejected clip should be regenerated on retry, not resumed.
+    if (isPresenterClipRejection(error)) await forgetWorkflowJob(job).catch(() => undefined);
+    throw error;
   });
 
   return {

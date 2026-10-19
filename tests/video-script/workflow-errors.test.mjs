@@ -9,7 +9,28 @@ const { alignNarrationSegments } = await loadScriptModule("lib/remotion/narratio
 const { buildMainVideoInputProps } = await loadScriptModule("lib/remotion/build-input-props.ts");
 const { StreamingMp4Duration } = await loadScriptModule("lib/video-quality/mp4-duration.ts");
 const { SPOKEN_WORD_BUDGETS } = await loadScriptModule("lib/video-script/generate-script-pack.ts");
-const { pollPrediction, predictionFailure } = await loadScriptModule("lib/replicate/poll.ts");
+const ledgerMock = [{ name: "jobs-ledger", setup(build) {
+  build.onResolve({ filter: /^@\/lib\/supabase\/admin$/ }, () => ({ path: "db", namespace: "ledger-mock" }));
+  build.onLoad({ filter: /.*/, namespace: "ledger-mock" }, () => ({ contents: "export const createAdminClient = () => globalThis.__ledgerTest;" }));
+} }];
+const { pollPrediction, predictionFailure, startOrResumePrediction } = await loadScriptModule("lib/replicate/poll.ts", ledgerMock);
+const { runWithStepDeadline, isStepPending } = await loadScriptModule("lib/video-workflow/step-deadline.ts");
+const { versionedFilename, contentVersion } = await loadScriptModule("lib/r2/object-keys.ts");
+
+// In-memory video_generation_jobs table shared by the ledger tests.
+const ledgerRows = new Map();
+globalThis.__ledgerTest = { from: () => {
+  const filters = {};
+  const q = {
+    select: () => q,
+    eq: (column, value) => { filters[column] = value; return q; },
+    maybeSingle: async () => ({ data: ledgerRows.get(`${filters.generation_id}/${filters.job_key}`) ?? null, error: null }),
+    upsert: async (row) => { ledgerRows.set(`${row.generation_id}/${row.job_key}`, row); return { error: null }; },
+    delete: () => ({ eq: (c1, v1) => ({ eq: async (c2, v2) => {
+      ledgerRows.delete(`${c1 === "generation_id" ? v1 : v2}/${c1 === "job_key" ? v1 : v2}`); return { error: null }; } }) }),
+  };
+  return q;
+} };
 
 function test(name, fn) {
   return Promise.resolve().then(fn).then(() => console.log(`PASS ${name}`));
@@ -154,4 +175,59 @@ await test("streaming MP4 parser accepts a trailing size-0 box and stops after m
   assert.equal(ordered.finish(), 6.5);
 });
 
-console.log("Workflow error handling and Phase A regressions passed.");
+await test("a retried step resumes its recorded prediction instead of paying again", async () => {
+  const originalFetch = globalThis.fetch;
+  const job = { generationId: "gen", jobKey: "image:scene-01:q0" };
+  const isPrediction = (value) => typeof value?.id === "string";
+  let creates = 0;
+  const create = async () => { creates += 1; return { id: `pred-${creates}`, status: "processing", output: null, error: null, urls: { get: "g", cancel: "c" } }; };
+  try {
+    ledgerRows.clear();
+    globalThis.fetch = async () => { throw new Error("no lookup expected"); };
+    const first = await startOrResumePrediction({ job, token: "t", modelId: "m", maxWaitMs: 60_000, isPrediction, create });
+    assert.equal(first.id, "pred-1");
+    assert.equal(ledgerRows.get("gen/image:scene-01:q0").external_id, "pred-1");
+
+    globalThis.fetch = async (url) => {
+      assert.match(String(url), /predictions\/pred-1$/);
+      return Response.json({ id: "pred-1", status: "processing", output: null, error: null, urls: { get: "g", cancel: "c" } });
+    };
+    const resumed = await startOrResumePrediction({ job, token: "t", modelId: "m", maxWaitMs: 60_000, isPrediction, create });
+    assert.equal(resumed.id, "pred-1");
+    assert.equal(creates, 1);
+
+    globalThis.fetch = async () => Response.json({ id: "pred-1", status: "failed", output: null, error: "boom", urls: { get: "g", cancel: "c" } });
+    const replaced = await startOrResumePrediction({ job, token: "t", modelId: "m", maxWaitMs: 60_000, isPrediction, create });
+    assert.equal(replaced.id, "pred-2");
+    assert.equal(ledgerRows.get("gen/image:scene-01:q0").external_id, "pred-2");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+await test("a long wait pauses near the executor deadline instead of hitting the step timeout", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => { throw new Error("should pause before polling"); };
+  try {
+    const running = { id: "p", status: "processing", output: null, error: null, urls: { get: "g", cancel: "c" } };
+    await assert.rejects(
+      runWithStepDeadline(Date.now() + 1_000, () => pollPrediction({
+        prediction: running, token: "t", label: "Avatar", maxWaitMs: 900_000, intervalMs: 1,
+        isPrediction: (v) => Boolean(v), job: { generationId: "gen", jobKey: "avatar:full" }, resumeReserveMs: 5_000,
+      })),
+      (error) => isStepPending(error),
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+await test("retried uploads get a new versioned key instead of overwriting cached media", async () => {
+  assert.equal(versionedFilename("scene-01.webp", "abc/123"), "scene-01-abc123.webp");
+  assert.equal(versionedFilename("voiceover.mp3", ""), "voiceover.mp3");
+  const a = await contentVersion(new Uint8Array([1, 2, 3]));
+  assert.equal(a, await contentVersion(new Uint8Array([1, 2, 3])));
+  assert.notEqual(a, await contentVersion(new Uint8Array([1, 2, 4])));
+});
+
+console.log("Workflow error handling and Phase A/B regressions passed.");

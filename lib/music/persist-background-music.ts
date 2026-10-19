@@ -1,5 +1,5 @@
 import { composeBackgroundMusicToMp3 } from "@/lib/elevenlabs/music";
-import { buildGenerationAssetKey } from "@/lib/r2/object-keys";
+import { buildGenerationAssetKey, contentVersion, versionedFilename } from "@/lib/r2/object-keys";
 import { uploadPublicMp3 } from "@/lib/r2/upload-public-mp3";
 import { getMusicTrackById, normalizeMusicSettings, type MusicSettings, type MusicTrack } from "./catalog";
 import {
@@ -206,12 +206,12 @@ export async function generateAndPersistBackgroundMusic(params: {
     if (compositionPlan || !isRejectedMusicPrompt(error)) throw error;
     buffer = await compose(false);
   }
+  const mastered = await masterAudioBuffer(buffer, "music");
   const objectKey = buildGenerationAssetKey({
     userId: params.userId,
     generationId: params.generationId,
-    filename: `music-${track.id}.mp3`,
+    filename: versionedFilename(`music-${track.id}.mp3`, await contentVersion(mastered.buffer)),
   });
-  const mastered = await masterAudioBuffer(buffer, "music");
   const audioUrl = await uploadPublicMp3({
     objectKey,
     body: mastered.buffer,

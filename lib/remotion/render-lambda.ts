@@ -5,9 +5,11 @@ import {
 } from "@remotion/lambda/client";
 import { MAIN_COMPOSITION_ID } from "@/lib/remotion/composition-config";
 import type { MainVideoInputProps } from "@/lib/remotion/types";
-import { masterRenderedVideo } from "@/lib/audio-mastering/client";
+import { masterRenderedVideo, masteringEnabled } from "@/lib/audio-mastering/client";
 import { reviewBeforeRender } from "@/lib/video-quality/gates";
 import { permanentStepError, stepErrorKind } from "@/lib/video-workflow/errors";
+import { findWorkflowJob, recordWorkflowJob, type WorkflowJobKey } from "@/lib/video-workflow/jobs";
+import { isStepPending, pauseIfStepDeadlineNear } from "@/lib/video-workflow/step-deadline";
 
 const DEFAULT_POLL_INTERVAL_MS = 2_000;
 const DEFAULT_MAX_WAIT_MS = 45 * 60 * 1000;
@@ -24,6 +26,8 @@ const DEFAULT_MAX_WAIT_MS = 45 * 60 * 1000;
  */
 const DEFAULT_FRAMES_PER_LAMBDA = 120;
 const RENDER_DELAY_TIMEOUT_MS = 120_000;
+// Final video mastering can take up to 240s after the render finishes.
+const MASTERING_RESERVE_MS = 270_000;
 
 // Note: Remotion enforces that you set EITHER `framesPerLambda` OR
 // `concurrency` (not both). We picked `framesPerLambda` because it produces
@@ -45,6 +49,12 @@ export type LambdaRenderResult = {
   outKey: string | null;
   outputSizeInBytes: number | null;
 };
+
+function isLambdaRenderHandle(value: unknown): value is LambdaRenderHandle {
+  const v = value as Partial<LambdaRenderHandle> | null;
+  return Boolean(v && typeof v.renderId === "string" && typeof v.bucketName === "string"
+    && typeof v.functionName === "string" && typeof v.region === "string");
+}
 
 /** Thrown when AWS responds with a transient throttling / rate-limit error. */
 export class LambdaRateLimitError extends Error {
@@ -149,7 +159,13 @@ function ensureAwsCredsInEnv(env: ReturnType<typeof readLambdaEnv>): void {
 export async function triggerRemotionRender(params: {
   inputProps: MainVideoInputProps;
   outName: string;
+  /** Records the render so a retried trigger returns it instead of paying twice. */
+  job?: WorkflowJobKey;
 }): Promise<LambdaRenderHandle> {
+  if (params.job) {
+    const recorded = await findWorkflowJob(params.job);
+    if (recorded?.data && isLambdaRenderHandle(recorded.data)) return recorded.data;
+  }
   await reviewBeforeRender(params.outName, params.inputProps);
   const env = readLambdaEnv();
   ensureAwsCredsInEnv(env);
@@ -176,12 +192,21 @@ export async function triggerRemotionRender(params: {
       framesPerLambda: env.framesPerLambda,
     });
 
-    return {
+    const handle: LambdaRenderHandle = {
       renderId: out.renderId,
       bucketName: out.bucketName,
       functionName: env.functionName,
       region: env.region,
     };
+    if (params.job) {
+      await recordWorkflowJob(params.job, {
+        provider: "remotion_lambda",
+        externalId: handle.renderId,
+        modelId: handle.functionName,
+        data: handle,
+      });
+    }
+    return handle;
   } catch (error) {
     // Make rate-limit failures retriable instead of treating them as fatal.
     if (isRateLimitError(error)) {
@@ -218,6 +243,12 @@ export async function waitForRemotionRender(
   let consecutivePollErrors = 0;
 
   while (Date.now() < deadline) {
+    // Inside the workflow executor, hand back "pending" well before the step
+    // timeout and keep polling this same render from a fresh step.
+    pauseIfStepDeadlineNear(
+      `Lambda render ${handle.renderId}`,
+      masteringEnabled() ? MASTERING_RESERVE_MS : 30_000,
+    );
     try {
       const progress = await getRenderProgress({
         renderId: handle.renderId,
@@ -251,7 +282,7 @@ export async function waitForRemotionRender(
     } catch (error) {
       // Already classified — propagate so the orchestrator decides whether to
       // poll again (rate limit) or start a fresh render (render failed).
-      if (error instanceof LambdaRateLimitError || stepErrorKind(error)) {
+      if (error instanceof LambdaRateLimitError || stepErrorKind(error) || isStepPending(error)) {
         throw error;
       }
       if (isRateLimitError(error)) {

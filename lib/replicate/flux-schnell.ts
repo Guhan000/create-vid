@@ -1,4 +1,5 @@
-import { pollPrediction, predictionFailure } from "./poll";
+import { pollPrediction, predictionFailure, startOrResumePrediction } from "./poll";
+import type { WorkflowJobKey } from "@/lib/video-workflow/jobs";
 import { providerHttpError } from "@/lib/video-workflow/errors";
 /**
  * Replicate Flux Schnell client.
@@ -123,6 +124,10 @@ export async function generateFluxImageUrl(params: {
   /** Optional deterministic seed for reproducibility. */
   seed?: number;
   signal?: AbortSignal;
+  /** Workflow job key: makes the prediction resumable and retry-safe. */
+  job?: WorkflowJobKey;
+  /** Executor time to keep for download/upload once the prediction finishes. */
+  resumeReserveMs?: number;
 }): Promise<{ imageUrl: string; predictionId: string; modelId: FluxImageModelId }> {
   const token = getApiToken();
   const outputFormat: FluxOutputFormat = params.outputFormat ?? "webp";
@@ -131,43 +136,53 @@ export async function generateFluxImageUrl(params: {
   const deadline = AbortSignal.timeout(timeoutMs);
   const signal = params.signal ? AbortSignal.any([params.signal, deadline]) : deadline;
 
-  const createRes = await fetch(endpoint, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-      // Wait inline up to 55s; we still poll afterwards as a safety net.
-      Prefer: "wait=55",
+  const initialBody = await startOrResumePrediction({
+    job: params.job,
+    token,
+    modelId: params.modelId,
+    maxWaitMs: timeoutMs,
+    isPrediction: isReplicatePrediction,
+    create: async () => {
+      const createRes = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+          // Recorded jobs return at once so the id is saved before any waiting.
+          ...(params.job ? {} : { Prefer: "wait=55" }),
+        },
+        body: JSON.stringify({
+          input: buildFluxInput({
+            modelId: params.modelId,
+            prompt: params.prompt,
+            aspectRatio: params.aspectRatio,
+            outputFormat,
+            seed: params.seed,
+            referenceImages: params.referenceImages,
+          }),
+        }),
+        signal,
+      }).catch((error: unknown) => {
+        throw transportError("create", params.modelId, error);
+      });
+
+      if (!createRes.ok) {
+        const body = await createRes.text().catch(() => "");
+        throw providerHttpError({
+          provider: "replicate",
+          status: createRes.status,
+          headers: createRes.headers,
+          message: `Replicate request failed: ${createRes.status} ${body}`,
+        });
+      }
+
+      const created = (await createRes.json()) as unknown;
+      if (!isReplicatePrediction(created)) {
+        throw new Error("Replicate returned an unexpected response shape.");
+      }
+      return created;
     },
-    body: JSON.stringify({
-      input: buildFluxInput({
-        modelId: params.modelId,
-        prompt: params.prompt,
-        aspectRatio: params.aspectRatio,
-        outputFormat,
-        seed: params.seed,
-        referenceImages: params.referenceImages,
-      }),
-    }),
-    signal,
-  }).catch((error: unknown) => {
-    throw transportError("create", params.modelId, error);
   });
-
-  if (!createRes.ok) {
-    const body = await createRes.text().catch(() => "");
-    throw providerHttpError({
-      provider: "replicate",
-      status: createRes.status,
-      headers: createRes.headers,
-      message: `Replicate request failed: ${createRes.status} ${body}`,
-    });
-  }
-
-  const initialBody = (await createRes.json()) as unknown;
-  if (!isReplicatePrediction(initialBody)) {
-    throw new Error("Replicate returned an unexpected response shape.");
-  }
   const prediction = await pollPrediction({
     prediction: initialBody,
     token,
@@ -176,6 +191,8 @@ export async function generateFluxImageUrl(params: {
     intervalMs: POLL_INTERVAL_MS,
     signal,
     isPrediction: isReplicatePrediction,
+    job: params.job,
+    resumeReserveMs: params.resumeReserveMs,
   });
 
   if (prediction.status !== "succeeded") {

@@ -5,6 +5,13 @@ import {
   retriableStepError,
   retryAfterSeconds,
 } from "@/lib/video-workflow/errors";
+import {
+  findWorkflowJob,
+  forgetWorkflowJob,
+  recordWorkflowJob,
+  type WorkflowJobKey,
+} from "@/lib/video-workflow/jobs";
+import { pauseIfStepDeadlineNear } from "@/lib/video-workflow/step-deadline";
 
 export type PolledPrediction = {
   id: string;
@@ -12,9 +19,12 @@ export type PolledPrediction = {
   output: unknown;
   error: string | null;
   urls: { get: string; cancel: string };
+  created_at?: string;
 };
 
 const MAX_CONSECUTIVE_POLL_ERRORS = 5;
+// Replicate deletes prediction outputs after about an hour.
+const OUTPUT_REUSE_WINDOW_MS = 50 * 60 * 1000;
 const MAX_POLL_BACKOFF_MS = 15_000;
 
 function sleep(ms: number): Promise<void> {
@@ -34,6 +44,66 @@ export async function cancelPrediction(
   }).catch(() => undefined);
 }
 
+function isRunning(prediction: PolledPrediction): boolean {
+  return prediction.status === "starting" || prediction.status === "processing";
+}
+
+async function fetchPrediction<T extends PolledPrediction>(
+  id: string,
+  token: string,
+  isPrediction: (value: unknown) => value is T,
+): Promise<T | null> {
+  const res = await fetch(`https://api.replicate.com/v1/predictions/${encodeURIComponent(id)}`, {
+    headers: { Authorization: `Bearer ${token}` },
+    signal: AbortSignal.timeout(30_000),
+  });
+  if (res.status === 404) return null;
+  if (!res.ok) {
+    throw retriableStepError(`Replicate prediction lookup failed: ${res.status}`, {
+      provider: "replicate", status: res.status,
+    });
+  }
+  const body = (await res.json()) as unknown;
+  return isPrediction(body) ? body : null;
+}
+
+/**
+ * Idempotent prediction start. With a job key, a retried or resumed step
+ * picks up the prediction it already paid for (still running, or finished
+ * with a downloadable output) instead of creating a duplicate. The id is
+ * recorded before any waiting, so a lost response cannot orphan it.
+ */
+export async function startOrResumePrediction<T extends PolledPrediction>(params: {
+  job?: WorkflowJobKey;
+  token: string;
+  modelId: string;
+  maxWaitMs: number;
+  isPrediction: (value: unknown) => value is T;
+  create: () => Promise<T>;
+}): Promise<T> {
+  if (params.job) {
+    const recorded = await findWorkflowJob(params.job);
+    if (recorded) {
+      const ageMs = Date.now() - Date.parse(recorded.created_at);
+      const existing = await fetchPrediction(recorded.external_id, params.token, params.isPrediction);
+      if (existing) {
+        if (isRunning(existing) && ageMs < params.maxWaitMs) return existing;
+        if (existing.status === "succeeded" && ageMs < OUTPUT_REUSE_WINDOW_MS) return existing;
+        if (isRunning(existing)) await cancelPrediction(existing, params.token);
+      }
+    }
+  }
+  const created = await params.create();
+  if (params.job) {
+    await recordWorkflowJob(params.job, {
+      provider: "replicate",
+      externalId: created.id,
+      modelId: params.modelId,
+    });
+  }
+  return created;
+}
+
 /**
  * Poll a Replicate prediction until it settles. A single 429/5xx or network
  * blip while polling no longer throws away a running (and billing)
@@ -47,19 +117,27 @@ export async function pollPrediction<T extends PolledPrediction>(params: {
   intervalMs: number;
   signal?: AbortSignal;
   isPrediction: (value: unknown) => value is T;
+  /** Recorded job: lets a long wait pause and resume in a later workflow step. */
+  job?: WorkflowJobKey;
+  /** Executor time to keep for download/upload after the prediction finishes. */
+  resumeReserveMs?: number;
 }): Promise<T> {
   let prediction = params.prediction;
-  const startedAt = Date.now();
+  const createdAt = prediction.created_at ? Date.parse(prediction.created_at) : Number.NaN;
+  // Measure from the provider's creation time so resumed waits share one budget.
+  const startedAt = Number.isFinite(createdAt) ? Math.min(createdAt, Date.now()) : Date.now();
   let consecutiveErrors = 0;
 
-  while (prediction.status === "starting" || prediction.status === "processing") {
+  while (isRunning(prediction)) {
     if (Date.now() - startedAt > params.maxWaitMs || params.signal?.aborted) {
       await cancelPrediction(prediction, params.token);
+      if (params.job) await forgetWorkflowJob(params.job).catch(() => undefined);
       throw retriableStepError(
         `${params.label} prediction timed out after ${Math.round(params.maxWaitMs / 1000)}s.`,
         { provider: "replicate" },
       );
     }
+    if (params.job) pauseIfStepDeadlineNear(params.label, params.resumeReserveMs ?? 60_000);
     await sleep(params.intervalMs);
 
     let pollRes: Response;

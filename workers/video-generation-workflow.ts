@@ -43,6 +43,13 @@ const PERSIST_RETRY: WorkflowStepConfig = {
 const REPLICATE_P_VIDEO_CREATE_PACE = "12 seconds";
 const MAX_RENDER_ATTEMPTS = 3;
 const EXECUTOR_TIMEOUT_MS = 9.5 * 60 * 1000;
+// Each executor call waits up to ~7 minutes, so 10 rounds covers the longest
+// provider waits (45 min Lambda budget, 15 min avatar) with headroom.
+const MAX_RESUME_ROUNDS = 10;
+const RESUME_PAUSE = "15 seconds";
+// Replicate's create-rate limit is easily hit by bursts; two at a time is the
+// same pacing Full AI images already use.
+const REPLICATE_PARALLEL_LIMIT = 2;
 const RENDER_RETRY_PAUSE = "45 seconds";
 /** Mirrors RENDER_FAILED_PREFIX in lib/remotion/render-lambda.ts. */
 const RENDER_FAILED_PREFIX = "Lambda render failed:";
@@ -208,12 +215,47 @@ async function callExecutor(
   };
 }
 
+/** Mirrors pendingStepResult in lib/video-workflow/step-deadline.ts. */
+function isPendingStepResult(value: unknown): boolean {
+  return Boolean(value && typeof value === "object" &&
+    (value as { __workflowPending?: unknown }).__workflowPending === true);
+}
+
+/**
+ * Run an executor action as a workflow step. When the executor reports that
+ * a recorded provider job (Replicate prediction, Lambda render) is still
+ * running, sleep and resume it in a new step instead of holding one request
+ * open past the step timeout or paying for a duplicate job on retry.
+ */
 async function executorStep<T>(
   step: WorkflowStep,
   env: Env,
   name: string,
   request: VideoWorkflowExecutorRequest,
   config: WorkflowStepConfig = DEFAULT_RETRY,
+): Promise<T> {
+  for (let round = 0; ; round += 1) {
+    const data = await executorStepOnce<unknown>(
+      step,
+      env,
+      round === 0 ? name : `${name}-resume-${round}`,
+      request,
+      config,
+    );
+    if (!isPendingStepResult(data)) return data as T;
+    if (round >= MAX_RESUME_ROUNDS) {
+      throw new Error(`${name} (${request.action}) is still running after ${round} resumes.`);
+    }
+    await step.sleep(`${name}-resume-wait-${round + 1}`, RESUME_PAUSE);
+  }
+}
+
+async function executorStepOnce<T>(
+  step: WorkflowStep,
+  env: Env,
+  name: string,
+  request: VideoWorkflowExecutorRequest,
+  config: WorkflowStepConfig,
 ): Promise<T> {
   const rawResult = await step.do<string>(
     name,
@@ -397,21 +439,23 @@ function renderTransformPreset(payload: VideoGenerationWorkflowPayload) {
     : null;
 }
 
-/** Limit simultaneous premium-image requests and settle each batch before a Workflow retry. */
-async function generatePremiumImages(
+/** Limit simultaneous Replicate requests and settle each batch before a Workflow retry. */
+async function inReplicateBatches<T>(
   scenes: VideoScriptPack["scenes"],
-  generate: (scene: VideoScriptPack["scenes"][number]) => Promise<SceneImageResult>,
-): Promise<SceneImageResult[]> {
-  const images: SceneImageResult[] = [];
-  for (let index = 0; index < scenes.length; index += 2) {
-    const settled = await Promise.allSettled(scenes.slice(index, index + 2).map(generate));
+  generate: (scene: VideoScriptPack["scenes"][number]) => Promise<T>,
+): Promise<T[]> {
+  const results: T[] = [];
+  for (let index = 0; index < scenes.length; index += REPLICATE_PARALLEL_LIMIT) {
+    const settled = await Promise.allSettled(
+      scenes.slice(index, index + REPLICATE_PARALLEL_LIMIT).map(generate),
+    );
     const failure = settled.find((result) => result.status === "rejected");
     if (failure?.status === "rejected") throw failure.reason;
     for (const result of settled) {
-      if (result.status === "fulfilled") images.push(result.value);
+      if (result.status === "fulfilled") results.push(result.value);
     }
   }
-  return images;
+  return results;
 }
 
 async function generateImages(params: {
@@ -442,7 +486,7 @@ async function generateImages(params: {
 
   if (generationMode === "talking_character") {
     if (payload.talkingCharacterVoiceSource === "video") {
-      return await generatePremiumImages(
+      return await inReplicateBatches(
         script.scenes,
         (scene) => executorStep<SceneImageResult>(
           step,
@@ -511,9 +555,7 @@ async function generateImages(params: {
       },
     );
   if (!script.scenes.some((scene) => continuesPreviousVisual(script, scene.index))) {
-    return generationMode === "full_ai"
-      ? await generatePremiumImages(script.scenes, (scene) => generateSceneImage(scene))
-      : await Promise.all(script.scenes.map((scene) => generateSceneImage(scene)));
+    return await inReplicateBatches(script.scenes, (scene) => generateSceneImage(scene));
   }
   const images: SceneImageResult[] = [];
   for (const scene of script.scenes) {
@@ -710,8 +752,9 @@ async function generateVideos(params: {
       const imageBySceneIndex = new Map(
         images.map((image) => [image.sceneIndex, image]),
       );
-      return await Promise.all(
-        script.scenes.map((scene) => {
+      return await inReplicateBatches(
+        script.scenes,
+        (scene) => {
           const image = imageBySceneIndex.get(scene.index);
           const targetDurationSeconds = presenterClipDuration;
           if (!image?.imageUrl) {
@@ -740,7 +783,7 @@ async function generateVideos(params: {
               },
             },
           );
-        }),
+        },
       );
     }
 
@@ -911,7 +954,7 @@ async function renderWithFreshAttempts(params: {
       `trigger-remotion-render${suffix}`,
       {
         action: "trigger_render",
-        payload: { inputProps, outName: `${generationId}.mp4` },
+        payload: { inputProps, outName: `${generationId}.mp4`, generationId, attempt },
       },
       RENDER_RETRY,
     );

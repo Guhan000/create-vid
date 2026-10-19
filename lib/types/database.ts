@@ -545,6 +545,16 @@ export type VideoAssetReviewRow = {
   generation_id: string; user_id: string; asset_id: string; scene_index: number; asset_url: string;
   review: import("@/lib/video-quality/visual-review").VisualReview; created_at: string;
 };
+/** Paid provider job started by the video workflow (service role only). */
+export type VideoGenerationJobRow = {
+  generation_id: string;
+  job_key: string;
+  provider: "replicate" | "remotion_lambda";
+  external_id: string;
+  model_id: string | null;
+  data: Record<string, unknown> | null;
+  created_at: string;
+};
 type BillingTable<T, K extends keyof T> = { Row: T; Insert: Omit<T, K> & Partial<Pick<T, K>>; Update: Partial<T>; Relationships: [] };
 
 /** Fixed-window counters for the public LLM tools (service role only). */
@@ -598,6 +608,7 @@ export type Database = {
         Relationships: [];
       };
       video_asset_reviews: BillingTable<VideoAssetReviewRow, "created_at">;
+      video_generation_jobs: BillingTable<VideoGenerationJobRow, "created_at" | "model_id" | "data">;
       video_generations: {
         Row: VideoGenerationRow;
         Insert: VideoGenerationInsert;

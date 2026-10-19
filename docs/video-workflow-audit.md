@@ -131,7 +131,7 @@ Generations fail often during the workflow across video types (faceless moving /
 6. Stock: rate 1 plus trim, a score threshold, streaming download with a size cap.
 7. Add `AbortSignal.timeout` to all fetches (executor, stock, downloads, R2 `requestTimeout`, ElevenLabs `timeoutInSeconds`), and poll retries with backoff in the three Replicate clients.
 
-**Phase B — durable steps (removes most duplicate spend)**
+**Phase B — durable steps (removes most duplicate spend)** — ✅ implemented 2026-10-20. Paid jobs are recorded in `video_generation_jobs` (migration `20261020100000`) via `lib/video-workflow/jobs.ts`; Replicate clients and the Lambda trigger resume a recorded job instead of creating a new one. The executor runs each action under a 7-minute deadline (`lib/video-workflow/step-deadline.ts`) and returns a pending marker that the workflow resumes after `step.sleep`. Replicate fan-outs run 2 at a time in both orchestrators; media keys carry the prediction id or a content hash.
 - Split each Replicate and Lambda call into a `create` step (save the id, return quickly) and a poll loop of short steps with `step.sleep`. Reuse the existing id on retry; cancel on give-up.
 - Pace parallel Replicate calls to 2 at a time everywhere (reuse `generatePremiumImages` in `workflow:393`).
 - Content-addressed R2 keys.
