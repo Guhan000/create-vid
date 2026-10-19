@@ -90,6 +90,7 @@ export const MainVideo: React.FC<MainVideoInputProps> = (props) => {
         chunks={props.captions.chunks}
         render={props.captions.render}
         locale={props.captions.locale}
+        size={props.captions.size}
       />
 
       {music ? (

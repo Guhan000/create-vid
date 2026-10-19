@@ -6,6 +6,7 @@ import {
   DEFAULT_CAPTION_SETTINGS,
 } from "@/lib/captions/styles";
 import { buildSyntheticTranscriptFromScript } from "@/lib/captions/synthetic-transcript";
+import { transcribeFinalSceneVideos } from "@/lib/captions/final-video-transcript";
 import { persistVoiceMp3 } from "@/lib/elevenlabs/persist-voice-audio";
 import { transcribeAudioFromUrl } from "@/lib/elevenlabs/speech-to-text";
 import {
@@ -25,7 +26,7 @@ import {
   DEFAULT_MUSIC_SETTINGS,
 } from "@/lib/music/catalog";
 import { alignScenesToTranscript } from "@/lib/remotion/scene-alignment";
-import { buildMainVideoInputProps } from "@/lib/remotion/build-input-props";
+import { buildMainVideoInputProps, type BuildInputPropsInput } from "@/lib/remotion/build-input-props";
 import { prepareGenerationEdit } from "@/lib/video-generations/prepare-edit";
 import { isVideoQualityFailure } from "@/lib/video-quality/errors";
 import { VIDEO_FPS } from "@/lib/remotion/composition-config";
@@ -83,6 +84,7 @@ import {
   persistRenderHandle,
   persistScriptResult,
   persistTranscriptResult,
+  persistFinalCaptionTranscript,
   persistVideoAndComplete,
   persistVoiceResult,
 } from "@/lib/video-generations/persist";
@@ -975,51 +977,55 @@ export default inngest.createFunction(
                     sceneCount: scriptResult.scenes.length,
                   });
 
-                  return await Promise.all(
-                    scriptResult.scenes.map((scene) => {
-                      const sceneIdPadded = String(scene.index).padStart(2, "0");
-                      const targetDurationSeconds = clipDurationSeconds;
-                      return step.run(
-                        `generate-talking-character-video-scene-${sceneIdPadded}`,
-                        async (): Promise<SceneVideoResult> => {
-                          try {
-                            const sceneVoice = await generatePresenterSceneVoice({
-                              userId,
-                              generationId,
-                              scene,
-                              elevenLabsVoiceId: elevenLabsVoiceId!,
-                              targetDurationSeconds,
-                              narrationLocale,
-                              voiceDeliveryStyle,
-                            });
-                            return await generateAndPersistTalkingCharacterVideo({
-                              userId,
-                              generationId,
-                              sceneIndex: scene.index,
-                              image,
-                              prompt,
-                              script: scriptResult,
-                              speechText: scene.voiceover,
-                              voiceSource: resolvedVoiceSource,
-                              audioUrl: sceneVoice.audioUrl,
-                              audioDurationSeconds:
-                                sceneVoice.audioDurationSecs ?? targetDurationSeconds,
-                              targetDurationSeconds,
-                              resolution,
-                            });
-                          } catch (error) {
-                            const nonRetriable =
-                              toNonRetriableVoiceError(error) ??
-                              toNonRetriableImageError(error);
-                            if (nonRetriable) {
-                              throw nonRetriable;
-                            }
-                            throw error;
+                  const talkingCharacterVideos: SceneVideoResult[] = [];
+                  // Each scene performs its own ElevenLabs TTS request. Keep
+                  // these sequential so one video cannot exhaust the account's
+                  // shared TTS concurrency allowance by itself.
+                  for (const scene of scriptResult.scenes) {
+                    const sceneIdPadded = String(scene.index).padStart(2, "0");
+                    const targetDurationSeconds = clipDurationSeconds;
+                    const sceneVideo = await step.run(
+                      `generate-talking-character-video-scene-${sceneIdPadded}`,
+                      async (): Promise<SceneVideoResult> => {
+                        try {
+                          const sceneVoice = await generatePresenterSceneVoice({
+                            userId,
+                            generationId,
+                            scene,
+                            elevenLabsVoiceId: elevenLabsVoiceId!,
+                            targetDurationSeconds,
+                            narrationLocale,
+                            voiceDeliveryStyle,
+                          });
+                          return await generateAndPersistTalkingCharacterVideo({
+                            userId,
+                            generationId,
+                            sceneIndex: scene.index,
+                            image,
+                            prompt,
+                            script: scriptResult,
+                            speechText: scene.voiceover,
+                            voiceSource: resolvedVoiceSource,
+                            audioUrl: sceneVoice.audioUrl,
+                            audioDurationSeconds:
+                              sceneVoice.audioDurationSecs ?? targetDurationSeconds,
+                            targetDurationSeconds,
+                            resolution,
+                          });
+                        } catch (error) {
+                          const nonRetriable =
+                            toNonRetriableVoiceError(error) ??
+                            toNonRetriableImageError(error);
+                          if (nonRetriable) {
+                            throw nonRetriable;
                           }
-                        },
-                      );
-                    }),
-                  );
+                          throw error;
+                        }
+                      },
+                    );
+                    talkingCharacterVideos.push(sceneVideo);
+                  }
+                  return talkingCharacterVideos;
                 })()
         : [];
 
@@ -1081,17 +1087,13 @@ export default inngest.createFunction(
           });
 
     // ─── 6. Build Remotion input props ────────────────────────────────────
-    const inputProps = await step.run("build-remotion-input-props", async () => {
-      const renderCaptionStyleId =
-        generationMode === "gameplay" && (!captionStyleId || captionStyleId === "off")
-          ? "tiktok"
-          : captionStyleId;
+    const renderInput: BuildInputPropsInput = (() => {
       const useSceneVideoAudio =
         generationMode === "avatar" ||
         ((generationMode === "talking_character" &&
           talkingCharacterVoiceSource === "manual") &&
           persistedScenes.length > 1);
-      return buildMainVideoInputProps({
+      return {
         editDecisionList: scriptResult.editDecisionList,
         narrationLocale,
         aspect,
@@ -1114,7 +1116,7 @@ export default inngest.createFunction(
         musicTrackId,
         musicAudioUrl: musicResult?.audioUrl ?? null,
         musicSettings,
-        captionStyleId: renderCaptionStyleId,
+        captionStyleId,
         captionSettings,
         transitionPreset: renderTransitionPreset,
         transformPreset: renderTransformPreset,
@@ -1135,8 +1137,19 @@ export default inngest.createFunction(
             : generationMode === "avatar"
               ? "scene_duration"
               : "transcript",
-      });
-    });
+      };
+    })();
+
+    if ((generationMode === "avatar" || generationMode === "talking_character") &&
+        renderInput.captionStyleId && renderInput.captionStyleId !== "off") {
+      const finalTranscript = await step.run("transcribe-final-presenter-clips", async () =>
+        transcribeFinalSceneVideos(buildMainVideoInputProps(renderInput), narrationLocale));
+      await step.run("persist-final-caption-transcript", async () =>
+        persistFinalCaptionTranscript(generationId, finalTranscript));
+      renderInput.transcript = finalTranscript;
+    }
+    const inputProps = await step.run("build-remotion-input-props", async () =>
+      buildMainVideoInputProps(renderInput));
 
     // ─── 7. Trigger Remotion + Lambda render ──────────────────────────────
     const renderHandle = await step.run(

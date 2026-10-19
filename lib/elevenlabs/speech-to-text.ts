@@ -36,12 +36,15 @@ function toTranscriptWord(
 export async function transcribeAudioFromUrl(params: {
   audioUrl: string;
   languageCode?: string;
+  sourceKind?: "audio" | "video";
 }): Promise<TranscriptionStepResult> {
   const client = getClient();
 
   const response = await client.speechToText.convert({
     modelId: ELEVEN_STT_MODEL,
-    cloudStorageUrl: params.audioUrl,
+    ...(params.sourceKind === "video"
+      ? { sourceUrl: params.audioUrl }
+      : { cloudStorageUrl: params.audioUrl }),
     timestampsGranularity: "word",
     diarize: false,
     tagAudioEvents: false,

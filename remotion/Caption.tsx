@@ -5,7 +5,7 @@ import { captionIsCjk } from "../lib/captions/locale";
 
 /**
  * One caption chunk. Animates per-style:
- *   - "pop"     — entrance scale + opacity ramp over ~6 frames.
+ *   - "pop"     — quick visibility lift without changing the selected size.
  *   - "fade"    — entrance opacity ramp.
  *   - "karaoke" — chunk shows instantly; the currently-spoken word is tinted.
  *   - "none"    — instant.
@@ -18,26 +18,22 @@ export const CaptionChunkView: React.FC<{
   locale?: string;
 }> = ({ chunk, frame, baseFontSize, render, locale }) => {
   const localFrame = frame - chunk.startFrame;
-  const activeWordBackground =
-    render.activeWordBackground ?? render.background ?? null;
+  const activeWordBackground = render.activeWordBackground ?? null;
 
-  let scale = 1;
   let opacity = 1;
   if (!activeWordBackground && render.animation === "pop") {
-    const p = interpolate(localFrame, [0, 6], [0, 1], {
+    opacity = interpolate(localFrame, [0, 3], [0.88, 1], {
       extrapolateLeft: "clamp",
       extrapolateRight: "clamp",
     });
-    scale = 0.72 + 0.28 * p + (p === 1 ? 0 : 0);
-    opacity = p;
   } else if (!activeWordBackground && render.animation === "fade") {
-    opacity = interpolate(localFrame, [0, 6], [0, 1], {
+    opacity = interpolate(localFrame, [0, 3], [0.85, 1], {
       extrapolateLeft: "clamp",
       extrapolateRight: "clamp",
     });
   }
 
-  const fontSize = baseFontSize * render.fontSizeFactor;
+  const fontSize = baseFontSize;
 
   const textShadow = render.textShadow ?? undefined;
   const stroke =
@@ -57,13 +53,24 @@ export const CaptionChunkView: React.FC<{
     color: render.color,
     lineHeight: 1.12,
     textShadow,
+    overflowWrap: "anywhere",
+    wordBreak: "normal",
     ...stroke,
   };
 
   const wrapperStyle: React.CSSProperties = {
     display: "inline-block",
-    transform: `scale(${scale})`,
     opacity,
+    maxWidth: "100%",
+    boxSizing: "border-box",
+    background: render.background ?? undefined,
+    padding: render.background
+      ? `${render.backgroundPaddingY}px ${render.backgroundPaddingX}px`
+      : undefined,
+    borderRadius: render.background ? render.backgroundRadius : undefined,
+    lineHeight: 1.12,
+    overflowWrap: "anywhere",
+    textAlign: "center",
   };
 
   const activeWordIndex = chunk.words.findIndex(
@@ -77,41 +84,21 @@ export const CaptionChunkView: React.FC<{
     render.activeWordBackgroundRadius ?? render.backgroundRadius;
   const shouldRenderTimedWords =
     chunk.words.length > 0 &&
-    (render.animation === "karaoke" || Boolean(activeWordBackground));
+    (render.animation === "karaoke" || Boolean(activeWordBackground) || Boolean(render.underlineActiveWord));
   const displayTextStyle: React.CSSProperties = activeWordBackground
     ? {
-        display: "inline-block",
+        display: "inline",
         padding: `${activeWordBackgroundPaddingY}px ${activeWordBackgroundPaddingX}px`,
         borderRadius: activeWordBackgroundRadius,
         backgroundClip: "padding-box",
       }
     : {};
 
-  const stableActiveWordIndex = (() => {
-    if (activeWordIndex >= 0) {
-      return activeWordIndex;
-    }
-    if (chunk.words.length === 0) {
-      return -1;
-    }
-    let previousWordIndex = -1;
-    for (let i = chunk.words.length - 1; i >= 0; i--) {
-      if (frame >= chunk.words[i].startFrame) {
-        previousWordIndex = i;
-        break;
-      }
-    }
-    if (previousWordIndex >= 0 && frame < chunk.endFrame) {
-      return previousWordIndex;
-    }
-    return frame < chunk.words[0].startFrame ? 0 : -1;
-  })();
-
   if (shouldRenderTimedWords) {
     return (
       <span style={wrapperStyle}>
         {chunk.words.map((word, i) => {
-          const active = i === stableActiveWordIndex;
+          const active = i === activeWordIndex;
           return (
             <span
               key={i}
@@ -129,6 +116,10 @@ export const CaptionChunkView: React.FC<{
                   : activeWordBackground
                     ? "transparent"
                     : undefined,
+                textDecoration: active && render.underlineActiveWord ? "underline" : undefined,
+                textDecorationColor: active && render.underlineActiveWord ? render.highlightColor ?? render.color : undefined,
+                textDecorationThickness: active && render.underlineActiveWord ? "0.1em" : undefined,
+                textUnderlineOffset: active && render.underlineActiveWord ? "0.13em" : undefined,
                 marginInlineEnd:
                   i === chunk.words.length - 1 || captionIsCjk(locale)
                     ? 0

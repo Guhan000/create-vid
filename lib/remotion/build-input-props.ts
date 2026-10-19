@@ -4,9 +4,10 @@ import { reconcileCaptionWords } from "@/lib/captions/reconcile";
 import { captionLanguage } from "@/lib/captions/locale";
 import {
   applyCaptionSettings,
+  captionLayout,
   CAPTION_OFF_ID,
   getCaptionStyleById,
-  type CaptionRender,
+  normalizeCaptionSettings,
   type CaptionSettings,
 } from "@/lib/captions/styles";
 import {
@@ -92,27 +93,6 @@ function resolveBackgroundMusic(
     trackId: track.id,
     url: musicAudioUrl,
     volume: settings.volume,
-  };
-}
-
-function moveCaptionBackgroundToActiveWord(render: CaptionRender): CaptionRender {
-  if (!render.background) {
-    return render;
-  }
-
-  return {
-    ...render,
-    activeWordBackground: render.background,
-    activeWordBackgroundPaddingX: render.backgroundPaddingX,
-    activeWordBackgroundPaddingY: render.backgroundPaddingY,
-    activeWordBackgroundRadius: render.backgroundRadius,
-    // Do not send a phrase-wide background to Remotion renders. Older bundles
-    // read this field as a whole-chunk box; the video should only highlight
-    // the currently spoken word.
-    background: null,
-    backgroundPaddingX: 0,
-    backgroundPaddingY: 0,
-    backgroundRadius: 0,
   };
 }
 
@@ -317,12 +297,9 @@ export function buildMainVideoInputProps(
     input.musicAudioUrl,
     input.musicSettings,
   );
-  const renderCaptionStyle = moveCaptionBackgroundToActiveWord(
-    applyCaptionSettings(
-      resolvedStyle.render,
-      input.captionSettings,
-    ),
-  );
+  const normalizedCaptionSettings = normalizeCaptionSettings(input.captionSettings);
+  const renderCaptionStyle = applyCaptionSettings(resolvedStyle.render, normalizedCaptionSettings);
+  const captionMetrics = captionLayout(input.aspect, normalizedCaptionSettings.size);
 
   if (backgroundMusic && process.env.VIDEO_MUSIC_DUCKING_ENABLED === "true") {
     const track = getMusicTrackById(input.musicTrackId);
@@ -342,6 +319,7 @@ export function buildMainVideoInputProps(
       : chunkTranscriptWords(captionWords, {
           maxWordsPerChunk: resolvedStyle.render.maxWordsPerChunk,
           locale: captionLocale,
+          maxTextUnits: Math.floor(captionMetrics.laneWidthPx * 2 / captionMetrics.fontSizePx),
         }).map((chunk) => ({
           text: chunk.text,
           startFrame: secondsToFrames(
@@ -389,6 +367,7 @@ export function buildMainVideoInputProps(
     captions: {
       ...(captionLocale ? { locale: captionLocale } : {}),
       styleId: resolvedStyle.id,
+      size: normalizedCaptionSettings.size,
       render: renderCaptionStyle,
       chunks,
     },

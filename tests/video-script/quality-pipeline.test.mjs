@@ -175,6 +175,19 @@ test("both orchestrators persist edits before images and pass edits to the rende
     assert.match(source, /musicSettings/);
   }
 });
+test("talking-character scene voice generation stays sequential in both orchestrators", async () => {
+  const inngestSource = await readFile("inngest/generateVideo.ts", "utf8");
+  const workflowSource = await readFile("workers/video-generation-workflow.ts", "utf8");
+  for (const source of [inngestSource, workflowSource]) {
+    const sequentialStart = source.indexOf("Each scene performs its own ElevenLabs TTS request");
+    const sequentialEnd = source.indexOf("return talkingCharacterVideos;", sequentialStart);
+    assert.ok(sequentialStart >= 0 && sequentialEnd > sequentialStart);
+    const sequentialBlock = source.slice(sequentialStart, sequentialEnd);
+    assert.match(sequentialBlock, /for \(const scene of (?:scriptResult|script)\.scenes\)/);
+    assert.match(sequentialBlock, /talkingCharacterVideos\.push\(sceneVideo\)/);
+    assert.doesNotMatch(sequentialBlock, /Promise\.all/);
+  }
+});
 test("shared edit barrier atomically persists shot assets and reuses frozen decisions", async () => {
   const { script, transcript } = fixture();
   process.env.VIDEO_SHOT_EDITING_ENABLED = "true";

@@ -1,6 +1,6 @@
 // Relative imports — this module is pulled into the Remotion bundle, whose
 // webpack reserves the "@" alias for Remotion internals.
-import type { CaptionRender, CaptionStyleId } from "../captions/styles";
+import type { CaptionRender, CaptionSize, CaptionStyleId } from "../captions/styles";
 import type { VisualTransitionPresetId } from "./transitions";
 import type { VisualTransformPresetId } from "./transforms";
 import type { VideoGenerationAspectId } from "../types/database";
@@ -69,6 +69,7 @@ export type MainVideoInputProps = {
   captions: {
     locale?: string;
     styleId: CaptionStyleId;
+    size?: CaptionSize;
     /** Frozen at render time so the composition is self-contained. */
     render: CaptionRender;
     chunks: RenderCaptionChunk[];
@@ -88,6 +89,7 @@ export const DEFAULT_INPUT_PROPS: MainVideoInputProps = {
   scenes: [],
   captions: {
     styleId: "off",
+    size: "standard",
     render: {
       positionY: 0.8,
       fontFamily: "Inter, system-ui, sans-serif",

@@ -278,6 +278,14 @@ export type VideoWorkflowExecutorRequest =
       };
     }
   | {
+      action: "transcribe_final_scene_videos";
+      payload: { inputProps: MainVideoInputProps; languageCode?: string };
+    }
+  | {
+      action: "persist_final_caption_transcript";
+      payload: { generationId: string; transcript: TranscriptionStepResult };
+    }
+  | {
       action: "build_remotion_input";
       payload: {
         editDecisionList?: import("@/lib/remotion/edit-decisions").EditDecisionList;

@@ -138,6 +138,18 @@ export async function persistTranscriptResult(
   }
 }
 
+/** Final-clip captions arrive during rendering; do not reset the job's lifecycle step. */
+export async function persistFinalCaptionTranscript(
+  generationId: string,
+  transcript: TranscriptionStepResult,
+): Promise<void> {
+  const { error } = await createAdminClient()
+    .from("video_generations")
+    .update({ transcript: transcriptFromStepResult(transcript) })
+    .eq("id", generationId);
+  if (error) throw new Error(`Failed to persist final caption transcript for ${generationId}: ${error.message}`);
+}
+
 export async function persistMusicResult(
   generationId: string,
   music: BackgroundMusicStepResult | null,

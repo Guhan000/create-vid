@@ -1,5 +1,6 @@
 import { avatarPresetFromObjectKey } from "@/lib/avatar/presets";
 import { buildSyntheticTranscriptFromScript } from "@/lib/captions/synthetic-transcript";
+import { transcribeFinalSceneVideos } from "@/lib/captions/final-video-transcript";
 import { persistVoiceMp3 } from "@/lib/elevenlabs/persist-voice-audio";
 import { transcribeAudioFromUrl } from "@/lib/elevenlabs/speech-to-text";
 import {
@@ -42,6 +43,7 @@ import {
   persistRenderHandle,
   persistScriptResult,
   persistTranscriptResult,
+  persistFinalCaptionTranscript,
   persistVideoAndComplete,
   persistVoiceResult,
 } from "@/lib/video-generations/persist";
@@ -407,6 +409,13 @@ async function runAction(request: VideoWorkflowExecutorRequest): Promise<unknown
       return prepareGenerationEdit(request.payload.generationId, request.payload.script);
     case "build_remotion_input":
       return buildMainVideoInputProps(request.payload);
+
+    case "transcribe_final_scene_videos":
+      return await transcribeFinalSceneVideos(request.payload.inputProps, request.payload.languageCode);
+
+    case "persist_final_caption_transcript":
+      await persistFinalCaptionTranscript(request.payload.generationId, request.payload.transcript);
+      return { ok: true };
 
     case "trigger_render":
       return await triggerRemotionRender(request.payload);
