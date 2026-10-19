@@ -41,12 +41,26 @@ export function scoreStockCandidate(
   );
 }
 
+/** False when centre-cropping would throw away most of the frame (e.g. 16:9 into 9:16). */
+export function stockAspectFits(
+  candidate: StockVideoCandidate,
+  input: StockVideoSearchInput,
+): boolean {
+  return aspectScore(candidate, input) >= 0;
+}
+
 export function pickBestStockCandidate(
   candidates: StockVideoCandidate[],
   input: StockVideoSearchInput,
 ): StockVideoCandidate | null {
-  const sorted = [...candidates].sort(
+  // Rank every usable result, not just the top one: a clip that is too short
+  // or already used must not hide a longer match further down the list.
+  const usable = candidates.filter((candidate) =>
+    !input.excludeSourceIds?.has(candidate.sourceId) &&
+    (input.minimumDurationSeconds === undefined ||
+      candidate.durationSeconds >= input.minimumDurationSeconds));
+  const sorted = usable.sort(
     (a, b) => scoreStockCandidate(b, input) - scoreStockCandidate(a, input),
   );
-  return sorted[0] ?? null;
+  return sorted.find((candidate) => stockAspectFits(candidate, input)) ?? sorted[0] ?? null;
 }

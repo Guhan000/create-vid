@@ -18,7 +18,7 @@
     "eval:video-script": "node scripts/evaluate-video-scripts.mjs",
     "eval:video-quality": "node scripts/evaluate-video-quality.mjs",
     "eval:video-frames": "node scripts/review-video-frames.mjs",
-    "test:video-quality": "node tests/video-script/quality-pipeline.test.mjs && node tests/video-script/presenter-video-stream.test.mjs && node tests/video-script/presenter-scene-fit.test.mjs",
+    "test:video-quality": "node tests/video-script/quality-pipeline.test.mjs && node tests/video-script/presenter-video-stream.test.mjs && node tests/video-script/presenter-scene-fit.test.mjs && node tests/video-script/workflow-errors.test.mjs",
     "test:video-render": "node tests/video-script/render-smoke.test.mjs",
     "dev": "next dev",
     "build": "next build",
@@ -36,7 +36,7 @@
     "video-workflow:deploy": "wrangler deploy --config wrangler.video-workflow.jsonc",
     "remotion:studio": "remotion studio remotion/index.tsx",
     "remotion:render": "remotion render remotion/index.tsx",
-    "remotion:lambda:deploy-function": "remotion lambda functions deploy --timeout=240 --memory=3008 --disk=8192",
+    "remotion:lambda:deploy-function": "remotion lambda functions deploy --timeout=600 --memory=3008 --disk=8192",
     "remotion:lambda:deploy-site": "remotion lambda sites create remotion/index.tsx --site-name creat-vid",
     "test:billing": "node tests/billing/lifecycle.test.mjs && node --experimental-strip-types tests/billing/economics.test.mjs && node --experimental-strip-types tests/billing/dodo.test.mjs && node --experimental-strip-types tests/billing/scheduler.test.mjs && node tests/billing/provider-flow.test.mjs && node tests/billing/ui.test.mjs",
     "test:social": "node tests/social/scheduling-contract.test.mjs",
@@ -80,7 +80,7 @@
     "react": "19.2.3",
     "react-dom": "19.2.3",
     "remark-gfm": "^4.0.1",
-    "remotion": "^4.0.448",
+    "remotion": "4.0.448",
     "tailwind-merge": "^3.5.0"
   },
   "devDependencies": {

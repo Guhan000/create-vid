@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import worker, { refreshDueCredits } from '../../workers/credit-scheduler.ts';
+import worker, { refreshDueCredits, sweepStalledGenerations, STALLED_GENERATION_MINUTES } from '../../workers/credit-scheduler.ts';
 
 const cases = [];
 const test = (name, run) => cases.push({name, run});
@@ -26,7 +26,16 @@ test('database failure stops the run; malformed counts cannot silently succeed',
     await assert.rejects(refreshDueCredits(async () => value), /Invalid/);
   }
 });
-test('scheduled handler calls only credit RPC and reports failures without leaking credentials', async () => {
+test('stalled generations older than the cutoff are failed (refund fires in the database)', async () => {
+  const now = Date.parse('2026-10-20T12:00:00Z');
+  let seen;
+  const result = await sweepStalledGenerations(async (cutoff, message) => { seen = {cutoff, message}; return ['a', 'b']; }, now);
+  assert.deepEqual(result, {failed: 2});
+  assert.equal(seen.cutoff, new Date(now - STALLED_GENERATION_MINUTES * 60_000).toISOString());
+  assert.match(seen.message, /refunded.*generation_stalled/);
+  await assert.rejects(sweepStalledGenerations(async () => null, now), /Invalid stalled/);
+});
+test('scheduled handler sweeps stalled generations, refreshes credits and reports failures without leaking credentials', async () => {
   const originalFetch = globalThis.fetch, originalLog = console.log, originalError = console.error;
   const logs = [], requests = [];
   console.log = value => logs.push(value);
@@ -34,15 +43,24 @@ test('scheduled handler calls only credit RPC and reports failures without leaki
   try {
     globalThis.fetch = async (url, init) => {
       requests.push({url: String(url), init});
-      return new Response('0', {headers: {'Content-Type': 'application/json'}});
+      return String(url).includes('/rest/v1/video_generations')
+        ? new Response('[]', {headers: {'Content-Type': 'application/json'}})
+        : new Response('0', {headers: {'Content-Type': 'application/json'}});
     };
     const env = {SUPABASE_URL: 'https://scheduler-test.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'test-secret-never-log'};
     await worker.scheduled({scheduledTime: 1234}, env);
-    assert.equal(requests.length, 1);
-    assert.equal(requests[0].url, env.SUPABASE_URL + '/rest/v1/rpc/refresh_due_credit_accounts');
-    assert.deepEqual(JSON.parse(requests[0].init.body), {p_limit: 500});
-    assert.equal(requests[0].init.headers.get('apikey'), env.SUPABASE_SERVICE_ROLE_KEY);
+    assert.equal(requests.length, 2);
+    const sweep = new URL(requests[0].url);
+    assert.equal(sweep.pathname, '/rest/v1/video_generations');
+    assert.equal(requests[0].init.method, 'PATCH');
+    assert.equal(sweep.searchParams.get('status'), 'eq.running');
+    assert.match(sweep.searchParams.get('updated_at'), /^lt\./);
+    assert.equal(JSON.parse(requests[0].init.body).status, 'failed');
+    assert.equal(requests[1].url, env.SUPABASE_URL + '/rest/v1/rpc/refresh_due_credit_accounts');
+    assert.deepEqual(JSON.parse(requests[1].init.body), {p_limit: 500});
+    assert.equal(requests[1].init.headers.get('apikey'), env.SUPABASE_SERVICE_ROLE_KEY);
     assert.ok(logs.some(value => JSON.parse(value).event === 'credit_refresh_completed'));
+    assert.ok(logs.some(value => JSON.parse(value).event === 'stalled_generation_sweep_completed'));
     globalThis.fetch = async () => new Response(JSON.stringify({message: 'test-secret-never-log'}), {status: 500});
     await assert.rejects(worker.scheduled({scheduledTime: 1234}, env), /Scheduled credit refresh failed/);
     assert.ok(logs.some(value => JSON.parse(value).event === 'credit_refresh_failed'));

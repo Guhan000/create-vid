@@ -95,7 +95,9 @@ function assertShape(value: unknown, schema: Schema, path = "plan"): void {
   } else if (typeof value !== "number" || !Number.isFinite(value) || (schema.type === "integer" && !Number.isInteger(value))) fail();
 }
 
-export const SHOT_RANGES = { 30: [8, 12], 60: [14, 20], 90: [20, 28] } as const;
+// Bounded by edit pacing (hook <=2s, ordinary 2.5–5s): the minimum count must
+// be able to fill the narration (+15% drift) and the maximum must fit inside it.
+export const SHOT_RANGES = { 30: [8, 12], 60: [15, 20], 90: [21, 28] } as const;
 
 export function parseStoryOutline(raw: unknown): ProductionPlan["story"] {
   assertShape(raw, productionPlanSchema.properties!.story, "story");

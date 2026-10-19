@@ -39,11 +39,15 @@ const { Scene } = await loadScriptModule("remotion/Scene.tsx", [{ name: "render-
   build.onResolve({ filter: /^remotion$/ }, () => ({ path: "remotion", namespace: "mock" }));
   build.onLoad({ filter: /.*/, namespace: "mock" }, () => ({ contents: `
     export const AbsoluteFill='div', Img='img', Loop='div', OffthreadVideo='video', Freeze='div';
-    export const useCurrentFrame=()=>15, useVideoConfig=()=>({fps:30});
+    export const useCurrentFrame=()=>15, useVideoConfig=()=>({fps:30}), cancelRender=(error)=>{ throw error; };
     export const spring=()=>1, interpolate=()=>0.5;` }));
 } }]);
 let row, requests, uploads, failProvider, failTransportAt, reviewScores, reviewRecords, videoDurations, imageLengthHeader, headLengthHeader;
-const db = { from: () => {
+// The paid-job ledger is exercised in workflow-errors.test.mjs; here it is empty.
+const jobsLedger = { select: () => jobsLedger, eq: () => jobsLedger, maybeSingle: async () => ({ data: null, error: null }),
+  upsert: async () => ({ error: null }), delete: () => jobsLedger, then: (resolve) => Promise.resolve({ error: null }).then(resolve) };
+const db = { from: (table) => {
+  if (table === "video_generation_jobs") return jobsLedger;
   let patch, condition;
   const q = { select: () => q, eq: () => q, is: (key, value) => { condition = [key, value]; return q; }, single: async () => ({ data: row, error: null }),
     update: (value) => { patch = value; return q; },

@@ -5,6 +5,9 @@ import {
   StreamingMp4Duration,
 } from "@/lib/video-quality/mp4-duration";
 
+/** Leave room for the streamed download + upload after a long presenter wait. */
+export const PRESENTER_RESUME_RESERVE_MS = 180_000;
+
 /** Store a generated presenter MP4 and validate its real video clock before publishing. */
 export async function persistPresenterVideo(params: {
   sourceUrl: string;
@@ -13,7 +16,8 @@ export async function persistPresenterVideo(params: {
   speechDurationSeconds?: number | null;
   targetDurationSeconds: number;
 }): Promise<{ videoUrl: string; sourceDurationSeconds: number }> {
-  const response = await fetch(params.sourceUrl);
+  // Covers the whole streamed download, not just the response headers.
+  const response = await fetch(params.sourceUrl, { signal: AbortSignal.timeout(300_000) });
   if (!response.ok) {
     throw new Error(`Failed to download ${params.label} clip (${response.status} ${response.statusText}).`);
   }

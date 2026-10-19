@@ -129,6 +129,19 @@ function fitVideoPlaybackRate(params: {
   return clampPlaybackRate(params.videoDurationSeconds / params.sceneDurationSeconds);
 }
 
+/**
+ * Stock footage is real-time video: play it at natural speed and let the
+ * scene window trim the rest. Only slow it down when the clip is too short.
+ */
+function fitStockPlaybackRate(params: {
+  videoDurationSeconds: number | null;
+  sceneDurationSeconds: number;
+}): number {
+  return Math.min(1, fitVideoPlaybackRate({ ...params, fallbackRate: 1 }));
+}
+
+const STOCK_VIDEO_PROVIDERS = new Set(["pexels", "pixabay"]);
+
 function alignScenesEqually(
   scenes: VideoGenerationScene[],
   totalSeconds: number,
@@ -233,10 +246,21 @@ export function buildMainVideoInputProps(
     ? clampPlaybackRate(sourceDurationSec / totalSec)
     : 1;
   const durationInFrames = secondsToFrames(totalSec);
+  if (!Number.isFinite(durationInFrames) || durationInFrames < 1) {
+    throw new Error(`Invalid render duration (${String(input.targetDurationSeconds)}s).`);
+  }
 
+  const stockSceneIndexes = new Set(input.scenes
+    .filter((scene) => STOCK_VIDEO_PROVIDERS.has(scene.video?.provider ?? ""))
+    .map((scene) => scene.index));
   const renderableAlignedScenes = aligned.filter((s) =>
     Boolean(input.preferSceneVideo ? s.videoUrl : s.imageUrl),
   );
+  // Neighbours may stretch over one missing asset, but a video with no
+  // visuals at all would render as black frames under the narration.
+  if (!input.preferSceneVideo && aligned.length && !renderableAlignedScenes.length) {
+    throw new Error("No scene has a rendered image or video; regenerate the visuals.");
+  }
   if (edits && renderableAlignedScenes.length !== edits.shots.length) throw new Error("An edited shot is missing its asset; replacement is required.");
   const windows = contiguousFrameWindows(renderableAlignedScenes.map((scene) =>
     scaleSeconds(scene.endSec, timingScale, totalSec)), durationInFrames, VIDEO_FPS);
@@ -250,11 +274,16 @@ export function buildMainVideoInputProps(
         : input.syncSceneVideoToTarget
         ? voicePlaybackRate
         : input.preferSceneVideo
-          ? fitVideoPlaybackRate({
-              videoDurationSeconds: s.videoDurationSeconds,
-              sceneDurationSeconds,
-              fallbackRate: 1,
-            })
+          ? stockSceneIndexes.has(s.index)
+            ? fitStockPlaybackRate({
+                videoDurationSeconds: s.videoDurationSeconds,
+                sceneDurationSeconds,
+              })
+            : fitVideoPlaybackRate({
+                videoDurationSeconds: s.videoDurationSeconds,
+                sceneDurationSeconds,
+                fallbackRate: 1,
+              })
           : 1;
       const edit = edits?.shots[i];
       const clip = edit && input.preferSceneVideo ? fitEditedClip(s.videoDurationSeconds ?? 0,
@@ -338,12 +367,9 @@ export function buildMainVideoInputProps(
               ),
             ),
           ),
-          words: chunk.words.map((w) => ({
-            text: w.text,
-            startFrame: secondsToFrames(
-              scaleSeconds(w.startSec, timingScale, totalSec),
-            ),
-            endFrame: secondsToFrames(
+          words: chunk.words.map((w) => {
+            const startFrame = secondsToFrames(scaleSeconds(w.startSec, timingScale, totalSec));
+            const endFrame = secondsToFrames(
               Math.min(
                 totalSec,
                 Math.max(
@@ -351,8 +377,15 @@ export function buildMainVideoInputProps(
                   scaleSeconds(w.endSec, timingScale, totalSec),
                 ),
               ),
-            ),
-          })),
+            );
+            // A very short word must still own at least one frame, or it is
+            // never highlighted.
+            return {
+              text: w.text,
+              startFrame,
+              endFrame: Math.min(durationInFrames, Math.max(endFrame, startFrame + 1)),
+            };
+          }),
         }));
 
   return {

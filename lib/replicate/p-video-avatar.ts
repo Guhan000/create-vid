@@ -1,3 +1,6 @@
+import { pollPrediction, predictionFailure, startOrResumePrediction } from "./poll";
+import type { WorkflowJobKey } from "@/lib/video-workflow/jobs";
+import { providerHttpError } from "@/lib/video-workflow/errors";
 export const P_VIDEO_AVATAR_MODEL_ID = "prunaai/p-video-avatar" as const;
 export type PVideoAvatarResolution = "720p" | "1080p";
 
@@ -51,6 +54,10 @@ export async function generatePVideoAvatarUrl(params: {
   seed?: number;
   maxWaitMs?: number;
   signal?: AbortSignal;
+  /** Workflow job key: makes the prediction resumable and retry-safe. */
+  job?: WorkflowJobKey;
+  /** Executor time to keep for download/upload once the prediction finishes. */
+  resumeReserveMs?: number;
 }): Promise<{
   videoUrl: string;
   predictionId: string;
@@ -58,77 +65,77 @@ export async function generatePVideoAvatarUrl(params: {
 }> {
   const token = getApiToken();
 
-  const createRes = await fetch(P_VIDEO_AVATAR_ENDPOINT, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-      Prefer: "wait=55",
+  const initialBody = await startOrResumePrediction({
+    job: params.job,
+    token,
+    modelId: P_VIDEO_AVATAR_MODEL_ID,
+    maxWaitMs: params.maxWaitMs ?? MAX_TOTAL_WAIT_MS,
+    isPrediction: isReplicatePrediction,
+    create: async () => {
+      const createRes = await fetch(P_VIDEO_AVATAR_ENDPOINT, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+          // Recorded jobs return at once so the id is saved before any waiting.
+          ...(params.job ? {} : { Prefer: "wait=55" }),
+        },
+        body: JSON.stringify({
+          input: {
+            image: params.imageUrl,
+            ...(params.audioUrl ? { audio: params.audioUrl } : {}),
+            no_op: params.noOp ?? false,
+            voice: params.voice?.trim() || "Zephyr (Female)",
+            voice_language: params.voiceLanguage?.trim() || "English (US)",
+            ...(params.voiceScript?.trim()
+              ? { voice_script: params.voiceScript.trim() }
+              : {}),
+            voice_prompt: params.voicePrompt?.trim() || "Say the following.",
+            resolution: params.resolution,
+            video_prompt: params.videoPrompt?.trim() || "The person is talking.",
+            negative_prompt: params.negativePrompt?.trim() ?? "",
+            strength_negative_prompt: params.strengthNegativePrompt ?? 0.5,
+            disable_safety_filter: params.disableSafetyFilter ?? true,
+            disable_prompt_upsampling: params.disablePromptUpsampling ?? false,
+            ...(typeof params.seed === "number" ? { seed: params.seed } : {}),
+          },
+        }),
+        signal: params.signal,
+      });
+
+      if (!createRes.ok) {
+        const body = await createRes.text().catch(() => "");
+        throw providerHttpError({
+          provider: "replicate",
+          status: createRes.status,
+          headers: createRes.headers,
+          message: `Replicate P-Video Avatar request failed: ${createRes.status} ${body}`,
+        });
+      }
+
+      const created = (await createRes.json()) as unknown;
+      if (!isReplicatePrediction(created)) {
+        throw new Error("Replicate P-Video Avatar returned an unexpected response shape.");
+      }
+      return created;
     },
-    body: JSON.stringify({
-      input: {
-        image: params.imageUrl,
-        ...(params.audioUrl ? { audio: params.audioUrl } : {}),
-        no_op: params.noOp ?? false,
-        voice: params.voice?.trim() || "Zephyr (Female)",
-        voice_language: params.voiceLanguage?.trim() || "English (US)",
-        ...(params.voiceScript?.trim()
-          ? { voice_script: params.voiceScript.trim() }
-          : {}),
-        voice_prompt: params.voicePrompt?.trim() || "Say the following.",
-        resolution: params.resolution,
-        video_prompt: params.videoPrompt?.trim() || "The person is talking.",
-        negative_prompt: params.negativePrompt?.trim() ?? "",
-        strength_negative_prompt: params.strengthNegativePrompt ?? 0.5,
-        disable_safety_filter: params.disableSafetyFilter ?? true,
-        disable_prompt_upsampling: params.disablePromptUpsampling ?? false,
-        ...(typeof params.seed === "number" ? { seed: params.seed } : {}),
-      },
-    }),
-    signal: params.signal,
   });
 
-  if (!createRes.ok) {
-    const body = await createRes.text().catch(() => "");
-    throw new Error(
-      `Replicate P-Video Avatar request failed: ${createRes.status} ${body}`,
-    );
-  }
-
-  const initialBody = (await createRes.json()) as unknown;
-  if (!isReplicatePrediction(initialBody)) {
-    throw new Error("Replicate P-Video Avatar returned an unexpected response shape.");
-  }
-
-  let prediction: ReplicatePrediction = initialBody;
-  const startedAt = Date.now();
-  while (prediction.status === "starting" || prediction.status === "processing") {
-    if (Date.now() - startedAt > (params.maxWaitMs ?? MAX_TOTAL_WAIT_MS)) {
-      throw new Error("Replicate P-Video Avatar prediction timed out after 15 minutes.");
-    }
-    await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
-    const pollRes = await fetch(prediction.urls.get, {
-      headers: { Authorization: `Bearer ${token}` },
-      signal: params.signal,
-    });
-    if (!pollRes.ok) {
-      const body = await pollRes.text().catch(() => "");
-      throw new Error(
-        `Replicate P-Video Avatar poll failed: ${pollRes.status} ${body}`,
-      );
-    }
-    const nextBody = (await pollRes.json()) as unknown;
-    if (!isReplicatePrediction(nextBody)) {
-      throw new Error(
-        "Replicate P-Video Avatar returned an unexpected response shape on poll.",
-      );
-    }
-    prediction = nextBody;
-  }
+  const maxWaitMs = params.maxWaitMs ?? MAX_TOTAL_WAIT_MS;
+  const prediction = await pollPrediction({
+    prediction: initialBody,
+    token,
+    label: "Replicate P-Video Avatar",
+    maxWaitMs,
+    intervalMs: POLL_INTERVAL_MS,
+    signal: params.signal,
+    isPrediction: isReplicatePrediction,
+    job: params.job,
+    resumeReserveMs: params.resumeReserveMs,
+  });
 
   if (prediction.status !== "succeeded") {
-    const detail = prediction.error ?? "unknown error";
-    throw new Error(`Replicate P-Video Avatar prediction ${prediction.status}: ${detail}`);
+    throw predictionFailure("Replicate P-Video Avatar", prediction);
   }
 
   const output = prediction.output;

@@ -89,7 +89,9 @@ export function buildEditDecisionList(script: VideoScriptPack, transcript: Video
   for (let i = 0; i < plan.shots.length; i++) {
     const shot = plan.shots[i], beat = plan.beats.find((b) => b.sceneIndex === shot.beatIndex)!;
     const reveal = /reveal|payoff|emotion/i.test(`${beat.purpose} ${beat.emotion}`);
-    const min = i === 0 ? 0.8 : 2.5, max = i === 0 ? 2 : reveal ? 6 : 4;
+    // Ordinary shots may run to 5s: with a 4s cap the allowed shot counts could
+    // not cover 60/90s narration (14 shots x 4s < 60s) and every edit failed.
+    const min = i === 0 ? 0.8 : 2.5, max = i === 0 ? 2 : reveal ? 6 : 5;
     const last = i === plan.shots.length - 1;
     const next = new Map<number, { cost: number; path: number[] }>();
     for (const [previousIndex, state] of states) {
@@ -143,7 +145,7 @@ export function scriptForEdits(script: VideoScriptPack, edits: EditDecisionList)
 /** Trim at normal speed, use small slowdowns only when needed, hold <=0.4s.
  * Larger mismatches fail before rendering and require asset replacement. */
 export function fitEditedClip(sourceSeconds: number, frames: number, fps = VIDEO_FPS) {
-  if (!Number.isFinite(sourceSeconds) || sourceSeconds <= 0 || frames < 1) throw new Error("Missing measured clip duration.");
+  if (!Number.isFinite(sourceSeconds) || sourceSeconds <= 0 || frames < 1) throw new Error("Clip duration could not be measured; regenerate the clip.");
   const seconds = frames / fps;
   const rate = sourceSeconds >= seconds ? 1 : sourceSeconds / seconds >= 0.95 ? sourceSeconds / seconds : 0.95;
   const playFrames = Math.min(frames, Math.floor(sourceSeconds / rate * fps));

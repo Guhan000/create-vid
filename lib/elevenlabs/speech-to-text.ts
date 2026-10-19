@@ -1,5 +1,6 @@
 import { ElevenLabsClient } from "@elevenlabs/elevenlabs-js";
 import type { TranscriptionStepResult, TranscriptWord } from "@/lib/captions/types";
+import { retriableStepError } from "@/lib/video-workflow/errors";
 
 /**
  * Latest scribe model — better word timing accuracy than scribe_v1.
@@ -12,7 +13,7 @@ function getClient(): ElevenLabsClient {
   if (!apiKey) {
     throw new Error("Missing ELEVENLABS_API_KEY for speech-to-text.");
   }
-  return new ElevenLabsClient({ apiKey });
+  return new ElevenLabsClient({ apiKey, timeoutInSeconds: 150, maxRetries: 1 });
 }
 
 function toTranscriptWord(
@@ -33,10 +34,22 @@ function toTranscriptWord(
  * is already public in our R2 bucket after the TTS step. Multi-channel and
  * diarization are off; this is single-speaker narration.
  */
+/** Scribe expects an ISO-639 language, not a full locale such as "en-US". */
+export function sttLanguageCode(locale?: string): string | undefined {
+  if (!locale?.trim() || locale === "und") return undefined;
+  try {
+    return new Intl.Locale(locale.trim()).language || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function transcribeAudioFromUrl(params: {
   audioUrl: string;
   languageCode?: string;
   sourceKind?: "audio" | "video";
+  /** Narration must contain speech; presenter clips may legitimately be silent. */
+  requireSpokenWords?: boolean;
 }): Promise<TranscriptionStepResult> {
   const client = getClient();
 
@@ -48,7 +61,7 @@ export async function transcribeAudioFromUrl(params: {
     timestampsGranularity: "word",
     diarize: false,
     tagAudioEvents: false,
-    languageCode: params.languageCode,
+    languageCode: sttLanguageCode(params.languageCode),
   });
 
   if ("transcripts" in response) {
@@ -63,6 +76,11 @@ export async function transcribeAudioFromUrl(params: {
   }
 
   const words = (response.words ?? []).map(toTranscriptWord);
+  // Empty output is a transcription fault, not a script-timing problem; retry
+  // it instead of paying for script rewrites that cannot fix it.
+  if (params.requireSpokenWords && !words.some((word) => word.type === "word")) {
+    throw retriableStepError("Speech-to-text returned no spoken words for the narration audio.");
+  }
 
   return {
     text: response.text ?? "",

@@ -23,7 +23,9 @@ export function getR2S3Client(): S3Client {
     region: "auto",
     endpoint: `https://${accountId}.r2.cloudflarestorage.com`,
     credentials: { accessKeyId, secretAccessKey },
-    requestHandler: new FetchHttpHandler(),
+    // Bounded per request (multipart parts are 8 MB) so a stalled socket
+    // fails inside the workflow step instead of hanging it.
+    requestHandler: new FetchHttpHandler({ requestTimeout: 120_000 }),
     // The SDK's optional default checksum wraps streamed uploads in
     // aws-chunked framing. R2 does not require that optional checksum.
     requestChecksumCalculation: "WHEN_REQUIRED",

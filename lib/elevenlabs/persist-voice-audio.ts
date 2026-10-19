@@ -1,4 +1,4 @@
-import { buildGenerationAssetKey } from "@/lib/r2/object-keys";
+import { buildGenerationAssetKey, contentVersion, versionedFilename } from "@/lib/r2/object-keys";
 import { uploadPublicMp3 } from "@/lib/r2/upload-public-mp3";
 import { masterAudioBuffer } from "@/lib/audio-mastering/client";
 
@@ -11,8 +11,8 @@ export type PersistedVoiceAudio = {
 
 /**
  * Uploads narration MP3 to Cloudflare R2 (S3 API) and returns a public URL for
- * downstream steps. The key is deterministic per generation, so retries
- * overwrite the same object rather than littering the bucket with orphans.
+ * downstream steps. The key carries a content hash: a retry with different
+ * audio gets a new URL, so cached copies can never disagree with captions.
  */
 export async function persistVoiceMp3(params: {
   userId: string;
@@ -20,12 +20,15 @@ export async function persistVoiceMp3(params: {
   buffer: Buffer;
   filename?: string;
 }): Promise<PersistedVoiceAudio> {
+  const mastered = await masterAudioBuffer(params.buffer, "voice");
   const objectKey = buildGenerationAssetKey({
     userId: params.userId,
     generationId: params.generationId,
-    filename: params.filename ?? "voiceover.mp3",
+    filename: versionedFilename(
+      params.filename ?? "voiceover.mp3",
+      await contentVersion(mastered.buffer),
+    ),
   });
-  const mastered = await masterAudioBuffer(params.buffer, "voice");
   const audioUrl = await uploadPublicMp3({
     objectKey,
     body: mastered.buffer,

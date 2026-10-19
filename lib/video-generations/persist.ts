@@ -17,6 +17,7 @@ import { buildAudioTimeline } from "@/lib/remotion/audio-timeline";
 import { prepareVisualAnchor } from "@/lib/scene-images/visual-anchor";
 import { reviewScriptBeforeSynthesis, reviewBeforeComplete } from "@/lib/video-quality/gates";
 import { qaPolicy } from "@/lib/video-quality/gate-contract";
+import { userFacingFailureMessage } from "@/lib/video-workflow/user-facing-error";
 
 /** Convert the OpenAI script pack into the JSONB scene array we store. */
 function scenesFromScript(script: VideoScriptPack): VideoGenerationScene[] {
@@ -447,13 +448,15 @@ export async function markGenerationFailed(
   generationId: string,
   errorMessage: string,
 ): Promise<void> {
+  // Creators see a plain-language reason; the raw provider text stays in logs.
+  console.error("Video generation failed", { generationId, error: errorMessage.slice(0, 4000) });
   const supabase = createAdminClient();
   const { error } = await supabase
     .from("video_generations")
     .update({
       status: "failed",
       current_step: null,
-      error_message: errorMessage.slice(0, 2000),
+      error_message: userFacingFailureMessage(errorMessage).slice(0, 2000),
     })
     .eq("id", generationId);
   if (error) {

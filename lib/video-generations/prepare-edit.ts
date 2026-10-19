@@ -13,7 +13,18 @@ export async function prepareGenerationEdit(generationId: string, script: VideoS
   if (data.edit_decision_list) return scriptForEdits(script, data.edit_decision_list);
   if (process.env.VIDEO_SHOT_EDITING_ENABLED !== "true") return script;
   if (!data.transcript) throw new Error("Shot editing requires narration timestamps.");
-  const edits = buildEditDecisionList(script, data.transcript, data.duration_seconds);
+  let edits: ReturnType<typeof buildEditDecisionList>;
+  try {
+    edits = buildEditDecisionList(script, data.transcript, data.duration_seconds);
+  } catch (error) {
+    // Shot editing is an enhancement on top of a fully paid-for narration. If
+    // the plan is missing or no phrase-safe cut sequence exists, fall back to
+    // the standard scene timing instead of failing the generation.
+    const message = error instanceof Error ? error.message : String(error);
+    if (!/^(Shot editing requires|Shot editing needs|No safe phrase-aligned edit|Narration exceeds)/.test(message)) throw error;
+    console.warn("Shot editing unavailable; using standard scene timing", { generationId, reason: message });
+    return script;
+  }
   const expanded = scriptForEdits(script, edits);
   const { error: saveError } = await db.from("video_generations").update({
     edit_decision_list: edits,

@@ -1,5 +1,6 @@
 import { ElevenLabsClient } from "@elevenlabs/elevenlabs-js";
 import { assertMasteringReady } from "@/lib/audio-mastering/client";
+import { providerHttpError } from "@/lib/video-workflow/errors";
 import { readableStreamToBuffer } from "./stream-to-buffer";
 import { musicModel } from "./model-routing";
 import type { MusicCompositionPlan } from "@/lib/music/composition-plan";
@@ -49,15 +50,22 @@ export async function composeBackgroundMusicToMp3(params: {
         }),
       },
     );
-    if (!response.ok || !response.body)
-      throw new Error(`ElevenLabs music failed (HTTP ${response.status}).`);
+    if (!response.ok || !response.body) {
+      const detail = await response.text().catch(() => "");
+      throw providerHttpError({
+        provider: "elevenlabs-music",
+        status: response.status,
+        headers: response.headers,
+        message: `ElevenLabs music failed (HTTP ${response.status})${detail ? `: ${detail.slice(0, 300)}` : "."}`,
+      });
+    }
     if (!response.headers.get("content-type")?.includes("audio/"))
       throw new Error("Music provider returned non-audio content.");
     return readableStreamToBuffer(response.body, 20 * 1024 * 1024);
   }
   if (params.compositionPlan)
     throw new Error("Chunk composition plans require music_v2_5.");
-  const client = new ElevenLabsClient({ apiKey });
+  const client = new ElevenLabsClient({ apiKey, timeoutInSeconds: 180, maxRetries: 1 });
   const stream = await client.music.compose({
     prompt: params.prompt,
     musicLengthMs: durationMs,

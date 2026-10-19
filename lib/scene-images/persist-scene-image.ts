@@ -1,4 +1,4 @@
-import { buildGenerationAssetKey } from "@/lib/r2/object-keys";
+import { buildGenerationAssetKey, versionedFilename } from "@/lib/r2/object-keys";
 import {
   fluxOutputContentType,
   generateFluxImageUrl,
@@ -152,7 +152,12 @@ export async function generateAndPersistSceneImage(params: {
 
   const tracePresenterImage = params.sceneIndex === 1 && modelId === "black-forest-labs/flux-2-max";
   if (tracePresenterImage) console.info("Presenter image generation started", { generationId: params.generationId, modelId });
+  const sceneJobLabel = params.assetRole === "continuity_anchor"
+    ? "anchor"
+    : `scene-${String(params.sceneIndex).padStart(2, "0")}`;
   const { imageUrl: replicateUrl, predictionId } = await generateFluxImageUrl({
+    // Quality replacements get their own key so a rejected image is never resumed.
+    job: { generationId: params.generationId, jobKey: `image:${sceneJobLabel}:q${qualityAttempt}` },
     modelId,
     prompt,
     referenceImages: references,
@@ -161,7 +166,7 @@ export async function generateAndPersistSceneImage(params: {
   });
   if (tracePresenterImage) console.info("Presenter image prediction ready", { generationId: params.generationId, predictionId });
 
-  const downloadRes = await fetch(replicateUrl).catch((error: unknown) => {
+  const downloadRes = await fetch(replicateUrl, { signal: AbortSignal.timeout(60_000) }).catch((error: unknown) => {
     throw new Error(
       `Flux image download transport failed for scene ${params.sceneIndex} (${modelId}): ${error instanceof Error ? error.message : String(error)}`,
       { cause: error },
@@ -201,9 +206,7 @@ export async function generateAndPersistSceneImage(params: {
     // lose the database claim and must not overwrite the winning reference bytes.
     filename: params.assetRole === "continuity_anchor"
       ? `anchor-${predictionId.replace(/[^a-zA-Z0-9_-]/g, "")}.${outputFormat}`
-      : process.env.VIDEO_VISUAL_QA_ENABLED === "true"
-        ? `scene-${sceneIdPadded}-${predictionId.replace(/[^a-zA-Z0-9_-]/g, "")}.${outputFormat}`
-        : `scene-${sceneIdPadded}.${outputFormat}`,
+      : versionedFilename(`scene-${sceneIdPadded}.${outputFormat}`, predictionId),
   });
   const contentType = fluxOutputContentType(outputFormat);
 

@@ -11,6 +11,9 @@ export function mapFinalClipTranscript(
   durationInFrames: number,
 ): TranscriptionStepResult {
   const words: TranscriptWord[] = [];
+  // One quiet or clipped presenter scene should lose its captions, not the
+  // whole paid video. Only fail when nothing at all can be captioned.
+  const skippedScenes: string[] = [];
   for (const { scene, transcript } of clips) {
     const rate = scene.videoPlaybackRate ?? 1;
     if (!Number.isFinite(rate) || rate <= 0) throw new Error(`Invalid video playback rate for scene ${scene.index}.`);
@@ -18,7 +21,10 @@ export function mapFinalClipTranscript(
       word.type === "word" && word.text.trim() && Number.isFinite(word.start) &&
       Number.isFinite(word.end) && word.start >= 0 && word.end > word.start,
     );
-    if (!sourceWords.length) throw new Error(`No usable spoken-word timestamps in scene ${scene.index}.`);
+    if (!sourceWords.length) {
+      skippedScenes.push(`No usable spoken-word timestamps in scene ${scene.index}.`);
+      continue;
+    }
     const sceneStart = scene.startFrame / fps;
     const sceneEnd = Math.min(scene.endFrame, durationInFrames) / fps;
     const mappedBefore = words.length;
@@ -28,11 +34,18 @@ export function mapFinalClipTranscript(
       if (start < sceneEnd && end > start) words.push({ ...word, start, end });
     }
     if (words.length === mappedBefore) {
-      throw new Error(`Spoken-word timestamps fall outside rendered scene ${scene.index}.`);
+      skippedScenes.push(`Spoken-word timestamps fall outside rendered scene ${scene.index}.`);
     }
   }
+  if (!words.length) {
+    throw new Error(skippedScenes.length === 1
+      ? skippedScenes[0]
+      : `No usable spoken-word timestamps remain in the rendered video. ${skippedScenes.join(" ")}`);
+  }
+  if (skippedScenes.length) {
+    console.warn("Final presenter captions skipped scenes", { skippedScenes });
+  }
   words.sort((a, b) => a.start - b.start);
-  if (!words.length) throw new Error("No usable spoken-word timestamps remain in the rendered video.");
   return {
     text: words.map((word) => word.text).join(" "),
     languageCode: clips.find((clip) => clip.transcript.languageCode !== "und")?.transcript.languageCode ?? "und",
@@ -40,6 +53,11 @@ export function mapFinalClipTranscript(
     words,
     audioDurationSecs: durationInFrames / fps,
   };
+}
+
+function isNoSpeechError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return /no (?:speech|audio|voice)|silent|empty audio/i.test(message);
 }
 
 /** Transcribe the actual presenter clips, not the script or pre-generation TTS. */
@@ -54,12 +72,19 @@ export async function transcribeFinalSceneVideos(
   const clips: TimedClip[] = [];
   // Deliberately sequential: concurrent Scribe requests share the same ElevenLabs account limit.
   for (const scene of scenes) {
-    const transcript = await transcribeAudioFromUrl({
-      audioUrl: scene.videoUrl!,
-      languageCode,
-      sourceKind: "video",
-    });
-    clips.push({ scene, transcript });
+    try {
+      const transcript = await transcribeAudioFromUrl({
+        audioUrl: scene.videoUrl!,
+        languageCode,
+        sourceKind: "video",
+      });
+      clips.push({ scene, transcript });
+    } catch (error) {
+      // Scribe rejects clips it hears no speech in; treat that scene as silent
+      // rather than failing every caption. Transient errors still bubble up.
+      if (!isNoSpeechError(error)) throw error;
+      clips.push({ scene, transcript: { text: "", languageCode: "und", modelId: "scribe_v2", words: [], audioDurationSecs: null } });
+    }
   }
   return mapFinalClipTranscript(clips, input.fps, input.durationInFrames);
 }

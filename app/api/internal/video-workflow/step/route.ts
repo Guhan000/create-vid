@@ -20,6 +20,11 @@ import { buildMainVideoInputProps } from "@/lib/remotion/build-input-props";
 import { prepareGenerationEdit } from "@/lib/video-generations/prepare-edit";
 import { isVideoQualityFailure } from "@/lib/video-quality/errors";
 import {
+  isContentModerationMessage,
+  isPermanentHttpStatus,
+  stepErrorKind,
+} from "@/lib/video-workflow/errors";
+import {
   LambdaRateLimitError,
   triggerRemotionRender,
   waitForRemotionRender,
@@ -50,6 +55,11 @@ import {
   persistVideoAndComplete,
   persistVoiceResult,
 } from "@/lib/video-generations/persist";
+import {
+  isStepPending,
+  pendingStepResult,
+  runWithStepDeadline,
+} from "@/lib/video-workflow/step-deadline";
 import type {
   VideoGenerationMode,
   VideoWorkflowExecutorRequest,
@@ -58,6 +68,10 @@ import type {
 } from "@/lib/video-workflow/types";
 
 export const runtime = "nodejs";
+
+// Workflow steps time out at 10 minutes and the worker aborts its request at
+// 9.5; long provider waits pause at this deadline and resume in a new step.
+const EXECUTOR_DEADLINE_MS = 7 * 60 * 1000;
 
 function json(data: VideoWorkflowExecutorResult, init?: ResponseInit): Response {
   return Response.json(data, {
@@ -101,6 +115,9 @@ function isNonRetriableByMessage(
   category: VideoWorkflowStepCategory,
   error: unknown,
 ): boolean {
+  // Typed errors know best; message matching below is the legacy fallback.
+  const typedKind = stepErrorKind(error);
+  if (typedKind) return typedKind === "permanent";
   if (isVideoQualityFailure(error)) return true;
   if (error instanceof PresenterSceneTimingError) return true;
   if (error instanceof NarrationTimingFitError) return true;
@@ -123,7 +140,13 @@ function isNonRetriableByMessage(
     return true;
   }
 
-  if (category === "voice" && maybeStatusCode.statusCode === 402) {
+  // ElevenLabs SDK errors carry statusCode: quota (401), bad voice (404),
+  // over-long text or unsupported language (400/422) never fix themselves.
+  if (
+    category === "voice" &&
+    typeof maybeStatusCode.statusCode === "number" &&
+    isPermanentHttpStatus(maybeStatusCode.statusCode)
+  ) {
     return true;
   }
   if (category === "voice" && (
@@ -134,6 +157,7 @@ function isNonRetriableByMessage(
   }
 
   if (category === "image") {
+    if (isContentModerationMessage(message)) return true;
     return (
       message.includes("Replicate request failed: 401") ||
       message.includes("Replicate request failed: 402") ||
@@ -152,13 +176,12 @@ function isNonRetriableByMessage(
   }
 
   if (category === "stock") {
+    // Rate limits (429) are deliberately absent: they clear with backoff.
     return (
       message.includes("Pexels video search failed: 401") ||
       message.includes("Pexels video search failed: 403") ||
-      message.includes("Pexels video search failed: 429") ||
       message.includes("Pixabay video search failed: 401") ||
-      message.includes("Pixabay video search failed: 403") ||
-      message.includes("Pixabay video search failed: 429")
+      message.includes("Pixabay video search failed: 403")
     );
   }
 
@@ -298,9 +321,8 @@ async function runAction(request: VideoWorkflowExecutorRequest): Promise<unknown
     case "transcribe_voice":
       return await transcribeAudioFromUrl({
         audioUrl: request.payload.audioUrl,
-        languageCode: request.payload.narrationLocale
-          ? new Intl.Locale(request.payload.narrationLocale).language
-          : undefined,
+        languageCode: request.payload.narrationLocale,
+        requireSpokenWords: true,
       });
 
     case "build_synthetic_transcript":
@@ -446,7 +468,13 @@ async function runAction(request: VideoWorkflowExecutorRequest): Promise<unknown
       return { ok: true };
 
     case "trigger_render":
-      return await triggerRemotionRender(request.payload);
+      return await triggerRemotionRender({
+        inputProps: request.payload.inputProps,
+        outName: request.payload.outName,
+        job: request.payload.generationId
+          ? { generationId: request.payload.generationId, jobKey: `render:attempt-${request.payload.attempt ?? 1}` }
+          : undefined,
+      });
 
     case "persist_render_handle":
       await persistRenderHandle(
@@ -490,9 +518,17 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   try {
-    const data = await runAction(body);
+    const data = await runWithStepDeadline(
+      Date.now() + EXECUTOR_DEADLINE_MS,
+      () => runAction(body),
+    );
     return json({ ok: true, data });
   } catch (error) {
+    if (isStepPending(error)) {
+      // Not a failure: the provider job is recorded and still running. The
+      // workflow sleeps, then calls this action again to resume it.
+      return json({ ok: true, data: pendingStepResult(error.message) });
+    }
     const category = categoryForAction(body.action);
     const retriable = !isNonRetriableByMessage(category, error);
     console.error("Video workflow executor action failed", {

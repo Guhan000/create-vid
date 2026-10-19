@@ -41,6 +41,18 @@ const PERSIST_RETRY: WorkflowStepConfig = {
   retries: { limit: 2, delay: "5 seconds", backoff: "exponential" },
 };
 const REPLICATE_P_VIDEO_CREATE_PACE = "12 seconds";
+const MAX_RENDER_ATTEMPTS = 3;
+const EXECUTOR_TIMEOUT_MS = 9.5 * 60 * 1000;
+// Each executor call waits up to ~7 minutes, so 10 rounds covers the longest
+// provider waits (45 min Lambda budget, 15 min avatar) with headroom.
+const MAX_RESUME_ROUNDS = 10;
+const RESUME_PAUSE = "15 seconds";
+// Replicate's create-rate limit is easily hit by bursts; two at a time is the
+// same pacing Full AI images already use.
+const REPLICATE_PARALLEL_LIMIT = 2;
+const RENDER_RETRY_PAUSE = "45 seconds";
+/** Mirrors RENDER_FAILED_PREFIX in lib/remotion/render-lambda.ts. */
+const RENDER_FAILED_PREFIX = "Lambda render failed:";
 
 type Env = {
   VIDEO_GENERATION_WORKFLOW: Workflow<VideoGenerationWorkflowPayload>;
@@ -159,6 +171,9 @@ async function callExecutor(
       "Content-Type": "application/json",
     },
     body: JSON.stringify(request),
+    // Workflow steps time out at 10 minutes; fail just before that with a
+    // clear, retriable message instead of an opaque platform timeout.
+    signal: AbortSignal.timeout(EXECUTOR_TIMEOUT_MS),
   });
   const responseText = await response.text();
   let result: ExecutorResponseEnvelope | null = null;
@@ -200,12 +215,47 @@ async function callExecutor(
   };
 }
 
+/** Mirrors pendingStepResult in lib/video-workflow/step-deadline.ts. */
+function isPendingStepResult(value: unknown): boolean {
+  return Boolean(value && typeof value === "object" &&
+    (value as { __workflowPending?: unknown }).__workflowPending === true);
+}
+
+/**
+ * Run an executor action as a workflow step. When the executor reports that
+ * a recorded provider job (Replicate prediction, Lambda render) is still
+ * running, sleep and resume it in a new step instead of holding one request
+ * open past the step timeout or paying for a duplicate job on retry.
+ */
 async function executorStep<T>(
   step: WorkflowStep,
   env: Env,
   name: string,
   request: VideoWorkflowExecutorRequest,
   config: WorkflowStepConfig = DEFAULT_RETRY,
+): Promise<T> {
+  for (let round = 0; ; round += 1) {
+    const data = await executorStepOnce<unknown>(
+      step,
+      env,
+      round === 0 ? name : `${name}-resume-${round}`,
+      request,
+      config,
+    );
+    if (!isPendingStepResult(data)) return data as T;
+    if (round >= MAX_RESUME_ROUNDS) {
+      throw new Error(`${name} (${request.action}) is still running after ${round} resumes.`);
+    }
+    await step.sleep(`${name}-resume-wait-${round + 1}`, RESUME_PAUSE);
+  }
+}
+
+async function executorStepOnce<T>(
+  step: WorkflowStep,
+  env: Env,
+  name: string,
+  request: VideoWorkflowExecutorRequest,
+  config: WorkflowStepConfig,
 ): Promise<T> {
   const rawResult = await step.do<string>(
     name,
@@ -389,21 +439,23 @@ function renderTransformPreset(payload: VideoGenerationWorkflowPayload) {
     : null;
 }
 
-/** Limit simultaneous premium-image requests and settle each batch before a Workflow retry. */
-async function generatePremiumImages(
+/** Limit simultaneous Replicate requests and settle each batch before a Workflow retry. */
+async function inReplicateBatches<T>(
   scenes: VideoScriptPack["scenes"],
-  generate: (scene: VideoScriptPack["scenes"][number]) => Promise<SceneImageResult>,
-): Promise<SceneImageResult[]> {
-  const images: SceneImageResult[] = [];
-  for (let index = 0; index < scenes.length; index += 2) {
-    const settled = await Promise.allSettled(scenes.slice(index, index + 2).map(generate));
+  generate: (scene: VideoScriptPack["scenes"][number]) => Promise<T>,
+): Promise<T[]> {
+  const results: T[] = [];
+  for (let index = 0; index < scenes.length; index += REPLICATE_PARALLEL_LIMIT) {
+    const settled = await Promise.allSettled(
+      scenes.slice(index, index + REPLICATE_PARALLEL_LIMIT).map(generate),
+    );
     const failure = settled.find((result) => result.status === "rejected");
     if (failure?.status === "rejected") throw failure.reason;
     for (const result of settled) {
-      if (result.status === "fulfilled") images.push(result.value);
+      if (result.status === "fulfilled") results.push(result.value);
     }
   }
-  return images;
+  return results;
 }
 
 async function generateImages(params: {
@@ -434,7 +486,7 @@ async function generateImages(params: {
 
   if (generationMode === "talking_character") {
     if (payload.talkingCharacterVoiceSource === "video") {
-      return await generatePremiumImages(
+      return await inReplicateBatches(
         script.scenes,
         (scene) => executorStep<SceneImageResult>(
           step,
@@ -503,9 +555,7 @@ async function generateImages(params: {
       },
     );
   if (!script.scenes.some((scene) => continuesPreviousVisual(script, scene.index))) {
-    return generationMode === "full_ai"
-      ? await generatePremiumImages(script.scenes, (scene) => generateSceneImage(scene))
-      : await Promise.all(script.scenes.map((scene) => generateSceneImage(scene)));
+    return await inReplicateBatches(script.scenes, (scene) => generateSceneImage(scene));
   }
   const images: SceneImageResult[] = [];
   for (const scene of script.scenes) {
@@ -702,8 +752,9 @@ async function generateVideos(params: {
       const imageBySceneIndex = new Map(
         images.map((image) => [image.sceneIndex, image]),
       );
-      return await Promise.all(
-        script.scenes.map((scene) => {
+      return await inReplicateBatches(
+        script.scenes,
+        (scene) => {
           const image = imageBySceneIndex.get(scene.index);
           const targetDurationSeconds = presenterClipDuration;
           if (!image?.imageUrl) {
@@ -732,7 +783,7 @@ async function generateVideos(params: {
               },
             },
           );
-        }),
+        },
       );
     }
 
@@ -882,6 +933,64 @@ async function persistScenes(params: {
   );
 }
 
+/**
+ * A fatal Lambda render (chunk crash, mid-render throttling) leaves a dead
+ * renderId; polling it again can never succeed. Start a fresh render a
+ * bounded number of times instead. Step names keep attempt 1 unchanged so
+ * in-flight instances replay their existing results.
+ */
+async function renderWithFreshAttempts(params: {
+  step: WorkflowStep;
+  env: Env;
+  generationId: string;
+  inputProps: MainVideoInputProps;
+}): Promise<LambdaRenderResult> {
+  const { step, env, generationId, inputProps } = params;
+  for (let attempt = 1; ; attempt += 1) {
+    const suffix = attempt === 1 ? "" : `-attempt-${attempt}`;
+    const renderHandle = await executorStep<LambdaRenderHandle>(
+      step,
+      env,
+      `trigger-remotion-render${suffix}`,
+      {
+        action: "trigger_render",
+        payload: { inputProps, outName: `${generationId}.mp4`, generationId, attempt },
+      },
+      RENDER_RETRY,
+    );
+    await executorStep(
+      step,
+      env,
+      `persist-render-handle${suffix}`,
+      {
+        action: "persist_render_handle",
+        payload: { generationId, handle: renderHandle },
+      },
+      PERSIST_RETRY,
+    );
+    try {
+      return await executorStep<LambdaRenderResult>(
+        step,
+        env,
+        `wait-for-remotion-render${suffix}`,
+        { action: "wait_render", payload: { handle: renderHandle } },
+        RENDER_RETRY,
+      );
+    } catch (error) {
+      if (attempt >= MAX_RENDER_ATTEMPTS || !errorMessage(error).includes(RENDER_FAILED_PREFIX)) {
+        throw error;
+      }
+      console.error("Lambda render failed; starting a fresh render", {
+        generationId,
+        attempt,
+        message: errorMessage(error),
+      });
+      // Give AWS concurrency a moment to drain if throttling killed the render.
+      await step.sleep(`pause-before-render-attempt-${attempt + 1}`, RENDER_RETRY_PAUSE);
+    }
+  }
+}
+
 async function markFailed(params: {
   step: WorkflowStep;
   env: Env;
@@ -903,6 +1012,23 @@ async function markFailed(params: {
   );
 }
 
+/** Same up-front checks as the Inngest fallback, before any paid step runs. */
+function assertRunnablePayload(payload: VideoGenerationWorkflowPayload): void {
+  if (payload.generationMode === "avatar" && !payload.elevenLabsVoiceId) {
+    throw new Error("Avatar video generation requires a voiceover.");
+  }
+  if (payload.generationMode === "gameplay" && !payload.elevenLabsVoiceId) {
+    throw new Error("Gameplay video generation requires a voiceover.");
+  }
+  if (
+    payload.generationMode === "talking_character" &&
+    (payload.talkingCharacterVoiceSource ?? "manual") === "manual" &&
+    !payload.elevenLabsVoiceId
+  ) {
+    throw new Error("Manual talking-character generation requires a voiceover.");
+  }
+}
+
 export class VideoGenerationWorkflow extends WorkflowEntrypoint<
   Env,
   VideoGenerationWorkflowPayload
@@ -913,6 +1039,7 @@ export class VideoGenerationWorkflow extends WorkflowEntrypoint<
   ) {
     const payload = event.payload;
     try {
+      assertRunnablePayload(payload);
       const usesPresenterSceneVoice =
         payload.generationMode === "talking_character" &&
         (payload.talkingCharacterVoiceSource ?? "manual") !== "video";
@@ -1065,23 +1192,35 @@ export class VideoGenerationWorkflow extends WorkflowEntrypoint<
         action: "prepare_edit", payload: { generationId: payload.generationId, script },
       }, PERSIST_RETRY);
 
-      const music = await executorStep<BackgroundMusicStepResult | null>(
-        step,
-        this.env,
-        "generate-and-persist-background-music",
-        {
-          action: "generate_music",
-          payload: {
-            userId: payload.userId,
-            generationId: payload.generationId,
-            musicTrackId: payload.musicTrackId,
-            musicSettings: payload.musicSettings,
-            title: script.title,
-            videoPrompt: payload.prompt,
-            durationSeconds: payload.durationSeconds,
+      // Music is decoration: a refused prompt or provider outage must not cost
+      // the user the whole video, so render without it after retries run out.
+      let music: BackgroundMusicStepResult | null = null;
+      try {
+        music = await executorStep<BackgroundMusicStepResult | null>(
+          step,
+          this.env,
+          "generate-and-persist-background-music",
+          {
+            action: "generate_music",
+            payload: {
+              userId: payload.userId,
+              generationId: payload.generationId,
+              musicTrackId: payload.musicTrackId,
+              musicSettings: payload.musicSettings,
+              title: script.title,
+              videoPrompt: payload.prompt,
+              durationSeconds: payload.durationSeconds,
+            },
           },
-        },
-      );
+          PERSIST_RETRY,
+        );
+      } catch (error) {
+        console.error("Background music failed; rendering without music", {
+          generationId: payload.generationId,
+          message: errorMessage(error),
+        });
+        music = null;
+      }
 
       await executorStep(
         step,
@@ -1175,44 +1314,12 @@ export class VideoGenerationWorkflow extends WorkflowEntrypoint<
       const inputProps = await executorStep<MainVideoInputProps>(step, this.env,
         "build-remotion-input-props", { action: "build_remotion_input", payload: renderInput }, PERSIST_RETRY);
 
-      const renderHandle = await executorStep<LambdaRenderHandle>(
+      const renderResult = await renderWithFreshAttempts({
         step,
-        this.env,
-        "trigger-remotion-render",
-        {
-          action: "trigger_render",
-          payload: {
-            inputProps,
-            outName: `${payload.generationId}.mp4`,
-          },
-        },
-        RENDER_RETRY,
-      );
-
-      await executorStep(
-        step,
-        this.env,
-        "persist-render-handle",
-        {
-          action: "persist_render_handle",
-          payload: {
-            generationId: payload.generationId,
-            handle: renderHandle,
-          },
-        },
-        PERSIST_RETRY,
-      );
-
-      const renderResult = await executorStep<LambdaRenderResult>(
-        step,
-        this.env,
-        "wait-for-remotion-render",
-        {
-          action: "wait_render",
-          payload: { handle: renderHandle },
-        },
-        RENDER_RETRY,
-      );
+        env: this.env,
+        generationId: payload.generationId,
+        inputProps,
+      });
 
       await executorStep(
         step,

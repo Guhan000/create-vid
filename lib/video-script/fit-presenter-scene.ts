@@ -1,7 +1,7 @@
 import OpenAI from "openai";
 import { synthesizeSpeechToTargetDurationMp3 } from "@/lib/elevenlabs/synthesize";
 import type { VoiceDeliveryStyle } from "@/lib/elevenlabs/delivery-style";
-import { countNarrationUnits } from "./locale";
+import { countNarrationUnits, narrationProfile } from "./locale";
 import { textModel, textRequestOptions } from "./model-config";
 
 export class PresenterSceneTimingError extends Error {
@@ -13,6 +13,10 @@ export class PresenterSceneTimingError extends Error {
 
 type SceneSpeech = Awaited<ReturnType<typeof synthesizeSpeechToTargetDurationMp3>>;
 const MAX_SCENE_REVISIONS = 4;
+const MAX_REWRITE_ATTEMPTS = 2;
+// Must match assertPresenterClipPlaybackPace (0.8×) with a little margin, or
+// speech accepted here produces a clip the pace gate rejects on every retry.
+const MIN_CLIP_FILL_RATIO = 0.82;
 
 const WRITING_SYSTEMS = [
   /\p{Script=Tamil}/u, /\p{Script=Devanagari}/u, /\p{Script=Arabic}/u,
@@ -32,7 +36,27 @@ function preservesWritingSystem(original: string, revised: string): boolean {
   return counts[dominant] === 0 || WRITING_SYSTEMS[dominant].test(revised);
 }
 
+/** One weak rewrite should not end the job: give the model a second try. */
 async function reviseSceneNarration(params: {
+  text: string;
+  locale: string;
+  measuredSeconds: number;
+  targetSeconds: number;
+  direction: "shorter" | "longer";
+}): Promise<string> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt < MAX_REWRITE_ATTEMPTS; attempt += 1) {
+    try {
+      return await requestSceneNarrationRevision(params);
+    } catch (error) {
+      if (!(error instanceof PresenterSceneTimingError)) throw error;
+      lastError = error;
+    }
+  }
+  throw lastError;
+}
+
+async function requestSceneNarrationRevision(params: {
   text: string;
   locale: string;
   measuredSeconds: number;
@@ -96,6 +120,10 @@ export async function fitPresenterSceneSpeech(params: {
   voiceDeliveryStyle?: VoiceDeliveryStyle;
 }): Promise<{ text: string; speech: SceneSpeech }> {
   const locale = params.narrationLocale ?? "en-US";
+  const minimumDurationSeconds = Math.min(
+    params.maxDurationSeconds,
+    Math.max(params.targetDurationSeconds * 0.85, params.maxDurationSeconds * MIN_CLIP_FILL_RATIO),
+  );
   let text = params.text.trim();
   let lastDuration = 0;
   for (let revision = 0; revision <= MAX_SCENE_REVISIONS; revision += 1) {
@@ -107,7 +135,7 @@ export async function fitPresenterSceneSpeech(params: {
       throw new PresenterSceneTimingError("Scene narration duration could not be measured for lip-sync.");
     }
     lastDuration = duration;
-    if (duration <= params.maxDurationSeconds && duration >= params.targetDurationSeconds * 0.85) {
+    if (duration <= params.maxDurationSeconds && duration >= minimumDurationSeconds) {
       return { text, speech };
     }
     if (revision === MAX_SCENE_REVISIONS) break;
@@ -125,4 +153,37 @@ export async function fitPresenterSceneSpeech(params: {
   throw new PresenterSceneTimingError(
     `Scene narration remained ${lastDuration.toFixed(1)}s for a ${params.maxDurationSeconds}s lip-sync clip after ${MAX_SCENE_REVISIONS} revisions.`,
   );
+}
+
+/**
+ * "Video voice" talking characters speak the text themselves, so there is no
+ * TTS audio to measure. Estimate the spoken length from the locale's speaking
+ * rate and rewrite text that clearly cannot fit the clip; otherwise the clip
+ * fails the 0.8–1.2× pace check after it has been paid for.
+ */
+export async function fitVideoVoiceSceneText(params: {
+  text: string;
+  targetDurationSeconds: number;
+  narrationLocale?: string;
+}): Promise<string> {
+  const locale = params.narrationLocale ?? "en-US";
+  const text = params.text.trim();
+  const unitsPerSecond = narrationProfile(locale).unitsPerSecond;
+  const estimatedSeconds = countNarrationUnits(text, locale) / unitsPerSecond;
+  const target = params.targetDurationSeconds;
+  if (!text || !Number.isFinite(estimatedSeconds) || !Number.isFinite(target) || target <= 0) return text;
+  const direction = estimatedSeconds > target * 1.1
+    ? "shorter"
+    : estimatedSeconds < target * 0.75
+      ? "longer"
+      : null;
+  if (!direction) return text;
+  try {
+    return await reviseSceneNarration({ text, locale, measuredSeconds: estimatedSeconds, targetSeconds: target, direction });
+  } catch (error) {
+    // The estimate is only a heuristic; keep the original text rather than
+    // failing a generation that might still pass the measured pace check.
+    if (error instanceof PresenterSceneTimingError) return text;
+    throw error;
+  }
 }

@@ -1,3 +1,4 @@
+import { retriableStepError } from "@/lib/video-workflow/errors";
 import { createAdminClient } from "../supabase/admin";
 import type { VideoGenerationRow } from "../types/database";
 import type { VideoScriptPack } from "../video-script/types";
@@ -31,6 +32,14 @@ async function fingerprint(input: unknown) {
     b.toString(16).padStart(2, "0"),
   ).join("");
 }
+function isAvailabilityCheck(id: string): boolean {
+  return /_available(?:_\d+)?$/.test(id);
+}
+
+function reviewWasUnavailable(report: QualityReport): boolean {
+  return report.checks.some((c) => c.status === "failed" && isAvailabilityCheck(c.id));
+}
+
 async function runGate(
   generationId: string,
   stage: QaStage,
@@ -79,7 +88,9 @@ async function runGate(
     maxAssets: process.env.VIDEO_QA_MAX_MEDIA_ASSETS,
   });
   const cached = row[columns[stage]];
-  if (cached?.version === 1 && cached.fingerprint === hash) {
+  // A report that failed only because a reviewer/inspector was unavailable is
+  // not reused: the retry must get a fresh chance to review.
+  if (cached?.version === 1 && cached.fingerprint === hash && !reviewWasUnavailable(cached)) {
     enforceQualityReport(cached);
     return;
   }
@@ -307,7 +318,16 @@ async function runGate(
     throw new Error(
       "Could not persist quality review; refusing to lose audit evidence.",
     );
-  enforceQualityReport(report); // Save failed evidence before stopping; never silently buy replacement assets.
+  try {
+    enforceQualityReport(report); // Save failed evidence before stopping; never silently buy replacement assets.
+  } catch (error) {
+    // An outage is not a verdict on the video: let the workflow retry the
+    // review instead of failing the paid generation permanently.
+    if (reviewWasUnavailable(report) && report.checks.every((c) => c.status !== "failed" || isAvailabilityCheck(c.id))) {
+      throw retriableStepError(`${(error as Error).message} The reviewer was unavailable; retrying.`);
+    }
+    throw error;
+  }
 }
 export const reviewScriptBeforeSynthesis = (
   generationId: string,

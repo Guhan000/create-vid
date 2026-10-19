@@ -1,3 +1,6 @@
+import { pollPrediction, predictionFailure, startOrResumePrediction } from "./poll";
+import type { WorkflowJobKey } from "@/lib/video-workflow/jobs";
+import { providerHttpError } from "@/lib/video-workflow/errors";
 export const P_VIDEO_MODEL_ID = "prunaai/p-video" as const;
 export const P_VIDEO_2_MODEL_ID = "prunaai/p-video-2" as const;
 export type PVideoModelId = typeof P_VIDEO_MODEL_ID | typeof P_VIDEO_2_MODEL_ID;
@@ -48,6 +51,10 @@ export type PVideoRequest = {
   seed?: number;
   maxWaitMs?: number;
   signal?: AbortSignal;
+  /** Workflow job key: makes the prediction resumable and retry-safe. */
+  job?: WorkflowJobKey;
+  /** Executor time to keep for download/upload once the prediction finishes. */
+  resumeReserveMs?: number;
 };
 
 export function buildPVideoInput(params: PVideoRequest): Record<string, unknown> {
@@ -75,56 +82,59 @@ export async function generatePVideoUrl(params: PVideoRequest): Promise<{ videoU
   const deadline = AbortSignal.timeout(maxWaitMs);
   const signal = params.signal ? AbortSignal.any([params.signal, deadline]) : deadline;
 
-  const createRes = await fetch(`https://api.replicate.com/v1/models/${modelId}/predictions`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-      Prefer: "wait=55",
+  const initialBody = await startOrResumePrediction({
+    job: params.job,
+    token,
+    modelId: modelId,
+    maxWaitMs: maxWaitMs,
+    isPrediction: isReplicatePrediction,
+    create: async () => {
+      const createRes = await fetch(`https://api.replicate.com/v1/models/${modelId}/predictions`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+          // Recorded jobs return at once so the id is saved before any waiting.
+          ...(params.job ? {} : { Prefer: "wait=55" }),
+        },
+        body: JSON.stringify({
+          input: buildPVideoInput(params),
+        }),
+        signal,
+      });
+
+      if (!createRes.ok) {
+        const body = await createRes.text().catch(() => "");
+        throw providerHttpError({
+          provider: "replicate",
+          status: createRes.status,
+          headers: createRes.headers,
+          message: `Replicate P-Video request failed: ${createRes.status} ${body}`,
+        });
+      }
+
+      const created = (await createRes.json()) as unknown;
+      if (!isReplicatePrediction(created)) {
+        throw new Error("Replicate P-Video returned an unexpected response shape.");
+      }
+      return created;
     },
-    body: JSON.stringify({
-      input: buildPVideoInput(params),
-    }),
-    signal,
   });
 
-  if (!createRes.ok) {
-    const body = await createRes.text().catch(() => "");
-    throw new Error(`Replicate P-Video request failed: ${createRes.status} ${body}`);
-  }
-
-  const initialBody = (await createRes.json()) as unknown;
-  if (!isReplicatePrediction(initialBody)) {
-    throw new Error("Replicate P-Video returned an unexpected response shape.");
-  }
-
-  let prediction: ReplicatePrediction = initialBody;
-  const startedAt = Date.now();
-  while (prediction.status === "starting" || prediction.status === "processing") {
-    if (Date.now() - startedAt > maxWaitMs) {
-      throw new Error(
-        `Replicate P-Video prediction timed out after ${Math.round(maxWaitMs / 1000)}s.`,
-      );
-    }
-    await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
-    const pollRes = await fetch(prediction.urls.get, {
-      headers: { Authorization: `Bearer ${token}` },
-      signal,
-    });
-    if (!pollRes.ok) {
-      const body = await pollRes.text().catch(() => "");
-      throw new Error(`Replicate P-Video poll failed: ${pollRes.status} ${body}`);
-    }
-    const nextBody = (await pollRes.json()) as unknown;
-    if (!isReplicatePrediction(nextBody)) {
-      throw new Error("Replicate P-Video returned an unexpected response shape on poll.");
-    }
-    prediction = nextBody;
-  }
+  const prediction = await pollPrediction({
+    prediction: initialBody,
+    token,
+    label: "Replicate P-Video",
+    maxWaitMs,
+    intervalMs: POLL_INTERVAL_MS,
+    signal,
+    isPrediction: isReplicatePrediction,
+    job: params.job,
+    resumeReserveMs: params.resumeReserveMs,
+  });
 
   if (prediction.status !== "succeeded") {
-    const detail = prediction.error ?? "unknown error";
-    throw new Error(`Replicate P-Video prediction ${prediction.status}: ${detail}`);
+    throw predictionFailure("Replicate P-Video", prediction);
   }
 
   const output = prediction.output;

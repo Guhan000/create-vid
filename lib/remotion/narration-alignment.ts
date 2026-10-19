@@ -51,6 +51,9 @@ function matchTokens(expected: string[], actual: TimedToken[]): Map<number, numb
   return matches;
 }
 
+const OVERLAP_TOLERANCE_SECONDS = 0.05;
+const END_TOLERANCE_SECONDS = 0.1;
+
 /** Pure shared implementation for Worker clip budgets, persisted diagnostics and rendering. */
 export function alignNarrationSegments(segments: NarrationSegment[], transcript: VideoGenerationTranscript): NarrationAlignment {
   const duration = narrationSourceDuration(transcript);
@@ -61,11 +64,19 @@ export function alignNarrationSegments(segments: NarrationSegment[], transcript:
   const actual: TimedToken[] = [];
   for (const word of transcript.words) {
     if (word.type !== "word") continue;
+    // STT jitter of a few tens of milliseconds (a slight overlap, a last word
+    // ending just past the reported duration) is clamped, matching the 50 ms
+    // tolerance the quality preflight uses. Larger disorder is still rejected.
     if (!Number.isFinite(word.start) || !Number.isFinite(word.end) || word.start < 0
-      || word.end <= word.start || word.end > duration
-      || word.start < previousEnd - 0.001) { invalid = true; continue; }
-    previousEnd = word.end;
-    for (const text of tokens(word.text)) actual.push({ text, start: word.start, end: word.end });
+      || word.end > duration + END_TOLERANCE_SECONDS
+      || word.start < previousEnd - OVERLAP_TOLERANCE_SECONDS) { invalid = true; continue; }
+    const start = Math.max(word.start, previousEnd);
+    const end = Math.min(word.end, duration);
+    // Zero-length tokens carry no timing evidence; skip them rather than
+    // discarding every timestamp in the narration.
+    if (end <= start) continue;
+    previousEnd = end;
+    for (const text of tokens(word.text)) actual.push({ text, start, end });
   }
   const fallback = (reason: NarrationAlignment["reason"], coverage = 0): NarrationAlignment => {
     const weights = parts.map((part) => Math.max(1, part.length));

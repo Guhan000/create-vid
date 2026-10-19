@@ -36,7 +36,8 @@ export const RemotionRoot: React.FC = () => {
             width,
             height,
             fps: p.fps || VIDEO_FPS,
-            durationInFrames: Math.max(1, p.durationInFrames),
+            // Never hand Remotion NaN: fail loudly upstream, render a frame here.
+            durationInFrames: Math.max(1, Math.round(p.durationInFrames) || 1),
           };
         }}
       />

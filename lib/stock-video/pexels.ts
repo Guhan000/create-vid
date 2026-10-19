@@ -1,9 +1,12 @@
+import { permanentStepError, providerHttpError, timeoutSignal } from "@/lib/video-workflow/errors";
 import { pickBestStockCandidate } from "./scoring";
 import {
   aspectToOrientation,
   type StockVideoCandidate,
   type StockVideoSearchInput,
 } from "./types";
+
+const STOCK_SEARCH_TIMEOUT_MS = 15_000;
 
 type PexelsVideoFile = {
   id: number;
@@ -80,7 +83,7 @@ export async function searchPexelsStockVideo(
 ): Promise<StockVideoCandidate | null> {
   const apiKey = process.env.PEXELS_API_KEY?.trim();
   if (!apiKey) {
-    throw new Error("Missing PEXELS_API_KEY for stock video search.");
+    throw permanentStepError("Missing PEXELS_API_KEY for stock video search.");
   }
 
   const url = new URL("https://api.pexels.com/v1/videos/search");
@@ -92,9 +95,15 @@ export async function searchPexelsStockVideo(
 
   const res = await fetch(url, {
     headers: { Authorization: apiKey },
+    signal: timeoutSignal(STOCK_SEARCH_TIMEOUT_MS),
   });
   if (!res.ok) {
-    throw new Error(`Pexels video search failed: ${res.status} ${res.statusText}`);
+    throw providerHttpError({
+      provider: "pexels",
+      status: res.status,
+      headers: res.headers,
+      message: `Pexels video search failed: ${res.status} ${res.statusText}`,
+    });
   }
 
   const data = (await res.json()) as PexelsSearchResponse;

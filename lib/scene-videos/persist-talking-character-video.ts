@@ -1,12 +1,15 @@
+import { findWorkflowJob, forgetWorkflowJob, type WorkflowJobKey } from "@/lib/video-workflow/jobs";
+import { isPresenterClipRejection } from "@/lib/video-quality/mp4-duration";
+import { fitVideoVoiceSceneText } from "@/lib/video-script/fit-presenter-scene";
 import {
   generatePVideoAvatarUrl,
   type PVideoAvatarResolution,
 } from "@/lib/replicate/p-video-avatar";
-import { buildGenerationAssetKey } from "@/lib/r2/object-keys";
+import { buildGenerationAssetKey, versionedFilename } from "@/lib/r2/object-keys";
 import type { VideoScriptPack } from "@/lib/video-script/types";
 import type { SceneImageResult } from "@/lib/scene-images/persist-scene-image";
 import type { SceneVideoResult } from "./persist-scene-video";
-import { persistPresenterVideo } from "./persist-presenter-video";
+import { persistPresenterVideo, PRESENTER_RESUME_RESERVE_MS } from "./persist-presenter-video";
 
 export type TalkingCharacterQualityId = "high" | "ultra_high";
 export type TalkingCharacterVoiceSource = "manual" | "video";
@@ -77,9 +80,23 @@ export async function generateAndPersistTalkingCharacterVideo(params: {
   targetDurationSeconds: number;
   resolution: PVideoAvatarResolution;
 }): Promise<SceneVideoResult> {
-  const speechText =
+  const job: WorkflowJobKey = {
+    generationId: params.generationId,
+    jobKey: `talking-character:scene-${String(params.sceneIndex ?? 1).padStart(2, "0")}`,
+  };
+  const requestedSpeech =
     params.speechText?.trim() || params.script.fullVoiceoverScript.trim();
+  // A resumed step already paid for its clip; don't pay for another rewrite.
+  const speechText = params.voiceSource === "video" && !(await findWorkflowJob(job))
+    ? await fitVideoVoiceSceneText({
+        text: requestedSpeech,
+        targetDurationSeconds: params.targetDurationSeconds,
+        narrationLocale: params.script.narrationLocale,
+      })
+    : requestedSpeech;
   const pVideoResult = await generatePVideoAvatarUrl({
+    job,
+    resumeReserveMs: PRESENTER_RESUME_RESERVE_MS,
     imageUrl: params.image.imageUrl,
     audioUrl: params.voiceSource === "manual" ? params.audioUrl : null,
     resolution: params.resolution,
@@ -113,10 +130,12 @@ export async function generateAndPersistTalkingCharacterVideo(params: {
   const objectKey = buildGenerationAssetKey({
     userId: params.userId,
     generationId: params.generationId,
-    filename:
+    filename: versionedFilename(
       params.voiceSource === "manual" && params.sceneIndex == null
         ? "talking-character-video.mp4"
         : `talking-character-scene-${sceneIdPadded}.mp4`,
+      pVideoResult.predictionId,
+    ),
   });
   const { videoUrl, sourceDurationSeconds } = await persistPresenterVideo({
     sourceUrl: pVideoResult.videoUrl,
@@ -124,6 +143,10 @@ export async function generateAndPersistTalkingCharacterVideo(params: {
     label: "P-Video talking-character",
     speechDurationSeconds: params.voiceSource === "manual" ? params.audioDurationSeconds : null,
     targetDurationSeconds: params.targetDurationSeconds,
+  }).catch(async (error: unknown) => {
+    // A rejected clip should be regenerated on retry, not resumed.
+    if (isPresenterClipRejection(error)) await forgetWorkflowJob(job).catch(() => undefined);
+    throw error;
   });
 
   return {

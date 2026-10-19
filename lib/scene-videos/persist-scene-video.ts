@@ -1,5 +1,5 @@
 import { generatePVideoUrl, P_VIDEO_MODEL_ID, P_VIDEO_2_MODEL_ID, type PVideoResolution } from "@/lib/replicate/p-video";
-import { buildGenerationAssetKey } from "@/lib/r2/object-keys";
+import { buildGenerationAssetKey, versionedFilename } from "@/lib/r2/object-keys";
 import { uploadPublicVideo } from "@/lib/r2/upload-public-video";
 import { buildImageStylePrompt } from "@/lib/video-styles/catalog";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -105,6 +105,11 @@ export async function generateAndPersistSceneVideo(params: {
   }
   async function candidate(durationSeconds: number) {
     const result = await generatePVideoUrl({
+      job: {
+        generationId: params.generationId,
+        jobKey: `video:scene-${String(params.sceneIndex).padStart(2, "0")}:d${durationSeconds}`,
+      },
+      resumeReserveMs: 120_000,
       modelId: useV2 ? P_VIDEO_2_MODEL_ID : P_VIDEO_MODEL_ID,
       lastFrameImageUrl: useV2 ? lastFrameImageUrl : undefined,
       saveAudio: false,
@@ -142,10 +147,13 @@ export async function generateAndPersistSceneVideo(params: {
   if (params.minimumDurationSeconds !== undefined) {
     const frames = Math.ceil(params.minimumDurationSeconds * 30);
     try { fitEditedClip(selected.sourceDurationSeconds!, frames); }
-    catch {
+    catch (error) {
       // One bounded replacement for a successfully generated but undersized clip.
       // Provider/safety failures above are never bypassed by a second model call.
-      requestedDuration = Math.min(useV2 ? 20 : 10, requestedDuration + 1);
+      const maxDuration = useV2 ? 20 : 10;
+      // Asking for the same capped length again would pay for an identical clip.
+      if (requestedDuration >= maxDuration) throw error;
+      requestedDuration = Math.min(maxDuration, requestedDuration + 1);
       selected = await candidate(requestedDuration);
       fitEditedClip(selected.sourceDurationSeconds!, frames);
     }
@@ -156,7 +164,7 @@ export async function generateAndPersistSceneVideo(params: {
   const objectKey = buildGenerationAssetKey({
     userId: params.userId,
     generationId: params.generationId,
-    filename: `scene-${sceneIdPadded}-video.mp4`,
+    filename: versionedFilename(`scene-${sceneIdPadded}-video.mp4`, pVideoResult.predictionId),
   });
   const videoUrl = await uploadPublicVideo({
     objectKey,

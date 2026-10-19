@@ -30,10 +30,16 @@ import { alignScenesToTranscript } from "@/lib/remotion/scene-alignment";
 import { buildMainVideoInputProps, type BuildInputPropsInput } from "@/lib/remotion/build-input-props";
 import { prepareGenerationEdit } from "@/lib/video-generations/prepare-edit";
 import { isVideoQualityFailure } from "@/lib/video-quality/errors";
+import {
+  isContentModerationMessage,
+  isPermanentHttpStatus,
+  stepErrorKind,
+} from "@/lib/video-workflow/errors";
 import { VIDEO_FPS } from "@/lib/remotion/composition-config";
 import type { VisualTransitionPresetId } from "@/lib/remotion/transitions";
 import type { VisualTransformPresetId } from "@/lib/remotion/transforms";
 import {
+  isRenderFailedMessage,
   triggerRemotionRender,
   waitForRemotionRender,
   type LambdaRenderHandle,
@@ -220,12 +226,36 @@ async function generatePresenterSceneVoice(params: {
   };
 }
 
+const MAX_RENDER_ATTEMPTS = 3;
+const REPLICATE_PARALLEL_LIMIT = 2;
+
+/** Limit simultaneous Replicate requests (same pacing as the Cloudflare workflow). */
+async function inReplicateBatches<T, R>(items: T[], run: (item: T) => Promise<R>): Promise<R[]> {
+  const results: R[] = [];
+  for (let index = 0; index < items.length; index += REPLICATE_PARALLEL_LIMIT) {
+    results.push(...await Promise.all(items.slice(index, index + REPLICATE_PARALLEL_LIMIT).map(run)));
+  }
+  return results;
+}
+
+
 export type VideoGenerationRequestedEvent = {
   name: "app/video.generation.requested";
   data: VideoGenerationWorkflowPayload;
 };
 
+/** Typed step errors decide first: permanent → NonRetriable, retriable → null. */
+function typedStepError(error: unknown): NonRetriableError | null | undefined {
+  const kind = stepErrorKind(error);
+  if (!kind) return undefined;
+  return kind === "permanent"
+    ? new NonRetriableError((error as Error).message, { cause: error })
+    : null;
+}
+
 function toNonRetriableVoiceError(error: unknown): NonRetriableError | null {
+  const typed = typedStepError(error);
+  if (typed !== undefined) return typed;
   if (error instanceof PresenterSceneTimingError) {
     return new NonRetriableError(error.message, { cause: error });
   }
@@ -244,7 +274,10 @@ function toNonRetriableVoiceError(error: unknown): NonRetriableError | null {
   }
 
   const maybeStatusCode = error as Error & { statusCode?: number };
-  if (maybeStatusCode.statusCode === 402) {
+  if (
+    typeof maybeStatusCode.statusCode === "number" &&
+    isPermanentHttpStatus(maybeStatusCode.statusCode)
+  ) {
     return new NonRetriableError(message, { cause: error });
   }
 
@@ -252,6 +285,8 @@ function toNonRetriableVoiceError(error: unknown): NonRetriableError | null {
 }
 
 function toNonRetriableImageError(error: unknown): NonRetriableError | null {
+  const typed = typedStepError(error);
+  if (typed !== undefined) return typed;
   if (isVideoQualityFailure(error)) return new NonRetriableError((error as Error).message, { cause: error });
   if (!(error instanceof Error)) {
     return null;
@@ -278,7 +313,8 @@ function toNonRetriableImageError(error: unknown): NonRetriableError | null {
     message.includes("Replicate P-Video Avatar request failed: 402") ||
     message.includes("Replicate P-Video Avatar request failed: 403") ||
     message.includes("Replicate P-Video Avatar request failed: 422") ||
-    message.includes("Flux image exceeds the maximum supported size.")
+    message.includes("Flux image exceeds the maximum supported size.") ||
+    isContentModerationMessage(message)
   ) {
     return new NonRetriableError(message, { cause: error });
   }
@@ -286,6 +322,8 @@ function toNonRetriableImageError(error: unknown): NonRetriableError | null {
 }
 
 function toNonRetriableStockError(error: unknown): NonRetriableError | null {
+  const typed = typedStepError(error);
+  if (typed !== undefined) return typed;
   if (!(error instanceof Error)) {
     return null;
   }
@@ -298,10 +336,8 @@ function toNonRetriableStockError(error: unknown): NonRetriableError | null {
     message.includes("R2 is not configured") ||
     message.includes("Pexels video search failed: 401") ||
     message.includes("Pexels video search failed: 403") ||
-    message.includes("Pexels video search failed: 429") ||
     message.includes("Pixabay video search failed: 401") ||
-    message.includes("Pixabay video search failed: 403") ||
-    message.includes("Pixabay video search failed: 429")
+    message.includes("Pixabay video search failed: 403")
   ) {
     return new NonRetriableError(message, { cause: error });
   }
@@ -309,6 +345,8 @@ function toNonRetriableStockError(error: unknown): NonRetriableError | null {
 }
 
 function toNonRetriableRenderError(error: unknown): NonRetriableError | null {
+  const typed = typedStepError(error);
+  if (typed !== undefined) return typed;
   if (isVideoQualityFailure(error)) return new NonRetriableError((error as Error).message, { cause: error });
   if (!(error instanceof Error)) return null;
   const message = error.message;
@@ -544,7 +582,8 @@ export default inngest.createFunction(
         try {
           return await transcribeAudioFromUrl({
             audioUrl: voiceResult.audioUrl,
-            languageCode: narrationLocale ? new Intl.Locale(narrationLocale).language : undefined,
+            languageCode: narrationLocale,
+            requireSpokenWords: true,
           });
         } catch (error) {
           const nonRetriable = toNonRetriableVoiceError(error);
@@ -597,28 +636,39 @@ export default inngest.createFunction(
     });
 
     // ─── 4. Scene images (Flux Schnell, parallel per scene) ───────────────
-    const musicResult = await step.run(
-      "generate-and-persist-background-music",
-      async (): Promise<BackgroundMusicStepResult | null> => {
-        try {
-          return await generateAndPersistBackgroundMusic({
-            userId,
-            generationId,
-            musicTrackId,
-            musicSettings,
-            title: scriptResult.title,
-            videoPrompt: prompt,
-            durationSeconds,
-          });
-        } catch (error) {
-          const nonRetriable = toNonRetriableVoiceError(error);
-          if (nonRetriable) {
-            throw nonRetriable;
+    // Music is decoration: a refused prompt or provider outage must not cost
+    // the user the whole video, so render without it after retries run out.
+    let musicResult: BackgroundMusicStepResult | null = null;
+    try {
+      musicResult = await step.run(
+        "generate-and-persist-background-music",
+        async (): Promise<BackgroundMusicStepResult | null> => {
+          try {
+            return await generateAndPersistBackgroundMusic({
+              userId,
+              generationId,
+              musicTrackId,
+              musicSettings,
+              title: scriptResult.title,
+              videoPrompt: prompt,
+              durationSeconds,
+            });
+          } catch (error) {
+            const nonRetriable = toNonRetriableVoiceError(error);
+            if (nonRetriable) {
+              throw nonRetriable;
+            }
+            throw error;
           }
-          throw error;
-        }
-      },
-    );
+        },
+      );
+    } catch (error) {
+      console.error("Background music failed; rendering without music", {
+        generationId,
+        message: error instanceof Error ? error.message : String(error),
+      });
+      musicResult = null;
+    }
 
     await step.run("persist-music", async () => {
       try { await persistMusicResult(generationId, musicResult); }
@@ -635,8 +685,7 @@ export default inngest.createFunction(
         ? []
         : generationMode === "talking_character"
           ? talkingCharacterVoiceSource === "video"
-            ? await Promise.all(
-                scriptResult.scenes.map((scene) => {
+            ? await inReplicateBatches(scriptResult.scenes, (scene) => {
                   const sceneIdPadded = String(scene.index).padStart(2, "0");
                   return step.run(
                     `generate-talking-character-image-scene-${sceneIdPadded}`,
@@ -663,8 +712,7 @@ export default inngest.createFunction(
                       }
                     },
                   );
-                }),
-              )
+                })
             : [
                 await step.run(
                   "generate-talking-character-anchor-image",
@@ -724,7 +772,7 @@ export default inngest.createFunction(
             };
             if (process.env.VIDEO_FLUX3_CONTINUITY_ENABLED !== "true" ||
               !scriptResult.scenes.some((scene) => continuesPreviousVisual(scriptResult, scene.index))) {
-              return Promise.all(scriptResult.scenes.map((scene) => generateImage(scene)));
+              return inReplicateBatches(scriptResult.scenes, (scene) => generateImage(scene));
             }
             const images: SceneImageResult[] = [];
             for (const scene of scriptResult.scenes) {
@@ -763,8 +811,7 @@ export default inngest.createFunction(
               imageResults.map((image) => [image.sceneIndex, image]),
             );
 
-            return await Promise.all(
-              scriptResult.scenes.map((scene) => {
+            return await inReplicateBatches(scriptResult.scenes, (scene) => {
                 const sceneIdPadded = String(scene.index).padStart(2, "0");
                 return step.run(
                   `develop-video-from-image-scene-${sceneIdPadded}`,
@@ -799,8 +846,7 @@ export default inngest.createFunction(
                     }
                   },
                 );
-              }),
-            );
+              });
           })()
           : generationMode === "stock"
           ? await (async () => {
@@ -979,8 +1025,7 @@ export default inngest.createFunction(
                     const imageBySceneIndex = new Map(
                       imageResults.map((image) => [image.sceneIndex, image]),
                     );
-                    return await Promise.all(
-                      scriptResult.scenes.map((scene) => {
+                    return await inReplicateBatches(scriptResult.scenes, (scene) => {
                         const sceneIdPadded = String(scene.index).padStart(2, "0");
                         const targetDurationSeconds = clipDurationSeconds;
                         return step.run(
@@ -1015,8 +1060,7 @@ export default inngest.createFunction(
                             }
                           },
                         );
-                      }),
-                    );
+                      });
                   }
 
                   const image = imageResults[0];
@@ -1205,40 +1249,61 @@ export default inngest.createFunction(
     const inputProps = await step.run("build-remotion-input-props", async () =>
       buildMainVideoInputProps(renderInput));
 
-    // ─── 7. Trigger Remotion + Lambda render ──────────────────────────────
-    const renderHandle = await step.run(
-      "trigger-remotion-render",
-      async (): Promise<LambdaRenderHandle> => {
-        try {
-          return await triggerRemotionRender({
-            inputProps,
-            outName: `${generationId}.mp4`,
-          });
-        } catch (error) {
-          const nonRetriable = toNonRetriableRenderError(error);
-          if (nonRetriable) throw nonRetriable;
-          throw error;
-        }
-      },
-    );
+    // ─── 7–8. Trigger the Lambda render and wait for it ───────────────────
+    // A fatal render leaves a dead renderId, so start a fresh render a bounded
+    // number of times instead of polling it again. Attempt 1 keeps the original
+    // step names so in-flight runs replay their memoized results.
+    let renderResult: LambdaRenderResult | null = null;
+    for (let attempt = 1; !renderResult; attempt += 1) {
+      const suffix = attempt === 1 ? "" : `-attempt-${attempt}`;
+      const renderHandle = await step.run(
+        `trigger-remotion-render${suffix}`,
+        async (): Promise<LambdaRenderHandle> => {
+          try {
+            return await triggerRemotionRender({
+              inputProps,
+              outName: `${generationId}.mp4`,
+              job: { generationId, jobKey: `render:attempt-${attempt}` },
+            });
+          } catch (error) {
+            const nonRetriable = toNonRetriableRenderError(error);
+            if (nonRetriable) throw nonRetriable;
+            throw error;
+          }
+        },
+      );
 
-    await step.run("persist-render-handle", async () => {
-      await persistRenderHandle(generationId, renderHandle);
-    });
+      await step.run(`persist-render-handle${suffix}`, async () => {
+        await persistRenderHandle(generationId, renderHandle);
+      });
 
-    // ─── 8. Wait for Lambda render to finish ──────────────────────────────
-    const renderResult = await step.run(
-      "wait-for-remotion-render",
-      async (): Promise<LambdaRenderResult> => {
-        return await waitForRemotionRender(renderHandle);
-      },
-    );
+      const waited = await step.run(
+        `wait-for-remotion-render${suffix}`,
+        async (): Promise<{ result: LambdaRenderResult | null; renderFailed: string | null }> => {
+          try {
+            return { result: await waitForRemotionRender(renderHandle), renderFailed: null };
+          } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            if (isRenderFailedMessage(message)) return { result: null, renderFailed: message };
+            throw error;
+          }
+        },
+      );
+      if (waited.result) {
+        renderResult = waited.result;
+      } else if (attempt >= MAX_RENDER_ATTEMPTS) {
+        throw new NonRetriableError(waited.renderFailed ?? "Lambda render failed.");
+      } else {
+        await step.sleep(`pause-before-render-attempt-${attempt + 1}`, "45s");
+      }
+    }
+    const finalRender = renderResult;
 
     // ─── 9. Persist final MP4 + mark completed ────────────────────────────
     await step.run("persist-video-and-complete", async () => {
       const durationSecs = inputProps.durationInFrames / VIDEO_FPS;
       try {
-        await persistVideoAndComplete(generationId, renderResult, durationSecs);
+        await persistVideoAndComplete(generationId, finalRender, durationSecs);
       } catch (error) {
         if (isVideoQualityFailure(error)) throw new NonRetriableError((error as Error).message, { cause: error });
         throw error;
@@ -1248,7 +1313,7 @@ export default inngest.createFunction(
     return {
       ok: true as const,
       generationId,
-      videoUrl: renderResult.outputUrl,
+      videoUrl: finalRender.outputUrl,
     };
   },
 );

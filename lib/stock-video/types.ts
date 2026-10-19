@@ -33,6 +33,8 @@ export type StockVideoSearchInput = {
   query: string;
   aspect: VideoGenerationAspectId;
   targetDurationSeconds: number;
+  /** Clips shorter than this cannot cover the scene and are never picked. */
+  minimumDurationSeconds?: number;
   excludeSourceIds?: Set<string>;
 };
 
@@ -71,6 +73,9 @@ export function targetAspectRatio(aspect: VideoGenerationAspectId): number {
   if (aspect === "1:1") return 1;
   return 9 / 16;
 }
+
+/** Larger provider files are slow to download and decode in every render chunk. */
+export const MAX_STOCK_VIDEO_BYTES = 150 * 1024 * 1024;
 
 export function stockResolutionLabel(candidate: {
   width: number;

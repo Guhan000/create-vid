@@ -1,7 +1,8 @@
 /** Same values as the faceless duration picker (seconds). */
 export type ScriptPackDuration = 30 | 60 | 90;
 
-/** Target scene count for image prompts / beats (4–5 / 5–6 / 7–8 by duration tier). */
+/** Target scene count for image prompts / beats (5 / 6 / 9 by duration tier). Presenter
+ * clips cap at 10s, so 60s and 90s presenter videos split into exactly 10s scenes. */
 export function requiredSceneCount(durationSeconds: ScriptPackDuration): number {
   switch (durationSeconds) {
     case 30:

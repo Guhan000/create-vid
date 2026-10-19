@@ -1,5 +1,12 @@
+import { permanentStepError, providerHttpError, timeoutSignal } from "@/lib/video-workflow/errors";
 import { pickBestStockCandidate } from "./scoring";
-import type { StockVideoCandidate, StockVideoSearchInput } from "./types";
+import {
+  MAX_STOCK_VIDEO_BYTES,
+  type StockVideoCandidate,
+  type StockVideoSearchInput,
+} from "./types";
+
+const STOCK_SEARCH_TIMEOUT_MS = 15_000;
 
 type PixabayVideoFile = {
   url: string;
@@ -46,7 +53,8 @@ function filesForVideo(video: PixabayVideo): PixabayVideoFile[] {
     video.videos.medium,
     video.videos.small,
     video.videos.tiny,
-  ].filter((file): file is PixabayVideoFile => Boolean(file?.url));
+  ].filter((file): file is PixabayVideoFile =>
+    Boolean(file?.url) && !(file!.size && file!.size > MAX_STOCK_VIDEO_BYTES));
 }
 
 function fileScore(
@@ -100,7 +108,7 @@ export async function searchPixabayStockVideo(
 ): Promise<StockVideoCandidate | null> {
   const apiKey = process.env.PIXABAY_API_KEY?.trim();
   if (!apiKey) {
-    throw new Error("Missing PIXABAY_API_KEY for stock video fallback.");
+    throw permanentStepError("Missing PIXABAY_API_KEY for stock video fallback.");
   }
 
   const { minWidth, minHeight } = minimumDimensions(input.aspect);
@@ -114,9 +122,14 @@ export async function searchPixabayStockVideo(
   url.searchParams.set("order", "popular");
   url.searchParams.set("per_page", "30");
 
-  const res = await fetch(url);
+  const res = await fetch(url, { signal: timeoutSignal(STOCK_SEARCH_TIMEOUT_MS) });
   if (!res.ok) {
-    throw new Error(`Pixabay video search failed: ${res.status} ${res.statusText}`);
+    throw providerHttpError({
+      provider: "pixabay",
+      status: res.status,
+      headers: res.headers,
+      message: `Pixabay video search failed: ${res.status} ${res.statusText}`,
+    });
   }
 
   const data = (await res.json()) as PixabaySearchResponse;
