@@ -246,6 +246,9 @@ export function buildMainVideoInputProps(
     ? clampPlaybackRate(sourceDurationSec / totalSec)
     : 1;
   const durationInFrames = secondsToFrames(totalSec);
+  if (!Number.isFinite(durationInFrames) || durationInFrames < 1) {
+    throw new Error(`Invalid render duration (${String(input.targetDurationSeconds)}s).`);
+  }
 
   const stockSceneIndexes = new Set(input.scenes
     .filter((scene) => STOCK_VIDEO_PROVIDERS.has(scene.video?.provider ?? ""))
@@ -253,6 +256,11 @@ export function buildMainVideoInputProps(
   const renderableAlignedScenes = aligned.filter((s) =>
     Boolean(input.preferSceneVideo ? s.videoUrl : s.imageUrl),
   );
+  // Neighbours may stretch over one missing asset, but a video with no
+  // visuals at all would render as black frames under the narration.
+  if (!input.preferSceneVideo && aligned.length && !renderableAlignedScenes.length) {
+    throw new Error("No scene has a rendered image or video; regenerate the visuals.");
+  }
   if (edits && renderableAlignedScenes.length !== edits.shots.length) throw new Error("An edited shot is missing its asset; replacement is required.");
   const windows = contiguousFrameWindows(renderableAlignedScenes.map((scene) =>
     scaleSeconds(scene.endSec, timingScale, totalSec)), durationInFrames, VIDEO_FPS);
@@ -359,12 +367,9 @@ export function buildMainVideoInputProps(
               ),
             ),
           ),
-          words: chunk.words.map((w) => ({
-            text: w.text,
-            startFrame: secondsToFrames(
-              scaleSeconds(w.startSec, timingScale, totalSec),
-            ),
-            endFrame: secondsToFrames(
+          words: chunk.words.map((w) => {
+            const startFrame = secondsToFrames(scaleSeconds(w.startSec, timingScale, totalSec));
+            const endFrame = secondsToFrames(
               Math.min(
                 totalSec,
                 Math.max(
@@ -372,8 +377,15 @@ export function buildMainVideoInputProps(
                   scaleSeconds(w.endSec, timingScale, totalSec),
                 ),
               ),
-            ),
-          })),
+            );
+            // A very short word must still own at least one frame, or it is
+            // never highlighted.
+            return {
+              text: w.text,
+              startFrame,
+              endFrame: Math.min(durationInFrames, Math.max(endFrame, startFrame + 1)),
+            };
+          }),
         }));
 
   return {

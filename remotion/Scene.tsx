@@ -2,8 +2,10 @@ import type { SceneAnimation } from "../lib/remotion/types";
 import { directedStillStyle, type DirectedStillMotion } from "../lib/remotion/still-motion";
 import type { VisualTransformPresetId } from "../lib/remotion/transforms";
 import { normalizeVisualTransformPreset } from "../lib/remotion/transforms";
+import { useState } from "react";
 import {
   AbsoluteFill,
+  cancelRender,
   Freeze,
   Img,
   Loop,
@@ -13,6 +15,8 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
+
+const MEDIA_LOAD_TIMEOUT_MS = 90_000;
 
 /**
  * Renders one scene image with an entrance animation. We deliberately keep the
@@ -86,6 +90,7 @@ export const Scene: React.FC<{
       {sourceType === "video" && videoUrl ? (
         videoShouldLoop ? (
           <LoopedSceneVideo
+            fallbackImageUrl={imageUrl}
             src={videoUrl}
             muted={videoMuted}
             playbackRate={videoPlaybackRate}
@@ -94,6 +99,7 @@ export const Scene: React.FC<{
         ) : (
           <Freeze frame={Math.max(0, (videoPlayFrames ?? durationInFrames) - 1)} active={Boolean(videoHoldFrames && frame >= (videoPlayFrames ?? durationInFrames))}>
             <SceneVideo
+              fallbackImageUrl={imageUrl}
               src={videoUrl}
               muted={videoMuted}
               playbackRate={videoPlaybackRate}
@@ -103,6 +109,9 @@ export const Scene: React.FC<{
       ) : (
         <Img
           src={imageUrl}
+          // Hosted images occasionally stall; retry before failing the render.
+          delayRenderRetries={2}
+          delayRenderTimeoutInMilliseconds={MEDIA_LOAD_TIMEOUT_MS}
           style={{
             position: "absolute",
             top: 0,
@@ -125,25 +134,46 @@ function SceneVideo({
   src,
   muted,
   playbackRate,
+  fallbackImageUrl,
 }: {
   src: string;
   muted: boolean;
   playbackRate: number;
+  fallbackImageUrl?: string;
 }): React.ReactElement {
+  const [failed, setFailed] = useState(false);
+  const style: React.CSSProperties = {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    width: "100%",
+    height: "100%",
+    objectFit: "cover",
+    transform: "scale(1.01)",
+  };
+  if (failed && fallbackImageUrl) {
+    return <Img src={fallbackImageUrl} style={style} />;
+  }
   return (
     <OffthreadVideo
       src={src}
       muted={muted}
       playbackRate={playbackRate}
-      style={{
-        position: "absolute",
-        top: 0,
-        left: 0,
-        width: "100%",
-        height: "100%",
-        objectFit: "cover",
-        transform: "scale(1.01)",
+      // Large remote MP4s can take longer than the 30s default to reach their
+      // first frame inside a Lambda chunk; retry before giving up.
+      delayRenderTimeoutInMilliseconds={MEDIA_LOAD_TIMEOUT_MS}
+      delayRenderRetries={2}
+      onError={(error) => {
+        // Show the scene's still image rather than failing the whole render;
+        // with no still to fall back to, surface the error as before.
+        if (fallbackImageUrl) {
+          console.error("Scene video failed to load; showing its still image", { src, message: error.message });
+          setFailed(true);
+        } else {
+          cancelRender(error);
+        }
       }}
+      style={style}
     />
   );
 }
@@ -153,15 +183,17 @@ function LoopedSceneVideo({
   muted,
   playbackRate,
   durationInFrames,
+  fallbackImageUrl,
 }: {
   src: string;
   muted: boolean;
   playbackRate: number;
   durationInFrames: number;
+  fallbackImageUrl?: string;
 }): React.ReactElement {
   return (
     <Loop durationInFrames={durationInFrames}>
-      <SceneVideo src={src} muted={muted} playbackRate={playbackRate} />
+      <SceneVideo src={src} muted={muted} playbackRate={playbackRate} fallbackImageUrl={fallbackImageUrl} />
     </Loop>
   );
 }

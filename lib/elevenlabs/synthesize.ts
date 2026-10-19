@@ -268,6 +268,9 @@ export async function synthesizeExpressiveStoryToMp3(params: {
         : "eleven_multilingual_v2"
       : ELEVEN_TTS_MODEL;
     if (fallback === modelId) throw error;
+    // Account, quota and voice errors fail the same way on every model; only
+    // model-side failures justify a (lower quality) second attempt.
+    if (!modelFallbackCanHelp(error)) throw error;
     if (languageCode && !supportsNarrationLanguage(fallback, languageCode))
       throw error;
     const buffer = await synthesizeSpeechToMp3({
@@ -286,6 +289,13 @@ export async function synthesizeExpressiveStoryToMp3(params: {
       direction: metadata(fallback, false),
     };
   }
+}
+
+function modelFallbackCanHelp(error: unknown): boolean {
+  const status = (error as { statusCode?: unknown })?.statusCode;
+  if (status === 401 || status === 402 || status === 403 || status === 404) return false;
+  const message = error instanceof Error ? error.message : String(error);
+  return !/quota|voice_not_found|mastering/i.test(message);
 }
 
 export async function synthesizeSpeechToTargetDurationMp3(params: {

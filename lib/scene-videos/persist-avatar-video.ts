@@ -46,7 +46,9 @@ export async function generateAndPersistAvatarVideo(params: {
     imageUrl: params.avatarImageUrl,
     audioUrl: params.audioUrl,
     resolution: params.resolution,
-    videoPrompt: "The person is talking.",
+    // The preset carries identity/framing direction; the bare default made
+    // every avatar drift in pose and background.
+    videoPrompt: params.avatarPreset.videoPrompt?.trim() || "The person is talking.",
     negativePrompt: "",
     strengthNegativePrompt: 0.5,
     disableSafetyFilter: true,
@@ -82,7 +84,8 @@ export async function generateAndPersistAvatarVideo(params: {
     predictionId: avatarResult.predictionId,
     modelId: avatarResult.modelId,
     contentType: "video/mp4",
-    durationSeconds: params.targetDurationSeconds,
+    // Report what the provider actually delivered, not what was requested.
+    durationSeconds: sourceDurationSeconds,
     resolution: params.resolution,
     sourceId: params.avatarPreset.id,
     sourceUrl: params.avatarImageUrl,

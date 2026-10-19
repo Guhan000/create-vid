@@ -1,5 +1,6 @@
-import { forgetWorkflowJob, type WorkflowJobKey } from "@/lib/video-workflow/jobs";
+import { findWorkflowJob, forgetWorkflowJob, type WorkflowJobKey } from "@/lib/video-workflow/jobs";
 import { isPresenterClipRejection } from "@/lib/video-quality/mp4-duration";
+import { fitVideoVoiceSceneText } from "@/lib/video-script/fit-presenter-scene";
 import {
   generatePVideoAvatarUrl,
   type PVideoAvatarResolution,
@@ -79,12 +80,20 @@ export async function generateAndPersistTalkingCharacterVideo(params: {
   targetDurationSeconds: number;
   resolution: PVideoAvatarResolution;
 }): Promise<SceneVideoResult> {
-  const speechText =
-    params.speechText?.trim() || params.script.fullVoiceoverScript.trim();
   const job: WorkflowJobKey = {
     generationId: params.generationId,
     jobKey: `talking-character:scene-${String(params.sceneIndex ?? 1).padStart(2, "0")}`,
   };
+  const requestedSpeech =
+    params.speechText?.trim() || params.script.fullVoiceoverScript.trim();
+  // A resumed step already paid for its clip; don't pay for another rewrite.
+  const speechText = params.voiceSource === "video" && !(await findWorkflowJob(job))
+    ? await fitVideoVoiceSceneText({
+        text: requestedSpeech,
+        targetDurationSeconds: params.targetDurationSeconds,
+        narrationLocale: params.script.narrationLocale,
+      })
+    : requestedSpeech;
   const pVideoResult = await generatePVideoAvatarUrl({
     job,
     resumeReserveMs: PRESENTER_RESUME_RESERVE_MS,

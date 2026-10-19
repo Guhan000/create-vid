@@ -136,7 +136,7 @@ Generations fail often during the workflow across video types (faceless moving /
 - Pace parallel Replicate calls to 2 at a time everywhere (reuse `generatePremiumImages` in `workflow:393`).
 - Content-addressed R2 keys.
 
-**Phase C — per-type quality**
+**Phase C — per-type quality** — ✅ implemented 2026-10-20. Done: avatar preset prompt + measured duration; video-voice speech pre-fit; scene video/image load retries + still-image fallback; caption fonts load only the unicode slices in use and never cancel the render; Inter loaded for Latin styles; friendly `error_message` with support code (`lib/video-workflow/user-facing-error.ts`); NaN-duration/empty-visual guards; ≥1-frame caption words; TTS fallback only for model-side errors; permanent pronunciation-config errors; docs drift fixed. Not done, by design: word-weighted presenter timing (scene counts 5/6/9 already split 60s/90s into exact 10s clips; only 30s would change and it needs a render-timing change), per-scene avatar split (model's max audio length unknown), video-voice non-English (blocked at input validation already).
 - Talking-character: use `presenterSceneDurationMap`; locale-aware voice and speech fit for video-voice.
 - Avatar: preset `videoPrompt`, measured duration, per-scene split if over the model's max audio.
 - `OffthreadVideo`/`Img` `onError` fallbacks; scoped font subsets; load Inter.

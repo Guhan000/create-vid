@@ -39,7 +39,7 @@ const { Scene } = await loadScriptModule("remotion/Scene.tsx", [{ name: "render-
   build.onResolve({ filter: /^remotion$/ }, () => ({ path: "remotion", namespace: "mock" }));
   build.onLoad({ filter: /.*/, namespace: "mock" }, () => ({ contents: `
     export const AbsoluteFill='div', Img='img', Loop='div', OffthreadVideo='video', Freeze='div';
-    export const useCurrentFrame=()=>15, useVideoConfig=()=>({fps:30});
+    export const useCurrentFrame=()=>15, useVideoConfig=()=>({fps:30}), cancelRender=(error)=>{ throw error; };
     export const spring=()=>1, interpolate=()=>0.5;` }));
 } }]);
 let row, requests, uploads, failProvider, failTransportAt, reviewScores, reviewRecords, videoDurations, imageLengthHeader, headLengthHeader;

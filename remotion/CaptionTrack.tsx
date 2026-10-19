@@ -6,11 +6,10 @@ import {
   useVideoConfig,
   delayRender,
   continueRender,
-  cancelRender,
 } from "remotion";
 import { useEffect, useState } from "react";
 import { captionIsRtl, captionLanguage } from "../lib/captions/locale";
-import { loadCaptionFont } from "./caption-font";
+import { loadCaptionFont, loadLatinCaptionFont } from "./caption-font";
 import { CaptionChunkView } from "./Caption";
 
 /**
@@ -30,21 +29,25 @@ export const CaptionTrack: React.FC<{
   const layout = captionLayout(aspect, size);
   const [fontFamily, setFontFamily] = useState<string | null>(null);
   const [fontHandle] = useState(() =>
-    locale && chunks.length ? delayRender("Load narration-script font") : null,
+    chunks.length ? delayRender("Load caption fonts") : null,
   );
   useEffect(() => {
-    if (fontHandle === null || !locale) return;
+    if (fontHandle === null) return;
     let active = true;
-    loadCaptionFont(locale)
-      .then((font) => {
-        if (active) setFontFamily(font);
-        continueRender(fontHandle);
-      })
-      .catch(cancelRender);
+    const text = chunks.map((chunk) => chunk.text).join(" ");
+    // Font problems must never cancel a paid render: fall back to the
+    // style's system font stack and keep going.
+    Promise.all([
+      locale ? loadCaptionFont(locale, text).catch(() => null) : Promise.resolve(null),
+      loadLatinCaptionFont(render.fontFamily, render.fontWeight, text).catch(() => undefined),
+    ]).then(([scriptFont]) => {
+      if (active) setFontFamily(scriptFont);
+      continueRender(fontHandle);
+    });
     return () => {
       active = false;
     };
-  }, [fontHandle, locale]);
+  }, [fontHandle, locale, chunks, render.fontFamily, render.fontWeight]);
 
   if (chunks.length === 0) {
     return null;

@@ -1,7 +1,7 @@
 import OpenAI from "openai";
 import { synthesizeSpeechToTargetDurationMp3 } from "@/lib/elevenlabs/synthesize";
 import type { VoiceDeliveryStyle } from "@/lib/elevenlabs/delivery-style";
-import { countNarrationUnits } from "./locale";
+import { countNarrationUnits, narrationProfile } from "./locale";
 import { textModel, textRequestOptions } from "./model-config";
 
 export class PresenterSceneTimingError extends Error {
@@ -153,4 +153,37 @@ export async function fitPresenterSceneSpeech(params: {
   throw new PresenterSceneTimingError(
     `Scene narration remained ${lastDuration.toFixed(1)}s for a ${params.maxDurationSeconds}s lip-sync clip after ${MAX_SCENE_REVISIONS} revisions.`,
   );
+}
+
+/**
+ * "Video voice" talking characters speak the text themselves, so there is no
+ * TTS audio to measure. Estimate the spoken length from the locale's speaking
+ * rate and rewrite text that clearly cannot fit the clip; otherwise the clip
+ * fails the 0.8–1.2× pace check after it has been paid for.
+ */
+export async function fitVideoVoiceSceneText(params: {
+  text: string;
+  targetDurationSeconds: number;
+  narrationLocale?: string;
+}): Promise<string> {
+  const locale = params.narrationLocale ?? "en-US";
+  const text = params.text.trim();
+  const unitsPerSecond = narrationProfile(locale).unitsPerSecond;
+  const estimatedSeconds = countNarrationUnits(text, locale) / unitsPerSecond;
+  const target = params.targetDurationSeconds;
+  if (!text || !Number.isFinite(estimatedSeconds) || !Number.isFinite(target) || target <= 0) return text;
+  const direction = estimatedSeconds > target * 1.1
+    ? "shorter"
+    : estimatedSeconds < target * 0.75
+      ? "longer"
+      : null;
+  if (!direction) return text;
+  try {
+    return await reviseSceneNarration({ text, locale, measuredSeconds: estimatedSeconds, targetSeconds: target, direction });
+  } catch (error) {
+    // The estimate is only a heuristic; keep the original text rather than
+    // failing a generation that might still pass the measured pace check.
+    if (error instanceof PresenterSceneTimingError) return text;
+    throw error;
+  }
 }

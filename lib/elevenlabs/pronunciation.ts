@@ -1,3 +1,5 @@
+import { permanentStepError } from "@/lib/video-workflow/errors";
+
 export type PronunciationLocator = {
   pronunciationDictionaryId: string;
   versionId: string;
@@ -9,16 +11,23 @@ export function pronunciationDictionaries(
 ): PronunciationLocator[] {
   const raw = process.env.ELEVENLABS_PRONUNCIATION_DICTIONARIES_JSON;
   if (!raw?.trim()) return [];
-  const config: unknown = JSON.parse(raw);
+  // A bad operator config fails every narration the same way: report it once
+  // as permanent instead of retrying paid synthesis.
+  let config: unknown;
+  try {
+    config = JSON.parse(raw);
+  } catch {
+    throw permanentStepError("Invalid ELEVENLABS_PRONUNCIATION_DICTIONARIES_JSON (not valid JSON).");
+  }
   if (!config || typeof config !== "object" || Array.isArray(config))
-    throw new Error("Invalid pronunciation dictionary configuration.");
+    throw permanentStepError("Invalid pronunciation dictionary configuration.");
   const language = new Intl.Locale(locale).language;
   const entries =
     (config as Record<string, unknown>)[locale] ??
     (config as Record<string, unknown>)[language] ??
     [];
   if (!Array.isArray(entries) || entries.length > 3)
-    throw new Error("Use at most three pronunciation dictionaries per locale.");
+    throw permanentStepError("Use at most three pronunciation dictionaries per locale.");
   return entries.map((entry) => {
     if (
       !entry ||
@@ -28,7 +37,7 @@ export function pronunciationDictionaries(
       !/^[\w-]{1,128}$/.test(entry.pronunciationDictionaryId) ||
       !/^[\w-]{1,128}$/.test(entry.versionId)
     ) {
-      throw new Error(
+      throw permanentStepError(
         "Pronunciation dictionaries must have explicit valid IDs and versions.",
       );
     }

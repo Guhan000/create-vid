@@ -1,73 +1,115 @@
 import { captionLanguage } from "../lib/captions/locale";
 
-/** Load only the script required by this render, not every language in the bundle. */
-export async function loadCaptionFont(locale: string): Promise<string | null> {
-  const options = {
-    weights: ["700" as const],
-    ignoreTooManyRequestsWarning: true,
-  };
+type GoogleFontInfo = {
+  fontFamily: string;
+  unicodeRanges: Record<string, string>;
+  fonts: Record<string, Record<string, Record<string, string>>>;
+};
+type GoogleFontModule = { getInfo: () => GoogleFontInfo };
+
+const FONT_FILE_TIMEOUT_MS = 20_000;
+
+/** Narration-script fonts, imported lazily so a render only bundles what it uses. */
+async function scriptFontModule(locale: string): Promise<GoogleFontModule | null> {
   switch (captionLanguage(locale)) {
-    case "ta":
-      return (await import("@remotion/google-fonts/NotoSansTamil")).loadFont(
-        "normal",
-        options,
-      ).fontFamily;
-    case "hi":
-    case "mr":
-    case "ne":
-      return (
-        await import("@remotion/google-fonts/NotoSansDevanagari")
-      ).loadFont("normal", options).fontFamily;
-    case "ar":
-    case "fa":
-    case "ur":
-    case "ps":
-    case "sd":
-      return (await import("@remotion/google-fonts/NotoSansArabic")).loadFont(
-        "normal",
-        options,
-      ).fontFamily;
-    case "he":
-      return (await import("@remotion/google-fonts/NotoSansHebrew")).loadFont(
-        "normal",
-        options,
-      ).fontFamily;
-    case "ja":
-      return (await import("@remotion/google-fonts/NotoSansJP")).loadFont(
-        "normal",
-        options,
-      ).fontFamily;
-    case "zh":
-    case "yue":
-      return (await import("@remotion/google-fonts/NotoSansSC")).loadFont(
-        "normal",
-        options,
-      ).fontFamily;
-    case "bn": case "as":
-      return (await import("@remotion/google-fonts/NotoSansBengali")).loadFont("normal", options).fontFamily;
-    case "ko":
-      return (await import("@remotion/google-fonts/NotoSansKR")).loadFont("normal", options).fontFamily;
-    case "or":
-      return (await import("@remotion/google-fonts/NotoSansOriya")).loadFont("normal", options).fontFamily;
-    case "gu":
-      return (await import("@remotion/google-fonts/NotoSansGujarati")).loadFont("normal", options).fontFamily;
-    case "pa":
-      return (await import("@remotion/google-fonts/NotoSansGurmukhi")).loadFont("normal", options).fontFamily;
-    case "kn":
-      return (await import("@remotion/google-fonts/NotoSansKannada")).loadFont("normal", options).fontFamily;
-    case "ml":
-      return (await import("@remotion/google-fonts/NotoSansMalayalam")).loadFont("normal", options).fontFamily;
-    case "te":
-      return (await import("@remotion/google-fonts/NotoSansTelugu")).loadFont("normal", options).fontFamily;
-    case "th":
-      return (await import("@remotion/google-fonts/NotoSansThai")).loadFont("normal", options).fontFamily;
-    case "my":
-      return (await import("@remotion/google-fonts/NotoSansMyanmar")).loadFont("normal", options).fontFamily;
-    case "hy":
-      return (await import("@remotion/google-fonts/NotoSansArmenian")).loadFont("normal", options).fontFamily;
-    case "ka":
-      return (await import("@remotion/google-fonts/NotoSansGeorgian")).loadFont("normal", options).fontFamily;
-    default:
-      return null;
+    case "ta": return import("@remotion/google-fonts/NotoSansTamil");
+    case "hi": case "mr": case "ne": return import("@remotion/google-fonts/NotoSansDevanagari");
+    case "ar": case "fa": case "ur": case "ps": case "sd": return import("@remotion/google-fonts/NotoSansArabic");
+    case "he": return import("@remotion/google-fonts/NotoSansHebrew");
+    case "ja": return import("@remotion/google-fonts/NotoSansJP");
+    case "zh": case "yue": return import("@remotion/google-fonts/NotoSansSC");
+    case "bn": case "as": return import("@remotion/google-fonts/NotoSansBengali");
+    case "ko": return import("@remotion/google-fonts/NotoSansKR");
+    case "or": return import("@remotion/google-fonts/NotoSansOriya");
+    case "gu": return import("@remotion/google-fonts/NotoSansGujarati");
+    case "pa": return import("@remotion/google-fonts/NotoSansGurmukhi");
+    case "kn": return import("@remotion/google-fonts/NotoSansKannada");
+    case "ml": return import("@remotion/google-fonts/NotoSansMalayalam");
+    case "te": return import("@remotion/google-fonts/NotoSansTelugu");
+    case "th": return import("@remotion/google-fonts/NotoSansThai");
+    case "my": return import("@remotion/google-fonts/NotoSansMyanmar");
+    case "hy": return import("@remotion/google-fonts/NotoSansArmenian");
+    case "ka": return import("@remotion/google-fonts/NotoSansGeorgian");
+    default: return null;
   }
+}
+
+/** Parse a CSS unicode-range list ("U+0B82-0BFA, U+20B9") into numeric spans. */
+export function parseUnicodeRanges(value: string): Array<[number, number]> {
+  return value.split(",").flatMap((part) => {
+    const match = /U\+([0-9a-f?]+)(?:-([0-9a-f]+))?/i.exec(part.trim());
+    if (!match) return [];
+    const start = parseInt(match[1].replace(/\?/g, "0"), 16);
+    const end = match[2]
+      ? parseInt(match[2], 16)
+      : parseInt(match[1].replace(/\?/g, "f"), 16);
+    return Number.isFinite(start) && Number.isFinite(end) ? [[start, end] as [number, number]] : [];
+  });
+}
+
+/**
+ * Font subsets whose unicode-range covers at least one caption character.
+ * CJK fonts ship ~100+ range slices; loading every slice in every Lambda
+ * chunk was slow enough to time renders out.
+ */
+export function subsetsForText(info: Pick<GoogleFontInfo, "unicodeRanges">, subsets: string[], text: string): string[] {
+  const codePoints = [...new Set(Array.from(text, (character) => character.codePointAt(0) ?? 0))]
+    .filter((codePoint) => codePoint > 0x20);
+  return subsets.filter((subset) => {
+    const ranges = parseUnicodeRanges(info.unicodeRanges[subset] ?? "");
+    return codePoints.some((codePoint) => ranges.some(([start, end]) => codePoint >= start && codePoint <= end));
+  });
+}
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return Promise.race([
+    promise,
+    new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error("Timed out loading caption font.")), ms);
+    }),
+  ]).finally(() => clearTimeout(timer));
+}
+
+/** Load only the needed slices; a failed slice falls back to system fonts. */
+async function loadFontForText(
+  fontModule: GoogleFontModule,
+  weight: string,
+  text: string,
+): Promise<string | null> {
+  if (typeof FontFace === "undefined" || typeof document === "undefined") return null;
+  const info = fontModule.getInfo();
+  const files = info.fonts.normal?.[weight];
+  if (!files) return null;
+  const needed = subsetsForText(info, Object.keys(files), text);
+  const loaded = await Promise.allSettled(needed.map(async (subset) => {
+    const face = new FontFace(info.fontFamily, `url(${files[subset]}) format('woff2')`, {
+      weight,
+      style: "normal",
+      unicodeRange: info.unicodeRanges[subset],
+    });
+    await withTimeout(face.load(), FONT_FILE_TIMEOUT_MS);
+    document.fonts.add(face);
+  }));
+  return loaded.some((result) => result.status === "fulfilled") ? info.fontFamily : null;
+}
+
+/** Load only the script required by this render, not every language in the bundle. */
+export async function loadCaptionFont(locale: string, text: string): Promise<string | null> {
+  const fontModule = await scriptFontModule(locale);
+  return fontModule ? loadFontForText(fontModule, "700", text) : null;
+}
+
+/**
+ * Most caption styles name Inter first. Without loading it, Lambda's headless
+ * Chrome silently renders a fallback font that differs from the preview.
+ */
+export async function loadLatinCaptionFont(
+  fontFamily: string,
+  fontWeight: number,
+  text: string,
+): Promise<void> {
+  if (!/\bInter\b/.test(fontFamily)) return;
+  const weight = String(Math.min(900, Math.max(100, Math.round(fontWeight / 100) * 100)));
+  await loadFontForText(await import("@remotion/google-fonts/Inter"), weight, text);
 }

@@ -16,6 +16,8 @@ const ledgerMock = [{ name: "jobs-ledger", setup(build) {
 const { pollPrediction, predictionFailure, startOrResumePrediction } = await loadScriptModule("lib/replicate/poll.ts", ledgerMock);
 const { runWithStepDeadline, isStepPending } = await loadScriptModule("lib/video-workflow/step-deadline.ts");
 const { versionedFilename, contentVersion } = await loadScriptModule("lib/r2/object-keys.ts");
+const { userFacingFailureMessage } = await loadScriptModule("lib/video-workflow/user-facing-error.ts");
+const { subsetsForText, parseUnicodeRanges } = await loadScriptModule("remotion/caption-font.ts");
 
 // In-memory video_generation_jobs table shared by the ledger tests.
 const ledgerRows = new Map();
@@ -230,4 +232,44 @@ await test("retried uploads get a new versioned key instead of overwriting cache
   assert.notEqual(a, await contentVersion(new Uint8Array([1, 2, 4])));
 });
 
-console.log("Workflow error handling and Phase A/B regressions passed.");
+await test("creators see a plain reason and a support code, never provider JSON", () => {
+  const cases = [
+    ["generate-image-scene-03 (generate_scene_image) failed: Replicate prediction failed: NSFW content detected", "content_filtered"],
+    ["find-and-persist-stock-video-scene-02 failed: No stock video match found for this scene.", "stock_no_match"],
+    ["wait-for-remotion-render failed: Lambda render failed: delayRender() timed out", "render_failed"],
+    ['Replicate P-Video request failed: 500 {"detail":"internal"}', "provider_unavailable"],
+    ["something unexpected", "generation_failed"],
+  ];
+  for (const [raw, code] of cases) {
+    const message = userFacingFailureMessage(raw);
+    assert.match(message, new RegExp(`\\(code: ${code}\\)$`));
+    assert.doesNotMatch(message, /\{|generate_scene_image|remotion/i);
+    assert.match(message, /credits have been refunded/);
+  }
+});
+
+await test("caption fonts load only the unicode slices the captions use", () => {
+  assert.deepEqual(parseUnicodeRanges("U+0B82-0BFA, U+20B9"), [[0x0b82, 0x0bfa], [0x20b9, 0x20b9]]);
+  const info = { unicodeRanges: { tamil: "U+0B82-0BFA", latin: "U+0000-00FF", cjk: "U+4E00-9FFF" } };
+  assert.deepEqual(subsetsForText(info, ["tamil", "latin", "cjk"], "கதை"), ["tamil"]);
+  assert.deepEqual(subsetsForText(info, ["tamil", "latin", "cjk"], "Hi 物語"), ["latin", "cjk"]);
+  assert.deepEqual(subsetsForText(info, ["tamil", "latin", "cjk"], "   "), []);
+});
+
+await test("render props reject impossible durations and keep every caption word visible", () => {
+  const base = {
+    aspect: "9:16", title: null, voiceAudioUrl: "", musicTrackId: null, musicAudioUrl: null,
+    transcript: { text: "a b", languageCode: "en", modelId: "t", audioDurationSecs: 30,
+      words: [{ text: "a", start: 1, end: 1.001, type: "word" }, { text: "b", start: 1.002, end: 2, type: "word" }] },
+    scenes: [{ index: 1, voiceover: "a b", imagePrompt: "x", image: { url: "https://i/1.webp" }, video: null }],
+    captionStyleId: "subtitle", targetDurationSeconds: 30,
+  };
+  const props = buildMainVideoInputProps(base);
+  for (const word of props.captions.chunks.flatMap((chunk) => chunk.words)) {
+    assert.ok(word.endFrame > word.startFrame, `${word.text} has no frame`);
+  }
+  assert.throws(() => buildMainVideoInputProps({ ...base, targetDurationSeconds: undefined }), /Invalid render duration/);
+  assert.throws(() => buildMainVideoInputProps({ ...base, scenes: [{ ...base.scenes[0], image: null }] }), /No scene has a rendered/);
+});
+
+console.log("Workflow error handling and Phase A/B/C regressions passed.");
