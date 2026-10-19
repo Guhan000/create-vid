@@ -85,6 +85,7 @@ export const CaptionTrack: React.FC<{
           chunk={active}
           frame={frame}
           baseFontSize={layout.fontSizePx}
+          laneWidthPx={layout.laneWidthPx}
           render={
             fontFamily
               ? {

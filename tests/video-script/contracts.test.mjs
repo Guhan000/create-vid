@@ -26,7 +26,7 @@ globalThis.__scriptTest = {
   complete: async (request) => {
     if (request.response_format?.json_schema?.name === "video_input_analysis_v1") {
       analysisRequests.push(request);
-      return analysisResponse ?? completion(inputAnalysis);
+      return (Array.isArray(analysisResponse) ? analysisResponse.shift() : analysisResponse) ?? completion(inputAnalysis);
     }
     requests.push(request);
     const result = responses.shift();
@@ -148,9 +148,34 @@ test("explicit source-script setting overrides a brief classification", async ()
   await generator.generateVideoScriptPack({ ...params, scriptMode: true });
   assert.match(requests[0].messages[1].content, /source narration/);
 });
-test("invalid input analysis fails before generating an unrelated script", async () => {
+test("blank optional analysis fields do not fail a valid brief", async () => {
+  analysisResponse = completion({ ...inputAnalysis, audience: "  ", visualBible: "", requiredDetails: ["red bicycle", "", "red bicycle"] });
+  responses = [completion(script)];
+  await generator.generateVideoScriptPack(params);
+  assert.equal(analysisRequests.length, 1);
+  assert.equal(requests.length, 1);
+  assert.match(requests[0].messages[1].content, /none specified/);
+});
+test("malformed input analysis is repaired before Workflow retries", async () => {
+  analysisResponse = [completion({ sourceKind: "brief" }), completion(inputAnalysis)];
+  responses = [completion(script)];
+  await generator.generateVideoScriptPack(params);
+  assert.equal(analysisRequests.length, 2);
+  assert.equal(analysisRequests[1].max_completion_tokens, 2400);
+  assert.match(analysisRequests[1].messages[1].content, /Previous analysis was unusable/);
+  assert.equal(requests.length, 1);
+});
+test("incomplete input analysis gets one bounded internal retry", async () => {
+  analysisResponse = [completion(inputAnalysis, "length"), completion(inputAnalysis)];
+  responses = [completion(script)];
+  await generator.generateVideoScriptPack(params);
+  assert.equal(analysisRequests.length, 2);
+  assert.equal(requests.length, 1);
+});
+test("persistently invalid input analysis fails once without blaming the brief", async () => {
   analysisResponse = completion({ sourceKind: "brief" });
-  await assert.rejects(generator.generateVideoScriptPack(params), /Input analysis was invalid/);
+  await assert.rejects(generator.generateVideoScriptPack(params), /could not produce a valid input analysis after 2 attempts/);
+  assert.equal(analysisRequests.length, 2);
   assert.equal(requests.length, 0);
 });
 test("rollback requests omit reasoning and preserve schemas", async () => {

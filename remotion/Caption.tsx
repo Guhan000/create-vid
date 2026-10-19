@@ -2,6 +2,7 @@ import type { CaptionRender } from "../lib/captions/styles";
 import type { RenderCaptionChunk } from "../lib/remotion/types";
 import { interpolate } from "remotion";
 import { captionIsCjk } from "../lib/captions/locale";
+import { fitUnbrokenWordSize } from "../lib/captions/fit-word-size";
 
 /**
  * One caption chunk. Animates per-style:
@@ -16,7 +17,8 @@ export const CaptionChunkView: React.FC<{
   baseFontSize: number;
   render: CaptionRender;
   locale?: string;
-}> = ({ chunk, frame, baseFontSize, render, locale }) => {
+  laneWidthPx: number;
+}> = ({ chunk, frame, baseFontSize, render, locale, laneWidthPx }) => {
   const localFrame = frame - chunk.startFrame;
   const activeWordBackground = render.activeWordBackground ?? null;
 
@@ -53,8 +55,8 @@ export const CaptionChunkView: React.FC<{
     color: render.color,
     lineHeight: 1.12,
     textShadow,
-    overflowWrap: "anywhere",
-    wordBreak: "normal",
+    overflowWrap: "normal",
+    wordBreak: "keep-all",
     ...stroke,
   };
 
@@ -69,7 +71,7 @@ export const CaptionChunkView: React.FC<{
       : undefined,
     borderRadius: render.background ? render.backgroundRadius : undefined,
     lineHeight: 1.12,
-    overflowWrap: "anywhere",
+    overflowWrap: "normal",
     textAlign: "center",
   };
 
@@ -82,9 +84,7 @@ export const CaptionChunkView: React.FC<{
     render.activeWordBackgroundPaddingY ?? render.backgroundPaddingY;
   const activeWordBackgroundRadius =
     render.activeWordBackgroundRadius ?? render.backgroundRadius;
-  const shouldRenderTimedWords =
-    chunk.words.length > 0 &&
-    (render.animation === "karaoke" || Boolean(activeWordBackground) || Boolean(render.underlineActiveWord));
+  const shouldRenderTimedWords = chunk.words.length > 0;
   const displayTextStyle: React.CSSProperties = activeWordBackground
     ? {
         display: "inline",
@@ -105,6 +105,10 @@ export const CaptionChunkView: React.FC<{
               style={{
                 ...baseTextStyle,
                 ...displayTextStyle,
+                display: "inline-block",
+                whiteSpace: "nowrap",
+                fontSize: fitUnbrokenWordSize(word.text, fontSize, render,
+                  laneWidthPx - 2 * Math.max(render.backgroundPaddingX, activeWordBackgroundPaddingX) - fontSize * 0.4 - 16, locale),
                 color:
                   active &&
                   render.animation === "karaoke" &&

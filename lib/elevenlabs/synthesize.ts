@@ -292,6 +292,8 @@ export async function synthesizeSpeechToTargetDurationMp3(params: {
   elevenLabsVoiceId: string;
   targetDurationSeconds: number;
   maxDurationSeconds?: number;
+  /** Let the presenter scene fitter inspect measured audio before deciding whether to revise text. */
+  allowTimingMismatch?: boolean;
   narrationLocale?: string;
   voiceDeliveryStyle?: VoiceDeliveryStyle;
 }): Promise<{
@@ -325,10 +327,10 @@ export async function synthesizeSpeechToTargetDurationMp3(params: {
         audioDurationSecs = retryDuration;
       }
     }
-    if (params.maxDurationSeconds && audioDurationSecs && (audioDurationSecs > params.targetDurationSeconds * 1.25 || audioDurationSecs < params.targetDurationSeconds * 0.7)) {
+    if (!params.allowTimingMismatch && params.maxDurationSeconds && audioDurationSecs && (audioDurationSecs > params.targetDurationSeconds * 1.25 || audioDurationSecs < params.targetDurationSeconds * 0.7)) {
       throw new Error("Narration timing did not fit the selected video duration. Try a shorter brief.");
     }
-    if (audioDurationSecs && params.maxDurationSeconds && audioDurationSecs > params.maxDurationSeconds) {
+    if (!params.allowTimingMismatch && audioDurationSecs && params.maxDurationSeconds && audioDurationSecs > params.maxDurationSeconds) {
       throw new Error("Scene narration exceeds its lip-sync clip. Try a shorter brief.");
     }
     return { buffer, audioDurationSecs, voiceSpeed: 1, modelId };

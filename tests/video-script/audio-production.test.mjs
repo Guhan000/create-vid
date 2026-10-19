@@ -488,6 +488,23 @@ test("CJK chunks avoid artificial spaces and RTL language aliases resolve", () =
   assert.ok(captionIsRtl("heb"));
   assert.match(captionPreviewSample("ar-SA"), /[\u0600-\u06ff]/);
 });
+test("caption chunking never splits a spoken word in any script", () => {
+  for (const [locale, spoken] of [
+    ["en-US", "understood"],
+    ["ta-IN", "புரிந்துகொள்ளப்பட்டிருக்கிறது"],
+    ["hi-IN", "समझदारीपूर्ण"],
+    ["ja-JP", "理解できました"],
+    ["ar-SA", "والمفهومية"],
+  ]) {
+    const chunks = chunkTranscriptWords([word(spoken, 0.1, 0.9)],
+      { maxWordsPerChunk: 3, maxTextUnits: 5, locale });
+    assert.equal(chunks.length, 1);
+    assert.equal(chunks[0].text, spoken);
+    assert.equal(chunks[0].words.length, 1);
+    assert.equal(chunks[0].words[0].startSec, 0.1);
+    assert.equal(chunks[0].words[0].endSec, 0.9);
+  }
+});
 test("audio collectors reject empty and oversized provider responses", async () => {
   await assert.rejects(readableStreamToBuffer(stream([])), /empty/);
   await assert.rejects(

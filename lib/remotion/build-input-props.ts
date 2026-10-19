@@ -199,7 +199,9 @@ export function buildMainVideoInputProps(
 ): MainVideoInputProps {
   const edits = input.editDecisionList;
   if (edits) validateEditDecisionList(edits, input.scenes.map((s) => s.index), transcriptDurationSeconds(input.transcript));
-  const totalSec = edits ? edits.durationInFrames / VIDEO_FPS : input.targetDurationSeconds;
+  // Edit decisions are stored in source-audio frames; the finished video still
+  // has the user's selected runtime, even when TTS is slightly longer/shorter.
+  const totalSec = input.targetDurationSeconds;
   const usesFixedSceneTiming =
     input.sceneTimingMode === "equal" ||
     input.sceneTimingMode === "scene_duration";
@@ -218,14 +220,16 @@ export function buildMainVideoInputProps(
         });
   const sourceDurationSec = usesFixedSceneTiming
     ? totalSec
+    : edits
+      ? edits.sourceDurationSeconds
     : Math.max(
         0.1,
         transcriptDurationSeconds(input.transcript) ||
           aligned[aligned.length - 1]?.endSec ||
           totalSec,
       );
-  const timingScale = edits || usesFixedSceneTiming ? 1 : totalSec / sourceDurationSec;
-  const voicePlaybackRate = input.voiceAudioUrl && !edits
+  const timingScale = usesFixedSceneTiming ? 1 : totalSec / sourceDurationSec;
+  const voicePlaybackRate = input.voiceAudioUrl
     ? clampPlaybackRate(sourceDurationSec / totalSec)
     : 1;
   const durationInFrames = secondsToFrames(totalSec);

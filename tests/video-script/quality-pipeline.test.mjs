@@ -10,7 +10,7 @@ const { scriptRollout } = await loadScriptModule("lib/video-script/rollout.ts");
 const { parseProductionPlan } = await loadScriptModule("lib/video-script/production-plan.ts");
 const { evaluateBenchmark, QUALITY_DIMENSIONS } = await loadScriptModule("lib/video-quality/benchmark.ts");
 const { validateVisualReview } = await loadScriptModule("lib/video-quality/visual-review.ts");
-const { mp4VideoDuration } = await loadScriptModule("lib/video-quality/mp4-duration.ts");
+const { mp4VideoDuration, assertPresenterClipCoversSpeech, assertPresenterClipPlaybackPace } = await loadScriptModule("lib/video-quality/mp4-duration.ts");
 const { buildStockSearchQueries } = await loadScriptModule("lib/stock-video/query.ts");
 let editRow, editWrites = 0, editReadError = false;
 globalThis.__editDb = { from: () => {
@@ -126,6 +126,22 @@ test("renderer consumes edits, keeps voice/captions natural and validates assets
   assert.equal(localized.captions.locale, "ar-SA");
   assert.equal(props.captions.locale, undefined);
 });
+test("shot-edited faceless renders honor selected duration after small TTS drift", () => {
+  const { script, transcript } = fixture();
+  transcript.audioDurationSecs = 31.2;
+  transcript.words = transcript.words.map((word) => ({ ...word, start: word.start * 1.04, end: word.end * 1.04 }));
+  const edl = buildEditDecisionList(script, transcript, 30);
+  const scenes = scriptForEdits(script, edl).scenes.map((shot) => ({
+    ...shot, image: { url: "https://example.com/image.webp" }, video: null,
+  }));
+  const props = buildMainVideoInputProps({ aspect: "9:16", title: "Test",
+    voiceAudioUrl: "https://example.com/voice.mp3", scenes, transcript, editDecisionList: edl,
+    targetDurationSeconds: 30, captionStyleId: "tiktok", musicTrackId: null, musicAudioUrl: null });
+  assert.equal(props.durationInFrames, 900);
+  assert.equal(props.voicePlaybackRate, 1.04);
+  assert.equal(props.scenes.at(-1).endFrame, 900);
+  assert.ok(props.captions.chunks.flatMap((chunk) => chunk.words).every((word) => word.endFrame <= 900));
+});
 test("canary allocation is deterministic, independent and strictly validated", () => {
   process.env.OPENAI_SCRIPT_CONTROL_MODEL = "gpt-4.1-mini";
   process.env.OPENAI_VIDEO_SCRIPT_MODEL = "gpt-6-luna";
@@ -163,6 +179,10 @@ test("MP4 duration comes from video media clock; malformed boxes are rejected", 
   const mdhd = Buffer.alloc(24); mdhd.writeUInt32BE(1000, 12); mdhd.writeUInt32BE(6250, 16);
   const video = box("moov", box("trak", box("mdia", box("hdlr", handler), box("mdhd", mdhd))));
   assert.equal(mp4VideoDuration(video), 6.25);
+  assert.doesNotThrow(() => assertPresenterClipCoversSpeech(6.25, 6.8));
+  assert.throws(() => assertPresenterClipCoversSpeech(6.25, 7.2), /truncates narration/);
+  assert.doesNotThrow(() => assertPresenterClipPlaybackPace(9.2, 10));
+  assert.throws(() => assertPresenterClipPlaybackPace(6, 10), /excessive playback retiming/);
   assert.throws(() => mp4VideoDuration(video.subarray(0, 20)));
   assert.throws(() => mp4VideoDuration(new Uint8Array([1, 2, 3])));
 });

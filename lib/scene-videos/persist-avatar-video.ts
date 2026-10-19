@@ -7,6 +7,7 @@ import { buildGenerationAssetKey } from "@/lib/r2/object-keys";
 import { uploadPublicVideo } from "@/lib/r2/upload-public-video";
 import type { VideoScriptScene } from "@/lib/video-script/types";
 import type { SceneVideoResult } from "./persist-scene-video";
+import { assertPresenterClipCoversSpeech, assertPresenterClipPlaybackPace, mp4VideoDuration } from "@/lib/video-quality/mp4-duration";
 
 export type AvatarQualityId = "high" | "ultra_high";
 
@@ -54,6 +55,11 @@ export async function generateAndPersistAvatarVideo(params: {
     throw new Error("P-Video Avatar returned an empty video body.");
   }
 
+  const videoBuffer = Buffer.from(arrayBuffer);
+  const actualDurationSeconds = mp4VideoDuration(videoBuffer);
+  assertPresenterClipCoversSpeech(actualDurationSeconds, params.audioDurationSeconds);
+  assertPresenterClipPlaybackPace(actualDurationSeconds, params.targetDurationSeconds);
+
   const sceneIndex = params.sceneIndex ?? 1;
   const sceneIdPadded = String(sceneIndex).padStart(2, "0");
   const objectKey = buildGenerationAssetKey({
@@ -65,7 +71,7 @@ export async function generateAndPersistAvatarVideo(params: {
   });
   const videoUrl = await uploadPublicVideo({
     objectKey,
-    body: Buffer.from(arrayBuffer),
+    body: videoBuffer,
     contentType: "video/mp4",
   });
 
@@ -81,10 +87,7 @@ export async function generateAndPersistAvatarVideo(params: {
     sourceId: params.avatarPreset.id,
     sourceUrl: params.avatarImageUrl,
     thumbnailUrl: params.avatarImageUrl,
-    sourceDurationSeconds:
-      params.audioDurationSeconds && params.audioDurationSeconds > 0
-        ? params.audioDurationSeconds
-        : params.targetDurationSeconds,
+    sourceDurationSeconds: actualDurationSeconds,
     muted: false,
     searchQuery: params.avatarPreset.label,
   };

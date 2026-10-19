@@ -2,6 +2,7 @@
 
 import { buttonClasses } from "@/app/components/ui/Button";
 import { captionIsCjk, captionIsRtl, captionLanguage, captionPreviewSample } from "@/lib/captions/locale";
+import { fitUnbrokenWordSize } from "@/lib/captions/fit-word-size";
 import {
   applyCaptionSettings,
   CAPTION_SIZES,
@@ -86,16 +87,16 @@ function scaleShadow(shadow: string | null | undefined, scale: number): string |
  * One caption chunk, styled like remotion/Caption.tsx at a given scale:
  * stroke behind fill, karaoke tint, active-word box, and underline focus.
  */
-function CaptionChunk({ words, activeIndex, render, fontSize, scale, locale }: {
+function CaptionChunk({ words, activeIndex, render, fontSize, scale, locale, laneWidthPx }: {
   words: string[];
   activeIndex: number;
   render: CaptionRender;
   fontSize: number;
   scale: number;
   locale: string;
+  laneWidthPx: number;
 }) {
   const activeBackground = render.activeWordBackground ?? null;
-  const timed = render.animation === "karaoke" || Boolean(activeBackground) || Boolean(render.underlineActiveWord);
   const cjk = captionIsCjk(locale);
   const base: React.CSSProperties = {
     fontFamily: render.fontFamily,
@@ -105,7 +106,8 @@ function CaptionChunk({ words, activeIndex, render, fontSize, scale, locale }: {
     color: render.color,
     letterSpacing: `${render.letterSpacing}em`,
     textTransform: render.textTransform,
-    overflowWrap: "anywhere",
+    overflowWrap: "normal",
+    wordBreak: "keep-all",
     textShadow: scaleShadow(render.textShadow, scale),
     ...(render.strokeColor && render.strokeWidth > 0
       ? { WebkitTextStroke: `${Math.max(0.5, render.strokeWidth * scale)}px ${render.strokeColor}`, paintOrder: "stroke fill" }
@@ -134,12 +136,16 @@ function CaptionChunk({ words, activeIndex, render, fontSize, scale, locale }: {
         borderRadius: render.background ? render.backgroundRadius * scale : undefined,
       }}
     >
-      {timed ? words.map((word, index) => {
+      {words.map((word, index) => {
         const active = index === activeIndex;
         return (
           <span key={index} style={{
             ...base,
             ...boxed,
+            display: "inline-block",
+            whiteSpace: "nowrap",
+            fontSize: fitUnbrokenWordSize(word, fontSize, render,
+              laneWidthPx - 2 * Math.max(render.backgroundPaddingX, render.activeWordBackgroundPaddingX ?? 0) * scale - fontSize * 0.4 - 8, locale),
             color: active && render.animation === "karaoke" && render.highlightColor ? render.highlightColor : render.color,
             background: active ? activeBackground ?? undefined : activeBackground ? "transparent" : undefined,
             textDecoration: active && render.underlineActiveWord ? "underline" : undefined,
@@ -149,7 +155,7 @@ function CaptionChunk({ words, activeIndex, render, fontSize, scale, locale }: {
             marginInlineEnd: index === words.length - 1 || cjk ? 0 : "0.3em",
           }}>{word}</span>
         );
-      }) : <span style={base}>{words.join(cjk ? "" : " ")}</span>}
+      })}
     </span>
   );
 }
@@ -215,6 +221,7 @@ function LiveFrame({ style, settings, aspect, locale, wide, playing }: {
             fontSize={Math.max(8, layout.fontSizePx * scale)}
             scale={scale}
             locale={locale}
+            laneWidthPx={Math.min(layout.laneWidthPx * scale, frameWidth * 0.8)}
           />
         </div>
       )}
@@ -273,7 +280,7 @@ function StyleTile({ style, settings, locale, selected, wide, onSelect }: {
             No captions
           </span>
         ) : (
-          <CaptionChunk words={words} activeIndex={0} render={render} fontSize={fontSize} scale={fontSize / 72} locale={english ? "en" : locale} />
+          <CaptionChunk words={words} activeIndex={0} render={render} fontSize={fontSize} scale={fontSize / 72} locale={english ? "en" : locale} laneWidthPx={wide ? 250 : 150} />
         )}
         {selected ? (
           <span className="absolute right-1.5 top-1.5 flex size-5 items-center justify-center rounded-full bg-cv-accent text-cv-accent-ink shadow-sm">

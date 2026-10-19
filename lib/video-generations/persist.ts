@@ -271,6 +271,7 @@ export async function persistImagesAndStartRendering(
     .from("video_generations")
     .update({
       scenes,
+      full_voiceover_script: script.fullVoiceoverScript,
       current_step: "rendering",
     })
     .eq("id", generationId);
@@ -325,6 +326,7 @@ export async function persistAvatarVideoAndStartRendering(
     .from("video_generations")
     .update({
       scenes,
+      full_voiceover_script: script.fullVoiceoverScript,
       current_step: "rendering",
     })
     .eq("id", generationId);

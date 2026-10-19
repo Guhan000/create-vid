@@ -3,7 +3,9 @@ import { buildSyntheticTranscriptFromScript } from "@/lib/captions/synthetic-tra
 import { transcribeFinalSceneVideos } from "@/lib/captions/final-video-transcript";
 import { persistVoiceMp3 } from "@/lib/elevenlabs/persist-voice-audio";
 import { transcribeAudioFromUrl } from "@/lib/elevenlabs/speech-to-text";
-import { reconcileNarrationTiming } from "@/lib/video-script/reconcile-narration";
+import { NarrationTimingFitError, reconcileNarrationTiming } from "@/lib/video-script/reconcile-narration";
+import { InputAnalysisError } from "@/lib/video-script/analyze-input";
+import { fitPresenterSceneSpeech, PresenterSceneTimingError } from "@/lib/video-script/fit-presenter-scene";
 import {
   estimateElevenLabsMp3DurationSeconds,
   synthesizeExpressiveStoryToMp3,
@@ -100,6 +102,9 @@ function isNonRetriableByMessage(
   error: unknown,
 ): boolean {
   if (isVideoQualityFailure(error)) return true;
+  if (error instanceof PresenterSceneTimingError) return true;
+  if (error instanceof NarrationTimingFitError) return true;
+  if (error instanceof InputAnalysisError) return true;
   if (!(error instanceof Error)) {
     return false;
   }
@@ -119,6 +124,12 @@ function isNonRetriableByMessage(
   }
 
   if (category === "voice" && maybeStatusCode.statusCode === 402) {
+    return true;
+  }
+  if (category === "voice" && (
+    message.includes("Scene narration exceeds its lip-sync clip") ||
+    message.includes("Narration timing did not fit the selected video duration")
+  )) {
     return true;
   }
 
@@ -218,8 +229,8 @@ async function runAction(request: VideoWorkflowExecutorRequest): Promise<unknown
       return { ok: true };
 
     case "generate_voice": {
-      const timedSpeech = request.payload.targetDurationSeconds
-        ? await synthesizeSpeechToTargetDurationMp3({
+      const fittedScene = request.payload.fitPresenterScene && request.payload.targetDurationSeconds && request.payload.maxDurationSeconds
+        ? await fitPresenterSceneSpeech({
             text: request.payload.text,
             elevenLabsVoiceId: request.payload.elevenLabsVoiceId,
             targetDurationSeconds: request.payload.targetDurationSeconds,
@@ -228,6 +239,16 @@ async function runAction(request: VideoWorkflowExecutorRequest): Promise<unknown
             voiceDeliveryStyle: request.payload.voiceDeliveryStyle,
           })
         : null;
+      const timedSpeech = fittedScene?.speech ?? (request.payload.targetDurationSeconds
+        ? await synthesizeSpeechToTargetDurationMp3({
+            text: request.payload.text,
+            elevenLabsVoiceId: request.payload.elevenLabsVoiceId,
+            targetDurationSeconds: request.payload.targetDurationSeconds,
+            maxDurationSeconds: request.payload.maxDurationSeconds,
+            narrationLocale: request.payload.narrationLocale,
+            voiceDeliveryStyle: request.payload.voiceDeliveryStyle,
+          })
+        : null);
       const expressiveSpeech =
         !timedSpeech && request.payload.storySegments?.length
           ? await synthesizeExpressiveStoryToMp3({
@@ -259,7 +280,8 @@ async function runAction(request: VideoWorkflowExecutorRequest): Promise<unknown
         modelId: speech.modelId,
         direction: expressiveSpeech?.direction,
         mastering: persisted.mastering,
-        characterCount: request.payload.text.length,
+        characterCount: (fittedScene?.text ?? request.payload.text).length,
+        spokenText: fittedScene?.text,
         audioDurationSecs,
         voiceSpeed: timedSpeech?.voiceSpeed ?? null,
       };

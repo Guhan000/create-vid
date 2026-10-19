@@ -750,7 +750,7 @@ async function generateVideos(params: {
       const targetDurationSeconds = presenterClipDuration;
       const speechTargetDurationSeconds =
         presenterSpeechTargetDurationSeconds(targetDurationSeconds);
-      const sceneVoice = await executorStep<VoiceoverStepResult>(
+      const sceneVoice = await executorStep<VoiceoverStepResult & { spokenText?: string }>(
         step,
         env,
         `generate-talking-character-scene-voice-${sceneIdPadded}`,
@@ -764,6 +764,7 @@ async function generateVideos(params: {
             audioFilename: `voiceover-scene-${sceneIdPadded}.mp3`,
             targetDurationSeconds: speechTargetDurationSeconds,
             maxDurationSeconds: targetDurationSeconds,
+            fitPresenterScene: true,
             narrationLocale: payload.narrationLocale,
             voiceDeliveryStyle: payload.voiceDeliveryStyle,
           },
@@ -773,6 +774,10 @@ async function generateVideos(params: {
         throw new Error(
           `Talking-character scene ${scene.index} voice requires a public audio URL.`,
         );
+      }
+      if (sceneVoice.spokenText && sceneVoice.spokenText !== scene.voiceover) {
+        scene.voiceover = sceneVoice.spokenText;
+        script.fullVoiceoverScript = script.scenes.map((part) => part.voiceover).join(" ");
       }
       const sceneVideo = await executorStep<SceneVideoResult>(
         step,
@@ -1140,10 +1145,6 @@ export class VideoGenerationWorkflow extends WorkflowEntrypoint<
               payload.generationMode === "avatar" ||
               payload.generationMode === "talking_character" ||
               payload.generationMode === "gameplay",
-            syncSceneVideoToTarget:
-              payload.generationMode === "talking_character" &&
-                payload.talkingCharacterVoiceSource !== "video" &&
-                persistedScenes.length === 1,
             loopSceneVideo:
               payload.generationMode === "gameplay" &&
               payload.durationSeconds > 30,

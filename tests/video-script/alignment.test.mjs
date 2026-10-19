@@ -35,9 +35,9 @@ test("matches content rather than allocating transcript word counts", () => {
 test("aligns in a Worker runtime without the Node process global", async () => {
   const source = await readFile("lib/remotion/narration-alignment.ts", "utf8");
   const { code } = await transform(source, { loader: "ts", format: "cjs" });
-  const module = { exports: {} };
-  runInNewContext(code, { module, exports: module.exports });
-  const result = module.exports.alignNarrationSegments(
+  const testModule = { exports: {} };
+  runInNewContext(code, { module: testModule, exports: testModule.exports });
+  const result = testModule.exports.alignNarrationSegments(
     segments(["hello", "world"]), transcript(["hello", "world"]),
   );
   assert.equal(result.method, "matched");
@@ -141,6 +141,17 @@ test("scene cuts and caption highlights use the same scaled audio timebase", () 
   const boundaryWord = result.captions.chunks.flatMap((chunk) => chunk.words).find((word) => word.text === "three");
   assert.equal(boundaryWord.startFrame, result.scenes[1].startFrame);
 });
+test("31.2-second narration renders in exactly 30 seconds with aligned captions", () => {
+  const input = transcript(["one", "two", "three", "four"], 31.2);
+  input.words[3] = { text: "four", start: 30.1, end: 30.7, type: "word" };
+  const result = buildMainVideoInputProps({ ...renderInput(input), captionStyleId: "tiktok" });
+  assert.equal(result.durationInFrames, 900);
+  assert.equal(result.voicePlaybackRate, 1.04);
+  assert.equal(result.scenes.at(-1).endFrame, 900);
+  const lastCaptionWord = result.captions.chunks.flatMap((chunk) => chunk.words).at(-1);
+  assert.equal(lastCaptionWord.endFrame, Math.round(30.7 / 1.04 * 30));
+  assert.ok(lastCaptionWord.endFrame < result.durationInFrames);
+});
 test("fixed presenter timing is unchanged and absent transcript still covers the runtime", () => {
   const fixed = buildMainVideoInputProps({ ...renderInput(transcript(["one", "two"], 10)), sceneTimingMode: "equal" });
   assert.equal(fixed.scenes[0].endFrame, 450);
@@ -148,6 +159,18 @@ test("fixed presenter timing is unchanged and absent transcript still covers the
   const silent = buildMainVideoInputProps({ ...renderInput(transcript([], 0)), voiceAudioUrl: "" });
   assert.equal(silent.scenes[0].endFrame, 450);
   assert.equal(silent.scenes.at(-1).endFrame, 900);
+});
+test("single presenter clip retimes embedded audio and mouth motion together", () => {
+  const clipScene = { ...scene(1, "Hello there."), video: {
+    url: "https://example.com/presenter.mp4", sourceDurationSeconds: 27,
+    durationSeconds: 30, muted: false,
+  } };
+  const result = buildMainVideoInputProps({ ...renderInput(transcript([], 0)),
+    scenes: [clipScene], voiceAudioUrl: "", preferSceneVideo: true,
+    sceneTimingMode: "equal" });
+  assert.equal(result.scenes[0].videoPlaybackRate, 0.9);
+  assert.equal(result.scenes[0].endFrame, 900);
+  assert.equal(result.voiceAudioUrl, "");
 });
 
 function plannedFixture() {

@@ -116,6 +116,7 @@ export type VideoWorkflowExecutorRequest =
         audioFilename?: string;
         targetDurationSeconds?: number;
         maxDurationSeconds?: number;
+        fitPresenterScene?: boolean;
         narrationLocale?: string;
         voiceDeliveryStyle?: VoiceDeliveryStyle;
       };

@@ -36,3 +36,24 @@ export function mp4VideoDuration(bytes: Uint8Array): number {
   }
   throw new Error("Cannot measure video duration; replace the clip instead of assuming its requested length.");
 }
+
+/** Prevent a presenter render from silently cropping supplied narration. */
+export function assertPresenterClipCoversSpeech(
+  clipSeconds: number,
+  speechSeconds: number | null | undefined,
+): void {
+  if (speechSeconds && clipSeconds + 0.8 < speechSeconds) {
+    throw new Error(`Presenter MP4 truncates narration (${clipSeconds.toFixed(1)}s clip, ${speechSeconds.toFixed(1)}s audio).`);
+  }
+}
+
+/** Large speed changes distort both voice and facial movement in presenter clips. */
+export function assertPresenterClipPlaybackPace(
+  clipSeconds: number,
+  targetSeconds: number,
+): void {
+  const rate = clipSeconds / targetSeconds;
+  if (!Number.isFinite(rate) || rate < 0.8 || rate > 1.2) {
+    throw new Error(`Presenter clip needs excessive playback retiming (${rate.toFixed(2)}x).`);
+  }
+}

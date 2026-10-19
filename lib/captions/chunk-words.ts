@@ -45,24 +45,9 @@ export function chunkTranscriptWords(
   const sourceWords: CaptionWord[] = words
     .filter((w) => w.type === "word" && w.text.trim().length > 0 && Number.isFinite(w.start) && Number.isFinite(w.end) && w.start >= 0 && w.end > w.start)
     .map((w) => ({ text: w.text.trim(), startSec: w.start, endSec: w.end }));
-  const onlyWords: CaptionWord[] = sourceWords.flatMap((word) => {
-    const limit = options.maxTextUnits ? Math.max(5, Math.floor(options.maxTextUnits * 0.43)) : Infinity;
-    if (textUnits(word.text) <= limit) return [word];
-    const graphemes = Array.from(new Intl.Segmenter(options.locale ?? "en", { granularity: "grapheme" }).segment(word.text), (item) => item.segment);
-    const parts: string[] = [];
-    let part = "";
-    for (const grapheme of graphemes) {
-      if (part && textUnits(part + grapheme) > limit) { parts.push(part); part = ""; }
-      part += grapheme;
-    }
-    if (part) parts.push(part);
-    const duration = (word.endSec - word.startSec) / parts.length;
-    return parts.map((text, index) => ({
-      text: index < parts.length - 1 && /[\p{Script=Latin}]/u.test(text) ? `${text}-` : text,
-      startSec: word.startSec + index * duration,
-      endSec: word.startSec + (index + 1) * duration,
-    }));
-  });
+  // Never invent word fragments or timestamps to make a line fit. The renderer
+  // keeps each transcript token intact and fits rare lane-wide tokens as a unit.
+  const onlyWords = sourceWords;
 
   if (onlyWords.length === 0 || options.maxWordsPerChunk <= 0) {
     return [];
