@@ -3,7 +3,11 @@
 import { requestAvatarVideoGeneration } from "@/app/dashboard/create/avatar/actions";
 import { requestTalkingCharacterVideoGeneration } from "@/app/dashboard/create/talking-character/actions";
 import { VideoPreviewPanel } from "@/app/dashboard/components/faceless/VideoPreviewPanel";
-import { NarrationLanguageField } from "@/app/dashboard/components/faceless/NarrationLanguageField";
+import {
+  NarrationLanguageBar,
+  NarrationLanguagePickerContent,
+  NarrationLanguageRow,
+} from "@/app/dashboard/components/create/NarrationLanguage";
 import { VoiceDeliveryField } from "@/app/dashboard/components/faceless/VoiceDeliveryField";
 import { MusicDirectionFields } from "@/app/dashboard/components/faceless/MusicDirectionFields";
 import { availableVoiceChoice } from "@/lib/elevenlabs/voice-catalog-choice";
@@ -51,6 +55,7 @@ import {
   AudioWaveform,
   Captions,
   Gauge,
+  Languages,
   Loader2,
   Mic,
   Music,
@@ -71,7 +76,7 @@ import {
   useTransition,
 } from "react";
 
-type PickerKind = "voice" | "music" | "caption";
+type PickerKind = "voice" | "music" | "caption" | "language";
 type FormMode = "avatar" | "talking-character";
 type VoiceSource = "manual" | "video";
 type AvatarVoiceOption = { id: string; label: string; voiceId: string; tag: string; description: string };
@@ -190,6 +195,8 @@ export function AvatarVideoForm({
   const [captionSettings, setCaptionSettings] =
     useState<CaptionSettings>(DEFAULT_CAPTION_SETTINGS);
   const [picker, setPicker] = useState<PickerKind | null>(null);
+  /** Picker to reopen when the language picker was opened from inside another one. */
+  const [languageReturnTo, setLanguageReturnTo] = useState<PickerKind | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const previewCloseButtonRef = useRef<HTMLButtonElement | null>(null);
   const previewReturnFocusRef = useRef<HTMLElement | null>(null);
@@ -395,7 +402,7 @@ export function AvatarVideoForm({
   const captionMeta =
     captionId === "off"
       ? "Captions disabled"
-      : `${captionSettings.placement} placement · ${captionSettings.textColor}`;
+      : `${captionSettings.placement[0].toUpperCase()}${captionSettings.placement.slice(1)} · ${captionSettings.size} size`;
   const availableMusicMoods = MUSIC_MOODS;
   const creditEstimate = useMemo(
     () =>
@@ -474,6 +481,18 @@ export function AvatarVideoForm({
   const generateHint = generateMessage ?? disabledHint;
   const generateHintTone =
     generateMessage && !generateMessage.startsWith("Preparing") ? "error" : "muted";
+
+  function openLanguageFromVoicePicker(): void {
+    voicePreviewAudioRef.current?.pause();
+    setVoicePreviewError(null);
+    setLanguageReturnTo("voice");
+    setPicker("language");
+  }
+
+  function closeLanguagePicker(): void {
+    setPicker(languageReturnTo);
+    setLanguageReturnTo(null);
+  }
 
   function onNarrationLocaleChange(locale: string): void {
     if (locale === narrationLocale) return;
@@ -857,7 +876,7 @@ export function AvatarVideoForm({
                   />
                 </div>
               </div>
-              <div className="mt-4"><NarrationLanguageField value={narrationLocale} onChange={onNarrationLocaleChange} family={isTalkingCharacter ? "talking_character" : "avatar"} /></div>
+              <div className="mt-4"><NarrationLanguageRow value={narrationLocale} onClick={() => setPicker("language")} /></div>
             </FormSection>
 
             <FormSection
@@ -920,7 +939,11 @@ export function AvatarVideoForm({
                     onClick={() => setPicker("caption")}
                   />
                 </SettingGrid>
-                {(!isTalkingCharacter || voiceSource === "manual") ? <VoiceDeliveryField value={voiceDeliveryStyle} onChange={onVoiceDeliveryChange} /> : null}
+                {(!isTalkingCharacter || voiceSource === "manual") ? (
+                  <div className="mt-3 border-t border-cv-border pt-5">
+                    <VoiceDeliveryField value={voiceDeliveryStyle} onChange={onVoiceDeliveryChange} />
+                  </div>
+                ) : null}
               </div>
             </FormSection>
               </div>
@@ -966,6 +989,7 @@ export function AvatarVideoForm({
           setPicker(null);
         }}
         size="wide"
+        icon={Mic}
         title={isTalkingCharacter ? "Manual voiceover" : "UGC voice"}
         description={
           isTalkingCharacter
@@ -975,8 +999,12 @@ export function AvatarVideoForm({
       >
         <div className="flex h-full min-h-0 flex-col">
           <div className="space-y-3 border-b border-cv-border pb-4">
-            <NarrationLanguageField value={narrationLocale} onChange={onNarrationLocaleChange} family={isTalkingCharacter ? "talking_character" : "avatar"} compact />
-            <VoiceDeliveryField value={voiceDeliveryStyle} onChange={onVoiceDeliveryChange} />
+            <div className="space-y-4 rounded-lg border border-cv-border bg-cv-bg-deep/50 p-3 sm:p-4">
+              <NarrationLanguageBar value={narrationLocale} onChange={openLanguageFromVoicePicker} />
+              <div className="border-t border-cv-border pt-4">
+                <VoiceDeliveryField value={voiceDeliveryStyle} onChange={onVoiceDeliveryChange} />
+              </div>
+            </div>
             <label className="flex h-10 items-center gap-2.5 rounded-md border border-cv-border bg-cv-bg-deep px-3 transition-[border-color,box-shadow] duration-fast hover:border-cv-border-strong focus-within:border-cv-border-strong focus-within:ring-3 focus-within:ring-cv-accent/35">
               <Search className="h-4 w-4 shrink-0 text-cv-text-tertiary" aria-hidden />
               <input
@@ -1050,7 +1078,7 @@ export function AvatarVideoForm({
             </ul>
           </div>
 
-          <div className="sticky bottom-0 -mx-4 mt-4 flex items-center justify-between gap-4 border-t border-cv-border bg-cv-bg-elevated px-4 pb-2 pt-3 sm:-mx-6 sm:px-6 sm:py-4">
+          <div className="sticky -bottom-4 -mx-4 -mb-4 mt-4 flex items-center justify-between gap-4 border-t border-cv-border bg-cv-bg-elevated px-4 py-3 sm:-bottom-5 sm:-mx-6 sm:-mb-5 sm:px-6 sm:py-4">
             <div className="min-w-0">
               <p className={MONO_KICKER_CLASS}>
                 Selected voice
@@ -1077,6 +1105,7 @@ export function AvatarVideoForm({
           setPicker(null);
         }}
         size="wide"
+        icon={Music}
         title="Background music"
         description="Preview a style example; the final instrumental is generated for your video and may sound different."
       >
@@ -1256,7 +1285,7 @@ export function AvatarVideoForm({
             </ul>
           </div>
 
-          <div className="sticky bottom-0 -mx-4 mt-4 flex items-center justify-between gap-4 border-t border-cv-border bg-cv-bg-elevated px-4 pb-2 pt-3 sm:-mx-6 sm:px-6 sm:py-4">
+          <div className="sticky -bottom-4 -mx-4 -mb-4 mt-4 flex items-center justify-between gap-4 border-t border-cv-border bg-cv-bg-elevated px-4 py-3 sm:-bottom-5 sm:-mx-6 sm:-mb-5 sm:px-6 sm:py-4">
             <div className="min-w-0">
               <p className={MONO_KICKER_CLASS}>
                 Selected
@@ -1283,6 +1312,7 @@ export function AvatarVideoForm({
         open={picker === "caption"}
         onClose={() => setPicker(null)}
         size="wide"
+        icon={Captions}
         title="Captions"
         description="Choose a caption style, placement, size, and readable color pair."
       >
@@ -1294,6 +1324,22 @@ export function AvatarVideoForm({
           aspect={aspect}
           locale={narrationLocale}
           onDone={() => setPicker(null)}
+        />
+      </PickerModal>
+
+      <PickerModal
+        open={picker === "language"}
+        onClose={closeLanguagePicker}
+        size="wide"
+        icon={Languages}
+        title="Narration language"
+        description="The script, voiceover, and captions are written in this language. Voices refresh to match."
+      >
+        <NarrationLanguagePickerContent
+          value={narrationLocale}
+          onChange={onNarrationLocaleChange}
+          family={isTalkingCharacter ? "talking_character" : "avatar"}
+          onDone={closeLanguagePicker}
         />
       </PickerModal>
 

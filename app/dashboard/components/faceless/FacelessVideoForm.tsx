@@ -45,7 +45,11 @@ import {
 } from "@/lib/gameplay/catalog";
 import { estimateVideoCredits } from "@/lib/billing/credits";
 import { MAX_VIDEO_PROMPT_LENGTH } from "@/lib/video-script/limits";
-import { NarrationLanguageField } from "./NarrationLanguageField";
+import {
+  NarrationLanguageBar,
+  NarrationLanguagePickerContent,
+  NarrationLanguageRow,
+} from "@/app/dashboard/components/create/NarrationLanguage";
 import { VoiceDeliveryField } from "./VoiceDeliveryField";
 import type { VoiceDeliveryStyle } from "@/lib/elevenlabs/delivery-style";
 import { MusicDirectionFields } from "./MusicDirectionFields";
@@ -69,6 +73,7 @@ import {
   Captions,
   ChevronDown,
   Gauge,
+  Languages,
   Loader2,
   Mic,
   Music,
@@ -96,7 +101,7 @@ const transitionPreviewSrc = (id: string): string =>
 const transformPreviewSrc = (id: string): string =>
   dashboardAssetUrl(`transforms/${id}.gif`);
 
-type PickerKind = "voice" | "music" | "caption" | "advanced";
+type PickerKind = "voice" | "music" | "caption" | "advanced" | "language";
 type VoiceTypeFilter =
   | "all"
   | "mine"
@@ -189,9 +194,13 @@ const GAMEPLAY_BRIEF_PLACEHOLDER =
 /** Small group labels inside pickers ("Recently used", "Selected voice", …). */
 const MONO_KICKER_CLASS = "text-caption font-medium text-cv-text-tertiary";
 
-/** Sticky picker footer + its primary button, per the design's modal footer. */
+/**
+ * Sticky picker footer + its primary button, per the design's modal footer.
+ * Negative bottom offset/margin cancel the scroll body's padding so the bar
+ * sits flush with the dialog edge instead of letting rows show beneath it.
+ */
 const MODAL_FOOTER_CLASS =
-  "sticky bottom-0 -mx-4 mt-4 flex items-center justify-between gap-4 border-t border-cv-border bg-cv-bg-elevated px-4 pb-2 pt-3 sm:-mx-6 sm:px-6 sm:py-4";
+  "sticky -bottom-4 -mx-4 -mb-4 mt-4 flex items-center justify-between gap-4 border-t border-cv-border bg-cv-bg-elevated px-4 py-3 sm:-bottom-5 sm:-mx-6 sm:-mb-5 sm:px-6 sm:py-4";
 const MODAL_FOOTER_BUTTON_CLASS = buttonClasses({ variant: "primary", size: "md", className: "min-h-11 sm:min-h-10" });
 
 function PlayingBars({ label }: { label: string }): React.ReactElement {
@@ -318,6 +327,8 @@ export function FacelessVideoForm({
     DEFAULT_CAPTION_SETTINGS,
   );
   const [picker, setPicker] = useState<PickerKind | null>(null);
+  /** Picker to reopen when the language picker was opened from inside another one. */
+  const [languageReturnTo, setLanguageReturnTo] = useState<PickerKind | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const previewCloseButtonRef = useRef<HTMLButtonElement | null>(null);
   const previewReturnFocusRef = useRef<HTMLElement | null>(null);
@@ -573,6 +584,18 @@ export function FacelessVideoForm({
     setSelectedVoiceId(null);
     setSelectedVoiceName("Choose a voice");
     setNarrationLocale(locale);
+  }
+
+  function openLanguageFromVoicePicker(): void {
+    voicePreviewAudioRef.current?.pause();
+    setVoicePreviewError(null);
+    setLanguageReturnTo("voice");
+    setPicker("language");
+  }
+
+  function closeLanguagePicker(): void {
+    setPicker(languageReturnTo);
+    setLanguageReturnTo(null);
   }
 
   function onVoiceDeliveryChange(style: VoiceDeliveryStyle): void {
@@ -945,7 +968,7 @@ export function FacelessVideoForm({
   const captionMeta =
     captionId === "off"
       ? "Captions disabled"
-      : `${captionSettings.placement} placement · ${captionSettings.textColor}`;
+      : `${captionSettings.placement[0].toUpperCase()}${captionSettings.placement.slice(1)} · ${captionSettings.size} size`;
   const selectedTransition =
     TRANSITION_PRESETS.find((preset) => preset.id === transitionPreset) ??
     TRANSITION_PRESETS[0];
@@ -1291,7 +1314,7 @@ export function FacelessVideoForm({
                 </div>
               </div>
               <div className="mt-4">
-                <NarrationLanguageField value={narrationLocale} onChange={onNarrationLocaleChange} family={isGameplay ? "gameplay" : "faceless"} />
+                <NarrationLanguageRow value={narrationLocale} onClick={() => setPicker("language")} />
               </div>
             </FormSection>
             {!isGameplay && videoType !== "stock" ? (
@@ -1365,7 +1388,9 @@ export function FacelessVideoForm({
                   />
                 ) : null}
               </SettingGrid>
-              <div className="mt-4"><VoiceDeliveryField value={voiceDeliveryStyle} onChange={onVoiceDeliveryChange} /></div>
+              <div className="mt-5 border-t border-cv-border pt-5">
+                <VoiceDeliveryField value={voiceDeliveryStyle} onChange={onVoiceDeliveryChange} />
+              </div>
             </FormSection>
               </div>
 
@@ -1424,13 +1449,18 @@ export function FacelessVideoForm({
           setPicker(null);
         }}
         size="wide"
+        icon={Mic}
         title="Narrator voice"
         description={`Search voices for ${narrationLocale}, hear a sample in that language, and choose your narrator.`}
       >
         <div className="flex h-full min-h-0 flex-col">
           <div className="space-y-3 border-b border-cv-border pb-4">
-            <NarrationLanguageField value={narrationLocale} onChange={onNarrationLocaleChange} family={isGameplay ? "gameplay" : "faceless"} compact />
-            <VoiceDeliveryField value={voiceDeliveryStyle} onChange={onVoiceDeliveryChange} />
+            <div className="space-y-4 rounded-lg border border-cv-border bg-cv-bg-deep/50 p-3 sm:p-4">
+              <NarrationLanguageBar value={narrationLocale} onChange={openLanguageFromVoicePicker} />
+              <div className="border-t border-cv-border pt-4">
+                <VoiceDeliveryField value={voiceDeliveryStyle} onChange={onVoiceDeliveryChange} />
+              </div>
+            </div>
             <label className={MODAL_SEARCH_CLASS}>
               <Search className="h-4 w-4 shrink-0 text-cv-text-tertiary" aria-hidden />
               <input
@@ -1704,6 +1734,7 @@ export function FacelessVideoForm({
           setPicker(null);
         }}
         size="wide"
+        icon={Music}
         title="Background music"
         description="Choose a reference track, then direct the instrumental music generated for your story."
       >
@@ -1921,6 +1952,7 @@ export function FacelessVideoForm({
         open={picker === "caption"}
         onClose={() => setPicker(null)}
         size="wide"
+        icon={Captions}
         title="Captions"
         description="Choose a caption style, placement, size, and readable color pair."
       >
@@ -1936,9 +1968,26 @@ export function FacelessVideoForm({
       </PickerModal>
 
       <PickerModal
+        open={picker === "language"}
+        onClose={closeLanguagePicker}
+        size="wide"
+        icon={Languages}
+        title="Narration language"
+        description="The script, voiceover, and captions are written in this language. Voices refresh to match."
+      >
+        <NarrationLanguagePickerContent
+          value={narrationLocale}
+          onChange={onNarrationLocaleChange}
+          family={isGameplay ? "gameplay" : "faceless"}
+          onDone={closeLanguagePicker}
+        />
+      </PickerModal>
+
+      <PickerModal
         open={picker === "advanced"}
         onClose={() => setPicker(null)}
         size="wide"
+        icon={Settings2}
         title="Visual motion"
         description={
           videoType === "moving"

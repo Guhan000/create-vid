@@ -259,6 +259,9 @@
 @utility z-toast { z-index: 60; }
 @utility z-tooltip { z-index: 70; }
 
+/* Flag emoji for the language picker (font loaded in app/dashboard/create/layout.tsx). */
+@utility font-cv-flag { font-family: var(--font-cv-flag), "Apple Color Emoji", "Segoe UI Emoji", sans-serif; }
+
 /* Motion durations → duration-fast / duration-base / duration-slow */
 @utility duration-fast { transition-duration: var(--cv-duration-fast); }
 @utility duration-base { transition-duration: var(--cv-duration-base); }
