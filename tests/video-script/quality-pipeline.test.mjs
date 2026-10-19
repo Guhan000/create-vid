@@ -10,7 +10,7 @@ const { scriptRollout } = await loadScriptModule("lib/video-script/rollout.ts");
 const { parseProductionPlan } = await loadScriptModule("lib/video-script/production-plan.ts");
 const { evaluateBenchmark, QUALITY_DIMENSIONS } = await loadScriptModule("lib/video-quality/benchmark.ts");
 const { validateVisualReview } = await loadScriptModule("lib/video-quality/visual-review.ts");
-const { mp4VideoDuration, assertPresenterClipCoversSpeech, assertPresenterClipPlaybackPace } = await loadScriptModule("lib/video-quality/mp4-duration.ts");
+const { mp4VideoDuration, StreamingMp4Duration, assertPresenterClipCoversSpeech, assertPresenterClipPlaybackPace } = await loadScriptModule("lib/video-quality/mp4-duration.ts");
 const { buildStockSearchQueries } = await loadScriptModule("lib/stock-video/query.ts");
 let editRow, editWrites = 0, editReadError = false;
 globalThis.__editDb = { from: () => {
@@ -179,6 +179,14 @@ test("MP4 duration comes from video media clock; malformed boxes are rejected", 
   const mdhd = Buffer.alloc(24); mdhd.writeUInt32BE(1000, 12); mdhd.writeUInt32BE(6250, 16);
   const video = box("moov", box("trak", box("mdia", box("hdlr", handler), box("mdhd", mdhd))));
   assert.equal(mp4VideoDuration(video), 6.25);
+  const mdat = box("mdat", Buffer.alloc(2000));
+  const streamed = Buffer.concat([mdat, video]);
+  const probe = new StreamingMp4Duration();
+  for (let offset = 0; offset < streamed.length; offset += 3) probe.push(streamed.subarray(offset, offset + 3));
+  assert.equal(probe.finish(), 6.25, "MP4 metadata can be found after streamed video payload");
+  const incomplete = new StreamingMp4Duration();
+  incomplete.push(streamed.subarray(0, mdat.length + 4));
+  assert.throws(() => incomplete.finish(), /missing or truncated/);
   assert.doesNotThrow(() => assertPresenterClipCoversSpeech(6.25, 6.8));
   assert.throws(() => assertPresenterClipCoversSpeech(6.25, 7.2), /truncates narration/);
   assert.doesNotThrow(() => assertPresenterClipPlaybackPace(9.2, 10));

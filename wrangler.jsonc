@@ -4,6 +4,9 @@
   "main": ".open-next/worker.js",
   "compatibility_date": "2026-08-13",
   "compatibility_flags": ["nodejs_compat"],
+  "limits": {
+    "cpu_ms": 120000
+  },
   "observability": {
     "logs": {
       "enabled": true,

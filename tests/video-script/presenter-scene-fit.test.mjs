@@ -10,7 +10,7 @@ const mocks = [{ name: "presenter-fit-boundaries", setup(build) {
     ? "export default class OpenAI { chat = { completions: { create: async (request) => { globalThis.__presenterFitTest.modelCalls++; return { choices: [{ finish_reason: 'stop', message: { content: JSON.stringify({ voiceover: globalThis.__presenterFitTest.revisions.shift() }) } }] }; } } }; }"
     : "export const synthesizeSpeechToTargetDurationMp3 = async (params) => { globalThis.__presenterFitTest.speechCalls.push(params); return { buffer: Buffer.from([1]), audioDurationSecs: globalThis.__presenterFitTest.durations.shift(), modelId: 'eleven_v3', voiceSpeed: 1 }; };" }));
 } }];
-const { fitPresenterSceneSpeech, PresenterSceneTimingError } = await loadScriptModule("lib/video-script/fit-presenter-scene.ts", mocks);
+const { fitPresenterSceneSpeech } = await loadScriptModule("lib/video-script/fit-presenter-scene.ts", mocks);
 const tamil = "இது ஒரு பெரிய கதையின் முக்கியமான தருணம் இப்போது நடந்தது.";
 const shortTamil = "இப்போது முக்கியமான தருணம் நடந்தது.";
 const base = { text: tamil, elevenLabsVoiceId: "voice", targetDurationSeconds: 9.2,
@@ -30,10 +30,16 @@ assert.equal(result.speech.audioDurationSecs, 9.4);
 assert.equal(state.modelCalls, 1);
 assert.equal(state.speechCalls.at(-1).narrationLocale, "ta-IN");
 
-state.durations = [12.5, 11.5, 10.8];
-state.revisions = [shortTamil, "முக்கியமான தருணம் நடந்தது."];
-await assert.rejects(fitPresenterSceneSpeech(base), PresenterSceneTimingError);
-assert.equal(state.modelCalls, 3);
+state.durations = [12.5, 11.5, 10.8, 9.3];
+state.revisions = [shortTamil, "முக்கியமான தருணம் நடந்தது.", "தருணம் நடந்தது."];
+result = await fitPresenterSceneSpeech(base);
+assert.equal(result.speech.audioDurationSecs, 9.3, "a third measured rewrite can rescue a previously failing scene");
+assert.equal(state.modelCalls, 4);
+
+state.durations = [12.5, 11.5, 10.8, 10.6, 10.5];
+state.revisions = [shortTamil, "முக்கியமான தருணம் நடந்தது.", "தருணம் நடந்தது.", "நடந்தது."];
+await assert.rejects(fitPresenterSceneSpeech(base), /10\.5s.*4 revisions/);
+assert.equal(state.modelCalls, 8);
 
 state.durations = [12.5];
 state.revisions = [tamil];
