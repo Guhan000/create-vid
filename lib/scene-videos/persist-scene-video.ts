@@ -1,11 +1,14 @@
 import { generatePVideoUrl, P_VIDEO_MODEL_ID, P_VIDEO_2_MODEL_ID, type PVideoResolution } from "@/lib/replicate/p-video";
 import { buildGenerationAssetKey, versionedFilename } from "@/lib/r2/object-keys";
-import { uploadPublicVideo } from "@/lib/r2/upload-public-video";
+import { uploadPublicVideoStream } from "@/lib/r2/upload-public-video";
 import { buildImageStylePrompt } from "@/lib/video-styles/catalog";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { mp4VideoDuration } from "@/lib/video-quality/mp4-duration";
+import { StreamingMp4Duration } from "@/lib/video-quality/mp4-duration";
 import { fitEditedClip } from "@/lib/remotion/edit-decisions";
 import { continuesPlannedVisual } from "@/lib/scene-images/continuity";
+
+/** Covers the streamed download + R2 upload; also reserved before the step deadline. */
+const SCENE_VIDEO_TRANSFER_MS = 180_000;
 
 export type SceneVideoResult = {
   sceneIndex: number;
@@ -103,13 +106,17 @@ export async function generateAndPersistSceneVideo(params: {
       lastFrameImageUrl = data.scenes?.find((scene) => scene.index === params.sceneIndex + 1)?.image?.url;
     }
   }
+  const sceneIdPadded = String(params.sceneIndex).padStart(2, "0");
+  const minimumFrames = params.minimumDurationSeconds !== undefined
+    ? Math.ceil(params.minimumDurationSeconds * 30) : null;
+
   async function candidate(durationSeconds: number) {
     const result = await generatePVideoUrl({
       job: {
         generationId: params.generationId,
-        jobKey: `video:scene-${String(params.sceneIndex).padStart(2, "0")}:d${durationSeconds}`,
+        jobKey: `video:scene-${sceneIdPadded}:d${durationSeconds}`,
       },
-      resumeReserveMs: 120_000,
+      resumeReserveMs: SCENE_VIDEO_TRANSFER_MS,
       modelId: useV2 ? P_VIDEO_2_MODEL_ID : P_VIDEO_MODEL_ID,
       lastFrameImageUrl: useV2 ? lastFrameImageUrl : undefined,
       saveAudio: false,
@@ -127,50 +134,58 @@ export async function generateAndPersistSceneVideo(params: {
       promptUpsampling: true,
     });
 
-    const downloadRes = await fetch(result.videoUrl, { signal: AbortSignal.timeout(60_000) });
+    // Stream into R2 instead of buffering: whole 1080p clips, two at a time,
+    // pushed the shared executor isolate past 128 MB (Cloudflare 1102).
+    const downloadRes = await fetch(result.videoUrl, { signal: AbortSignal.timeout(SCENE_VIDEO_TRANSFER_MS) });
     if (!downloadRes.ok) {
       throw new Error(
         `Failed to download P-Video clip (${downloadRes.status} ${downloadRes.statusText}).`,
       );
     }
-    const arrayBuffer = await downloadRes.arrayBuffer();
-    if (arrayBuffer.byteLength === 0) {
-      throw new Error("P-Video returned an empty video body.");
+    if (!downloadRes.body) throw new Error("P-Video returned an empty video body.");
+
+    const objectKey = buildGenerationAssetKey({
+      userId: params.userId,
+      generationId: params.generationId,
+      filename: versionedFilename(`scene-${sceneIdPadded}-video.mp4`, result.predictionId),
+    });
+    const durationProbe = minimumFrames !== null ? new StreamingMp4Duration() : null;
+    let sourceDurationSeconds: number | undefined;
+    let tooShort: unknown = null;
+    try {
+      const videoUrl = await uploadPublicVideoStream({
+        objectKey,
+        body: downloadRes.body,
+        onChunk: durationProbe ? (chunk) => durationProbe.push(chunk) : undefined,
+        beforeComplete: () => {
+          if (!durationProbe || minimumFrames === null) return;
+          sourceDurationSeconds = durationProbe.finish();
+          // Reject an undersized clip before its upload completes.
+          try { fitEditedClip(sourceDurationSeconds, minimumFrames); }
+          catch (error) { tooShort = error; throw error; }
+        },
+      });
+      return { result, objectKey, videoUrl, sourceDurationSeconds, tooShort: null };
+    } catch (error) {
+      if (error === tooShort) return { result, objectKey, videoUrl: null, sourceDurationSeconds, tooShort };
+      throw error;
     }
-    const sourceDurationSeconds = params.minimumDurationSeconds !== undefined
-      ? mp4VideoDuration(new Uint8Array(arrayBuffer)) : undefined;
-    return { result, arrayBuffer, sourceDurationSeconds };
   }
 
   let requestedDuration = Math.round(params.durationSeconds);
   let selected = await candidate(requestedDuration);
-  if (params.minimumDurationSeconds !== undefined) {
-    const frames = Math.ceil(params.minimumDurationSeconds * 30);
-    try { fitEditedClip(selected.sourceDurationSeconds!, frames); }
-    catch (error) {
-      // One bounded replacement for a successfully generated but undersized clip.
-      // Provider/safety failures above are never bypassed by a second model call.
-      const maxDuration = useV2 ? 20 : 10;
-      // Asking for the same capped length again would pay for an identical clip.
-      if (requestedDuration >= maxDuration) throw error;
-      requestedDuration = Math.min(maxDuration, requestedDuration + 1);
-      selected = await candidate(requestedDuration);
-      fitEditedClip(selected.sourceDurationSeconds!, frames);
-    }
+  if (selected.tooShort) {
+    // One bounded replacement for a successfully generated but undersized clip.
+    // Provider/safety failures above are never bypassed by a second model call.
+    const maxDuration = useV2 ? 20 : 10;
+    // Asking for the same capped length again would pay for an identical clip.
+    if (requestedDuration >= maxDuration) throw selected.tooShort;
+    requestedDuration = Math.min(maxDuration, requestedDuration + 1);
+    selected = await candidate(requestedDuration);
+    if (selected.tooShort) throw selected.tooShort;
   }
-  const { result: pVideoResult, arrayBuffer, sourceDurationSeconds } = selected;
-
-  const sceneIdPadded = String(params.sceneIndex).padStart(2, "0");
-  const objectKey = buildGenerationAssetKey({
-    userId: params.userId,
-    generationId: params.generationId,
-    filename: versionedFilename(`scene-${sceneIdPadded}-video.mp4`, pVideoResult.predictionId),
-  });
-  const videoUrl = await uploadPublicVideo({
-    objectKey,
-    body: Buffer.from(arrayBuffer),
-    contentType: "video/mp4",
-  });
+  const { result: pVideoResult, objectKey, videoUrl, sourceDurationSeconds } = selected;
+  if (!videoUrl) throw new Error("P-Video clip upload did not complete.");
 
   return {
     sceneIndex: params.sceneIndex,

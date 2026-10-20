@@ -40,6 +40,12 @@ const RENDER_RETRY: WorkflowStepConfig = {
 const PERSIST_RETRY: WorkflowStepConfig = {
   retries: { limit: 2, delay: "5 seconds", backoff: "exponential" },
 };
+// Script generation is several sequential LLM calls in one long request, so
+// it is the step most often in flight when an executor isolate is evicted for
+// memory (Cloudflare 1102). Give the isolate pool time to recover.
+const SCRIPT_RETRY: WorkflowStepConfig = {
+  retries: { limit: 5, delay: "20 seconds", backoff: "exponential" },
+};
 const REPLICATE_P_VIDEO_CREATE_PACE = "12 seconds";
 const MAX_RENDER_ATTEMPTS = 3;
 const EXECUTOR_TIMEOUT_MS = 9.5 * 60 * 1000;
@@ -186,10 +192,15 @@ async function callExecutor(
   }
 
   if (!result || typeof result.ok !== "boolean") {
+    // Cloudflare answers with a bare "error code: 11xx" page when the executor
+    // Worker itself dies; 1102 means it exceeded its memory or CPU limit.
+    const platformCode = /error code: (1\d{3})/.exec(responseText)?.[1];
     return {
       ok: false,
       retriable: response.status >= 500,
-      message: `Workflow executor returned an invalid response from ${url} (${response.status}): ${stringifyForLog(result ?? responseText)}`,
+      message: platformCode
+        ? `Workflow executor at ${url} was stopped by Cloudflare (${response.status}, error ${platformCode}${platformCode === "1102" ? ": Worker exceeded its memory or CPU limit" : ""}).`
+        : `Workflow executor returned an invalid response from ${url} (${response.status}): ${stringifyForLog(result ?? responseText)}`,
     };
   }
 
@@ -1058,6 +1069,7 @@ export class VideoGenerationWorkflow extends WorkflowEntrypoint<
             generationMode: payload.generationMode,
           },
         },
+        SCRIPT_RETRY,
       );
 
       await executorStep(

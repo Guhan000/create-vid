@@ -17,7 +17,13 @@ const externalMocks = [{ name: "visual-boundaries", setup(build) {
     ? "export default class OpenAI { chat = {completions:{create: (request)=>globalThis.__visualTest.review(request)}} }"
     : path === "db"
     ? "export const createAdminClient = () => globalThis.__visualTest.db;"
-    : "export const uploadPublicImage = async (value) => globalThis.__visualTest.upload(value); export const uploadPublicVideo = uploadPublicImage;" }));
+    : `export const uploadPublicImage = async (value) => globalThis.__visualTest.upload(value); export const uploadPublicVideo = uploadPublicImage;
+      export const uploadPublicVideoStream = async (params) => {
+        const reader = params.body.getReader();
+        for (;;) { const { done, value } = await reader.read(); if (done) break; params.onChunk?.(value); }
+        params.beforeComplete?.();
+        return uploadPublicImage(params);
+      };` }));
 } }];
 const { prepareVisualAnchor } = await loadScriptModule("lib/scene-images/visual-anchor.ts", externalMocks);
 const { generateAndPersistSceneImage } = await loadScriptModule("lib/scene-images/persist-scene-image.ts", externalMocks);
