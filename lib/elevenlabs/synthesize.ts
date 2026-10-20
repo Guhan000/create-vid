@@ -8,10 +8,11 @@ import {
 import { readableStreamToBuffer } from "./stream-to-buffer";
 import {
   generationNarrationModel,
-  timedSpeechModel,
+  timedSpeechModelFor,
   supportsPerformanceTags,
   supportsNarrationLanguage,
 } from "./model-routing";
+import { countNarrationUnits, narrationProfile } from "@/lib/video-script/locale";
 import { performanceProfile } from "./performance-profile";
 import { readGenerationAudioContext } from "@/lib/video-generations/audio-context";
 import type { VoiceDirectionMetadata } from "./voice-step-result";
@@ -41,6 +42,8 @@ const TARGET_TTS_WORDS_PER_SECOND = 3.35;
 // measured audio and revise text if the selected voice still misses the slot.
 const MIN_TTS_SPEED = 0.75;
 const MAX_TTS_SPEED = 1.08;
+/** ElevenLabs' own upper bound for the speed setting; last-resort fits only. */
+export const MAX_FALLBACK_TTS_SPEED = 1.15;
 
 function id3v2TagSize(buffer: Buffer): number {
   if (
@@ -75,24 +78,25 @@ export function estimateElevenLabsMp3DurationSeconds(
   return (audioBytes * 8) / ELEVEN_TTS_BITRATE_BITS_PER_SECOND;
 }
 
-function countSpokenWords(text: string): number {
-  return text.match(/[A-Za-z0-9]+(?:'[A-Za-z0-9]+)?/g)?.length ?? 0;
-}
-
-function clampVoiceSpeed(speed: number): number {
+function clampVoiceSpeed(speed: number, maxSpeed = MAX_TTS_SPEED): number {
   if (!Number.isFinite(speed) || speed <= 0) return 1;
-  return Math.max(MIN_TTS_SPEED, Math.min(MAX_TTS_SPEED, speed));
+  return Math.max(MIN_TTS_SPEED, Math.min(maxSpeed, speed));
 }
 
 function initialVoiceSpeed(params: {
   text: string;
   targetDurationSeconds: number;
+  locale: string;
+  maxSpeed?: number;
 }): number {
-  const words = countSpokenWords(params.text);
-  if (words === 0 || params.targetDurationSeconds <= 0) return 1;
-  const densitySpeed =
-    words / (params.targetDurationSeconds * TARGET_TTS_WORDS_PER_SECOND);
-  return clampVoiceSpeed(densitySpeed);
+  // Locale word segments, so Tamil, Hindi, CJK, etc. are not counted as zero
+  // English words. The timed model's natural rate scales with the locale's.
+  const units = countNarrationUnits(params.text, params.locale);
+  if (units === 0 || params.targetDurationSeconds <= 0) return 1;
+  const unitsPerSecond = TARGET_TTS_WORDS_PER_SECOND *
+    (narrationProfile(params.locale).unitsPerSecond / narrationProfile("en-US").unitsPerSecond);
+  const densitySpeed = units / (params.targetDurationSeconds * unitsPerSecond);
+  return clampVoiceSpeed(densitySpeed, params.maxSpeed);
 }
 
 /**
@@ -305,6 +309,8 @@ export async function synthesizeSpeechToTargetDurationMp3(params: {
   maxDurationSeconds?: number;
   /** Let the presenter scene fitter inspect measured audio before deciding whether to revise text. */
   allowTimingMismatch?: boolean;
+  /** Raise the speed cap (up to MAX_FALLBACK_TTS_SPEED) for last-resort fits. */
+  maxSpeed?: number;
   narrationLocale?: string;
   voiceDeliveryStyle?: VoiceDeliveryStyle;
 }): Promise<{
@@ -313,8 +319,10 @@ export async function synthesizeSpeechToTargetDurationMp3(params: {
   voiceSpeed: number;
   modelId: string;
 }> {
-  const languageCode = new Intl.Locale(params.narrationLocale ?? "en-US").language;
-  const modelId = languageCode === "en" ? timedSpeechModel() : "eleven_v3";
+  const locale = params.narrationLocale ?? "en-US";
+  const languageCode = new Intl.Locale(locale).language;
+  const modelId = timedSpeechModelFor(languageCode);
+  const maxSpeed = Math.min(MAX_FALLBACK_TTS_SPEED, params.maxSpeed ?? MAX_TTS_SPEED);
   if (modelId === "eleven_v3") {
     const baseText = directedSpeechText(params.text, params.voiceDeliveryStyle ?? "auto");
     let buffer = await synthesizeSpeechToMp3({
@@ -349,6 +357,8 @@ export async function synthesizeSpeechToTargetDurationMp3(params: {
   let voiceSpeed = initialVoiceSpeed({
     text: params.text,
     targetDurationSeconds: params.targetDurationSeconds,
+    locale,
+    maxSpeed,
   });
   let buffer = await synthesizeSpeechToMp3({
     text: params.text,
@@ -367,13 +377,15 @@ export async function synthesizeSpeechToTargetDurationMp3(params: {
   ) {
     const correctedSpeed = clampVoiceSpeed(
       voiceSpeed * (audioDurationSecs / params.targetDurationSeconds),
+      maxSpeed,
     );
     if (Math.abs(correctedSpeed - voiceSpeed) >= 0.03) {
       voiceSpeed = correctedSpeed;
       buffer = await synthesizeSpeechToMp3({
         text: params.text,
         elevenLabsVoiceId: params.elevenLabsVoiceId,
-        voiceSettings: { speed: voiceSpeed },
+        // Same delivery style as the first pass; only the speed changes.
+        voiceSettings: { speed: voiceSpeed, style: timedVoiceStyle(params.voiceDeliveryStyle ?? "auto") },
         modelId,
         languageCode,
       });

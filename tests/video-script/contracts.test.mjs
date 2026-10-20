@@ -54,7 +54,8 @@ const originalFetch = globalThis.fetch;
 globalThis.fetch = async () => { throw new Error("Network is forbidden in offline tests."); };
 const originalEnv = { ...process.env };
 const params = { prompt: "A quiet story about a red bicycle", scriptMode: false, durationSeconds: 30, videoStyle: null };
-const sceneText = "A young rider finds a red bicycle and carefully fixes its broken wheel at home.";
+// 14 words × 5 scenes = 70: inside both the standard (69-79) and directed (66-72) 30 s budgets.
+const sceneText = "A young rider finds a red bicycle and carefully fixes its wheel at home.";
 const script = { title: "The red bicycle", fullVoiceoverScript: Array(5).fill(sceneText).join(" "),
   scenes: Array.from({ length: 5 }, (_, i) => ({ index: i + 1, voiceover: sceneText, imagePrompt: "The same red bicycle in a warm workshop." })) };
 const completion = (value, finish_reason = "stop") => ({ choices: [{ finish_reason, message: { content: JSON.stringify(value) } }],
@@ -306,16 +307,37 @@ test("a repairable earlier multilingual draft survives a severely short final re
   assert.equal(requests.length, 3);
 });
 test("persisted locale reaches both orchestrators' shared script generator", async () => {
-  const text = Array(11).fill("வணக்கம்").join(" ");
+  // Faceless Tamil uses the directed budget: round(29.2 s × 1.6 × 0.955) = 45 units.
+  const text = Array(9).fill("வணக்கம்").join(" ");
   const localized = { ...script, scenes: script.scenes.map((scene) => ({ ...scene, voiceover: text })) };
   databaseRow = { narration_locale: "ta-IN", generator_family: "faceless", video_type: "moving", aspect: "9:16" };
   responses = [completion(localized)];
   const result = await persisted.generateVideoScriptForGeneration({ ...params, generationId: "test-generation" });
   assert.equal(result.narrationLocale, "ta-IN");
   assert.match(requests[0].messages[0].content, /ta-IN/);
+  assert.match(requests[0].messages[0].content, /42-48 spoken words total/);
   for (const path of ["inngest/generateVideo.ts", "lib/video-workflow/executor.ts"]) {
     assert.match(await readFile(path, "utf8"), /generateVideoScriptForGeneration/);
   }
+});
+test("narration budgets follow measured pace: directed faceless, standard gameplay, scaled non-English presenters", async () => {
+  const systemPromptFor = async (input) => {
+    requests = [];
+    responses = Array(3).fill(completion(script));
+    await generator.generateVideoScriptPack({ ...params, ...input }).catch(() => undefined);
+    return requests[0].messages[0].content;
+  };
+  // English: directed (voice director, ~2.36 w/s) vs standard (~2.47+ w/s).
+  assert.match(await systemPromptFor({ narrationPace: "directed" }), /66-72 spoken words total/);
+  assert.match(await systemPromptFor({ narrationPace: "standard" }), /69-79 spoken words total/);
+  assert.match(await systemPromptFor({}), /69-79 spoken words total/);
+  // Presenter budgets ignore pace: lip-sync clips have their own tail buffer.
+  assert.match(await systemPromptFor({ visualMode: "talking_character", narrationPace: "directed" }), /55-70 spoken words total/);
+  // Non-English talking characters get the same ~16% reduction English does:
+  // round(30 s × 1.6 units/s × 62/74) = 40 → 38-42 (it used to be the full 57).
+  assert.match(await systemPromptFor({ visualMode: "talking_character", narrationLocale: "ta-IN" }), /38-42 spoken words total/);
+  // Telugu has a measured candidate rate (1.3), not the English 2.47 default.
+  assert.equal(locale.narrationProfile("te").unitsPerSecond, 1.3);
 });
 test("missing persisted generation fails before any paid request", async () => {
   databaseRow = null;

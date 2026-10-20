@@ -49,8 +49,13 @@ const { Scene } = await loadScriptModule("remotion/Scene.tsx", [{ name: "render-
     export const spring=()=>1, interpolate=()=>0.5;` }));
 } }]);
 let row, requests, uploads, failProvider, failTransportAt, reviewScores, reviewRecords, videoDurations, imageLengthHeader, headLengthHeader;
-// The paid-job ledger is exercised in workflow-errors.test.mjs; here it is empty.
-const jobsLedger = { select: () => jobsLedger, eq: () => jobsLedger, maybeSingle: async () => ({ data: null, error: null }),
+let moderatedCreates, safeRewrites, safeRewriteRequests, ledgerRows;
+const MODERATION_ERROR = "The input or output was flagged as sensitive. Please try again with different inputs. (E005)";
+// The paid-job ledger is exercised in workflow-errors.test.mjs; here it only
+// answers lookups for rows a test seeds (keyed by job_key).
+let ledgerKey = null;
+const jobsLedger = { select: () => jobsLedger, eq: (column, value) => { if (column === "job_key") ledgerKey = value; return jobsLedger; },
+  maybeSingle: async () => ({ data: ledgerRows[ledgerKey] ?? null, error: null }),
   upsert: async () => ({ error: null }), delete: () => jobsLedger, then: (resolve) => Promise.resolve({ error: null }).then(resolve) };
 const db = { from: (table) => {
   if (table === "video_generation_jobs") return jobsLedger;
@@ -65,7 +70,14 @@ const db = { from: (table) => {
   return q;
 } };
 globalThis.__visualTest = { db, upload: (value) => { if (failTransportAt === "upload") throw new TypeError("fetch failed"); uploads.push(value); return `https://stored.example/${value.objectKey}`; },
-  review: async () => ({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify({ scores: Object.fromEntries(["identity","anatomy","artifacts","composition","relevance","temporalConsistency"].map((key) => [key, reviewScores.shift() ?? 5])), reasons: [], focalPoint: { x: 0.3, y: 0.4 } }) } }] }) };
+  review: async (request) => request.response_format?.json_schema?.name === "safe_image_prompt_v1"
+    ? (() => {
+        safeRewriteRequests.push(request);
+        const next = safeRewrites.shift();
+        if (next instanceof Error) throw next;
+        return { choices: [{ finish_reason: "stop", message: { content: JSON.stringify({ prompt: next }) } }] };
+      })()
+    : ({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify({ scores: Object.fromEntries(["identity","anatomy","artifacts","composition","relevance","temporalConsistency"].map((key) => [key, reviewScores.shift() ?? 5])), reasons: [], focalPoint: { x: 0.3, y: 0.4 } }) } }] }) };
 const originalFetch = globalThis.fetch;
 const originalEnv = { ...process.env };
 globalThis.fetch = async (url, options) => {
@@ -73,7 +85,15 @@ globalThis.fetch = async (url, options) => {
     if (failTransportAt === "create") throw new TypeError("fetch failed", { cause: Object.assign(new Error("connection reset"), { code: "ECONNRESET" }) });
     requests.push({ url, ...JSON.parse(options.body) });
     if (failProvider) return new Response("Rejected", { status: 422 });
+    if (moderatedCreates > 0) {
+      moderatedCreates -= 1;
+      return Response.json({ id: `prediction-${requests.length}`, status: "failed", error: MODERATION_ERROR, urls: {} });
+    }
     return Response.json({ id: `prediction-${requests.length}`, status: "succeeded", output: "https://output.example/asset", urls: {} });
+  }
+  if (String(url).startsWith("https://api.replicate.com/v1/predictions/")) {
+    // A recorded prediction from an earlier run: it was the rejected one.
+    return Response.json({ id: String(url).split("/").at(-1), status: "failed", error: MODERATION_ERROR, urls: {} });
   }
   if (url === "https://output.example/asset") {
     if (failTransportAt === "download") throw new TypeError("fetch failed");
@@ -347,12 +367,54 @@ test("two short video candidates fail without uploading an unusable clip", async
   await assert.rejects(generateAndPersistSceneVideo({ ...videoParams, durationSeconds: 3, minimumDurationSeconds: 3 }), /replace/);
   assert.equal(requests.length, 2); assert.equal(uploads.length, 0);
 });
+test("a safety-filtered scene image gets one neutral rewrite under its own job key", async () => {
+  // Production 04/10: one E005 scene image failed a whole full-AI video.
+  moderatedCreates = 1;
+  safeRewrites = ["A rider kneels beside a bicycle with a bent wheel on a quiet road, calm aftermath, soft light"];
+  const result = await generateAndPersistSceneImage(imageParams);
+  assert.equal(requests.length, 2);
+  assert.equal(safeRewriteRequests.length, 1);
+  assert.match(safeRewriteRequests[0].messages[1].content, /A rider checks the bicycle/);
+  assert.equal(requests[1].input.prompt, result.prompt, "the stored prompt is the one actually sent");
+  assert.match(result.prompt, /^A rider kneels beside a bicycle/);
+  assert.equal(uploads.length, 1);
+});
+test("a second safety rejection still fails the scene with the provider's verdict", async () => {
+  moderatedCreates = 2;
+  safeRewrites = ["A calm rider beside a bicycle"];
+  await assert.rejects(generateAndPersistSceneImage(imageParams), /flagged as sensitive|content filter/);
+  assert.equal(requests.length, 2, "exactly one extra image, never a loop");
+  assert.equal(uploads.length, 0);
+});
+test("if the prompt cannot be rewritten, the original rejection is reported", async () => {
+  moderatedCreates = 1;
+  safeRewrites = [new Error("rewrite model unavailable")];
+  await assert.rejects(generateAndPersistSceneImage(imageParams), /flagged as sensitive|content filter/);
+  assert.equal(requests.length, 1);
+});
+test("a re-run after a recorded rejection skips the known-rejected prompt", async () => {
+  // The step paused or was retried after the safe attempt began; a recorded
+  // failed prediction would otherwise be recreated with the same bad prompt.
+  ledgerRows["image:scene-02:q0:safe"] = { external_id: "prediction-old", model_id: "black-forest-labs/flux-2-pro", data: null, created_at: new Date().toISOString() };
+  safeRewrites = ["A calm rider beside a bicycle"];
+  const result = await generateAndPersistSceneImage(imageParams);
+  assert.equal(requests.length, 1, "only the rewritten prompt is paid for");
+  assert.equal(requests[0].input.prompt, "A calm rider beside a bicycle");
+  assert.equal(result.prompt, "A calm rider beside a bicycle");
+});
+test("non-moderation provider errors are not rewritten", async () => {
+  failProvider = true;
+  await assert.rejects(generateAndPersistSceneImage(imageParams));
+  assert.equal(safeRewriteRequests.length, 0);
+  assert.equal(requests.length, 1);
+});
 
 try {
   for (const { name, run } of cases) {
     for (const key of Object.keys(process.env)) if (key.startsWith("VIDEO_FLUX3_") || key.startsWith("VIDEO_PVIDEO2_") || key === "VIDEO_VISUAL_QA_ENABLED" || key === "VIDEO_DIRECTED_STILL_MOTION_ENABLED") delete process.env[key];
     process.env.REPLICATE_API_TOKEN = "offline-test";
     requests = []; uploads = []; failProvider = false; failTransportAt = null; reviewScores = []; reviewRecords = []; videoDurations = []; imageLengthHeader = false; headLengthHeader = false;
+    moderatedCreates = 0; safeRewrites = []; safeRewriteRequests = []; ledgerRows = {}; ledgerKey = null;
     row = { user_id: "user", generator_family: "faceless", video_type: "moving", aspect: "9:16", video_style: null, production_plan: null, visual_anchor: null,
       scenes: [{ index: 1, imagePrompt: "A rider in a red coat" }, { index: 2, image: { url: "https://stored.example/second.webp" } }] };
     await run(); console.log(`PASS ${name}`);

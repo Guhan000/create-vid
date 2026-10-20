@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { loadScriptModule } from "../../scripts/load-script-module.mjs";
 
-const scenarios = { response: null, transcript: null, calls: [], speech: 0, filenames: [] };
+const scenarios = { response: null, transcript: null, calls: [], speech: 0, filenames: [], timedCalls: [] };
 globalThis.__narrationTest = scenarios;
 const mocks = [{ name: "narration-boundaries", setup(build) {
   build.onResolve({ filter: /^openai$/ }, () => ({ path: "openai", namespace: "mock" }));
@@ -10,7 +10,8 @@ const mocks = [{ name: "narration-boundaries", setup(build) {
     path === "openai" ? "export default class OpenAI {chat={completions:{create:(request)=>globalThis.__narrationTest.response(request)}}}" :
     path.endsWith("synthesize") ? `
       export const estimateElevenLabsMp3DurationSeconds=()=>29;
-      export const synthesizeSpeechToTargetDurationMp3=async()=>{globalThis.__narrationTest.speech++;return {buffer:Buffer.from([1]),modelId:'timed',audioDurationSecs:29,voiceSpeed:1}};
+      export const MAX_FALLBACK_TTS_SPEED=1.15;
+      export const synthesizeSpeechToTargetDurationMp3=async(p)=>{globalThis.__narrationTest.speech++;globalThis.__narrationTest.timedCalls.push(p);return {buffer:Buffer.from([1]),modelId:'timed',audioDurationSecs:29,voiceSpeed:1.12}};
       export const synthesizeExpressiveStoryToMp3=async()=>{globalThis.__narrationTest.speech++;return {buffer:Buffer.from([1]),modelId:'expressive',direction:null}};` :
     path.endsWith("persist-voice-audio") ? "export const persistVoiceMp3=async({filename})=>{globalThis.__narrationTest.filenames.push(filename);return {audioUrl:`https://audio.example/${filename}`,audioObjectKey:filename,mastering:null}}" :
     "export const transcribeAudioFromUrl=async()=>Array.isArray(globalThis.__narrationTest.transcript)?globalThis.__narrationTest.transcript.shift():globalThis.__narrationTest.transcript" }));
@@ -65,8 +66,38 @@ assert.equal(twiceRevised.voice.audioObjectKey, "voice-revised-2.mp3");
 assert.deepEqual(scenarios.filenames, ["voice-revised-1.mp3", "voice-revised-1.mp3", "voice-revised-2.mp3"]);
 assert.equal(scenarios.speech, 3);
 
-scenarios.transcript = [transcript(35), transcript(34)];
+// Rewrites alone stuck at 35 s / 34 s (the production 33-for-30 failure mode):
+// one speed-controlled retake of the closest text fits.
+scenarios.filenames = [];
+scenarios.transcript = [transcript(35), transcript(34), transcript(29)];
+const retaken = await reconcileNarrationTiming({ ...params, transcript: transcript(24) });
+assert.equal(retaken.revised, true);
+assert.equal(retaken.voice.audioObjectKey, "voice-revised-timed.mp3");
+assert.equal(retaken.voice.modelId, "timed");
+assert.equal(retaken.voice.voiceSpeed, 1.12);
+assert.equal(retaken.transcript.audioDurationSecs, 29);
+assert.deepEqual(scenarios.filenames, ["voice-revised-1.mp3", "voice-revised-2.mp3", "voice-revised-timed.mp3"]);
+const retakeCall = scenarios.timedCalls.at(-1);
+assert.equal(retakeCall.maxSpeed, 1.15);
+assert.equal(retakeCall.targetDurationSeconds, 29.2);
+assert.equal(retakeCall.text, retaken.script.fullVoiceoverScript);
+
+// The retake misses too, but one attempt is within the widened ±12% render tempo.
+scenarios.transcript = [transcript(35), transcript(33.3), transcript(36)];
+const widened = await reconcileNarrationTiming({ ...params, transcript: transcript(24) });
+assert.equal(widened.revised, true);
+assert.equal(widened.transcript.audioDurationSecs, 33.3);
+assert.equal(widened.voice.audioObjectKey, "voice-revised-2.mp3");
+
+// The original take can be the accepted one; it keeps its script unchanged.
+scenarios.transcript = [transcript(35), transcript(35.5), transcript(36)];
+const keptOriginal = await reconcileNarrationTiming({ ...params, transcript: transcript(26.8) });
+assert.equal(keptOriginal.revised, false);
+assert.equal(keptOriginal.script, script);
+
+// Nothing within ±12%: still a clear, non-retriable timing failure.
+scenarios.transcript = [transcript(35), transcript(34), transcript(36)];
 await assert.rejects(reconcileNarrationTiming({ ...params, transcript: transcript(24) }),
-  (error) => error instanceof NarrationTimingFitError && /after 2 revisions/.test(error.message));
+  (error) => error instanceof NarrationTimingFitError && /after 2 revisions and a speed-controlled retake/.test(error.message));
 delete globalThis.__narrationTest;
 console.log("Narration reconciliation: fixed-duration retiming, two corrections, multilingual and failure paths passed.");

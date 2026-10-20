@@ -21,12 +21,21 @@ export type NarrationFamily = "faceless" | "gameplay" | "avatar" | "talking_char
 export function generationNarrationModel(family: NarrationFamily, locale: string): string {
   const language = new Intl.Locale(locale).language;
   if (family === "avatar" || family === "talking_character") {
-    return language === "en" ? timedSpeechModel() : "eleven_v3";
+    return timedSpeechModelFor(language);
   }
   if (family !== "faceless") return "eleven_v3";
   const configured = activeFacelessNarrationModel();
   // The configured long-form model may cover fewer languages than the catalog.
   return supportsNarrationLanguage(configured, language) ? configured : "eleven_v3";
+}
+/**
+ * Duration-locked speech needs ElevenLabs' speed setting, which Eleven v3/v4
+ * do not support. Use the timed model wherever it covers the language; only
+ * languages it lacks (e.g. Hebrew, Telugu, Armenian) fall back to v3 + pacing cues.
+ */
+export function timedSpeechModelFor(language: string): string {
+  const timed = timedSpeechModel();
+  return supportsNarrationLanguage(timed, language) ? timed : "eleven_v3";
 }
 export function timedSpeechModel(): string {
   return configuredModel(

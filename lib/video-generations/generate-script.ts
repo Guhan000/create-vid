@@ -15,7 +15,9 @@ export async function generateVideoScriptForGeneration(
     .eq("id", params.generationId)
     .single();
   if (error || !data) throw new Error("Could not load narration settings for this generation.");
+  // Faceless narration goes through the voice director and speaks slower.
   const input = { ...params, narrationLocale: data.narration_locale,
+    narrationPace: data.generator_family === "faceless" ? "directed" as const : "standard" as const,
     planningEligible: data.generator_family === "faceless", mediaMode: data.video_type ?? undefined, aspect: data.aspect };
   if (input.planningEligible && process.env.VIDEO_SHOT_EDITING_ENABLED === "true" && process.env.VIDEO_SCRIPT_PLANNING_ENABLED !== "true") {
     // Configuration errors fail identically on every retry.

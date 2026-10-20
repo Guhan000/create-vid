@@ -22,6 +22,7 @@ import { isVideoQualityFailure } from "@/lib/video-quality/errors";
 import {
   isContentModerationMessage,
   isPermanentHttpStatus,
+  permanentStepError,
   stepErrorKind,
 } from "@/lib/video-workflow/errors";
 import {
@@ -498,6 +499,14 @@ async function runAction(request: VideoWorkflowExecutorRequest): Promise<unknown
         request.payload.errorMessage,
       );
       return { ok: true };
+
+    default:
+      // A workflow deployed ahead of this executor sends actions it does not
+      // know yet. Answering {ok:true, data:undefined} let the workflow crash
+      // later on an undefined script ("reading 'title'"); fail clearly instead.
+      throw permanentStepError(
+        `Unknown executor action "${String((request as { action?: unknown }).action)}"; deploy the executor before the workflow.`,
+      );
   }
 }
 

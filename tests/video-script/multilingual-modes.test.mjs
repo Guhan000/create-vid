@@ -36,8 +36,13 @@ for (const family of ["faceless", "gameplay", "avatar", "talking_character"]) {
 assert.equal(locale.isAvailableNarrationLocale("bn-IN"), true);
 assert.equal(locale.isAvailableNarrationLocale("xx"), false);
 assert.ok(locale.NARRATION_CANDIDATE_OPTIONS.some((option) => option.locale === "bn"));
-assert.equal(models.generationNarrationModel("avatar", "hi-IN"), "eleven_v3");
-assert.equal(models.generationNarrationModel("talking_character", "ar-SA"), "eleven_v3");
+// Presenter speech needs speed control (v3 has none): Turbo wherever it covers
+// the language, v3 + pacing cues only for languages it lacks.
+assert.equal(models.generationNarrationModel("avatar", "hi-IN"), "eleven_turbo_v2_5");
+assert.equal(models.generationNarrationModel("talking_character", "ar-SA"), "eleven_turbo_v2_5");
+assert.equal(models.generationNarrationModel("talking_character", "ta-IN"), "eleven_turbo_v2_5");
+assert.equal(models.generationNarrationModel("talking_character", "he-IL"), "eleven_v3");
+assert.equal(models.generationNarrationModel("avatar", "te"), "eleven_v3");
 assert.equal(models.generationNarrationModel("gameplay", "ja-JP"), "eleven_v3");
 assert.equal(models.generationNarrationModel("avatar", "en-US"), "eleven_turbo_v2_5");
 process.env.VIDEO_STORY_VOICE_ENABLED = "true";

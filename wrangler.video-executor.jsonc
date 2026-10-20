@@ -1,3 +1,6 @@
+// Build and deploy ONLY through `npm run video-executor:*` (scripts/video-executor.mjs).
+// A plain `wrangler deploy` bundles with browser resolution: the AWS SDK's
+// browser XML parser needs DOMParser, and every R2 multipart upload breaks.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "creatvid-video-executor",

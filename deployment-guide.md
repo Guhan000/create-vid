@@ -517,5 +517,9 @@ npm run credits-scheduler:deploy
 npm run social-scheduler:secrets:prod
 npm run social-scheduler:deploy
 
+npm run video-executor:secrets:prod
+npm run video-executor:deploy
+npm run video-workflow:deploy
+
 npm run video-workflow:secrets:prod
 npm run video-workflow:deploy

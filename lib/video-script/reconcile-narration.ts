@@ -2,7 +2,7 @@ import OpenAI from "openai";
 import type { TranscriptionStepResult } from "@/lib/captions/types";
 import { persistVoiceMp3 } from "@/lib/elevenlabs/persist-voice-audio";
 import { transcribeAudioFromUrl } from "@/lib/elevenlabs/speech-to-text";
-import { estimateElevenLabsMp3DurationSeconds, synthesizeExpressiveStoryToMp3, synthesizeSpeechToTargetDurationMp3 } from "@/lib/elevenlabs/synthesize";
+import { estimateElevenLabsMp3DurationSeconds, MAX_FALLBACK_TTS_SPEED, synthesizeExpressiveStoryToMp3, synthesizeSpeechToTargetDurationMp3 } from "@/lib/elevenlabs/synthesize";
 import type { VoiceDeliveryStyle } from "@/lib/elevenlabs/delivery-style";
 import type { VoiceoverStepResult } from "@/lib/elevenlabs/voice-step-result";
 import { attachProductionPlan } from "./plan-script";
@@ -13,7 +13,16 @@ import type { VideoScriptPack } from "./types";
 // scales the voice, scene boundaries and caption timestamps by the same ratio.
 const MIN_NATURAL_PLAYBACK_RATE = 0.92;
 const MAX_NATURAL_PLAYBACK_RATE = 1.08;
+// Last resort only, after the text rewrites and a speed-controlled retake have
+// both missed: the renderer retimes voice, scenes and captions together.
+// Shot editing still covers 1.12× (minimum shot counts reach 37/72/102 s).
+const MIN_FALLBACK_PLAYBACK_RATE = 0.88;
+const MAX_FALLBACK_PLAYBACK_RATE = 1.12;
 const MAX_TIMING_REVISIONS = 2;
+
+type PlaybackWindow = { min: number; max: number };
+const NATURAL_WINDOW: PlaybackWindow = { min: MIN_NATURAL_PLAYBACK_RATE, max: MAX_NATURAL_PLAYBACK_RATE };
+const FALLBACK_WINDOW: PlaybackWindow = { min: MIN_FALLBACK_PLAYBACK_RATE, max: MAX_FALLBACK_PLAYBACK_RATE };
 
 export class NarrationTimingFitError extends Error {
   constructor(message: string) {
@@ -22,18 +31,27 @@ export class NarrationTimingFitError extends Error {
   }
 }
 
-export function narrationTimingIssue(transcript: TranscriptionStepResult, targetSeconds: number): string | null {
+export function narrationTimingIssue(
+  transcript: TranscriptionStepResult,
+  targetSeconds: number,
+  window: PlaybackWindow = NATURAL_WINDOW,
+): string | null {
   const spoken = transcript.words.filter((word) => word.type === "word" && Number.isFinite(word.start) && Number.isFinite(word.end) && word.end > word.start);
   const duration = transcript.audioDurationSecs ?? spoken.at(-1)?.end;
   if (!duration || !Number.isFinite(duration) || !spoken.length || !Number.isFinite(targetSeconds) || targetSeconds <= 0)
     return "Narration timing could not be measured.";
   if (spoken.at(-1)!.end > duration + 0.1) return "The final spoken word exceeds the measured audio duration.";
   const playbackRate = duration / targetSeconds;
-  if (playbackRate > MAX_NATURAL_PLAYBACK_RATE) return `Narration runs ${duration.toFixed(1)}s for a ${targetSeconds}s video.`;
-  if (playbackRate < MIN_NATURAL_PLAYBACK_RATE) return `Narration leaves ${(targetSeconds - duration).toFixed(1)}s unused.`;
+  if (playbackRate > window.max) return `Narration runs ${duration.toFixed(1)}s for a ${targetSeconds}s video.`;
+  if (playbackRate < window.min) return `Narration leaves ${(targetSeconds - duration).toFixed(1)}s unused.`;
   if (spoken[0].start / playbackRate > 1.5 || (duration - spoken.at(-1)!.end) / playbackRate > 2.5)
     return "Narration has a long silent opening or ending.";
   return null;
+}
+
+function playbackDistance(transcript: TranscriptionStepResult, targetSeconds: number): number {
+  const duration = transcript.audioDurationSecs ?? transcript.words.at(-1)?.end;
+  return duration && Number.isFinite(duration) ? Math.abs(duration / targetSeconds - 1) : Number.POSITIVE_INFINITY;
 }
 
 /** Bounded corrections before any visual asset is generated. */
@@ -52,8 +70,27 @@ export async function reconcileNarrationTiming(params: {
   mediaMode?: "moving" | "full_ai" | "stock";
 }): Promise<{ script: VideoScriptPack; transcript: TranscriptionStepResult; voice: VoiceoverStepResult; revised: boolean }> {
   let issue = narrationTimingIssue(params.transcript, params.targetSeconds);
-  if (!issue) return { script: params.script, transcript: params.transcript, voice: params.voice, revised: false };
-  if (!params.voice.elevenLabsVoiceId) throw new NarrationTimingFitError(issue);
+  const original = { script: params.script, transcript: params.transcript, voice: params.voice, revised: false };
+  if (!issue) return original;
+  if (!params.voice.elevenLabsVoiceId) {
+    if (!narrationTimingIssue(params.transcript, params.targetSeconds, FALLBACK_WINDOW)) return original;
+    throw new NarrationTimingFitError(issue);
+  }
+  const voiceId = params.voice.elevenLabsVoiceId;
+  type Attempt = { script: VideoScriptPack; transcript: TranscriptionStepResult; voice: VoiceoverStepResult; revised: boolean };
+  const attempts: Attempt[] = [original];
+  // Revised text invalidates the old shot plan; rebuild it like a fresh plan.
+  // A retake of the original text keeps its plan (anchors follow the words).
+  const finish = async (attempt: Attempt) => {
+    if (!attempt.revised || attempt.script === params.script) return attempt;
+    const plannedScript = params.script.productionPlan && process.env.VIDEO_SCRIPT_PLANNING_ENABLED === "true"
+      ? await attachProductionPlan(attempt.script, { durationSeconds: params.targetSeconds, locale: params.narrationLocale,
+          visualMode: params.generationMode === "avatar" ? "presenter" : params.generationMode,
+          videoStyle: params.videoStyle, mediaMode: params.mediaMode, aspect: params.aspect,
+          storyOutline: params.script.productionPlan.story })
+      : attempt.script;
+    return { ...attempt, script: plannedScript };
+  };
   const model = textModel("video_script");
   const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 90_000, maxRetries: 1 });
   const targetVoiceSeconds = params.targetSeconds - 0.8;
@@ -97,12 +134,12 @@ export async function reconcileNarrationTiming(params: {
       productionPlan: null, planningStatus: params.script.productionPlan ? "failed" : currentScript.planningStatus };
     const timed = params.generationMode === "avatar"
       ? await synthesizeSpeechToTargetDurationMp3({ text: script.fullVoiceoverScript,
-          elevenLabsVoiceId: params.voice.elevenLabsVoiceId, targetDurationSeconds: params.targetSeconds,
+          elevenLabsVoiceId: voiceId, targetDurationSeconds: params.targetSeconds,
           narrationLocale: params.narrationLocale, voiceDeliveryStyle: params.voiceDeliveryStyle })
       : null;
     const expressive = timed ? null : await synthesizeExpressiveStoryToMp3({
       text: script.fullVoiceoverScript, storySegments: script.scenes.map(({ index, voiceover }) => ({ index, text: voiceover })),
-      elevenLabsVoiceId: params.voice.elevenLabsVoiceId, generationId: params.generationId,
+      elevenLabsVoiceId: voiceId, generationId: params.generationId,
       narrationLocale: params.narrationLocale, voiceDeliveryStyle: params.voiceDeliveryStyle,
     });
     const speech = timed ?? expressive!;
@@ -116,17 +153,47 @@ export async function reconcileNarrationTiming(params: {
     const transcript = await transcribeAudioFromUrl({ audioUrl: persisted.audioUrl,
       languageCode: params.narrationLocale, requireSpokenWords: true });
     issue = narrationTimingIssue(transcript, params.targetSeconds);
-    if (!issue) {
-      const plannedScript = params.script.productionPlan && process.env.VIDEO_SCRIPT_PLANNING_ENABLED === "true"
-        ? await attachProductionPlan(script, { durationSeconds: params.targetSeconds, locale: params.narrationLocale,
-            visualMode: params.generationMode === "avatar" ? "presenter" : params.generationMode,
-            videoStyle: params.videoStyle, mediaMode: params.mediaMode, aspect: params.aspect,
-            storyOutline: params.script.productionPlan.story })
-        : script;
-      return { script: plannedScript, voice, transcript, revised: true };
-    }
+    const revision = { script, voice, transcript, revised: true };
+    if (!issue) return finish(revision);
+    attempts.push(revision);
     currentScript = script;
     currentTranscript = transcript;
   }
-  throw new NarrationTimingFitError(`Narration could not fit the selected duration naturally after ${MAX_TIMING_REVISIONS} revisions: ${issue}`);
+
+  // Eleven v3 has no speed setting and its voice director adds its own pacing,
+  // so rewrites alone may not converge (a 30 s video stuck at 33 s). Retake the
+  // closest text once on the speed-controlled timed model (Turbo, where the
+  // language is supported; v3 + pacing cues otherwise).
+  const closest = (candidates: Attempt[]) => candidates.reduce((best, next) =>
+    playbackDistance(next.transcript, params.targetSeconds) < playbackDistance(best.transcript, params.targetSeconds) ? next : best);
+  const base = closest(attempts);
+  const retake = await synthesizeSpeechToTargetDurationMp3({ text: base.script.fullVoiceoverScript,
+    elevenLabsVoiceId: voiceId, targetDurationSeconds: targetVoiceSeconds, maxSpeed: MAX_FALLBACK_TTS_SPEED,
+    narrationLocale: params.narrationLocale, voiceDeliveryStyle: params.voiceDeliveryStyle });
+  const retakeAudio = await persistVoiceMp3({ userId: params.userId, generationId: params.generationId,
+    buffer: retake.buffer, filename: "voice-revised-timed.mp3" });
+  const retakeVoice: VoiceoverStepResult = { ...params.voice, audioUrl: retakeAudio.audioUrl,
+    audioObjectKey: retakeAudio.audioObjectKey, mastering: retakeAudio.mastering, modelId: retake.modelId,
+    direction: undefined, characterCount: base.script.fullVoiceoverScript.length,
+    audioDurationSecs: retake.audioDurationSecs ?? estimateElevenLabsMp3DurationSeconds(retake.buffer),
+    voiceSpeed: retake.voiceSpeed };
+  const retakeTranscript = await transcribeAudioFromUrl({ audioUrl: retakeAudio.audioUrl,
+    languageCode: params.narrationLocale, requireSpokenWords: true });
+  const retakeAttempt = { script: base.script, voice: retakeVoice, transcript: retakeTranscript, revised: true };
+  issue = narrationTimingIssue(retakeTranscript, params.targetSeconds);
+  if (!issue) return finish(retakeAttempt);
+  attempts.push(retakeAttempt);
+
+  const acceptable = attempts.filter((attempt) => !narrationTimingIssue(attempt.transcript, params.targetSeconds, FALLBACK_WINDOW));
+  if (acceptable.length) {
+    const best = closest(acceptable);
+    console.warn("Narration accepted in the widened render-tempo window", {
+      generationId: params.generationId, targetSeconds: params.targetSeconds,
+      measuredSeconds: best.transcript.audioDurationSecs ?? best.transcript.words.at(-1)?.end,
+    });
+    return finish(best);
+  }
+  throw new NarrationTimingFitError(
+    `Narration could not fit the selected duration naturally after ${MAX_TIMING_REVISIONS} revisions and a speed-controlled retake: ${narrationTimingIssue(closest(attempts).transcript, params.targetSeconds) ?? issue}`,
+  );
 }

@@ -11,6 +11,8 @@ import type { VideoGenerationImageQualityId } from "@/lib/types/database";
 import { buildImageStylePrompt, getVideoStyleLabel } from "@/lib/video-styles/catalog";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { reviewVisualFrames, type VisualReview } from "@/lib/video-quality/visual-review";
+import { findWorkflowJob } from "@/lib/video-workflow/jobs";
+import { isImageModerationRejection, rewriteFlaggedImagePrompt } from "./safe-prompt";
 
 export type SceneImageResult = {
   qualityReview?: VisualReview;
@@ -155,15 +157,44 @@ export async function generateAndPersistSceneImage(params: {
   const sceneJobLabel = params.assetRole === "continuity_anchor"
     ? "anchor"
     : `scene-${String(params.sceneIndex).padStart(2, "0")}`;
-  const { imageUrl: replicateUrl, predictionId } = await generateFluxImageUrl({
-    // Quality replacements get their own key so a rejected image is never resumed.
-    job: { generationId: params.generationId, jobKey: `image:${sceneJobLabel}:q${qualityAttempt}` },
+  // Quality replacements get their own key so a rejected image is never resumed.
+  const jobKey = `image:${sceneJobLabel}:q${qualityAttempt}`;
+  const safeJob = { generationId: params.generationId, jobKey: `${jobKey}:safe` };
+  const runFlux = (job: { generationId: string; jobKey: string }, text: string) => generateFluxImageUrl({
+    job,
     modelId,
-    prompt,
+    prompt: text,
     referenceImages: references,
     aspectRatio: params.aspectRatio,
     outputFormat,
   });
+  // One safety-filter rejection gets one neutral rewrite under its own job key.
+  // A ledger entry for that key means an earlier run of this step was already
+  // rejected, so go straight to the rewrite instead of paying for the same
+  // rejected prompt again (a recorded failed prediction is recreated, not reused).
+  const safeRetry = async (rejection: unknown) => {
+    let safePrompt: string;
+    try {
+      safePrompt = await rewriteFlaggedImagePrompt(prompt);
+    } catch (rewriteError) {
+      console.warn("Flagged image prompt could not be rewritten", {
+        generationId: params.generationId, sceneIndex: params.sceneIndex,
+        message: rewriteError instanceof Error ? rewriteError.message : String(rewriteError),
+      });
+      throw rejection;
+    }
+    console.info("Retrying a flagged scene image with a neutral prompt", {
+      generationId: params.generationId, sceneIndex: params.sceneIndex, modelId,
+    });
+    prompt = safePrompt;
+    return runFlux(safeJob, safePrompt);
+  };
+  const { imageUrl: replicateUrl, predictionId } = await findWorkflowJob(safeJob)
+    ? await safeRetry(new Error("An earlier attempt of this scene image was blocked by the provider's content filter."))
+    : await runFlux({ generationId: params.generationId, jobKey }, prompt).catch((error: unknown) => {
+        if (!isImageModerationRejection(error)) throw error;
+        return safeRetry(error);
+      });
   if (tracePresenterImage) console.info("Presenter image prediction ready", { generationId: params.generationId, predictionId });
 
   const downloadRes = await fetch(replicateUrl, { signal: AbortSignal.timeout(60_000) }).catch((error: unknown) => {

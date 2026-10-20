@@ -1,15 +1,26 @@
-/** Script locales only. TTS voice availability must be evaluated separately. */
+/**
+ * Script locales only. TTS voice availability must be evaluated separately.
+ * unitsPerSecond = locale word segments per second of ElevenLabs narration.
+ * ta and he were recalibrated from production audio (Oct 2026: ta ~1.55,
+ * he ~2.1); the old guesses (1.9, 2.3) made scripts ~10–20% too long.
+ * Re-measure with `node --env-file=.env.prod scripts/narration-rate-report.mjs`.
+ */
 const PROFILES = {
   en: { locale: "en-US", unitsPerSecond: 2.47 },
-  ta: { locale: "ta-IN", unitsPerSecond: 1.9 },
+  ta: { locale: "ta-IN", unitsPerSecond: 1.6 },
   hi: { locale: "hi-IN", unitsPerSecond: 2.5 },
   es: { locale: "es-ES", unitsPerSecond: 2.6 },
   fr: { locale: "fr-FR", unitsPerSecond: 2.5 },
   ja: { locale: "ja-JP", unitsPerSecond: 3.0 },
   zh: { locale: "zh-CN", unitsPerSecond: 3.3 },
   ar: { locale: "ar-SA", unitsPerSecond: 2.3 },
-  he: { locale: "he-IL", unitsPerSecond: 2.3 },
+  he: { locale: "he-IL", unitsPerSecond: 2.1 },
 } as const;
+
+/** Measured rates for candidate languages without a tested profile (te ~1.23). */
+const CANDIDATE_UNITS_PER_SECOND: Partial<Record<string, number>> = {
+  te: 1.3,
+};
 
 /** Provider candidates, not a claim of end-to-end product verification. */
 export const NARRATION_LANGUAGE_CANDIDATES = [
@@ -73,7 +84,8 @@ export function narrationProfile(input?: string | null) {
   const language = new Intl.Locale(canonical).language;
   if (!CANDIDATES.has(language)) throw new Error(`Unsupported narration language: ${language}.`);
   const profile = language in PROFILES ? PROFILES[language as keyof typeof PROFILES] : null;
-  return { language, locale: canonical.includes("-") ? canonical : profile?.locale ?? canonical, unitsPerSecond: profile?.unitsPerSecond ?? 2.47 };
+  return { language, locale: canonical.includes("-") ? canonical : profile?.locale ?? canonical,
+    unitsPerSecond: profile?.unitsPerSecond ?? CANDIDATE_UNITS_PER_SECOND[language] ?? 2.47 };
 }
 
 export function countNarrationUnits(text: string, locale = "en-US"): number {

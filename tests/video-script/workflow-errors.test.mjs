@@ -302,6 +302,60 @@ await test("executor runs in its own Worker; the Next route stays a thin rollbac
   assert.ok(executorConfig.compatibility_flags.includes("nodejs_compat"));
 });
 
+await test("deploy-order skew fails clearly instead of returning an undefined script", async () => {
+  // Production 18/10: a workflow deployed ahead of its executor got
+  // {ok:true, data:undefined} and later crashed on "reading 'title'".
+  const { handleExecutorRequest } = await loadScriptModule("lib/video-workflow/executor.ts");
+  const previousSecret = process.env.VIDEO_WORKFLOW_TRIGGER_SECRET;
+  process.env.VIDEO_WORKFLOW_TRIGGER_SECRET = "skew-test";
+  try {
+    const response = await handleExecutorRequest(new Request("https://executor/step", {
+      method: "POST", headers: { authorization: "Bearer skew-test" },
+      body: JSON.stringify({ action: "future_action", payload: {} }),
+    }));
+    const body = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(body.ok, false);
+    assert.equal(body.retriable, false, "retrying cannot teach an old executor a new action");
+    assert.match(body.message, /Unknown executor action "future_action"; deploy the executor before the workflow/);
+  } finally {
+    if (previousSecret === undefined) delete process.env.VIDEO_WORKFLOW_TRIGGER_SECRET;
+    else process.env.VIDEO_WORKFLOW_TRIGGER_SECRET = previousSecret;
+  }
+  const { readFile } = await import("node:fs/promises");
+  const workflow = await readFile("workers/video-generation-workflow.ts", "utf8");
+  assert.match(workflow, /if \(result\.data === undefined\) \{\s+return \{\s+ok: false,\s+retriable: false,/);
+});
+
+await test("executor builds use node resolution so the AWS SDK never ships its DOMParser XML parser", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const pkg = JSON.parse(await readFile("package.json", "utf8"));
+  for (const name of ["video-executor:dev", "video-executor:check", "video-executor:smoke", "video-executor:deploy"]) {
+    assert.match(pkg.scripts[name], /^node scripts\/video-executor\.mjs /, `${name} must go through the build wrapper`);
+  }
+  const { EXECUTOR_BUILD_ENV, bundleProblems } = await import("../../scripts/video-executor.mjs");
+  assert.deepEqual(EXECUTOR_BUILD_ENV, { WRANGLER_BUILD_PLATFORM: "node", WRANGLER_BUILD_CONDITIONS: "workerd" });
+  const wrapper = await readFile("scripts/video-executor.mjs", "utf8");
+  assert.match(wrapper, /command === "deploy"\) \{ check\(\); wrangler\(\["deploy"/, "deploy must run the bundle check first");
+
+  // The check rejects the exact files behind the production failure.
+  const { mkdtemp, writeFile, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const dir = await mkdtemp(join(tmpdir(), "executor-bundle-"));
+  try {
+    await writeFile(join(dir, "video-executor.js"), "export default {}");
+    const map = (sources, sourcesContent) => writeFile(join(dir, "video-executor.js.map"), JSON.stringify({ sources, sourcesContent }));
+    await map(["node_modules/@aws-sdk/xml-builder/dist-es/xml-parser.browser.js", "node_modules/x/esm.mjs"],
+      ["const p = new DOMParser();", "var r = createRequire(import.meta.url);"]);
+    const problems = bundleProblems(dir);
+    assert.ok(problems.some((p) => /xml-parser\.browser/.test(p)));
+    assert.ok(problems.some((p) => /createRequire/.test(p)));
+    await map(["node_modules/@aws-sdk/xml-builder/dist-cjs/index.js"], ["module.exports = parseXML;"]);
+    assert.deepEqual(bundleProblems(dir), []);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
 await test("env validation rejects flag combinations that fail every generation", () => {
   assert.equal(validateQualityEnvironment({}).valid, true);
   const strict = validateQualityEnvironment({ VIDEO_QA_REQUIRE_COMPLETE: "true", VIDEO_QA_FINAL_MODE: "enforce" });
@@ -313,10 +367,11 @@ await test("env validation rejects flag combinations that fail every generation"
 });
 
 await test("allowed shot counts can always fill the narration within edit pacing", () => {
-  // Hook <= 2s, ordinary shots <= 5s; reconciled narration runs at most 1.08x the target.
+  // Hook <= 2s, ordinary shots <= 5s; reconciled narration runs at most 1.12x
+  // the target (the last-resort render-tempo window in reconcile-narration.ts).
   for (const [seconds, [minShots]] of Object.entries(SHOT_RANGES)) {
     const longestEdit = 2 + (minShots - 1) * 5;
-    assert.ok(longestEdit >= Number(seconds) * 1.08, `${seconds}s: ${minShots} shots reach only ${longestEdit}s`);
+    assert.ok(longestEdit >= Number(seconds) * 1.12, `${seconds}s: ${minShots} shots reach only ${longestEdit}s`);
   }
 });
 

@@ -85,12 +85,29 @@ Executor Worker (`wrangler.video-executor.jsonc`):
 
 ```bash
 npm run video-executor:secrets:prod   # re-run whenever .env.prod changes
-npm run video-executor:deploy
+npm run video-executor:smoke          # optional: SDK primitives in local workerd (dev env)
+npm run video-executor:deploy         # runs video-executor:check first
 npm run video-executor:tail
 ```
 
+Never run a plain `wrangler deploy --config wrangler.video-executor.jsonc`.
+The `video-executor:*` scripts go through `scripts/video-executor.mjs`, which
+builds the way the OpenNext app does (`WRANGLER_BUILD_PLATFORM=node`,
+`WRANGLER_BUILD_CONDITIONS=workerd`). Wrangler's default browser resolution
+bundles the AWS SDK's `xml-parser.browser.js`. That parser needs `DOMParser`,
+which workerd lacks, so every R2 multipart upload fails with
+`DOMParser is not defined`. `video-executor:check` rejects such a bundle.
+`video-executor:smoke` runs each SDK primitive the executor uses inside local
+workerd: R2 multipart/image/MP3 uploads, an R2 XML error, Supabase, OpenAI,
+ElevenLabs, Replicate, Pexels, Pixabay and Remotion. It writes only `smoke/`
+objects to the dev bucket and deletes them.
+
 Deploy order: executor secrets, then the executor, then the workflow. The
-workflow deploy fails if the bound service does not exist yet. To roll back,
+workflow deploy fails if the bound service does not exist yet. An executor that
+receives an action it does not know fails that step with "Unknown executor
+action …; deploy the executor before the workflow", and the workflow treats an
+empty executor result the same way. A deploy-order mix-up then fails clearly
+instead of crashing later on undefined data. To roll back,
 remove `services` from `wrangler.video-workflow.jsonc` and redeploy the
 workflow. Steps then go to `VIDEO_WORKFLOW_EXECUTOR_URL` (the Next route) again.
 
@@ -148,3 +165,21 @@ Deploy:
 ```bash
 npm run video-workflow:deploy
 ```
+
+### Diagnostics (read-only)
+
+```bash
+npm run video:error-report -- --hours 24        # errored runs grouped by video type + error
+node --env-file=.env.prod scripts/check-voice-catalog.mjs --premade   # built-in voices pass submit validation
+node --env-file=.env.prod scripts/narration-rate-report.mjs           # measured narration pace per language
+```
+
+- `video:error-report` joins each errored workflow run (`video-<generationId>`)
+  to its generation's type, language and duration. It lists the raw step error
+  and the failed attempts per step. The database keeps only the friendly message.
+- `check-voice-catalog.mjs` checks every built-in voice with `voices.search`,
+  the same lookup `validateGenerationVoice` uses at submit. A voice ElevenLabs
+  retired or that search does not return fails here first. `--premade` lists
+  replacement candidates.
+- `narration-rate-report.mjs` is the data behind `unitsPerSecond` in
+  `lib/video-script/locale.ts` and the directed/standard word budgets.

@@ -271,7 +271,7 @@ test("timed Flash selection is used for both bounded timing attempts and returne
     ),
   );
 });
-test("non-English presenter uses expressive TTS, corrects pace, and guards lip-sync length", async () => {
+test("non-English presenter on a Turbo language uses speed control and keeps its delivery style", async () => {
   globalThis.__audio.speech = async (id, params) => {
     calls.push({ id, ...params });
     return stream(new Uint8Array(calls.length === 1 ? 240000 : 145000));
@@ -280,9 +280,39 @@ test("non-English presenter uses expressive TTS, corrects pace, and guards lip-s
     text: "नमस्ते, यह कहानी है।", elevenLabsVoiceId: "same-speaker",
     targetDurationSeconds: 9, maxDurationSeconds: 10, narrationLocale: "hi-IN", voiceDeliveryStyle: "warm",
   });
+  assert.equal(result.modelId, "eleven_turbo_v2_5");
+  assert.equal(calls.length, 2);
+  assert.ok(calls.every((call) => call.languageCode === "hi" && call.modelId === "eleven_turbo_v2_5"));
+  // Hindi segments are counted (not zero English words); 15 s measured → faster.
+  assert.ok(calls[1].voiceSettings.speed > calls[0].voiceSettings.speed);
+  assert.equal(calls[1].voiceSettings.speed, 1.08);
+  assert.equal(calls[1].voiceSettings.style, calls[0].voiceSettings.style);
+  assert.ok(calls.every((call) => !/^\[/.test(call.text)), "Turbo gets plain text, no v3 performance tags");
+  assert.ok(result.audioDurationSecs <= 10);
+});
+test("last-resort fits may raise the speed cap, but never past ElevenLabs' range", async () => {
+  globalThis.__audio.speech = async (id, params) => {
+    calls.push({ id, ...params });
+    return stream(new Uint8Array(calls.length === 1 ? 240000 : 145000));
+  };
+  await synthesizeSpeechToTargetDurationMp3({
+    text: "Hello there, this is a story.", elevenLabsVoiceId: "same-speaker",
+    targetDurationSeconds: 9, narrationLocale: "en-US", maxSpeed: 1.5,
+  });
+  assert.equal(calls[1].voiceSettings.speed, 1.15);
+});
+test("non-English presenter without Turbo support keeps v3 with pacing cues", async () => {
+  globalThis.__audio.speech = async (id, params) => {
+    calls.push({ id, ...params });
+    return stream(new Uint8Array(calls.length === 1 ? 240000 : 145000));
+  };
+  const result = await synthesizeSpeechToTargetDurationMp3({
+    text: "שלום, זה סיפור.", elevenLabsVoiceId: "same-speaker",
+    targetDurationSeconds: 9, maxDurationSeconds: 10, narrationLocale: "he-IL", voiceDeliveryStyle: "warm",
+  });
   assert.equal(result.modelId, "eleven_v3");
   assert.equal(calls.length, 2);
-  assert.ok(calls.every((call) => call.languageCode === "hi" && call.voiceSettings.speed === undefined));
+  assert.ok(calls.every((call) => call.languageCode === "he" && call.voiceSettings.speed === undefined));
   assert.match(calls[0].text, /^\[warmly\]/);
   assert.match(calls[1].text, /^\[speaking quickly\]/);
   assert.ok(result.audioDurationSecs <= 10);

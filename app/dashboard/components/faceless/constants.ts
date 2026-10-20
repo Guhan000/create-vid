@@ -151,7 +151,12 @@ export type VoiceOption = {
   label: string;
   tag: string;
   credits: number;
-  /** ElevenLabs premade voice id ([voice library](https://elevenlabs.io/app/voice-library)). */
+  /**
+   * ElevenLabs premade voice id ([voice library](https://elevenlabs.io/app/voice-library)).
+   * Must be returned by voices.search on the production account, or
+   * validateGenerationVoice rejects it at submit. Verify after any change:
+   * `node --env-file=.env.prod scripts/check-voice-catalog.mjs --premade`.
+   */
   elevenLabsVoiceId: string;
   description: string;
 };
@@ -162,7 +167,7 @@ export const VOICE_OPTIONS: VoiceOption[] = [
     label: "Avery - Neutral US",
     tag: "Female",
     credits: 2,
-    elevenLabsVoiceId: "21m00Tcm4TlvDq8ikWAM",
+    elevenLabsVoiceId: "hpp4J3VqNfWAUOO0d1Us",
     description: "Warm, conversational American - great for explainers and hooks.",
   },
   {
@@ -176,9 +181,9 @@ export const VOICE_OPTIONS: VoiceOption[] = [
   {
     id: "v3",
     label: "Riley - Upbeat US",
-    tag: "Non-binary",
+    tag: "Male",
     credits: 2,
-    elevenLabsVoiceId: "TxTHwcPrLiqJP7ALd0yt",
+    elevenLabsVoiceId: "TX3LPaxmHKxFdv7VOQHJ",
     description: "Youthful American energy; strong for fast-paced Shorts pacing.",
   },
   {
@@ -194,7 +199,7 @@ export const VOICE_OPTIONS: VoiceOption[] = [
     label: "Casey - Deep US",
     tag: "Male",
     credits: 3,
-    elevenLabsVoiceId: "VR6AewLTigWG4xSOukaG",
+    elevenLabsVoiceId: "nPczCjzI2devNBz1zQrb",
     description: "Bold, cinematic male read; works for dramatic beats and trailers.",
   },
   {
@@ -202,7 +207,7 @@ export const VOICE_OPTIONS: VoiceOption[] = [
     label: "Sky - Young US",
     tag: "Female",
     credits: 2,
-    elevenLabsVoiceId: "AZnzlk1XvdvUeBnXmlld",
+    elevenLabsVoiceId: "FGY2WhTYpPnrIDTdsKH5",
     description: "Bright, expressive female voice for playful or trend-led content.",
   },
   {
@@ -210,16 +215,16 @@ export const VOICE_OPTIONS: VoiceOption[] = [
     label: "Alex - Narration US",
     tag: "Male",
     credits: 2,
-    elevenLabsVoiceId: "ErXwobaYiN019PkySvj",
+    elevenLabsVoiceId: "cjVigY5qzO86Huf0OWal",
     description: "Clear documentary-style narration with natural emphasis.",
   },
   {
     id: "v8",
-    label: "Sam - Soft AU",
-    tag: "Neutral",
+    label: "Sam - Friendly AU",
+    tag: "Male",
     credits: 3,
-    elevenLabsVoiceId: "MF3mGyEYCl7XYWbV9V6O",
-    description: "Gentle, airy delivery - strong for mindfulness, ASMR-adjacent, or soft sells.",
+    elevenLabsVoiceId: "IKne3meq5aSn9XLyUdCD",
+    description: "Confident, upbeat Australian read - strong for travel, lifestyle, and casual explainers.",
   },
   {
     id: "v9",
@@ -234,7 +239,7 @@ export const VOICE_OPTIONS: VoiceOption[] = [
     label: "Charlotte - Expressive UK",
     tag: "Female",
     credits: 2,
-    elevenLabsVoiceId: "XB0fDUnXU5powFXDhCwa",
+    elevenLabsVoiceId: "Xb7hH8MSUJpSbSDYk0k2",
     description: "British clarity with lively inflection; strong for lifestyle and product demos.",
   },
   {

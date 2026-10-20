@@ -228,6 +228,17 @@ async function callExecutor(
     };
   }
 
+  // Every executor action returns a value (null included). A success with no
+  // data means an executor older than this workflow skipped the action; using
+  // it would crash later on an undefined script, so stop here instead.
+  if (result.data === undefined) {
+    return {
+      ok: false,
+      retriable: false,
+      message: `Workflow executor returned no data for "${request.action}"; deploy the executor before the workflow.`,
+    };
+  }
+
   return {
     ok: true,
     data: result.data,
