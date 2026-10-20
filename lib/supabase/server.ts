@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import type { CookieOptions } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { cache } from "react";
 import type { Database } from "@/lib/types/database";
 
 type CookieSet = { name: string; value: string; options: CookieOptions };
@@ -29,3 +30,16 @@ export async function createClient() {
     },
   });
 }
+
+/**
+ * One client and Auth-server-checked user per request: the dashboard layout
+ * and page share them instead of each making its own lookup (and refreshing
+ * an expired token twice).
+ */
+export const getRequestAuth = cache(async () => {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  return { supabase, user };
+});

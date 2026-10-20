@@ -15,12 +15,13 @@ import {
   type StoryMinutes,
   type ThemeId,
 } from "@/lib/content/bedtime-stories";
-import { scriptModel } from "@/lib/video-script/generate-script-pack";
+import { textModel, textRequestOptions } from "@/lib/video-script/model-config";
 
 // Server side of the free Bedtime Story Generator
 // (/tools/bedtime-story-generator). Uses the same OpenAI key and model as the
-// video script writer, unless OPENAI_BEDTIME_MODEL overrides it for this tool
-// alone. The child's name is only put into the prompt; nothing is stored
+// other free tools (OPENAI_SCRIPT_MODEL, else Luna), unless
+// OPENAI_BEDTIME_MODEL overrides it for this tool alone. The child's name is
+// only put into the prompt; nothing is stored
 // (store: false, and the route doesn't log inputs).
 
 export type StoryRequest = { topic: string; name: string; age: AgeBandId; theme: ThemeId; minutes: StoryMinutes };
@@ -102,10 +103,9 @@ export function parseStory(raw: string): GeneratedStory {
 
 async function complete(openai: OpenAI, messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[]): Promise<string> {
   const completion = await openai.chat.completions.create({
-    model: process.env.OPENAI_BEDTIME_MODEL?.trim() || scriptModel(),
+    ...textRequestOptions(textModel("bedtime"), 2200),
     store: false,
     temperature: 0.8,
-    max_tokens: 2200,
     response_format: { type: "json_object" },
     messages,
   });

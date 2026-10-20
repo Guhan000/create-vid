@@ -1,5 +1,5 @@
 import { PageContainer, PageHeader, Section } from "@/app/components/ui/layout/Page";
-import { createClient } from "@/lib/supabase/server";
+import { getRequestAuth } from "@/lib/supabase/server";
 import { HomeProjects } from "./components/home/HomeProjects";
 import { ModeGrid } from "./components/shared/ModeCard";
 import { listMyVideoHistory } from "./history/actions";
@@ -15,10 +15,7 @@ function firstNameFromEmail(email: string | null | undefined): string | null {
 }
 
 export default async function DashboardPage(): Promise<React.ReactElement> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { supabase, user } = await getRequestAuth();
 
   const [items, scheduled] = await Promise.all([
     listMyVideoHistory(),

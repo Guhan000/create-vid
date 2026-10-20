@@ -172,17 +172,18 @@ function toGenerationMode(videoType: VideoGenerationVideoTypeId | null): VideoGe
 
 export async function listMyVideoHistory(): Promise<VideoHistoryItem[]> {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
+  // Runs every few seconds while a video renders, so the session token is
+  // verified locally instead of with an Auth server round trip. Row-level
+  // security still limits the rows to auth.uid().
+  const userId = await supabase.auth.getClaims().then(({ data }) => data?.claims.sub, () => undefined);
+  if (!userId) {
     return [];
   }
 
   const { data, error } = await supabase
     .from("video_generations")
     .select(HISTORY_SELECT)
-    .eq("user_id", user.id)
+    .eq("user_id", userId)
     .order("created_at", { ascending: false })
     .limit(60);
 

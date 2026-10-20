@@ -1,7 +1,7 @@
 import { DashboardShell } from "./components/DashboardShell";
 import { BillingAccessBoundary } from "./components/BillingAccessBoundary";
 import { getCreditAccount, getBillingAccess } from "@/lib/billing/server";
-import { createClient } from "@/lib/supabase/server";
+import { getRequestAuth } from "@/lib/supabase/server";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -16,10 +16,7 @@ export default async function DashboardLayout({
 }: {
   children: React.ReactNode;
 }): Promise<React.ReactElement> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { supabase, user } = await getRequestAuth();
 
   const userEmail = user?.email ?? "-";
   const metadata = (user?.user_metadata ?? {}) as Record<string, unknown>;

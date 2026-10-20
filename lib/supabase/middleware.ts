@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import type { CookieOptions } from "@supabase/ssr";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 import type { Database } from "@/lib/types/database";
 
@@ -69,6 +70,37 @@ function isPublicPath(pathname: string): boolean {
   return false;
 }
 
+type SessionUser = { provider: unknown; emailVerified: boolean };
+
+/**
+ * The signed-in user, for routing only. getClaims verifies the access token
+ * locally against the project's cached signing keys, so most requests skip the
+ * Auth server round trip that getUser makes (it still refreshes an expired
+ * token the same way). Tokens have no email_confirmed_at, so an email user
+ * whose token doesn't say email_verified goes through getUser, and the verify
+ * redirect behaves exactly as before. Pages, actions and API routes still
+ * check the user themselves.
+ */
+async function sessionUser(supabase: SupabaseClient<Database>): Promise<SessionUser | null> {
+  try {
+    const { data } = await supabase.auth.getClaims();
+    const claims = data?.claims;
+    if (!claims) return null;
+    const provider = claims.app_metadata?.provider;
+    const emailVerified = claims.user_metadata?.email_verified === true;
+    if (provider !== "email" || emailVerified) {
+      return { provider, emailVerified };
+    }
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) return null;
+    return { provider: user.app_metadata?.provider, emailVerified: Boolean(user.email_confirmed_at) };
+  } catch {
+    return null;
+  }
+}
+
 export async function updateSession(request: NextRequest): Promise<NextResponse> {
   const response = NextResponse.next({ request });
   // Public pages never read the session on the server (the header checks it in
@@ -97,9 +129,7 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
       },
     },
   });
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await sessionUser(supabase);
 
   const path = request.nextUrl.pathname;
   const isDashboardRoute =
@@ -124,9 +154,7 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
     return NextResponse.redirect(redirectUrl);
   }
 
-  const provider = user.app_metadata?.provider;
-  const isVerified = Boolean(user.email_confirmed_at);
-  const needsVerification = provider === "email" && !isVerified;
+  const needsVerification = user.provider === "email" && !user.emailVerified;
 
   if (needsVerification && isDashboardRoute) {
     const redirectUrl = request.nextUrl.clone();
