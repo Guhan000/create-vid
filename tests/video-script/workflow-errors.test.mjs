@@ -274,14 +274,32 @@ await test("render props reject impossible durations and keep every caption word
   assert.throws(() => buildMainVideoInputProps({ ...base, scenes: [{ ...base.scenes[0], image: null }] }), /No scene has a rendered/);
 });
 
-await test("every action the Cloudflare workflow sends is handled by the executor route", async () => {
+await test("every action the Cloudflare workflow sends is handled by the executor", async () => {
   const { readFile } = await import("node:fs/promises");
   const workflow = await readFile("workers/video-generation-workflow.ts", "utf8");
-  const route = await readFile("app/api/internal/video-workflow/step/route.ts", "utf8");
+  const executor = await readFile("lib/video-workflow/executor.ts", "utf8");
   const sent = new Set([...workflow.matchAll(/action: "([a-z_]+)"/g)].map((m) => m[1]));
-  const handled = new Set([...route.matchAll(/case "([a-z_]+)":/g)].map((m) => m[1]));
+  const handled = new Set([...executor.matchAll(/case "([a-z_]+)":/g)].map((m) => m[1]));
   assert.ok(sent.size > 10);
   assert.deepEqual([...sent].filter((action) => !handled.has(action)), []);
+});
+
+await test("executor runs in its own Worker; the Next route stays a thin rollback path", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const strip = (text) => text.replace(/^\s*\/\/.*$/gm, "");
+  const route = await readFile("app/api/internal/video-workflow/step/route.ts", "utf8");
+  const entry = await readFile("workers/video-executor.ts", "utf8");
+  const workflow = await readFile("workers/video-generation-workflow.ts", "utf8");
+  const workflowConfig = JSON.parse(strip(await readFile("wrangler.video-workflow.jsonc", "utf8")));
+  const executorConfig = JSON.parse(strip(await readFile("wrangler.video-executor.jsonc", "utf8")));
+  assert.match(route, /export const POST = handleExecutorRequest;/);
+  assert.match(entry, /pathname !== "\/step"/);
+  assert.match(entry, /handleExecutorRequest\(request\)/);
+  // Binding preferred, public URL only when the binding is removed.
+  assert.match(workflow, /const url = executor \? EXECUTOR_BINDING_URL : executorUrl\(env\);/);
+  assert.deepEqual(workflowConfig.services, [{ binding: "VIDEO_EXECUTOR", service: executorConfig.name }]);
+  assert.equal(executorConfig.workers_dev, false);
+  assert.ok(executorConfig.compatibility_flags.includes("nodejs_compat"));
 });
 
 await test("env validation rejects flag combinations that fail every generation", () => {

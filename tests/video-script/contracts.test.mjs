@@ -313,7 +313,7 @@ test("persisted locale reaches both orchestrators' shared script generator", asy
   const result = await persisted.generateVideoScriptForGeneration({ ...params, generationId: "test-generation" });
   assert.equal(result.narrationLocale, "ta-IN");
   assert.match(requests[0].messages[0].content, /ta-IN/);
-  for (const path of ["inngest/generateVideo.ts", "app/api/internal/video-workflow/step/route.ts"]) {
+  for (const path of ["inngest/generateVideo.ts", "lib/video-workflow/executor.ts"]) {
     assert.match(await readFile(path, "utf8"), /generateVideoScriptForGeneration/);
   }
 });

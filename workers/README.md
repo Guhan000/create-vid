@@ -65,8 +65,34 @@ and verification checklist are documented in `docs/social-scheduling-setup.md`.
 ## Video Generation Workflow
 
 `workers/video-generation-workflow.ts` orchestrates video generation with
-Cloudflare Workflows. Provider-heavy work still runs in the Next.js app through
-the protected `/api/internal/video-workflow/step` executor.
+Cloudflare Workflows. Provider-heavy work runs in a separate executor Worker,
+`workers/video-executor.ts` (`creatvid-video-executor`). The workflow reaches it
+over the `VIDEO_EXECUTOR` service binding. Both the executor Worker and the
+Next route `/api/internal/video-workflow/step` serve the same handler,
+`lib/video-workflow/executor.ts`. The Next route is only the rollback path.
+
+Why a separate Worker: the executor used to run inside the OpenNext app.
+That's a ~37 MB bundle in a fixed 128 MB isolate, shared with site traffic.
+Memory spikes killed the isolate, and in-flight steps failed with
+`503 error code: 1102`. The executor bundle is ~5.5 MB with no Next/React code.
+Never buffer whole media files in executor code; stream them to R2.
+
+Executor Worker (`wrangler.video-executor.jsonc`):
+
+- No public route (`workers_dev: false`). It's only reachable through the binding.
+- Secrets are a filtered copy of `.env.prod` (provider keys, R2, Remotion/AWS,
+  Supabase, `VIDEO_*` flags, `VIDEO_WORKFLOW_TRIGGER_SECRET`):
+
+```bash
+npm run video-executor:secrets:prod   # re-run whenever .env.prod changes
+npm run video-executor:deploy
+npm run video-executor:tail
+```
+
+Deploy order: executor secrets, then the executor, then the workflow. The
+workflow deploy fails if the bound service does not exist yet. To roll back,
+remove `services` from `wrangler.video-workflow.jsonc` and redeploy the
+workflow. Steps then go to `VIDEO_WORKFLOW_EXECUTOR_URL` (the Next route) again.
 
 Required shared secret:
 
@@ -82,7 +108,8 @@ Required app env when using Cloudflare orchestration from Next.js:
 Required Worker env:
 
 - `VIDEO_WORKFLOW_TRIGGER_SECRET`
-- `VIDEO_WORKFLOW_EXECUTOR_URL`, or `NEXT_PUBLIC_APP_URL` so the Worker can
+- `VIDEO_EXECUTOR` service binding (preferred), else
+  `VIDEO_WORKFLOW_EXECUTOR_URL` or `NEXT_PUBLIC_APP_URL` so the Worker can
   call `/api/internal/video-workflow/step`
 
 The production executor URLs are normal `vars` bindings in
@@ -93,9 +120,10 @@ The production executor URLs are normal `vars` bindings in
 npm run video-workflow:secrets:prod
 ```
 
-Run locally:
+Run locally (start the executor too; wrangler connects the binding locally):
 
 ```bash
+npm run video-executor:dev
 npm run video-workflow:dev
 ```
 

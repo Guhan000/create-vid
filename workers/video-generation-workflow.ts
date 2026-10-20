@@ -49,6 +49,8 @@ const SCRIPT_RETRY: WorkflowStepConfig = {
 const REPLICATE_P_VIDEO_CREATE_PACE = "12 seconds";
 const MAX_RENDER_ATTEMPTS = 3;
 const EXECUTOR_TIMEOUT_MS = 9.5 * 60 * 1000;
+/** Only the path matters on a service binding; the host is never resolved. */
+const EXECUTOR_BINDING_URL = "https://creatvid-video-executor/step";
 // Each executor call waits up to ~7 minutes, so 10 rounds covers the longest
 // provider waits (45 min Lambda budget, 15 min avatar) with headroom.
 const MAX_RESUME_ROUNDS = 10;
@@ -63,6 +65,8 @@ const RENDER_FAILED_PREFIX = "Lambda render failed:";
 type Env = {
   VIDEO_GENERATION_WORKFLOW: Workflow<VideoGenerationWorkflowPayload>;
   VIDEO_WORKFLOW_TRIGGER_SECRET?: string;
+  /** Service binding to the creatvid-video-executor Worker (preferred). */
+  VIDEO_EXECUTOR?: Fetcher;
   VIDEO_WORKFLOW_EXECUTOR_URL?: string;
   NEXT_PUBLIC_APP_URL?: string;
 };
@@ -169,8 +173,12 @@ async function callExecutor(
     throw new Error("Missing VIDEO_WORKFLOW_TRIGGER_SECRET.");
   }
 
-  const url = executorUrl(env);
-  const response = await fetch(url, {
+  // The binding runs steps in the executor Worker's own isolates, away from
+  // site traffic; the public Next route is the rollback when it is unbound.
+  const executor = env.VIDEO_EXECUTOR;
+  const url = executor ? EXECUTOR_BINDING_URL : executorUrl(env);
+  const send = executor ? executor.fetch.bind(executor) : fetch;
+  const response = await send(url, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${secret}`,

@@ -8,7 +8,9 @@ import {
 import { getR2S3Client } from "./client";
 import { publicObjectUrl } from "./public-url";
 
-const VIDEO_PART_BYTES = 8 * 1024 * 1024;
+// R2's minimum (fixed) part size: each streamed clip holds at most one part in
+// executor memory, which matters when many steps share one 128 MB isolate.
+const VIDEO_PART_BYTES = 5 * 1024 * 1024;
 
 function videoUploadConfig(): { bucket: string; publicBase: string } {
   const bucket = process.env.R2_BUCKET_NAME?.trim();

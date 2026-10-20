@@ -63,8 +63,8 @@ try {
   assert.equal(result.videoUrl, "https://media.example.com/videos/generation/avatar.mp4");
   const parts = calls.filter((call) => call.name === "UploadPartCommand");
   assert.equal(parts.length, 2);
-  assert.equal(parts[0].input.Body.byteLength, 8 * 1024 * 1024);
-  assert.ok(parts[1].input.Body.byteLength < 8 * 1024 * 1024);
+  assert.equal(parts[0].input.Body.byteLength, 5 * 1024 * 1024);
+  assert.ok(parts[1].input.Body.byteLength < 5 * 1024 * 1024);
   assert.equal(calls.at(-1).name, "CompleteMultipartUploadCommand");
   assert.deepEqual(calls.at(-1).input.MultipartUpload.Parts.map((part) => part.PartNumber), [1, 2]);
 

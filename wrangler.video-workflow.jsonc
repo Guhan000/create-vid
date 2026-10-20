@@ -16,6 +16,14 @@
     "VIDEO_WORKFLOW_EXECUTOR_URL": "https://creatvid.com/api/internal/video-workflow/step",
     "NEXT_PUBLIC_APP_URL": "https://creatvid.com"
   },
+  // Steps run in the dedicated executor Worker. Remove this binding (and
+  // redeploy) to fall back to VIDEO_WORKFLOW_EXECUTOR_URL on the Next app.
+  "services": [
+    {
+      "binding": "VIDEO_EXECUTOR",
+      "service": "creatvid-video-executor"
+    }
+  ],
   "workflows": [
     {
       "name": "creatvid-video-generation-workflow",
