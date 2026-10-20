@@ -34,10 +34,10 @@ const query = (sql, args = []) => db.query(sql, args);
 async function user(balance = 0) {
   const id = randomUUID();
   await query('insert into auth.users(id) values($1)', [id]);
-  // Most lifecycle scenarios need an explicit fixture balance. Keep those
-  // isolated from the production sign-up grant, which has its own test below.
-  await query('update credit_accounts set balance=$2 where user_id=$1', [id, balance]);
-  await query("delete from credit_transactions where user_id=$1 and source='signup_bonus'", [id]);
+  // Most lifecycle scenarios need an explicit fixture balance. Sign-up no longer
+  // creates the account row (hard paywall), so upsert it here.
+  await query(`insert into credit_accounts(user_id,balance) values($1,$2)
+    on conflict (user_id) do update set balance=excluded.balance`, [id, balance]);
   return id;
 }
 async function account(id) { return (await query('select * from refresh_credit_account($1)', [id])).rows[0]; }
@@ -65,22 +65,18 @@ test('migration preserves legacy balance without assuming a paid subscription', 
   assert.equal(a.credit_period_id, null);
   assert.equal(await ledgerCount(legacyUser, 'signup_bonus'), 0);
 });
-test('new auth users receive one audited 200-credit welcome grant', async () => {
+test('hard paywall: new auth users start at zero credits with no welcome grant', async () => {
   const id = randomUUID();
   await query('insert into auth.users(id) values($1)', [id]);
   const a = await account(id);
-  const transactions = (await query(`select amount,balance_after,type,source,description,metadata
-    from credit_transactions where user_id=$1 and source='signup_bonus'`, [id])).rows;
-  assert.equal(a.balance, 200);
+  assert.equal(a.balance, 0);
   assert.equal(a.subscription_balance, 0);
-  assert.deepEqual(transactions, [{
-    amount: 200,
-    balance_after: 200,
-    type: 'grant',
-    source: 'signup_bonus',
-    description: 'New account welcome credits',
-    metadata: { grant_version: 1 },
-  }]);
+  assert.equal(await ledgerCount(id, 'signup_bonus'), 0);
+  // Generation is refused until a plan is paid for.
+  assert.equal((await create(id, 100)).ok, false);
+  assert.equal(Number((await query('select count(*) n from video_generations where user_id=$1', [id])).rows[0].n), 0);
+  // The grant function and its index remain, so recreating only the trigger restores it.
+  assert.ok((await query("select to_regprocedure('public.grant_new_user_welcome_credits()') p")).rows[0].p);
 });
 test('atomic reservation and row creation; duplicate submission does not debit twice', async () => {
   const id = await user(500), gen = randomUUID();
