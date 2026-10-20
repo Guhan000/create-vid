@@ -9,23 +9,22 @@ import {
   type BillingInterval,
   type BillingPlanId,
 } from "@/lib/billing/credits";
+import { upgradeOffer } from "@/lib/billing/upgrade-policy";
 import type { CreditAccountRow } from "@/lib/types/database";
 import { buttonClasses } from "@/app/components/ui/Button";
+import {
+  BillingIntervalToggle,
+  PRICING_PLAN_IDS,
+  PricingPlanCard,
+  PricingPlanGrid,
+  intervalSummary,
+  planTitle,
+} from "@/app/components/pricing/PricingPlans";
 import { cn } from "@/lib/utils";
 import { CoinIcon, CrownIcon } from "@/app/components/icons/BrandIcons";
-import { BadgeCheck, CreditCard } from "lucide-react";
+import { BadgeCheck, CalendarClock, CalendarRange, CreditCard } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-
-const planGroups: {
-  planIds: BillingPlanId[];
-  featured?: boolean;
-}[] = [
-  { planIds: ["standard"] },
-  { planIds: ["pro"], featured: true },
-  { planIds: ["ultra_pro"] },
-  { planIds: ["ultra_meter_1"] },
-];
 
 const TERMINAL_SUBSCRIPTION_STATUSES = new Set(["cancelled", "failed", "expired"]);
 
@@ -38,153 +37,121 @@ function formatDate(iso: string | null): string {
   }).format(new Date(iso));
 }
 
-function IntervalToggle({
-  interval,
-  onChange,
-}: {
-  interval: BillingInterval;
-  onChange: (interval: BillingInterval) => void;
-}): React.ReactElement {
-  return (
-    <div
-      className="inline-flex items-center gap-0.5 rounded-md border border-cv-border bg-cv-bg-deep p-[3px]"
-      role="group"
-      aria-label="Billing interval"
-    >
-      {(["monthly", "yearly"] as const).map((value) => (
-        <button
-          key={value}
-          type="button"
-          aria-pressed={interval === value}
-          onClick={() => onChange(value)}
-          className={cn(
-            "flex h-8 items-center gap-1.5 rounded-sm px-3 text-label font-medium transition-colors duration-fast ease-cv focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
-            interval === value
-              ? "bg-cv-bg-elevated text-cv-text-primary shadow-[inset_0_0_0_1px_var(--cv-border-strong)]"
-              : "text-cv-text-secondary hover:text-cv-text-primary",
-          )}
-        >
-          {value === "monthly" ? "Monthly" : "Yearly"}
-          {value === "yearly" ? (
-            <span
-              className={cn(
-                "rounded-full border border-cv-success/30 bg-cv-success/12 px-1.5 text-caption font-medium text-cv-success",
-              )}
-            >
-              Up to 18% off
-            </span>
-          ) : null}
-        </button>
-      ))}
-    </div>
-  );
+/** Display only: the same quote PaymentButton confirms before checkout. */
+function upgradeQuote(fromPlanId: BillingPlanId, toPlanId: BillingPlanId, interval: BillingInterval) {
+  try {
+    return upgradeOffer(fromPlanId, toPlanId, interval, interval);
+  } catch {
+    return null;
+  }
 }
 
-function PlanCard({
-  planIds,
+function BillingPlanCard({
+  planId,
   featured,
   interval,
   currentPlanId,
   upgradesBlocked,
   pendingPlanId,
 }: {
-  planIds: BillingPlanId[];
+  planId: BillingPlanId;
   featured?: boolean;
   interval: BillingInterval;
   currentPlanId: string | null;
   upgradesBlocked: boolean;
   pendingPlanId?: string | null;
 }): React.ReactElement | null {
-  const basePlan = getBillingPlan(planIds[0]);
+  const basePlan = getBillingPlan(planId);
   if (!basePlan) return null;
-  const isCurrentGroup = currentPlanId !== null && planIds.includes(currentPlanId as BillingPlanId);
   const isCurrentBase = currentPlanId === basePlan.id;
   const currentPlan = getBillingPlan(currentPlanId);
   const isLower = currentPlan !== null && basePlan.credits < currentPlan.credits;
-  const price = interval === "monthly" ? basePlan.monthlyPrice : basePlan.annualMonthlyPrice;
-  const title = basePlan.id === "ultra_meter_1" ? "Ultra Meter" : basePlan.name;
+  const offer = currentPlan && !isCurrentBase && !isLower ? upgradeQuote(currentPlan.id, basePlan.id, interval) : null;
 
   return (
-    <li
-      className={cn(
-        "relative flex flex-col rounded-lg border p-5",
-        isCurrentGroup
-          ? "border-cv-gold-muted bg-cv-accent-wash"
-          : featured
-            ? "border-cv-gold-muted bg-cv-bg-card"
-            : "border-cv-border bg-cv-bg-card",
-      )}
-    >
-      {isCurrentGroup ? (
-        <span className="absolute -top-[11px] left-4 inline-flex h-[22px] items-center gap-1 rounded-full border border-cv-gold-muted bg-cv-bg-deep px-2 text-caption font-medium text-cv-accent">
-          <BadgeCheck className="h-3 w-3" aria-hidden />
-          Current plan
-        </span>
-      ) : featured ? (
-        <span className="absolute -top-[11px] left-4 inline-flex h-[22px] items-center rounded-full border border-cv-border-strong bg-cv-bg-deep px-2 text-caption font-medium text-cv-text-primary">
-          Most popular
-        </span>
-      ) : null}
-
-      <p className="text-title font-semibold text-cv-text-primary">{title}</p>
-      <div className="mt-2 flex items-baseline gap-1">
-        <span className="font-mono text-stat font-semibold tabular-nums text-cv-text-primary">
-          ${price}
-        </span>
-        <span className="text-caption text-cv-text-tertiary">
-          /mo{interval === "yearly" ? " · billed yearly" : ""}
-        </span>
-      </div>
-      <p className="mt-3 flex items-center gap-1.5 text-label font-medium text-cv-text-primary">
-        <CoinIcon className="size-4" />
-        <span className="font-mono tabular-nums">{basePlan.credits.toLocaleString()}</span> credits/mo
-      </p>
-      <p className="mt-1 text-caption text-cv-text-tertiary">
-        {interval === "yearly" ? `$${(basePlan.annualMonthlyPrice * 12).toLocaleString()} billed yearly. ` : ""}
-      </p>
-
-      <div className="mt-auto pt-5">
-        {isCurrentBase ? (
-          <PaymentButton portal className={buttonClasses({ variant: "secondary", size: "md", className: "w-full" })} />
+    <PricingPlanCard
+      planId={basePlan.id}
+      interval={interval}
+      badge={isCurrentBase ? "current" : featured ? "popular" : null}
+      action={
+        isCurrentBase ? (
+          <p className="flex h-10 items-center justify-center gap-1.5 rounded-md border border-cv-gold-muted bg-cv-bg-deep/50 text-body font-semibold text-cv-accent">
+            <BadgeCheck className="h-4 w-4" aria-hidden />
+            Your current plan
+          </p>
         ) : isLower ? (
-          <p className="flex h-10 items-center justify-center text-caption text-cv-text-tertiary">Downgrades unavailable</p>
+          <p className="flex h-10 items-center justify-center rounded-md border border-cv-border text-caption text-cv-text-tertiary">
+            Downgrades unavailable
+          </p>
         ) : (
           <PaymentButton plan={basePlan.id} interval={interval} upgradeFrom={currentPlan?.id}
             disabled={upgradesBlocked || Boolean(pendingPlanId && pendingPlanId !== basePlan.id)} resume={pendingPlanId === basePlan.id}
-            className={buttonClasses({ variant: "primary", size: "md", className: "w-full" })} />
-        )}
-      </div>
-    </li>
+            className={buttonClasses({ variant: featured || currentPlan ? "primary" : "secondary", size: "md", className: "w-full" })} />
+        )
+      }
+      note={
+        offer ? (
+          <>
+            <span className="whitespace-nowrap">
+              <span className="font-mono tabular-nums text-cv-text-secondary">${(offer.amount / 100).toLocaleString()}</span> today + tax ·
+            </span>{" "}
+            <span className="whitespace-nowrap">
+              <span className="font-mono tabular-nums text-cv-text-secondary">+{offer.extraCredits.toLocaleString()}</span> credits
+            </span>
+          </>
+        ) : currentPlan ? null : undefined
+      }
+    />
   );
 }
 
-function PlanGrid({
+function BillingPlanGrid({
   interval,
   currentPlanId,
-  columnsClassName,
   upgradesBlocked = false,
   pendingPlanId,
 }: {
   interval: BillingInterval;
   currentPlanId: string | null;
-  columnsClassName: string;
   upgradesBlocked?: boolean;
   pendingPlanId?: string | null;
 }): React.ReactElement {
   return (
-    <ul className={cn("grid items-stretch gap-4 pt-3", columnsClassName)}>
-      {planGroups.map((group) => (
-        <PlanCard
-          key={group.planIds[0]}
-          planIds={group.planIds}
-          featured={group.featured}
+    <PricingPlanGrid>
+      {PRICING_PLAN_IDS.map((planId) => (
+        <BillingPlanCard
+          key={planId}
+          planId={planId}
+          featured={getBillingPlan(planId)?.featured}
           interval={interval}
           currentPlanId={currentPlanId}
           upgradesBlocked={upgradesBlocked}
           pendingPlanId={pendingPlanId}
         />
       ))}
-    </ul>
+    </PricingPlanGrid>
+  );
+}
+
+function CadenceBadge({ interval }: { interval: BillingInterval | null }): React.ReactElement {
+  if (!interval) {
+    return (
+      <span className="inline-flex h-7 items-center rounded-full border border-cv-border px-3 text-label font-medium text-cv-text-secondary">
+        Billing interval unavailable
+      </span>
+    );
+  }
+  const yearly = interval === "yearly";
+  return (
+    <span
+      className={cn(
+        "inline-flex h-7 items-center gap-1.5 rounded-full border px-3 text-label font-semibold",
+        yearly ? "border-cv-gold-muted bg-cv-accent-wash text-cv-accent" : "border-cv-border-strong bg-cv-bg-card text-cv-text-primary",
+      )}
+    >
+      {yearly ? <CalendarRange className="h-3.5 w-3.5" aria-hidden /> : <CalendarClock className="h-3.5 w-3.5" aria-hidden />}
+      {yearly ? "Yearly billing" : "Monthly billing"}
+    </span>
   );
 }
 
@@ -223,6 +190,8 @@ export function BillingView({
   const usagePct = currentPlan
     ? Math.min(100, Math.round((balance / currentPlan.credits) * 100))
     : 0;
+  // The interval actually on record; `interval` above falls back to the toggle.
+  const subscribedInterval = canStartNewSubscription ? null : access.interval ?? account?.billing_interval ?? null;
 
   useEffect(() => {
     if (!noCreditsNotice || noCreditsToastDismissed) return;
@@ -290,85 +259,126 @@ export function BillingView({
           </div>
 
         {isSubscribed ? (
-          <section className="grid gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
-            {/* Balance + plan details */}
-            <div className="flex flex-col self-start rounded-lg border border-cv-border bg-cv-bg-surface p-5">
-              <div className="flex items-center gap-3">
-                <span className="flex size-10 items-center justify-center rounded-md border border-cv-border bg-cv-bg-deep text-cv-accent">
-                  <CoinIcon className="size-6" />
-                </span>
-                <div>
-                  <p className="text-caption text-cv-text-tertiary">
-                    Available credits
-                  </p>
-                  <p className="font-mono text-stat font-semibold tabular-nums text-cv-accent">
-                    {balance.toLocaleString()}
-                  </p>
-                </div>
-              </div>
-
-              {currentPlan ? (
-                <div className="mt-4">
-                  <div className="h-1.5 overflow-hidden rounded-full bg-cv-bg-deep">
-                    <div
-                      className="h-full rounded-full bg-cv-accent"
-                      style={{ width: `${usagePct}%` }}
-                    />
+          <>
+            {/* Current plan: what they pay, how often, and their balance */}
+            <section aria-label="Current plan" className="overflow-hidden rounded-xl border border-cv-border bg-cv-bg-surface">
+              <div className="grid gap-6 p-5 sm:p-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-center">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-3">
+                    <span className="flex size-11 items-center justify-center rounded-md border border-cv-gold-muted bg-cv-accent-wash text-cv-accent">
+                      <CrownIcon className="size-5" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-caption text-cv-text-tertiary">Current plan</p>
+                      <p className="truncate font-display text-page-title font-semibold tracking-[-0.02em] text-cv-text-primary">
+                        {currentPlan ? planTitle(currentPlan.id) : currentPlanId ?? "Paid plan"}
+                      </p>
+                    </div>
                   </div>
-                  <p className="mt-2 text-caption text-cv-text-tertiary">
-                    of {currentPlan.credits.toLocaleString()} monthly plan credits
+                  <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+                    <CadenceBadge interval={subscribedInterval} />
+                    {currentPlan && subscribedInterval ? (
+                      <span className="font-mono text-label tabular-nums text-cv-text-secondary">
+                        {subscribedInterval === "yearly"
+                          ? `$${(currentPlan.annualMonthlyPrice * 12).toLocaleString()} once a year · $${currentPlan.annualMonthlyPrice}/mo`
+                          : `$${currentPlan.monthlyPrice} every month`}
+                      </span>
+                    ) : null}
+                  </div>
+                  {subscribedInterval ? (
+                    <p className="mt-2 max-w-[60ch] text-label text-cv-text-secondary">
+                      {subscribedInterval === "yearly"
+                        ? "Paid for 12 months up front. Your credits still refill every month."
+                        : "Charged every month. Your credits refill each billing month."}
+                    </p>
+                  ) : null}
+                </div>
+
+                <div className="rounded-lg border border-cv-border bg-cv-bg-deep/60 p-4">
+                  <div className="flex items-center gap-3">
+                    <span className="flex size-10 items-center justify-center rounded-md border border-cv-border bg-cv-bg-deep text-cv-accent">
+                      <CoinIcon className="size-6" />
+                    </span>
+                    <div>
+                      <p className="text-caption text-cv-text-tertiary">
+                        Available credits
+                      </p>
+                      <p className="font-mono text-stat font-semibold tabular-nums text-cv-accent">
+                        {balance.toLocaleString()}
+                      </p>
+                    </div>
+                  </div>
+                  {currentPlan ? (
+                    <div className="mt-4">
+                      <div className="h-1.5 overflow-hidden rounded-full bg-cv-bg-card">
+                        <div
+                          className="h-full rounded-full bg-cv-accent"
+                          style={{ width: `${usagePct}%` }}
+                        />
+                      </div>
+                      <p className="mt-2 text-caption text-cv-text-tertiary">
+                        of {currentPlan.credits.toLocaleString()} monthly plan credits
+                      </p>
+                    </div>
+                  ) : null}
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-4 border-t border-cv-border bg-cv-bg-deep/40 px-5 py-4 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
+                <dl className="grid grid-cols-1 gap-x-8 gap-y-3 text-caption sm:grid-cols-3">
+                  <div>
+                    <dt className="text-cv-text-tertiary">Billing interval</dt>
+                    <dd className="mt-0.5 font-medium capitalize text-cv-text-primary">
+                      {subscribedInterval ?? "-"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-cv-text-tertiary">Credit period ends</dt>
+                    <dd className="mt-0.5 font-medium text-cv-text-primary">
+                      {formatDate(account?.current_period_ends_at ?? null)}
+                    </dd>
+                  </div>
+                  {access.renewalAt && <div><dt className="text-cv-text-tertiary">{access.cancelAtPeriodEnd ? "Paid access ends" : "Payment renewal"}</dt><dd className="mt-0.5 font-medium text-cv-text-primary">{formatDate(access.renewalAt)}</dd></div>}
+                </dl>
+                {currentPlan ? (
+                  <PaymentButton portal className={buttonClasses({ variant: "secondary", size: "md", className: "w-full lg:w-auto" })} />
+                ) : null}
+              </div>
+            </section>
+
+            {/* Upgrade options, priced on the subscriber's own interval */}
+            <section aria-labelledby="billing-plans-heading" className="pt-2">
+              <div className="mb-2 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <CreditCard className="h-4 w-4 text-cv-text-tertiary" aria-hidden />
+                    <h2 id="billing-plans-heading" className="font-sans text-section font-semibold tracking-[-0.01em] text-cv-text-primary">
+                      Plans
+                    </h2>
+                  </div>
+                  <p className="mt-1 max-w-[62ch] text-label text-cv-text-secondary">
+                    {interval === "yearly"
+                      ? "Showing yearly prices. Upgrades stay on yearly billing and start a new billing cycle."
+                      : "Showing monthly prices. Upgrades stay on monthly billing and start a new billing cycle."}
                   </p>
                 </div>
-              ) : null}
-
-              <dl className="mt-5 space-y-2 rounded-sm border border-cv-border bg-cv-bg-deep/50 p-3 text-caption">
-                <div className="flex justify-between gap-3">
-                  <dt className="text-cv-text-tertiary">Plan</dt>
-                  <dd className="flex items-center gap-1.5 font-medium text-cv-text-primary">
-                    <CrownIcon className="size-3.5" />
-                    {currentPlan?.name ?? currentPlanId}
-                  </dd>
+                <div className="self-start">
+                  <CadenceBadge interval={interval} />
                 </div>
-                <div className="flex justify-between gap-3">
-                  <dt className="text-cv-text-tertiary">Interval</dt>
-                  <dd className="font-medium capitalize text-cv-text-secondary">
-                    {interval}
-                  </dd>
-                </div>
-                <div className="flex justify-between gap-3">
-                  <dt className="text-cv-text-tertiary">Credit period ends</dt>
-                  <dd className="text-right font-medium text-cv-text-secondary">
-                    {formatDate(account?.current_period_ends_at ?? null)}
-                  </dd>
-                </div>
-                {access.renewalAt && <div className="flex justify-between gap-3"><dt className="text-cv-text-tertiary">{access.cancelAtPeriodEnd ? "Paid access ends" : "Payment renewal"}</dt><dd className="text-right text-cv-text-secondary">{formatDate(access.renewalAt)}</dd></div>}
-              </dl>
-            </div>
-
-            {/* Upgrade / add credits */}
-            <div className="rounded-lg border border-cv-border bg-cv-bg-surface p-5">
-              <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex items-center gap-2">
-                  <CreditCard className="h-4 w-4 text-cv-text-tertiary" aria-hidden />
-                  <h2 className="font-sans text-section font-semibold tracking-[-0.01em] text-cv-text-primary">
-                    Plans
-                  </h2>
-                </div>
-                <span className="text-caption text-cv-text-tertiary">{interval === "yearly" ? "Yearly billing" : "Monthly billing"} · upgrades start a new billing cycle</span>
               </div>
-              <PlanGrid
+              <BillingPlanGrid
                 interval={interval}
                 currentPlanId={currentPlanId}
                 pendingPlanId={pendingPlanId}
                 upgradesBlocked={Boolean(syncError) || access.blocked || Boolean(access.cancelAtPeriodEnd) || (Boolean(access.subscriptionId) && access.status !== "active")}
-                columnsClassName="sm:grid-cols-2 2xl:grid-cols-4"
               />
-            </div>
-          </section>
+            </section>
+
+          </>
         ) : (
           <section className="space-y-6">
             {/* No-plan summary */}
-            <div className="flex flex-col gap-4 rounded-lg border border-cv-border bg-cv-bg-surface p-5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-4 rounded-xl border border-cv-border bg-cv-bg-surface p-5 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-3">
                 <span className="flex size-10 items-center justify-center rounded-md border border-cv-border bg-cv-bg-deep text-cv-text-secondary">
                   <CrownIcon className="size-5" />
@@ -385,15 +395,18 @@ export function BillingView({
                   </p>
                 </div>
               </div>
-              <IntervalToggle interval={interval} onChange={setInterval} />
+              <div className="flex flex-col items-start gap-2 sm:items-end">
+                <BillingIntervalToggle interval={interval} onChange={setInterval} />
+                <p className="text-caption text-cv-text-tertiary" aria-live="polite">{intervalSummary(interval)}</p>
+              </div>
             </div>
 
-            <PlanGrid
+            <BillingPlanGrid
               interval={interval}
               currentPlanId={null}
               upgradesBlocked={Boolean(syncError)}
-              columnsClassName="sm:grid-cols-2 xl:grid-cols-4"
             />
+
           </section>
         )}
         </div>

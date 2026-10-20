@@ -147,7 +147,7 @@ test('annual payment creates twelve monthly periods but grants only current mont
   await assert.rejects(paid(id), /overlap/);
 });
 test('monthly plans grant the same allowance and only one period', async () => {
-  for (const [plan, credits] of [['standard',3900], ['pro',8900], ['ultra_pro',19900], ['ultra_meter_1',29900]]) {
+  for (const [plan, credits] of [['starter',2900], ['creator',4900], ['standard',3900], ['pro',8900], ['ultra_pro',19900], ['ultra_meter_1',29900]]) {
     const id = await user();
     const term = await paid(id, 'monthly', randomUUID(), null, null, plan);
     assert.equal((await account(id)).balance, credits);
@@ -324,14 +324,19 @@ async function upgrade(u,plan='pro',interval='yearly') {
   return (await query("select * from begin_subscription_upgrade('test',$1,$2,$3,$4,$3)",[u.sub,u.id,plan,interval])).rows[0];
 }
 test('all tiers permit only higher tiers, keep cadence, and serialize pending upgrades',async()=>{
-  const plans=['standard','pro','ultra_pro','ultra_meter_1'];
+  // Ordered by credits. 'standard' is the legacy $39 plan: it can still upgrade,
+  // but nobody can upgrade into it.
+  const plans=['starter','standard','creator','pro','ultra_pro','ultra_meter_1'];
+  const yearlyCents={starter:28800,standard:38400,creator:50400,pro:98400,ultra_pro:230400,ultra_meter_1:338400};
+  const monthlyCents={starter:2900,standard:3900,creator:4900,pro:8900,ultra_pro:19900,ultra_meter_1:29900};
   for(const interval of ['monthly','yearly']) for(let i=0;i<plans.length;i++) for(let j=0;j<plans.length;j++) {
     const u=await subscriptionUser(interval,plans[i]);
-    if(j<=i) await assert.rejects(upgrade(u,plans[j],interval),/Only upgrades/);
+    if(j<=i || plans[j]==='standard') await assert.rejects(upgrade(u,plans[j],interval),/Only upgrades/);
     else {
       const a=await upgrade(u,plans[j],interval);
       assert.equal((await upgrade(u,plans[j],interval)).id,a.id);
-      assert.ok(a.amount>0);
+      const cents=interval==='monthly'?monthlyCents:yearlyCents;
+      assert.equal(a.amount,cents[plans[j]]-cents[plans[i]]);
     }
   }
   const u=await subscriptionUser();

@@ -4,14 +4,18 @@ The app now has real hosted-checkout and customer-portal entry points. They requ
 
 ## Your next steps
 
-1. In your Dodo dashboard, use **test mode** first. Create eight recurring USD subscription products:
+1. In your Dodo dashboard, use **test mode** first. Create these recurring USD subscription products (ten in total):
 
 | Plan | Monthly product: every 1 month | Annual product: every 1 year | Credits each month, either product |
 | --- | ---: | ---: | ---: |
-| Standard | $39 | $384 ($32/month equivalent) | 3,900 |
+| Starter | $29 | $288 ($24/month equivalent) | 2,900 |
+| Creator | $49 | $504 ($42/month equivalent) | 4,900 |
 | Pro | $89 | $984 ($82/month equivalent) | 8,900 |
 | Ultra Pro | $199 | $2,304 ($192/month equivalent) | 19,900 |
 | Ultra Meter 1 | $299 | $3,384 ($282/month equivalent) | 29,900 |
+| Standard (legacy) | $39 | $384 ($32/month equivalent) | 3,900 |
+
+**Standard is a legacy plan** (replaced by Starter and Creator on 2026-10-21). It is never shown or sold, and the subscribe/upgrade routes reject it, but existing subscribers keep renewing on its products. Every renewal is validated against the configured price, so **never edit, reprice or archive the Standard products** while anyone is subscribed to them, and keep `DODO_PRODUCT_STANDARD_*` set. A new environment that has never sold Standard does not need those two products.
 
 Use fixed prices, quantity one, tax-exclusive USD, no trial, no discounts, no add-ons, and no purchasing-power-parity adjustment. Set the payment frequency to the interval above. Keep the product's overall subscription duration long enough to renew; payment frequency and total subscription duration are different fields. Do not configure Dodo credit entitlements: this application owns the credit ledger. Keep customer-portal **Allow Subscription Updates OFF**: it permits both upgrades and downgrades. The app owns upgrade-only changes. Under Settings → Subscriptions, enable **Collect Plan Change Payments by Payment Link**. Keep **Cancel at Next Billing Date ON**; turn immediate cancellation and pause off unless you explicitly want those portal actions. [Dodo plan changes](https://docs.dodopayments.com/developer-resources/subscription-upgrade-downgrade), [portal settings](https://docs.dodopayments.com/features/customer-portal).
 
@@ -111,7 +115,7 @@ Apply the Dodo migration separately only if it has not already been applied. For
 
 ## Upgrade and payment-recovery acceptance checks
 
-An upgrade charges the full tier price difference immediately, plus applicable tax, even late in a billing period. Standard → Pro costs $50 for monthly billing or $600 for annual billing. After verified payment it adds 5,000 credits to the current monthly period and sets remaining monthly allocations to 8,900. Existing usage stays deducted. Dodo starts a new billing cycle at the upgrade: monthly/yearly cadence stays the same, but the renewal date changes. The current credit period is extended to the first new monthly anniversary; annual subscribers then have eleven future monthly refills, ending at the new annual renewal. Previously consumed credits are not granted again.
+An upgrade charges the full tier price difference immediately, plus applicable tax, even late in a billing period. For example, Starter → Pro costs $60 for monthly billing or $696 for annual billing, and legacy Standard → Creator costs $10 or $120. After verified payment Starter → Pro adds 6,000 credits to the current monthly period and sets remaining monthly allocations to 8,900. Existing usage stays deducted. Dodo starts a new billing cycle at the upgrade: monthly/yearly cadence stays the same, but the renewal date changes. The current credit period is extended to the first new monthly anniversary; annual subscribers then have eleven future monthly refills, ending at the new annual renewal. Previously consumed credits are not granted again.
 
 The application uses Dodo's native `difference_immediately` mode with `effective_at: immediately` and `on_payment_failure: prevent_change`. It no longer PATCHes the renewal date back. The verified webhook atomically records the provider cycle, updates the funded term, adds the credit difference, and aligns future monthly allocations. Opening billing also reconciles a successful pending payment without another charge, so delayed webhooks can recover. Failed/cancelled optional upgrades close without granting credits. See [change-plan behavior](https://docs.dodopayments.com/developer-resources/subscription-upgrade-downgrade).
 
@@ -129,6 +133,6 @@ Full refunds or lost/accepted disputes on an applied upgrade revoke that funded 
 - **Cancel at Next Billing Date: ON.** Keep immediate cancellation and customer pause off for this paid-through-term flow. Leave invoice/payment-method management available.
 - **Webhook endpoint:** `https://YOUR_DOMAIN/api/billing/webhook`. Locally, use your currently running public tunnel URL plus that path. A stopped/changed tunnel prevents delivery. Local and production endpoints each have their own **signing secret**, not webhook ID, in `DODO_PAYMENTS_WEBHOOK_KEY`.
 - **Events:** `payment.succeeded`, `payment.failed`, `payment.cancelled`; `subscription.active`, `subscription.renewed`, `subscription.plan_changed`, `subscription.updated`, `subscription.on_hold`, `subscription.failed`, `subscription.cancelled`, `subscription.expired`; `refund.succeeded`, `dispute.lost`, `dispute.accepted`. Enable additional subscription lifecycle events if offered. Check delivery logs for 2xx; replay failed successful-payment events after deploying the patch.
-- Existing eight subscription products can be reused; no new products, Dodo-managed credit balances, or extra annual invoices are needed.
+- The original eight subscription products can be reused (Standard as legacy); only the four Starter/Creator products are new. No Dodo-managed credit balances or extra annual invoices are needed.
 
 After applying migration 160000 and deploying the matching code, refresh `/dashboard/billing`. An already-successful pending upgrade is recovered from Dodo. Never buy the upgrade a second time to repair credits. A synchronization error stays visible and offers **Refresh billing status**; inspect server logs for missing migrations or provider errors. This recovery does not fabricate historical payments or clear reversal tombstones.

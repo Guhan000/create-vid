@@ -1,4 +1,4 @@
-import { getBillingPlan } from "@/lib/billing/credits";
+import { getBillingPlan, isPurchasablePlan } from "@/lib/billing/credits";
 import { BillingConfigurationError, dodoConfig } from "@/lib/billing/dodo/config";
 import { createDodoCheckout } from "@/lib/billing/dodo/service";
 import { createClient } from "@/lib/supabase/server";
@@ -24,7 +24,7 @@ export async function POST(request: NextRequest) {
     const body = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
     const plan = getBillingPlan(typeof body.plan === "string" ? body.plan : null);
     const interval = body.interval;
-    if (!plan || (interval !== "monthly" && interval !== "yearly")) return NextResponse.json({ error: "Choose a valid plan and billing interval." }, { status: 400 });
+    if (!plan || !isPurchasablePlan(plan.id) || (interval !== "monthly" && interval !== "yearly")) return NextResponse.json({ error: "Choose a valid plan and billing interval." }, { status: 400 });
     const checkoutUrl = await createDodoCheckout(user, plan.id, interval);
     return NextResponse.json({ url: checkoutUrl }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {

@@ -8,6 +8,8 @@ import type {
 } from "@/lib/types/database";
 
 export type BillingPlanId =
+  | "starter"
+  | "creator"
   | "standard"
   | "pro"
   | "ultra_pro"
@@ -80,15 +82,25 @@ export const BILLING_PLANS: {
   monthlyPrice: number;
   credits: number;
   featured?: boolean;
+  /** Kept only so existing subscribers keep renewing; never sold or shown as a tier. */
+  legacy?: boolean;
   description: string;
 }[] = [
   {
-    id: "standard",
-    name: "Standard",
-    annualMonthlyPrice: 32,
-    monthlyPrice: 39,
-    credits: 3900,
-    description: "For creators posting weekly short-form ideas.",
+    id: "starter",
+    name: "Starter",
+    annualMonthlyPrice: 24,
+    monthlyPrice: 29,
+    credits: 2900,
+    description: "For creators posting a few videos a week.",
+  },
+  {
+    id: "creator",
+    name: "Creator",
+    annualMonthlyPrice: 42,
+    monthlyPrice: 49,
+    credits: 4900,
+    description: "For creators posting most days of the week.",
   },
   {
     id: "pro",
@@ -115,7 +127,21 @@ export const BILLING_PLANS: {
     credits: 29900,
     description: "Metered scale for agencies and multi-channel teams.",
   },
+  {
+    // The pre-2026-10-21 $39 entry plan. Its Dodo products, prices and credits
+    // must stay exactly as they were: renewals are validated against them.
+    id: "standard",
+    name: "Standard",
+    annualMonthlyPrice: 32,
+    monthlyPrice: 39,
+    credits: 3900,
+    legacy: true,
+    description: "For creators posting weekly short-form ideas.",
+  },
 ];
+
+/** Plans a new customer can buy or upgrade into, cheapest first. */
+export const PUBLIC_BILLING_PLANS = BILLING_PLANS.filter((plan) => !plan.legacy);
 
 const COMMON_CREDITS: Record<
   VideoGenerationDuration,
@@ -154,6 +180,10 @@ const VISUAL_CREDITS = {
 
 export function getBillingPlan(planId: string | null | undefined) {
   return BILLING_PLANS.find((plan) => plan.id === planId) ?? null;
+}
+
+export function isPurchasablePlan(planId: string | null | undefined): planId is BillingPlanId {
+  return PUBLIC_BILLING_PLANS.some((plan) => plan.id === planId);
 }
 
 export function getPlanCheckoutPath(

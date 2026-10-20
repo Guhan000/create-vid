@@ -6,12 +6,16 @@ Implemented 2026-09-27. No videos, images, speech, music, or renders were genera
 
 | Plan | Monthly | Annual monthly equivalent | Annual payment | Monthly allocation, either interval |
 | --- | ---: | ---: | ---: | ---: |
-| Standard | $39 | $32 | $384 | 3,900 |
+| Starter | $29 | $24 | $288 | 2,900 |
+| Creator | $49 | $42 | $504 | 4,900 |
 | Pro | $89 | $82 | $984 | 8,900 |
 | Ultra Pro | $199 | $192 | $2,304 | 19,900 |
 | Ultra Meter 1 | $299 | $282 | $3,384 | 29,900 |
+| Standard (legacy) | $39 | $32 | $384 | 3,900 |
 
-Annual billing purchases a year of service, with twelve monthly allocations. Credits do not roll over. Billing terms and monthly credit periods are separate records. Annual discounts are 17.95%, 7.87%, 3.52%, and 5.69%, respectively.
+Annual billing purchases a year of service, with twelve monthly allocations. Credits do not roll over. Billing terms and monthly credit periods are separate records. Annual discounts are 17.24%, 14.29%, 7.87%, 3.52%, 5.69% and 17.95%, respectively.
+
+Starter and Creator replaced Standard on 2026-10-21 (`20261021120000_add_starter_creator_plans.sql`). Standard is a **legacy** plan (`legacy: true` in `lib/billing/credits.ts`): hidden from every pricing surface and rejected by the subscribe/upgrade routes and the upgrade SQL, but its existing subscribers keep renewing at $39 with 3,900 credits and can upgrade to Creator or above. Prices and credits in SQL come from `billing_plan_credits` / `billing_plan_price_cents`; keep them in sync with `BILLING_PLANS`.
 
 Minimum processing charges are 100 / 180 / 260 credits for 30 / 60 / 90 seconds. The estimator charges the greater of this minimum and its itemized total. Existing all-options moving-low examples remain 125 / 225 / 350 credits. This minimum protects low-priced videos with optional features turned off; it is shown as a separate estimate line. The rate version is saved on the original charge.
 
@@ -56,35 +60,37 @@ Talking-character estimates conservatively allow per-scene Max images and twice 
 
 ## Estimated contribution, full utilization
 
-The Standard annual plan yields the least revenue per credit: $32 / 3,900 = $0.008205. These are 60-second videos with voice, music, and captions. Service cost includes the retry reserve; margin also deducts modeled payment fees. The model includes no assumed profit from unused credits.
+The table uses the entry plan, Starter annual: $24 / 2,900 = $0.008276 per credit. Starter annual is also the lowest revenue per credit of the public plans (legacy Standard annual is $0.008205); every plan's worst case is in the second table. These are 60-second videos with voice, music, and captions. Service cost includes the retry reserve; margin also deducts modeled payment fees. The model includes no assumed profit from unused credits.
 
 | Mode | Credits | Baseline service cost | Baseline contribution margin | Stress contribution margin |
 | --- | ---: | ---: | ---: | ---: |
-| Stock / gameplay | 225 | $0.48 | 69.2% | 39.9% |
-| Moving low | 225 | $0.51 | 68.0% | 38.5% |
-| Moving high | 450 | $0.70 | 76.4% | 55.9% |
-| Moving ultra | 700 | $0.99 | 78.2% | 60.9% |
-| Full AI 720p | 825 | $2.14 | 63.8% | 46.6% |
-| Full AI 1080p | 1,425 | $3.87 | 62.3% | 46.9% |
-| Avatar 720p | 975 | $2.28 | 66.8% | 47.7% |
-| Avatar 1080p | 1,575 | $3.72 | 66.6% | 48.6% |
-| Character 720p | 1,050 | $2.91 | 61.6% | 37.7% |
-| Character 1080p | 1,650 | $4.35 | 63.3% | 42.2% |
+| Stock / gameplay | 225 | $0.48 | 69.3% | 40.4% |
+| Moving low | 225 | $0.51 | 68.2% | 38.9% |
+| Moving high | 450 | $0.70 | 76.6% | 56.2% |
+| Moving ultra | 700 | $0.99 | 78.3% | 61.1% |
+| Full AI 720p | 825 | $2.14 | 64.0% | 47.0% |
+| Full AI 1080p | 1,425 | $3.87 | 62.6% | 47.2% |
+| Avatar 720p | 975 | $2.28 | 67.1% | 48.0% |
+| Avatar 1080p | 1,575 | $3.72 | 66.8% | 48.9% |
+| Character 720p | 1,050 | $2.91 | 61.9% | 38.2% |
+| Character 1080p | 1,650 | $4.35 | 63.5% | 42.6% |
 
 Across all modeled valid configurations after the minimum charge, lowest margins:
 
 | Plan | Baseline minimum | Stress minimum |
 | --- | ---: | ---: |
-| Standard | 55.1% | 26.7% |
+| Starter | 55.4% | 27.2% |
+| Creator | 56.8% | 29.6% |
 | Pro | 59.5% | 34.1% |
 | Ultra Pro | 61.2% | 36.9% |
 | Ultra Meter 1 | 60.4% | 35.5% |
+| Standard (legacy) | 55.1% | 26.7% |
 
 These minima are talking-character cases; the original underpriced bare stock/moving options are now protected by the minimum processing charge. Before that change, stressed 90-second bare stock could model at a loss.
 
-Conclusion: the proposed plans can cover modeled variable costs, but 70% margin is not assured for every mode. For example, the baseline 60-second full-AI 1080p case would require about 1,857 credits instead of 1,425 to achieve 70% after modeled fees. Retain the current premium rates as a commercial choice, or raise them before promising a 70% target.
+Conclusion: the proposed plans can cover modeled variable costs, but 70% margin is not assured for every mode. For example, the baseline 60-second full-AI 1080p case would require about 1,844 credits on Starter annual instead of 1,425 to achieve 70% after modeled fees. Retain the current premium rates as a commercial choice, or raise them before promising a 70% target.
 
-Net operating profit is contribution less fixed hosting/provider subscriptions, any license minimum shortfall, support, customer acquisition, payroll, taxes and other overhead. As an illustration only, at $32/month and 55.1% contribution, each fully utilized Standard annual account contributes about $17.63/month. $300/month of fixed overhead would require about 17 such active accounts before acquisition/payroll costs. Stress margins require more. Unbounded retention, downloads, previews, repeated synthesis, provider price changes, and higher failure rates can invalidate these allowances.
+Net operating profit is contribution less fixed hosting/provider subscriptions, any license minimum shortfall, support, customer acquisition, payroll, taxes and other overhead. As an illustration only, at $24/month and 55.4% contribution, each fully utilized Starter annual account contributes about $13.30/month. $300/month of fixed overhead would require about 23 such active accounts before acquisition/payroll costs. Stress margins require more. Unbounded retention, downloads, previews, repeated synthesis, provider price changes, and higher failure rates can invalidate these allowances.
 
 ## Integration and rollout
 

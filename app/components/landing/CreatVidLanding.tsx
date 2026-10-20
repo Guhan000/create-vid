@@ -52,7 +52,7 @@ export function CreatVidLanding(): React.ReactElement {
         <Deferred h={640}><LandingAutopilot /></Deferred>
         <Deferred h={760}><LandingUseCases /></Deferred>
         <Deferred h={620}><LandingCompare /></Deferred>
-        <Deferred h={900}><LandingPricing /></Deferred>
+        <Deferred h={1450}><LandingPricing /></Deferred>
         <Deferred h={760}><LandingFAQ /></Deferred>
         <Deferred h={560}><LandingCTA /></Deferred>
       </main>

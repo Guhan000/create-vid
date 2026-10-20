@@ -1,14 +1,22 @@
 import assert from 'node:assert/strict';
 const cases = [];
 const test = (name, run) => cases.push({name, run});
-import { BILLING_PLANS, estimateVideoCredits, MIN_GENERATION_CREDITS } from '../../lib/billing/credits.ts';
+import { BILLING_PLANS, PUBLIC_BILLING_PLANS, isPurchasablePlan, estimateVideoCredits, MIN_GENERATION_CREDITS } from '../../lib/billing/credits.ts';
 import { estimateServiceCost, estimateContribution } from '../../lib/billing/unit-economics.ts';
 import { requiredSceneCount } from '../../lib/video-script/scene-count.ts';
 
-test('four USD plans grant monthly price times 100, including annual billing',()=>{
-  assert.deepEqual(BILLING_PLANS.map(p=>[p.monthlyPrice,p.annualMonthlyPrice,p.credits]),[
-    [39,32,3900],[89,82,8900],[199,192,19900],[299,282,29900],
+test('five public USD plans plus legacy Standard grant monthly price times 100, including annual billing',()=>{
+  assert.deepEqual(BILLING_PLANS.map(p=>[p.id,p.monthlyPrice,p.annualMonthlyPrice,p.credits]),[
+    ['starter',29,24,2900],['creator',49,42,4900],['pro',89,82,8900],['ultra_pro',199,192,19900],['ultra_meter_1',299,282,29900],
+    ['standard',39,32,3900],
   ]);
+  for(const plan of BILLING_PLANS) assert.equal(plan.credits,plan.monthlyPrice*100);
+});
+test('legacy Standard is never offered to new customers',()=>{
+  assert.deepEqual(PUBLIC_BILLING_PLANS.map(p=>p.id),['starter','creator','pro','ultra_pro','ultra_meter_1']);
+  assert.equal(isPurchasablePlan('standard'),false);
+  assert.equal(isPurchasablePlan('starter'),true);
+  assert.equal(isPurchasablePlan('unknown'),false);
 });
 const modes=[
   {family:'faceless',videoType:'stock'},

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getBillingPlan } from "@/lib/billing/credits";
+import { getBillingPlan, isPurchasablePlan } from "@/lib/billing/credits";
 import { BillingConfigurationError, dodoConfig } from "@/lib/billing/dodo/config";
 import { createUpgradeCheckout, UpgradeError } from "@/lib/billing/dodo/upgrades";
 import { createClient } from "@/lib/supabase/server";
@@ -13,7 +13,7 @@ export async function POST(request: Request) {
     const body = await request.json().catch(() => null) as { plan?: unknown; interval?: unknown } | null;
     if (!body || typeof body !== "object") return NextResponse.json({ error: "Choose a valid plan." }, { status: 400 });
     const plan = getBillingPlan(typeof body.plan === "string" ? body.plan : null);
-    if (!plan || (body.interval !== "monthly" && body.interval !== "yearly")) return NextResponse.json({ error: "Choose a valid plan." }, { status: 400 });
+    if (!plan || !isPurchasablePlan(plan.id) || (body.interval !== "monthly" && body.interval !== "yearly")) return NextResponse.json({ error: "Choose a valid plan." }, { status: 400 });
     const url = await createUpgradeCheckout(user.id, plan.id, body.interval);
     return NextResponse.json({ url }, { headers: { "Cache-Control": "no-store" } });
   } catch (cause) {

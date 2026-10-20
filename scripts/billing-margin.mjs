@@ -1,4 +1,4 @@
-import { BILLING_PLANS, estimateVideoCredits } from '../lib/billing/credits.ts';
+import { BILLING_PLANS, PUBLIC_BILLING_PLANS, estimateVideoCredits } from '../lib/billing/credits.ts';
 import { requiredSceneCount } from '../lib/video-script/scene-count.ts';
 import { estimateServiceCost, estimateContribution } from '../lib/billing/unit-economics.ts';
 
@@ -18,13 +18,14 @@ const modes = [
 const pct = n => `${(100*n).toFixed(1)}%`;
 const money = n => `$${n.toFixed(2)}`;
 console.log('Offline planning estimates, not measured profit. Full credit utilization. No APIs called.');
-console.log('60 seconds, voice + music + captions, Standard annual ($32 / 3,900 credits).');
+const entry = PUBLIC_BILLING_PLANS[0];
+console.log(`60 seconds, voice + music + captions, ${entry.name} annual ($${entry.annualMonthlyPrice} / ${entry.credits.toLocaleString()} credits).`);
 const rows = modes.map(([name, mode]) => {
   const input = { ...mode, durationSeconds: 60, aspect: '9:16', hasVoiceover: true, hasMusic: true, hasCaptions: true };
   const credits = estimateVideoCredits(input).total;
   const values = ['baseline','stress'].map(scenario => {
     const cost = estimateServiceCost(input, requiredSceneCount(60), scenario);
-    return { cost, contribution: estimateContribution({ ...BILLING_PLANS[0], monthlyAllowance:3900, credits, interval:'yearly', serviceCost:cost.budgeted, scenario }) };
+    return { cost, contribution: estimateContribution({ ...entry, monthlyAllowance:entry.credits, credits, interval:'yearly', serviceCost:cost.budgeted, scenario }) };
   });
   return { mode:name, credits, baselineCost:money(values[0].cost.budgeted), baselineMargin:pct(values[0].contribution.margin),
     stressCost:money(values[1].cost.budgeted), stressMargin:pct(values[1].contribution.margin),

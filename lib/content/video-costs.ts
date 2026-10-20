@@ -1,5 +1,5 @@
 // Relative import: the blog Remotion bundle (OG cards) imports this file and has no "@/" alias.
-import { BILLING_PLANS, estimateVideoCredits } from "../billing/credits";
+import { PUBLIC_BILLING_PLANS, estimateVideoCredits } from "../billing/credits";
 
 // Credit costs quoted on the mode and niche pages. Computed from the billing rate card
 // (lib/billing/credits.ts), so the copy can't drift when rates change. Every
@@ -21,7 +21,7 @@ export const COST_60 = {
 };
 
 /** The entry plan the FAQs quote. */
-export const STARTER_PLAN = BILLING_PLANS[0];
+export const STARTER_PLAN = PUBLIC_BILLING_PLANS[0];
 
 /** "1,425" */
 export function n(value: number): string {
@@ -41,6 +41,6 @@ export const COST_30 = {
 };
 
 /** Smallest plan whose monthly credits cover `credits`, or null when none does. */
-export function planFor(credits: number): (typeof BILLING_PLANS)[number] | null {
-  return BILLING_PLANS.find((p) => p.credits >= credits) ?? null;
+export function planFor(credits: number): (typeof PUBLIC_BILLING_PLANS)[number] | null {
+  return PUBLIC_BILLING_PLANS.find((p) => p.credits >= credits) ?? null;
 }
