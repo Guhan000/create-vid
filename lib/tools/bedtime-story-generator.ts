@@ -1,5 +1,4 @@
-import type OpenAI from "openai";
-import { aiObservabilityProperties, createAiObservation, createObservedOpenAI, type AiObservation } from "@/lib/analytics/posthog-ai";
+import OpenAI from "openai";
 import {
   AGE_BY_ID,
   EXAMPLE_STORY,
@@ -101,17 +100,15 @@ export function parseStory(raw: string): GeneratedStory {
   return { title, paragraphs: paragraphs.slice(0, 24) };
 }
 
-async function complete(openai: OpenAI, observation: AiObservation, flush: () => Promise<void>, messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[]): Promise<string> {
+async function complete(openai: OpenAI, messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[]): Promise<string> {
   const completion = await openai.chat.completions.create({
     model: process.env.OPENAI_BEDTIME_MODEL?.trim() || scriptModel(),
-    ...aiObservabilityProperties(observation),
     store: false,
     temperature: 0.8,
     max_tokens: 2200,
     response_format: { type: "json_object" },
     messages,
   });
-  await flush();
   const content = completion.choices[0]?.message?.content;
   if (!content?.trim()) {
     throw new StoryGenerationError("The model returned an empty response.");
@@ -124,13 +121,12 @@ export async function generateStory(req: StoryRequest): Promise<GeneratedStory> 
   if (!apiKey?.trim()) {
     throw new Error("Missing OPENAI_API_KEY for the bedtime story generator.");
   }
-  const observation = createAiObservation();
-  const { client: openai, flush } = createObservedOpenAI(apiKey, observation, { timeout: 40_000, maxRetries: 1 });
+  const openai = new OpenAI({ apiKey, timeout: 40_000, maxRetries: 1 });
   const messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = [
     { role: "system", content: systemPrompt() },
     { role: "user", content: userPrompt(req) },
   ];
-  const first = await complete(openai, observation, flush, messages);
+  const first = await complete(openai, messages);
   const story = parseStory(first);
 
   // Long stories come back short; one revision pass fixes most of it.
@@ -140,7 +136,7 @@ export async function generateStory(req: StoryRequest): Promise<GeneratedStory> 
   const words = storyWords(story);
   if (words >= min && words <= max) return story;
   try {
-    const revised = await complete(openai, observation, flush, [
+    const revised = await complete(openai, [
       ...messages,
       { role: "assistant", content: first },
       {

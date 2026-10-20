@@ -2,7 +2,6 @@
 
 import { buttonClasses } from "@/app/components/ui/Button";
 import { useRouter } from "next/navigation";
-import { captureEvent } from "@/lib/analytics/posthog-client";
 import { useState } from "react";
 
 export function ResumeSubscriptionButton({ disabled = false }: { disabled?: boolean }) {
@@ -21,7 +20,6 @@ export function ResumeSubscriptionButton({ disabled = false }: { disabled?: bool
       });
       const data = await response.json() as { error?: string };
       if (!response.ok) throw new Error(data.error || "Could not resume your subscription.");
-      captureEvent("subscription_resumed");
       router.refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not resume your subscription.");

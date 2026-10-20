@@ -5,7 +5,6 @@ import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import { X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { captureEvent } from "@/lib/analytics/posthog-client";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -96,7 +95,6 @@ export function LoginPopup({
       setLoadingGoogle(false);
       return;
     }
-    captureEvent("google_sign_in_started");
     setLoadingGoogle(false);
     onClose();
     router.refresh();
@@ -128,7 +126,6 @@ export function LoginPopup({
       return;
     }
 
-    captureEvent("magic_link_requested");
     setEmailSent(true);
     setCooldown(30);
     setNotice("Magic link sent. Check your inbox and open the link to continue.");

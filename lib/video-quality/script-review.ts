@@ -1,4 +1,4 @@
-import { aiObservabilityProperties, createAiObservation, createObservedOpenAI } from "@/lib/analytics/posthog-ai";
+import OpenAI from "openai";
 import { textModel, textRequestOptions } from "../video-script/model-config";
 import type { VideoScriptPack } from "../video-script/types";
 import type { QualityCheck, QualityReport } from "./gate-contract";
@@ -50,11 +50,13 @@ export async function reviewScript(
   scriptMode: boolean,
 ): Promise<{ checks: QualityCheck[]; reviewer: QualityReport["reviewer"] }> {
   const model = textModel("script_qa");
-  const observation = createAiObservation();
-  const { client, flush } = createObservedOpenAI(process.env.OPENAI_API_KEY, observation, { timeout: 60_000, maxRetries: 0 });
+  const client = new OpenAI({
+    apiKey: process.env.OPENAI_API_KEY,
+    timeout: 60_000,
+    maxRetries: 0,
+  });
   const response = await client.chat.completions.create({
     ...textRequestOptions(model, 2500),
-    ...aiObservabilityProperties(observation),
     store: false,
     response_format: {
       type: "json_schema",
@@ -109,7 +111,6 @@ export async function reviewScript(
       },
     ],
   });
-  await flush();
   const choice = response.choices[0];
   if (
     choice?.finish_reason !== "stop" ||

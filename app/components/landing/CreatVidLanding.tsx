@@ -1,3 +1,4 @@
+import { LoginPopupProvider } from "../LoginPopupProvider";
 import { LandingAutopilot } from "./LandingAutopilot";
 import { LandingCaptions } from "./LandingCaptions";
 import { LandingCompare } from "./LandingCompare";
@@ -27,6 +28,7 @@ function Deferred({ h, children }: { h: number; children: React.ReactNode }): Re
 
 export function CreatVidLanding(): React.ReactElement {
   return (
+    <LoginPopupProvider>
     <div className="min-h-screen bg-cv-bg-deep text-cv-text-primary antialiased">
       <a
         href="#main"
@@ -56,5 +58,6 @@ export function CreatVidLanding(): React.ReactElement {
       </main>
       <LandingFooter />
     </div>
+    </LoginPopupProvider>
   );
 }

@@ -6,7 +6,6 @@ import { Tooltip } from "@/app/components/ui/Tooltip";
 import type { SocialPlatformId, TikTokPrivacyLevel } from "@/lib/types/database";
 import { cn } from "@/lib/utils";
 import { Check as CheckIcon, Clock, Film, Loader2, Plus, Send, X } from "lucide-react";
-import { captureEvent } from "@/lib/analytics/posthog-client";
 import { useMemo, useState, useTransition } from "react";
 import {
   cancelScheduledPost, createScheduledPost, disconnectSocialAccount, getSchedulePageData,
@@ -135,10 +134,6 @@ export function SchedulePostDashboard({ initialData, initialNotice = null }: { i
         scheduledAt: new Date(scheduledAt).toISOString(),
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", targets });
       if (!result.ok) { setMessage(result.error); return; }
-      captureEvent("scheduled_post_created", {
-        destination_count: selectedPlatforms.length,
-        destinations: selectedPlatforms,
-      });
       setModalOpen(false); await refresh();
     })());
   }

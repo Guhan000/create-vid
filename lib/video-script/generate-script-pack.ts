@@ -1,4 +1,4 @@
-import { aiObservabilityProperties, createAiObservation, createObservedOpenAI, type AiObservation } from "@/lib/analytics/posthog-ai";
+import OpenAI from "openai";
 import { parseVideoScriptPack } from "./parse-script-pack";
 import { requiredSceneCount, type ScriptPackDuration } from "./scene-count";
 import type { VideoScriptPack } from "./types";
@@ -501,14 +501,12 @@ export async function generateVideoScriptPack(params: {
   visualMode?: VisualMode;
   generationId?: string | null;
   narrationLocale?: string;
-  aiObservation?: AiObservation;
 }): Promise<VideoScriptPack> {
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey?.trim()) {
     throw new Error("Missing OPENAI_API_KEY for script generation.");
   }
 
-  const observation = params.aiObservation ?? createAiObservation(params.generationId ?? undefined);
   const sceneCount = requiredSceneCount(params.durationSeconds);
   const visualMode = params.visualMode ?? "generated";
   const profile = narrationProfile(params.narrationLocale);
@@ -516,13 +514,11 @@ export async function generateVideoScriptPack(params: {
   const analysis = await analyzeVideoInput({
     prompt: params.prompt, scriptMode: params.scriptMode, locale: profile.locale,
     durationSeconds: params.durationSeconds, modelOverride: model, observe: params.observe,
-    aiObservation: observation,
   });
   const planningEnabled = params.planningEligible !== false && process.env.VIDEO_SCRIPT_PLANNING_ENABLED === "true";
   const storyOutline = planningEnabled ? await createStoryOutline({
     prompt: params.prompt, scriptMode: params.scriptMode, durationSeconds: params.durationSeconds,
     locale: profile.locale, videoStyle: params.videoStyle, observe: params.observe, analysis,
-    aiObservation: observation,
   }) : null;
   const finish = (script: VideoScriptPack) => {
     const result = { ...script, narrationLocale: profile.locale, scriptModel: model };
@@ -530,10 +526,9 @@ export async function generateVideoScriptPack(params: {
     if (!storyOutline) return Promise.resolve({ ...result, planningStatus: "failed" as const, productionPlan: null });
     return attachProductionPlan(result,
       { durationSeconds: params.durationSeconds, locale: profile.locale, visualMode,
-        videoStyle: params.videoStyle, mediaMode: params.mediaMode, aspect: params.aspect, observe: params.observe, storyOutline,
-        aiObservation: observation });
+        videoStyle: params.videoStyle, mediaMode: params.mediaMode, aspect: params.aspect, observe: params.observe, storyOutline });
   };
-  const { client: openai, flush } = createObservedOpenAI(apiKey, observation, { timeout: 90_000, maxRetries: 2 });
+  const openai = new OpenAI({ apiKey, timeout: 90_000 });
   let revisionNote: string | null = null;
   let lastParsed: VideoScriptPack | null = null;
   const localizedDrafts: VideoScriptPack[] = [];
@@ -564,7 +559,6 @@ export async function generateVideoScriptPack(params: {
     const startedAt = Date.now();
     const completion = await openai.chat.completions.create({
       ...textRequestOptions(model, 4096),
-      ...aiObservabilityProperties(observation),
       store: false,
       temperature:
         isPresenterVisualMode(visualMode)
@@ -587,7 +581,6 @@ export async function generateVideoScriptPack(params: {
       ],
     });
 
-    await flush();
     observeScriptModel(params.observe, {
       workload: "video_script", model, attempt: attempt + 1, latencyMs: Date.now() - startedAt,
       inputTokens: completion.usage?.prompt_tokens ?? 0,
