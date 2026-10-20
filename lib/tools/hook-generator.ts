@@ -1,4 +1,4 @@
-import { aiObservabilityProperties, createAiObservation, createObservedOpenAI } from "@/lib/analytics/posthog-ai";
+import OpenAI from "openai";
 import {
   EXAMPLE_HOOKS,
   EXAMPLE_TOPIC,
@@ -106,11 +106,9 @@ export async function generateHooks(req: HookRequest): Promise<GeneratedHook[]> 
   if (!apiKey?.trim()) {
     throw new Error("Missing OPENAI_API_KEY for the hook generator.");
   }
-  const observation = createAiObservation();
-  const { client: openai, flush } = createObservedOpenAI(apiKey, observation, { timeout: 25_000, maxRetries: 1 });
+  const openai = new OpenAI({ apiKey, timeout: 25_000, maxRetries: 1 });
   const completion = await openai.chat.completions.create({
     ...textRequestOptions(textModel("hooks"), 900),
-    ...aiObservabilityProperties(observation),
     store: false,
     temperature: 0.8,
     response_format: { type: "json_object" },
@@ -119,7 +117,6 @@ export async function generateHooks(req: HookRequest): Promise<GeneratedHook[]> 
       { role: "user", content: userPrompt(req) },
     ],
   });
-  await flush();
   const content = completion.choices[0]?.message?.content;
   if (!content?.trim()) {
     throw new HookGenerationError("The model returned an empty response.");

@@ -1,4 +1,3 @@
-import { createAiObservation } from "@/lib/analytics/posthog-ai";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { generateVideoScriptPack } from "@/lib/video-script/generate-script-pack";
 import { scriptRollout, type ScriptRollout } from "@/lib/video-script/rollout";
@@ -12,13 +11,12 @@ export async function generateVideoScriptForGeneration(
   const db = createAdminClient();
   const { data, error } = await db
     .from("video_generations")
-    .select("user_id, narration_locale, generator_family, video_type, aspect, script_rollout")
+    .select("narration_locale, generator_family, video_type, aspect, script_rollout")
     .eq("id", params.generationId)
     .single();
   if (error || !data) throw new Error("Could not load narration settings for this generation.");
   const input = { ...params, narrationLocale: data.narration_locale,
-    planningEligible: data.generator_family === "faceless", mediaMode: data.video_type ?? undefined, aspect: data.aspect,
-    aiObservation: createAiObservation(params.generationId, data.user_id) };
+    planningEligible: data.generator_family === "faceless", mediaMode: data.video_type ?? undefined, aspect: data.aspect };
   if (input.planningEligible && process.env.VIDEO_SHOT_EDITING_ENABLED === "true" && process.env.VIDEO_SCRIPT_PLANNING_ENABLED !== "true") {
     // Configuration errors fail identically on every retry.
     throw permanentStepError("Shot editing requires VIDEO_SCRIPT_PLANNING_ENABLED before generation starts.");

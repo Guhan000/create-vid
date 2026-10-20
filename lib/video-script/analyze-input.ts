@@ -1,4 +1,4 @@
-import { aiObservabilityProperties, createAiObservation, createObservedOpenAI, type AiObservation } from "@/lib/analytics/posthog-ai";
+import OpenAI from "openai";
 import { textModel, textRequestOptions } from "./model-config";
 import { observeScriptModel, type ScriptObserver } from "./telemetry";
 
@@ -81,17 +81,14 @@ export async function analyzeVideoInput(params: {
   durationSeconds: 30 | 60 | 90;
   observe?: ScriptObserver;
   modelOverride?: string;
-  aiObservation?: AiObservation;
 }): Promise<VideoInputAnalysis> {
   const model = params.modelOverride ?? textModel("video_script");
-  const observation = params.aiObservation ?? createAiObservation();
-  const { client, flush } = createObservedOpenAI(process.env.OPENAI_API_KEY, observation, { timeout: 60_000, maxRetries: 1 });
+  const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 60_000, maxRetries: 1 });
   let lastIssue = "The model returned an incomplete response.";
   for (let attempt = 1; attempt <= ANALYSIS_ATTEMPTS; attempt++) {
     const startedAt = Date.now();
     const response = await client.chat.completions.create({
-      ...textRequestOptions(model, attempt === 1 ? 1600 : 2400),
-      ...aiObservabilityProperties(observation), store: false,
+      ...textRequestOptions(model, attempt === 1 ? 1600 : 2400), store: false,
       response_format: { type: "json_schema", json_schema: {
         name: "video_input_analysis_v1", strict: true,
         schema: { type: "object", additionalProperties: false, required: Object.keys(fields), properties: fields },
@@ -112,7 +109,6 @@ export async function analyzeVideoInput(params: {
           ...(attempt > 1 ? { correction: `Previous analysis was unusable: ${lastIssue} Return a complete JSON object with valid sourceKind and delivery.` } : {}) }) },
       ],
     });
-    await flush();
     observeScriptModel(params.observe, {
       workload: "input_analysis", model, attempt, latencyMs: Date.now() - startedAt,
       inputTokens: response.usage?.prompt_tokens ?? 0,
