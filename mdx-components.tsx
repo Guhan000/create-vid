@@ -49,7 +49,7 @@ const components: MDXComponents = {
       </a>
     ),
   table: ({ children }) => (
-    <div className="overflow-x-auto rounded-lg border border-cv-border">
+    <div className="cv-scroll-fade-x rounded-lg border border-cv-border">
       <table>{children}</table>
     </div>
   ),

@@ -43,6 +43,7 @@ import {
   type AvatarStyleOption,
 } from "./constants";
 import {
+  AspectLabel,
   FormSection,
   GenerateBar,
   OptionCard,
@@ -757,7 +758,7 @@ export function AvatarVideoForm({
               <FormSection
                 title="Creator"
               >
-                <div className="cv-scrollbar-dashboard max-h-[min(340px,44vh)] overflow-y-auto rounded-lg border border-cv-border bg-cv-bg-deep/40 p-2">
+                <div className="cv-scrollbar-dashboard rounded-lg border border-cv-border bg-cv-bg-deep/40 p-2 sm:max-h-[min(340px,44vh)] sm:overflow-y-auto">
                 {isAvatarOptionsLoading ? (
                   <div className="rounded-lg border border-cv-border bg-cv-bg-card p-4 text-body text-cv-text-secondary">
                     Loading creators...
@@ -776,7 +777,7 @@ export function AvatarVideoForm({
                   </div>
                 ) : (
                   <div
-                    className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4"
+                    className="grid gap-2 max-sm:auto-cols-[40%] max-sm:grid-rows-2 sm:grid-cols-3 lg:grid-cols-4 max-sm:cv-scroll-fade-x max-sm:grid-flow-col max-sm:snap-x max-sm:snap-mandatory max-sm:pb-1"
                     role="radiogroup"
                     aria-label="Creator"
                   >
@@ -789,7 +790,7 @@ export function AvatarVideoForm({
                           onClick={() => setAvatarPresetId(avatar.id)}
                           aria-pressed={selected}
                           className={cn(
-                            "group flex min-w-0 flex-col gap-2 rounded-lg border p-2 text-left transition-colors duration-fast ease-cv focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
+                            "group flex min-w-0 snap-start flex-col gap-2 rounded-lg border p-2 text-left transition-colors duration-fast ease-cv focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
                             selected
                               ? "border-cv-accent/70 bg-cv-accent/6 shadow-[0_0_0_1px_var(--cv-gold-muted)]"
                               : "border-cv-border bg-cv-bg-card hover:border-cv-border-strong hover:bg-cv-bg-elevated",
@@ -855,7 +856,7 @@ export function AvatarVideoForm({
                     ariaLabel="Aspect ratio"
                     options={ASPECT_RATIOS.map((r) => ({
                       id: r.id,
-                      label: r.label,
+                      label: <AspectLabel id={r.id} label={r.label} />,
                     }))}
                     value={aspect}
                     onChange={setAspect}
@@ -1011,7 +1012,7 @@ export function AvatarVideoForm({
                 value={voiceSearch}
                 onChange={(e) => setVoiceSearch(e.target.value)}
                 placeholder="Search UGC voices"
-                className="w-full bg-transparent text-body text-cv-text-primary outline-none placeholder:text-cv-text-tertiary"
+                className="w-full bg-transparent text-body text-cv-text-primary outline-none pointer-coarse:text-base placeholder:text-cv-text-tertiary"
               />
             </label>
             {voicePreviewError ? (
@@ -1117,7 +1118,7 @@ export function AvatarVideoForm({
                 value={musicSearch}
                 onChange={(e) => setMusicSearch(e.target.value)}
                 placeholder="Search by title, mood, BPM, or vibe"
-                className="w-full bg-transparent text-body text-cv-text-primary outline-none placeholder:text-cv-text-tertiary"
+                className="w-full bg-transparent text-body text-cv-text-primary outline-none pointer-coarse:text-base placeholder:text-cv-text-tertiary"
               />
             </label>
             <div className="flex flex-wrap gap-1.5">
@@ -1354,7 +1355,7 @@ export function AvatarVideoForm({
           role="dialog"
           aria-modal="true"
           aria-label="Video preview"
-          className="absolute inset-y-0 right-0 flex w-full max-w-[440px] flex-col border-l border-cv-border-strong bg-cv-bg-elevated shadow-modal"
+          className="cv-animate-drawer-in-right absolute inset-y-0 right-0 flex w-full max-w-[440px] flex-col border-l border-cv-border-strong bg-cv-bg-elevated shadow-modal"
         >
           <header className="flex h-14 shrink-0 items-center justify-between border-b border-cv-border px-4 sm:px-5">
             <div className="flex items-center gap-2">

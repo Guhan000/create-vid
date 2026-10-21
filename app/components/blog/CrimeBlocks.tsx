@@ -29,7 +29,7 @@ const CASES: { name: string; when: string; marks: Mark[]; verdict: string; tone:
 export function CaseTest(): React.ReactElement {
   return (
     <figure className="flex flex-col gap-3">
-      <div className="overflow-x-auto rounded-xl border border-cv-border">
+      <div className="cv-scroll-fade-x rounded-xl border border-cv-border">
         <table className="w-full min-w-[560px] border-collapse text-left" style={{ margin: 0 }}>
           <thead>
             <tr className="bg-cv-bg-elevated">

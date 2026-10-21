@@ -34,11 +34,11 @@ export function ConnectedApps({ data, pending, busyKey, onDisconnect }: {
       </div>
       <span className="text-caption text-cv-text-tertiary"><span className="font-mono tabular-nums text-cv-text-secondary">{connectedCount}</span> of {VISIBLE_PLATFORMS.length} channels connected</span>
     </div>
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">{VISIBLE_PLATFORMS.map((platform) => {
+    <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-3 2xl:grid-cols-5">{VISIBLE_PLATFORMS.map((platform) => {
       const accounts = data.accounts.filter((account) => account.platform === platform);
       const enabled = data.availability[platform];
-      return <div key={platform} className="flex min-w-0 flex-col rounded-lg border border-cv-border bg-cv-bg-card p-4 transition-colors duration-fast ease-cv hover:border-cv-border-strong">
-        <div className="flex items-center gap-3">
+      return <div key={platform} className="flex min-w-0 flex-col rounded-lg border border-cv-border bg-cv-bg-card p-3 transition-colors sm:p-4 duration-fast ease-cv hover:border-cv-border-strong">
+        <div className="flex items-center gap-2.5 sm:gap-3">
           <PlatformTile platform={platform} />
           <div className="min-w-0 flex-1">
             <p className="truncate font-semibold text-cv-text-primary">{PLATFORM_LABEL[platform]}</p>
@@ -59,7 +59,7 @@ export function ConnectedApps({ data, pending, busyKey, onDisconnect }: {
             </Tooltip>
             <Tooltip content={`Disconnect ${name}`}>
               <button type="button" disabled={pending} onClick={() => onDisconnect(account)} aria-label={`Disconnect ${name}`}
-                className="flex size-7 shrink-0 items-center justify-center rounded-sm text-cv-text-tertiary transition-colors duration-fast ease-cv hover:bg-cv-danger/10 hover:text-cv-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent disabled:opacity-45">
+                className="cv-hit relative flex size-7 shrink-0 items-center justify-center rounded-sm text-cv-text-tertiary transition-colors duration-fast ease-cv hover:bg-cv-danger/10 hover:text-cv-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent disabled:opacity-45">
                 {busy ? <Spinner className="size-3.5" /> : <Unplug aria-hidden className="size-3.5" />}
               </button>
             </Tooltip>
@@ -69,9 +69,9 @@ export function ConnectedApps({ data, pending, busyKey, onDisconnect }: {
           {enabled ? <a href={`/api/social/${platform}/connect`} onClick={() => setConnecting(platform)} aria-busy={connecting === platform || undefined}
             className={buttonClasses({ variant: accounts.length ? "secondary" : "primary", size: "sm", className: "w-full" })}>
             {connecting === platform ? <Spinner className="size-3.5" /> : <Plus aria-hidden />}
-            {accounts.length ? "Add another" : `Connect ${PLATFORM_LABEL[platform]}`}
+            {accounts.length ? "Add another" : <>Connect<span className="max-sm:hidden"> {PLATFORM_LABEL[platform]}</span></>}
           </a>
-            : <div className="rounded-md border border-dashed border-cv-border px-3 py-2 text-center text-caption text-cv-text-tertiary">Enable after platform approval</div>}
+            : <div className="rounded-md border border-dashed border-cv-border px-2 py-2 text-center text-caption text-cv-text-tertiary sm:px-3">Enable after platform approval</div>}
         </div>
       </div>;
     })}</div>

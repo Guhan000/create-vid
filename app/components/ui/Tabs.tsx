@@ -6,7 +6,7 @@ import { useRef } from "react";
 
 const tabClass = (active: boolean): string =>
   cn(
-    "-mb-px inline-flex h-10 items-center gap-2 border-b-2 text-body font-medium transition-colors duration-fast ease-cv",
+    "cv-hit relative -mb-px inline-flex h-10 shrink-0 items-center gap-2 whitespace-nowrap border-b-2 text-body font-medium transition-colors duration-fast ease-cv",
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cv-bg-deep",
     "[&_svg]:size-4",
     active
@@ -27,7 +27,7 @@ export function TabNav({
   return (
     <nav
       aria-label={ariaLabel}
-      className={cn("flex gap-6 overflow-x-auto border-b border-cv-border", className)}
+      className={cn("cv-scroll-fade-x flex gap-6 border-b border-cv-border", className)}
     >
       {items.map((item) => (
         <Link
@@ -75,7 +75,7 @@ export function Tabs<T extends string>({
     <div
       role="tablist"
       aria-label={ariaLabel}
-      className={cn("flex gap-6 overflow-x-auto border-b border-cv-border", className)}
+      className={cn("cv-scroll-fade-x flex gap-6 border-b border-cv-border", className)}
     >
       {items.map((item, index) => {
         const active = item.value === value;

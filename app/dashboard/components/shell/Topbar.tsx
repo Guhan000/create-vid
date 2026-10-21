@@ -66,7 +66,7 @@ export function Topbar({
         aria-expanded={mobileNavOpen}
         aria-controls="dashboard-mobile-nav"
         onClick={onOpenMobileNav}
-        className="-ml-2 lg:hidden"
+        className="-ml-2 md:hidden"
       >
         <Menu />
       </IconButton>

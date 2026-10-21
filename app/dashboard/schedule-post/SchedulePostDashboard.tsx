@@ -383,21 +383,26 @@ type DetailsProps = {
   onCommercial: (value: boolean) => void; onBrandOrganic: (value: boolean) => void; onBrandContent: (value: boolean) => void; onTikTokConsent: (value: boolean) => void;
 };
 
-const FIELD = "w-full rounded-md border border-cv-border bg-cv-bg-deep px-3 text-body text-cv-text-primary transition-colors duration-fast ease-cv hover:border-cv-border-strong focus:border-cv-accent focus:outline-none focus:ring-2 focus:ring-cv-accent/25";
+const FIELD = "w-full rounded-md border border-cv-border bg-cv-bg-deep px-3 text-body text-cv-text-primary pointer-coarse:text-base transition-colors duration-fast ease-cv hover:border-cv-border-strong focus:border-cv-accent focus:outline-none focus:ring-2 focus:ring-cv-accent/25";
 
 function DetailsForm(props: DetailsProps): React.ReactElement {
   const publishPreview = describePublishTime(props.scheduledAt);
   return <div className="grid gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
     <aside className="self-start rounded-lg border border-cv-border bg-cv-bg-card p-3 lg:sticky lg:top-0">
-      <video src={props.video?.videoUrl} poster={props.video?.thumbnailUrl ?? undefined} muted playsInline controls className="aspect-video w-full rounded-md bg-cv-bg-deep object-cover" />
-      <Tooltip content={<span className="block break-words">{props.video?.title}</span>}>
-        <p className="mt-3 line-clamp-2 break-words font-semibold text-cv-text-primary">{props.video?.title}</p>
-      </Tooltip>
-      {props.video ? <p className="mt-0.5 text-caption text-cv-text-tertiary">{props.video.aspect}{props.video.durationSecs ? ` · ${Math.round(props.video.durationSecs)}s` : ""}</p> : null}
+      {/* Below lg the details form stacks under this card: video + title as one compact row. */}
+      <div className="max-lg:flex max-lg:items-center max-lg:gap-3">
+        <video src={props.video?.videoUrl} poster={props.video?.thumbnailUrl ?? undefined} muted playsInline controls className="aspect-video w-full rounded-md bg-cv-bg-deep object-cover max-lg:w-36 max-lg:shrink-0" />
+        <div className="min-w-0">
+          <Tooltip content={<span className="block break-words">{props.video?.title}</span>}>
+            <p className="mt-3 line-clamp-2 break-words font-semibold text-cv-text-primary max-lg:mt-0">{props.video?.title}</p>
+          </Tooltip>
+          {props.video ? <p className="mt-0.5 text-caption text-cv-text-tertiary">{props.video.aspect}{props.video.durationSecs ? ` · ${Math.round(props.video.durationSecs)}s` : ""}</p> : null}
+        </div>
+      </div>
       <div className="mt-4 border-t border-cv-border pt-4">
         <label className="block text-label font-medium text-cv-text-primary">Publish time<input type="datetime-local" value={props.scheduledAt} onChange={(event) => props.onScheduledAt(event.target.value)} className={cn(FIELD, "mt-2 h-10 [color-scheme:dark]")} /></label>
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
-          {[{ label: "30m", minutes: 30 }, { label: "2h", minutes: 120 }, { label: "Tomorrow", minutes: 1440 }].map((option) => <button key={option.label} type="button" onClick={() => props.onScheduledAt(quickScheduleValue(option.minutes))} className="rounded-full border border-cv-border bg-cv-bg-deep/50 px-2.5 py-1 text-caption text-cv-text-secondary transition-colors duration-fast ease-cv hover:border-cv-border-strong hover:text-cv-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent">+{option.label}</button>)}
+          {[{ label: "30m", minutes: 30 }, { label: "2h", minutes: 120 }, { label: "Tomorrow", minutes: 1440 }].map((option) => <button key={option.label} type="button" onClick={() => props.onScheduledAt(quickScheduleValue(option.minutes))} className="cv-hit relative rounded-full border border-cv-border bg-cv-bg-deep/50 px-2.5 py-1 text-caption text-cv-text-secondary transition-colors pointer-coarse:px-3 pointer-coarse:py-1.5 duration-fast ease-cv hover:border-cv-border-strong hover:text-cv-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent">+{option.label}</button>)}
         </div>
         {publishPreview ? <p className="mt-3 flex items-start gap-1.5 text-caption text-cv-text-secondary"><Clock aria-hidden className="mt-0.5 size-3.5 shrink-0 text-cv-text-tertiary" /><span>Publishes {publishPreview}</span></p> : null}
         <p className="mt-1 break-words text-caption text-cv-text-tertiary">Timezone: {Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"}</p>

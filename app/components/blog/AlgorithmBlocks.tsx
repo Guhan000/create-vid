@@ -174,7 +174,7 @@ const DIAGNOSES: { pattern: string; likely: string; fix: string }[] = [
 export function ShortsDiagnosis(): React.ReactElement {
   return (
     <figure className="flex flex-col gap-3">
-      <div className="overflow-x-auto rounded-lg border border-cv-border">
+      <div className="cv-scroll-fade-x rounded-lg border border-cv-border">
         <table>
           <thead>
             <tr>

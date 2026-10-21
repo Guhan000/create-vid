@@ -37,10 +37,10 @@ export function OptionCard({
   return (
     <label
       className={cn(
-        "relative flex min-w-0 cursor-pointer items-center gap-3 rounded-lg border p-3 transition-colors duration-fast ease-cv",
+        "relative flex min-w-0 cursor-pointer items-center gap-3 rounded-lg border p-3 transition-[color,background-color,border-color,scale] duration-fast ease-cv pointer-coarse:active:scale-[0.98]",
         checked
           ? "border-cv-gold-muted bg-cv-accent-wash"
-          : "border-cv-border bg-cv-bg-card hover:border-cv-border-strong",
+          : "border-cv-border bg-cv-bg-card hover:border-cv-border-strong active:border-cv-border-strong",
         disabled && "pointer-events-none opacity-45",
         className,
       )}

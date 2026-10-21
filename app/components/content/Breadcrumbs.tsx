@@ -17,7 +17,7 @@ export function Breadcrumbs({ crumbs, className }: { crumbs: Crumb[]; className?
                 </span>
               ) : (
                 <>
-                  <Link href={c.path} className="transition-colors hover:text-cv-text-primary">
+                  <Link href={c.path} className="transition-colors hover:text-cv-text-primary pointer-coarse:-my-2 pointer-coarse:py-2">
                     {c.name}
                   </Link>
                   <ChevronRight className="size-3" aria-hidden />

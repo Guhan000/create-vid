@@ -57,7 +57,7 @@ const columns: FooterColumn[] = [
 
 
 const LINK =
-  "rounded-xs text-label text-cv-text-secondary transition-colors hover:text-cv-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent";
+  "rounded-xs text-label text-cv-text-secondary transition-colors hover:text-cv-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent pointer-coarse:inline-block pointer-coarse:py-2";
 
 export function LandingFooter(): React.ReactElement {
   return (
@@ -73,7 +73,7 @@ export function LandingFooter(): React.ReactElement {
               Create viral faceless videos in minutes. Script, voice, captions and visuals, ready to post.
             </p>
             {/* directory listing badges (each requires a crawlable link back) */}
-            <div className="mt-5 flex flex-col items-start gap-3">
+            <div className="mt-5 flex flex-wrap items-center gap-3 sm:flex-col sm:items-start">
               <TinyShelfBadge />
               <DangBadge />
             </div>
@@ -82,7 +82,7 @@ export function LandingFooter(): React.ReactElement {
           {columns.map((col) => (
             <nav key={col.h} aria-label={col.h}>
               <p className="mb-4 text-label font-semibold text-cv-text-primary">{col.h}</p>
-              <ul className="flex flex-col gap-3">
+              <ul className="flex flex-col gap-3 pointer-coarse:gap-1">
                 {col.links.map((lk) => (
                   <li key={lk.href}>
                     <Link href={lk.href} className={LINK}>
@@ -92,7 +92,7 @@ export function LandingFooter(): React.ReactElement {
                 ))}
                 {col.all ? (
                   <li>
-                    <Link href={col.all.href} className={cn(LINK, "inline-flex items-center gap-1 font-medium text-cv-text-primary")}>
+                    <Link href={col.all.href} className={cn(LINK, "inline-flex items-center gap-1 whitespace-nowrap font-medium text-cv-text-primary pointer-coarse:inline-flex")}>
                       {col.all.label}
                       <ArrowRight className="size-3.5" aria-hidden />
                     </Link>
@@ -105,7 +105,7 @@ export function LandingFooter(): React.ReactElement {
 
         <div className="flex flex-col gap-3 border-t border-cv-border pt-6 sm:flex-row sm:items-center sm:justify-between">
           <span className="font-mono text-caption text-cv-text-tertiary">© {new Date().getFullYear()} CreatVid. All rights reserved.</span>
-          <a href="mailto:support@creatvid.com" className="text-caption text-cv-text-tertiary transition-colors hover:text-cv-text-primary">
+          <a href="mailto:support@creatvid.com" className="text-caption text-cv-text-tertiary transition-colors hover:text-cv-text-primary pointer-coarse:inline-block pointer-coarse:-my-2 pointer-coarse:py-2">
             support@creatvid.com
           </a>
         </div>

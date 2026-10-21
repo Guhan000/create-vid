@@ -235,7 +235,7 @@ export default function BedtimeStoryGeneratorPage(): React.ReactElement {
             </p>
           </Reveal>
           <Reveal delay={0.06} className="mt-10">
-            <div className="overflow-x-auto rounded-lg border border-cv-border">
+            <div className="cv-scroll-fade-x rounded-lg border border-cv-border">
               <table className="w-full min-w-[640px] text-left text-body">
                 <caption className="sr-only">Story rules by age band</caption>
                 <thead className="bg-cv-bg-surface text-caption uppercase tracking-[0.06em] text-cv-text-tertiary">

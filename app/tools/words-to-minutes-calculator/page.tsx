@@ -119,7 +119,7 @@ function SourceLink({ source }: { source: { label: string; href: string } }): Re
 function PaceTable({ caption, head, rows }: { caption: string; head: string; rows: { label: string; cells: string[]; extra?: string }[] }): React.ReactElement {
   const hasExtra = rows.some((r) => r.extra !== undefined);
   return (
-    <div className="overflow-x-auto rounded-lg border border-cv-border">
+    <div className="cv-scroll-fade-x rounded-lg border border-cv-border">
       <table className="w-full min-w-[420px] text-left text-body">
         <caption className="sr-only">{caption}</caption>
         <thead className="bg-cv-bg-surface text-caption uppercase tracking-[0.06em] text-cv-text-tertiary">
@@ -292,7 +292,7 @@ export default async function WordsToMinutesPage({ searchParams }: { searchParam
             </p>
           </Reveal>
           <Reveal delay={0.06}>
-            <div className="overflow-x-auto rounded-lg border border-cv-border">
+            <div className="cv-scroll-fade-x rounded-lg border border-cv-border">
               <table className="w-full min-w-[480px] text-left text-body">
                 <caption className="sr-only">Word counts and speaking times for well-known texts</caption>
                 <thead className="bg-cv-bg-deep text-caption uppercase tracking-[0.06em] text-cv-text-tertiary">

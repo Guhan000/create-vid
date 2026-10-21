@@ -126,7 +126,7 @@ export default function VideosPage(): React.ReactElement {
           <p className="mt-2 max-w-[560px] text-body text-cv-text-secondary">
             Pick by what your viewers need to see. Costs are credits for one 60-second video with voice, music and captions.
           </p>
-          <div className="mt-6 overflow-x-auto rounded-lg border border-cv-border">
+          <div className="mt-6 cv-scroll-fade-x rounded-lg border border-cv-border">
             <table className="w-full min-w-[640px] text-left text-body">
               <thead className="bg-cv-bg-surface text-caption uppercase tracking-[0.06em] text-cv-text-tertiary">
                 <tr>

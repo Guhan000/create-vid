@@ -142,16 +142,17 @@ export function ProjectsView({ initialItems, initialNow }: { initialItems: Video
             className="pl-9"
           />
         </div>
-        <div className="max-w-full overflow-x-auto">
+        <div className="cv-scroll-fade-x max-w-full">
           <SegmentedControl aria-label="Filter by status" options={statusOptions} value={status} onChange={setStatus} />
         </div>
-        <div className="flex flex-1 flex-wrap items-center justify-end gap-2">
+        <div className="flex w-full items-center gap-2 sm:w-auto sm:flex-1 sm:flex-wrap sm:justify-end">
           {families.length > 1 ? (
+            <div className="min-w-0 flex-1 sm:flex-none">
             <Select
               aria-label="Filter by format"
               value={family}
               onChange={(e) => setFamily(e.target.value as VideoGenerationFamilyId | "all")}
-              className="w-44"
+              className="sm:w-44"
             >
               <option value="all">All formats</option>
               {families.map((f) => (
@@ -160,11 +161,14 @@ export function ProjectsView({ initialItems, initialNow }: { initialItems: Video
                 </option>
               ))}
             </Select>
+            </div>
           ) : null}
-          <Select aria-label="Sort" value={sort} onChange={(e) => setSort(e.target.value as SortOrder)} className="w-36">
+          <div className="min-w-0 flex-1 sm:flex-none">
+          <Select aria-label="Sort" value={sort} onChange={(e) => setSort(e.target.value as SortOrder)} className="sm:w-36">
             <option value="newest">Newest first</option>
             <option value="oldest">Oldest first</option>
           </Select>
+          </div>
         </div>
       </Toolbar>
 
@@ -246,7 +250,7 @@ function Count({ n }: { n: number }): React.ReactElement {
 }
 
 const playerAspect: Record<VideoHistoryItem["aspect"], string> = {
-  "9:16": "aspect-[9/16] h-[min(70dvh,680px)] max-w-full",
+  "9:16": "aspect-[9/16] h-[min(52dvh,680px)] max-w-full sm:h-[min(70dvh,680px)]",
   "16:9": "aspect-video w-full",
   "1:1": "aspect-square w-[min(100%,70dvh)]",
 };
@@ -273,7 +277,7 @@ function PlaybackDialog({
       }
       footer={
         item?.videoUrl ? (
-          <>
+          <div className="flex gap-2 max-sm:[&>*]:flex-1">
             <ButtonLink href="/dashboard/schedule-post" variant="secondary" icon={<Send />}>
               Schedule post
             </ButtonLink>
@@ -287,7 +291,7 @@ function PlaybackDialog({
               <Download />
               Download MP4
             </a>
-          </>
+          </div>
         ) : null
       }
     >

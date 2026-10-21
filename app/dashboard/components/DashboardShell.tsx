@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import * as RadixDialog from "@radix-ui/react-dialog";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { MobileTabBar } from "./shell/MobileTabBar";
 import { SidebarContent } from "./shell/Sidebar";
 import { Topbar } from "./shell/Topbar";
 
@@ -34,8 +35,8 @@ function normalizeCredits(value: number): number {
 }
 
 /**
- * Dashboard frame: sidebar (240 / 64 collapsed, drawer on mobile) + 56px top
- * bar + content region. The content region sets `--cv-gutter`, which
+ * Dashboard frame: sidebar (240 / 64 collapsed from lg, 64 rail on tablets,
+ * drawer + bottom tab bar on phones) + 56px top bar + content region. The content region sets `--cv-gutter`, which
  * PageContainer uses to bleed its scroll area to the edges while keeping the
  * same left edge as the top bar.
  */
@@ -70,6 +71,17 @@ export function DashboardShell({
   useEffect(() => {
     setMobileNavOpen(false);
   }, [pathname]);
+
+  // The drawer is phone-only; close it if the viewport grows past md (rotation),
+  // or it would stay open (scroll-locked) behind its md:hidden styles.
+  useEffect(() => {
+    const query = window.matchMedia("(min-width: 768px)");
+    const onChange = (): void => {
+      if (query.matches) setMobileNavOpen(false);
+    };
+    query.addEventListener("change", onChange);
+    return () => query.removeEventListener("change", onChange);
+  }, []);
 
   const refreshCredits = useCallback((force = false): void => {
     const now = Date.now();
@@ -151,14 +163,22 @@ export function DashboardShell({
               />
             </aside>
 
-            {/* Mobile drawer */}
+            {/* Tablet rail: always collapsed, no toggle (768–1023) */}
+            <aside
+              aria-label="Sidebar"
+              className="hidden h-dvh w-16 shrink-0 border-r border-cv-border bg-cv-bg-surface md:block lg:hidden"
+            >
+              <SidebarContent pathname={pathname} collapsed isSubscribed={isSubscribed} />
+            </aside>
+
+            {/* Phone drawer */}
             <RadixDialog.Root open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
               <RadixDialog.Portal>
-                <RadixDialog.Overlay className="cv-animate-overlay-in fixed inset-0 z-overlay bg-cv-backdrop lg:hidden" />
+                <RadixDialog.Overlay className="cv-animate-overlay-in fixed inset-0 z-overlay bg-cv-backdrop md:hidden" />
                 <RadixDialog.Content
                   id="dashboard-mobile-nav"
                   aria-describedby={undefined}
-                  className="fixed inset-y-0 left-0 z-modal w-[min(17.5rem,calc(100vw-3rem))] border-r border-cv-border bg-cv-bg-surface pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] shadow-modal focus:outline-none data-[state=open]:animate-[cv-drawer-in_var(--cv-duration-slow)_var(--cv-ease-out)] motion-reduce:animate-none lg:hidden"
+                  className="fixed inset-y-0 left-0 z-modal w-[min(17.5rem,calc(100vw-3rem))] border-r border-cv-border bg-cv-bg-surface pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] shadow-modal focus:outline-none data-[state=open]:animate-[cv-drawer-in_var(--cv-duration-slow)_var(--cv-ease-out)] motion-reduce:animate-none md:hidden"
                 >
                   <RadixDialog.Title className="sr-only">Navigation</RadixDialog.Title>
                   <SidebarContent
@@ -187,6 +207,7 @@ export function DashboardShell({
               >
                 {children}
               </main>
+              <MobileTabBar pathname={pathname} />
             </div>
           </div>
         </ToastProvider>

@@ -4,7 +4,8 @@ import { dashboardAssetUrl } from "@/app/dashboard/components/create/dashboard-a
 import { cn } from "@/lib/utils";
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { usePlayWhenVisible } from "./usePlayWhenVisible";
 
 type Mode = {
   href: string;
@@ -51,24 +52,26 @@ export const createModes: Mode[] = [
  */
 export function ModeCard({ mode }: { mode: Mode }): React.ReactElement {
   const [failed, setFailed] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  usePlayWhenVisible(videoRef, !failed);
 
   return (
     <Link
       href={mode.href}
       className={cn(
         "group relative flex aspect-[9/14] w-full max-w-full flex-col justify-end overflow-hidden rounded-lg border border-cv-border p-4",
-        "transition-colors duration-fast ease-cv hover:border-cv-border-strong",
+        "transition-[border-color,scale] duration-fast ease-cv hover:border-cv-border-strong active:border-cv-border-strong pointer-coarse:active:scale-[0.98]",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cv-bg-deep",
         mode.gradientClass,
       )}
     >
       {!failed ? (
         <video
+          ref={videoRef}
           src={mode.sampleVideo}
           muted
           loop
           playsInline
-          autoPlay
           preload="metadata"
           disablePictureInPicture
           aria-hidden
@@ -94,7 +97,7 @@ export function ModeCard({ mode }: { mode: Mode }): React.ReactElement {
 
 export function ModeGrid(): React.ReactElement {
   return (
-    <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+    <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
       {createModes.map((mode) => (
         <ModeCard key={mode.href} mode={mode} />
       ))}

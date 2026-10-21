@@ -28,7 +28,7 @@ function NavLink({
       aria-current={active ? "page" : undefined}
       aria-label={compact ? item.label : undefined}
       className={cn(
-        "group flex h-9 items-center rounded-sm text-body font-medium transition-colors duration-fast ease-cv",
+        "group flex h-9 items-center rounded-sm text-body font-medium transition-colors duration-fast ease-cv pointer-coarse:h-11",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
         compact ? "w-10 justify-center" : "gap-3 px-2.5",
         active
@@ -56,9 +56,25 @@ function NavLink({
   );
 }
 
+function RailHomeLink({ className }: { className?: string }): React.ReactElement {
+  return (
+    <Link
+      href="/dashboard"
+      aria-label="CreatVid home"
+      className={cn(
+        "flex size-10 items-center justify-center rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
+        className,
+      )}
+    >
+      <LogoIcon size={24} decorative />
+    </Link>
+  );
+}
+
 /**
- * Sidebar body, shared by the desktop rail (expanded 240 / collapsed 64) and
- * the mobile drawer (always expanded).
+ * Sidebar body, shared by the desktop rail (expanded 240 / collapsed 64), the
+ * tablet rail (always collapsed, no toggle) and the phone drawer (always
+ * expanded).
  */
 export function SidebarContent({
   pathname,
@@ -69,7 +85,7 @@ export function SidebarContent({
 }: {
   pathname: string;
   collapsed: boolean;
-  /** Omit in the mobile drawer. */
+  /** Omit in the phone drawer and the tablet rail. */
   onToggleCollapsed?: () => void;
   onNavigate?: () => void;
   isSubscribed: boolean;
@@ -84,7 +100,10 @@ export function SidebarContent({
           compact ? "justify-center px-3" : "justify-between pl-4 pr-3",
         )}
       >
-        {compact ? null : (
+        {compact ? (
+          // Tablet rail has no collapse toggle: the mark takes the header slot.
+          onToggleCollapsed ? null : <RailHomeLink />
+        ) : (
           <Link
             href="/dashboard"
             onClick={onNavigate}
@@ -108,15 +127,7 @@ export function SidebarContent({
         ) : null}
       </div>
 
-      {compact ? (
-        <Link
-          href="/dashboard"
-          aria-label="CreatVid home"
-          className="mx-auto mb-2 flex size-10 items-center justify-center rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent"
-        >
-          <LogoIcon size={24} decorative />
-        </Link>
-      ) : null}
+      {compact && onToggleCollapsed ? <RailHomeLink className="mx-auto mb-2" /> : null}
 
       <nav
         aria-label="Dashboard"

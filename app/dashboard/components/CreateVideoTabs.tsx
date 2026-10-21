@@ -47,7 +47,7 @@ export function CreateVideoTabs(): React.ReactElement {
         </h1>
         <nav
           aria-label="Video mode"
-          className="cv-scrollbar-dashboard -mb-px flex min-w-0 items-stretch gap-6 overflow-x-auto"
+          className="cv-scroll-fade-x -mb-px flex min-w-0 items-stretch gap-4 sm:gap-6"
         >
           {videoModes.map((mode) => {
             const active =
@@ -58,7 +58,7 @@ export function CreateVideoTabs(): React.ReactElement {
                 href={mode.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "relative flex h-10 shrink-0 items-center whitespace-nowrap rounded-t-sm text-body font-medium transition-colors duration-fast ease-cv",
+                  "cv-hit relative flex h-10 shrink-0 items-center whitespace-nowrap rounded-t-sm text-body font-medium transition-colors duration-fast ease-cv",
                   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
                   active
                     ? "text-cv-text-primary"

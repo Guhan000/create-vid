@@ -5,7 +5,7 @@ export function TinyShelfBadge(): React.ReactElement {
   return (
     <a href="https://www.tinyshelf.co/?ref=creatvid.com" title="Featured on TinyShelf">
       {/* eslint-disable-next-line @next/next/no-img-element -- external badge, served as-is */}
-      <img src="https://www.tinyshelf.co/badge/tinyshelf-badge-dark-f4d1216a.svg" alt="Featured on TinyShelf" width={216} height={64} />
+      <img src="https://www.tinyshelf.co/badge/tinyshelf-badge-dark-f4d1216a.svg" alt="Featured on TinyShelf" width={216} height={64} className="h-auto w-[148px] sm:w-[216px]" />
     </a>
   );
 }
@@ -21,7 +21,8 @@ export function DangBadge(): React.ReactElement {
         alt="Verified on DANG!"
         width={260}
         height={94}
-        style={{ display: "block", width: 260, maxWidth: "100%", height: "auto", border: 0, outline: "none", textDecoration: "none" }}
+        className="w-[122px] sm:w-[260px]"
+        style={{ display: "block", maxWidth: "100%", height: "auto", border: 0, outline: "none", textDecoration: "none" }}
       />
     </a>
   );

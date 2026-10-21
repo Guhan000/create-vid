@@ -224,7 +224,7 @@ export function NarrationLanguagePickerContent({
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Search by language, native name, or code"
             aria-label="Search narration languages"
-            className="w-full bg-transparent text-body text-cv-text-primary outline-none placeholder:text-cv-text-tertiary [&::-webkit-search-cancel-button]:hidden"
+            className="w-full bg-transparent text-body text-cv-text-primary outline-none pointer-coarse:text-base placeholder:text-cv-text-tertiary [&::-webkit-search-cancel-button]:hidden"
           />
           {search ? (
             <button

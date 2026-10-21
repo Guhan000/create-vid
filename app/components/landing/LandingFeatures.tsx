@@ -23,7 +23,7 @@ function FormatBadges({ formats }: { formats: string[] }): React.ReactElement {
 
 function CreateLink({ label }: { label: string }): React.ReactElement {
   return (
-    <LoginButton className="h-auto w-auto gap-1 whitespace-nowrap rounded-none border-0 bg-transparent p-0 text-label font-semibold text-cv-accent hover:bg-transparent hover:brightness-110 md:w-auto dark:border-0 dark:hover:bg-transparent">
+    <LoginButton className="cv-hit relative h-auto w-auto gap-1 whitespace-nowrap rounded-none border-0 bg-transparent p-0 text-label font-semibold text-cv-accent hover:bg-transparent hover:brightness-110 md:w-auto dark:border-0 dark:hover:bg-transparent">
       {label}
       <ArrowRight
         className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none"

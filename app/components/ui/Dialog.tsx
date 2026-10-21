@@ -47,7 +47,7 @@ export function Dialog({
         <RadixDialog.Overlay className={cn("cv-animate-overlay-in fixed inset-0 bg-cv-backdrop backdrop-blur-[4px]", stacked ? "z-modal" : "z-overlay")} />
         <RadixDialog.Content
           className={cn(
-            "cv-animate-dialog-in fixed z-modal flex max-h-[88dvh] w-full flex-col overflow-hidden border border-cv-border-strong bg-cv-bg-elevated shadow-modal focus:outline-none",
+            "cv-animate-sheet-in fixed z-modal flex max-h-[88dvh] w-full flex-col overflow-hidden border border-cv-border-strong bg-cv-bg-elevated shadow-modal focus:outline-none",
             "inset-x-0 bottom-0 rounded-t-xl pb-[env(safe-area-inset-bottom)]",
             "sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl sm:pb-0",
             widths[size],

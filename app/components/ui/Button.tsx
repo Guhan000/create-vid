@@ -7,8 +7,8 @@ export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 export type ButtonSize = "sm" | "md" | "lg";
 
 const base =
-  "inline-flex shrink-0 select-none items-center justify-center gap-2 whitespace-nowrap rounded-md border font-semibold " +
-  "transition-colors duration-fast ease-cv " +
+  "cv-hit relative inline-flex shrink-0 select-none items-center justify-center gap-2 whitespace-nowrap rounded-md border font-semibold " +
+  "transition-[color,background-color,border-color,scale] duration-fast ease-cv pointer-coarse:active:scale-[0.97] " +
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cv-bg-deep " +
   "disabled:pointer-events-none disabled:opacity-45 aria-disabled:pointer-events-none aria-disabled:opacity-45 " +
   "[&_svg]:size-4 [&_svg]:shrink-0";
@@ -17,11 +17,11 @@ const variants: Record<ButtonVariant, string> = {
   primary:
     "border-transparent bg-cv-accent text-cv-accent-ink hover:bg-cv-accent-hover active:bg-cv-accent-pressed",
   secondary:
-    "border-cv-border-strong bg-cv-bg-elevated text-cv-text-primary hover:bg-cv-bg-card",
+    "border-cv-border-strong bg-cv-bg-elevated text-cv-text-primary hover:bg-cv-bg-card active:bg-cv-bg-card",
   ghost:
-    "border-transparent bg-transparent text-cv-text-secondary hover:bg-cv-bg-elevated hover:text-cv-text-primary",
+    "border-transparent bg-transparent text-cv-text-secondary hover:bg-cv-bg-elevated hover:text-cv-text-primary active:bg-cv-bg-elevated active:text-cv-text-primary",
   danger:
-    "border-cv-danger/30 bg-cv-danger/10 text-cv-danger hover:bg-cv-danger/15",
+    "border-cv-danger/30 bg-cv-danger/10 text-cv-danger hover:bg-cv-danger/15 active:bg-cv-danger/20",
 };
 
 const sizes: Record<ButtonSize, string> = {

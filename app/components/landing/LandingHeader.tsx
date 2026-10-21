@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { Menu, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const nav = [
   { href: "/videos", label: "Videos" },
@@ -29,8 +29,12 @@ export function LandingHeader(): React.ReactElement {
   // shift, no flash of the wrong button).
   const signedIn = useSignedIn();
   const checking = signedIn === null;
-  const [open, setOpen] = useState(false);
+  // The path the menu was opened on: navigating anywhere else closes it.
+  const [openOn, setOpenOn] = useState<string | null>(null);
+  const open = openOn === pathname;
+  const setOpen = (next: boolean): void => setOpenOn(next ? pathname : null);
   const [scrolled, setScrolled] = useState(false);
+  const headerRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     const onScroll = (): void => {
@@ -41,8 +45,38 @@ export function LandingHeader(): React.ReactElement {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
+  // Open mobile menu: Escape or a tap outside the header closes it, and the
+  // page behind doesn't scroll. (Programmatic #anchor scrolling still works.)
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === "Escape") setOpenOn(null);
+    };
+    const onPointerDown = (event: PointerEvent): void => {
+      if (!headerRef.current?.contains(event.target as Node)) setOpenOn(null);
+    };
+    // The menu is md:hidden; rotating past md must not leave the page locked.
+    const wide = window.matchMedia("(min-width: 768px)");
+    const onWide = (): void => {
+      if (wide.matches) setOpenOn(null);
+    };
+    const root = document.documentElement;
+    const prevOverflow = root.style.overflow;
+    root.style.overflow = "hidden";
+    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("pointerdown", onPointerDown);
+    wide.addEventListener("change", onWide);
+    return () => {
+      root.style.overflow = prevOverflow;
+      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("pointerdown", onPointerDown);
+      wide.removeEventListener("change", onWide);
+    };
+  }, [open]);
+
   return (
     <header
+      ref={headerRef}
       className={cn(
         "sticky top-0 z-40 border-b transition-colors duration-300",
         scrolled
@@ -107,11 +141,11 @@ export function LandingHeader(): React.ReactElement {
 
         <button
           type="button"
-          className="flex h-10 w-10 items-center justify-center rounded-lg border border-cv-border text-cv-text-primary md:hidden"
+          className="cv-hit relative flex h-10 w-10 items-center justify-center rounded-lg border border-cv-border text-cv-text-primary transition-colors duration-fast active:bg-cv-bg-elevated md:hidden"
           aria-expanded={open}
           aria-controls="mobile-nav"
           aria-label={open ? "Close menu" : "Open menu"}
-          onClick={() => setOpen((v) => !v)}
+          onClick={() => setOpen(!open)}
         >
           {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
@@ -119,35 +153,38 @@ export function LandingHeader(): React.ReactElement {
 
       <div
         id="mobile-nav"
+        inert={!open}
         className={cn(
-          "border-t border-cv-border bg-cv-bg-surface md:hidden",
-          !open && "hidden",
+          "grid bg-cv-bg-surface transition-[grid-template-rows,opacity] duration-slow ease-cv motion-reduce:transition-none md:hidden",
+          open ? "grid-rows-[1fr] border-t border-cv-border opacity-100" : "grid-rows-[0fr] opacity-0",
         )}
       >
-        <div className="mx-auto flex max-w-page flex-col gap-1 px-4 py-4 sm:px-6">
-          {nav.map((item) => (
-            <a
-              key={item.href}
-              href={item.href}
-              aria-current={isCurrent(item.href, pathname) ? "page" : undefined}
-              className="rounded-lg px-3 py-2.5 text-sm font-medium text-cv-text-secondary hover:bg-cv-bg-elevated hover:text-cv-text-primary aria-[current=page]:text-cv-text-primary"
-              onClick={() => setOpen(false)}
-            >
-              {item.label}
-            </a>
-          ))}
-          <div className={cn("mt-2 border-t border-cv-border pt-4", checking && "invisible")}>
-            {signedIn ? (
-              <Link
-                href="/dashboard"
-                className="flex h-11 w-full items-center justify-center rounded-xl bg-cv-accent text-sm font-semibold text-cv-accent-ink transition hover:brightness-[1.08]"
+        <div className="min-h-0 overflow-hidden">
+          <div className="mx-auto flex max-w-page flex-col gap-1 px-4 py-4 sm:px-6">
+            {nav.map((item) => (
+              <a
+                key={item.href}
+                href={item.href}
+                aria-current={isCurrent(item.href, pathname) ? "page" : undefined}
+                className="rounded-lg px-3 py-3 text-sm font-medium text-cv-text-secondary transition-colors duration-fast hover:bg-cv-bg-elevated hover:text-cv-text-primary active:bg-cv-bg-elevated aria-[current=page]:text-cv-text-primary"
                 onClick={() => setOpen(false)}
               >
-                Go to dashboard
-              </Link>
-            ) : (
-              <LoginButton className="h-11 w-full rounded-xl border-0 bg-cv-accent text-sm font-semibold text-cv-accent-ink hover:brightness-[1.08] md:w-full dark:border-0 dark:hover:brightness-[1.08]" />
-            )}
+                {item.label}
+              </a>
+            ))}
+            <div className={cn("mt-2 border-t border-cv-border pt-4", checking && "invisible")}>
+              {signedIn ? (
+                <Link
+                  href="/dashboard"
+                  className="flex h-11 w-full items-center justify-center rounded-xl bg-cv-accent text-sm font-semibold text-cv-accent-ink transition hover:brightness-[1.08]"
+                  onClick={() => setOpen(false)}
+                >
+                  Go to dashboard
+                </Link>
+              ) : (
+                <LoginButton className="h-11 w-full rounded-xl border-0 bg-cv-accent text-sm font-semibold text-cv-accent-ink hover:brightness-[1.08] md:w-full dark:border-0 dark:hover:brightness-[1.08]" />
+              )}
+            </div>
           </div>
         </div>
       </div>

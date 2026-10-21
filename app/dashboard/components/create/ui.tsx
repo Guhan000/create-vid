@@ -3,7 +3,8 @@
 import { buttonClasses } from "@/app/components/ui/Button";
 import { cn } from "@/lib/utils";
 import { ArrowRight, Check, ChevronRight, Eye, ImageIcon, Loader2, Play } from "lucide-react";
-import { useState } from "react";
+import { usePlayWhenVisible } from "@/app/dashboard/components/shared/usePlayWhenVisible";
+import { useRef, useState } from "react";
 
 /**
  * Shared building blocks for the create-video forms (faceless, gameplay,
@@ -93,7 +94,7 @@ export function SegmentedControl<T extends string | number>({
       role="group"
       aria-label={ariaLabel}
       className={cn(
-        "flex w-full gap-0.5 rounded-md border border-cv-border bg-cv-bg-deep p-[3px]",
+        "@container flex w-full gap-0.5 rounded-md border border-cv-border bg-cv-bg-deep p-[3px]",
         className,
       )}
     >
@@ -109,7 +110,7 @@ export function SegmentedControl<T extends string | number>({
               if (!selected) onChange(option.id);
             }}
             className={cn(
-              "flex min-h-8 flex-1 items-baseline justify-center gap-1.5 rounded-sm px-2 py-1.5 text-label font-medium transition-colors duration-fast ease-cv",
+              "cv-hit relative flex min-h-8 flex-1 items-baseline justify-center gap-1.5 rounded-sm px-2 py-1.5 text-label font-medium transition-colors duration-fast ease-cv pointer-coarse:min-h-10",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
               selected
                 ? "bg-cv-bg-elevated text-cv-text-primary shadow-[inset_0_0_0_1px_var(--cv-border-strong)]"
@@ -137,6 +138,27 @@ export function SegmentedControl<T extends string | number>({
   );
 }
 
+const aspectGlyph: Record<string, string> = {
+  "9:16": "h-3.5 w-2",
+  "16:9": "h-2 w-3.5",
+  "1:1": "size-2.5",
+};
+
+/**
+ * Aspect-ratio option label for SegmentedControl: shape glyph + ratio when the
+ * control is narrow (phones, 2-column rows), full "Portrait (9:16)" once the
+ * control is wide enough to fit all three without clipping.
+ */
+export function AspectLabel({ id, label }: { id: string; label: string }): React.ReactElement {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span aria-hidden className={cn("shrink-0 border-[1.5px] border-current opacity-70", aspectGlyph[id])} />
+      <span className="@min-[23rem]:hidden">{id}</span>
+      <span className="hidden @min-[23rem]:inline">{label}</span>
+    </span>
+  );
+}
+
 /**
  * Image or looping-video thumbnail with a graceful placeholder while the
  * asset doesn't exist yet. Callers pass static R2 URLs or generated media URLs.
@@ -160,6 +182,9 @@ export function MediaThumb({
   const [imageFailed, setImageFailed] = useState(false);
   const showVideo = Boolean(video) && !videoFailed;
   const showImage = !showVideo && Boolean(image) && !imageFailed;
+  const videoRef = useRef<HTMLVideoElement>(null);
+  // No still fallback while the clip shows, so it plays (when visible) even under reduced motion, as before.
+  usePlayWhenVisible(videoRef, showVideo, video, true);
 
   return (
     <span
@@ -171,12 +196,12 @@ export function MediaThumb({
     >
       {showVideo ? (
         <video
+          ref={videoRef}
           src={video ?? undefined}
           className="absolute inset-0 h-full w-full object-cover"
           muted
           loop
           playsInline
-          autoPlay
           preload="metadata"
           aria-label={alt}
           onError={() => setVideoFailed(true)}
@@ -221,6 +246,7 @@ export function OptionCard({
   title,
   description,
   meta,
+  rowOnMobile = false,
   className,
 }: {
   selected: boolean;
@@ -230,14 +256,16 @@ export function OptionCard({
   description?: string;
   /** Small mono-ish detail, e.g. model name or credit delta. */
   meta?: string;
+  /** With `media`: thumbnail left, text right below sm (keeps stacked lists short on phones). */
+  rowOnMobile?: boolean;
   className?: string;
 }): React.ReactElement {
   const frame = cn(
-    "group relative flex min-w-0 rounded-lg border text-left transition-[border-color,background-color,box-shadow] duration-fast ease-cv",
+    "group relative flex min-w-0 rounded-lg border text-left transition-[border-color,background-color,box-shadow,scale] duration-fast ease-cv pointer-coarse:active:scale-[0.98]",
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cv-bg-surface",
     selected
       ? "border-cv-accent/70 bg-cv-accent/6 shadow-[0_0_0_1px_var(--cv-gold-muted)]"
-      : "border-cv-border bg-cv-bg-card hover:border-cv-border-strong hover:bg-cv-bg-elevated",
+      : "border-cv-border bg-cv-bg-card hover:border-cv-border-strong hover:bg-cv-bg-elevated active:bg-cv-bg-elevated",
   );
   const metaChip = meta ? (
     <span
@@ -252,8 +280,13 @@ export function OptionCard({
 
   if (media) {
     return (
-      <button type="button" onClick={onSelect} aria-pressed={selected} className={cn(frame, "flex-col gap-2 p-1.5", className)}>
-        <span className="relative block">
+      <button
+        type="button"
+        onClick={onSelect}
+        aria-pressed={selected}
+        className={cn(frame, "flex-col gap-2 p-1.5", rowOnMobile && "max-sm:flex-row max-sm:items-center max-sm:gap-3", className)}
+      >
+        <span className={cn("relative block", rowOnMobile && "max-sm:w-28 max-sm:shrink-0")}>
           {media}
           {selected ? (
             <span
@@ -264,7 +297,7 @@ export function OptionCard({
             </span>
           ) : null}
         </span>
-        <span className="flex min-w-0 flex-col gap-0.5 px-1.5 pb-1.5">
+        <span className={cn("flex min-w-0 flex-col gap-0.5 px-1.5 pb-1.5", rowOnMobile && "max-sm:flex-1 max-sm:px-0 max-sm:pb-0 max-sm:pr-1.5")}>
           <span className="flex items-center justify-between gap-2">
             <span className="truncate text-label font-semibold text-cv-text-primary">{title}</span>
             {metaChip}
@@ -334,7 +367,7 @@ export function SettingRow({
       type="button"
       onClick={onClick}
       aria-label={`${changeLabel}: ${value}`}
-      className="group flex w-full min-w-0 items-center gap-3 rounded-lg border border-cv-border bg-cv-bg-card p-3.5 text-left transition-colors duration-fast ease-cv hover:border-cv-border-strong hover:bg-cv-bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cv-bg-surface"
+      className="group flex w-full min-w-0 items-center gap-3 rounded-lg border border-cv-border bg-cv-bg-card p-3.5 text-left transition-[color,background-color,border-color,scale] duration-fast ease-cv hover:border-cv-border-strong hover:bg-cv-bg-elevated active:bg-cv-bg-elevated pointer-coarse:active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cv-bg-surface"
     >
       <span className="flex size-10 shrink-0 items-center justify-center rounded-md border border-cv-border bg-cv-bg-deep text-cv-text-secondary transition-colors duration-fast group-hover:text-cv-accent">
         {leading ?? <Icon className="h-4 w-4" aria-hidden />}
@@ -374,6 +407,7 @@ export function GenerateBar({
   disabled,
   onGenerate,
   label = "Generate video",
+  shortLabel = "Generate",
   pendingLabel = "Sending…",
   onPreview,
 }: {
@@ -389,6 +423,8 @@ export function GenerateBar({
   disabled: boolean;
   onGenerate: () => void;
   label?: string;
+  /** Button text below sm, where the full label would squeeze the estimate. */
+  shortLabel?: string;
   pendingLabel?: string;
   /** Opens the sample preview drawer. Shown below xl, where the preview rail is hidden. */
   onPreview?: () => void;
@@ -396,16 +432,16 @@ export function GenerateBar({
   const showBalance = typeof balance === "number" && Number.isFinite(balance);
   const afterBalance = showBalance ? Math.max(0, balance - estimateCredits) : 0;
   return (
-    <div className="sticky bottom-0 z-sticky -mx-1 mt-6 border-t border-cv-border bg-cv-bg-surface px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:rounded-t-lg sm:border-x sm:px-5">
+    <div className="sticky bottom-0 z-sticky -mx-1 mt-6 border-t border-cv-border bg-cv-bg-surface px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] short:mt-4 short:py-2 short:pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:rounded-t-lg sm:border-x sm:px-5">
       <div className="flex items-center gap-3 sm:gap-4">
         <div className="min-w-0">
-          <p className="text-caption text-cv-text-tertiary">Estimated cost</p>
+          <p className="text-caption text-cv-text-tertiary max-sm:sr-only short:sr-only">Estimated cost</p>
           <p className="truncate font-mono text-label font-medium tabular-nums text-cv-text-secondary">
             <span className="font-semibold text-cv-accent">
               {estimateCredits} credits
             </span>
             {showBalance ? (
-              <span className="ml-2 text-cv-text-tertiary">
+              <span className="block truncate text-cv-text-tertiary sm:ml-2 sm:inline">
                 {balance.toLocaleString()} → {afterBalance.toLocaleString()}
               </span>
             ) : meta ? (
@@ -435,7 +471,7 @@ export function GenerateBar({
             onClick={onPreview}
             aria-label="Preview sample"
             title="Preview sample"
-            className={buttonClasses({ variant: "secondary", size: "lg", className: "touch-manipulation px-3.5 xl:hidden" })}
+            className={buttonClasses({ variant: "secondary", size: "lg", className: "touch-manipulation px-3.5 short:h-10 xl:hidden" })}
           >
             <Eye className="h-4 w-4" aria-hidden />
             <span className="hidden sm:inline">Preview</span>
@@ -445,7 +481,7 @@ export function GenerateBar({
           type="button"
           disabled={disabled || pending}
           onClick={onGenerate}
-          className={buttonClasses({ variant: "primary", size: "lg", className: "touch-manipulation px-5 sm:px-6" })}
+          className={buttonClasses({ variant: "primary", size: "lg", className: "touch-manipulation px-5 short:h-10 sm:px-6" })}
         >
           {pending ? (
             <>
@@ -454,7 +490,8 @@ export function GenerateBar({
             </>
           ) : (
             <>
-              {label}
+              <span className="sm:hidden">{shortLabel}</span>
+              <span className="max-sm:hidden">{label}</span>
               <ArrowRight className="h-4 w-4" aria-hidden />
             </>
           )}

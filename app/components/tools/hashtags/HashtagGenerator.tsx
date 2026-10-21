@@ -144,7 +144,7 @@ export function HashtagGenerator(): React.ReactElement {
                 type="button"
                 onClick={() => setTopic(idea)}
                 className={cn(
-                  "rounded-full border border-cv-border px-3 py-1 text-caption text-cv-text-secondary transition-colors duration-fast hover:border-cv-border-strong hover:text-cv-text-primary",
+                  "rounded-full border border-cv-border px-3 py-1 pointer-coarse:py-2 text-caption text-cv-text-secondary transition-colors duration-fast hover:border-cv-border-strong hover:text-cv-text-primary",
                   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
                 )}
               >

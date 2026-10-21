@@ -239,7 +239,7 @@ export function ModeCTA({ content }: { content: ModePageContent }): React.ReactE
           <nav aria-label="Other video modes" className="mt-8 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-label text-cv-text-tertiary">
             <span>Also try:</span>
             {MODE_PAGE_LINKS.filter((l) => l.href !== content.path).map((l) => (
-              <Link key={l.href} href={l.href} className="text-cv-text-secondary underline-offset-4 transition-colors hover:text-cv-text-primary hover:underline">
+              <Link key={l.href} href={l.href} className="text-cv-text-secondary underline-offset-4 transition-colors hover:text-cv-text-primary hover:underline pointer-coarse:-my-2 pointer-coarse:py-2">
                 {l.label}
               </Link>
             ))}

@@ -203,7 +203,7 @@ export default async function TikTokMoneyCalculatorPage({ searchParams }: { sear
           <div className="mt-10 grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:gap-16">
             <Reveal className="flex flex-col gap-8">
               <div>
-                <div className="overflow-x-auto rounded-lg border border-cv-border">
+                <div className="cv-scroll-fade-x rounded-lg border border-cv-border">
                   <table className="w-full min-w-[460px] text-left text-body">
                     <caption className="sr-only">Estimated Creator Rewards RPM per 1,000 qualified views</caption>
                     <thead className="bg-cv-bg-surface text-caption uppercase tracking-[0.06em] text-cv-text-tertiary">

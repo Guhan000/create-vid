@@ -80,7 +80,8 @@ export function VideoTile({
         aspectClass[aspect],
         modeMeta[family]?.gradientClass ?? "bg-cv-bg-card",
       )}
-      onPointerEnter={() => setHovering(true)}
+      // Mouse only: on touch, pointerenter fires on the tap that opens playback.
+      onPointerEnter={(e) => e.pointerType === "mouse" && setHovering(true)}
       onPointerLeave={() => setHovering(false)}
     >
       {showImage ? (
@@ -117,7 +118,7 @@ export function VideoTile({
   );
 
   const interactiveClass =
-    "block w-full rounded-lg text-left transition-[filter] duration-fast ease-cv hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cv-bg-deep";
+    "block w-full rounded-lg text-left transition-[filter,scale] duration-fast ease-cv hover:brightness-110 active:brightness-110 pointer-coarse:active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cv-bg-deep";
 
   return (
     <div className={cn("group flex min-w-0 flex-col gap-2", className)}>
@@ -161,10 +162,10 @@ export function VideoTileSkeleton({ aspect = "9:16" }: { aspect?: keyof typeof a
   );
 }
 
-/** Responsive gallery grid for VideoTiles. */
+/** Responsive gallery grid for VideoTiles. Fixed 2 columns on phones: auto-fill drops to 1 below ~336px. */
 export function VideoTileGrid({ className, children }: { className?: string; children: React.ReactNode }): React.ReactElement {
   return (
-    <div className={cn("grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-4 sm:gap-5 lg:grid-cols-[repeat(auto-fill,minmax(210px,1fr))]", className)}>
+    <div className={cn("grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(160px,1fr))] sm:gap-5 lg:grid-cols-[repeat(auto-fill,minmax(210px,1fr))]", className)}>
       {children}
     </div>
   );

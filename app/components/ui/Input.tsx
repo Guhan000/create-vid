@@ -3,7 +3,7 @@ import { ChevronDown } from "lucide-react";
 import type { ComponentProps } from "react";
 
 const control =
-  "w-full rounded-md border border-cv-border bg-cv-bg-deep text-body text-cv-text-primary " +
+  "w-full rounded-md border border-cv-border bg-cv-bg-deep text-body text-cv-text-primary pointer-coarse:text-base " +
   "placeholder:text-cv-text-tertiary transition-[border-color,box-shadow] duration-fast ease-cv " +
   "hover:border-cv-border-strong " +
   "focus:border-cv-border-strong focus:outline-none focus:ring-3 focus:ring-cv-accent/35 " +

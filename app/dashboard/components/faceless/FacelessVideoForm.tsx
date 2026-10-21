@@ -58,6 +58,7 @@ import { CaptionPickerContent } from "@/app/dashboard/components/create/CaptionP
 import { PickerModal } from "./PickerModal";
 import { VideoPreviewPanel } from "./VideoPreviewPanel";
 import {
+  AspectLabel,
   FormSection,
   GenerateBar,
   MediaThumb,
@@ -1158,7 +1159,7 @@ export function FacelessVideoForm({
                 title="Gameplay"
               >
                 <div className="space-y-4">
-                  <fieldset className="grid grid-cols-2 gap-2 lg:grid-cols-5">
+                  <fieldset className="grid gap-2 max-sm:auto-cols-[40%] sm:grid-cols-2 lg:grid-cols-5 max-sm:cv-scroll-fade-x max-sm:grid-flow-col max-sm:snap-x max-sm:snap-mandatory max-sm:pb-1">
                     <legend className="sr-only">Gameplay game</legend>
                     {GAMEPLAY_GAMES.map((game) => {
                       const selected = gameplayGameId === game.id;
@@ -1168,7 +1169,7 @@ export function FacelessVideoForm({
                           type="button"
                           onClick={() => onGameplayGameChange(game.id)}
                           className={cn(
-                            "flex min-w-0 flex-col gap-2 rounded-lg border p-2 text-left transition-colors duration-fast ease-cv focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
+                            "flex min-w-0 snap-start flex-col gap-2 rounded-lg border p-2 text-left transition-colors duration-fast ease-cv focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
                             selected
                               ? "border-cv-accent/70 bg-cv-accent/6 shadow-[0_0_0_1px_var(--cv-gold-muted)]"
                               : "border-cv-border bg-cv-bg-card hover:border-cv-border-strong hover:bg-cv-bg-elevated",
@@ -1184,7 +1185,7 @@ export function FacelessVideoForm({
                     })}
                   </fieldset>
 
-                  <fieldset className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+                  <fieldset className="grid gap-2 max-sm:auto-cols-[40%] sm:grid-cols-3 lg:grid-cols-5 max-sm:cv-scroll-fade-x max-sm:grid-flow-col max-sm:snap-x max-sm:snap-mandatory max-sm:pb-1">
                     <legend className="sr-only">Gameplay video</legend>
                     {(selectedGameplayGame?.clips ?? []).map((clip) => {
                       const selected = gameplayClipId === clip.id;
@@ -1194,7 +1195,7 @@ export function FacelessVideoForm({
                           type="button"
                           onClick={() => setGameplayClipId(clip.id)}
                           className={cn(
-                            "group flex min-w-0 flex-col gap-2 rounded-lg border p-2 text-left transition-colors duration-fast ease-cv focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
+                            "group flex min-w-0 snap-start flex-col gap-2 rounded-lg border p-2 text-left transition-colors duration-fast ease-cv focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
                             selected
                               ? "border-cv-accent/70 bg-cv-accent/6 shadow-[0_0_0_1px_var(--cv-gold-muted)] text-cv-text-primary"
                               : "border-cv-border bg-cv-bg-card text-cv-text-secondary hover:border-cv-border-strong",
@@ -1223,6 +1224,7 @@ export function FacelessVideoForm({
                     key={opt.id}
                     selected={videoType === opt.id}
                     onSelect={() => onVideoTypeChange(opt.id)}
+                    rowOnMobile
                     media={
                       <MediaThumb
                         video={videoTypeMedia(opt.id).video}
@@ -1288,7 +1290,7 @@ export function FacelessVideoForm({
                     ariaLabel="Aspect ratio"
                     options={ASPECT_RATIOS.filter((r) => !isGameplay || r.id === "9:16").map((r) => ({
                       id: r.id,
-                      label: r.label,
+                      label: <AspectLabel id={r.id} label={r.label} />,
                       disabled: isGameplay,
                     }))}
                     value={isGameplay ? "9:16" : aspect}
@@ -1321,9 +1323,9 @@ export function FacelessVideoForm({
               <FormSection
                 title="Video style"
               >
-                <div className="cv-scrollbar-dashboard max-h-[min(340px,44vh)] overflow-y-auto rounded-lg border border-cv-border bg-cv-bg-deep/40 p-2">
+                <div className="cv-scrollbar-dashboard rounded-lg border border-cv-border bg-cv-bg-deep/40 p-2 sm:max-h-[min(340px,44vh)] sm:overflow-y-auto">
                   <div
-                    className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4"
+                    className="grid gap-2 max-sm:auto-cols-[40%] max-sm:grid-rows-2 sm:grid-cols-3 lg:grid-cols-4 max-sm:cv-scroll-fade-x max-sm:grid-flow-col max-sm:snap-x max-sm:snap-mandatory max-sm:pb-1"
                     role="radiogroup"
                     aria-label="Video style"
                   >
@@ -1332,6 +1334,7 @@ export function FacelessVideoForm({
                         key={style.id}
                         selected={styleId === style.id}
                         onSelect={() => setStyleId(style.id)}
+                        className="snap-start"
                         media={
                           <MediaThumb
                             image={styleThumbSrc(style.id)}
@@ -1467,7 +1470,7 @@ export function FacelessVideoForm({
                 value={voiceSearch}
                 onChange={(e) => setVoiceSearch(e.target.value)}
                 placeholder="Search by name, accent, or vibe"
-                className="w-full bg-transparent text-body text-cv-text-primary outline-none placeholder:text-cv-text-tertiary"
+                className="w-full bg-transparent text-body text-cv-text-primary outline-none pointer-coarse:text-base placeholder:text-cv-text-tertiary"
               />
             </label>
             <div className="flex flex-wrap items-center gap-2">
@@ -1746,7 +1749,7 @@ export function FacelessVideoForm({
                 value={musicSearch}
                 onChange={(e) => setMusicSearch(e.target.value)}
                 placeholder="Search by title, mood, BPM, or vibe"
-                className="w-full bg-transparent text-body text-cv-text-primary outline-none placeholder:text-cv-text-tertiary"
+                className="w-full bg-transparent text-body text-cv-text-primary outline-none pointer-coarse:text-base placeholder:text-cv-text-tertiary"
               />
             </label>
             <div className="flex flex-wrap gap-1.5">
@@ -2089,7 +2092,7 @@ export function FacelessVideoForm({
           role="dialog"
           aria-modal="true"
           aria-label="Video preview"
-          className="absolute inset-y-0 right-0 flex w-full max-w-[440px] flex-col border-l border-cv-border-strong bg-cv-bg-elevated shadow-modal"
+          className="cv-animate-drawer-in-right absolute inset-y-0 right-0 flex w-full max-w-[440px] flex-col border-l border-cv-border-strong bg-cv-bg-elevated shadow-modal"
         >
           <header className="flex h-14 shrink-0 items-center justify-between border-b border-cv-border px-4 sm:px-5">
             <h2 className="text-title font-semibold text-cv-text-primary">Preview</h2>

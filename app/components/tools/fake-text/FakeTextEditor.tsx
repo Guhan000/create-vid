@@ -63,7 +63,7 @@ function MessageRow({
         aria-label={`Sent by ${mine ? "you" : them}. Switch sender`}
         title="Switch sender"
         className={cn(
-          "mt-1 h-7 w-full truncate rounded-full border px-2 text-caption font-semibold transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
+          "mt-1 h-7 w-full truncate rounded-full border px-2 text-caption font-semibold transition-colors pointer-coarse:h-9 duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
           mine ? "border-cv-gold-muted bg-cv-accent-wash text-cv-text-primary" : "border-cv-border-strong bg-cv-bg-elevated text-cv-text-secondary",
         )}
       >

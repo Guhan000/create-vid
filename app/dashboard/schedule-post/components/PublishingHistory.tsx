@@ -51,7 +51,7 @@ export function PublishingHistory({ posts, videosById, pending, busyKey, onCance
       </div>
       {pending ? <Spinner label="Updating" className="mt-1.5 text-cv-text-tertiary" /> : null}
     </div>
-    <div className="mt-4 max-w-full overflow-x-auto">
+    <div className="cv-scroll-fade-x mt-4 max-w-full">
       <SegmentedControl<Filter> size="sm" aria-label="Filter publishing history" value={filter} onChange={setFilter} options={[
         { value: "all", label: <>All <Count n={count("all")} /></> },
         { value: "upcoming", label: <>Upcoming <Count n={count("upcoming")} /></> },
@@ -60,7 +60,7 @@ export function PublishingHistory({ posts, videosById, pending, busyKey, onCance
       ]} />
     </div>
 
-    <div aria-busy={pending || undefined} className={cn("cv-scrollbar-dashboard -mx-1 mt-4 max-h-[min(32rem,60dvh)] overflow-y-auto overscroll-contain px-1 transition-opacity duration-fast ease-cv", pending && "opacity-60")}>
+    <div aria-busy={pending || undefined} className={cn("cv-scrollbar-dashboard -mx-1 mt-4 px-1 transition-opacity duration-fast ease-cv xl:max-h-[min(32rem,60dvh)] xl:overflow-y-auto xl:overscroll-contain", pending && "opacity-60")}>
       {visible.length === 0 ? <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-cv-border-strong px-4 py-10 text-center">
         <HistoryIcon aria-hidden className="size-5 text-cv-text-tertiary" />
         <p className="text-body text-cv-text-secondary">{EMPTY_COPY[filter]}</p>
@@ -103,7 +103,7 @@ function HistoryItem({ post, video, pending, busyKey, onCancel, onRetry, onOpen 
       </button>
       {CANCELLABLE_STATUSES.includes(post.status) ? <Tooltip content="Cancel remaining targets">
         <button type="button" disabled={pending} onClick={() => onCancel(post.id)} aria-label="Cancel remaining targets"
-          className="flex size-8 shrink-0 items-center justify-center rounded-sm text-cv-text-tertiary transition-colors duration-fast ease-cv hover:bg-cv-danger/10 hover:text-cv-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent disabled:opacity-45">
+          className="cv-hit relative flex size-8 shrink-0 items-center justify-center rounded-sm text-cv-text-tertiary transition-colors duration-fast ease-cv hover:bg-cv-danger/10 hover:text-cv-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent disabled:opacity-45">
           {cancelling ? <Spinner className="size-3.5" /> : <Trash2 aria-hidden className="size-4" />}
         </button>
       </Tooltip> : null}
@@ -129,13 +129,13 @@ function HistoryItem({ post, video, pending, busyKey, onCancel, onRetry, onOpen 
         </Tooltip>
         {target.status === "failed" ? <Tooltip content="Retry target">
           <button type="button" disabled={pending} onClick={() => onRetry(target.id)} aria-label={`Retry ${PLATFORM_LABEL[target.platform]}`}
-            className="flex size-5 shrink-0 items-center justify-center rounded-full text-cv-accent transition-colors duration-fast ease-cv hover:bg-cv-accent-wash focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent disabled:opacity-45">
+            className="cv-hit relative flex size-5 shrink-0 items-center justify-center rounded-full text-cv-accent transition-colors pointer-coarse:size-7 duration-fast ease-cv hover:bg-cv-accent-wash focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent disabled:opacity-45">
             {retrying ? <Spinner className="size-3" /> : <RotateCcw aria-hidden className="size-3" />}
           </button>
         </Tooltip> : null}
         {target.externalUrl ? <Tooltip content={`Open on ${PLATFORM_LABEL[target.platform]}`}>
           <a href={target.externalUrl} target="_blank" rel="noreferrer" aria-label={`Open on ${PLATFORM_LABEL[target.platform]}`}
-            className="flex size-5 shrink-0 items-center justify-center rounded-full text-cv-text-tertiary transition-colors duration-fast ease-cv hover:bg-white/8 hover:text-cv-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent">
+            className="cv-hit relative flex size-5 shrink-0 items-center justify-center rounded-full text-cv-text-tertiary transition-colors pointer-coarse:size-7 duration-fast ease-cv hover:bg-white/8 hover:text-cv-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent">
             <ExternalLink aria-hidden className="size-3" />
           </a>
         </Tooltip> : null}

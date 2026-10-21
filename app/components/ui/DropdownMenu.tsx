@@ -50,7 +50,7 @@ export function DropdownMenu({
 
 const itemClass = (tone: "default" | "danger"): string =>
   cn(
-    "flex h-8 w-full cursor-pointer select-none items-center gap-2.5 rounded-sm px-2 text-body font-medium outline-none transition-colors duration-fast",
+    "flex h-8 w-full cursor-pointer select-none items-center gap-2.5 rounded-sm px-2 text-body font-medium outline-none transition-colors duration-fast pointer-coarse:h-11",
     "data-[disabled]:pointer-events-none data-[disabled]:opacity-45 [&_svg]:size-4 [&_svg]:shrink-0",
     tone === "danger"
       ? "text-cv-danger data-[highlighted]:bg-cv-danger/10"

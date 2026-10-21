@@ -73,10 +73,10 @@ export function SegmentedControl<T extends string | number>({
               }
             }}
             className={cn(
-              "inline-flex items-center justify-center gap-1.5 rounded-sm px-3 font-medium transition-colors duration-fast ease-cv",
+              "cv-hit relative inline-flex items-center justify-center gap-1.5 rounded-sm px-3 font-medium transition-colors duration-fast ease-cv",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
               "disabled:pointer-events-none disabled:opacity-45",
-              size === "sm" ? "h-6 text-caption" : "h-8 text-label",
+              size === "sm" ? "h-6 text-caption pointer-coarse:h-8" : "h-8 text-label pointer-coarse:h-10",
               selected
                 ? "bg-cv-bg-elevated text-cv-text-primary shadow-[inset_0_0_0_1px_var(--cv-border-strong)]"
                 : "text-cv-text-secondary hover:text-cv-text-primary",

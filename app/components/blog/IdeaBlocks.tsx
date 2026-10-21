@@ -208,7 +208,7 @@ export function FormatCosts({ caption }: { caption?: string }): React.ReactEleme
   const daily = PACES.find((p) => p.id === "daily") ?? PACES[1];
   return (
     <figure>
-      <div className="overflow-x-auto rounded-lg border border-cv-border">
+      <div className="cv-scroll-fade-x rounded-lg border border-cv-border">
         <table>
           <thead>
             <tr>

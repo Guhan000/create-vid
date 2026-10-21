@@ -43,7 +43,7 @@ export function LandingStyles(): React.ReactElement {
                 />
                 <figcaption className="absolute inset-x-3 bottom-3">
                   <div className="font-display text-body-lg font-bold text-white">{s.name}</div>
-                  <div className="mt-0.5 max-h-0 overflow-hidden text-caption text-white/75 opacity-0 transition-all duration-slow ease-cv group-hover:max-h-5 group-hover:opacity-100">
+                  <div className="mt-0.5 max-h-0 overflow-hidden text-caption text-white/75 opacity-0 transition-all duration-slow ease-cv group-hover:max-h-5 group-hover:opacity-100 pointer-coarse:max-h-5 pointer-coarse:opacity-100">
                     {s.hint}
                   </div>
                 </figcaption>

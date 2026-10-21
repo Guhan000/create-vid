@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Short viewports (phones in landscape): `short:py-2` etc. */
+@custom-variant short (@media (max-height: 500px));
+
 /* ── Brand fonts ───────────────────────────────────────────────────────────
    Self-hosted and preloaded via next/font in app/layout.tsx (no render-blocking
    Google Fonts request). The --font-*-family variables below come from there.
@@ -267,6 +270,43 @@
 @utility duration-base { transition-duration: var(--cv-duration-base); }
 @utility duration-slow { transition-duration: var(--cv-duration-slow); }
 
+/* Touch hit area: on coarse pointers, grows the tappable box to at least
+   44×44 (DESIGN.md touch_min) without changing the visual size. The element
+   must be positioned (relative/absolute) for the ::after to anchor to it. */
+@utility cv-hit {
+  @media (pointer: coarse) {
+    &::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 100%;
+      height: 100%;
+      min-width: 44px;
+      min-height: 44px;
+      transform: translate(-50%, -50%);
+    }
+  }
+}
+
+/* Horizontal scroller with edge fades instead of a scrollbar. The fades are
+   driven by a scroll timeline, so they only appear on the side that has more
+   content; without overflow (or without support) nothing is faded. */
+@property --cv-fade-l { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --cv-fade-r { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@utility cv-scroll-fade-x {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--cv-fade-l), #000 calc(100% - var(--cv-fade-r)), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 var(--cv-fade-l), #000 calc(100% - var(--cv-fade-r)), transparent);
+  &::-webkit-scrollbar { display: none; }
+  @supports (animation-timeline: scroll()) {
+    animation: cv-scroll-fade linear both;
+    animation-timeline: scroll(self inline);
+  }
+}
+
 /* Skeleton shimmer — static under reduced motion (see media query below) */
 @utility cv-skeleton {
   background-color: var(--cv-bg-card);
@@ -306,6 +346,22 @@ body {
   summary,
   label:has(> input.sr-only:not(:disabled)) {
     cursor: pointer;
+  }
+
+  /* Touch: no grey tap flash (controls carry their own :active feedback) and
+     no double-tap-zoom wait on controls. */
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  a,
+  button,
+  [role="button"],
+  label,
+  summary,
+  input,
+  select,
+  textarea {
+    touch-action: manipulation;
   }
 
   /* Keyboard focus baseline. No :focus-visible ring existed before, so keyboard
@@ -477,6 +533,21 @@ body {
   from { transform: translateX(-100%); }
   to   { transform: translateX(0); }
 }
+@keyframes cv-drawer-in-right {
+  from { transform: translateX(100%); }
+  to   { transform: translateX(0); }
+}
+/* Bottom sheet entrance (phones). */
+@keyframes cv-sheet-in {
+  from { transform: translateY(100%); }
+  to   { transform: translateY(0); }
+}
+@keyframes cv-scroll-fade {
+  0%   { --cv-fade-l: 0px;  --cv-fade-r: 24px; }
+  12%  { --cv-fade-l: 24px; }
+  88%  { --cv-fade-r: 24px; }
+  100% { --cv-fade-l: 24px; --cv-fade-r: 0px; }
+}
 @keyframes cv-dash-flow {
   to { background-position: 12px 0; }
 }
@@ -518,6 +589,13 @@ body {
 .animate-cv-dash-flow { animation: cv-dash-flow 0.9s linear infinite; }
 .cv-animate-overlay-in { animation: cv-overlay-in var(--cv-duration-slow) var(--cv-ease-out) both; }
 .cv-animate-dialog-in  { animation: cv-dialog-in var(--cv-duration-slow) var(--cv-ease-out) both; }
+/* Dialogs that become bottom sheets below sm: slide up on phones, the
+   centered dialog-in from sm up. */
+.cv-animate-sheet-in   { animation: cv-sheet-in var(--cv-duration-slow) var(--cv-ease-out) both; }
+@media (min-width: 640px) {
+  .cv-animate-sheet-in { animation-name: cv-dialog-in; }
+}
+.cv-animate-drawer-in-right { animation: cv-drawer-in-right var(--cv-duration-slow) var(--cv-ease-out) both; }
 
 /* ── Landing motion graphics (landing-only, DESIGN.md §7) ───────────────── */
 
@@ -676,6 +754,8 @@ body {
   .cv-skeleton,
   .cv-animate-overlay-in,
   .cv-animate-dialog-in,
+  .cv-animate-sheet-in,
+  .cv-animate-drawer-in-right,
   .animate-cv-beam,
   .animate-cv-marquee-y,
   .animate-cv-node-lit,
