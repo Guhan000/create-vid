@@ -27,6 +27,7 @@ const DESCRIPTION =
 const HOOK_TOOL = toolPath("hook-generator");
 const HOWTO = postPath("how-to-make-faceless-youtube-shorts");
 const HOOKS_GUIDE = postPath("viral-hooks-for-shorts");
+const HASHTAG_TOOL = toolPath("hashtag-generator");
 const OG_IMAGE = contentOgImage("tool-youtube-shorts-title-generator.jpg", "YouTube Shorts title generator - CreatVid");
 
 const FAQS = [
@@ -44,7 +45,7 @@ const FAQS = [
   },
   {
     q: "Should I add #shorts or other hashtags?",
-    a: "The generator leaves hashtags out on purpose so you get clean titles to compare. If you use hashtags, add one or two specific ones yourself rather than a string of generic tags.",
+    a: "The generator leaves hashtags out on purpose so you get clean titles to compare. If you use hashtags, pick a few specific ones that describe the video rather than a string of generic tags. The free hashtag generator sizes a set to each platform.",
   },
   {
     q: "Is there a limit?",
@@ -271,6 +272,10 @@ export default function TitleGeneratorPage(): React.ReactElement {
               Working on the opening too?{" "}
               <Link href={HOOKS_GUIDE} className="text-cv-text-secondary underline-offset-4 hover:text-cv-text-primary hover:underline">
                 Viral hooks for Shorts
+              </Link>
+              {" · "}Adding hashtags?{" "}
+              <Link href={HASHTAG_TOOL} className="text-cv-text-secondary underline-offset-4 hover:text-cv-text-primary hover:underline">
+                Hashtag generator
               </Link>
             </p>
           </ContentCTA>

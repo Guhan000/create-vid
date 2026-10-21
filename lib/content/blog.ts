@@ -38,6 +38,58 @@ export type BlogPost = {
 
 export const POSTS: BlogPost[] = [
   {
+    slug: "youtube-shorts-ideas",
+    title: "50 YouTube Shorts Ideas for Any Niche (2026)",
+    shortTitle: "YouTube Shorts ideas",
+    description:
+      "50 YouTube Shorts ideas in ten formats that work in any niche, each with an opening line, plus a two-week test to find the format your viewers stay for.",
+    dek: "Stop hunting for topics and start with formats. These ten work in any niche, from cooking to coding to cats, and every idea comes with the first line to say and a way to make it without showing your face.",
+    category: "Ideas",
+    keywords: [
+      "youtube shorts ideas",
+      "shorts ideas",
+      "short video ideas",
+      "youtube shorts ideas for beginners",
+      "youtube shorts ideas without showing face",
+      "tiktok video ideas",
+    ],
+    author: "author",
+    publishedAt: "2026-10-21",
+    updatedAt: "2026-10-21",
+    readingMinutes: 12,
+    cover: {
+      video: contentAssetUrl("blog/youtube-shorts-ideas/cover.mp4"),
+      poster: contentAssetUrl("blog/youtube-shorts-ideas/cover.webp"),
+      alt: "The ten Shorts formats listed beside a vertical video card that cycles through four ideas, each showing its format and opening line as the matching format lights up",
+    },
+    ogImage: "blog-youtube-shorts-ideas.jpg",
+    tools: ["video-ideas-generator", "hashtag-generator", "hook-generator", "youtube-shorts-title-generator"],
+    modePath: "/faceless-videos",
+    faqs: [
+      {
+        q: "What kind of YouTube Shorts get the most views?",
+        a: "No single topic wins everywhere. What travels is a clear format with a strong first second: a myth people believe, a mistake they're making, a story with a turn. Search formats like how-tos and comparisons get fewer views at first but keep being found for months. Test a few formats on your own channel and let your viewers decide.",
+      },
+      {
+        q: "Can I make YouTube Shorts without showing my face?",
+        a: "Yes. Every idea in this post works with stock footage, illustrations, screen recordings or close-ups of your hands, plus a voiceover and captions. Faceless channels can join the YouTube Partner Program as long as the videos are original and not mass-produced.",
+      },
+      {
+        q: "How long should a YouTube Short be?",
+        a: "A Short can be up to three minutes, but most of the ideas here fit in 30 to 60 seconds. Length should follow the idea: a fact needs 20 seconds, a how-to with three steps might need 50. Cut anything that doesn't move the video forward.",
+      },
+      {
+        q: "How many Shorts should I post a week?",
+        a: "YouTube doesn't publish a number. Post as often as you can keep the quality up. One a day for two weeks is a good pace for testing formats, but three good Shorts a week beat seven rushed ones.",
+      },
+    ],
+    cta: {
+      title: "Pick an idea. CreatVid makes the Short.",
+      lead: "Paste any idea from this list. CreatVid writes the script, records the voice, adds a visual for every line and word-by-word captions, ready to post.",
+      href: "/dashboard/create/faceless",
+    },
+  },
+  {
     slug: "how-to-start-kids-story-channel",
     title: "How to Start a Kids Story YouTube Channel (2026)",
     shortTitle: "Kids' story channel",

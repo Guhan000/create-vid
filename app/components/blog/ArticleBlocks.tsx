@@ -10,6 +10,8 @@ import { DEFAULT_CHAT } from "../tools/fake-text/presets";
 import { TitlePreview } from "../tools/titles/TitlePreview";
 import { WordsToMinutesPreview } from "../tools/words-to-minutes/WordsToMinutesPreview";
 import { BedtimeStoryPreview } from "../tools/bedtime-story/BedtimeStoryPreview";
+import { HashtagPreview } from "../tools/hashtags/HashtagPreview";
+import { VideoIdeasPreview } from "../tools/video-ideas/VideoIdeasPreview";
 import { buttonClasses } from "../ui/Button";
 import { getTool, toolPath } from "@/lib/content/tools";
 import { cn } from "@/lib/utils";
@@ -245,6 +247,22 @@ const EMBEDS: Record<string, { preview: React.ReactNode; action: string }> = {
       </div>
     ),
     action: "Write my titles",
+  },
+  "hashtag-generator": {
+    preview: (
+      <div className="flex justify-center bg-cv-bg-elevated px-4 py-8 sm:px-8">
+        <HashtagPreview />
+      </div>
+    ),
+    action: "Get my hashtags",
+  },
+  "video-ideas-generator": {
+    preview: (
+      <div className="flex justify-center bg-cv-bg-elevated px-4 py-8 sm:px-8">
+        <VideoIdeasPreview />
+      </div>
+    ),
+    action: "Get my ideas",
   },
   "fake-text-message-generator": {
     preview: (

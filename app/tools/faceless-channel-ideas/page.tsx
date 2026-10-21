@@ -27,6 +27,7 @@ const DESCRIPTION =
 const HOWTO = postPath("how-to-make-faceless-youtube-shorts");
 const NICHES_POST = postPath("faceless-youtube-channel-ideas");
 const CALCULATOR = toolPath("youtube-shorts-money-calculator");
+const VIDEO_IDEAS = toolPath("video-ideas-generator");
 const OG_IMAGE = contentOgImage("tool-faceless-channel-ideas.jpg", "Faceless channel idea generator - CreatVid");
 
 const FAQS = [
@@ -222,7 +223,11 @@ export default function ChannelIdeasPage(): React.ReactElement {
             <Link href={HOWTO} className="text-cv-text-primary underline-offset-4 hover:underline">
               how to make faceless YouTube Shorts
             </Link>
-            .
+            . Picked a niche? The{" "}
+            <Link href={VIDEO_IDEAS} className="text-cv-text-primary underline-offset-4 hover:underline">
+              video ideas generator
+            </Link>{" "}
+            writes your next ten videos for it.
           </p>
         </div>
       </section>

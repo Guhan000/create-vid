@@ -28,6 +28,21 @@ import { SHORTS_ALGO_FPS, SHORTS_ALGO_FRAMES, ShortsAlgorithmCover } from "./Sho
 import { TEXT_STORY_FPS, TEXT_STORY_FRAMES, TextStoryCover } from "./TextStoryCover";
 import { BedtimeStoryOg, KIDS_STORY_FPS, KIDS_STORY_FRAMES, KidsStoryCover, type BedtimeOgProps } from "./KidsStoryCover";
 import { SHORTS_PAY_FPS, SHORTS_PAY_FRAMES, ShortsPayCover, ShortsPayOg, type ShortsPayOgProps } from "./ShortsPayCover";
+import { HashtagOg, SHORTS_IDEAS_FPS, SHORTS_IDEAS_FRAMES, ShortsIdeasCover, VideoIdeasOg, type IdeasToolOgProps } from "./ShortsIdeasCover";
+
+const VIDEO_IDEAS_TOOL_OG: IdeasToolOgProps = {
+  eyebrow: "Free tool · No sign-up",
+  title: "Video ideas generator",
+  accent: "ideas",
+  subtitle: "Ten ideas for your niche, one per proven Shorts format, each with a title, a hook and what to show.",
+};
+
+const HASHTAG_TOOL_OG: IdeasToolOgProps = {
+  eyebrow: "Free tool · No sign-up",
+  title: "Hashtag generator",
+  accent: "Hashtag",
+  subtitle: "Five tags sized to 2026 rules for YouTube Shorts, TikTok and Instagram Reels.",
+};
 
 const HORROR_OG_DEFAULTS: HorrorOgProps = {
   eyebrow: "Video generator · Horror",
@@ -226,6 +241,9 @@ const BlogRoot: React.FC = () => (
     <Still id="BedtimeStoryOg" component={BedtimeStoryOg} width={1200} height={630} defaultProps={BEDTIME_TOOL_OG} />
     <Still id="KidsStoriesOg" component={MotivationOg} width={1200} height={630} defaultProps={KIDS_STORIES_OG} />
     <Still id="MysteryOg" component={MotivationOg} width={1200} height={630} defaultProps={MYSTERY_OG} />
+    <Composition id="ShortsIdeasCover" component={ShortsIdeasCover} fps={SHORTS_IDEAS_FPS} width={1280} height={720} durationInFrames={SHORTS_IDEAS_FRAMES} />
+    <Still id="VideoIdeasOg" component={VideoIdeasOg} width={1200} height={630} defaultProps={VIDEO_IDEAS_TOOL_OG} />
+    <Still id="HashtagOg" component={HashtagOg} width={1200} height={630} defaultProps={HASHTAG_TOOL_OG} />
   </>
 );
 

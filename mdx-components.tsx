@@ -10,6 +10,7 @@ import { AiVerdicts, PolicyMap, UploadsTest } from "@/app/components/blog/Policy
 import { CropMath, ParkourFormats, ParkourLayouts } from "@/app/components/blog/ParkourBlocks";
 import { LengthRule, PayCompare } from "@/app/components/blog/PlatformBlocks";
 import { HookAnatomy, HookExamples, HookFix, ShortBeats, WordBudget } from "@/app/components/blog/ShortsBlocks";
+import { FormatTest, ShortsFormatGrid } from "@/app/components/blog/ShortsIdeasBlocks";
 import { StoryPipeline } from "@/app/components/blog/StoryPipeline";
 import { ChatScript, ChatShapes, ChatTimer } from "@/app/components/blog/TextStoryBlocks";
 import { VideoLoop } from "@/app/components/blog/VideoLoop";
@@ -67,6 +68,7 @@ const components: MDXComponents = {
   FactRewrite,
   Figure,
   FormatCosts,
+  FormatTest,
   FourQuestions,
   HookAnatomy,
   HookExamples,
@@ -88,6 +90,7 @@ const components: MDXComponents = {
   QualityCheck,
   ShortBeats,
   ShortsDiagnosis,
+  ShortsFormatGrid,
   ShortsFunnel,
   SourceLadder,
   Step,

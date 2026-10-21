@@ -16,7 +16,7 @@ export type ToolEntry = {
   /** Last material change to the page (YYYY-MM-DD), used as the sitemap lastmod. Live tools only. */
   updatedAt?: string;
   /** Lucide icon name used by ToolIcon. */
-  icon: "reddit" | "script" | "hook" | "calculator" | "message" | "idea" | "title" | "timer" | "moon";
+  icon: "reddit" | "script" | "hook" | "calculator" | "message" | "idea" | "title" | "timer" | "moon" | "hash" | "film";
 };
 
 export const TOOLS: ToolEntry[] = [
@@ -114,6 +114,26 @@ export const TOOLS: ToolEntry[] = [
     status: "live",
     runsOnServer: true,
     icon: "moon",
+  },
+  {
+    slug: "video-ideas-generator",
+    updatedAt: "2026-10-21",
+    name: "Video Ideas Generator",
+    summary: "Ten video ideas for your niche, one per proven Shorts format, each with a title, an opening line and what to show on screen.",
+    category: "Channel growth",
+    status: "live",
+    runsOnServer: true,
+    icon: "film",
+  },
+  {
+    slug: "hashtag-generator",
+    updatedAt: "2026-10-21",
+    name: "Hashtag Generator",
+    summary: "Five hashtags for your video, sized to each platform's rules for YouTube Shorts, TikTok and Instagram Reels, from specific to broad.",
+    category: "Writing",
+    status: "live",
+    runsOnServer: true,
+    icon: "hash",
   },
 ];
 

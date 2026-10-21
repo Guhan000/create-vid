@@ -59,6 +59,9 @@ Check here before you create any page. Add the row **when you start writing**, n
 | how to start a kids story youtube channel | kids story youtube channel, bedtime story youtube channel, faceless kids youtube channel, made for kids youtube monetization | `/blog/how-to-start-kids-story-channel` | live |
 | bedtime story video generator | kids story video maker, ai bedtime story video, animated story video maker for kids, children's story video generator | `/videos/kids-stories` | live |
 | unsolved mysteries video generator | mystery video maker, mystery shorts maker, ai mystery video generator, unexplained mysteries shorts | `/videos/mystery` | live |
+| hashtag generator | tiktok hashtag generator, youtube shorts hashtag generator, instagram reels hashtag generator, youtube hashtag generator | `/tools/hashtag-generator` | live |
+| video ideas generator | youtube video ideas generator, youtube shorts ideas generator, tiktok video ideas generator, content ideas generator | `/tools/video-ideas-generator` | live |
+| youtube shorts ideas | shorts ideas, short video ideas, youtube shorts ideas for beginners, youtube shorts ideas without showing face, tiktok video ideas | `/blog/youtube-shorts-ideas` | live |
 
 > Shorts-earnings keywords: the calculator owns "calculator" intent, the B5 post owns "how much / per 1000 views" intent. B18 (TikTok vs Shorts vs Reels) must stay a cross-platform comparison and link to both, not re-explain the Shorts pool.
 
@@ -95,6 +98,8 @@ Check here before you create any page. Add the row **when you start writing**, n
 > Kids' story keywords: T9 owns "bedtime story generator" (writing a story to read aloud): the wind-down shape, the age-band rules, reading tips. N11 owns "bedtime story video generator / kids story video maker" (settings, formats, the example script, the scene rules). B15 owns "how to start a kids story channel": the 2026 AI kids' content timeline, made for kids setup, YouTube's kids & family quality principles and the money. B15 embeds T9 and links N11 via `NicheCard`; it doesn't repeat N11's settings or T9's story shape. B14's kids' Bible lane links to B15 and N11. A future "made for kids" explainer would compete with B15: grow B15 instead.
 
 > Mystery keywords: N12 owns "unsolved mysteries video generator" and stays on unexplained events, objects, codes and signals, never crimes (N4/B12) or invented scares (N1/B9). Its cases (Mary Celeste, Eilean Mòr, Voynich, Wow! signal, Taos Hum, Tunguska, Roanoke, Hessdalen, the Bloop, Flight 19, Rongorongo, Upsweep, ball lightning, sailing stones, Oak Island) are its own; other pages shouldn't reuse them as examples. B9 and B12 link to it via `NicheCard`.
+
+> Broad-audience keywords (added 2026-10-21 after early traffic showed broad tools beat niche pages): T10 owns "hashtag generator" for all three platforms and the dated platform-limit table (YouTube: 3 shown by the title, more than 60 ignored; Instagram: 5 per reel since December 2025; TikTok: no published number). Re-check the limits quarterly in `lib/content/hashtags.ts`. T6 stays on titles and only links to T10. Don't add a per-platform hashtag page ("tiktok hashtag generator") — that's T10's tab. T11 owns "video ideas generator" (the next videos for a niche you already have); T5 owns "channel ideas" (choosing the niche) and the two link to each other. B23 owns "youtube shorts ideas": ten formats (from `lib/content/video-ideas.ts`, shared with T11) × five ideas from many niches, the two-week format test and the 2026 "ideas that get channels in trouble" list. Its ideas must not reuse examples from B3/B9/B10/B11/B13/B14/N12; its "did you know" section links to B13 instead of growing into a facts list. A future "tiktok video ideas" or "short video ideas" post would compete with B23: grow B23 instead.
 
 > Reddit-story keywords belong to `/gameplay-videos` + the tool + the guide. **Don't create a "reddit story" niche page.** It would compete with all three.
 
@@ -172,6 +177,7 @@ No template work needed. Write these while the niche and audience templates are 
 | B20 | revid-alternatives | revid alternative | Comparisons | /faceless-videos | todo (user approval) |
 | B21 | crayo-alternatives | crayo alternative | Comparisons | /gameplay-videos | todo (user approval) |
 | B22 | youtube-shorts-algorithm | youtube shorts algorithm | How-to | /faceless-videos, T3, T6, T8, B6, B7 | live |
+| B23 | youtube-shorts-ideas | youtube shorts ideas | Ideas | T11, T10, T3, T6, T8, B4, B13, B22, B6 | live |
 
 ### Free tools: `/tools/<slug>`
 
@@ -187,6 +193,8 @@ Registry: `lib/content/tools.ts` (entries with `status: "soon"` already show on 
 | T6 | youtube-shorts-title-generator | youtube shorts title generator | LLM via `/api/tools/titles` (5 per 5 min + 10/day per visitor, 2,000/day global, `TOOLS_TITLES_DAILY_CAP`); 8 styles in `lib/content/titles.ts`; optional hook so titles don't repeat it; `?topic=&hook=` prefill | live |
 | T7 | tiktok-money-calculator | tiktok money calculator | Client-only; rates, niche factors and Creator Rewards rules in `lib/content/tiktok-pay.ts` (re-check `RATES_CHECKED` quarterly); funnel: total → 1-min+ videos → qualified → program countries; per-video 1,000 minimum warning; months to $50 payout | live |
 | T8 | words-to-minutes-calculator | words to minutes calculator | Client-only; paces, number-aware word count, platform limits and reference tables in `lib/content/speech-time.ts`; line-by-line timestamps; `?words=`, `?t=`, `?pace=`/`?wpm=` prefill; script hands off to the faceless form via `?brief=` | live |
+| T10 | hashtag-generator | hashtag generator | LLM via `/api/tools/hashtags` (5 per 5 min + 10/day per visitor, 2,000/day global, `TOOLS_HASHTAGS_DAILY_CAP`); three tiers + optional TikTok/Instagram community tag; per-platform 5-tag sets built client-side by `buildPlatformSet`; reach tags (#fyp, #viral…) stripped in `normalizeHashtag`/parser; `?topic=` prefill | live |
+| T11 | video-ideas-generator | video ideas generator | LLM via `/api/tools/video-ideas` (5 per 5 min + 10/day per visitor, 1,000/day global, `TOOLS_VIDEO_IDEAS_DAILY_CAP`); 10 formats in `lib/content/video-ideas.ts` (shared with B23); each idea links to T1/T6/T10 prefilled and to the faceless form via `?brief=`; `?niche=` prefill | live |
 | T9 | bedtime-story-generator | bedtime story generator | LLM via `/api/tools/bedtime-story` (5 per 5 min + 10/day per visitor, 1,000/day global, `TOOLS_BEDTIME_DAILY_CAP`); ages/lengths/themes/shape in `lib/content/bedtime-stories.ts`; one word-count revision pass; child's name never stored or logged; `?topic=` prefill; hands the story to the faceless form via `?brief=` | live |
 
 ### Video modes
@@ -268,3 +276,6 @@ If a day's niche page lacks samples, swap in the next `todo` blog post. Never pu
 | 2026-10-18 | `/videos/kids-stories` | Niche (live, 1 sample) | bedtime story video generator |
 | 2026-10-18 | `/videos/mystery` | Niche (live, 1 sample) | unsolved mysteries video generator |
 | 2026-10-18 | `/blog/faceless-youtube-channel-ideas` | Refresh | Kids' bedtime row now recommends Moving image (matches N11); links to B15 and T9 |
+| 2026-10-21 | `/tools/hashtag-generator` | Tool | hashtag generator |
+| 2026-10-21 | `/tools/video-ideas-generator` | Tool | video ideas generator |
+| 2026-10-21 | `/blog/youtube-shorts-ideas` | Blog | youtube shorts ideas |
