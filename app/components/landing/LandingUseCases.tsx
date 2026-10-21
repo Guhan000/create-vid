@@ -44,7 +44,7 @@ const useCases: Record<
       "Every export sized for TikTok, Reels and Shorts",
       "Captions, voice and CTA stay on-brand automatically",
     ],
-    tplPlat: "Avatar",
+    tplPlat: "UGC",
     sample: SAMPLES.avatar,
   },
   brands: {

@@ -7,8 +7,8 @@ import { usePathname } from "next/navigation";
 const videoModes = [
   { href: "/dashboard/create/faceless", label: "Faceless" },
   { href: "/dashboard/create/gameplay", label: "Gameplay" },
-  { href: "/dashboard/create/avatar", label: "Avatar" },
-  { href: "/dashboard/create/talking-character", label: "Talking Character" },
+  { href: "/dashboard/create/ugc", label: "UGC" },
+  { href: "/dashboard/create/3d-character", label: "3D Character" },
 ] as const;
 
 // Right-aligned one-liner describing the active mode (matches the design header).
@@ -22,12 +22,12 @@ const MODE_SUBTITLES: { match: (path: string) => boolean; text: string }[] = [
     text: "Portrait gameplay with generated narration and captions",
   },
   {
-    match: (p) => p.startsWith("/dashboard/create/avatar"),
-    text: "Presenter-led video from a script - no filming",
+    match: (p) => p.startsWith("/dashboard/create/ugc"),
+    text: "A creator reads your script to camera - no filming",
   },
   {
-    match: (p) => p.startsWith("/dashboard/create/talking-character"),
-    text: "Character-led shorts with expressive delivery",
+    match: (p) => p.startsWith("/dashboard/create/3d-character"),
+    text: "A 3D character talks, emotes and lip-syncs your script",
   },
   {
     match: () => true,

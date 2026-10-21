@@ -1,4 +1,4 @@
-import { AVATAR_PAGE } from "../components/seo/mode-pages";
+import { TALKING_CHARACTER_PAGE } from "../components/seo/mode-pages";
 import { buildModeMetadata, ModePage } from "../components/seo/ModePage";
 import type { Metadata } from "next";
 
@@ -7,8 +7,8 @@ import type { Metadata } from "next";
 // checks sign-in in the browser.
 export const dynamic = "force-static";
 
-export const metadata: Metadata = buildModeMetadata(AVATAR_PAGE);
+export const metadata: Metadata = buildModeMetadata(TALKING_CHARACTER_PAGE);
 
-export default function AvatarVideosPage(): React.ReactElement {
-  return <ModePage content={AVATAR_PAGE} />;
+export default function ThreeDCharacterVideosPage(): React.ReactElement {
+  return <ModePage content={TALKING_CHARACTER_PAGE} />;
 }

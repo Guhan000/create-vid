@@ -29,8 +29,9 @@ export const metadata: Metadata = {
   keywords: [
     "AI video generator",
     "faceless video generator",
+    "AI UGC video generator",
     "AI avatar video",
-    "talking character video",
+    "3D talking character video",
     "gameplay video generator",
     "YouTube Shorts maker",
     "TikTok video maker",

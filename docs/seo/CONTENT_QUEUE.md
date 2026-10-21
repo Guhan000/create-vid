@@ -19,8 +19,8 @@ Check here before you create any page. Add the row **when you start writing**, n
 | Primary keyword | Close variants (same page) | Owner URL | Status |
 |---|---|---|---|
 | faceless video generator | ai faceless video maker | `/faceless-videos` | live |
-| ai avatar video generator | talking avatar video | `/avatar-videos` | live |
-| talking character video | ai talking object video | `/talking-character-videos` | live |
+| ai ugc video generator | ugc video generator, ai ugc ads, ai avatar video generator, talking avatar video | `/ugc-videos` | live |
+| 3d talking character video | ai 3d character video generator, talking character video, ai talking object video | `/3d-character-videos` | live |
 | reddit story video generator | gameplay video generator, minecraft parkour video maker, subway surfers video generator | `/gameplay-videos` | live |
 | reddit post generator | fake reddit post generator, reddit story template | `/tools/reddit-post-generator` | live |
 | how to make reddit story videos | reddit story video tutorial | `/blog/how-to-make-reddit-story-videos` | live |
@@ -101,6 +101,8 @@ Check here before you create any page. Add the row **when you start writing**, n
 
 > Broad-audience keywords (added 2026-10-21 after early traffic showed broad tools beat niche pages): T10 owns "hashtag generator" for all three platforms and the dated platform-limit table (YouTube: 3 shown by the title, more than 60 ignored; Instagram: 5 per reel since December 2025; TikTok: no published number). Re-check the limits quarterly in `lib/content/hashtags.ts`. T6 stays on titles and only links to T10. Don't add a per-platform hashtag page ("tiktok hashtag generator") — that's T10's tab. T11 owns "video ideas generator" (the next videos for a niche you already have); T5 owns "channel ideas" (choosing the niche) and the two link to each other. B23 owns "youtube shorts ideas": ten formats (from `lib/content/video-ideas.ts`, shared with T11) × five ideas from many niches, the two-week format test and the 2026 "ideas that get channels in trouble" list. Its ideas must not reuse examples from B3/B9/B10/B11/B13/B14/N12; its "did you know" section links to B13 instead of growing into a facts list. A future "tiktok video ideas" or "short video ideas" post would compete with B23: grow B23 instead.
 
+> Mode-rename keywords (2026-10-21): the avatar mode is now UGC (`/ugc-videos`) and talking character is 3D Character (`/3d-character-videos`). The old URLs 308-redirect and must stay. `/ugc-videos` still owns "ai avatar video generator" as a variant; don't add a separate avatar page. A future "AI UGC ads" blog post must stay a how-to (scripts, hooks, disclosure) and link to `/ugc-videos` rather than compete for "generator". Internal names (`generator_family` 'avatar' / 'talking_character') are unchanged on purpose.
+
 > Reddit-story keywords belong to `/gameplay-videos` + the tool + the guide. **Don't create a "reddit story" niche page.** It would compete with all three.
 
 ---
@@ -127,7 +129,7 @@ Template is live (`lib/content/niches.ts`, one file per niche in `lib/content/ni
 | N12 | mystery | unsolved mysteries video generator | mystery shorts | Moving image · Vintage Film/Cinematic · George · Subtitle box · Pulse In The Dark | B9, B12 (links) | live (1 sample) |
 | N13 | biography | biography video generator | celebrity story video | Stock/Full AI | B11 (link) | needs-assets |
 | N14 | top-10 | top 10 video maker | list video generator | Stock/moving, numbered captions | B16 | needs-assets |
-| N15 | ai-news | ai news video generator | tech news shorts | Stock/avatar | B17 | needs-assets |
+| N15 | ai-news | ai news video generator | tech news shorts | Stock/UGC | B17 | needs-assets |
 | N16 | affirmations | affirmation video generator | positive affirmations shorts | Stock, calm voice, minimalist | B10 (link) | needs-assets |
 
 ### Audience pages: `/for/<slug>`
@@ -139,15 +141,15 @@ Blocked until the audience template ships (playbook §8.2).
 | A1 | youtube-automation | youtube automation video maker | Faceless, gameplay | blocked |
 | A2 | real-estate-agents | real estate video maker ai | Avatar, stock faceless | blocked |
 | A3 | coaches | ai videos for coaches | Avatar, faceless | blocked |
-| A4 | ecommerce-brands | ai product video maker for ecommerce | Faceless stock, avatar | blocked |
+| A4 | ecommerce-brands | ai product video maker for ecommerce | Faceless stock, UGC | blocked |
 | A5 | marketing-agencies | ai video tool for agencies | All modes + scheduling | blocked |
 | A6 | fitness-trainers | fitness video maker | Avatar, stock | blocked |
-| A7 | podcasters | podcast to shorts | Avatar/talking character | blocked |
-| A8 | teachers | educational video maker ai | Full AI, talking character | blocked |
+| A7 | podcasters | podcast to shorts | UGC/3D character | blocked |
+| A8 | teachers | educational video maker ai | Full AI, 3D character | blocked |
 | A9 | restaurants | restaurant video maker | Stock faceless | blocked |
 | A10 | churches | church video maker | Full AI (bible), stock | blocked |
 | A11 | saas-startups | saas video marketing ai | Avatar, faceless | blocked |
-| A12 | authors | booktok video maker | Full AI, talking character | blocked |
+| A12 | authors | booktok video maker | Full AI, 3D character | blocked |
 
 ### Blog posts: `/blog/<slug>`
 
@@ -279,3 +281,4 @@ If a day's niche page lacks samples, swap in the next `todo` blog post. Never pu
 | 2026-10-21 | `/tools/hashtag-generator` | Tool | hashtag generator |
 | 2026-10-21 | `/tools/video-ideas-generator` | Tool | video ideas generator |
 | 2026-10-21 | `/blog/youtube-shorts-ideas` | Blog | youtube shorts ideas |
+| 2026-10-21 | `/ugc-videos`, `/3d-character-videos` | Rename (UI only) | Avatar → UGC, talking character → 3D Character. New URLs with 308s from `/avatar-videos`, `/talking-character-videos` and the dashboard routes; new copy, titles and OG images (`public/og/ugc.jpg`, `3d-character.jpg`); site-wide labels and links updated. DB/internal names unchanged. |

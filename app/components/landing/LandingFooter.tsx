@@ -19,8 +19,8 @@ const columns: FooterColumn[] = [
     h: "Videos",
     links: [
       { label: "Faceless video", href: "/faceless-videos" },
-      { label: "Avatar video", href: "/avatar-videos" },
-      { label: "Talking character", href: "/talking-character-videos" },
+      { label: "UGC video", href: "/ugc-videos" },
+      { label: "3D character video", href: "/3d-character-videos" },
       { label: "Gameplay video", href: "/gameplay-videos" },
       ...NICHES.map((n) => ({ label: `${nicheLabel(n)} videos`, href: nichePath(n.slug) })),
     ],

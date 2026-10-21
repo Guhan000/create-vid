@@ -5,7 +5,7 @@ export const SITE_URL = (process.env.NEXT_PUBLIC_APP_URL ?? "https://creatvid.co
 export const SITE_NAME = "CreatVid";
 export const SITE_TITLE = "CreatVid - Create Viral AI videos that make money";
 export const SITE_DESCRIPTION =
-  "Create viral faceless, avatar, talking character and gameplay videos with AI. Script, voiceover, visuals and captions in one studio, ready for TikTok, YouTube Shorts and Reels, with scheduled posting to YouTube.";
+  "Create viral faceless, UGC, 3D character and gameplay videos with AI. Script, voiceover, visuals and captions in one studio, ready for TikTok, YouTube Shorts and Reels, with scheduled posting to YouTube.";
 
 /**
  * A content date ("2026-10-08") as a full ISO 8601 timestamp at midnight UTC

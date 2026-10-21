@@ -314,14 +314,14 @@ export async function retryVideoGeneration(
     return {
       ok: false,
       error:
-        "Retry is only available for faceless, avatar, talking-character, and gameplay videos right now.",
+        "Retry is only available for faceless, UGC, 3D character, and gameplay videos right now.",
     };
   }
   if (source.generator_family === "avatar" && !source.avatar_preset_id) {
-    return { ok: false, error: "This avatar generation is missing its avatar preset." };
+    return { ok: false, error: "This UGC video is missing its creator." };
   }
   if (source.generator_family === "avatar" && !source.voice_id) {
-    return { ok: false, error: "Avatar retry requires the original voice." };
+    return { ok: false, error: "UGC retry requires the original voice." };
   }
   if (
     source.generator_family === "talking_character" &&
@@ -330,7 +330,7 @@ export async function retryVideoGeneration(
   ) {
     return {
       ok: false,
-      error: "Manual talking-character retry requires the original voice.",
+      error: "Manual 3D character retry requires the original voice.",
     };
   }
   if (source.generator_family === "gameplay" && !source.voice_id) {

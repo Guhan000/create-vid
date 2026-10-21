@@ -103,7 +103,7 @@ export async function requestTalkingCharacterVideoGeneration(input: {
   catch { return { ok: false, error: "Choose a supported narration language." }; }
   if (!isAvailableNarrationLocale(narrationLocale, "talking_character")) return { ok: false, error: "Choose a supported narration language." };
   if (input.voiceSource === "video" && new Intl.Locale(narrationLocale).language !== "en") {
-    return { ok: false, error: "Use manual lip-sync for non-English talking-character speech." };
+    return { ok: false, error: "Use manual lip-sync for non-English 3D character speech." };
   }
   if (input.voiceSource === "manual") {
     const voiceCheck = await validateGenerationVoice({ family: "talking_character", locale: narrationLocale,
@@ -218,7 +218,7 @@ export async function requestTalkingCharacterVideoGeneration(input: {
       error:
         err instanceof Error
           ? err.message
-          : "Could not start talking-character generation.",
+          : "Could not start 3D character generation.",
     };
   }
 }

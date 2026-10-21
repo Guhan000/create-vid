@@ -282,7 +282,7 @@ export function estimateVideoCredits(input: CreditEstimateInput): CreditEstimate
   if (input.family === "avatar") {
     addVisualLine(
       lines,
-      "Avatar video model",
+      "UGC video model",
       input.avatarQuality === "high"
         ? "Pruna P-Video Avatar 720p."
         : "Pruna P-Video Avatar 1080p.",
@@ -293,7 +293,7 @@ export function estimateVideoCredits(input: CreditEstimateInput): CreditEstimate
   if (input.family === "talking_character") {
     addVisualLine(
       lines,
-      "Character video model",
+      "3D character video model",
       input.talkingCharacterQuality === "high"
         ? "FLUX 2 Max character images plus Pruna P-Video Avatar 720p."
         : "FLUX 2 Max character images plus Pruna P-Video Avatar 1080p.",

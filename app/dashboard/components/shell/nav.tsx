@@ -62,8 +62,8 @@ export const accountNav: NavItem[] = [
 /** Top-bar breadcrumb: [section, page?]. First match wins. */
 const crumbs: { match: (p: string) => boolean; trail: string[] }[] = [
   { match: (p) => p.startsWith("/dashboard/create/faceless"), trail: ["Create", "Faceless"] },
-  { match: (p) => p.startsWith("/dashboard/create/avatar"), trail: ["Create", "Avatar"] },
-  { match: (p) => p.startsWith("/dashboard/create/talking-character"), trail: ["Create", "Talking Character"] },
+  { match: (p) => p.startsWith("/dashboard/create/ugc"), trail: ["Create", "UGC"] },
+  { match: (p) => p.startsWith("/dashboard/create/3d-character"), trail: ["Create", "3D Character"] },
   { match: (p) => p.startsWith("/dashboard/create/gameplay"), trail: ["Create", "Gameplay"] },
   { match: (p) => p.startsWith("/dashboard/create"), trail: ["Create"] },
   { match: (p) => p.startsWith("/dashboard/history") || p.startsWith("/dashboard/library"), trail: ["Projects"] },

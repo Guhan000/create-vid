@@ -76,8 +76,8 @@ const smallModes: SmallMode[] = [
     delay: 0,
   },
   {
-    title: "Talking character",
-    body: "Character-led shorts with expressive delivery, framed for the feed.",
+    title: "3D character",
+    body: "Talking 3D animals, mascots and objects with expressive delivery, framed for the feed.",
     sample: SAMPLES.talking2,
     tag: "Character",
     formats: ["9:16", "1:1"],
@@ -173,16 +173,16 @@ export function LandingFeatures(): React.ReactElement {
           </div>
         </Reveal>
 
-        {/* Avatar */}
+        {/* UGC (generator family "avatar") */}
         <Reveal delay={0.08} className={`${cardShell} lg:col-span-2`}>
           <SpotlightLayer />
           <div className="flex h-full flex-col p-6">
             <div className="flex justify-center pb-5">
-              <ModePhone sample={SAMPLES.avatar} tag="Avatar" />
+              <ModePhone sample={SAMPLES.avatar} tag="UGC" />
             </div>
             <ModeCardBody
-              title="Avatar"
-              body="Presenter-led clips for explainers, UGC and direct-response ads."
+              title="UGC"
+              body="An AI creator talks to camera: UGC ads, explainers and direct-response."
               formats={["9:16"]}
             />
           </div>

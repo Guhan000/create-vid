@@ -4,34 +4,36 @@ import { COST_60, STARTER_PLAN, n, perMonth } from "@/lib/content/video-costs";
 import { NARRATION_LANGUAGE_COUNT_LABEL as LANGUAGES } from "@/lib/video-script/language-display";
 import { CAPTION_LOOK_COUNT } from "@/lib/captions/styles";
 
+// Generator family "talking_character", shown to users as 3D character videos (renamed 2026-10-21).
 export const TALKING_CHARACTER_PAGE: ModePageContent = {
-  path: "/talking-character-videos",
-  updatedAt: "2026-10-19",
-  dashboardHref: "/dashboard/create/talking-character",
-  breadcrumb: "Talking character videos",
+  path: "/3d-character-videos",
+  updatedAt: "2026-10-21",
+  dashboardHref: "/dashboard/create/3d-character",
+  breadcrumb: "3D character videos",
   gradientClass: "bg-cv-mode-talking-character",
-  ogImage: "talking-character.jpg",
+  ogImage: "3d-character.jpg",
   meta: {
-    title: "AI Talking Character Video Generator | CreatVid",
+    title: "AI 3D Talking Character Video Generator | CreatVid",
     description:
-      "Describe a character, like a sarcastic cat or a tired coffee mug, and get a short where it talks, lip-syncs your script with captions. 9:16, 16:9 or 1:1.",
+      "Describe a 3D character, like a sarcastic cat or a tired coffee mug, and get a short where it talks and lip-syncs your script, with captions. 9:16, 16:9 or 1:1.",
     keywords: [
+      "AI 3D character video generator",
+      "3D talking character video",
       "AI talking character video",
       "talking character video generator",
       "AI talking animal video",
       "talking object video AI",
       "AI cartoon character video",
-      "3D character talking video",
       "AI mascot video",
       "talking fruit videos",
     ],
   },
   hero: {
-    title: "AI talking character video generator",
-    accent: "talking character",
+    title: "AI 3D talking character video generator",
+    accent: "3D talking character",
     lead:
-      "Describe any character, like a sarcastic cat, a 3D capybara CEO or a grumpy coffee mug, and get a short where it talks, emotes and lip-syncs your script, with captions on top.",
-    points: ["Any character from a text prompt", "Voice generated with the video, or your pick", "Captions synced to every word"],
+      "Describe any character, like a sarcastic cat, a capybara CEO or a grumpy coffee mug, and get a short where it comes to life in 3D, then talks, emotes and lip-syncs your script, with captions on top.",
+    points: ["Any 3D character from a text prompt", "Voice generated with the video, or your pick", "Captions synced to every word"],
     facts: [
       { value: "2", label: "voice modes" },
       { value: String(CAPTION_LOOK_COUNT), label: "caption looks" },
@@ -40,7 +42,7 @@ export const TALKING_CHARACTER_PAGE: ModePageContent = {
     ],
   },
   form: {
-    heading: "New talking character video",
+    heading: "New 3D character video",
     briefLabel: "Who's talking, and what do they say?",
     briefPlaceholder: "e.g. A chaotic 3D capybara CEO explains why Mondays should be illegal - fast meme energy, punchy ending",
     ideas: [
@@ -128,8 +130,8 @@ export const TALKING_CHARACTER_PAGE: ModePageContent = {
     ],
   },
   steps: {
-    title: "How to make a talking character video",
-    lead: "From an idea to a talking, lip-synced character in three steps.",
+    title: "How to make a 3D talking character video",
+    lead: "From an idea to a talking, lip-synced 3D character in three steps.",
     mock: { brief: "A sarcastic cat reviews its owner's cooking", picks: ["From video", "Ultra High", "Hormozi punch", "30s"] },
     items: [
       { title: "Describe the character", body: "Who they are, how they look and what they say - or paste the exact script." },
@@ -138,7 +140,7 @@ export const TALKING_CHARACTER_PAGE: ModePageContent = {
     ],
   },
   niches: {
-    title: "Talking character ideas, each with a first line",
+    title: "3D character video ideas, each with a first line",
     lead: "Characters get away with jokes, hot takes and lessons that people would scroll past.",
     items: [
       { title: "Talking pets", body: "What your cat or dog is really thinking, in their own voice.", hook: "I knocked it off the table because you looked at me." },
@@ -173,12 +175,12 @@ export const TALKING_CHARACTER_PAGE: ModePageContent = {
   faqLead: "What to know before you bring your first character to life. Still stuck? Email support@creatvid.com.",
   faqs: [
     {
-      q: "What is a talking character video?",
-      a: "It's a short where an animated character - an animal, mascot, object or original creation - speaks to camera with matching lip movement and expressions. It's the format behind talking-animal and talking-object videos on TikTok, Shorts and Reels.",
+      q: "What is a 3D talking character video?",
+      a: "It's a short where a stylized 3D character - an animal, mascot, object or original creation - speaks to camera with matching lip movement and expressions. It's the format behind talking-animal, talking-fruit and talking-object videos on TikTok, Shorts and Reels.",
     },
     {
-      q: "How do I make a talking character video with AI?",
-      a: "Describe the character and what it says, choose how it's voiced, the quality and format, then press Generate. CreatVid generates an image of the character from your description, animates it speaking with lip-sync, then adds captions and music.",
+      q: "How do I make a 3D character video with AI?",
+      a: "Describe the character and what it says, choose how it's voiced, the quality and format, then press Generate. CreatVid generates a 3D-style image of the character from your description, animates it speaking with lip-sync, then adds captions and music.",
     },
     {
       q: "What's the difference between 'voice from video' and 'manual voiceover'?",
@@ -189,7 +191,7 @@ export const TALKING_CHARACTER_PAGE: ModePageContent = {
       a: "Partly. Each video creates the character fresh from your description, so the same description gives a similar character, not an identical one: colors, proportions and outfit details can drift between videos. For a series, reuse one saved description with fixed details (species, colors, clothing, setting) and pick Manual voiceover with the same voice, so at least the voice stays identical.",
     },
     {
-      q: "Can I monetize talking character videos?",
+      q: "Can I monetize 3D character videos?",
       a: "Videos made on a paid plan can be used commercially under our terms, including monetized channels and brand content. Two things to avoid: characters that copy an existing one (a famous cartoon or another brand's mascot), and a channel of near-identical videos that only swap the character. Both put monetization at risk.",
     },
     {

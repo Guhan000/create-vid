@@ -6,13 +6,14 @@ export const modeMeta: Record<
   { label: string; gradientClass: string; href: string }
 > = {
   faceless: { label: "Faceless", gradientClass: "bg-cv-mode-faceless", href: "/dashboard/create/faceless" },
-  avatar: { label: "Avatar", gradientClass: "bg-cv-mode-avatar", href: "/dashboard/create/avatar" },
+  // Families "avatar" and "talking_character" are shown as UGC and 3D Character.
+  avatar: { label: "UGC", gradientClass: "bg-cv-mode-avatar", href: "/dashboard/create/ugc" },
   talking_character: {
-    label: "Talking Character",
+    label: "3D Character",
     gradientClass: "bg-cv-mode-talking-character",
-    href: "/dashboard/create/talking-character",
+    href: "/dashboard/create/3d-character",
   },
   gameplay: { label: "Gameplay", gradientClass: "bg-cv-mode-gameplay", href: "/dashboard/create/gameplay" },
-  fake_text: { label: "Fake text", gradientClass: "bg-cv-mode-talking-character", href: "/dashboard/create/talking-character" },
+  fake_text: { label: "Fake text", gradientClass: "bg-cv-mode-talking-character", href: "/dashboard/create/3d-character" },
   reddit_text: { label: "Reddit story", gradientClass: "bg-cv-mode-gameplay", href: "/dashboard/create/gameplay" },
 };

@@ -71,14 +71,14 @@ export async function requestAvatarVideoGeneration(input: {
     };
   }
   if (!isAvatarObjectKey(input.avatarPresetId)) {
-    return { ok: false, error: "Invalid avatar preset." };
+    return { ok: false, error: "Invalid creator." };
   }
   const avatarPreset = avatarPresetFromObjectKey(input.avatarPresetId);
   if (!avatarPreset) {
-    return { ok: false, error: "Invalid avatar preset." };
+    return { ok: false, error: "Invalid creator." };
   }
   if (!AVATAR_QUALITY_IDS.has(input.avatarQuality)) {
-    return { ok: false, error: "Invalid avatar quality." };
+    return { ok: false, error: "Invalid video quality." };
   }
   if (!DURATION_IDS.has(input.durationSeconds)) {
     return { ok: false, error: "Invalid duration." };
@@ -99,11 +99,11 @@ export async function requestAvatarVideoGeneration(input: {
   }
   if (!elevenLabsVoiceId) {
     if (!input.voiceFormId || !isValidVoiceFormId(input.voiceFormId)) {
-      return { ok: false, error: "Pick a voice for the avatar." };
+      return { ok: false, error: "Pick a voice for the creator." };
     }
     const voice = getVoiceOptionByFormId(input.voiceFormId);
     if (!voice) {
-      return { ok: false, error: "Pick a valid voice for the avatar." };
+      return { ok: false, error: "Pick a valid voice for the creator." };
     }
     elevenLabsVoiceId = voice.elevenLabsVoiceId;
   }
@@ -212,7 +212,7 @@ export async function requestAvatarVideoGeneration(input: {
 
     return {
       ok: false,
-      error: err instanceof Error ? err.message : "Could not start avatar generation.",
+      error: err instanceof Error ? err.message : "Could not start UGC video generation.",
     };
   }
 }

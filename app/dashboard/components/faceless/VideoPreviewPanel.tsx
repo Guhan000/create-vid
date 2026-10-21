@@ -58,8 +58,8 @@ const EXAMPLES: Record<
     src: dashboardAssetUrl("sample-video/stock.mp4"),
   },
   avatar: {
-    label: "Avatar",
-    title: "Avatar example",
+    label: "UGC",
+    title: "UGC example",
     description:
       "A presenter-style UGC clip with voice, music, captions, and export framing.",
     src: dashboardAssetUrl("sample-video/avatar.mp4"),
@@ -72,8 +72,8 @@ const EXAMPLES: Record<
     src: dashboardAssetUrl("sample-video/gameplay.mp4"),
   },
   "talking-character": {
-    label: "Talking Character",
-    title: "Talking character example",
+    label: "3D Character",
+    title: "3D character example",
     description:
       "A generated 3D character frame animated into a short-form talking clip.",
     src: dashboardAssetUrl("sample-video/talking-character.mp4"),

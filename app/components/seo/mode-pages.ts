@@ -1,7 +1,7 @@
 import type { Sample } from "../landing/landing-samples";
 
-// Types for the public SEO "mode" pages (/faceless-videos, /avatar-videos,
-// /talking-character-videos, /gameplay-videos). Every page is the same
+// Types for the public SEO "mode" pages (/faceless-videos, /ugc-videos,
+// /3d-character-videos, /gameplay-videos). Every page is the same
 // template (ModePage) filled from one entry in ./content/, so copy, keywords
 // and form options live with the mode they describe.
 
@@ -132,8 +132,8 @@ export const PRESENTER_NAMES = ["Bea", "James", "Chloe", "Ethan", "Sophie", "Luk
 /** Footer + cross-links: every mode page, in display order. */
 export const MODE_PAGE_LINKS = [
   { label: "Faceless videos", href: "/faceless-videos" },
-  { label: "Avatar videos", href: "/avatar-videos" },
-  { label: "Talking character videos", href: "/talking-character-videos" },
+  { label: "UGC videos", href: "/ugc-videos" },
+  { label: "3D character videos", href: "/3d-character-videos" },
   { label: "Gameplay videos", href: "/gameplay-videos" },
 ] as const;
 

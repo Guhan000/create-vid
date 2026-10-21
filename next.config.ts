@@ -23,10 +23,29 @@ const nextConfig: NextConfig = {
         destination: "/dashboard/create/faceless",
         permanent: false,
       },
+      // Avatar mode is now "UGC" and talking character mode is "3D character"
+      // (2026-10-21). Labels and URLs only: generator_family is still
+      // 'avatar' / 'talking_character' in the database. Query strings
+      // (e.g. ?brief=) carry over.
       {
-        source: "/dashboard/create/ugc",
-        destination: "/dashboard/create/faceless",
-        permanent: false,
+        source: "/avatar-videos",
+        destination: "/ugc-videos",
+        permanent: true,
+      },
+      {
+        source: "/talking-character-videos",
+        destination: "/3d-character-videos",
+        permanent: true,
+      },
+      {
+        source: "/dashboard/create/avatar",
+        destination: "/dashboard/create/ugc",
+        permanent: true,
+      },
+      {
+        source: "/dashboard/create/talking-character",
+        destination: "/dashboard/create/3d-character",
+        permanent: true,
       },
       {
         source: "/dashboard/create/stick",

@@ -10,6 +10,10 @@ const publicLegalPaths = new Set(["/privacy", "/terms", "/data-deletion"]);
 // Public SEO marketing pages (app/components/seo/mode-pages.ts).
 const publicMarketingPaths = new Set([
   "/faceless-videos",
+  "/ugc-videos",
+  "/3d-character-videos",
+  // Old URLs, kept public so their permanent redirects (next.config.ts)
+  // reach signed-out visitors and crawlers instead of the login page.
   "/avatar-videos",
   "/talking-character-videos",
   "/gameplay-videos",

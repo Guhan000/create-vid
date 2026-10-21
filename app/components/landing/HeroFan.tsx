@@ -27,10 +27,10 @@ type FanPhone = {
 
 // One per generator type (two for faceless), outer → centre → outer.
 const FAN: readonly FanPhone[] = [
-  { sample: SAMPLES.talking, mode: "Talking character", short: "Character", rot: -14, y: 15, z: 1, w: "w-[25%] sm:w-[21%] xl:w-[172px]" },
+  { sample: SAMPLES.talking, mode: "3D character", short: "3D", rot: -14, y: 15, z: 1, w: "w-[25%] sm:w-[21%] xl:w-[172px]" },
   { sample: SAMPLES.stock, mode: "Faceless · Stock", short: "Stock", rot: -7, y: 4, z: 2, w: "w-[28%] sm:w-[22.5%] xl:w-[190px]" },
   { sample: SAMPLES.facelessAi, mode: "Faceless · Full AI", short: "Faceless", rot: 0, y: 0, z: 3, w: "w-[33%] sm:w-[26%] xl:w-[222px]", center: true },
-  { sample: SAMPLES.avatar, mode: "Avatar", short: "Avatar", rot: 7, y: 4, z: 2, w: "w-[28%] sm:w-[22.5%] xl:w-[190px]" },
+  { sample: SAMPLES.avatar, mode: "UGC", short: "UGC", rot: 7, y: 4, z: 2, w: "w-[28%] sm:w-[22.5%] xl:w-[190px]" },
   { sample: SAMPLES.gameplay, mode: "Gameplay", short: "Gameplay", rot: 14, y: 15, z: 1, w: "w-[25%] sm:w-[21%] xl:w-[172px]" },
 ];
 
@@ -69,7 +69,7 @@ export function HeroFan(): React.ReactElement {
       id="showcase"
       className="cv-animate-fade-up relative mx-auto mt-10 scroll-mt-24 sm:mt-16 sm:max-w-[1000px]"
       style={ENTER_DELAY}
-      aria-label="Sample videos: faceless, avatar, gameplay and talking character"
+      aria-label="Sample videos: faceless, UGC, gameplay and 3D character"
     >
       {/* floor glow under the fan (gradient only - no filter cost) */}
       <div

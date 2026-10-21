@@ -221,7 +221,7 @@ export function ModeStudioForm({
         {form.presenters && presenterChoices.length > 0 ? (
           <ThumbPicker
             id="seo-presenter"
-            label="Avatar"
+            label="Creator"
             items={presenterChoices}
             value={presenter}
             onChange={setPresenter}

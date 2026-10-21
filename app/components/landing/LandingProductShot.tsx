@@ -58,10 +58,10 @@ export function LandingProductShot(): React.ReactElement {
                   Faceless
                 </span>
                 <span className="whitespace-nowrap pb-3 text-cv-text-secondary">Gameplay</span>
-                <span className="whitespace-nowrap pb-3 text-cv-text-secondary">Avatar</span>
+                <span className="whitespace-nowrap pb-3 text-cv-text-secondary">UGC</span>
                 <span className="whitespace-nowrap pb-3 text-cv-text-secondary">
-                  <span className="sm:hidden">Character</span>
-                  <span className="hidden sm:inline">Talking Character</span>
+                  <span className="sm:hidden">3D</span>
+                  <span className="hidden sm:inline">3D Character</span>
                 </span>
               </div>
               <div className="mb-2 text-label font-medium text-cv-text-primary">

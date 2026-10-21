@@ -17,12 +17,12 @@ const copy: Record<
       "e.g. 60-second stoic philosophy short, deep male voice, dark abstract backgrounds...",
   },
   avatar: {
-    eyebrow: "Avatar Video",
-    title: "Describe your avatar-led video",
+    eyebrow: "UGC Video",
+    title: "Describe your UGC video",
     description:
-      "Use a digital presenter for explainers, ads, and updates while keeping production lightweight.",
+      "A creator reads your script to camera for UGC ads, explainers and updates, with no filming.",
     placeholder:
-      "e.g. friendly female avatar, product launch recap, upbeat tone, 45 seconds...",
+      "e.g. friendly creator, product launch recap, upbeat tone, 45 seconds...",
   },
   "fake-text": {
     eyebrow: "FakeText Video",

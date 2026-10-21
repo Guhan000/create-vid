@@ -19,10 +19,10 @@ export const SAMPLES = {
   facelessAi: sample("full-ai-1", "Faceless full AI sample"),
   facelessAi2: sample("full-ai-3", "Faceless full AI sample"),
   stock: sample("stock-sample", "Faceless stock sample"),
-  avatar: sample("avatar", "Avatar sample"),
+  avatar: sample("avatar", "UGC video sample: an AI creator talking to camera"),
   gameplay: sample("gameplay-sample", "Gameplay sample"),
-  talking: sample("talking-character", "Talking character sample"),
-  talking2: sample("talking-character1", "Talking character sample"),
+  talking: sample("talking-character", "3D talking character sample"),
+  talking2: sample("talking-character1", "3D talking character sample"),
 } as const;
 
 // Mirrors lib/video-styles/catalog.ts ids; same R2 thumbnails the dashboard

@@ -19,14 +19,14 @@ export const AVATAR_QUALITY_OPTIONS: {
   {
     id: "high",
     label: "High",
-    description: "Fast, cost-efficient avatar clips for social videos.",
+    description: "Fast, cost-efficient clips for social videos.",
     resolutionLabel: "720p",
     modelLabel: "Pruna p-video-avatar",
   },
   {
     id: "ultra_high",
     label: "Ultra High",
-    description: "Sharper talking-head output when the avatar photo has enough detail.",
+    description: "Sharper lip-sync and detail, best when the creator or character image is high quality.",
     resolutionLabel: "1080p",
     modelLabel: "Pruna p-video-avatar",
   },

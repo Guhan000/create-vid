@@ -1,7 +1,7 @@
 "use client";
 
-import { requestAvatarVideoGeneration } from "@/app/dashboard/create/avatar/actions";
-import { requestTalkingCharacterVideoGeneration } from "@/app/dashboard/create/talking-character/actions";
+import { requestAvatarVideoGeneration } from "@/app/dashboard/create/ugc/actions";
+import { requestTalkingCharacterVideoGeneration } from "@/app/dashboard/create/3d-character/actions";
 import { VideoPreviewPanel } from "@/app/dashboard/components/faceless/VideoPreviewPanel";
 import {
   NarrationLanguageBar,
@@ -236,7 +236,7 @@ export function AvatarVideoForm({
         });
         if (!res.ok) {
           const err = (await res.json().catch(() => null)) as { error?: string } | null;
-          throw new Error(err?.error || "Could not load avatar images.");
+          throw new Error(err?.error || "Could not load creators.");
         }
         const data = (await res.json()) as { avatars?: AvatarStyleOption[] };
         const avatars = Array.isArray(data.avatars) ? data.avatars : [];
@@ -245,7 +245,7 @@ export function AvatarVideoForm({
         setAvatarPresetId((current) => current || avatars[0]?.id || "");
       } catch {
         if (cancelled) return;
-        setAvatarOptionsError("Could not load avatar images. Try again in a moment.");
+        setAvatarOptionsError("Could not load creators. Try again in a moment.");
       } finally {
         if (!cancelled) setIsAvatarOptionsLoading(false);
       }
@@ -474,9 +474,9 @@ export function AvatarVideoForm({
     : isTalkingCharacter && voiceSource === "manual" && !selectedVoiceId
       ? "Pick a manual voice."
       : !isTalkingCharacter && !avatarPresetId
-        ? "Pick an avatar image."
+        ? "Pick a creator."
         : !isTalkingCharacter && !selectedVoiceId
-          ? "Pick an avatar voice."
+          ? "Pick a voice."
           : null;
   const generateHint = generateMessage ?? disabledHint;
   const generateHintTone =
@@ -742,11 +742,11 @@ export function AvatarVideoForm({
                   placeholder={
                     scriptMode
                       ? isTalkingCharacter
-                        ? "Paste the exact talking-character script. Keep it close to the selected duration for best delivery..."
-                        : "Paste the exact avatar script. Keep it close to the selected duration for best lip-sync..."
+                        ? "Paste the exact 3D character script. Keep it close to the selected duration for best delivery..."
+                        : "Paste the exact UGC script. Keep it close to the selected duration for best lip-sync..."
                       : isTalkingCharacter
                         ? "Example: a chaotic 3D capybara CEO explains why this app saves creators hours, with fast meme energy and a punchy CTA..."
-                        : "Describe your avatar video: hook, product, audience, talking points, tone, and CTA..."
+                        : "Describe your UGC video: hook, product, audience, talking points, tone, and CTA..."
                   }
                   className="min-h-[140px] w-full resize-y rounded-md border border-cv-border bg-cv-bg-deep px-4 py-3 text-body-lg text-cv-text-primary transition-[border-color,box-shadow] duration-fast ease-cv placeholder:text-cv-text-tertiary hover:border-cv-border-strong focus:border-cv-border-strong focus:shadow-glow focus:outline-none"
                 />
@@ -755,12 +755,12 @@ export function AvatarVideoForm({
 
             {!isTalkingCharacter ? (
               <FormSection
-                title="Avatar"
+                title="Creator"
               >
                 <div className="cv-scrollbar-dashboard max-h-[min(340px,44vh)] overflow-y-auto rounded-lg border border-cv-border bg-cv-bg-deep/40 p-2">
                 {isAvatarOptionsLoading ? (
                   <div className="rounded-lg border border-cv-border bg-cv-bg-card p-4 text-body text-cv-text-secondary">
-                    Loading avatar images...
+                    Loading creators...
                   </div>
                 ) : avatarOptionsError ? (
                   <div role="alert" className="rounded-lg border border-cv-danger/30 bg-cv-danger/8 p-4 text-body text-cv-danger">
@@ -768,7 +768,7 @@ export function AvatarVideoForm({
                   </div>
                 ) : avatarOptions.length === 0 ? (
                   <div className="rounded-lg border border-cv-border bg-cv-bg-card p-4 text-body text-cv-text-secondary">
-                    No avatar images found. Upload files like{" "}
+                    No creators found. Upload files like{" "}
                     <span className="font-semibold text-cv-text-primary">
                       avatars/Bea.webp
                     </span>
@@ -778,7 +778,7 @@ export function AvatarVideoForm({
                   <div
                     className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4"
                     role="radiogroup"
-                    aria-label="Avatar"
+                    aria-label="Creator"
                   >
                     {avatarOptions.map((avatar) => {
                       const selected = avatarPresetId === avatar.id;
@@ -826,8 +826,8 @@ export function AvatarVideoForm({
                 role="radiogroup"
                 aria-label={
                   isTalkingCharacter
-                    ? "Talking character video quality"
-                    : "Avatar video quality"
+                    ? "3D character video quality"
+                    : "UGC video quality"
                 }
               >
                 {AVATAR_QUALITY_OPTIONS.map((option) => (
@@ -968,8 +968,8 @@ export function AvatarVideoForm({
                       <span>Sample</span>
                       <span className="text-cv-text-secondary">
                         {isTalkingCharacter
-                          ? "Talking character"
-                          : "Avatar"}{" "}
+                          ? "3D character"
+                          : "UGC"}{" "}
                       </span>
                     </div>
                     <VideoPreviewPanel
@@ -994,7 +994,7 @@ export function AvatarVideoForm({
         description={
           isTalkingCharacter
             ? "Preview narrator voices before choosing the audio for character animation."
-            : "Preview avatar-ready voices before choosing the lip-sync source."
+            : "Preview UGC voices before choosing the lip-sync source."
         }
       >
         <div className="flex h-full min-h-0 flex-col">

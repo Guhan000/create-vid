@@ -58,7 +58,7 @@ const AUTO_POST_PLATFORMS = [
 
 const PLAN_FEATURES = [
   `${NARRATION_LANGUAGE_COUNT_LABEL} language voiceover`,
-  "Faceless, avatar & gameplay",
+  "Faceless, UGC, 3D character & gameplay",
   "Stock footage & full AI video",
   "Voices, captions & music",
   "1080p, no watermark",

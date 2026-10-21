@@ -20,7 +20,7 @@ export const dynamic = "force-static";
 
 const TITLE = "AI Video Generators for Every Format and Niche";
 const DESCRIPTION =
-  "Pick a format (faceless, avatar, talking character, gameplay) or a niche like horror stories, and generate ready-to-post Shorts, TikToks and Reels with AI.";
+  "Pick a format (faceless, UGC, 3D character, gameplay) or a niche like horror stories, and generate ready-to-post Shorts, TikToks and Reels with AI.";
 
 export const metadata: Metadata = {
   title: `${TITLE} | ${SITE_NAME}`,
@@ -38,8 +38,8 @@ const CRUMBS = [
 /** The four product formats, each with a real sample render. */
 const FORMATS: { label: string; href: string; body: string; sample: Sample }[] = [
   { label: "Faceless videos", href: "/faceless-videos", body: "Script, voice, AI or stock visuals and captions from one idea.", sample: SAMPLES.facelessAi },
-  { label: "Avatar videos", href: "/avatar-videos", body: "A realistic presenter reads your script, lip-synced.", sample: SAMPLES.avatar },
-  { label: "Talking character videos", href: "/talking-character-videos", body: "Any object or character, brought to life and talking.", sample: SAMPLES.talking },
+  { label: "UGC videos", href: "/ugc-videos", body: "An AI creator reads your script to camera, lip-synced.", sample: SAMPLES.avatar },
+  { label: "3D character videos", href: "/3d-character-videos", body: "Any animal, object or mascot as a talking 3D character.", sample: SAMPLES.talking },
   { label: "Gameplay videos", href: "/gameplay-videos", body: "Narrated stories over Minecraft, Subway Surfer and more.", sample: SAMPLES.gameplay },
 ];
 
@@ -47,8 +47,8 @@ const FORMATS: { label: string; href: string; body: string; sample: Sample }[] =
 const FIT: { label: string; bestFor: string; onScreen: string; cost: string }[] = [
   { label: "Faceless", bestFor: "Explainers, history, money, stories", onScreen: "Narration over stock clips, animated AI images or AI video", cost: `${n(COST_60.stock)}-${n(COST_60.fullAiUltra)}` },
   { label: "Gameplay", bestFor: "Reddit-style stories, confessions, facts", onScreen: "Narration and captions over licensed gameplay", cost: n(COST_60.gameplay) },
-  { label: "Avatar", bestFor: "Product explainers, lessons, updates", onScreen: "A realistic presenter speaking to camera", cost: `${n(COST_60.avatarHigh)}-${n(COST_60.avatarUltra)}` },
-  { label: "Talking character", bestFor: "Comedy, mascots, kids' education", onScreen: "An animated animal, object or character speaking", cost: `${n(COST_60.characterHigh)}-${n(COST_60.characterUltra)}` },
+  { label: "UGC", bestFor: "UGC ads, product explainers, updates", onScreen: "A realistic AI creator speaking to camera", cost: `${n(COST_60.avatarHigh)}-${n(COST_60.avatarUltra)}` },
+  { label: "3D character", bestFor: "Comedy, mascots, kids' education", onScreen: "A 3D animal, object or character speaking", cost: `${n(COST_60.characterHigh)}-${n(COST_60.characterUltra)}` },
 ];
 
 export default function VideosPage(): React.ReactElement {
