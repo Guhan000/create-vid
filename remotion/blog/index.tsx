@@ -29,6 +29,14 @@ import { TEXT_STORY_FPS, TEXT_STORY_FRAMES, TextStoryCover } from "./TextStoryCo
 import { BedtimeStoryOg, KIDS_STORY_FPS, KIDS_STORY_FRAMES, KidsStoryCover, type BedtimeOgProps } from "./KidsStoryCover";
 import { SHORTS_PAY_FPS, SHORTS_PAY_FRAMES, ShortsPayCover, ShortsPayOg, type ShortsPayOgProps } from "./ShortsPayCover";
 import { HashtagOg, SHORTS_IDEAS_FPS, SHORTS_IDEAS_FRAMES, ShortsIdeasCover, VideoIdeasOg, type IdeasToolOgProps } from "./ShortsIdeasCover";
+import { CaptionOg, POSTING_TIME_FPS, POSTING_TIME_FRAMES, PostingTimeCover, type CaptionOgProps } from "./PostingTimeCover";
+
+const CAPTION_TOOL_OG: CaptionOgProps = {
+  eyebrow: "Free tool · No sign-up",
+  title: "Caption generator",
+  accent: "Caption",
+  subtitle: "Six captions for TikTok and Instagram Reels, with a preview of what shows before \"more\".",
+};
 
 const VIDEO_IDEAS_TOOL_OG: IdeasToolOgProps = {
   eyebrow: "Free tool · No sign-up",
@@ -244,6 +252,8 @@ const BlogRoot: React.FC = () => (
     <Composition id="ShortsIdeasCover" component={ShortsIdeasCover} fps={SHORTS_IDEAS_FPS} width={1280} height={720} durationInFrames={SHORTS_IDEAS_FRAMES} />
     <Still id="VideoIdeasOg" component={VideoIdeasOg} width={1200} height={630} defaultProps={VIDEO_IDEAS_TOOL_OG} />
     <Still id="HashtagOg" component={HashtagOg} width={1200} height={630} defaultProps={HASHTAG_TOOL_OG} />
+    <Composition id="PostingTimeCover" component={PostingTimeCover} fps={POSTING_TIME_FPS} width={1280} height={720} durationInFrames={POSTING_TIME_FRAMES} />
+    <Still id="CaptionOg" component={CaptionOg} width={1200} height={630} defaultProps={CAPTION_TOOL_OG} />
   </>
 );
 

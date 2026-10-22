@@ -12,6 +12,7 @@ import { WordsToMinutesPreview } from "../tools/words-to-minutes/WordsToMinutesP
 import { BedtimeStoryPreview } from "../tools/bedtime-story/BedtimeStoryPreview";
 import { HashtagPreview } from "../tools/hashtags/HashtagPreview";
 import { VideoIdeasPreview } from "../tools/video-ideas/VideoIdeasPreview";
+import { CaptionPreview } from "../tools/captions/CaptionPreview";
 import { buttonClasses } from "../ui/Button";
 import { getTool, toolPath } from "@/lib/content/tools";
 import { cn } from "@/lib/utils";
@@ -263,6 +264,14 @@ const EMBEDS: Record<string, { preview: React.ReactNode; action: string }> = {
       </div>
     ),
     action: "Get my ideas",
+  },
+  "caption-generator": {
+    preview: (
+      <div className="flex justify-center bg-cv-bg-elevated px-4 py-8 sm:px-8">
+        <CaptionPreview />
+      </div>
+    ),
+    action: "Write my captions",
   },
   "fake-text-message-generator": {
     preview: (

@@ -34,6 +34,7 @@ const TITLE_TOOL = toolPath("youtube-shorts-title-generator");
 const IDEAS_TOOL = toolPath("video-ideas-generator");
 const ALGORITHM = postPath("youtube-shorts-algorithm");
 const SHORTS_IDEAS = postPath("youtube-shorts-ideas");
+const CAPTION_TOOL = toolPath("caption-generator");
 const OG_IMAGE = contentOgImage("tool-hashtag-generator.jpg", "Hashtag generator for TikTok, YouTube Shorts and Instagram Reels - CreatVid");
 
 const PLATFORM_ROWS = [
@@ -316,7 +317,7 @@ export default function HashtagGeneratorPage(): React.ReactElement {
             href="/dashboard/create/faceless"
           >
             <p className="mt-6 text-label text-cv-text-tertiary">
-              Still choosing the video?{" "}
+              More free tools:{" "}
               <Link href={IDEAS_TOOL} className="text-cv-text-secondary underline-offset-4 hover:text-cv-text-primary hover:underline">
                 Video ideas generator
               </Link>
@@ -327,6 +328,10 @@ export default function HashtagGeneratorPage(): React.ReactElement {
               {" · "}
               <Link href={TITLE_TOOL} className="text-cv-text-secondary underline-offset-4 hover:text-cv-text-primary hover:underline">
                 Title generator
+              </Link>
+              {" · "}
+              <Link href={CAPTION_TOOL} className="text-cv-text-secondary underline-offset-4 hover:text-cv-text-primary hover:underline">
+                Caption generator
               </Link>
             </p>
           </ContentCTA>

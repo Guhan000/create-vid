@@ -16,7 +16,7 @@ export type ToolEntry = {
   /** Last material change to the page (YYYY-MM-DD), used as the sitemap lastmod. Live tools only. */
   updatedAt?: string;
   /** Lucide icon name used by ToolIcon. */
-  icon: "reddit" | "script" | "hook" | "calculator" | "message" | "idea" | "title" | "timer" | "moon" | "hash" | "film";
+  icon: "reddit" | "script" | "hook" | "calculator" | "message" | "idea" | "title" | "timer" | "moon" | "hash" | "film" | "caption";
 };
 
 export const TOOLS: ToolEntry[] = [
@@ -134,6 +134,16 @@ export const TOOLS: ToolEntry[] = [
     status: "live",
     runsOnServer: true,
     icon: "hash",
+  },
+  {
+    slug: "caption-generator",
+    updatedAt: "2026-10-22",
+    name: "Caption Generator",
+    summary: "Six captions for your TikTok or Reel, one per style, with a preview of what shows before \"more\" and no #fyp filler.",
+    category: "Writing",
+    status: "live",
+    runsOnServer: true,
+    icon: "caption",
   },
 ];
 

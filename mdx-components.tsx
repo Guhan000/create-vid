@@ -11,6 +11,8 @@ import { CropMath, ParkourFormats, ParkourLayouts } from "@/app/components/blog/
 import { LengthRule, PayCompare } from "@/app/components/blog/PlatformBlocks";
 import { HookAnatomy, HookExamples, HookFix, ShortBeats, WordBudget } from "@/app/components/blog/ShortsBlocks";
 import { FormatTest, ShortsFormatGrid } from "@/app/components/blog/ShortsIdeasBlocks";
+import { DayByDay, PostingStartTable, SlotTest, StudyMethods, WhereToLook } from "@/app/components/blog/PostingTimeBlocks";
+import { TimeZoneShift } from "@/app/components/blog/PostingTimeZone";
 import { StoryPipeline } from "@/app/components/blog/StoryPipeline";
 import { ChatScript, ChatShapes, ChatTimer } from "@/app/components/blog/TextStoryBlocks";
 import { VideoLoop } from "@/app/components/blog/VideoLoop";
@@ -64,6 +66,7 @@ const components: MDXComponents = {
   ChatTimer,
   CountryRpmChart,
   CropMath,
+  DayByDay,
   FactLanes,
   FactRewrite,
   Figure,
@@ -86,21 +89,26 @@ const components: MDXComponents = {
   PassageTimes,
   PayCompare,
   PolicyMap,
+  PostingStartTable,
   PoolSplit,
   QualityCheck,
   ShortBeats,
   ShortsDiagnosis,
   ShortsFormatGrid,
   ShortsFunnel,
+  SlotTest,
   SourceLadder,
   Step,
   Steps,
   StoryPipeline,
+  StudyMethods,
   TensionCurve,
   TextMeme,
+  TimeZoneShift,
   ToolEmbed,
   UploadsTest,
   VideoLoop,
+  WhereToLook,
   WordBudget,
 };
 

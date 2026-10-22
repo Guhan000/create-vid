@@ -4,7 +4,7 @@
 # lib/content/assets.ts). Output goes to remotion/blog/out/ (git-ignored);
 # upload its contents to R2 as-is.
 #
-# Usage: bash remotion/blog/render.sh [all|reddit|horror|shorts|hooks|faceless|motivation|niches-2|channel-ideas|ideas-posts|oct-11|true-crime|tiktok|oct-15|oct-16|oct-17|oct-18|oct-21]   (default: all)
+# Usage: bash remotion/blog/render.sh [all|reddit|horror|shorts|hooks|faceless|motivation|niches-2|channel-ideas|ideas-posts|oct-11|true-crime|tiktok|oct-15|oct-16|oct-17|oct-18|oct-21|oct-22]   (default: all)
 # Needs internet (fonts, the R2 gameplay clip) and ImageMagick `convert`.
 set -euo pipefail
 
@@ -188,6 +188,14 @@ if [[ "$WHAT" == all || "$WHAT" == oct-21 ]]; then
   convert "$TMP/ideas-og.png" -quality 85 "$DEST/og/tool-video-ideas-generator.jpg"
   npx remotion still "$ENTRY" HashtagOg "$TMP/hashtag-og.png"
   convert "$TMP/hashtag-og.png" -quality 85 "$DEST/og/tool-hashtag-generator.jpg"
+fi
+
+if [[ "$WHAT" == all || "$WHAT" == oct-22 ]]; then
+  video PostingTimeCover "$DEST/blog/best-time-to-post/cover.mp4"
+  poster PostingTimeCover 0 "$DEST/blog/best-time-to-post/cover.webp"
+  og_from_cover PostingTimeCover 0 "$DEST/og/blog-best-time-to-post.jpg"
+  npx remotion still "$ENTRY" CaptionOg "$TMP/caption-og.png"
+  convert "$TMP/caption-og.png" -quality 85 "$DEST/og/tool-caption-generator.jpg"
 fi
 
 find "$DEST" -type f -newer "$ENTRY" -exec ls -lh {} \; 2>/dev/null || find "$DEST" -type f -exec ls -lh {} \;

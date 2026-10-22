@@ -38,6 +38,62 @@ export type BlogPost = {
 
 export const POSTS: BlogPost[] = [
   {
+    slug: "best-time-to-post",
+    title: "Best Time to Post on TikTok, Reels & Shorts (2026)",
+    shortTitle: "Best time to post",
+    description:
+      "The best time to post on TikTok, Instagram Reels and YouTube Shorts in 2026, from the original studies, why they disagree, and how to find your own time.",
+    dek: "Every guide quotes a different \"best time\". We went back to the original 2026 studies, lined them up day by day, and found where they agree, where they flatly contradict each other, and why. Then: how to move the times to your own clock and test them on your account.",
+    category: "How-to",
+    keywords: [
+      "best time to post",
+      "best time to post on tiktok",
+      "best time to post reels on instagram",
+      "best time to post youtube shorts",
+      "best time to post on instagram",
+      "best day to post on tiktok",
+    ],
+    author: "author",
+    publishedAt: "2026-10-22",
+    updatedAt: "2026-10-22",
+    readingMinutes: 9,
+    cover: {
+      video: contentAssetUrl("blog/best-time-to-post/cover.mp4"),
+      poster: contentAssetUrl("blog/best-time-to-post/cover.webp"),
+      alt: "A week-by-hour grid that highlights each app's start slot in turn: Thursday 1 to 5 p.m. for TikTok, Wednesday 12 to 6 p.m. for Instagram Reels and Friday 4 to 7 p.m. for YouTube Shorts",
+    },
+    ogImage: "blog-best-time-to-post.jpg",
+    tools: ["caption-generator", "hashtag-generator"],
+    modePath: "/faceless-videos",
+    faqs: [
+      {
+        q: "What is the best time to post on TikTok?",
+        a: "Weekday afternoons in your audience's local time are the safest start, and Thursday from 1 to 5 p.m. is the one slot both large 2026 studies support. They disagree about weekends: Buffer found Saturday the best day, Sprout Social the worst. Test a weekend slot on your own account before ruling it in or out.",
+      },
+      {
+        q: "What is the best day to post Reels on Instagram?",
+        a: "Wednesday. It's a top day in both Buffer's study of 9.6 million posts and Sprout Social's 2026 data, with noon to 6 p.m. the window they share. Later's Reels-only study from 2024 found Monday instead, so if Wednesday doesn't work for your account, Monday is the next one to try.",
+      },
+      {
+        q: "What time should I post YouTube Shorts?",
+        a: "Early evening in your viewers' time zone. In Buffer's analysis of 1.8 million videos, the best Shorts slot was around 7 to 8 p.m. on most days, and Friday between 4 and 7 p.m. held the three best slots of the week. Monday and Tuesday were the weakest days.",
+      },
+      {
+        q: "Should I post at the same time every day?",
+        a: "Posting at a regular time makes a schedule easier to keep, and keeping it matters more than the exact hour. No platform has said that a fixed time is rewarded in itself. Pick one or two times your audience is awake and stick to them long enough to compare results.",
+      },
+      {
+        q: "Does the time I post matter for a small account?",
+        a: "Less than for a big one. With a few hundred followers, most of a new video's first viewers come from the feed rather than from your followers, so their online hours count for less. Focus on whether people watch the whole video; once that's working, timing is worth testing.",
+      },
+    ],
+    cta: {
+      title: "Know when to post. Have something worth posting.",
+      lead: "Paste a topic. CreatVid writes the script, records the voice, builds a visual for every line and adds word-by-word captions, ready for whichever slot you choose.",
+      href: "/dashboard/create/faceless",
+    },
+  },
+  {
     slug: "youtube-shorts-ideas",
     title: "50 YouTube Shorts Ideas for Any Niche (2026)",
     shortTitle: "YouTube Shorts ideas",

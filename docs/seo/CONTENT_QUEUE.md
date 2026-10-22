@@ -62,6 +62,8 @@ Check here before you create any page. Add the row **when you start writing**, n
 | hashtag generator | tiktok hashtag generator, youtube shorts hashtag generator, instagram reels hashtag generator, youtube hashtag generator | `/tools/hashtag-generator` | live |
 | video ideas generator | youtube video ideas generator, youtube shorts ideas generator, tiktok video ideas generator, content ideas generator | `/tools/video-ideas-generator` | live |
 | youtube shorts ideas | shorts ideas, short video ideas, youtube shorts ideas for beginners, youtube shorts ideas without showing face, tiktok video ideas | `/blog/youtube-shorts-ideas` | live |
+| caption generator | tiktok caption generator, instagram caption generator, reels caption generator, ai caption generator | `/tools/caption-generator` | live |
+| best time to post | best time to post on tiktok, best time to post reels on instagram, best time to post youtube shorts, best time to post on instagram, best day to post on tiktok | `/blog/best-time-to-post` | live |
 
 > Shorts-earnings keywords: the calculator owns "calculator" intent, the B5 post owns "how much / per 1000 views" intent. B18 (TikTok vs Shorts vs Reels) must stay a cross-platform comparison and link to both, not re-explain the Shorts pool.
 
@@ -102,6 +104,8 @@ Check here before you create any page. Add the row **when you start writing**, n
 > Broad-audience keywords (added 2026-10-21 after early traffic showed broad tools beat niche pages): T10 owns "hashtag generator" for all three platforms and the dated platform-limit table (YouTube: 3 shown by the title, more than 60 ignored; Instagram: 5 per reel since December 2025; TikTok: no published number). Re-check the limits quarterly in `lib/content/hashtags.ts`. T6 stays on titles and only links to T10. Don't add a per-platform hashtag page ("tiktok hashtag generator") — that's T10's tab. T11 owns "video ideas generator" (the next videos for a niche you already have); T5 owns "channel ideas" (choosing the niche) and the two link to each other. B23 owns "youtube shorts ideas": ten formats (from `lib/content/video-ideas.ts`, shared with T11) × five ideas from many niches, the two-week format test and the 2026 "ideas that get channels in trouble" list. Its ideas must not reuse examples from B3/B9/B10/B11/B13/B14/N12; its "did you know" section links to B13 instead of growing into a facts list. A future "tiktok video ideas" or "short video ideas" post would compete with B23: grow B23 instead.
 
 > Mode-rename keywords (2026-10-21): the avatar mode is now UGC (`/ugc-videos`) and talking character is 3D Character (`/3d-character-videos`). The old URLs 308-redirect and must stay. `/ugc-videos` still owns "ai avatar video generator" as a variant; don't add a separate avatar page. A future "AI UGC ads" blog post must stay a how-to (scripts, hooks, disclosure) and link to `/ugc-videos` rather than compete for "generator". Internal names (`generator_family` 'avatar' / 'talking_character') are unchanged on purpose.
+
+> Caption and timing keywords (added 2026-10-22, broad-audience pair): T12 owns "caption generator" for TikTok and Instagram Reels: the six styles (`lib/content/captions.ts`), the platform limits (2,200 characters; the "more" cut-off is shown as an estimate, never as a documented number) and the "post caption vs on-screen captions" distinction, which links to `/faceless-videos`. It deliberately writes no hashtags and links to T10 instead; T10 stays on hashtags. YouTube Shorts text stays with T6 (titles). Don't add per-platform caption pages ("instagram caption generator") — that's T12. B24 owns "best time to post" for all three apps: the study-by-study day tables, why Buffer and Sprout disagree, the time zone converter and the two-slot test. Every study figure lives in `lib/content/posting-times.ts` (copied from the primary pages; several summaries misquote them, e.g. Buffer's best Shorts slot is Friday 4 p.m., not Wednesday). Re-check when Buffer or Sprout republish and bump `updatedAt`. B22 (algorithm) keeps "how distribution works" and B23 keeps "what to post"; B24 only links to them. A future "best time to post on tiktok" or "best time to post on youtube" (long-form) post would compete with B24: grow B24 instead.
 
 > Reddit-story keywords belong to `/gameplay-videos` + the tool + the guide. **Don't create a "reddit story" niche page.** It would compete with all three.
 
@@ -180,6 +184,7 @@ No template work needed. Write these while the niche and audience templates are 
 | B21 | crayo-alternatives | crayo alternative | Comparisons | /gameplay-videos | todo (user approval) |
 | B22 | youtube-shorts-algorithm | youtube shorts algorithm | How-to | /faceless-videos, T3, T6, T8, B6, B7 | live |
 | B23 | youtube-shorts-ideas | youtube shorts ideas | Ideas | T11, T10, T3, T6, T8, B4, B13, B22, B6 | live |
+| B24 | best-time-to-post | best time to post | How-to | T12, T10, B22, B23, /faceless-videos | live |
 
 ### Free tools: `/tools/<slug>`
 
@@ -197,6 +202,7 @@ Registry: `lib/content/tools.ts` (entries with `status: "soon"` already show on 
 | T8 | words-to-minutes-calculator | words to minutes calculator | Client-only; paces, number-aware word count, platform limits and reference tables in `lib/content/speech-time.ts`; line-by-line timestamps; `?words=`, `?t=`, `?pace=`/`?wpm=` prefill; script hands off to the faceless form via `?brief=` | live |
 | T10 | hashtag-generator | hashtag generator | LLM via `/api/tools/hashtags` (5 per 5 min + 10/day per visitor, 2,000/day global, `TOOLS_HASHTAGS_DAILY_CAP`); three tiers + optional TikTok/Instagram community tag; per-platform 5-tag sets built client-side by `buildPlatformSet`; reach tags (#fyp, #viral…) stripped in `normalizeHashtag`/parser; `?topic=` prefill | live |
 | T11 | video-ideas-generator | video ideas generator | LLM via `/api/tools/video-ideas` (5 per 5 min + 10/day per visitor, 1,000/day global, `TOOLS_VIDEO_IDEAS_DAILY_CAP`); 10 formats in `lib/content/video-ideas.ts` (shared with B23); each idea links to T1/T6/T10 prefilled and to the faceless form via `?brief=`; `?niche=` prefill | live |
+| T12 | caption-generator | caption generator | LLM via `/api/tools/captions` (5 per 5 min + 10/day per visitor, 2,000/day global, `TOOLS_CAPTIONS_DAILY_CAP`); six styles, four tones, emoji toggle in `lib/content/captions.ts`; TikTok/Instagram preview tab dims text past the estimated "more" cut-off (`splitAtPreview`); no hashtags by design, hands `?topic=` to T10; `?topic=` prefill; hands the topic to the faceless form via `?brief=` | live |
 | T9 | bedtime-story-generator | bedtime story generator | LLM via `/api/tools/bedtime-story` (5 per 5 min + 10/day per visitor, 1,000/day global, `TOOLS_BEDTIME_DAILY_CAP`); ages/lengths/themes/shape in `lib/content/bedtime-stories.ts`; one word-count revision pass; child's name never stored or logged; `?topic=` prefill; hands the story to the faceless form via `?brief=` | live |
 
 ### Video modes
@@ -282,3 +288,5 @@ If a day's niche page lacks samples, swap in the next `todo` blog post. Never pu
 | 2026-10-21 | `/tools/video-ideas-generator` | Tool | video ideas generator |
 | 2026-10-21 | `/blog/youtube-shorts-ideas` | Blog | youtube shorts ideas |
 | 2026-10-21 | `/ugc-videos`, `/3d-character-videos` | Rename (UI only) | Avatar → UGC, talking character → 3D Character. New URLs with 308s from `/avatar-videos`, `/talking-character-videos` and the dashboard routes; new copy, titles and OG images (`public/og/ugc.jpg`, `3d-character.jpg`); site-wide labels and links updated. DB/internal names unchanged. |
+| 2026-10-22 | `/tools/caption-generator` | Tool | caption generator |
+| 2026-10-22 | `/blog/best-time-to-post` | Blog | best time to post |
