@@ -27,6 +27,7 @@ const DESCRIPTION =
 const HASHTAG_TOOL = toolPath("hashtag-generator");
 const HOOK_TOOL = toolPath("hook-generator");
 const BEST_TIME = postPath("best-time-to-post");
+const ENGAGEMENT = postPath("good-engagement-rate");
 const OG_IMAGE = contentOgImage("tool-caption-generator.jpg", "Caption generator for TikTok and Instagram Reels - CreatVid");
 
 const HOW = [
@@ -281,6 +282,10 @@ export default function CaptionGeneratorPage(): React.ReactElement {
             </p>
             <Link href={BEST_TIME} className="mt-6 inline-flex items-center gap-1.5 text-body-lg font-semibold text-cv-text-primary underline-offset-4 hover:underline">
               Best time to post on TikTok, Reels and Shorts
+              <ArrowRight className="size-4" aria-hidden />
+            </Link>
+            <Link href={ENGAGEMENT} className="mt-3 flex w-fit items-center gap-1.5 text-body-lg font-semibold text-cv-text-primary underline-offset-4 hover:underline">
+              What a good engagement rate looks like
               <ArrowRight className="size-4" aria-hidden />
             </Link>
           </Reveal>

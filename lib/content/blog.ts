@@ -38,6 +38,62 @@ export type BlogPost = {
 
 export const POSTS: BlogPost[] = [
   {
+    slug: "good-engagement-rate",
+    title: "What Is a Good Engagement Rate? (2026 Benchmarks)",
+    shortTitle: "Good engagement rate",
+    description:
+      "What counts as a good engagement rate on TikTok, Reels and Shorts in 2026, by views, reach and followers, from six studies, and why their numbers disagree.",
+    dek: "Ask what a good engagement rate is and you'll get answers from 0.2% to over 5%. Most of that spread is the denominator, not the platform. We pulled every figure from the original 2026 studies, kept views, reach and followers apart, and checked what each one actually counted.",
+    category: "How-to",
+    keywords: [
+      "what is a good engagement rate",
+      "good engagement rate on tiktok",
+      "good engagement rate on instagram",
+      "average engagement rate",
+      "engagement rate benchmarks 2026",
+      "youtube shorts engagement rate",
+    ],
+    author: "author",
+    publishedAt: "2026-10-23",
+    updatedAt: "2026-10-23",
+    readingMinutes: 9,
+    cover: {
+      video: contentAssetUrl("blog/good-engagement-rate/cover.mp4"),
+      poster: contentAssetUrl("blog/good-engagement-rate/cover.webp"),
+      alt: "The same 1,000 interactions divided three ways: by 20,000 views is 5.00%, by 16,000 people reached is 6.25%, by 4,800 followers is 20.8%",
+    },
+    ogImage: "blog-good-engagement-rate.jpg",
+    tools: ["engagement-rate-calculator", "caption-generator"],
+    modePath: "/faceless-videos",
+    faqs: [
+      {
+        q: "What is a good engagement rate on TikTok?",
+        a: "Above about 4.2% of views. Socialinsider's 2026 benchmarks put the TikTok average at 4.20% for 2025 and 3.85% for the first half of 2026, and Dash Social's average for late 2025 was 3.4%. Divided by followers, brand accounts average 2.0 to 2.6%, so check which one a number uses before you compare.",
+      },
+      {
+        q: "What is a good engagement rate on Instagram Reels?",
+        a: "Above 2.7% of views, Dash Social's 2026 average for Reels. Divided by reach, Buffer's median for Reels is 3.31%. Divided by followers, the averages are much lower: 0.45% for Reels in Socialinsider's 2026 data and 0.30% for all Instagram posts in Rival IQ's.",
+      },
+      {
+        q: "What is a good engagement rate for YouTube Shorts?",
+        a: "Above about 2.6% of public views, counting likes and comments. That's CreatorDB's median across 1.47 million channels. Divided by subscribers, Shorts average 0.30% in Socialinsider's 2026 data. Shorts typically score below long videos because they get far fewer comments per view.",
+      },
+      {
+        q: "Is a 10% engagement rate good?",
+        a: "By views, yes: it's more than double every 2026 average for TikTok, Reels and Shorts. By followers it depends on your size. A small account whose video reached the feed can pass 10% easily, while a big account rarely does, because only part of its followers see any given post.",
+      },
+      {
+        q: "Why is my engagement rate going down?",
+        a: "Usually one of three things. The way views are counted changed: YouTube has counted every Shorts play and replay since March 2025, and long videos from the first frame since August 2026, so the same likes sit over more views. The platform dipped: Socialinsider's TikTok average fell from 4.20% in 2025 to 3.85% in the first half of 2026. Or, if you divide by followers, your account grew faster than the share of followers who see each video.",
+      },
+    ],
+    cta: {
+      title: "More videos worth measuring",
+      lead: "Paste a topic. CreatVid writes an original script, records the voice, builds a visual for every line and adds word-by-word captions, ready for TikTok, Reels or Shorts.",
+      href: "/dashboard/create/faceless",
+    },
+  },
+  {
     slug: "best-time-to-post",
     title: "Best Time to Post on TikTok, Reels & Shorts (2026)",
     shortTitle: "Best time to post",

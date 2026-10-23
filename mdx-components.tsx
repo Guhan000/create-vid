@@ -11,6 +11,7 @@ import { CropMath, ParkourFormats, ParkourLayouts } from "@/app/components/blog/
 import { LengthRule, PayCompare } from "@/app/components/blog/PlatformBlocks";
 import { HookAnatomy, HookExamples, HookFix, ShortBeats, WordBudget } from "@/app/components/blog/ShortsBlocks";
 import { FormatTest, ShortsFormatGrid } from "@/app/components/blog/ShortsIdeasBlocks";
+import { BenchmarkSpread, DenominatorSplit, EngagementGlance, FormatFlip, InteractionGuide, ReplyLift, SizeSplit } from "@/app/components/blog/EngagementBlocks";
 import { DayByDay, PostingStartTable, SlotTest, StudyMethods, WhereToLook } from "@/app/components/blog/PostingTimeBlocks";
 import { TimeZoneShift } from "@/app/components/blog/PostingTimeZone";
 import { StoryPipeline } from "@/app/components/blog/StoryPipeline";
@@ -57,6 +58,7 @@ const components: MDXComponents = {
   ),
   AiVerdicts,
   AlgoTimeline,
+  BenchmarkSpread,
   CalcExample,
   Callout,
   CaseTest,
@@ -67,16 +69,20 @@ const components: MDXComponents = {
   CountryRpmChart,
   CropMath,
   DayByDay,
+  DenominatorSplit,
+  EngagementGlance,
   FactLanes,
   FactRewrite,
   Figure,
   FormatCosts,
+  FormatFlip,
   FormatTest,
   FourQuestions,
   HookAnatomy,
   HookExamples,
   HookFix,
   IdeaList,
+  InteractionGuide,
   KeyTakeaways,
   KidsTimeline,
   LengthRule,
@@ -92,11 +98,13 @@ const components: MDXComponents = {
   PostingStartTable,
   PoolSplit,
   QualityCheck,
+  ReplyLift,
   ShortBeats,
   ShortsDiagnosis,
   ShortsFormatGrid,
   ShortsFunnel,
   SlotTest,
+  SizeSplit,
   SourceLadder,
   Step,
   Steps,

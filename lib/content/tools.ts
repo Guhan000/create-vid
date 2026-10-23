@@ -16,7 +16,7 @@ export type ToolEntry = {
   /** Last material change to the page (YYYY-MM-DD), used as the sitemap lastmod. Live tools only. */
   updatedAt?: string;
   /** Lucide icon name used by ToolIcon. */
-  icon: "reddit" | "script" | "hook" | "calculator" | "message" | "idea" | "title" | "timer" | "moon" | "hash" | "film" | "caption";
+  icon: "reddit" | "script" | "hook" | "calculator" | "message" | "idea" | "title" | "timer" | "moon" | "hash" | "film" | "caption" | "pulse";
 };
 
 export const TOOLS: ToolEntry[] = [
@@ -144,6 +144,15 @@ export const TOOLS: ToolEntry[] = [
     status: "live",
     runsOnServer: true,
     icon: "caption",
+  },
+  {
+    slug: "engagement-rate-calculator",
+    updatedAt: "2026-10-23",
+    name: "Engagement Rate Calculator",
+    summary: "One video's engagement rate by views, reach and followers, compared like for like with 2026 TikTok, Reels and Shorts studies.",
+    category: "Channel growth",
+    status: "live",
+    icon: "pulse",
   },
 ];
 

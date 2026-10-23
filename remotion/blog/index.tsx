@@ -30,6 +30,14 @@ import { BedtimeStoryOg, KIDS_STORY_FPS, KIDS_STORY_FRAMES, KidsStoryCover, type
 import { SHORTS_PAY_FPS, SHORTS_PAY_FRAMES, ShortsPayCover, ShortsPayOg, type ShortsPayOgProps } from "./ShortsPayCover";
 import { HashtagOg, SHORTS_IDEAS_FPS, SHORTS_IDEAS_FRAMES, ShortsIdeasCover, VideoIdeasOg, type IdeasToolOgProps } from "./ShortsIdeasCover";
 import { CaptionOg, POSTING_TIME_FPS, POSTING_TIME_FRAMES, PostingTimeCover, type CaptionOgProps } from "./PostingTimeCover";
+import { ENGAGEMENT_FPS, ENGAGEMENT_FRAMES, EngagementCover, EngagementOg, type EngagementOgProps } from "./EngagementCover";
+
+const ENGAGEMENT_TOOL_OG: EngagementOgProps = {
+  eyebrow: "Free tool · No sign-up",
+  title: "Engagement rate calculator",
+  accent: "Engagement rate",
+  subtitle: "By views, reach and followers, compared like for like with 2026 TikTok, Reels and Shorts studies.",
+};
 
 const CAPTION_TOOL_OG: CaptionOgProps = {
   eyebrow: "Free tool · No sign-up",
@@ -254,6 +262,8 @@ const BlogRoot: React.FC = () => (
     <Still id="HashtagOg" component={HashtagOg} width={1200} height={630} defaultProps={HASHTAG_TOOL_OG} />
     <Composition id="PostingTimeCover" component={PostingTimeCover} fps={POSTING_TIME_FPS} width={1280} height={720} durationInFrames={POSTING_TIME_FRAMES} />
     <Still id="CaptionOg" component={CaptionOg} width={1200} height={630} defaultProps={CAPTION_TOOL_OG} />
+    <Composition id="EngagementCover" component={EngagementCover} fps={ENGAGEMENT_FPS} width={1280} height={720} durationInFrames={ENGAGEMENT_FRAMES} />
+    <Still id="EngagementOg" component={EngagementOg} width={1200} height={630} defaultProps={ENGAGEMENT_TOOL_OG} />
   </>
 );
 

@@ -14,9 +14,10 @@ import { BedtimeStoryPreview } from "./bedtime-story/BedtimeStoryPreview";
 import { HashtagPreview } from "./hashtags/HashtagPreview";
 import { VideoIdeasPreview } from "./video-ideas/VideoIdeasPreview";
 import { CaptionPreview } from "./captions/CaptionPreview";
+import { EngagementRatePreview } from "./engagement-rate/EngagementRatePreview";
 import { DEFAULT_POST } from "./reddit-post/presets";
 import { toolPath, type ToolEntry } from "@/lib/content/tools";
-import { ArrowUpRight, Calculator, Clapperboard, FileText, Hash, Heading, Lightbulb, MessageSquareText, MessagesSquare, Moon, TextQuote, Timer, Zap } from "lucide-react";
+import { Activity, ArrowUpRight, Calculator, Clapperboard, FileText, Hash, Heading, Lightbulb, MessageSquareText, MessagesSquare, Moon, TextQuote, Timer, Zap } from "lucide-react";
 import Link from "next/link";
 
 const ICONS = {
@@ -32,6 +33,7 @@ const ICONS = {
   hash: Hash,
   film: Clapperboard,
   caption: TextQuote,
+  pulse: Activity,
 } as const;
 
 export function ToolIcon({ icon }: { icon: ToolEntry["icon"] }): React.ReactElement {
@@ -68,6 +70,15 @@ function ToolPreview({ tool }: { tool: ToolEntry }): React.ReactElement | null {
       <div className="flex h-full items-center justify-center overflow-hidden bg-cv-bg-elevated p-6 sm:p-10">
         <div className="w-full max-w-[400px] transition-transform duration-slow ease-cv group-hover:-translate-y-1 motion-reduce:transition-none">
           <TikTokCalculatorPreview />
+        </div>
+      </div>
+    );
+  }
+  if (tool.slug === "engagement-rate-calculator") {
+    return (
+      <div className="flex h-full items-center justify-center overflow-hidden bg-cv-bg-elevated p-6 sm:p-10">
+        <div className="w-full max-w-[400px] transition-transform duration-slow ease-cv group-hover:-translate-y-1 motion-reduce:transition-none">
+          <EngagementRatePreview />
         </div>
       </div>
     );
