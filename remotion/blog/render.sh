@@ -4,7 +4,7 @@
 # lib/content/assets.ts). Output goes to remotion/blog/out/ (git-ignored);
 # upload its contents to R2 as-is.
 #
-# Usage: bash remotion/blog/render.sh [all|reddit|horror|shorts|hooks|faceless|motivation|niches-2|channel-ideas|ideas-posts|oct-11|true-crime|tiktok|oct-15|oct-16|oct-17|oct-18|oct-21|oct-22|oct-23]   (default: all)
+# Usage: bash remotion/blog/render.sh [all|reddit|horror|shorts|hooks|faceless|motivation|niches-2|channel-ideas|ideas-posts|oct-11|true-crime|tiktok|oct-15|oct-16|oct-17|oct-18|oct-21|oct-22|oct-23|oct-25]   (default: all)
 # Needs internet (fonts, the R2 gameplay clip) and ImageMagick `convert`.
 set -euo pipefail
 
@@ -204,6 +204,14 @@ if [[ "$WHAT" == all || "$WHAT" == oct-23 ]]; then
   og_from_cover EngagementCover 0 "$DEST/og/blog-good-engagement-rate.jpg"
   npx remotion still "$ENTRY" EngagementOg "$TMP/engagement-og.png"
   convert "$TMP/engagement-og.png" -quality 85 "$DEST/og/tool-engagement-rate-calculator.jpg"
+fi
+
+if [[ "$WHAT" == all || "$WHAT" == oct-25 ]]; then
+  video YouTubeSeoCover "$DEST/blog/youtube-seo/cover.mp4"
+  poster YouTubeSeoCover 0 "$DEST/blog/youtube-seo/cover.webp"
+  og_from_cover YouTubeSeoCover 0 "$DEST/og/blog-youtube-seo.jpg"
+  npx remotion still "$ENTRY" DescriptionOg "$TMP/description-og.png"
+  convert "$TMP/description-og.png" -quality 85 "$DEST/og/tool-youtube-description-generator.jpg"
 fi
 
 find "$DEST" -type f -newer "$ENTRY" -exec ls -lh {} \; 2>/dev/null || find "$DEST" -type f -exec ls -lh {} \;

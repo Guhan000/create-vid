@@ -35,6 +35,7 @@ const IDEAS_TOOL = toolPath("video-ideas-generator");
 const ALGORITHM = postPath("youtube-shorts-algorithm");
 const SHORTS_IDEAS = postPath("youtube-shorts-ideas");
 const CAPTION_TOOL = toolPath("caption-generator");
+const DESCRIPTION_TOOL = toolPath("youtube-description-generator");
 const OG_IMAGE = contentOgImage("tool-hashtag-generator.jpg", "Hashtag generator for TikTok, YouTube Shorts and Instagram Reels - CreatVid");
 
 const PLATFORM_ROWS = [
@@ -332,6 +333,10 @@ export default function HashtagGeneratorPage(): React.ReactElement {
               {" · "}
               <Link href={CAPTION_TOOL} className="text-cv-text-secondary underline-offset-4 hover:text-cv-text-primary hover:underline">
                 Caption generator
+              </Link>
+              {" · "}
+              <Link href={DESCRIPTION_TOOL} className="text-cv-text-secondary underline-offset-4 hover:text-cv-text-primary hover:underline">
+                YouTube description generator
               </Link>
             </p>
           </ContentCTA>

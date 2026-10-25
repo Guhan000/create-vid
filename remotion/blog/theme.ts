@@ -17,6 +17,7 @@ export const C = {
   text3: "#898E97",
   accent: "#E5B83A",
   accentInk: "#17130A",
+  success: "#5FE27A",
   goldMuted: "rgba(201,162,39,0.38)",
   goldWash: "rgba(229,184,58,0.12)",
   grid: "rgba(201,162,39,0.05)",

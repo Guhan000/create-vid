@@ -28,6 +28,8 @@ const HOOK_TOOL = toolPath("hook-generator");
 const HOWTO = postPath("how-to-make-faceless-youtube-shorts");
 const HOOKS_GUIDE = postPath("viral-hooks-for-shorts");
 const HASHTAG_TOOL = toolPath("hashtag-generator");
+const DESCRIPTION_TOOL = toolPath("youtube-description-generator");
+const SEO_GUIDE = postPath("youtube-seo");
 const OG_IMAGE = contentOgImage("tool-youtube-shorts-title-generator.jpg", "YouTube Shorts title generator - CreatVid");
 
 const FAQS = [
@@ -238,6 +240,10 @@ export default function TitleGeneratorPage(): React.ReactElement {
               Where the title fits: how to make faceless Shorts
               <ArrowRight className="size-4" aria-hidden />
             </Link>
+            <Link href={SEO_GUIDE} className="mt-3 flex w-fit items-center gap-1.5 text-body-lg font-semibold text-cv-text-primary underline-offset-4 hover:underline">
+              How YouTube search ranks titles and descriptions
+              <ArrowRight className="size-4" aria-hidden />
+            </Link>
           </Reveal>
           <div className="flex flex-col divide-y divide-cv-border border-y border-cv-border">
             {RULES.map((r, i) => (
@@ -276,6 +282,10 @@ export default function TitleGeneratorPage(): React.ReactElement {
               {" · "}Adding hashtags?{" "}
               <Link href={HASHTAG_TOOL} className="text-cv-text-secondary underline-offset-4 hover:text-cv-text-primary hover:underline">
                 Hashtag generator
+              </Link>
+              {" · "}
+              <Link href={DESCRIPTION_TOOL} className="text-cv-text-secondary underline-offset-4 hover:text-cv-text-primary hover:underline">
+                Description generator
               </Link>
             </p>
           </ContentCTA>

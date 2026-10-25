@@ -12,6 +12,7 @@ import { LengthRule, PayCompare } from "@/app/components/blog/PlatformBlocks";
 import { HookAnatomy, HookExamples, HookFix, ShortBeats, WordBudget } from "@/app/components/blog/ShortsBlocks";
 import { FormatTest, ShortsFormatGrid } from "@/app/components/blog/ShortsIdeasBlocks";
 import { BenchmarkSpread, DenominatorSplit, EngagementGlance, FormatFlip, InteractionGuide, ReplyLift, SizeSplit } from "@/app/components/blog/EngagementBlocks";
+import { MetadataLedger, PhraseTest, SearchSignals, SeoMyths } from "@/app/components/blog/SeoBlocks";
 import { DayByDay, PostingStartTable, SlotTest, StudyMethods, WhereToLook } from "@/app/components/blog/PostingTimeBlocks";
 import { TimeZoneShift } from "@/app/components/blog/PostingTimeZone";
 import { StoryPipeline } from "@/app/components/blog/StoryPipeline";
@@ -88,17 +89,21 @@ const components: MDXComponents = {
   LengthRule,
   MadeForKidsSwitch,
   Meme,
+  MetadataLedger,
   MotivationShape,
   NicheCard,
   ParkourFormats,
   ParkourLayouts,
   PassageTimes,
   PayCompare,
+  PhraseTest,
   PolicyMap,
   PostingStartTable,
   PoolSplit,
   QualityCheck,
   ReplyLift,
+  SearchSignals,
+  SeoMyths,
   ShortBeats,
   ShortsDiagnosis,
   ShortsFormatGrid,

@@ -16,7 +16,7 @@ export type ToolEntry = {
   /** Last material change to the page (YYYY-MM-DD), used as the sitemap lastmod. Live tools only. */
   updatedAt?: string;
   /** Lucide icon name used by ToolIcon. */
-  icon: "reddit" | "script" | "hook" | "calculator" | "message" | "idea" | "title" | "timer" | "moon" | "hash" | "film" | "caption" | "pulse";
+  icon: "reddit" | "script" | "hook" | "calculator" | "message" | "idea" | "title" | "timer" | "moon" | "hash" | "film" | "caption" | "pulse" | "align";
 };
 
 export const TOOLS: ToolEntry[] = [
@@ -153,6 +153,16 @@ export const TOOLS: ToolEntry[] = [
     category: "Channel growth",
     status: "live",
     icon: "pulse",
+  },
+  {
+    slug: "youtube-description-generator",
+    updatedAt: "2026-10-25",
+    name: "YouTube Description Generator",
+    summary: "A description for your video or Short with three opening lines to pick from, chapters checked against YouTube's rules and a 5,000 limit counter.",
+    category: "Writing",
+    status: "live",
+    runsOnServer: true,
+    icon: "align",
   },
 ];
 

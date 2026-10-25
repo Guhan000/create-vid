@@ -38,6 +38,63 @@ export type BlogPost = {
 
 export const POSTS: BlogPost[] = [
   {
+    slug: "youtube-seo",
+    title: "YouTube SEO: How to Rank Videos in Search (2026)",
+    shortTitle: "YouTube SEO",
+    description:
+      "How YouTube search ranks videos in 2026, from YouTube's own pages: what each field does, how to pick the phrase, and a 10-minute routine for every upload.",
+    dek: "Most YouTube SEO advice is guesswork passed from one blog to the next. YouTube has actually published how its search ranks videos. We went through its help pages field by field, separated what's confirmed from what isn't, and turned it into a routine you can run on every upload, Shorts included.",
+    category: "How-to",
+    keywords: [
+      "youtube seo",
+      "how to rank youtube videos",
+      "youtube search ranking",
+      "how to rank on youtube search",
+      "youtube seo 2026",
+      "do youtube tags matter",
+      "youtube keyword research",
+    ],
+    author: "author",
+    publishedAt: "2026-10-25",
+    updatedAt: "2026-10-25",
+    readingMinutes: 10,
+    cover: {
+      video: contentAssetUrl("blog/youtube-seo/cover.mp4"),
+      poster: contentAssetUrl("blog/youtube-seo/cover.webp"),
+      alt: "A YouTube search result for \"cheap meal prep for the week\", with YouTube's three ranking elements highlighted in turn: relevance on the title and description, engagement on watch time for that search, and quality on the channel's videos about the topic",
+    },
+    ogImage: "blog-youtube-seo.jpg",
+    tools: ["youtube-description-generator", "youtube-shorts-title-generator", "hashtag-generator"],
+    modePath: "/faceless-videos",
+    faqs: [
+      {
+        q: "What is YouTube SEO?",
+        a: "It's making a video easy for YouTube search to match to what people type, and worth watching once they click. In practice: choosing one search phrase per video, using it in the title, the first line of the description and the first 30 seconds of the video, and then delivering what the search promised quickly.",
+      },
+      {
+        q: "What matters most for ranking in YouTube search?",
+        a: "YouTube names three elements: relevance, engagement and quality, and says their weight varies by search type. Relevance gets a video considered, through the title, description, tags and what's said in the video. Engagement, including watch time for that particular search, decides whether it holds its place. Quality builds at the channel level, topic by topic.",
+      },
+      {
+        q: "Do tags help YouTube SEO?",
+        a: "Very little. YouTube's help page says tags play a minimal role in discovery and are mainly useful when your topic is commonly misspelled. Add your main phrase and its common misspellings, stay under the 500-character limit, and spend the time on the title, thumbnail and description instead.",
+      },
+      {
+        q: "Does YouTube SEO work for Shorts?",
+        a: "Yes. Shorts show up in YouTube search, and since January 2026 viewers can filter results to Shorts only. The title carries most of the weight on a Short, so put the search phrase there and say it in the first line of the voiceover. Keep the description to a few lines; links in Shorts descriptions aren't clickable.",
+      },
+      {
+        q: "Is YouTube SEO different from Google SEO?",
+        a: "Yes. YouTube ranks on how viewers who searched a phrase actually watch, and it can personalize results from each viewer's history. Google ranks web pages on its own signals, though it shows YouTube videos too, and it can use the chapters in your description as key moments in its results.",
+      },
+    ],
+    cta: {
+      title: "Make the video your search phrase deserves",
+      lead: "Paste a topic. CreatVid writes an original script, records the voice, builds a visual for every line and adds word-by-word captions, then schedules it to YouTube with your title and description.",
+      href: "/dashboard/create/faceless",
+    },
+  },
+  {
     slug: "good-engagement-rate",
     title: "What Is a Good Engagement Rate? (2026 Benchmarks)",
     shortTitle: "Good engagement rate",

@@ -31,6 +31,14 @@ import { SHORTS_PAY_FPS, SHORTS_PAY_FRAMES, ShortsPayCover, ShortsPayOg, type Sh
 import { HashtagOg, SHORTS_IDEAS_FPS, SHORTS_IDEAS_FRAMES, ShortsIdeasCover, VideoIdeasOg, type IdeasToolOgProps } from "./ShortsIdeasCover";
 import { CaptionOg, POSTING_TIME_FPS, POSTING_TIME_FRAMES, PostingTimeCover, type CaptionOgProps } from "./PostingTimeCover";
 import { ENGAGEMENT_FPS, ENGAGEMENT_FRAMES, EngagementCover, EngagementOg, type EngagementOgProps } from "./EngagementCover";
+import { DescriptionOg, YOUTUBE_SEO_FPS, YOUTUBE_SEO_FRAMES, YouTubeSeoCover, type DescriptionOgProps } from "./YouTubeSeoCover";
+
+const DESCRIPTION_TOOL_OG: DescriptionOgProps = {
+  eyebrow: "Free tool · No sign-up",
+  title: "YouTube description generator",
+  accent: "description",
+  subtitle: "Three opening lines with your search phrase first, chapters checked against YouTube's rules and a 5,000 limit counter.",
+};
 
 const ENGAGEMENT_TOOL_OG: EngagementOgProps = {
   eyebrow: "Free tool · No sign-up",
@@ -264,6 +272,8 @@ const BlogRoot: React.FC = () => (
     <Still id="CaptionOg" component={CaptionOg} width={1200} height={630} defaultProps={CAPTION_TOOL_OG} />
     <Composition id="EngagementCover" component={EngagementCover} fps={ENGAGEMENT_FPS} width={1280} height={720} durationInFrames={ENGAGEMENT_FRAMES} />
     <Still id="EngagementOg" component={EngagementOg} width={1200} height={630} defaultProps={ENGAGEMENT_TOOL_OG} />
+    <Composition id="YouTubeSeoCover" component={YouTubeSeoCover} fps={YOUTUBE_SEO_FPS} width={1280} height={720} durationInFrames={YOUTUBE_SEO_FRAMES} />
+    <Still id="DescriptionOg" component={DescriptionOg} width={1200} height={630} defaultProps={DESCRIPTION_TOOL_OG} />
   </>
 );
 
