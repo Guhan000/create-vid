@@ -36,6 +36,8 @@ const NEXT_LINK = "text-caption font-medium text-cv-text-secondary underline-off
 
 function IdeaCard({ idea, index }: { idea: GeneratedIdea; index: number }): React.ReactElement {
   const format = FORMAT_BY_ID[idea.format];
+  // Prefilled ?topic= hand-offs are nofollow: every example idea would otherwise
+  // surface a parameter URL that Google crawls only to drop as a canonical duplicate.
   const q = (params: Record<string, string>) => `?${new URLSearchParams(params).toString()}`;
   return (
     <li className="flex flex-col gap-3 p-5 sm:p-6">
@@ -63,13 +65,13 @@ function IdeaCard({ idea, index }: { idea: GeneratedIdea; index: number }): Reac
       </p>
       <div className="flex flex-col gap-3 border-t border-cv-border pt-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap gap-x-4 gap-y-1">
-          <Link href={`${toolPath("youtube-shorts-script-generator")}${q({ topic: idea.title })}`} className={NEXT_LINK}>
+          <Link href={`${toolPath("youtube-shorts-script-generator")}${q({ topic: idea.title })}`} rel="nofollow" className={NEXT_LINK}>
             Script
           </Link>
-          <Link href={`${toolPath("youtube-shorts-title-generator")}${q({ topic: idea.title, hook: idea.hook })}`} className={NEXT_LINK}>
+          <Link href={`${toolPath("youtube-shorts-title-generator")}${q({ topic: idea.title, hook: idea.hook })}`} rel="nofollow" className={NEXT_LINK}>
             More titles
           </Link>
-          <Link href={`${toolPath("hashtag-generator")}${q({ topic: idea.title })}`} className={NEXT_LINK}>
+          <Link href={`${toolPath("hashtag-generator")}${q({ topic: idea.title })}`} rel="nofollow" className={NEXT_LINK}>
             Hashtags
           </Link>
         </div>
