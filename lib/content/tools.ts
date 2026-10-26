@@ -16,7 +16,7 @@ export type ToolEntry = {
   /** Last material change to the page (YYYY-MM-DD), used as the sitemap lastmod. Live tools only. */
   updatedAt?: string;
   /** Lucide icon name used by ToolIcon. */
-  icon: "reddit" | "script" | "hook" | "calculator" | "message" | "idea" | "title" | "timer" | "moon" | "hash" | "film" | "caption" | "pulse" | "align";
+  icon: "reddit" | "script" | "hook" | "calculator" | "message" | "idea" | "title" | "timer" | "moon" | "hash" | "film" | "caption" | "pulse" | "align" | "user";
 };
 
 export const TOOLS: ToolEntry[] = [
@@ -163,6 +163,16 @@ export const TOOLS: ToolEntry[] = [
     status: "live",
     runsOnServer: true,
     icon: "align",
+  },
+  {
+    slug: "bio-generator",
+    updatedAt: "2026-10-27",
+    name: "Bio Generator",
+    summary: "Six Instagram or TikTok bios in one run, previewed on a profile and counted against each app's limit: 150 characters or 80.",
+    category: "Writing",
+    status: "live",
+    runsOnServer: true,
+    icon: "user",
   },
 ];
 

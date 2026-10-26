@@ -36,6 +36,8 @@ const ALGORITHM = postPath("youtube-shorts-algorithm");
 const SHORTS_IDEAS = postPath("youtube-shorts-ideas");
 const CAPTION_TOOL = toolPath("caption-generator");
 const DESCRIPTION_TOOL = toolPath("youtube-description-generator");
+const BIO_TOOL = toolPath("bio-generator");
+const TIKTOK_ALGORITHM = postPath("tiktok-algorithm");
 const OG_IMAGE = contentOgImage("tool-hashtag-generator.jpg", "Hashtag generator for TikTok, YouTube Shorts and Instagram Reels - CreatVid");
 
 const PLATFORM_ROWS = [
@@ -287,6 +289,10 @@ export default function HashtagGeneratorPage(): React.ReactElement {
               What does decide reach: the Shorts algorithm
               <ArrowRight className="size-4" aria-hidden />
             </Link>
+            <Link href={TIKTOK_ALGORITHM} className="mt-3 flex w-fit items-center gap-1.5 text-body-lg font-semibold text-cv-text-primary underline-offset-4 hover:underline">
+              And on TikTok: how For You ranks videos
+              <ArrowRight className="size-4" aria-hidden />
+            </Link>
           </Reveal>
           <div className="flex flex-col divide-y divide-cv-border border-y border-cv-border">
             {RULES.map((r, i) => (
@@ -337,6 +343,10 @@ export default function HashtagGeneratorPage(): React.ReactElement {
               {" · "}
               <Link href={DESCRIPTION_TOOL} className="text-cv-text-secondary underline-offset-4 hover:text-cv-text-primary hover:underline">
                 YouTube description generator
+              </Link>
+              {" · "}
+              <Link href={BIO_TOOL} className="text-cv-text-secondary underline-offset-4 hover:text-cv-text-primary hover:underline">
+                Bio generator
               </Link>
             </p>
           </ContentCTA>

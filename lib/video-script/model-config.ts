@@ -1,5 +1,5 @@
 /** Workload overrides take precedence; the legacy override remains a rollback switch. */
-export type TextWorkload = "video_script" | "shot_planner" | "voice_director" | "shorts_script" | "hooks" | "titles" | "channel_ideas" | "bedtime" | "hashtags" | "video_ideas" | "captions" | "descriptions" | "visual_qa" | "script_qa";
+export type TextWorkload = "video_script" | "shot_planner" | "voice_director" | "shorts_script" | "hooks" | "titles" | "channel_ideas" | "bedtime" | "hashtags" | "video_ideas" | "captions" | "descriptions" | "bios" | "visual_qa" | "script_qa";
 
 export function textModel(workload: TextWorkload): string {
   return process.env[`OPENAI_${workload.toUpperCase()}_MODEL`]?.trim()

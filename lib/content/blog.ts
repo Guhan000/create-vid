@@ -38,6 +38,118 @@ export type BlogPost = {
 
 export const POSTS: BlogPost[] = [
   {
+    slug: "tiktok-algorithm",
+    title: "How the TikTok Algorithm Works (2026 Guide)",
+    shortTitle: "TikTok algorithm",
+    description:
+      "How TikTok's For You feed ranks videos, from TikTok's own explanations: the three signal groups, why followers aren't a factor, what changed, and 7 myths.",
+    dek: "Most TikTok algorithm advice is one creator's theory repeated until it sounds like fact. TikTok has explained how For You works in its own words. We went back to those explanations, dated every change since, and checked the most repeated claims against what TikTok has actually said.",
+    category: "How-to",
+    keywords: [
+      "tiktok algorithm",
+      "how does the tiktok algorithm work",
+      "tiktok algorithm 2026",
+      "tiktok for you page algorithm",
+      "how to get on the fyp",
+      "does follower count matter on tiktok",
+    ],
+    author: "author",
+    publishedAt: "2026-10-27",
+    updatedAt: "2026-10-27",
+    readingMinutes: 9,
+    cover: {
+      video: contentAssetUrl("blog/tiktok-algorithm/cover.mp4"),
+      poster: contentAssetUrl("blog/tiktok-algorithm/cover.webp"),
+      alt: "The three signal groups TikTok says it uses to rank For You videos, lighting up in turn: user interactions with the strongest weight, video information like captions, sounds and hashtags, and device and account settings with the lowest weight",
+    },
+    ogImage: "blog-tiktok-algorithm.jpg",
+    tools: ["hook-generator", "caption-generator", "bio-generator"],
+    modePath: "/faceless-videos",
+    faqs: [
+      {
+        q: "How does the TikTok algorithm work?",
+        a: "It ranks videos separately for each viewer by how likely they are to enjoy them. TikTok says it uses three groups of signals: the viewer's interactions (what they watch, like, share, comment on and follow), information about the video (captions, sounds, hashtags) and device and account settings, which get the lowest weight.",
+      },
+      {
+        q: "Does follower count matter on TikTok?",
+        a: "Not directly. TikTok says neither follower count nor an account's past high-performing videos are direct factors in what it recommends. Accounts with more followers still tend to get more views, because more people follow them and see their videos in the Following feed.",
+      },
+      {
+        q: "How do I get on the For You page?",
+        a: "Every eligible video can be recommended on For You; there's no separate step to get there. What decides how far it goes is how viewers react, especially whether they watch to the end. Make the first second count, say what the video is about in the caption, and keep it original: unoriginal and duplicated videos are the ones TikTok says it doesn't recommend.",
+      },
+      {
+        q: "Does using #fyp help on TikTok?",
+        a: "TikTok has never said it does. It lists hashtags as information that describes a video, and a tag that every video uses describes nothing. Three to five hashtags that name your actual topic do more, because they help TikTok and searchers understand what the video is.",
+      },
+      {
+        q: "Did the TikTok algorithm change in 2026?",
+        a: "TikTok's US operations moved to a new joint venture in January 2026, which said it would retrain the recommendation algorithm on US user data. As of October 2026 we found no published date or details for that retraining. Viewer controls have changed more visibly, including a control to see less AI-generated content announced in November 2025.",
+      },
+    ],
+    cta: {
+      title: "Give the algorithm something worth recommending",
+      lead: "Paste a topic. CreatVid writes an original script, records the voice, builds a visual for every line and adds word-by-word captions, sized for TikTok.",
+      href: "/dashboard/create/faceless",
+    },
+  },
+  {
+    slug: "instagram-bio-ideas",
+    title: "Instagram Bio Ideas: 50 Examples by Account Type",
+    shortTitle: "Instagram bio ideas",
+    description:
+      "50 Instagram bio ideas sorted by account type, from creators to local shops, plus the formula behind them and what Instagram's search reads in a bio.",
+    dek: "Most bio lists give you a hundred cute lines and no reason to pick one. These 50 are sorted by the kind of account you run, tagged with the move each one makes, and checked against Instagram's 150-character limit, with five weak bios rewritten and the fields around the bio explained.",
+    category: "Ideas",
+    keywords: [
+      "instagram bio ideas",
+      "instagram bio examples",
+      "instagram bio for creators",
+      "good instagram bios",
+      "what to put in instagram bio",
+      "instagram bio for business",
+    ],
+    author: "author",
+    publishedAt: "2026-10-27",
+    updatedAt: "2026-10-27",
+    readingMinutes: 9,
+    cover: {
+      video: contentAssetUrl("blog/instagram-bio-ideas/cover.mp4"),
+      poster: contentAssetUrl("blog/instagram-bio-ideas/cover.webp"),
+      alt: "An Instagram profile header whose bio changes between three examples from the post, a travel account, a recipe account and a local business, with a character counter showing each one under 150",
+    },
+    ogImage: "blog-instagram-bio-ideas.jpg",
+    tools: ["bio-generator", "caption-generator", "hashtag-generator"],
+    modePath: "/faceless-videos",
+    faqs: [
+      {
+        q: "What should I put in my Instagram bio?",
+        a: "What you post and who it's for, first. Then, if there's room, why someone should follow and one next step, like a link or a way to book you. A stranger should be able to tell from the bio alone whether your account is for them.",
+      },
+      {
+        q: "How many characters can an Instagram bio have?",
+        a: "150, counting spaces, line breaks and emoji. Your name, username, category label, contact buttons and up to five links have their own fields, so none of them use bio characters.",
+      },
+      {
+        q: "Do keywords in an Instagram bio help you get found?",
+        a: "Yes. Instagram says the text people type into search is matched against usernames, bios, captions, hashtags and places, and recommends a bio with keywords about who you are and what your profile is about. Say your topic once, in plain words; your name field is a good second place for it.",
+      },
+      {
+        q: "Should I use emoji in my Instagram bio?",
+        a: "One or two, as tone or to mark a line, is fine. Don't let emoji replace words: search can't match them and visitors have to decode them. Avoid \"fancy font\" letters entirely; they're Unicode symbols that search can't read and screen readers often skip.",
+      },
+      {
+        q: "How do I add more than one link to my Instagram bio?",
+        a: "In Edit profile, under Links. Instagram allows up to five links in their own field under the bio. The first shows on your profile and the rest open from it, so put the most important one first and use the bio to say why it's worth tapping.",
+      },
+    ],
+    cta: {
+      title: "Your bio says what you post. Make the videos that prove it.",
+      lead: "Paste a topic. CreatVid writes the script, records the voice, builds a visual for every line and adds word-by-word captions, ready for Reels, TikTok and Shorts.",
+      href: "/dashboard/create/faceless",
+    },
+  },
+  {
     slug: "youtube-seo",
     title: "YouTube SEO: How to Rank Videos in Search (2026)",
     shortTitle: "YouTube SEO",

@@ -13,6 +13,8 @@ import { HookAnatomy, HookExamples, HookFix, ShortBeats, WordBudget } from "@/ap
 import { FormatTest, ShortsFormatGrid } from "@/app/components/blog/ShortsIdeasBlocks";
 import { BenchmarkSpread, DenominatorSplit, EngagementGlance, FormatFlip, InteractionGuide, ReplyLift, SizeSplit } from "@/app/components/blog/EngagementBlocks";
 import { MetadataLedger, PhraseTest, SearchSignals, SeoMyths } from "@/app/components/blog/SeoBlocks";
+import { BioFormula, BioIdeas, BioRewrites, ProfileAnatomy } from "@/app/components/blog/BioBlocks";
+import { FeedRules, ForYouTimeline, SignalGroups, SignalStrength, TikTokMyths, TikTokSources } from "@/app/components/blog/TikTokAlgorithmBlocks";
 import { DayByDay, PostingStartTable, SlotTest, StudyMethods, WhereToLook } from "@/app/components/blog/PostingTimeBlocks";
 import { TimeZoneShift } from "@/app/components/blog/PostingTimeZone";
 import { StoryPipeline } from "@/app/components/blog/StoryPipeline";
@@ -60,6 +62,9 @@ const components: MDXComponents = {
   AiVerdicts,
   AlgoTimeline,
   BenchmarkSpread,
+  BioFormula,
+  BioIdeas,
+  BioRewrites,
   CalcExample,
   Callout,
   CaseTest,
@@ -74,10 +79,12 @@ const components: MDXComponents = {
   EngagementGlance,
   FactLanes,
   FactRewrite,
+  FeedRules,
   Figure,
   FormatCosts,
   FormatFlip,
   FormatTest,
+  ForYouTimeline,
   FourQuestions,
   HookAnatomy,
   HookExamples,
@@ -99,6 +106,7 @@ const components: MDXComponents = {
   PhraseTest,
   PolicyMap,
   PostingStartTable,
+  ProfileAnatomy,
   PoolSplit,
   QualityCheck,
   ReplyLift,
@@ -108,6 +116,8 @@ const components: MDXComponents = {
   ShortsDiagnosis,
   ShortsFormatGrid,
   ShortsFunnel,
+  SignalGroups,
+  SignalStrength,
   SlotTest,
   SizeSplit,
   SourceLadder,
@@ -117,6 +127,8 @@ const components: MDXComponents = {
   StudyMethods,
   TensionCurve,
   TextMeme,
+  TikTokMyths,
+  TikTokSources,
   TimeZoneShift,
   ToolEmbed,
   UploadsTest,

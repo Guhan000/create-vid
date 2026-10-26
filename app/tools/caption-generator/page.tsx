@@ -27,6 +27,8 @@ const DESCRIPTION =
 const HASHTAG_TOOL = toolPath("hashtag-generator");
 const HOOK_TOOL = toolPath("hook-generator");
 const BEST_TIME = postPath("best-time-to-post");
+const BIO_IDEAS = postPath("instagram-bio-ideas");
+const BIO_TOOL = toolPath("bio-generator");
 const ENGAGEMENT = postPath("good-engagement-rate");
 const OG_IMAGE = contentOgImage("tool-caption-generator.jpg", "Caption generator for TikTok and Instagram Reels - CreatVid");
 
@@ -288,6 +290,10 @@ export default function CaptionGeneratorPage(): React.ReactElement {
               What a good engagement rate looks like
               <ArrowRight className="size-4" aria-hidden />
             </Link>
+            <Link href={BIO_IDEAS} className="mt-3 flex w-fit items-center gap-1.5 text-body-lg font-semibold text-cv-text-primary underline-offset-4 hover:underline">
+              50 Instagram bio ideas for the profile behind the post
+              <ArrowRight className="size-4" aria-hidden />
+            </Link>
           </Reveal>
           <div className="flex flex-col divide-y divide-cv-border border-y border-cv-border">
             {MISTAKES.map((m, i) => (
@@ -330,6 +336,10 @@ export default function CaptionGeneratorPage(): React.ReactElement {
               {" · "}
               <Link href={BEST_TIME} className="text-cv-text-secondary underline-offset-4 hover:text-cv-text-primary hover:underline">
                 When to post
+              </Link>
+              {" · "}
+              <Link href={BIO_TOOL} className="text-cv-text-secondary underline-offset-4 hover:text-cv-text-primary hover:underline">
+                Bio generator
               </Link>
             </p>
           </ContentCTA>

@@ -15,6 +15,7 @@ import { VideoIdeasPreview } from "../tools/video-ideas/VideoIdeasPreview";
 import { CaptionPreview } from "../tools/captions/CaptionPreview";
 import { EngagementRatePreview } from "../tools/engagement-rate/EngagementRatePreview";
 import { DescriptionPreview } from "../tools/descriptions/DescriptionPreview";
+import { BioPreview } from "../tools/bios/BioPreview";
 import { buttonClasses } from "../ui/Button";
 import { getTool, toolPath } from "@/lib/content/tools";
 import { cn } from "@/lib/utils";
@@ -282,6 +283,14 @@ const EMBEDS: Record<string, { preview: React.ReactNode; action: string }> = {
       </div>
     ),
     action: "Write my description",
+  },
+  "bio-generator": {
+    preview: (
+      <div className="flex justify-center bg-cv-bg-elevated px-4 py-8 sm:px-8">
+        <BioPreview />
+      </div>
+    ),
+    action: "Write my bio",
   },
   "caption-generator": {
     preview: (
