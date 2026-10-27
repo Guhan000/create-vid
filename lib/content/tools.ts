@@ -9,14 +9,14 @@ export type ToolEntry = {
   name: string;
   /** One line for cards. */
   summary: string;
-  category: "Story tools" | "Writing" | "Channel growth";
+  category: "Story tools" | "Writing" | "Channel growth" | "Video tools";
   status: ToolStatus;
   /** Calls our API (an LLM) instead of running entirely in the browser. */
   runsOnServer?: boolean;
   /** Last material change to the page (YYYY-MM-DD), used as the sitemap lastmod. Live tools only. */
   updatedAt?: string;
   /** Lucide icon name used by ToolIcon. */
-  icon: "reddit" | "script" | "hook" | "calculator" | "message" | "idea" | "title" | "timer" | "moon" | "hash" | "film" | "caption" | "pulse" | "align" | "user";
+  icon: "reddit" | "script" | "hook" | "calculator" | "message" | "idea" | "title" | "timer" | "moon" | "hash" | "film" | "caption" | "pulse" | "align" | "user" | "frame";
 };
 
 export const TOOLS: ToolEntry[] = [
@@ -173,6 +173,15 @@ export const TOOLS: ToolEntry[] = [
     status: "live",
     runsOnServer: true,
     icon: "user",
+  },
+  {
+    slug: "safe-zone-checker",
+    updatedAt: "2026-10-27",
+    name: "Safe Zone Checker",
+    summary: "See what TikTok, Reels and Shorts cover on your vertical video, check a caption or logo on all three at once, and download 1080×1920 templates.",
+    category: "Video tools",
+    status: "live",
+    icon: "frame",
   },
 ];
 

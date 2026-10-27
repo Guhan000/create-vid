@@ -38,6 +38,63 @@ export type BlogPost = {
 
 export const POSTS: BlogPost[] = [
   {
+    slug: "vertical-video-size",
+    title: "Vertical Video Size: TikTok, Reels & Shorts 2026",
+    shortTitle: "Vertical video size",
+    description:
+      "The right size, length and export settings for TikTok, Instagram Reels and YouTube Shorts in 2026, plus the one area of the frame no app covers.",
+    dek: "All three apps say 9:16, then disagree on nearly everything else: how long a video can run, what the buttons cover and where your cover gets cropped. We checked every rule against the apps' own help and ad spec pages and turned them into one file that works on all three.",
+    category: "How-to",
+    keywords: [
+      "vertical video size",
+      "tiktok video size",
+      "instagram reels size",
+      "youtube shorts size",
+      "9:16 video resolution",
+      "how long can a youtube short be",
+      "instagram reels length",
+    ],
+    author: "author",
+    publishedAt: "2026-10-27",
+    updatedAt: "2026-10-27",
+    readingMinutes: 8,
+    cover: {
+      video: contentAssetUrl("blog/vertical-video-size/cover.mp4"),
+      poster: contentAssetUrl("blog/vertical-video-size/cover.webp"),
+      alt: "A 1080 by 1920 vertical frame with the areas TikTok, Instagram Reels and YouTube Shorts cover shaded in turn, and the 768 by 960 box none of them covers",
+    },
+    ogImage: "blog-vertical-video-size.jpg",
+    tools: ["safe-zone-checker", "words-to-minutes-calculator"],
+    modePath: "/faceless-videos",
+    faqs: [
+      {
+        q: "What size is a TikTok video?",
+        a: "1080 × 1920 pixels, a 9:16 vertical frame. TikTok's ad specs accept vertical video from 540 × 960, but 1080 × 1920 is the size to export at. Keep text out of the top 240 px, the bottom 660 px and 120 px on each side, where TikTok's buttons and caption sit.",
+      },
+      {
+        q: "What is the size of an Instagram Reel?",
+        a: "1080 × 1920 pixels at 9:16. Meta's ad specs recommend 1440 × 2560, the same shape at a higher resolution, so either works. On your profile grid the Reel's cover is cropped to 3:4, which cuts 240 px from the top and bottom of a 1080 × 1920 frame.",
+      },
+      {
+        q: "What size are YouTube Shorts?",
+        a: "1080 × 1920 pixels. A Short can be vertical or square and up to three minutes long, and YouTube says Shorts upload at a maximum resolution of 1080p. A horizontal 16:9 video is never treated as a Short, whatever its length.",
+      },
+      {
+        q: "How long can a YouTube Short be?",
+        a: "Three minutes, for videos uploaded on or after October 15, 2024. A vertical or square video over three minutes is published as a regular video. Shorts over one minute that have an active copyright claim of any kind are blocked worldwide, so check music rights on longer Shorts.",
+      },
+      {
+        q: "Should I upload vertical videos in 4K?",
+        a: "Not for Shorts: YouTube caps Shorts uploads at 1080p, so a 4K file just takes longer to upload. Meta recommends 1440 × 2560 for Reels ads, so a higher-resolution Reel does no harm. If you shot in 4K, keep it for editing and export the master at 1080 × 1920.",
+      },
+    ],
+    cta: {
+      title: "Vertical videos at the right size, every time",
+      lead: "Paste a topic. CreatVid writes an original script, records the voice, builds a visual for every line and renders a 1080 × 1920 video with word-by-word captions, ready for TikTok, Reels or Shorts.",
+      href: "/dashboard/create/faceless",
+    },
+  },
+  {
     slug: "tiktok-algorithm",
     title: "How the TikTok Algorithm Works (2026 Guide)",
     shortTitle: "TikTok algorithm",

@@ -14,6 +14,7 @@ import { FormatTest, ShortsFormatGrid } from "@/app/components/blog/ShortsIdeasB
 import { BenchmarkSpread, DenominatorSplit, EngagementGlance, FormatFlip, InteractionGuide, ReplyLift, SizeSplit } from "@/app/components/blog/EngagementBlocks";
 import { MetadataLedger, PhraseTest, SearchSignals, SeoMyths } from "@/app/components/blog/SeoBlocks";
 import { BioFormula, BioIdeas, BioRewrites, ProfileAnatomy } from "@/app/components/blog/BioBlocks";
+import { ExportSettings, FrameMap, LengthBands, SpecSheet, SpecTimeline } from "@/app/components/blog/VideoSizeBlocks";
 import { FeedRules, ForYouTimeline, SignalGroups, SignalStrength, TikTokMyths, TikTokSources } from "@/app/components/blog/TikTokAlgorithmBlocks";
 import { DayByDay, PostingStartTable, SlotTest, StudyMethods, WhereToLook } from "@/app/components/blog/PostingTimeBlocks";
 import { TimeZoneShift } from "@/app/components/blog/PostingTimeZone";
@@ -77,11 +78,13 @@ const components: MDXComponents = {
   DayByDay,
   DenominatorSplit,
   EngagementGlance,
+  ExportSettings,
   FactLanes,
   FactRewrite,
   FeedRules,
   Figure,
   FormatCosts,
+  FrameMap,
   FormatFlip,
   FormatTest,
   ForYouTimeline,
@@ -93,6 +96,7 @@ const components: MDXComponents = {
   InteractionGuide,
   KeyTakeaways,
   KidsTimeline,
+  LengthBands,
   LengthRule,
   MadeForKidsSwitch,
   Meme,
@@ -120,6 +124,8 @@ const components: MDXComponents = {
   SignalStrength,
   SlotTest,
   SizeSplit,
+  SpecSheet,
+  SpecTimeline,
   SourceLadder,
   Step,
   Steps,

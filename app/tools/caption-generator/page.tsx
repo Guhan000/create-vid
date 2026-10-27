@@ -28,6 +28,7 @@ const HASHTAG_TOOL = toolPath("hashtag-generator");
 const HOOK_TOOL = toolPath("hook-generator");
 const BEST_TIME = postPath("best-time-to-post");
 const BIO_IDEAS = postPath("instagram-bio-ideas");
+const SAFE_ZONES = toolPath("safe-zone-checker");
 const BIO_TOOL = toolPath("bio-generator");
 const ENGAGEMENT = postPath("good-engagement-rate");
 const OG_IMAGE = contentOgImage("tool-caption-generator.jpg", "Caption generator for TikTok and Instagram Reels - CreatVid");
@@ -266,6 +267,10 @@ export default function CaptionGeneratorPage(): React.ReactElement {
             </p>
             <Link href="/faceless-videos" className="mt-4 inline-flex items-center gap-1.5 text-body font-semibold text-cv-text-primary underline-offset-4 hover:underline">
               See videos with word-by-word captions
+              <ArrowRight className="size-4" aria-hidden />
+            </Link>
+            <Link href={SAFE_ZONES} className="mt-2 flex w-fit items-center gap-1.5 text-body font-semibold text-cv-text-primary underline-offset-4 hover:underline">
+              Check on-screen captions clear each app&apos;s buttons
               <ArrowRight className="size-4" aria-hidden />
             </Link>
           </div>

@@ -34,6 +34,14 @@ import { ENGAGEMENT_FPS, ENGAGEMENT_FRAMES, EngagementCover, EngagementOg, type 
 import { DescriptionOg, YOUTUBE_SEO_FPS, YOUTUBE_SEO_FRAMES, YouTubeSeoCover, type DescriptionOgProps } from "./YouTubeSeoCover";
 import { BIO_FPS, BIO_FRAMES, BioOg, InstagramBioCover, type BioOgProps } from "./BioCover";
 import { TIKTOK_ALGO_FPS, TIKTOK_ALGO_FRAMES, TikTokAlgorithmCover } from "./TikTokAlgorithmCover";
+import { SafeZoneOg, VIDEO_SIZE_FPS, VIDEO_SIZE_FRAMES, VideoSizeCover, type SafeZoneOgProps } from "./VideoSizeCover";
+
+const SAFE_ZONE_TOOL_OG: SafeZoneOgProps = {
+  eyebrow: "Free tool · No sign-up",
+  title: "Safe zone checker",
+  accent: "Safe zone",
+  subtitle: "See what TikTok, Reels and Shorts cover on your video, and check captions on all three at once.",
+};
 
 const BIO_TOOL_OG: BioOgProps = {
   eyebrow: "Free tool · No sign-up",
@@ -286,6 +294,8 @@ const BlogRoot: React.FC = () => (
     <Composition id="InstagramBioCover" component={InstagramBioCover} fps={BIO_FPS} width={1280} height={720} durationInFrames={BIO_FRAMES} />
     <Still id="BioOg" component={BioOg} width={1200} height={630} defaultProps={BIO_TOOL_OG} />
     <Composition id="TikTokAlgorithmCover" component={TikTokAlgorithmCover} fps={TIKTOK_ALGO_FPS} width={1280} height={720} durationInFrames={TIKTOK_ALGO_FRAMES} />
+    <Composition id="VideoSizeCover" component={VideoSizeCover} fps={VIDEO_SIZE_FPS} width={1280} height={720} durationInFrames={VIDEO_SIZE_FRAMES} />
+    <Still id="SafeZoneOg" component={SafeZoneOg} width={1200} height={630} defaultProps={SAFE_ZONE_TOOL_OG} />
   </>
 );
 

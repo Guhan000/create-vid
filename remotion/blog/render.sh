@@ -4,7 +4,7 @@
 # lib/content/assets.ts). Output goes to remotion/blog/out/ (git-ignored);
 # upload its contents to R2 as-is.
 #
-# Usage: bash remotion/blog/render.sh [all|reddit|horror|shorts|hooks|faceless|motivation|niches-2|channel-ideas|ideas-posts|oct-11|true-crime|tiktok|oct-15|oct-16|oct-17|oct-18|oct-21|oct-22|oct-23|oct-25|oct-27]   (default: all)
+# Usage: bash remotion/blog/render.sh [all|reddit|horror|shorts|hooks|faceless|motivation|niches-2|channel-ideas|ideas-posts|oct-11|true-crime|tiktok|oct-15|oct-16|oct-17|oct-18|oct-21|oct-22|oct-23|oct-25|oct-27|vertical-video]   (default: all)
 # Needs internet (fonts, the R2 gameplay clip) and ImageMagick `convert`.
 set -euo pipefail
 
@@ -223,6 +223,14 @@ if [[ "$WHAT" == all || "$WHAT" == oct-27 ]]; then
   og_from_cover TikTokAlgorithmCover 0 "$DEST/og/blog-tiktok-algorithm.jpg"
   npx remotion still "$ENTRY" BioOg "$TMP/bio-og.png"
   convert "$TMP/bio-og.png" -quality 85 "$DEST/og/tool-bio-generator.jpg"
+fi
+
+if [[ "$WHAT" == all || "$WHAT" == vertical-video ]]; then
+  video VideoSizeCover "$DEST/blog/vertical-video-size/cover.mp4"
+  poster VideoSizeCover 0 "$DEST/blog/vertical-video-size/cover.webp"
+  og_from_cover VideoSizeCover 0 "$DEST/og/blog-vertical-video-size.jpg"
+  npx remotion still "$ENTRY" SafeZoneOg "$TMP/safe-zone-og.png"
+  convert "$TMP/safe-zone-og.png" -quality 85 "$DEST/og/tool-safe-zone-checker.jpg"
 fi
 
 find "$DEST" -type f -newer "$ENTRY" -exec ls -lh {} \; 2>/dev/null || find "$DEST" -type f -exec ls -lh {} \;

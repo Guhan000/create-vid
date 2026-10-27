@@ -1,0 +1,104 @@
+Make vertical videos **1080 × 1920 pixels (9:16), no longer than 3 minutes, exported as an MP4 with H.264 video and AAC audio** at the frame rate you shot in. That one file fits TikTok, Instagram Reels and YouTube Shorts. Then keep text and faces inside the 768 × 960 box that starts 120 px from the left and 288 px from the top: it's the only part of the frame none of the three apps covers. Below are the specs for each app, what each length means, the export settings, and what changed in 2026, including Instagram's new 90-minute Features.
+
+<KeyTakeaways
+  items={[
+    "1080 × 1920 at 9:16 is the size for all three apps. Shorts upload at 1080p at most, so a 4K file adds nothing there.",
+    "Three minutes is the longest length that works everywhere: after it, a vertical video on YouTube is no longer a Short. TikTok only pays per view for videos over a minute.",
+    "Keep text inside a 768 × 960 px box, 120 px from the left and 288 px from the top. Every app covers something outside it.",
+    "Instagram's new Features format (October 2026) is horizontal and up to 90 minutes. Reels don't change: they stay 9:16.",
+  ]}
+/>
+
+## TikTok, Reels and Shorts video size at a glance
+
+<SpecSheet />
+
+All three are built around the same 9:16 frame, and 1080 × 1920 is the size to export. YouTube also accepts a square video as a Short. Meta's ad specs recommend 1440 × 2560 for Reels, the same shape at a higher resolution, and TikTok's ad specs accept vertical video from 540 × 960 up. Neither changes the advice: one 1080 × 1920 file is sharp on every app.
+
+## Why 1080 × 1920 is the right size
+
+It's full HD turned on its side, and it's the most YouTube takes for a Short: the Shorts help page says Shorts upload at a maximum resolution of 1080p. A 4K vertical file just takes longer to upload. If you shot in 4K, edit in 4K, then export the master at 1080 × 1920. Going the other way doesn't work: stretching 720p footage to 1080 × 1920 makes a bigger file, not a sharper picture.
+
+Two shape mistakes cost more than resolution does:
+
+- **Black bars added in the edit.** YouTube's own advice is to avoid adding padding or black bars to the video, because the player sizes itself to the video. The same goes for the other two: a 9:16 video with bars baked in looks smaller on every phone.
+- **A horizontal video posted as-is.** On YouTube, a video only counts as a Short if it's vertical or square, so a 16:9 upload goes out as a regular video. On TikTok and Reels it posts, but fills only a strip across the middle of a phone held upright. Reframe it to 9:16 instead; our [Minecraft parkour guide](/blog/how-to-make-minecraft-parkour-videos) has the crop math for turning 16:9 gameplay into a vertical frame.
+
+## How long can a TikTok, Reel or Short be?
+
+Each app draws its lines in different places, and the lines decide more than whether a video uploads:
+
+<LengthBands />
+
+**YouTube Shorts** can run up to three minutes. Since October 15, 2024, any vertical or square upload up to three minutes is a Short; longer ones are published as regular videos, even if they're vertical. The catch is copyright: a Short over one minute with an active copyright claim of any kind is blocked worldwide, though the channel isn't penalized. Most songs in the Shorts audio library can be used for up to 90 seconds of a three-minute Short, and some only for 60 or 30.
+
+**Instagram Reels** went from 90 seconds to three minutes in January 2025. Longer Reels exist too: Meta's ad guide says ads can be up to 15 minutes, "similar to organic Reels". Three minutes is still the length to plan for if the same file goes to Shorts.
+
+**TikTok** has allowed 10-minute videos since 2022, and that's the limit most accounts work with. In May 2024 it tested 60-minute uploads with a small random group and said it had no immediate plans to roll them out more widely, so some accounts may see a longer limit than others. For pay, length matters more than the limit: Creator Rewards only counts videos over one minute. Our [TikTok vs Shorts vs Reels pay comparison](/blog/tiktok-vs-youtube-shorts-vs-reels-pay) shows which lengths earn on which app.
+
+To plan a length before you record, paste the script into the [words to minutes calculator](/tools/words-to-minutes-calculator). It times the script at real speaking paces and flags anything over the three-minute line.
+
+## Where the apps cover your video
+
+Every app draws its interface on top of the video: buttons down the right, the account name, caption and sound across the bottom, and a bar at the top. Those areas are the **safe zone** margins, and each company publishes its own for ads. Lay the three on one frame and take the tightest edge on each side:
+
+<FrameMap />
+
+Each app guards a different edge. TikTok's standard safe zone file keeps 120 px clear on both sides, plus a 180 px column for its buttons from 840 px down. Meta asks for 14% of the top, 35% of the bottom and 6% of each side. Google's Shorts overlay has the widest right margin, 192 px, for the like, comment and share buttons. Where one app is lenient another is strict, which is why the box that works everywhere is smaller than any single app's.
+
+Two habits from TV and desktop editing break here. Lower-third captions land in the band where all three apps show the account name and post caption. And a logo tucked into a top corner falls inside the top margin on every app.
+
+<Callout type="tip" title="Captions in CreatVid">
+  CreatVid's caption settings have three placements. Center puts captions at the middle of the frame, clear of the bottom band all three apps cover. Bottom sits lower, in the band where the apps show the account name and post caption.
+</Callout>
+
+To check a frame of your own, drop it into the safe zone checker. It shows each app's zones over your video, tests a caption or logo on all three at once and downloads the zones as a PNG template for your editor:
+
+<ToolEmbed slug="safe-zone-checker" />
+
+## Covers and the Instagram profile grid
+
+Since January 2025 Instagram's profile grid has used tall 3:4 tiles instead of squares. Each Reel's cover is cropped to 3:4 from the middle, so on a 1080 × 1920 cover the grid shows the band from 240 to 1,680 px down and drops the rest.
+
+That works in your favour if you follow the safe box. Its top edge (288 px) and bottom edge (1,248 px) both sit inside the grid crop, so a cover title placed in it is readable in the feed and on your profile. A title near the top of the frame, where it's tempting to put one, is cut off on the grid and hidden by the top bar in the feed.
+
+## Export settings that survive the upload
+
+Every app re-encodes what you upload, so the goal is a clean master, not the biggest file. YouTube is the only one of the three that publishes recommended upload settings, and they're safe for TikTok and Instagram too:
+
+<ExportSettings />
+
+<Steps>
+  <Step n={1} title="Set the project before you add anything">
+    1080 × 1920, at the frame rate of your footage. Changing the canvas later can shift every caption and crop you've already placed.
+  </Step>
+  <Step n={2} title="Export the master once">
+    MP4, H.264, AAC at 48 kHz, around 8 Mbps for 30 fps or 12 Mbps for 60. Look for a "fast start" or "web optimized" box and tick it.
+  </Step>
+  <Step n={3} title="Upload the same file everywhere">
+    No per-app versions unless a rule forces one. The usual case: a 2-minute video with music that gets a copyright claim on YouTube, where Shorts needs a cut under a minute.
+  </Step>
+</Steps>
+
+## What changed in 2025 and 2026
+
+<SpecTimeline />
+
+The newest change is Instagram's. On October 26, 2026, Adam Mosseri and Instagram's VP of product Tessa Lyons announced **Features**: horizontal videos of up to 90 minutes, being tested with select US creators after a trial in Brazil, and shown on Instagram's TV app as well as on phones. It's aimed at podcasters, comedians and other creators who make long videos.
+
+For vertical video, it changes nothing yet. Reels stay 9:16, and the clips that point viewers to a Feature play as Reels. If you test Features, make two masters: a 16:9 export for the Feature, and 9:16 cuts at 1080 × 1920 for the Reels that promote it.
+
+## Before you upload
+
+- **Size:** 1080 × 1920, 9:16, no bars added in the edit.
+- **Length:** three minutes or less, and over one minute if TikTok pay matters. Shorts over a minute need clean music rights.
+- **Text:** inside the 768 × 960 box, and nothing wide in its bottom-right corner, where TikTok's buttons reach in.
+- **Cover:** title in the middle of the frame, so the 3:4 grid crop keeps it.
+- **File:** MP4, H.264, AAC, at the frame rate you shot in.
+- **Post text:** the caption under the video isn't part of the file. The [caption generator](/tools/caption-generator) writes one for TikTok and Reels.
+
+If you're making several of these a week, the size and placement are the easy part to get wrong and the tedious part to get right. CreatVid renders every vertical video at 1080 × 1920 with the script, voice, visuals and word-by-word captions done, so you start from a finished master. See how it works on the [faceless video generator](/faceless-videos) page, or follow our guide to [making faceless YouTube Shorts](/blog/how-to-make-faceless-youtube-shorts).
+
+<Callout type="note" title="Sources">
+YouTube Help: [three-minute Shorts](https://support.google.com/youtube/answer/15424877) (October 15, 2024 and December 8, 2025 dates, the copyright claim rule, music limits), [creating Shorts](https://support.google.com/youtube/answer/10059070) (1080p maximum), [upload limits](https://support.google.com/youtube/answer/71673) (256 GB or 12 hours), [aspect ratios](https://support.google.com/youtube/answer/6375112) (no padding or bars) and [recommended upload encoding settings](https://support.google.com/youtube/answer/1722171). Meta: [Instagram Reels ads guide](https://www.facebook.com/business/ads-guide/update/video/instagram-reels) (1440 × 2560, 15 minutes, 4 GB, the 14/35/6% safe zone). TikTok: [Auction In-Feed Ads specs](https://ads.tiktok.com/help/article/tiktok-auction-in-feed-ads) (540 × 960 minimum, 500 MB, the standard safe zone file). Google: [About video ad specs](https://support.google.com/google-ads/answer/13547298) (the vertical safe zone overlay). Reels at three minutes and the rectangular grid: [Engadget, January 18, 2025](https://www.engadget.com/social-media/instagram-swoops-in-with-3-minute-reels-and-rectangular-profile-grids-as-the-tiktok-ban-gets-real-201316339.html). The 3:4 center crop: [Kapwing](https://www.kapwing.com/resources/instagrams-new-grid-layout-size-and-dimensions-2025/). TikTok's 10-minute limit: [NBC News, February 28, 2022](https://www.nbcnews.com/pop-culture/pop-culture-news/tiktok-will-now-let-users-post-videos-10-minutes-long-rcna17965); its 60-minute test: [CBS News, May 2024](https://www.cbsnews.com/news/tiktok-60-minute-videos-posing-potential-threat-to-youtube). Instagram Features: [The National, October 26, 2026](https://www.thenationalnews.com/future/technology/2026/10/26/instagram-video-length-adam-mosseri/) and [The A.V. Club](https://www.avclub.com/instagram-90-minute-horizontal-long-form-videos-rollout). Specs checked October 27, 2026.
+</Callout>
