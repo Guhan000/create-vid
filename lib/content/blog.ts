@@ -38,6 +38,62 @@ export type BlogPost = {
 
 export const POSTS: BlogPost[] = [
   {
+    slug: "youtube-thumbnail-size",
+    title: "YouTube Thumbnail Size 2026: Videos, Shorts & 4K",
+    shortTitle: "YouTube thumbnail size",
+    description:
+      "YouTube thumbnails are now 3840 × 2160 and up to 50 MB. The 2026 sizes for videos, Shorts and podcasts, the 4:5 rule and how to read your CTR.",
+    dek: "Most thumbnail guides still say 1280 × 720 and 2 MB. YouTube changed both, added custom thumbnails for Shorts, and quietly swaps the thumbnail on some vertical videos. We went through YouTube's own help pages to get every number right, then looked at the size that matters most: the one viewers actually see.",
+    category: "How-to",
+    keywords: [
+      "youtube thumbnail size",
+      "youtube thumbnail dimensions",
+      "youtube shorts thumbnail size",
+      "youtube thumbnail file size limit",
+      "youtube thumbnail aspect ratio",
+      "youtube thumbnail resolution",
+    ],
+    author: "author",
+    publishedAt: "2026-10-28",
+    updatedAt: "2026-10-28",
+    readingMinutes: 8,
+    cover: {
+      video: contentAssetUrl("blog/youtube-thumbnail-size/cover.mp4"),
+      poster: contentAssetUrl("blog/youtube-thumbnail-size/cover.webp"),
+      alt: "A sample YouTube thumbnail shrinking from its 3840 by 2160 upload size to the phone feed, the Home page and the 168 pixel Up next column, with its size at each step",
+    },
+    ogImage: "blog-youtube-thumbnail-size.jpg",
+    tools: ["youtube-thumbnail-preview", "youtube-shorts-title-generator"],
+    modePath: "/faceless-videos",
+    faqs: [
+      {
+        q: "What size is a YouTube thumbnail?",
+        a: "3840 × 2160 pixels, a 16:9 image, saved as a JPG or PNG. The minimum is 640 pixels wide. YouTube's help page recommends making it as large as possible, because the same image is used as the preview in the embedded player.",
+      },
+      {
+        q: "What size is a YouTube Shorts thumbnail?",
+        a: "2160 × 3840 pixels at 9:16, with a minimum height of 640 pixels. Custom Shorts thumbnails can only be added in YouTube Studio on a computer, from a verified account, and they show on the Home page and your channel's Shorts tab, not in the Shorts feed.",
+      },
+      {
+        q: "What is the file size limit for a YouTube thumbnail?",
+        a: "50 MB when you upload in YouTube Studio on a computer, and 2 MB from the phone app, or 10 MB for podcast thumbnails. The limit depends on where you upload, so a file the app rejects will often upload fine on a computer.",
+      },
+      {
+        q: "Is 1280 × 720 still a good thumbnail size?",
+        a: "It works and uploads anywhere, but it's no longer what YouTube recommends. Use 3840 × 2160 if you upload on a computer. Keep 1280 × 720 as the floor if you A/B test: one option smaller than that drops every option in the test to 854 × 480.",
+      },
+      {
+        q: "Why is YouTube showing a different thumbnail on my vertical video?",
+        a: "A vertical video with a 16:9 custom thumbnail gets an automatically generated 4:5 thumbnail on the Home, Explore and Subscriptions pages. Your own thumbnail still shows in the watch feed, watch history and on computers and TVs. Upload a 9:16 thumbnail to have it shown everywhere.",
+      },
+    ],
+    cta: {
+      title: "Spend your time on the thumbnail, not the edit",
+      lead: "Paste a topic. CreatVid writes an original script, records the voice, builds a visual for every line and renders the video with captions, in 16:9 or 9:16, ready to schedule to YouTube.",
+      href: "/dashboard/create/faceless",
+    },
+  },
+  {
     slug: "vertical-video-size",
     title: "Vertical Video Size: TikTok, Reels & Shorts 2026",
     shortTitle: "Vertical video size",

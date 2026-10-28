@@ -35,6 +35,14 @@ import { DescriptionOg, YOUTUBE_SEO_FPS, YOUTUBE_SEO_FRAMES, YouTubeSeoCover, ty
 import { BIO_FPS, BIO_FRAMES, BioOg, InstagramBioCover, type BioOgProps } from "./BioCover";
 import { TIKTOK_ALGO_FPS, TIKTOK_ALGO_FRAMES, TikTokAlgorithmCover } from "./TikTokAlgorithmCover";
 import { SafeZoneOg, VIDEO_SIZE_FPS, VIDEO_SIZE_FRAMES, VideoSizeCover, type SafeZoneOgProps } from "./VideoSizeCover";
+import { THUMB_FPS, THUMB_FRAMES, ThumbnailSizeCover, ThumbnailToolOg, type ThumbnailOgProps } from "./ThumbnailCover";
+
+const THUMBNAIL_TOOL_OG: ThumbnailOgProps = {
+  eyebrow: "Free tool · No sign-up",
+  title: "YouTube thumbnail preview",
+  accent: "thumbnail",
+  subtitle: "See it on Home, Search, Up next and the phone feed, compare up to three, and check it against YouTube's rules.",
+};
 
 const SAFE_ZONE_TOOL_OG: SafeZoneOgProps = {
   eyebrow: "Free tool · No sign-up",
@@ -296,6 +304,8 @@ const BlogRoot: React.FC = () => (
     <Composition id="TikTokAlgorithmCover" component={TikTokAlgorithmCover} fps={TIKTOK_ALGO_FPS} width={1280} height={720} durationInFrames={TIKTOK_ALGO_FRAMES} />
     <Composition id="VideoSizeCover" component={VideoSizeCover} fps={VIDEO_SIZE_FPS} width={1280} height={720} durationInFrames={VIDEO_SIZE_FRAMES} />
     <Still id="SafeZoneOg" component={SafeZoneOg} width={1200} height={630} defaultProps={SAFE_ZONE_TOOL_OG} />
+    <Composition id="ThumbnailSizeCover" component={ThumbnailSizeCover} fps={THUMB_FPS} width={1280} height={720} durationInFrames={THUMB_FRAMES} />
+    <Still id="ThumbnailToolOg" component={ThumbnailToolOg} width={1200} height={630} defaultProps={THUMBNAIL_TOOL_OG} />
   </>
 );
 

@@ -4,7 +4,7 @@
 # lib/content/assets.ts). Output goes to remotion/blog/out/ (git-ignored);
 # upload its contents to R2 as-is.
 #
-# Usage: bash remotion/blog/render.sh [all|reddit|horror|shorts|hooks|faceless|motivation|niches-2|channel-ideas|ideas-posts|oct-11|true-crime|tiktok|oct-15|oct-16|oct-17|oct-18|oct-21|oct-22|oct-23|oct-25|oct-27|vertical-video]   (default: all)
+# Usage: bash remotion/blog/render.sh [all|reddit|horror|shorts|hooks|faceless|motivation|niches-2|channel-ideas|ideas-posts|oct-11|true-crime|tiktok|oct-15|oct-16|oct-17|oct-18|oct-21|oct-22|oct-23|oct-25|oct-27|vertical-video|thumbnails]   (default: all)
 # Needs internet (fonts, the R2 gameplay clip) and ImageMagick `convert`.
 set -euo pipefail
 
@@ -231,6 +231,14 @@ if [[ "$WHAT" == all || "$WHAT" == vertical-video ]]; then
   og_from_cover VideoSizeCover 0 "$DEST/og/blog-vertical-video-size.jpg"
   npx remotion still "$ENTRY" SafeZoneOg "$TMP/safe-zone-og.png"
   convert "$TMP/safe-zone-og.png" -quality 85 "$DEST/og/tool-safe-zone-checker.jpg"
+fi
+
+if [[ "$WHAT" == all || "$WHAT" == thumbnails ]]; then
+  video ThumbnailSizeCover "$DEST/blog/youtube-thumbnail-size/cover.mp4"
+  poster ThumbnailSizeCover 0 "$DEST/blog/youtube-thumbnail-size/cover.webp"
+  og_from_cover ThumbnailSizeCover 0 "$DEST/og/blog-youtube-thumbnail-size.jpg"
+  npx remotion still "$ENTRY" ThumbnailToolOg "$TMP/thumbnail-og.png"
+  convert "$TMP/thumbnail-og.png" -quality 85 "$DEST/og/tool-youtube-thumbnail-preview.jpg"
 fi
 
 find "$DEST" -type f -newer "$ENTRY" -exec ls -lh {} \; 2>/dev/null || find "$DEST" -type f -exec ls -lh {} \;

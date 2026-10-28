@@ -30,6 +30,7 @@ const HOOKS_GUIDE = postPath("viral-hooks-for-shorts");
 const HASHTAG_TOOL = toolPath("hashtag-generator");
 const DESCRIPTION_TOOL = toolPath("youtube-description-generator");
 const SEO_GUIDE = postPath("youtube-seo");
+const THUMB_TOOL = toolPath("youtube-thumbnail-preview");
 const OG_IMAGE = contentOgImage("tool-youtube-shorts-title-generator.jpg", "YouTube Shorts title generator - CreatVid");
 
 const FAQS = [
@@ -127,7 +128,7 @@ export default function TitleGeneratorPage(): React.ReactElement {
             YouTube Shorts <span className="text-cv-accent">title</span> generator
           </h1>
           <p className="mt-5 max-w-[640px] text-lg leading-relaxed text-cv-text-secondary [text-wrap:pretty]">
-            Type what your Short is about and get {TITLE_COUNT} titles, one per style, each marked for search or the feed and counted against YouTube&apos;s limit. Add your hook and none of them will repeat it.
+            Type what your Short is about and get {`${TITLE_COUNT} titles`}, one per style, each marked for search or the feed and counted against YouTube&apos;s limit. Add your hook and none of them will repeat it.
           </p>
           <ul className="mt-6 flex flex-wrap gap-x-6 gap-y-2">
             {[`${TITLE_COUNT} styles, not ${TITLE_COUNT} rewrites`, "Written around your hook", "Free, nothing to sign up for"].map((p) => (
@@ -242,6 +243,10 @@ export default function TitleGeneratorPage(): React.ReactElement {
             </Link>
             <Link href={SEO_GUIDE} className="mt-3 flex w-fit items-center gap-1.5 text-body-lg font-semibold text-cv-text-primary underline-offset-4 hover:underline">
               How YouTube search ranks titles and descriptions
+              <ArrowRight className="size-4" aria-hidden />
+            </Link>
+            <Link href={THUMB_TOOL} className="mt-3 flex w-fit items-center gap-1.5 text-body-lg font-semibold text-cv-text-primary underline-offset-4 hover:underline">
+              Preview your title next to its thumbnail
               <ArrowRight className="size-4" aria-hidden />
             </Link>
           </Reveal>

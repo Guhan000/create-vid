@@ -27,6 +27,7 @@ const DESCRIPTION =
 const TITLE_TOOL = toolPath("youtube-shorts-title-generator");
 const HASHTAG_TOOL = toolPath("hashtag-generator");
 const SEO_POST = postPath("youtube-seo");
+const THUMB_GUIDE = postPath("youtube-thumbnail-size");
 const OG_IMAGE = contentOgImage("tool-youtube-description-generator.jpg", "YouTube description generator - CreatVid");
 
 const HOW = [
@@ -363,6 +364,10 @@ export default function DescriptionGeneratorPage(): React.ReactElement {
             </p>
             <Link href={SEO_POST} className="mt-6 inline-flex items-center gap-1.5 text-body-lg font-semibold text-cv-text-primary underline-offset-4 hover:underline">
               YouTube SEO: how search ranks videos
+              <ArrowRight className="size-4" aria-hidden />
+            </Link>
+            <Link href={THUMB_GUIDE} className="mt-3 flex w-fit items-center gap-1.5 text-body-lg font-semibold text-cv-text-primary underline-offset-4 hover:underline">
+              YouTube thumbnail size and rules
               <ArrowRight className="size-4" aria-hidden />
             </Link>
           </Reveal>

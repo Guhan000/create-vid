@@ -1,0 +1,115 @@
+The YouTube thumbnail size is **3840 × 2160 pixels at 16:9**, at least 640 px wide, saved as a JPG or PNG. On a computer the file can be up to 50 MB; from the phone app, 2 MB. Shorts take a vertical **2160 × 3840 (9:16)** thumbnail, at least 640 px tall, added in YouTube Studio on a computer. If a guide tells you 1280 × 720 and 2 MB, it was written before YouTube changed its help page. Below are the sizes for every format, why your thumbnail matters most at the size you never design at, the vertical video rule almost nobody mentions, and how to tell whether a thumbnail is working.
+
+<KeyTakeaways
+  items={[
+    "Videos: 3840 × 2160, 16:9, JPG or PNG, minimum 640 px wide. Shorts: 2160 × 3840, 9:16, minimum 640 px tall.",
+    "File size depends on where you upload: 50 MB in YouTube Studio on a computer, 2 MB from the phone app (10 MB for podcasts).",
+    "A vertical video with a 16:9 thumbnail gets an automatic 4:5 frame on Home, Explore and Subscriptions. Give vertical videos a 9:16 thumbnail.",
+    "1280 × 720 still matters in one place: in an A/B test, one option below it shrinks every option to 854 × 480.",
+  ]}
+/>
+
+## YouTube thumbnail size at a glance
+
+<ThumbSpecs />
+
+Two things on that table trip people up. Custom thumbnails of any kind need a [verified account](https://www.youtube.com/verify), so if the upload button is missing, verify the channel first. And the file size limit belongs to the device, not the format: the same 8 MB thumbnail uploads fine in YouTube Studio on a laptop and fails in the phone app.
+
+## Why most guides still say 1280 × 720
+
+For years YouTube's help page asked for 1280 × 720 and capped files at 2 MB, and thousands of articles copied those numbers. In October 2025 YouTube announced it would raise the limit to 50 MB so it could serve 4K thumbnails, and the help page now recommends 3840 × 2160 and says the image "should be as large as possible", since it's also used as the preview image in the embedded player.
+
+That doesn't make a 1280 × 720 thumbnail wrong. It's twice the minimum width and uploads anywhere. What changes is what's worth exporting:
+
+- **If you upload on a computer**, export at 3840 × 2160. A sharp 4K JPG fits comfortably under 50 MB, and you lose nothing on the big screens.
+- **If you upload from your phone**, the 2 MB cap decides for you. Export at 1920 × 1080 or 1280 × 720 as a JPG, and lower the quality setting until it's under 2 MB. PNG files of photos are often too big for the phone limit.
+- **If you A/B test thumbnails**, every option needs to be at least 1280 × 720. YouTube's testing page says that if any option is smaller, all of them are downscaled to 854 × 480 for the test.
+
+Design at 16:9 from the start. An image in another shape is fitted into the 16:9 box, and the bars make everything inside it smaller.
+
+## How big your thumbnail actually appears
+
+You design a thumbnail full screen. Viewers mostly see it at a few hundred pixels wide, beside a dozen others, often for barely a second. YouTube only counts an impression once a thumbnail has been on screen for more than one second with at least half of it visible, which tells you how briefly it's usually seen:
+
+<ThumbSizes />
+
+The Up next column beside the player is the hard test. At around 168 px wide, a sentence of text becomes a grey smudge and a detailed background turns into noise. What survives at that size is one large subject, a few big words, and strong contrast between the two. That's also why YouTube's own advice is short: use a font that's easy to read, think about the rule of thirds, and don't make the design too complex, because "too much can overwhelm" the eye.
+
+Three habits help at every size:
+
+1. **Keep the bottom-right corner clear.** The length badge covers it on video thumbnails wherever they appear. A face or the key word in that corner gets hidden.
+2. **Let the thumbnail and the title split the job.** If the title says "Why an octopus has three hearts", the thumbnail doesn't need those words again; "3 HEARTS" and a picture does more. Our [Shorts title generator](/tools/youtube-shorts-title-generator) writes titles meant to sit next to an image rather than repeat it.
+3. **Make it honest.** A thumbnail that promises something the video doesn't deliver can win the click and lose the viewer. More on how YouTube treats that below.
+
+To see your own thumbnail at all of these sizes, next to your title, in dark and light mode, use the preview tool. It also checks the file against everything in the table above:
+
+<ToolEmbed slug="youtube-thumbnail-preview" />
+
+## YouTube Shorts thumbnail size
+
+A Shorts thumbnail is **2160 × 3840 pixels, 9:16**, with a minimum height of 640 px. For years the only option was to pick a frame from the video. Since July 2026 YouTube has let channels upload their own, starting with channels in the Partner Program, with more to follow. Three limits apply:
+
+- **Computer only.** YouTube's help page says custom Shorts thumbnails can only be added in YouTube Studio on a computer. In Studio, open Content, then the Shorts tab, edit the Short and choose Upload file under Thumbnail. The phone app still only lets you pick a frame.
+- **Seen in fewer places.** The thumbnail shows on the Home page shelf and on your channel's Shorts tab. Most Shorts views come from the Shorts feed, which plays the video and shows no thumbnail at all.
+- **No A/B testing.** YouTube's test doesn't run on Shorts.
+
+So a Shorts thumbnail is worth making for the channel page and the Home shelf, but the first second of the video still does most of the work. The [Shorts algorithm guide](/blog/youtube-shorts-algorithm) covers what happens in the feed.
+
+## The 4:5 rule for vertical videos
+
+This one is in YouTube's help page and almost nowhere else. If you upload a **vertical video and give it a 16:9 custom thumbnail**, YouTube replaces that thumbnail on some surfaces with an automatically generated 4:5 one:
+
+<VerticalSwap />
+
+It applies to vertical videos of any length, not only Shorts. If you post vertical videos over three minutes, which YouTube publishes as regular videos rather than Shorts, give them a 9:16 thumbnail, or accept that Home, Explore and Subscriptions will show a frame you didn't choose. For the video itself, our [vertical video size guide](/blog/vertical-video-size) has the export settings.
+
+## Podcast thumbnails
+
+Podcast playlists are the exception to 16:9: YouTube asks for a **1:1 square** thumbnail for them. It doesn't give a recommended pixel size, so the general rule applies: as large as possible. From the phone app the limit for podcast thumbnails is 10 MB rather than 2 MB; on a computer it's 50 MB, like everything else. Individual episodes are videos, so they take a 16:9 thumbnail.
+
+## Why a thumbnail won't upload
+
+| What you see | Why | Fix |
+|---|---|---|
+| No "Upload file" option | The account isn't verified | Verify at youtube.com/verify, then reload Studio |
+| No Shorts thumbnail option | It's computer only, and still rolling out | Use YouTube Studio in a browser; if it's still missing, the channel doesn't have it yet |
+| File too large | Over 2 MB in the app, or over 50 MB in Studio | Export as JPG and lower the quality, or upload from a computer |
+| "Daily custom thumbnail limit reached" | Each channel has a daily limit | Wait 24 hours. Strikes lower the limit |
+| Thumbnail removed or a strike | It broke the Community Guidelines | Remove nudity, violence, hate or dangerous content. Repeat strikes can remove custom thumbnails for 30 days |
+
+YouTube also says it may turn off custom thumbnails in some search results when they're considered inappropriate for viewers, so a thumbnail that passes upload can still be hidden in some search results.
+
+## Is your thumbnail working?
+
+Your thumbnail's job shows up in one number: **impressions click-through rate (CTR)**, the share of people who saw the thumbnail on YouTube and then watched. You'll find it in YouTube Studio under Analytics, in the Content tab or the Reach tab for a single video. YouTube gives one benchmark for it:
+
+<CtrRange />
+
+Three rules from YouTube's own guidance keep the number honest:
+
+- **Compare like with like.** Compare a video with your own past videos over the long term, and expect a video pushed on Home to have a lower CTR than one found mainly through your channel page.
+- **Look at the right moment.** YouTube suggests checking CTR on Home and Suggested in the first 24 hours for new viewers, and the Subscriptions feed for your regulars, on videos with above-average impressions. Don't check straight after uploading; wait for a meaningful number of impressions.
+- **Read CTR with watch time.** A thumbnail that gets clicks and then loses people early is what YouTube calls clickbait: high CTR, low average view duration, fewer impressions than expected. That's why YouTube's built-in A/B test picks the winner by watch time, not clicks.
+
+When a video is underperforming, the thumbnail is the cheapest thing to change. YouTube even suggests updating older thumbnails to appeal to new viewers. Change one thing at a time, or run an A/B test on a long video and let watch time decide. The [thumbnail preview tool page](/tools/youtube-thumbnail-preview) explains how YouTube's test works and what each result means.
+
+For everything else that decides whether people find the video in the first place, title, description and the words you say in it, see our [YouTube SEO guide](/blog/youtube-seo).
+
+## What changed
+
+<ThumbTimeline />
+
+## Before you upload
+
+- **Shape:** 16:9 for videos, 9:16 for Shorts and for vertical videos over three minutes, 1:1 for podcast playlists.
+- **Size:** 3840 × 2160 (or 2160 × 3840) if you upload on a computer. Never under 1280 × 720 if you'll A/B test.
+- **File:** JPG or PNG, under 50 MB in Studio or under 2 MB from the phone.
+- **Small-size check:** still readable at about 168 px wide, in light and dark mode.
+- **Corner:** nothing important under the length badge.
+- **Promise:** the video delivers what the thumbnail shows.
+
+A good thumbnail needs a video worth clicking through to. CreatVid writes the script, records the voice and builds a visual for every line, with captions, in 16:9 or 9:16, so the time you'd spend editing can go on the thumbnail and the title instead. See how on the [faceless video generator](/faceless-videos) page.
+
+<Callout type="note" title="Sources">
+YouTube Help: [Add custom thumbnails](https://support.google.com/youtube/answer/72431) (sizes, minimums, formats, the 50 MB, 2 MB and 10 MB limits, 16:9, 9:16 and 1:1, the 4:5 replacement for vertical videos, verification, Shorts thumbnails in Studio on a computer, daily limits, strikes, search), [A/B test titles & thumbnails](https://support.google.com/youtube/answer/13861714) (the 1280 × 720 and 854 × 480 rule, watch time, no Shorts), [thumbnail impressions](https://support.google.com/youtube/answer/9314486) (the one-second, 50% rule), [impressions & click-through rate FAQs](https://support.google.com/youtube/answer/7628154) (the 2–10% range, clickbait) and [thumbnail & title tips](https://support.google.com/youtube/answer/12340300) (design tips, when to check CTR, updating older thumbnails). The 50 MB announcement: [9to5Google, October 30, 2025](https://9to5google.com/2025/10/30/youtube-video-thumbnail-file-size-limits/). Custom Shorts thumbnails: [PPC Land, July 26, 2026](https://ppc.land/youtube-ends-2-year-wait-for-shorts-thumbnails-but-blocks-a-b-testing/) and [AlternativeTo, July 27, 2026](https://alternativeto.net/news/2026/7/youtube-introduces-custom-thumbnails-for-shorts-and-ask-studio-ai-thumbnail-generation/). Thumbnail testing for all channels: [TechCrunch, June 12, 2024](https://techcrunch.com/2024/06/12/youtube-creators-can-test-multiple-video-thumbnails/). Checked October 28, 2026.
+</Callout>

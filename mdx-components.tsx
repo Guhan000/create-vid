@@ -15,6 +15,7 @@ import { BenchmarkSpread, DenominatorSplit, EngagementGlance, FormatFlip, Intera
 import { MetadataLedger, PhraseTest, SearchSignals, SeoMyths } from "@/app/components/blog/SeoBlocks";
 import { BioFormula, BioIdeas, BioRewrites, ProfileAnatomy } from "@/app/components/blog/BioBlocks";
 import { ExportSettings, FrameMap, LengthBands, SpecSheet, SpecTimeline } from "@/app/components/blog/VideoSizeBlocks";
+import { CtrRange, ThumbSizes, ThumbSpecs, ThumbTimeline, VerticalSwap } from "@/app/components/blog/ThumbnailBlocks";
 import { FeedRules, ForYouTimeline, SignalGroups, SignalStrength, TikTokMyths, TikTokSources } from "@/app/components/blog/TikTokAlgorithmBlocks";
 import { DayByDay, PostingStartTable, SlotTest, StudyMethods, WhereToLook } from "@/app/components/blog/PostingTimeBlocks";
 import { TimeZoneShift } from "@/app/components/blog/PostingTimeZone";
@@ -74,6 +75,7 @@ const components: MDXComponents = {
   ChatShapes,
   ChatTimer,
   CountryRpmChart,
+  CtrRange,
   CropMath,
   DayByDay,
   DenominatorSplit,
@@ -133,11 +135,15 @@ const components: MDXComponents = {
   StudyMethods,
   TensionCurve,
   TextMeme,
+  ThumbSizes,
+  ThumbSpecs,
+  ThumbTimeline,
   TikTokMyths,
   TikTokSources,
   TimeZoneShift,
   ToolEmbed,
   UploadsTest,
+  VerticalSwap,
   VideoLoop,
   WhereToLook,
   WordBudget,

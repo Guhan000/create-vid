@@ -16,7 +16,7 @@ export type ToolEntry = {
   /** Last material change to the page (YYYY-MM-DD), used as the sitemap lastmod. Live tools only. */
   updatedAt?: string;
   /** Lucide icon name used by ToolIcon. */
-  icon: "reddit" | "script" | "hook" | "calculator" | "message" | "idea" | "title" | "timer" | "moon" | "hash" | "film" | "caption" | "pulse" | "align" | "user" | "frame";
+  icon: "reddit" | "script" | "hook" | "calculator" | "message" | "idea" | "title" | "timer" | "moon" | "hash" | "film" | "caption" | "pulse" | "align" | "user" | "frame" | "image";
 };
 
 export const TOOLS: ToolEntry[] = [
@@ -182,6 +182,15 @@ export const TOOLS: ToolEntry[] = [
     category: "Video tools",
     status: "live",
     icon: "frame",
+  },
+  {
+    slug: "youtube-thumbnail-preview",
+    updatedAt: "2026-10-28",
+    name: "YouTube Thumbnail Preview",
+    summary: "See your thumbnail on Home, Search, Up next and the phone feed in dark or light mode, compare up to three, and check it against YouTube's 2026 rules.",
+    category: "Video tools",
+    status: "live",
+    icon: "image",
   },
 ];
 
