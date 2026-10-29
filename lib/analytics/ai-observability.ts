@@ -1,6 +1,7 @@
 import { OpenAI as PostHogOpenAI } from "@posthog/ai/openai";
 import OpenAI from "openai";
 import { PostHog } from "posthog-node";
+import { keepAlive } from "./keep-alive";
 
 type OpenAIOptions = ConstructorParameters<typeof OpenAI>[0];
 
@@ -9,24 +10,6 @@ type AiObservabilityContext = {
   posthogTraceId: string;
   posthogDistinctId?: string;
 };
-
-type WaitUntilContext = { ctx?: { waitUntil?: (promise: Promise<unknown>) => void } };
-
-/**
- * Keeps a background send alive after the response on the OpenNext Worker,
- * which exposes the current request's context under this symbol. Elsewhere
- * (the video executor Worker, tests, scripts) the send just runs.
- */
-function keepAlive(promise: Promise<unknown>): void {
-  try {
-    const context = (globalThis as Record<symbol, WaitUntilContext | undefined>)[
-      Symbol.for("__cloudflare-context__")
-    ];
-    context?.ctx?.waitUntil?.(promise);
-  } catch {
-    // Outside a request: nothing to keep alive.
-  }
-}
 
 export function createAiObservabilityContext(input?: {
   sessionId?: string;

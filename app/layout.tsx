@@ -1,3 +1,4 @@
+import { NavigationTiming } from "@/app/components/NavigationTiming";
 import { PostHogIdentity } from "@/app/components/PostHogIdentity";
 import { DEFAULT_OG_IMAGE, SITE_DESCRIPTION, SITE_NAME, SITE_TITLE, SITE_URL } from "@/lib/seo/site";
 import type { Metadata, Viewport } from "next";
@@ -93,6 +94,7 @@ export default function RootLayout({
       </head>
       <body className="antialiased">
         <PostHogIdentity />
+        <NavigationTiming />
         {children}
       </body>
     </html>

@@ -1,5 +1,6 @@
 "use server";
 
+import { startServerTimer } from "@/lib/perf/server-timing";
 import { createClient } from "@/lib/supabase/server";
 import { markGenerationFailed } from "@/lib/video-generations/persist";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -171,21 +172,25 @@ function toGenerationMode(videoType: VideoGenerationVideoTypeId | null): VideoGe
 }
 
 export async function listMyVideoHistory(): Promise<VideoHistoryItem[]> {
+  const timer = startServerTimer("history/list");
   const supabase = await createClient();
   // Runs every few seconds while a video renders, so the session token is
   // verified locally instead of with an Auth server round trip. Row-level
   // security still limits the rows to auth.uid().
-  const userId = await supabase.auth.getClaims().then(({ data }) => data?.claims.sub, () => undefined);
+  const userId = await timer.step("auth", () =>
+    supabase.auth.getClaims().then(({ data }) => data?.claims.sub, () => undefined),
+  );
   if (!userId) {
     return [];
   }
+  timer.setUser(userId);
 
-  const { data, error } = await supabase
+  const { data, error } = await timer.step("query", () => supabase
     .from("video_generations")
     .select(HISTORY_SELECT)
     .eq("user_id", userId)
     .order("created_at", { ascending: false })
-    .limit(60);
+    .limit(60));
 
   if (error || !data) {
     return [];

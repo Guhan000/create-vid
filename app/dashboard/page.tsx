@@ -1,4 +1,5 @@
 import { PageContainer, PageHeader, Section } from "@/app/components/ui/layout/Page";
+import { startServerTimer } from "@/lib/perf/server-timing";
 import { getRequestAuth } from "@/lib/supabase/server";
 import { HomeProjects } from "./components/home/HomeProjects";
 import { ModeGrid } from "./components/shared/ModeCard";
@@ -15,9 +16,11 @@ function firstNameFromEmail(email: string | null | undefined): string | null {
 }
 
 export default async function DashboardPage(): Promise<React.ReactElement> {
-  const { supabase, user } = await getRequestAuth();
+  const timer = startServerTimer("dashboard/home");
+  const { supabase, user } = await timer.step("auth", getRequestAuth);
+  timer.setUser(user?.id);
 
-  const [items, scheduled] = await Promise.all([
+  const [items, scheduled] = await timer.step("data", () => Promise.all([
     listMyVideoHistory(),
     user
       ? supabase
@@ -27,7 +30,7 @@ export default async function DashboardPage(): Promise<React.ReactElement> {
           .eq("status", "scheduled")
           .gte("scheduled_at", new Date().toISOString())
       : Promise.resolve({ count: 0 }),
-  ]);
+  ]));
 
   const name = firstNameFromEmail(user?.email);
   const scheduledCount = scheduled.count ?? 0;

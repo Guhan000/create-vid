@@ -7,6 +7,7 @@ import { revokeThreadsConnection } from "@/lib/social/threads";
 import { getValidTikTokAccessToken, queryTikTokCreatorInfo, revokeTikTokConnection, type TikTokCreatorInfo } from "@/lib/social/tiktok";
 import { revokeYouTubeConnection } from "@/lib/social/youtube";
 import { revokeXConnection } from "@/lib/social/x";
+import { startServerTimer } from "@/lib/perf/server-timing";
 import { createClient } from "@/lib/supabase/server";
 import type {
   FacebookTargetSettings, InstagramTargetSettings, Json, ScheduledPostStatus, ScheduledPostTargetStatus,
@@ -91,10 +92,12 @@ function toVideo(row: VideoRow): SchedulableVideo | null {
 }
 
 export async function getSchedulePageData(): Promise<SchedulePageData> {
+  const timer = startServerTimer("schedule/data");
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: { user } } = await timer.step("auth", () => supabase.auth.getUser());
   if (!user) return { accounts: [], availability: socialPlatformAvailability(), videos: [], scheduledPosts: [] };
-  const [accountsResult, videosResult, postsResult, targetsResult] = await Promise.all([
+  timer.setUser(user.id);
+  const [accountsResult, videosResult, postsResult, targetsResult] = await timer.step("queries", () => Promise.all([
     supabase.from("social_accounts").select("id, platform, platform_account_id, display_name, status, scopes, metadata, created_at")
       .eq("user_id", user.id).order("created_at", { ascending: false }),
     supabase.from("video_generations").select(VIDEO_SELECT).eq("user_id", user.id).eq("status", "completed")
@@ -104,7 +107,7 @@ export async function getSchedulePageData(): Promise<SchedulePageData> {
     supabase.from("scheduled_post_targets")
       .select("id, scheduled_post_id, platform, social_account_id, status, external_post_id, external_url, error_message, settings, published_at, attempt_count")
       .eq("user_id", user.id),
-  ]);
+  ]));
   const accounts = (accountsResult.data ?? []).map((account) => {
     const metadata = asRecord(account.metadata);
     return { id: account.id, platform: account.platform as SocialPlatformId,
