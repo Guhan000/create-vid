@@ -36,6 +36,30 @@ import { BIO_FPS, BIO_FRAMES, BioOg, InstagramBioCover, type BioOgProps } from "
 import { TIKTOK_ALGO_FPS, TIKTOK_ALGO_FRAMES, TikTokAlgorithmCover } from "./TikTokAlgorithmCover";
 import { SafeZoneOg, VIDEO_SIZE_FPS, VIDEO_SIZE_FRAMES, VideoSizeCover, type SafeZoneOgProps } from "./VideoSizeCover";
 import { THUMB_FPS, THUMB_FRAMES, ThumbnailSizeCover, ThumbnailToolOg, type ThumbnailOgProps } from "./ThumbnailCover";
+import { AlternativesOg, STATS_FPS, STATS_FRAMES, ShortsPlatformOg, StatsCover, VsOg, type OgProps, type ShortsOgProps } from "./Oct29Covers";
+
+const VS_REVID_OG: OgProps = {
+  eyebrow: "Compared Oct 2026",
+  title: "CreatVid vs Revid",
+  accent: "vs",
+  subtitle: "Prices, Shorts per plan, formats and posting, checked on each tool's own site.",
+};
+
+const REVID_ALTERNATIVES_OG: OgProps = {
+  eyebrow: "6 tools · Checked Oct 2026",
+  title: "Revid alternatives",
+  accent: "alternatives",
+  subtitle: "From autopilot channels to Reddit story makers, with prices and what each does best.",
+};
+
+const SHORTS_PLATFORM_OG: ShortsOgProps = {
+  eyebrow: "For YouTube Shorts",
+  title: "AI Shorts generator",
+  accent: "Shorts",
+  subtitle: "Script, voice, visuals and captions in 9:16 1080p, scheduled straight to your channel.",
+  posterA: "https://media.creatvid.com/assets/tools-assets/niche/fun-facts/sample-1.webp",
+  posterB: "https://media.creatvid.com/assets/tools-assets/niche/history/sample-1.webp",
+};
 
 const THUMBNAIL_TOOL_OG: ThumbnailOgProps = {
   eyebrow: "Free tool · No sign-up",
@@ -306,6 +330,10 @@ const BlogRoot: React.FC = () => (
     <Still id="SafeZoneOg" component={SafeZoneOg} width={1200} height={630} defaultProps={SAFE_ZONE_TOOL_OG} />
     <Composition id="ThumbnailSizeCover" component={ThumbnailSizeCover} fps={THUMB_FPS} width={1280} height={720} durationInFrames={THUMB_FRAMES} />
     <Still id="ThumbnailToolOg" component={ThumbnailToolOg} width={1200} height={630} defaultProps={THUMBNAIL_TOOL_OG} />
+    <Composition id="StatsCover" component={StatsCover} fps={STATS_FPS} width={1280} height={720} durationInFrames={STATS_FRAMES} />
+    <Still id="VsRevidOg" component={VsOg} width={1200} height={630} defaultProps={VS_REVID_OG} />
+    <Still id="RevidAlternativesOg" component={AlternativesOg} width={1200} height={630} defaultProps={REVID_ALTERNATIVES_OG} />
+    <Still id="ShortsPlatformOg" component={ShortsPlatformOg} width={1200} height={630} defaultProps={SHORTS_PLATFORM_OG} />
   </>
 );
 

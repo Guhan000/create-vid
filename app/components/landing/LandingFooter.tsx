@@ -1,5 +1,7 @@
 import { FullLogo } from "@/app/components/BrandLogo";
+import { LIVE_AUDIENCES, audiencePath } from "@/lib/content/audiences";
 import { postPath, sortedPosts } from "@/lib/content/blog";
+import { liveComparePages } from "@/lib/content/compare";
 import { NICHES, nicheLabel, nichePath } from "@/lib/content/niches";
 import { LIVE_TOOLS, toolPath } from "@/lib/content/tools";
 import { cn } from "@/lib/utils";
@@ -10,9 +12,11 @@ import Link from "next/link";
 type FooterLink = { label: string; href: string };
 type FooterColumn = { h: string; links: FooterLink[]; /** "See all" link under the list. */ all?: FooterLink };
 
-// Niche pages, tools and posts are read from their registries and listed in
-// full, so every new page is linked from the footer without touching it.
-// Draft niche pages are included too (they render noindex until they go live).
+// Niche, platform, comparison, tool and blog pages are read from their
+// registries and listed in full, so every new page is linked from the footer
+// without touching it. Draft niche pages are included too (they render
+// noindex until they go live); draft comparison pages are not, because they
+// wait for the user's approval.
 
 const columns: FooterColumn[] = [
   {
@@ -22,6 +26,7 @@ const columns: FooterColumn[] = [
       { label: "UGC video", href: "/ugc-videos" },
       { label: "3D character video", href: "/3d-character-videos" },
       { label: "Gameplay video", href: "/gameplay-videos" },
+      ...LIVE_AUDIENCES.map((a) => ({ label: a.shortTitle, href: audiencePath(a.slug) })),
       ...NICHES.map((n) => ({ label: `${nicheLabel(n)} videos`, href: nichePath(n.slug) })),
     ],
     all: { label: "All videos", href: "/videos" },
@@ -35,6 +40,11 @@ const columns: FooterColumn[] = [
     h: "Blog",
     links: sortedPosts().map((p) => ({ label: p.shortTitle, href: postPath(p.slug) })),
     all: { label: "All posts", href: "/blog" },
+  },
+  {
+    h: "Compare",
+    links: liveComparePages().map((p) => ({ label: p.shortTitle, href: p.path })),
+    all: { label: "All comparisons", href: "/compare" },
   },
   {
     h: "Resources",
@@ -64,7 +74,7 @@ export function LandingFooter(): React.ReactElement {
     <footer className="border-t border-cv-border pb-8 pt-16" role="contentinfo">
       {/* same container as LandingHeader and the landing sections, so every left edge lines up */}
       <div className="mx-auto max-w-page px-4 sm:px-6 lg:px-10">
-        <div className="grid grid-cols-2 gap-x-6 gap-y-10 pb-12 sm:grid-cols-3 lg:grid-cols-[minmax(0,1.5fr)_repeat(5,minmax(0,1fr))] lg:gap-x-8">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-10 pb-12 sm:grid-cols-3 lg:grid-cols-[minmax(0,1.5fr)_repeat(6,minmax(0,1fr))] lg:gap-x-8">
           <div className="col-span-2 sm:col-span-3 lg:col-span-1 lg:pr-6">
             <Link href="/" className="-ml-1 inline-flex items-center rounded-lg px-1 py-1">
               <FullLogo variant="footer" />

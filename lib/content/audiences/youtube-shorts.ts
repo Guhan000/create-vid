@@ -1,0 +1,183 @@
+import { contentAssetUrl } from "../assets";
+import type { AudienceEntry } from "../audiences";
+import { CREATVID } from "../competitors";
+import { lengthById } from "../shorts-script";
+import { SOURCES as PAY_SOURCES, THRESHOLDS } from "../shorts-pay";
+import { COST_30, COST_60, n } from "../video-costs";
+
+// /for/youtube-shorts. Product facts come from the code: lengths and aspect
+// ratios (app/dashboard/components/faceless/constants.ts), caption
+// placements (lib/captions/styles.ts: Bottom sits 76% down, inside the Shorts
+// player's bottom band), YouTube upload settings (lib/social/youtube.ts:
+// native scheduling, containsSyntheticMedia, selfDeclaredMadeForKids false).
+// Platform rules are one line each and link to the page that owns them
+// (playbook keyword notes: B29 specs, B22 algorithm, B5 pay, B6 AI policy).
+
+const ypp = THRESHOLDS.find((t) => t.id === "ads")!;
+const ypp2027 = THRESHOLDS.find((t) => t.id === "ads2027")!;
+const words30 = lengthById(30).words.target;
+const words60 = lengthById(60).words.target;
+
+export const YOUTUBE_SHORTS: AudienceEntry = {
+  slug: "youtube-shorts",
+  kind: "platform",
+  // Live: the samples are real CreatVid renders (the niche pages' samples).
+  status: "live",
+  name: "YouTube Shorts",
+  shortTitle: "AI Shorts generator",
+  summary: "Make faceless, UGC, 3D character and gameplay Shorts in 9:16 1080p, then schedule them straight to your YouTube channel.",
+  meta: {
+    title: "AI Shorts Generator for YouTube, Script to Upload | CreatVid",
+    description:
+      "Turn a topic into a finished YouTube Short: script, voice, visuals and captions in 9:16 1080p, then scheduled to your channel with the AI label set.",
+    keywords: [
+      "ai shorts generator",
+      "ai youtube shorts generator",
+      "youtube shorts maker",
+      "ai video generator for youtube shorts",
+      "youtube shorts generator",
+      "auto post youtube shorts",
+    ],
+  },
+  ogImage: "for-youtube-shorts.jpg",
+  publishedAt: "2026-10-29",
+  updatedAt: "2026-10-29",
+  checkedAt: "2026-10-29",
+  hero: {
+    title: "AI Shorts Generator for YouTube",
+    accent: "Shorts",
+    lead: "Type a topic and get a finished Short: a script that opens on the hook, a voiceover, visuals, word-by-word captions and music, rendered in 9:16 at 1080p. Then pick a time and CreatVid uploads it to your channel.",
+    points: [
+      "Four formats: faceless, UGC, 3D character and gameplay",
+      `${CREATVID.lengths}, 1080 × 1920, no watermark`,
+      "Scheduled uploads to YouTube with the AI label set for you",
+    ],
+  },
+  takeaways: [
+    `CreatVid makes YouTube Shorts at 1080 × 1920 in ${CREATVID.lengths}; a 30-second faceless Short with voice, music and captions costs ${n(COST_30.stock)} credits.`,
+    "CreatVid uploads finished Shorts to YouTube at the time you pick, as a scheduled private video that YouTube publishes on time.",
+    "Every CreatVid upload marks the video as altered or synthetic content in YouTube's own disclosure setting.",
+    "YouTube Shorts averaged 200 billion daily views in January 2026, according to YouTube's CEO.",
+    `Shorts ad revenue needs ${n(ypp.subs)} subscribers and ${n(ypp.views90d / 1_000_000)} million Shorts views in 90 days; new applicants need ${n(ypp2027.views90d / 1_000_000)} million from February 1, 2027.`,
+  ],
+  samples: [
+    { video: contentAssetUrl("niche/fun-facts/sample-1-web.mp4"), poster: contentAssetUrl("niche/fun-facts/sample-1.webp"), label: "Facts Short · Moving image" },
+    { video: contentAssetUrl("niche/history/sample-1-web.mp4"), poster: contentAssetUrl("niche/history/sample-1.webp"), label: "History Short · Full AI" },
+    { video: contentAssetUrl("niche/horror-story/sample-1-web.mp4"), poster: contentAssetUrl("niche/horror-story/sample-1.webp"), label: "Horror Short · Full AI" },
+  ],
+  settings: {
+    title: "The settings that suit Shorts",
+    lead: "Most of these are already the default. Two are worth changing on purpose: the caption position and, for kids' channels, the audience setting.",
+    items: [
+      { label: "Aspect ratio", value: "Portrait 9:16", why: "Shorts fill the phone screen at 9:16. Square uploads count as Shorts too, but leave bars above and below." },
+      { label: "Length", value: "30 or 60 seconds", why: `About ${words30} words of narration at 30 seconds and ${words60} at 60. Most stories don't need more, and 90 seconds is there when one does.` },
+      { label: "Resolution", value: "1080 × 1920", why: "Shorts play at 1080p at most, so rendering bigger only makes the file heavier." },
+      {
+        label: "Caption position",
+        value: "Center",
+        why: "The title, channel name and buttons cover the bottom of the Shorts player. CreatVid's Bottom option sits 76% of the way down, inside that band, so pick Center.",
+      },
+      { label: "AI disclosure", value: "Set on upload", why: "CreatVid ticks YouTube's altered or synthetic content setting on every upload, so you never forget it." },
+      {
+        label: "Audience",
+        value: "Not made for kids",
+        why: "Uploads go out as not made for kids. If your Shorts are for children, change it in YouTube Studio after upload, because the setting changes comments and ads.",
+      },
+    ],
+  },
+  rules: {
+    title: "YouTube Shorts rules that change how you make them",
+    lead: "Five rules from YouTube that affect what you render and how you post. Each links to the guide that covers it in full.",
+    items: [
+      {
+        date: "2024-10-15",
+        title: "Shorts can run up to three minutes",
+        body: "Any square or vertical upload up to three minutes is a Short. Over one minute, a Short with any active copyright claim is blocked worldwide, so keep music you don't own out of longer ones.",
+        link: { href: "/blog/vertical-video-size", label: "Vertical video sizes and lengths" },
+      },
+      {
+        date: "2025-03-31",
+        title: "Every play counts as a view",
+        body: "Shorts views count each time a Short starts or replays, with no minimum watch time. Payouts still use engaged views, so compare those month to month.",
+        link: { href: "/blog/youtube-shorts-algorithm", label: "How the Shorts algorithm works" },
+      },
+      {
+        title: "Ad revenue needs 10 million Shorts views",
+        body: `To earn from Shorts ads you need ${n(ypp.subs)} subscribers and ${n(ypp.views90d)} valid public Shorts views in the last 90 days. From February 1, 2027 new applicants need ${n(ypp2027.views90d)}.`,
+        link: { href: "/blog/how-much-does-youtube-pay-for-shorts", label: "How much YouTube pays for Shorts" },
+      },
+      {
+        title: "Mass-produced videos don't earn",
+        body: "YouTube's inauthentic content policy removes monetization from repetitive or mass-produced uploads, whoever made them. AI is allowed; templates with nothing new are not.",
+        link: { href: "/blog/can-you-monetize-ai-videos-on-youtube", label: "Does YouTube monetize AI videos?" },
+      },
+      {
+        date: "2025-10-29",
+        title: "Shorts now earn more per hour watched",
+        body: "Alphabet's CEO said that in the US, Shorts now earn more revenue per watch hour than traditional in-stream videos. That's revenue for YouTube, not a creator payout rate.",
+        link: { href: "/tools/youtube-shorts-money-calculator", label: "Shorts money calculator" },
+      },
+    ],
+  },
+  formats: {
+    title: "Which CreatVid format fits your Shorts",
+    lead: "Credits are for one 60-second Short with voice, music and captions, at the entry quality of each format.",
+    items: [
+      { mode: "Faceless", href: "/faceless-videos", bestFor: "Facts, history, explainers, motivation, stories", credits60: COST_60.stock },
+      { mode: "Gameplay", href: "/gameplay-videos", bestFor: "Reddit-style stories over Minecraft or Subway Surfers footage", credits60: COST_60.gameplay },
+      { mode: "UGC", href: "/ugc-videos", bestFor: "A presenter reading your script to camera: products, tips, news", credits60: COST_60.avatarHigh },
+      { mode: "3D character", href: "/3d-character-videos", bestFor: "A talking animal, object or mascot: comedy and kids' learning", credits60: COST_60.characterHigh },
+    ],
+  },
+  workflow: {
+    title: "From topic to a scheduled Short",
+    lead: "Five steps, all in the browser. You watch every video before anything is posted.",
+    steps: [
+      { title: "Pick a format and type a topic", body: "Or paste your own script. Each format has its own form with settings that suit it." },
+      { title: "Check the script and the cost", body: "Read the script, choose a voice, visual style and caption style. The credit cost shows before you render." },
+      { title: "Render", body: "CreatVid writes the scenes, makes the visuals, narrates and times the captions. Most videos take 2 to 10 minutes." },
+      { title: "Schedule it to YouTube", body: "Connect your channel once, add a title and description and pick a time. CreatVid uploads it as a private video set to go public at that time." },
+      { title: "Post the same Short to TikTok", body: "Put it on the TikTok calendar too, or download the MP4 for Instagram Reels." },
+    ],
+  },
+  faqs: [
+    {
+      q: "Can AI make YouTube Shorts for me?",
+      a: "Yes. CreatVid writes the script, makes the visuals, records the voiceover, adds captions and music, and renders a 9:16 Short you can schedule to your channel. You choose the topic and approve the video; nothing is posted without you.",
+    },
+    {
+      q: "Can CreatVid upload Shorts to YouTube automatically?",
+      a: "It uploads at the time you pick. Connect your YouTube channel, add the title and description, choose a date and time, and CreatVid sends it to YouTube as a scheduled video that goes public then. It also posts to TikTok the same way.",
+    },
+    {
+      q: "Can I monetize AI-made Shorts?",
+      a: "Yes, if the channel meets the Partner Program thresholds and the videos aren't mass-produced or repetitive. YouTube judges originality, not the tool. Add something of your own to each Short: the story choice, the angle, the facts you checked.",
+    },
+    {
+      q: "Do I need to label AI Shorts on YouTube?",
+      a: "YouTube requires creators to disclose AI-generated or altered content that seems realistic. CreatVid sets that disclosure on every upload, so a Short scheduled from CreatVid is already labeled. If you upload the file yourself, tick the setting in YouTube Studio.",
+    },
+    {
+      q: "How long should a YouTube Short be?",
+      a: "Long enough for the story and no longer. Shorts can run up to three minutes, but most faceless Shorts land at 30 to 60 seconds. CreatVid renders 30, 60 or 90 seconds; check where viewers drop off in YouTube Analytics and adjust.",
+    },
+  ],
+  sources: [
+    { label: "YouTube Blog: From the CEO, what's coming to YouTube in 2026 (Jan 21, 2026)", href: "https://blog.youtube/inside-youtube/the-future-of-youtube-2026/" },
+    PAY_SOURCES.ypp,
+    PAY_SOURCES.ypp2027,
+    PAY_SOURCES.viewCount,
+    { label: "Tubefilter: Shorts now make more money for YouTube than long-form (Oct 29, 2025)", href: "https://www.tubefilter.com/2025/10/29/shorts-now-make-more-money-for-youtube-than-long-form/" },
+    { label: "YouTube Help: Disclosing use of GenAI content", href: "https://support.google.com/youtube/answer/14328491" },
+  ],
+  related: [
+    { href: "/blog/short-form-video-statistics", kicker: "Stats", title: "Short-form video statistics 2026", body: "Sourced numbers on Shorts, TikTok and Reels: audience, growth, pay and engagement." },
+    { href: "/tools/youtube-shorts-script-generator", kicker: "Free tool", title: "Shorts script generator", body: "A timed script for a 30, 60 or 90-second Short, free and without sign-up." },
+    { href: "/compare/creatvid-vs-revid", kicker: "Compare", title: "CreatVid vs Revid", body: "Prices, Shorts per plan, formats and posting, row by row." },
+  ],
+  cta: {
+    title: "Make your first Short",
+    lead: "Type a topic, keep the suggested settings or change them, and schedule the finished video to your channel.",
+    href: "/dashboard/create/faceless",
+  },
+};

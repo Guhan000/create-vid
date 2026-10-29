@@ -1,5 +1,7 @@
 import { AVATAR_PAGE, FACELESS_PAGE, GAMEPLAY_PAGE, TALKING_CHARACTER_PAGE } from "./components/seo/mode-pages";
+import { LIVE_AUDIENCES, audiencePath } from "@/lib/content/audiences";
 import { POSTS, postPath } from "@/lib/content/blog";
+import { liveComparePages } from "@/lib/content/compare";
 import { LIVE_NICHES, nichePath } from "@/lib/content/niches";
 import { LIVE_TOOLS, toolPath } from "@/lib/content/tools";
 import { SITE_URL } from "@/lib/seo/site";
@@ -33,7 +35,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
     })),
     {
       url: `${SITE_URL}/videos`,
-      lastModified: newest([...modePages.map((m) => m.updatedAt), ...LIVE_NICHES.map((n) => n.updatedAt)]),
+      lastModified: newest([...modePages.map((m) => m.updatedAt), ...LIVE_NICHES.map((n) => n.updatedAt), ...LIVE_AUDIENCES.map((a) => a.updatedAt)]),
+      changeFrequency: "weekly",
+      priority: 0.8,
+    },
+    {
+      url: `${SITE_URL}/compare`,
+      lastModified: newest(liveComparePages().map((p) => p.updatedAt)),
       changeFrequency: "weekly",
       priority: 0.8,
     },
@@ -45,6 +53,19 @@ export default function sitemap(): MetadataRoute.Sitemap {
       lastModified: day(n.updatedAt),
       changeFrequency: "monthly" as const,
       priority: 0.8,
+    })),
+    ...LIVE_AUDIENCES.map((a) => ({
+      url: `${SITE_URL}${audiencePath(a.slug)}`,
+      lastModified: day(a.updatedAt),
+      changeFrequency: "monthly" as const,
+      priority: 0.8,
+    })),
+    // Competitor pages appear only once the user has approved them (status "live").
+    ...liveComparePages().map((p) => ({
+      url: `${SITE_URL}${p.path}`,
+      lastModified: day(p.updatedAt),
+      changeFrequency: "monthly" as const,
+      priority: 0.7,
     })),
     ...LIVE_TOOLS.map((t) => ({
       url: `${SITE_URL}${toolPath(t.slug)}`,

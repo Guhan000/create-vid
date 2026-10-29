@@ -6,6 +6,7 @@ import { HoverVideo } from "../components/landing/HoverVideo";
 import { SAMPLES, type Sample } from "../components/landing/landing-samples";
 import { Reveal } from "../components/landing/Reveal";
 import { Badge } from "../components/ui/Badge";
+import { LIVE_AUDIENCES, audiencePath } from "@/lib/content/audiences";
 import { LIVE_NICHES, NICHES, nichePath } from "@/lib/content/niches";
 import { COST_60, n } from "@/lib/content/video-costs";
 import { DEFAULT_OG_IMAGE, SITE_NAME, SITE_URL } from "@/lib/seo/site";
@@ -61,7 +62,11 @@ export default function VideosPage(): React.ReactElement {
       description: DESCRIPTION,
       mainEntity: {
         "@type": "ItemList",
-        itemListElement: [...FORMATS.map((f) => ({ name: f.label, path: f.href })), ...LIVE_NICHES.map((n) => ({ name: n.hero.title, path: nichePath(n.slug) }))].map(
+        itemListElement: [
+          ...FORMATS.map((f) => ({ name: f.label, path: f.href })),
+          ...LIVE_AUDIENCES.map((a) => ({ name: a.hero.title, path: audiencePath(a.slug) })),
+          ...LIVE_NICHES.map((n) => ({ name: n.hero.title, path: nichePath(n.slug) })),
+        ].map(
           (item, i) => ({ "@type": "ListItem", position: i + 1, name: item.name, url: `${SITE_URL}${item.path}` }),
         ),
       },
@@ -117,6 +122,36 @@ export default function VideosPage(): React.ReactElement {
           </ul>
         </div>
       </section>
+
+      {LIVE_AUDIENCES.length > 0 ? (
+        <section className="px-4 pb-16 sm:px-6 lg:px-10 lg:pb-24" aria-labelledby="platforms-heading">
+          <div className="mx-auto max-w-content">
+            <h2 id="platforms-heading" className="text-section font-semibold text-cv-text-primary">
+              By platform
+            </h2>
+            <p className="mt-2 max-w-[560px] text-body text-cv-text-secondary">
+              The settings, rules and posting steps for each app, with real renders.
+            </p>
+            <ul className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {LIVE_AUDIENCES.map((a) => (
+                <li key={a.slug}>
+                  <Link
+                    href={audiencePath(a.slug)}
+                    className="group flex h-full flex-col rounded-lg border border-cv-border bg-cv-bg-surface p-6 transition-colors duration-slow ease-cv hover:border-cv-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent"
+                  >
+                    <span className="text-title font-semibold text-cv-text-primary">{a.hero.title}</span>
+                    <span className="mt-2 text-body text-cv-text-secondary">{a.summary}</span>
+                    <span className="mt-auto inline-flex items-center gap-1 pt-5 text-label font-medium text-cv-text-secondary transition-colors group-hover:text-cv-text-primary">
+                      Open
+                      <ArrowUpRight className="size-4" aria-hidden />
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      ) : null}
 
       <section className="px-4 pb-16 sm:px-6 lg:px-10 lg:pb-24" aria-labelledby="fit-heading">
         <div className="mx-auto max-w-content">

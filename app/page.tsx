@@ -1,5 +1,5 @@
 import { CreatVidLanding } from "./components/landing/CreatVidLanding";
-import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/seo/site";
+import { SITE_DESCRIPTION, SITE_NAME, SITE_URL, SOCIAL_PROFILES } from "@/lib/seo/site";
 import type { Metadata } from "next";
 
 // Prerendered at build and served from the static assets cache
@@ -22,6 +22,7 @@ const JSON_LD = JSON.stringify({
       url: SITE_URL,
       logo: { "@type": "ImageObject", url: `${SITE_URL}/logo.png` },
       email: "support@creatvid.com",
+      sameAs: SOCIAL_PROFILES,
     },
     {
       "@type": "WebSite",

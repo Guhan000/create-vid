@@ -32,9 +32,11 @@ export function faqLd(faqs: { q: string; a: string }[]): object {
   };
 }
 
+/** The brand entity. Same @id as the Organization on the home page, so every page points at one CreatVid. */
 export function publisherLd(): object {
   return {
     "@type": "Organization",
+    "@id": `${SITE_URL}/#organization`,
     name: SITE_NAME,
     url: SITE_URL,
     logo: { "@type": "ImageObject", url: `${SITE_URL}/logo.png` },

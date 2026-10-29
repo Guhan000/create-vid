@@ -4,6 +4,9 @@
 export const SITE_URL = (process.env.NEXT_PUBLIC_APP_URL ?? "https://creatvid.com").replace(/\/$/, "");
 export const SITE_NAME = "CreatVid";
 export const SITE_TITLE = "CreatVid - Create Viral AI videos that make money";
+/** Official brand profiles, for the Organization's sameAs. Add a profile only when the account is real and active. */
+export const SOCIAL_PROFILES = ["https://x.com/creatvidai"];
+
 export const SITE_DESCRIPTION =
   "Create viral faceless, UGC, 3D character and gameplay videos with AI. Script, voiceover, visuals and captions in one studio, ready for TikTok, YouTube Shorts and Reels, with scheduled posting to YouTube.";
 

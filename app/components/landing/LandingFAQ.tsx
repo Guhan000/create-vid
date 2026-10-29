@@ -37,7 +37,7 @@ const faqs = [
   },
   {
     q: "Can CreatVid post for me?",
-    a: "You can schedule finished videos on the dashboard calendar and CreatVid publishes them at the time you pick. YouTube is live today; TikTok and Instagram auto-posting are on the way.",
+    a: "You can schedule finished videos on the dashboard calendar and CreatVid publishes them at the time you pick. YouTube and TikTok are live today; Instagram auto-posting is on the way.",
   },
   {
     q: "Who owns the videos I make?",

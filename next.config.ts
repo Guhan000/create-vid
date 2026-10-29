@@ -18,6 +18,19 @@ const nextConfig: NextConfig = {
         destination: "/videos/:slug",
         permanent: true,
       },
+      // Section roots without a hub of their own (2026-10-29): alternatives
+      // pages are listed on /compare; platform pages on /videos until /for
+      // has enough pages for a hub (temporary, so a hub can replace it).
+      {
+        source: "/alternatives",
+        destination: "/compare",
+        permanent: true,
+      },
+      {
+        source: "/for",
+        destination: "/videos",
+        permanent: false,
+      },
       {
         source: "/dashboard/create/moving-ai-video",
         destination: "/dashboard/create/faceless",

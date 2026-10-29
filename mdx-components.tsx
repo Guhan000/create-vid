@@ -19,6 +19,7 @@ import { CtrRange, ThumbSizes, ThumbSpecs, ThumbTimeline, VerticalSwap } from "@
 import { FeedRules, ForYouTimeline, SignalGroups, SignalStrength, TikTokMyths, TikTokSources } from "@/app/components/blog/TikTokAlgorithmBlocks";
 import { DayByDay, PostingStartTable, SlotTest, StudyMethods, WhereToLook } from "@/app/components/blog/PostingTimeBlocks";
 import { TimeZoneShift } from "@/app/components/blog/PostingTimeZone";
+import { StatBars, StatGrid, StatSources } from "@/app/components/blog/StatsBlocks";
 import { StoryPipeline } from "@/app/components/blog/StoryPipeline";
 import { ChatScript, ChatShapes, ChatTimer } from "@/app/components/blog/TextStoryBlocks";
 import { VideoLoop } from "@/app/components/blog/VideoLoop";
@@ -128,6 +129,9 @@ const components: MDXComponents = {
   SizeSplit,
   SpecSheet,
   SpecTimeline,
+  StatBars,
+  StatGrid,
+  StatSources,
   SourceLadder,
   Step,
   Steps,

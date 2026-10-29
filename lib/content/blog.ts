@@ -5,7 +5,7 @@ import type { AuthorId } from "./authors";
 // everything listed here (cards, metadata, JSON-LD, sitemap) is read without
 // loading the MDX.
 
-export type BlogCategory = "How-to" | "Comparisons" | "Ideas" | "Money";
+export type BlogCategory = "How-to" | "Comparisons" | "Ideas" | "Money" | "Stats";
 
 export type BlogPost = {
   slug: string;
@@ -37,6 +37,58 @@ export type BlogPost = {
 };
 
 export const POSTS: BlogPost[] = [
+  {
+    slug: "short-form-video-statistics",
+    title: "Short-Form Video Statistics 2026, All Sourced",
+    shortTitle: "Short-form video statistics",
+    description:
+      "Shorts get 200 billion daily views and 37% of US adults use TikTok. The 2026 short-form video statistics, each from its primary source, dated and citable.",
+    dek: "Most statistics pages copy each other. We traced every number back to the company that published it or the study that measured it, dated it, and left out the popular figures we couldn't verify. Each card has a copy button with the figure, its source and the date.",
+    category: "Stats",
+    keywords: [
+      "short form video statistics",
+      "short form video statistics 2026",
+      "youtube shorts statistics",
+      "tiktok statistics",
+      "instagram reels statistics",
+      "short form video stats",
+    ],
+    author: "author",
+    publishedAt: "2026-10-29",
+    updatedAt: "2026-10-29",
+    readingMinutes: 7,
+    cover: {
+      video: contentAssetUrl("blog/short-form-video-statistics/cover.mp4"),
+      poster: contentAssetUrl("blog/short-form-video-statistics/cover.webp"),
+      alt: "Four short-form video statistics counting up on dark cards: 200 billion daily Shorts views, 3 billion Instagram users, 37% of US adults on TikTok and Reels watch time up 30%",
+    },
+    ogImage: "blog-short-form-video-statistics.jpg",
+    tools: ["youtube-shorts-money-calculator", "engagement-rate-calculator", "tiktok-money-calculator"],
+    modePath: "/faceless-videos",
+    faqs: [
+      {
+        q: "How many views do YouTube Shorts get a day?",
+        a: "YouTube Shorts average 200 billion views a day, according to YouTube's CEO Neal Mohan in January 2026. Since March 31, 2025 every start or replay counts as a view, so totals from before that date aren't directly comparable.",
+      },
+      {
+        q: "What percentage of adults use TikTok?",
+        a: "37% of US adults used TikTok in 2025, up from 21% in 2021, according to Pew Research Center. About a quarter of US adults use it daily, and roughly half of 18 to 29-year-olds do.",
+      },
+      {
+        q: "Is short-form video still growing in 2026?",
+        a: "Yes. Meta reported that Instagram Reels watch time in the US grew more than 30% year over year in late 2025, and YouTube reported Shorts averaging 200 billion daily views in January 2026.",
+      },
+      {
+        q: "Which short-form platform pays creators the most?",
+        a: "Per view, TikTok's Creator Rewards Program pays a typical $0.85 per 1,000 qualified US views on videos over a minute, against about $0.10 to $0.32 per 1,000 for US Shorts views. Both are creator-reported estimates; neither company publishes a rate.",
+      },
+    ],
+    cta: {
+      title: "Turn the numbers into Shorts",
+      lead: "Type a topic and CreatVid writes, narrates, captions and renders it in 9:16, then schedules it to YouTube or TikTok.",
+      href: "/dashboard/create/faceless",
+    },
+  },
   {
     slug: "youtube-thumbnail-size",
     title: "YouTube Thumbnail Size 2026: Videos, Shorts & 4K",

@@ -75,6 +75,10 @@ Check here before you create any page. Add the row **when you start writing**, n
 | vertical video size | tiktok video size, instagram reels size, youtube shorts size, 9:16 video resolution, how long can a youtube short be, instagram reels length | `/blog/vertical-video-size` | live |
 | youtube thumbnail preview | youtube thumbnail tester, youtube thumbnail checker, thumbnail preview tool, youtube thumbnail test, youtube thumbnail a/b test | `/tools/youtube-thumbnail-preview` | live |
 | youtube thumbnail size | youtube thumbnail dimensions, youtube shorts thumbnail size, youtube thumbnail file size limit, youtube thumbnail aspect ratio, youtube thumbnail resolution | `/blog/youtube-thumbnail-size` | live |
+| short form video statistics | short form video statistics 2026, short form video stats, youtube shorts statistics (until S2 ships), tiktok statistics (until S3), instagram reels statistics (until S4) | `/blog/short-form-video-statistics` | live |
+| ai shorts generator | ai youtube shorts generator, youtube shorts maker, ai video generator for youtube shorts, youtube shorts generator, auto post youtube shorts | `/for/youtube-shorts` | live |
+| revid vs creatvid | creatvid vs revid, revid ai review, revid ai pricing, revid vs | `/compare/creatvid-vs-revid` | live (user asked for it 2026-10-29) |
+| revid alternative | revid alternatives, revid ai alternative, apps like revid, sites like revid ai | `/alternatives/revid` | live (user asked for it 2026-10-29) |
 
 > Shorts-earnings keywords: the calculator owns "calculator" intent, the B5 post owns "how much / per 1000 views" intent. B18 (TikTok vs Shorts vs Reels) must stay a cross-platform comparison and link to both, not re-explain the Shorts pool.
 
@@ -130,6 +134,8 @@ Check here before you create any page. Add the row **when you start writing**, n
 
 > Reddit-story keywords belong to `/gameplay-videos` + the tool + the guide. **Don't create a "reddit story" niche page.** It would compete with all three.
 
+> New layers (planned 2026-10-29): competitor-brand queries ("[x] vs", "[x] alternative", "[x] review") belong to `/compare/creatvid-vs-<x>` and `/alternatives/<x>`. Never write them as blog posts. "Best [category]" queries belong to BX blog posts and must not re-explain a mode page's how-to. Platform pages (`/for/<platform>`) own "AI video generator for [platform]" only: specs stay with B29/T16, algorithms with B22/B28, posting times with B24 and pay with B5/B18/T2/T7, and the platform pages link to them. Stats pages own "[topic] statistics"; other posts quote a figure and link to the stats page rather than building their own stat lists. Long-form pay (B33, T18) is separate from Shorts pay (B5, T2). B32 owns YPP requirements and B5 links to it for eligibility. B49 is a definition page ("what is a faceless channel"): B3 keeps the ideas and B4 the how-to.
+
 ---
 
 ## 2. Queues
@@ -156,10 +162,25 @@ Template is live (`lib/content/niches.ts`, one file per niche in `lib/content/ni
 | N14 | top-10 | top 10 video maker | list video generator | Stock/moving, numbered captions | B16 | needs-assets |
 | N15 | ai-news | ai news video generator | tech news shorts | Stock/UGC | B17 | needs-assets |
 | N16 | affirmations | affirmation video generator | positive affirmations shorts | Stock, calm voice, minimalist | B10 (link) | needs-assets |
+| N17 | psychology-facts | psychology facts video generator | dark psychology shorts, psychology facts shorts | Human-behavior facts only; N5 owns general facts | B44 | needs-assets |
+| N18 | what-if | what if video generator | what if scenarios video, hypothetical video maker | Hypotheticals only; N10 keeps real space facts | B45 | needs-assets |
+| N19 | quiz | quiz video maker | trivia video maker, guess the video maker | Timed question → answer format | T22 | needs-assets |
+| N20 | would-you-rather | would you rather video maker | would you rather shorts | Split-choice format | B46, T23 | needs-assets |
+| N21 | riddles | riddle video maker | riddle shorts, brain teaser video | Pause-before-answer format | T22 | needs-assets |
+| N22 | philosophy | philosophy video generator | philosophy shorts | Ideas and thinkers; N6 keeps quotes | B10 (link) | needs-assets |
+| N23 | science | science explainer video generator | how it works video maker | How things work; N5 keeps "did you know" facts | B13 (link) | needs-assets |
+| N24 | geography | geography video maker | map video maker, countries shorts | Countries, borders, maps | — | needs-assets |
+| N25 | sports-stories | sports story video generator | sports shorts maker | Comebacks and legends; no league footage | — | needs-assets |
+| N26 | luxury | luxury lifestyle video maker | billionaire shorts | Stock (cars, yachts, homes) | — | needs-assets |
+| N27 | life-hacks | life hacks video maker | life hack shorts | | — | needs-assets |
+| N28 | health-tips | health tips video generator | health shorts maker | YMYL: disclaimer section required | — | needs-assets |
+| N29 | relationship | relationship advice video maker | dating advice shorts | | — | needs-assets |
+| N30 | travel | travel video generator | travel shorts maker | Destination facts, stock | P-pages | needs-assets |
+| N31 | product-ads | ai product video generator | product video maker | Faceless/stock only; `/ugc-videos` owns UGC ads, A4 owns the ecommerce audience | /ugc-videos | needs-assets |
 
 ### Audience pages: `/for/<slug>`
 
-Blocked until the audience template ships (playbook §8.2).
+The template is live (S-3, `lib/content/audiences.ts` with `kind: "audience"`). Rows still need their samples and content.
 
 | # | Slug | Primary keyword | Best-fit mode(s) | Status |
 |---|---|---|---|---|
@@ -182,8 +203,8 @@ No template work needed. Write these while the niche and audience templates are 
 
 | # | Slug (working) | Primary keyword | Category | Links to | Status |
 |---|---|---|---|---|---|
-| B1 | best-faceless-video-generators | best faceless video generator | Comparisons | /faceless-videos, tools | todo |
-| B2 | autoshorts-alternatives | autoshorts alternative | Comparisons | /faceless-videos | todo (user approval) |
+| B1 | best-faceless-video-generators | best faceless video generator | Comparisons | /faceless-videos, tools | moved → BX1 |
+| B2 | autoshorts-alternatives | autoshorts alternative | Comparisons | /faceless-videos | moved → AL3 (`/alternatives/autoshorts`) |
 | B3 | faceless-youtube-channel-ideas | faceless youtube channel ideas | Ideas | niche pages, T5 | live |
 | B4 | how-to-make-faceless-youtube-shorts | how to make faceless youtube shorts | How-to | /faceless-videos | live |
 | B5 | how-much-does-youtube-pay-for-shorts | how much does youtube pay for shorts | Money | T2 | live |
@@ -201,8 +222,8 @@ No template work needed. Write these while the niche and audience templates are 
 | B17 | ai-news-channel-guide | ai news youtube channel | How-to | N15 | todo |
 | B18 | tiktok-vs-youtube-shorts-vs-reels-pay | tiktok vs youtube shorts vs reels pay | Money | B5, T2, T7 | live |
 | B19 | how-to-make-fake-text-story-videos | fake text story video | How-to | T4, /gameplay-videos, B8, B9 | live |
-| B20 | revid-alternatives | revid alternative | Comparisons | /faceless-videos | todo (user approval) |
-| B21 | crayo-alternatives | crayo alternative | Comparisons | /gameplay-videos | todo (user approval) |
+| B20 | revid-alternatives | revid alternative | Comparisons | /faceless-videos | moved → AL1 (`/alternatives/revid`) |
+| B21 | crayo-alternatives | crayo alternative | Comparisons | /gameplay-videos | moved → AL2 (`/alternatives/crayo`) |
 | B22 | youtube-shorts-algorithm | youtube shorts algorithm | How-to | /faceless-videos, T3, T6, T8, B6, B7 | live |
 | B23 | youtube-shorts-ideas | youtube shorts ideas | Ideas | T11, T10, T3, T6, T8, B4, B13, B22, B6 | live |
 | B24 | best-time-to-post | best time to post | How-to | T12, T10, B22, B23, /faceless-videos | live |
@@ -212,6 +233,28 @@ No template work needed. Write these while the niche and audience templates are 
 | B28 | tiktok-algorithm | tiktok algorithm | How-to | T3, T8, T10, T12, T15, B22, B24, B25, B27, /faceless-videos | live |
 | B29 | vertical-video-size | vertical video size | How-to | T16, T8, T12, B18, B8, B4, /faceless-videos | live |
 | B30 | youtube-thumbnail-size | youtube thumbnail size | How-to | T17, T6, B26, B22, B29, /faceless-videos | live |
+| B31 | how-to-make-ai-videos | how to make ai videos | How-to | all modes, T1 | todo (broad hub how-to; B4 keeps faceless Shorts) |
+| B32 | youtube-monetization-requirements | youtube monetization requirements | Money | B5, T2, T18 | todo (YPP tiers; B5 keeps pay rates) |
+| B33 | how-much-does-youtube-pay | how much does youtube pay per view | Money | T18, B5 | todo (long-form only; B5 keeps Shorts) |
+| B34 | tiktok-creator-rewards-requirements | tiktok creator rewards program requirements | Money | T7, B18 | todo (T7 keeps calculator depth) |
+| B35 | how-to-get-1000-subscribers | how to get 1000 subscribers | How-to | B22, B26, T11 | todo |
+| B36 | audience-retention | how to increase audience retention | How-to | T29, B7, B22 | todo |
+| B37 | content-calendar-for-creators | social media content calendar template | How-to | T25, B24 | todo |
+| B38 | how-to-get-brand-deals | how to get sponsorships on youtube | Money | T20 | todo |
+| B39 | how-to-make-money-on-instagram | how to make money on instagram | Money | T19, B18 | todo |
+| B40 | youtube-shorts-vs-long-form | youtube shorts vs long videos | How-to | B22, B5, B33 | todo |
+| B41 | ai-voiceover-for-youtube | ai voiceover for youtube videos | How-to | T26, B6, /faceless-videos | todo |
+| B42 | how-to-schedule-youtube-shorts | how to schedule youtube shorts | How-to | product auto-post (YouTube-only) | todo |
+| B43 | copyright-music-shorts | can you use copyrighted music on youtube shorts | How-to | B6 | todo |
+| B44 | psychology-facts-ideas | psychology facts for shorts | Ideas | N17 | todo (must not reuse B13 lanes) |
+| B45 | what-if-video-ideas | what if video ideas | Ideas | N18 | todo |
+| B46 | would-you-rather-questions | would you rather questions | Ideas | T23, N20 | todo |
+| B47 | reply-to-comment-videos | how to reply to comments with a video | How-to | T24 | todo |
+| B48 | what-is-youtube-automation | youtube automation | How-to | A1, B3, B6 | todo (honest "is it legit"; A1 owns "video maker") |
+| B49 | what-is-a-faceless-youtube-channel | faceless youtube channel | How-to | B3, B4, /faceless-videos | todo (definition page; B3 ideas, B4 how-to) |
+| B50 | how-to-make-ugc-ads-with-ai | how to make ugc ads with ai | How-to | /ugc-videos | todo (stays a how-to) |
+| B51 | how-to-make-talking-object-videos | talking object videos | How-to | /3d-character-videos | todo |
+| B52 | repost-tiktok-to-shorts | how to repost tiktok to youtube shorts | How-to | B29, B22 | todo |
 
 ### Free tools: `/tools/<slug>`
 
@@ -236,6 +279,105 @@ Registry: `lib/content/tools.ts` (entries with `status: "soon"` already show on 
 | T16 | safe-zone-checker | safe zone checker | Client-only; zones, combined box, element presets, grid crop and specs in `lib/content/video-specs.ts` (re-check `SPECS_CHECKED` quarterly); local image/video via object URL, never uploaded; drag/resize/arrow-key element box checked against all three apps (`hitsFor`), "Move into the safe area" (`snapInto`); transparent 1080×1920 PNG templates drawn in the browser (`lib/tools/safe-zone-template.ts`) per app or combined | live |
 | T17 | youtube-thumbnail-preview | youtube thumbnail preview | Client-only; rules, A/B test facts, surfaces and the timeline in `lib/content/thumbnails.ts` (re-check `THUMBS_CHECKED` quarterly); up to 3 local images via object URL, never uploaded; Video 16:9 / Short 9:16; Home, Search, Up next, phone and Shorts shelf mocks (`YouTubeMock.tsx`, YouTube page colors in `lib/tools/youtube-mock.ts`), dark/light, blur and grayscale tests, Compare view; `checkThumbnail` checks shape, size (incl. the A/B 1280 × 720 floor), file size per device (MB counted as 1,000,000 bytes) and JPG/PNG | live |
 | T9 | bedtime-story-generator | bedtime story generator | LLM via `/api/tools/bedtime-story` (5 per 5 min + 10/day per visitor, 1,000/day global, `TOOLS_BEDTIME_DAILY_CAP`); ages/lengths/themes/shape in `lib/content/bedtime-stories.ts`; one word-count revision pass; child's name never stored or logged; `?topic=` prefill; hands the story to the faceless form via `?brief=` | live |
+| T18 | youtube-money-calculator | youtube money calculator | Client-only, long-form RPM by niche; T2 keeps Shorts | todo |
+| T19 | instagram-money-calculator | instagram money calculator | Client-only: sponsorship + Reels bonus estimates; B18 keeps the cross-platform comparison | todo |
+| T20 | sponsorship-rate-calculator | influencer rate calculator | Client-only, per platform | todo |
+| T21 | fake-tweet-generator | fake tweet generator | Client-only like Reddit/T4, 1080 px export; labeled as a mockup tool | todo |
+| T22 | quiz-generator | trivia quiz generator | LLM: questions + answers + timer script; `?brief=` handoff | todo |
+| T23 | would-you-rather-generator | would you rather generator | LLM | todo |
+| T24 | comment-reply-generator | fake comment generator | Client-only TikTok/IG/YT comment-bubble PNG for reply videos | todo |
+| T25 | content-calendar-generator | content calendar generator | LLM, 30-day plan from T11's formats; T11 owns single ideas | todo |
+| T26 | ai-voice-generator | free ai voice generator | ElevenLabs demo, fixed voices, `consume_tool_rate_limits`; daily cap needs user decision (cost) | blocked (user: cap) |
+| T27 | story-generator | ai story generator | LLM, general/adult genres; T9 keeps kids' bedtime stories | todo |
+| T28 | aspect-ratio-calculator | aspect ratio calculator | Client-only resize math + presets; B29 keeps per-app specs | todo |
+| T29 | retention-calculator | audience retention calculator | Client-only: average % viewed, swipe rate | todo |
+| T30 | youtube-tag-generator | youtube tag generator | LLM; only if B26's tags section is grown to point to it, otherwise skip | todo (check B26) |
+
+### Setup for the new layers (build in order, ask before each)
+
+| # | Setup | Unblocks | Status |
+|---|---|---|---|
+| S-1 | LLM-citation foundation: `/llms.txt` + `/llms-full.txt` built from the registries (`lib/seo/llms.ts`), explicit AI-crawler allows in `app/robots.ts`, Organization `sameAs` (`SOCIAL_PROFILES` in `lib/seo/site.ts`) + shared publisher `@id` | All layers | done 2026-10-29 (takeaways/sources fields exist on compare, platform and stats pages; adding them to older blog posts is S-5) |
+| S-2 | Competitor registry `lib/content/competitors.ts` + `/compare`, `/compare/[slug]`, `/alternatives/[slug]`, middleware + sitemap + footer + header "Compare" | V, AL | done 2026-10-29 (`<CompetitorTable>` MDX block for BX posts still todo) |
+| S-3 | `/for` template: `lib/content/audiences.ts` (`kind: "platform" \| "audience"`), `app/for/[slug]`, middleware + sitemap + footer, "By platform" on `/videos` | P, A1–A12 | done 2026-10-29 (`/for` 307s to `/videos` until a hub is worth it) |
+| S-4 | Stats: `Stats` blog category, `lib/content/stats/<topic>.ts`, `<StatGrid>`/`<StatBars>`/`<StatSources>` with copy-citation, `Dataset` JSON-LD | S rows | done 2026-10-29 |
+| S-5 | Refresh: takeaways + sources on the top 10 live pages, 1–2 a week | — | todo |
+| S-6 | PostHog insight for AI referrers (chatgpt.com, perplexity.ai, gemini.google.com, copilot.microsoft.com, claude.ai) | — | todo |
+
+### Compare: vs pages `/compare/creatvid-vs-<x>`
+
+Every competitor page ships as `draft` and goes live **only after the user approves that page** (prices included). Facts come from `lib/content/competitors/<slug>.ts`, dated and sourced.
+
+| # | Slug | Primary keyword | Our overlapping mode | Status |
+|---|---|---|---|---|
+| V1 | creatvid-vs-revid | revid vs creatvid | Faceless | live |
+| V2 | creatvid-vs-crayo | crayo vs creatvid | Gameplay / Reddit | blocked (S-2) |
+| V3 | creatvid-vs-autoshorts | autoshorts vs creatvid | Faceless, auto-post | blocked (S-2) |
+| V4 | creatvid-vs-faceless-video | faceless.video vs creatvid | Faceless | blocked (S-2) |
+| V5 | creatvid-vs-invideo | invideo ai vs creatvid | Faceless / stock | blocked (S-2) |
+| V6 | creatvid-vs-fliki | fliki vs creatvid | Faceless + voice | blocked (S-2) |
+| V7 | creatvid-vs-pictory | pictory vs creatvid | Stock faceless | blocked (S-2) |
+| V8 | creatvid-vs-arcads | arcads vs creatvid | UGC | blocked (S-2) |
+| V9 | creatvid-vs-creatify | creatify vs creatvid | UGC | blocked (S-2) |
+| V10 | creatvid-vs-heygen | heygen vs creatvid | UGC / avatar | blocked (S-2) |
+
+### Compare: alternatives pages `/alternatives/<x>`
+
+| # | Slug | Primary keyword | Note | Status |
+|---|---|---|---|---|
+| AL1 | revid | revid alternative | was B20 | live |
+| AL2 | crayo | crayo alternative | was B21 | blocked (S-2) |
+| AL3 | autoshorts | autoshorts alternative | was B2 | blocked (S-2) |
+| AL4 | invideo | invideo alternative | | blocked (S-2) |
+| AL5 | pictory | pictory alternative | | blocked (S-2) |
+| AL6 | arcads | arcads alternative | | blocked (S-2) |
+| AL7 | heygen | heygen alternative | | blocked (S-2) |
+| AL8 | opus-clip | opus clip alternative | Clipping tool: say plainly CreatVid generates, doesn't clip | blocked (S-2) |
+
+### Compare: best-X roundups (blog, `Comparisons` category)
+
+MDX posts that read competitor facts through `<CompetitorTable>`. Dated "how we tested", real screenshots, an honest "best for" on every pick; CreatVid isn't automatically #1. User approval per post.
+
+| # | Slug | Primary keyword | Links | Status |
+|---|---|---|---|---|
+| BX1 | best-faceless-video-generators | best faceless video generator | /faceless-videos (was B1) | blocked (S-2) |
+| BX2 | best-ai-ugc-video-generators | best ai ugc video generator | /ugc-videos | blocked (S-2) |
+| BX3 | best-reddit-story-video-generators | best reddit story video maker | /gameplay-videos | blocked (S-2) |
+| BX4 | best-ai-video-generators-for-shorts | best ai video generator for youtube shorts | P2 | blocked (S-2) |
+| BX5 | best-ai-tools-for-tiktok | best ai tools for tiktok creators | P1, tools | blocked (S-2) |
+| BX6 | best-text-to-video-ai | best text to video ai | B31 | blocked (S-2) |
+| BX7 | best-ai-voice-generators | best ai voice generator for youtube | T26, B41 | blocked (S-2) |
+| BX8 | best-youtube-automation-tools | best youtube automation tools | B48, A1 | blocked (S-2) |
+| BX9 | best-free-ai-video-generators | best free ai video generator | Only with honest free-tier facts | blocked (S-2) |
+| BX10 | best-auto-caption-apps | best auto caption app | On-screen captions; T12 keeps post captions | blocked (S-2) |
+
+### Platform pages `/for/<platform>`
+
+Same template as the audience pages (S-3). One real sample video each.
+
+| # | Slug | Primary keyword | Unique elements | Status |
+|---|---|---|---|---|
+| P1 | tiktok | ai video generator for tiktok | TikTok settings, Creator Rewards fit (T7 data), workflow; B28/B29/B24 only linked | todo |
+| P2 | youtube-shorts | ai shorts generator | Shorts settings, auto-post (YouTube + TikTok), YPP path; B22/B5 only linked | live |
+| P3 | instagram-reels | ai reels generator | Reels settings, 3:4 grid crop | todo |
+| P4 | youtube | ai youtube video generator | 16:9 output, long-form fit; only what the product supports | todo |
+| P5 | facebook-reels | facebook reels maker | Check demand first | todo |
+| P6 | snapchat-spotlight | snapchat spotlight video maker | Check demand first | todo |
+
+### Stats pages (blog, `Stats` category)
+
+Figures as data in `lib/content/stats/<topic>.ts`: value, primary source URL, checked date. Re-check quarterly.
+
+| # | Slug | Primary keyword | Note | Status |
+|---|---|---|---|---|
+| S1 | short-form-video-statistics | short form video statistics 2026 | Flagship | live |
+| S2 | youtube-shorts-statistics | youtube shorts statistics | | blocked (S-4) |
+| S3 | tiktok-statistics | tiktok statistics for creators | Two-copy quote rule (TikTok geo-blocked) | blocked (S-4) |
+| S4 | instagram-reels-statistics | instagram reels statistics | | blocked (S-4) |
+| S5 | ai-video-statistics | ai video generation statistics | | blocked (S-4) |
+| S6 | creator-economy-statistics | creator economy statistics | | blocked (S-4) |
+| S7 | video-marketing-statistics | video marketing statistics | | blocked (S-4) |
+| S8 | creatvid-data-report | (own data) | Only with real numbers from the user | needs-assets |
 
 ### Video modes
 
@@ -333,3 +475,9 @@ If a day's niche page lacks samples, swap in the next `todo` blog post. Never pu
 | 2026-10-27 | `/blog/vertical-video-size` | Blog | vertical video size |
 | 2026-10-28 | `/tools/youtube-thumbnail-preview` | Tool | youtube thumbnail preview |
 | 2026-10-28 | `/blog/youtube-thumbnail-size` | Blog | youtube thumbnail size |
+| 2026-10-29 | `/blog/short-form-video-statistics` | Stats (blog) | short form video statistics |
+| 2026-10-29 | `/for/youtube-shorts` | Platform | ai shorts generator |
+| 2026-10-29 | `/compare/creatvid-vs-revid` | Vs | revid vs creatvid |
+| 2026-10-29 | `/alternatives/revid` | Alternatives | revid alternative |
+| 2026-10-29 | `/llms.txt`, `/llms-full.txt`, `/robots.txt` | AI citation (S-1) | Generated from the registries; named AI crawlers allowed; Organization `sameAs` + one publisher `@id` |
+| 2026-10-29 | `/compare`, header, footer | Hub + nav | New `/compare` hub; header nav gains "Compare"; footer gains a Compare column and lists platform pages under Videos |

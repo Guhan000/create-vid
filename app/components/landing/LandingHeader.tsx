@@ -13,13 +13,21 @@ const nav = [
   { href: "/videos", label: "Videos" },
   { href: "/tools", label: "Tools" },
   { href: "/blog", label: "Blog" },
+  { href: "/compare", label: "Compare" },
   { href: "/#pricing", label: "Pricing" },
   { href: "/#faq", label: "FAQ" },
 ] as const;
 
-/** Section pages (/tools, /blog and their children) mark their nav item as current. */
+/** Sections that live under a nav item without sharing its path prefix. */
+const SECTION_ALIASES: Record<string, string[]> = {
+  "/videos": ["/for"],
+  "/compare": ["/alternatives"],
+};
+
+/** Section pages (/tools, /blog, /compare and their children) mark their nav item as current. */
 function isCurrent(href: string, pathname: string): boolean {
-  return !href.startsWith("/#") && (pathname === href || pathname.startsWith(`${href}/`));
+  if (href.startsWith("/#")) return false;
+  return [href, ...(SECTION_ALIASES[href] ?? [])].some((base) => pathname === base || pathname.startsWith(`${base}/`));
 }
 
 export function LandingHeader(): React.ReactElement {

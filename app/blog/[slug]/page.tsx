@@ -8,6 +8,7 @@ import { breadcrumbLd, faqLd, publisherLd, serialize, type Crumb } from "../../c
 import { MODE_PAGE_LINKS } from "../../components/seo/mode-pages";
 import { AUTHORS } from "@/lib/content/authors";
 import { getPost, postPath, sortedPosts, type BlogPost } from "@/lib/content/blog";
+import { STATS_BY_POST } from "@/lib/content/stats";
 import { getTool, toolPath } from "@/lib/content/tools";
 import { contentAssetUrl, contentOgImage } from "@/lib/content/assets";
 import { SITE_NAME, SITE_URL, isoDateTime } from "@/lib/seo/site";
@@ -91,7 +92,28 @@ function postLd(post: BlogPost): string {
     },
     breadcrumbLd(crumbsFor(post)),
     faqLd(post.faqs),
+    ...datasetLd(post, url),
   ]);
+}
+
+/** Stats posts also describe their figures as a Dataset, with every source as a citation. */
+function datasetLd(post: BlogPost, url: string): object[] {
+  const data = post.category === "Stats" ? STATS_BY_POST[post.slug] : undefined;
+  if (!data) return [];
+  return [
+    {
+      "@type": "Dataset",
+      name: post.title,
+      description: post.description,
+      url,
+      creator: publisherLd(),
+      isAccessibleForFree: true,
+      dateModified: isoDateTime(data.checked),
+      keywords: post.keywords,
+      variableMeasured: data.stats.map((s) => s.claim),
+      citation: data.sources.map((s) => ({ "@type": "CreativeWork", name: s.label, url: s.href })),
+    },
+  ];
 }
 
 /** Sidebar card pointing at the post's tool. */
