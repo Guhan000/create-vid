@@ -1,4 +1,4 @@
-import OpenAI from "openai";
+import { createObservedOpenAI } from "@/lib/analytics/ai-observability";
 import { textModel, textRequestOptions } from "./model-config";
 import { parseProductionPlan, parseStoryOutline, productionPlanSchema, SHOT_RANGES, type ProductionPlan } from "./production-plan";
 import type { VideoScriptPack } from "./types";
@@ -12,7 +12,7 @@ export async function createStoryOutline(params: {
 }): Promise<ProductionPlan["story"] | null> {
   const model = textModel("video_script");
   try {
-    const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 60_000, maxRetries: 1 });
+    const client = createObservedOpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 60_000, maxRetries: 1 });
     const startedAt = Date.now();
     const response = await client.chat.completions.create({
       ...textRequestOptions(model, 2200), store: false,
@@ -101,7 +101,7 @@ export async function attachProductionPlan(script: VideoScriptPack, params: {
   try {
     // A 90s plan carries up to 28 detailed shots; 14k tokens / 90s truncated it.
     const maxShots = SHOT_RANGES[params.durationSeconds][1];
-    const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 180_000, maxRetries: 1 });
+    const client = createObservedOpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 180_000, maxRetries: 1 });
     const startedAt = Date.now();
     const response = await client.chat.completions.create({
       ...textRequestOptions(model, 4000 + 750 * maxShots), store: false,

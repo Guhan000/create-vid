@@ -1,4 +1,4 @@
-import OpenAI from "openai";
+import { createObservedOpenAI } from "@/lib/analytics/ai-observability";
 import { synthesizeSpeechToTargetDurationMp3 } from "@/lib/elevenlabs/synthesize";
 import type { VoiceDeliveryStyle } from "@/lib/elevenlabs/delivery-style";
 import { countNarrationUnits, narrationProfile } from "./locale";
@@ -68,7 +68,7 @@ async function requestSceneNarrationRevision(params: {
   const targetUnits = Math.max(1, params.direction === "shorter"
     ? Math.floor(currentUnits * ratio * 0.9)
     : Math.ceil(currentUnits * ratio * 0.95));
-  const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 90_000, maxRetries: 1 });
+  const client = createObservedOpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 90_000, maxRetries: 1 });
   const response = await client.chat.completions.create({
     ...textRequestOptions(textModel("video_script"), 800),
     store: false,

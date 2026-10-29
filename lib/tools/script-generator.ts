@@ -1,4 +1,5 @@
 import OpenAI from "openai";
+import { createObservedOpenAI } from "@/lib/analytics/ai-observability";
 import {
   EXAMPLE_SCRIPT,
   EXAMPLE_SCRIPT_FORMAT,
@@ -121,7 +122,7 @@ export async function generateScript(req: ScriptRequest): Promise<GeneratedScrip
   if (!apiKey?.trim()) {
     throw new Error("Missing OPENAI_API_KEY for the script generator.");
   }
-  const openai = new OpenAI({ apiKey, timeout: 30_000, maxRetries: 1 });
+  const openai = createObservedOpenAI({ apiKey, timeout: 30_000, maxRetries: 1 });
   const messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = [
     { role: "system", content: systemPrompt() },
     { role: "user", content: userPrompt(req) },

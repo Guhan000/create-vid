@@ -4,6 +4,7 @@ import { Alert } from "@/app/components/ui/Alert";
 import { ButtonLink, IconButton, buttonClasses } from "@/app/components/ui/Button";
 import { Tooltip } from "@/app/components/ui/Tooltip";
 import type { SocialPlatformId, TikTokPrivacyLevel } from "@/lib/types/database";
+import { captureEvent } from "@/lib/analytics/track";
 import { cn } from "@/lib/utils";
 import { Check as CheckIcon, Clock, Film, Loader2, Plus, Send, X } from "lucide-react";
 import { useMemo, useState, useTransition } from "react";
@@ -134,14 +135,23 @@ export function SchedulePostDashboard({ initialData, initialNotice = null }: { i
         scheduledAt: new Date(scheduledAt).toISOString(),
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", targets });
       if (!result.ok) { setMessage(result.error); return; }
+      captureEvent("social_post_scheduled", {
+        destination_count: selectedPlatforms.length,
+        platforms: selectedPlatforms.join(","),
+        includes_tiktok: selectedPlatforms.includes("tiktok"),
+      });
       setModalOpen(false); await refresh();
     })());
   }
-  function runAction(action: () => Promise<{ ok: true } | { ok: false; error: string }>): void {
+  function runAction(
+    action: () => Promise<{ ok: true } | { ok: false; error: string }>,
+    onSuccess: () => void,
+  ): void {
     setMessage(null);
     startTransition(() => void (async () => {
       const result = await action();
       if (!result.ok) { setMessage(result.error); return; }
+      onSuccess();
       await refresh();
     })());
   }
@@ -160,8 +170,17 @@ export function SchedulePostDashboard({ initialData, initialNotice = null }: { i
   const postBlockedReason = data.videos.length === 0 ? "Finish a video first. Only completed renders can be scheduled."
     : !hasVisibleAccount ? "Connect a channel below to start scheduling." : null;
   const track = (key: string, run: () => void): void => { setBusyKey(key); run(); };
-  const onCancel = (id: string) => track(`cancel:${id}`, () => runAction(() => cancelScheduledPost(id)));
-  const onDisconnect = (account: ConnectedSocialAccount) => track(`disconnect:${account.id}`, () => runAction(() => disconnectSocialAccount(account.id, account.platform)));
+  const onCancel = (id: string) => track(
+    `cancel:${id}`,
+    () => runAction(() => cancelScheduledPost(id), () => captureEvent("scheduled_post_cancelled")),
+  );
+  const onDisconnect = (account: ConnectedSocialAccount) => track(
+    `disconnect:${account.id}`,
+    () => runAction(
+      () => disconnectSocialAccount(account.id, account.platform),
+      () => captureEvent("social_account_disconnected", { platform: account.platform }),
+    ),
+  );
   // Destructive actions go through a confirm dialog first. It stays open (with a spinner) until the
   // action's transition settles, then closes on its own; errors still surface via `message`.
   const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(null);
@@ -179,7 +198,10 @@ export function SchedulePostDashboard({ initialData, initialNotice = null }: { i
   const confirmAccount = confirmRequest?.kind === "disconnect" ? confirmRequest.account : null;
   const disconnectImpact = confirmAccount ? data.scheduledPosts.flatMap((post) => post.targets)
     .filter((target) => target.socialAccountId === confirmAccount.id && STOPPABLE_TARGET_STATUSES.includes(target.status)).length : 0;
-  const onRetry = (id: string) => track(`retry:${id}`, () => runAction(() => retryScheduledTarget(id)));
+  const onRetry = (id: string) => track(
+    `retry:${id}`,
+    () => runAction(() => retryScheduledTarget(id), () => captureEvent("scheduled_target_retried")),
+  );
   const publishPreview = describePublishTime(scheduledAt);
 
   const postButton = <button type="button" onClick={resetModal} disabled={data.videos.length === 0 || !hasVisibleAccount}

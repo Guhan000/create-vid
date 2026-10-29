@@ -1,4 +1,4 @@
-import OpenAI from "openai";
+import { createObservedOpenAI } from "@/lib/analytics/ai-observability";
 import { textModel, textRequestOptions } from "../video-script/model-config";
 import type { VideoScriptPack } from "../video-script/types";
 import type { QualityCheck, QualityReport } from "./gate-contract";
@@ -50,7 +50,7 @@ export async function reviewScript(
   scriptMode: boolean,
 ): Promise<{ checks: QualityCheck[]; reviewer: QualityReport["reviewer"] }> {
   const model = textModel("script_qa");
-  const client = new OpenAI({
+  const client = createObservedOpenAI({
     apiKey: process.env.OPENAI_API_KEY,
     timeout: 60_000,
     maxRetries: 0,

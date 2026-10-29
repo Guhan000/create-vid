@@ -1,4 +1,4 @@
-import OpenAI from "openai";
+import { createObservedOpenAI } from "@/lib/analytics/ai-observability";
 import {
   EXAMPLE_HASHTAGS,
   EXAMPLE_HASHTAG_TOPIC,
@@ -108,7 +108,7 @@ export async function generateHashtags(req: HashtagRequest): Promise<GeneratedHa
   if (!apiKey?.trim()) {
     throw new Error("Missing OPENAI_API_KEY for the hashtag generator.");
   }
-  const openai = new OpenAI({ apiKey, timeout: 25_000, maxRetries: 1 });
+  const openai = createObservedOpenAI({ apiKey, timeout: 25_000, maxRetries: 1 });
   const completion = await openai.chat.completions.create({
     ...textRequestOptions(textModel("hashtags"), 400),
     store: false,

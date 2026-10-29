@@ -1,6 +1,7 @@
 "use client";
 
 import { buttonClasses } from "@/app/components/ui/Button";
+import { captureEvent } from "@/lib/analytics/track";
 import { upgradeOffer } from "@/lib/billing/upgrade-policy";
 import { ArrowRight, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
@@ -65,6 +66,11 @@ export function PaymentButton({ plan, interval, portal = false, upgradeFrom, dis
       });
       const data = await response.json() as { url?: string; error?: string };
       if (!response.ok || !data.url) throw new Error(data.error || "Unable to open billing. Please try again.");
+      captureEvent("billing_checkout_started", {
+        billing_flow: portal ? "portal" : resume ? "resume" : upgradeFrom ? "upgrade" : "subscribe",
+        plan: plan ?? "unknown",
+        interval: interval ?? "unknown",
+      });
       window.location.assign(data.url);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to open billing.");

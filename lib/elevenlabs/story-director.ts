@@ -1,4 +1,4 @@
-import OpenAI from "openai";
+import { createObservedOpenAI } from "@/lib/analytics/ai-observability";
 import { textModel, textRequestOptions } from "@/lib/video-script/model-config";
 import type { ProductionPlan } from "@/lib/video-script/production-plan";
 
@@ -269,7 +269,7 @@ export async function directStoryPerformance(params: {
     throw new Error("Voice direction segments do not match the narration.");
   }
 
-  const openai = new OpenAI({ apiKey, timeout: 90_000, maxRetries: 1 });
+  const openai = createObservedOpenAI({ apiKey, timeout: 90_000, maxRetries: 1 });
   const completion = await openai.chat.completions.create({
     ...textRequestOptions(voiceDirectorModel(), params.context ? 3000 : 800),
     store: false,

@@ -1,7 +1,9 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "creatvid",
-  "main": ".open-next/worker.js",
+  // Wraps the OpenNext Worker (.open-next/worker.js) to serve the PostHog
+  // proxy at /ingest before Next runs.
+  "main": "workers/app.mjs",
   "compatibility_date": "2026-08-13",
   "compatibility_flags": ["nodejs_compat"],
   "limits": {

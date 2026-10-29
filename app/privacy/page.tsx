@@ -7,7 +7,7 @@ export const metadata: Metadata = {
     "How CreatVid collects, uses, shares, protects, retains, and deletes account, video, and connected social-platform data.",
 };
 
-const lastUpdated = "October 13, 2026";
+const lastUpdated = "October 29, 2026";
 
 export default function PrivacyPage(): React.ReactElement {
   return (
@@ -28,6 +28,9 @@ export default function PrivacyPage(): React.ReactElement {
               </p>
               <p>
                 We use authentication cookies to keep you signed in and short-lived cookies to protect social-account connection processes. Our service providers may also process technical information needed to deliver and secure the service, such as request and error data.
+              </p>
+              <p>
+                We use product analytics to understand how CreatVid is used and to find errors and slow pages. Our analytics providers collect usage information such as the pages you visit, the buttons and links you use, your device and browser type, approximate location derived from your IP address, page performance, and errors. When you are signed in, this information is linked to your account identifier, email address, and name. We may also record sessions, meaning how pages changed as you used them; anything you type into form fields is masked and not recorded. For AI features, we record usage details such as the model, amount of text processed, cost, response time, and errors, but not the content of your prompts or of the generated results.
               </p>
             </>
           ),
@@ -107,10 +110,10 @@ export default function PrivacyPage(): React.ReactElement {
           body: (
             <>
               <p>
-                We do not sell your personal information. We share only the information needed with service providers that help operate features you request, including Supabase for authentication and database storage, Cloudflare and Cloudflare R2 for hosting and media storage, AWS/Remotion for rendering, and OpenAI, ElevenLabs, and Replicate for the relevant AI, voice, and media tasks. Stock media providers may receive search requests when those features are used.
+                We do not sell your personal information. We share only the information needed with service providers that help operate features you request, including Supabase for authentication and database storage, Cloudflare and Cloudflare R2 for hosting and media storage, AWS/Remotion for rendering, OpenAI, ElevenLabs, and Replicate for the relevant AI, voice, and media tasks, and PostHog and DataFast for product analytics, session recording, and error monitoring. Stock media providers may receive search requests when those features are used.
               </p>
               <p>
-                Connected-account details and encrypted tokens are stored with our database provider, Supabase. When you schedule a publish, Cloudflare and Cloudflare R2 may temporarily host and transmit the selected video to the destination platform. We do not send connected-account data to our AI generation providers. We disclose provider user data only where needed to provide the connected feature, protect the service, or comply with law. Access by our personnel is limited to security, support you request, and legal obligations. We do not share it with advertising platforms, data brokers, or information resellers.
+                Connected-account details and encrypted tokens are stored with our database provider, Supabase. When you schedule a publish, Cloudflare and Cloudflare R2 may temporarily host and transmit the selected video to the destination platform. We do not send connected-account data to our AI generation or analytics providers. We disclose provider user data only where needed to provide the connected feature, protect the service, or comply with law. Access by our personnel is limited to security, support you request, and legal obligations. We do not share it with advertising platforms, data brokers, or information resellers.
               </p>
             </>
           ),

@@ -1,4 +1,4 @@
-import OpenAI from "openai";
+import { createObservedOpenAI } from "@/lib/analytics/ai-observability";
 import {
   EXAMPLE_TITLES,
   EXAMPLE_TITLE_HOOK,
@@ -103,7 +103,7 @@ export async function generateTitles(req: TitleRequest): Promise<GeneratedTitle[
   if (!apiKey?.trim()) {
     throw new Error("Missing OPENAI_API_KEY for the title generator.");
   }
-  const openai = new OpenAI({ apiKey, timeout: 25_000, maxRetries: 1 });
+  const openai = createObservedOpenAI({ apiKey, timeout: 25_000, maxRetries: 1 });
   const completion = await openai.chat.completions.create({
     ...textRequestOptions(textModel("titles"), 700),
     store: false,

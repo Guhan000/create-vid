@@ -1,4 +1,4 @@
-import OpenAI from "openai";
+import { createAiObservabilityContext, createObservedOpenAI } from "@/lib/analytics/ai-observability";
 import { parseVideoScriptPack } from "./parse-script-pack";
 import { requiredSceneCount, type ScriptPackDuration } from "./scene-count";
 import type { VideoScriptPack } from "./types";
@@ -579,7 +579,10 @@ export async function generateVideoScriptPack(params: {
       { durationSeconds: params.durationSeconds, locale: profile.locale, visualMode,
         videoStyle: params.videoStyle, mediaMode: params.mediaMode, aspect: params.aspect, observe: params.observe, storyOutline });
   };
-  const openai = new OpenAI({ apiKey, timeout: 90_000 });
+  const aiContext = createAiObservabilityContext({
+    sessionId: params.generationId ? `generation-${params.generationId}` : undefined,
+  });
+  const openai = createObservedOpenAI({ apiKey, timeout: 90_000 }, aiContext);
   let revisionNote: string | null = null;
   let lastParsed: VideoScriptPack | null = null;
   const localizedDrafts: VideoScriptPack[] = [];

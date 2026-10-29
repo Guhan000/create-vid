@@ -2,6 +2,7 @@
 
 import { Badge } from "@/app/components/ui/Badge";
 import { buttonClasses } from "@/app/components/ui/Button";
+import { captureEvent } from "@/lib/analytics/track";
 import { Spinner } from "@/app/components/ui/Spinner";
 import { Tooltip } from "@/app/components/ui/Tooltip";
 import type { SocialPlatformId } from "@/lib/types/database";
@@ -66,7 +67,10 @@ export function ConnectedApps({ data, pending, busyKey, onDisconnect }: {
           </li>;
         })}</ul> : null}
         <div className="mt-auto pt-4">
-          {enabled ? <a href={`/api/social/${platform}/connect`} onClick={() => setConnecting(platform)} aria-busy={connecting === platform || undefined}
+          {enabled ? <a href={`/api/social/${platform}/connect`} onClick={() => {
+            captureEvent("social_connection_started", { platform });
+            setConnecting(platform);
+          }} aria-busy={connecting === platform || undefined}
             className={buttonClasses({ variant: accounts.length ? "secondary" : "primary", size: "sm", className: "w-full" })}>
             {connecting === platform ? <Spinner className="size-3.5" /> : <Plus aria-hidden />}
             {accounts.length ? "Add another" : <>Connect<span className="max-sm:hidden"> {PLATFORM_LABEL[platform]}</span></>}

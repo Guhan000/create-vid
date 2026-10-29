@@ -1,4 +1,4 @@
-import OpenAI from "openai";
+import { createObservedOpenAI } from "@/lib/analytics/ai-observability";
 import { textModel, textRequestOptions } from "./model-config";
 import { observeScriptModel, type ScriptObserver } from "./telemetry";
 
@@ -83,7 +83,7 @@ export async function analyzeVideoInput(params: {
   modelOverride?: string;
 }): Promise<VideoInputAnalysis> {
   const model = params.modelOverride ?? textModel("video_script");
-  const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 60_000, maxRetries: 1 });
+  const client = createObservedOpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 60_000, maxRetries: 1 });
   let lastIssue = "The model returned an incomplete response.";
   for (let attempt = 1; attempt <= ANALYSIS_ATTEMPTS; attempt++) {
     const startedAt = Date.now();

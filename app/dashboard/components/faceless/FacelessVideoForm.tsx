@@ -68,6 +68,7 @@ import {
   SettingRow,
 } from "@/app/dashboard/components/create/ui";
 import { useCreditBalance } from "@/app/dashboard/components/create/useCreditBalance";
+import { captureEvent } from "@/lib/analytics/track";
 import { dashboardAssetUrl } from "@/app/dashboard/components/create/dashboard-assets";
 import {
   AudioWaveform,
@@ -1104,6 +1105,14 @@ export function FacelessVideoForm({
               transformPreset: videoType === "moving" ? transformPreset : null,
             });
         if (result.ok) {
+          captureEvent("video_generation_requested", {
+            generation_mode: isGameplay ? "gameplay" : "faceless",
+            video_type: isGameplay ? "gameplay" : videoType,
+            duration_seconds: durationSeconds,
+            aspect_ratio: isGameplay ? "9:16" : aspect,
+            captions_enabled: captionId !== "off",
+            music_enabled: Boolean(musicId && musicId !== MUSIC_NONE_ID),
+          });
           window.dispatchEvent(new Event("cv:credits-refresh"));
           // Land the user on the History page so they can watch the new card
           // tick through scripting → voicing → captions → images.
