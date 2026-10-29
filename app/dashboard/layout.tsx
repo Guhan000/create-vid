@@ -1,6 +1,7 @@
 import { DashboardShell } from "./components/DashboardShell";
 import { BillingAccessBoundary } from "./components/BillingAccessBoundary";
 import { getCreditAccount, getBillingAccess } from "@/lib/billing/server";
+import { startServerTimer } from "@/lib/perf/server-timing";
 import { getRequestAuth } from "@/lib/supabase/server";
 import type { Metadata } from "next";
 
@@ -16,7 +17,9 @@ export default async function DashboardLayout({
 }: {
   children: React.ReactNode;
 }): Promise<React.ReactElement> {
-  const { supabase, user } = await getRequestAuth();
+  const timer = startServerTimer("dashboard/layout");
+  const { supabase, user } = await timer.step("auth", getRequestAuth);
+  timer.setUser(user?.id);
 
   const userEmail = user?.email ?? "-";
   const metadata = (user?.user_metadata ?? {}) as Record<string, unknown>;
@@ -24,9 +27,9 @@ export default async function DashboardLayout({
     [metadata.avatar_url, metadata.picture].find(
       (value): value is string => typeof value === "string" && value.trim() !== "",
     ) ?? null;
-  const account = user ? await getCreditAccount(supabase, user.id) : null;
+  const account = user ? await timer.step("credits", () => getCreditAccount(supabase, user.id)) : null;
   const credits = account?.balance ?? 0;
-  const access = user ? await getBillingAccess(user.id) : { blocked: false };
+  const access = user ? await timer.step("billing_access", () => getBillingAccess(user.id)) : { blocked: false };
 
   return (
     <DashboardShell
