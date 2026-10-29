@@ -1,4 +1,5 @@
 import OpenAI from "openai";
+import { createObservedOpenAI } from "@/lib/analytics/ai-observability";
 import { VOICE_OPTIONS } from "@/app/dashboard/components/faceless/constants";
 import { CAPTION_STYLES } from "@/lib/captions/styles";
 import {
@@ -213,7 +214,7 @@ export async function generateChannelIdeas(req: ChannelIdeasRequest): Promise<Ch
   if (!apiKey?.trim()) {
     throw new Error("Missing OPENAI_API_KEY for the channel idea generator.");
   }
-  const openai = new OpenAI({ apiKey, timeout: 50_000, maxRetries: 1 });
+  const openai = createObservedOpenAI({ apiKey, timeout: 50_000, maxRetries: 1 });
   const messages = channelIdeasMessages(req);
   const first = await complete(openai, messages);
   try {

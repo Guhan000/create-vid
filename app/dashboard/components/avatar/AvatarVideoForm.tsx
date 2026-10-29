@@ -52,6 +52,7 @@ import {
   SettingRow,
 } from "@/app/dashboard/components/create/ui";
 import { useCreditBalance } from "@/app/dashboard/components/create/useCreditBalance";
+import { captureEvent } from "@/lib/analytics/track";
 import {
   AudioWaveform,
   Captions,
@@ -703,6 +704,15 @@ export function AvatarVideoForm({
               captionSettings,
             });
         if (result.ok) {
+          captureEvent("video_generation_requested", {
+            generation_mode: isTalkingCharacter ? "talking_character" : "avatar",
+            duration_seconds: durationSeconds,
+            aspect_ratio: aspect,
+            quality: avatarQuality,
+            voice_source: isTalkingCharacter ? voiceSource : "manual",
+            captions_enabled: captionId !== "off",
+            music_enabled: Boolean(musicId && musicId !== MUSIC_NONE_ID),
+          });
           window.dispatchEvent(new Event("cv:credits-refresh"));
           router.push(`/dashboard/history?highlight=${result.generationId}`);
         } else {

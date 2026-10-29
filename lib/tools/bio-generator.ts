@@ -1,4 +1,5 @@
 import OpenAI from "openai";
+import { createObservedOpenAI } from "@/lib/analytics/ai-observability";
 import {
   BIO_COUNT,
   BIO_EMOJI_OPTIONS,
@@ -158,7 +159,7 @@ export async function generateBios(req: BioRequest): Promise<GeneratedBio[]> {
   if (!apiKey?.trim()) {
     throw new Error("Missing OPENAI_API_KEY for the bio generator.");
   }
-  const openai = new OpenAI({ apiKey, timeout: 25_000, maxRetries: 1 });
+  const openai = createObservedOpenAI({ apiKey, timeout: 25_000, maxRetries: 1 });
   const system = systemPrompt(req.platform);
   const user = userPrompt(req);
   const first = parseBios(await complete(openai, system, user), req.platform);

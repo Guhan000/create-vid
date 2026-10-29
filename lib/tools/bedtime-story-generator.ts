@@ -1,4 +1,5 @@
 import OpenAI from "openai";
+import { createObservedOpenAI } from "@/lib/analytics/ai-observability";
 import {
   AGE_BY_ID,
   EXAMPLE_STORY,
@@ -121,7 +122,7 @@ export async function generateStory(req: StoryRequest): Promise<GeneratedStory> 
   if (!apiKey?.trim()) {
     throw new Error("Missing OPENAI_API_KEY for the bedtime story generator.");
   }
-  const openai = new OpenAI({ apiKey, timeout: 40_000, maxRetries: 1 });
+  const openai = createObservedOpenAI({ apiKey, timeout: 40_000, maxRetries: 1 });
   const messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = [
     { role: "system", content: systemPrompt() },
     { role: "user", content: userPrompt(req) },

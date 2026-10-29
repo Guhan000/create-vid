@@ -1,4 +1,4 @@
-import OpenAI from "openai";
+import { createObservedOpenAI } from "@/lib/analytics/ai-observability";
 import type { TranscriptionStepResult } from "@/lib/captions/types";
 import { persistVoiceMp3 } from "@/lib/elevenlabs/persist-voice-audio";
 import { transcribeAudioFromUrl } from "@/lib/elevenlabs/speech-to-text";
@@ -92,7 +92,7 @@ export async function reconcileNarrationTiming(params: {
     return { ...attempt, script: plannedScript };
   };
   const model = textModel("video_script");
-  const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 90_000, maxRetries: 1 });
+  const client = createObservedOpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 90_000, maxRetries: 1 });
   const targetVoiceSeconds = params.targetSeconds - 0.8;
   let currentScript = params.script;
   let currentTranscript = params.transcript;

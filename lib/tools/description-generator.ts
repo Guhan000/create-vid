@@ -1,4 +1,4 @@
-import OpenAI from "openai";
+import { createObservedOpenAI } from "@/lib/analytics/ai-observability";
 import {
   DESCRIPTION_CTA_MAX,
   DESCRIPTION_FORMAT_BY_ID,
@@ -141,7 +141,7 @@ export async function generateDescription(req: DescriptionRequest): Promise<Gene
   if (!apiKey?.trim()) {
     throw new Error("Missing OPENAI_API_KEY for the description generator.");
   }
-  const openai = new OpenAI({ apiKey, timeout: 25_000, maxRetries: 1 });
+  const openai = createObservedOpenAI({ apiKey, timeout: 25_000, maxRetries: 1 });
   const completion = await openai.chat.completions.create({
     ...textRequestOptions(textModel("descriptions"), 1000),
     store: false,

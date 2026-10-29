@@ -1,4 +1,4 @@
-import OpenAI from "openai";
+import { createObservedOpenAI } from "@/lib/analytics/ai-observability";
 import {
   EXAMPLE_IDEAS,
   EXAMPLE_IDEA_TOPIC,
@@ -109,7 +109,7 @@ export async function generateIdeas(req: IdeaRequest): Promise<GeneratedIdea[]> 
   if (!apiKey?.trim()) {
     throw new Error("Missing OPENAI_API_KEY for the video ideas generator.");
   }
-  const openai = new OpenAI({ apiKey, timeout: 30_000, maxRetries: 1 });
+  const openai = createObservedOpenAI({ apiKey, timeout: 30_000, maxRetries: 1 });
   const completion = await openai.chat.completions.create({
     ...textRequestOptions(textModel("video_ideas"), 2200),
     store: false,

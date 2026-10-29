@@ -1,4 +1,4 @@
-import OpenAI from "openai";
+import { createObservedOpenAI } from "@/lib/analytics/ai-observability";
 import { textModel, textRequestOptions } from "@/lib/video-script/model-config";
 import { isContentModerationMessage } from "@/lib/video-workflow/errors";
 
@@ -16,7 +16,7 @@ const MAX_PROMPT_CHARS = 6000;
  * rewrite saves the video, and a second rejection still fails it.
  */
 export async function rewriteFlaggedImagePrompt(prompt: string): Promise<string> {
-  const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 60_000, maxRetries: 1 });
+  const client = createObservedOpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 60_000, maxRetries: 1 });
   const response = await client.chat.completions.create({
     ...textRequestOptions(textModel("video_script"), 1500),
     store: false,

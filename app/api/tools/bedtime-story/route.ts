@@ -11,7 +11,8 @@ import {
 } from "@/lib/content/bedtime-stories";
 import { StoryGenerationError, generateStory } from "@/lib/tools/bedtime-story-generator";
 import { clientIp, consumeToolRateLimit, type ToolLimits } from "@/lib/tools/rate-limit";
-import { NextResponse, type NextRequest } from "next/server";
+import { flushPostHogLifecycleLogs, logPostHogLifecycle, SeverityNumber } from "@/lib/analytics/posthog-logs";
+import { after, NextResponse, type NextRequest } from "next/server";
 
 // Public endpoint behind /tools/bedtime-story-generator (allowlisted in
 // lib/supabase/middleware.ts). No sign-in, so every call is rate limited per
@@ -93,11 +94,27 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     });
   }
 
+  logPostHogLifecycle("bedtime story generation requested", SeverityNumber.INFO, {
+    workflow: "bedtime_story_generation",
+    route: "/api/tools/bedtime-story",
+  });
+  after(flushPostHogLifecycleLogs);
+
   try {
     const story = await generateStory({ topic, name, age, theme, minutes });
+    logPostHogLifecycle("bedtime story generation completed", SeverityNumber.INFO, {
+      workflow: "bedtime_story_generation",
+      route: "/api/tools/bedtime-story",
+    });
     return NextResponse.json({ story, remaining: limit.remaining }, { headers: { "Cache-Control": "no-store" } });
   } catch (e) {
-    if (e instanceof StoryGenerationError && e.message === "unsafe") {
+    const failureKind = e instanceof StoryGenerationError && e.message === "unsafe" ? "unsafe_request" : "generation_error";
+    logPostHogLifecycle("bedtime story generation failed", SeverityNumber.ERROR, {
+      workflow: "bedtime_story_generation",
+      route: "/api/tools/bedtime-story",
+      failure_kind: failureKind,
+    });
+    if (failureKind === "unsafe_request") {
       return error("That isn't something we can write a bedtime story about. Try a different idea.", 422);
     }
     console.error("[tools/bedtime-story] generation failed", e instanceof Error ? e.message : "unknown error");

@@ -1,4 +1,4 @@
-import OpenAI from "openai";
+import { createObservedOpenAI } from "@/lib/analytics/ai-observability";
 import { textModel, textRequestOptions } from "../video-script/model-config";
 
 export const VISUAL_DIMENSIONS = ["identity", "anatomy", "artifacts", "composition", "relevance", "temporalConsistency"] as const;
@@ -31,7 +31,7 @@ export async function reviewVisualFrames(params: { frames: string[]; referenceUr
   for (const url of urls) if (!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(url) && new URL(url).protocol !== "https:") throw new Error("Visual QA images must use HTTPS or image data URLs.");
   const model = textModel("visual_qa");
   const started = Date.now();
-  const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 60_000, maxRetries: 1 });
+  const client = createObservedOpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 60_000, maxRetries: 1 });
   const response = await client.chat.completions.create({ ...textRequestOptions(model, 1800), store: false,
     response_format: { type: "json_schema", json_schema: { name: "visual_review_v1", strict: true, schema: {
       type: "object", additionalProperties: false, required: ["scores", "reasons", "focalPoint"], properties: {

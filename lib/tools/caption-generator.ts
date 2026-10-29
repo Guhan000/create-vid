@@ -1,4 +1,4 @@
-import OpenAI from "openai";
+import { createObservedOpenAI } from "@/lib/analytics/ai-observability";
 import {
   CAPTION_COUNT,
   CAPTION_EMOJI_OPTIONS,
@@ -110,7 +110,7 @@ export async function generateCaptions(req: CaptionRequest): Promise<GeneratedCa
   if (!apiKey?.trim()) {
     throw new Error("Missing OPENAI_API_KEY for the caption generator.");
   }
-  const openai = new OpenAI({ apiKey, timeout: 25_000, maxRetries: 1 });
+  const openai = createObservedOpenAI({ apiKey, timeout: 25_000, maxRetries: 1 });
   const completion = await openai.chat.completions.create({
     ...textRequestOptions(textModel("captions"), 900),
     store: false,

@@ -1,6 +1,7 @@
 "use client";
 
 import { buttonClasses } from "@/app/components/ui/Button";
+import { captureEvent } from "@/lib/analytics/track";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -20,6 +21,7 @@ export function ResumeSubscriptionButton({ disabled = false }: { disabled?: bool
       });
       const data = await response.json() as { error?: string };
       if (!response.ok) throw new Error(data.error || "Could not resume your subscription.");
+      captureEvent("subscription_resumed");
       router.refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not resume your subscription.");

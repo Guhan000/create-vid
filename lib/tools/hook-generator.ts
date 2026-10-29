@@ -1,4 +1,4 @@
-import OpenAI from "openai";
+import { createObservedOpenAI } from "@/lib/analytics/ai-observability";
 import {
   EXAMPLE_HOOKS,
   EXAMPLE_TOPIC,
@@ -106,7 +106,7 @@ export async function generateHooks(req: HookRequest): Promise<GeneratedHook[]> 
   if (!apiKey?.trim()) {
     throw new Error("Missing OPENAI_API_KEY for the hook generator.");
   }
-  const openai = new OpenAI({ apiKey, timeout: 25_000, maxRetries: 1 });
+  const openai = createObservedOpenAI({ apiKey, timeout: 25_000, maxRetries: 1 });
   const completion = await openai.chat.completions.create({
     ...textRequestOptions(textModel("hooks"), 900),
     store: false,
