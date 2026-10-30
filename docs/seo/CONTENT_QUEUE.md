@@ -79,6 +79,9 @@ Check here before you create any page. Add the row **when you start writing**, n
 | ai shorts generator | ai youtube shorts generator, youtube shorts maker, ai video generator for youtube shorts, youtube shorts generator, auto post youtube shorts | `/for/youtube-shorts` | live |
 | revid vs creatvid | creatvid vs revid, revid ai review, revid ai pricing, revid vs | `/compare/creatvid-vs-revid` | live (user asked for it 2026-10-29) |
 | revid alternative | revid alternatives, revid ai alternative, apps like revid, sites like revid ai | `/alternatives/revid` | live (user asked for it 2026-10-29) |
+| would you rather questions | funny would you rather questions, would you rather questions for kids, hard would you rather questions, deep would you rather questions, would you rather questions for couples, would you rather questions for work, would you rather questions for teens | `/blog/would-you-rather-questions` | live |
+| would you rather generator | would you rather question generator, random would you rather, would you rather maker, would you rather card maker | `/tools/would-you-rather-generator` | live |
+| would you rather video maker | would you rather video generator, would you rather shorts, ai would you rather video, would you rather tiktok maker | `/videos/would-you-rather` | live |
 
 > Shorts-earnings keywords: the calculator owns "calculator" intent, the B5 post owns "how much / per 1000 views" intent. B18 (TikTok vs Shorts vs Reels) must stay a cross-platform comparison and link to both, not re-explain the Shorts pool.
 
@@ -132,6 +135,8 @@ Check here before you create any page. Add the row **when you start writing**, n
 
 > Thumbnail keywords (added 2026-10-28, broad-audience pair): T17 owns "youtube thumbnail preview / tester / checker" and YouTube's A/B test ("Test & compare": up to 3 options, judged on watch time share, two weeks, no Shorts / made for kids / mature / private, the 1280 × 720 → 854 × 480 downscale rule, Winner / Performed Same / Inconclusive). Its preview draws Home (~360 px), Search, Up next (~168 px), the phone feed (~390 px) and the Shorts shelf at approximate real widths (labeled approximate; YouTube doesn't publish them). B30 owns "youtube thumbnail size" and the spec questions: video 3840 × 2160 / min 640 wide, Shorts 2160 × 3840 / min 640 tall, podcast playlists 1:1, 50 MB desktop / 2 MB phone / 10 MB phone podcasts, JPG or PNG, verified accounts, the 4:5 auto-thumbnail for vertical videos with a 16:9 thumbnail, upload errors, and reading impressions CTR (the 1 s / 50% impression rule, YouTube's 2–10% band). Every figure lives in `lib/content/thumbnails.ts`, copied from YouTube Help answers 72431, 13861714, 9314486, 7628154 and 12340300 (`THUMBS_CHECKED`). Most ranking guides still say 1280 × 720 and 2 MB; never copy third-party numbers. B30 links to T17 for the A/B test instead of re-explaining it; B26 keeps search ranking and links to both. A future "youtube shorts thumbnail" or "how to make a youtube thumbnail" post would compete with B30's sections: grow B30 instead. When YouTube opens custom Shorts thumbnails to all channels or A/B tests to Shorts, add a `THUMB_TIMELINE` row, bump `THUMBS_CHECKED` and B30's `updatedAt`.
 
+> Would you rather keywords (added 2026-10-30, broad-audience set): B46 owns "would you rather questions" and every "[mood/audience] would you rather questions" variant: the 120 questions in ten lists, the four balance tests, the five rewrites and the four ways to play, all in `lib/content/would-you-rather.ts` (the tool's Shuffle draws from the same lists, so a question is never edited in two places). T23 owns "generator / maker / random": Shuffle (client-only), Write with AI (`/api/tools/would-you-rather`, 5 per 5 min + 10/day per visitor, 2,000/day global, `TOOLS_WOULD_YOU_RATHER_DAILY_CAP`, model override `OPENAI_WOULD_YOU_RATHER_MODEL`), Type your own, and the 1080 × 1920 split card (`WYR_CARD`, kept inside `COMBINED_SAFE` and clear of TikTok's button notch). N20 owns "would you rather video maker": settings, the example script, six formats and the honest note that CreatVid renders one scene per line, not a split screen. N20's hooks, script and example questions must not reuse B46's lists. Don't add per-audience pages ("would you rather questions for kids"): grow B46's list instead. A future "this or that questions" post overlaps B46: check first. Never write "X% of people picked A" anywhere.
+
 > Reddit-story keywords belong to `/gameplay-videos` + the tool + the guide. **Don't create a "reddit story" niche page.** It would compete with all three.
 
 > New layers (planned 2026-10-29): competitor-brand queries ("[x] vs", "[x] alternative", "[x] review") belong to `/compare/creatvid-vs-<x>` and `/alternatives/<x>`. Never write them as blog posts. "Best [category]" queries belong to BX blog posts and must not re-explain a mode page's how-to. Platform pages (`/for/<platform>`) own "AI video generator for [platform]" only: specs stay with B29/T16, algorithms with B22/B28, posting times with B24 and pay with B5/B18/T2/T7, and the platform pages link to them. Stats pages own "[topic] statistics"; other posts quote a figure and link to the stats page rather than building their own stat lists. Long-form pay (B33, T18) is separate from Shorts pay (B5, T2). B32 owns YPP requirements and B5 links to it for eligibility. B49 is a definition page ("what is a faceless channel"): B3 keeps the ideas and B4 the how-to.
@@ -165,7 +170,7 @@ Template is live (`lib/content/niches.ts`, one file per niche in `lib/content/ni
 | N17 | psychology-facts | psychology facts video generator | dark psychology shorts, psychology facts shorts | Human-behavior facts only; N5 owns general facts | B44 | needs-assets |
 | N18 | what-if | what if video generator | what if scenarios video, hypothetical video maker | Hypotheticals only; N10 keeps real space facts | B45 | needs-assets |
 | N19 | quiz | quiz video maker | trivia video maker, guess the video maker | Timed question → answer format | T22 | needs-assets |
-| N20 | would-you-rather | would you rather video maker | would you rather shorts | Split-choice format | B46, T23 | needs-assets |
+| N20 | would-you-rather | would you rather video maker | would you rather shorts | Moving image · Digital Art/Claymotion · Riley · Center punch · Viral Stomp | B46, T23 | live (1 sample) |
 | N21 | riddles | riddle video maker | riddle shorts, brain teaser video | Pause-before-answer format | T22 | needs-assets |
 | N22 | philosophy | philosophy video generator | philosophy shorts | Ideas and thinkers; N6 keeps quotes | B10 (link) | needs-assets |
 | N23 | science | science explainer video generator | how it works video maker | How things work; N5 keeps "did you know" facts | B13 (link) | needs-assets |
@@ -248,7 +253,7 @@ No template work needed. Write these while the niche and audience templates are 
 | B43 | copyright-music-shorts | can you use copyrighted music on youtube shorts | How-to | B6 | todo |
 | B44 | psychology-facts-ideas | psychology facts for shorts | Ideas | N17 | todo (must not reuse B13 lanes) |
 | B45 | what-if-video-ideas | what if video ideas | Ideas | N18 | todo |
-| B46 | would-you-rather-questions | would you rather questions | Ideas | T23, N20 | todo |
+| B46 | would-you-rather-questions | would you rather questions | Ideas | T23, N20, T3, B23, B6 | live |
 | B47 | reply-to-comment-videos | how to reply to comments with a video | How-to | T24 | todo |
 | B48 | what-is-youtube-automation | youtube automation | How-to | A1, B3, B6 | todo (honest "is it legit"; A1 owns "video maker") |
 | B49 | what-is-a-faceless-youtube-channel | faceless youtube channel | How-to | B3, B4, /faceless-videos | todo (definition page; B3 ideas, B4 how-to) |
@@ -284,7 +289,7 @@ Registry: `lib/content/tools.ts` (entries with `status: "soon"` already show on 
 | T20 | sponsorship-rate-calculator | influencer rate calculator | Client-only, per platform | todo |
 | T21 | fake-tweet-generator | fake tweet generator | Client-only like Reddit/T4, 1080 px export; labeled as a mockup tool | todo |
 | T22 | quiz-generator | trivia quiz generator | LLM: questions + answers + timer script; `?brief=` handoff | todo |
-| T23 | would-you-rather-generator | would you rather generator | LLM | todo |
+| T23 | would-you-rather-generator | would you rather generator | Shuffle from `lib/content/would-you-rather.ts` (client-only, unlimited); LLM via `/api/tools/would-you-rather` (5 per 5 min + 10/day per visitor, 2,000/day global, `TOOLS_WOULD_YOU_RATHER_DAILY_CAP`); Type your own; 1080×1920 card PNG drawn in the browser (`lib/tools/would-you-rather-card.ts`) + ZIP of all ten; `?topic=` / `?category=` prefill; hands five questions to the faceless form via `?brief=` | live |
 | T24 | comment-reply-generator | fake comment generator | Client-only TikTok/IG/YT comment-bubble PNG for reply videos | todo |
 | T25 | content-calendar-generator | content calendar generator | LLM, 30-day plan from T11's formats; T11 owns single ideas | todo |
 | T26 | ai-voice-generator | free ai voice generator | ElevenLabs demo, fixed voices, `consume_tool_rate_limits`; daily cap needs user decision (cost) | blocked (user: cap) |
@@ -481,3 +486,6 @@ If a day's niche page lacks samples, swap in the next `todo` blog post. Never pu
 | 2026-10-29 | `/alternatives/revid` | Alternatives | revid alternative |
 | 2026-10-29 | `/llms.txt`, `/llms-full.txt`, `/robots.txt` | AI citation (S-1) | Generated from the registries; named AI crawlers allowed; Organization `sameAs` + one publisher `@id` |
 | 2026-10-29 | `/compare`, header, footer | Hub + nav | New `/compare` hub; header nav gains "Compare"; footer gains a Compare column and lists platform pages under Videos |
+| 2026-10-30 | `/tools/would-you-rather-generator` | Tool | would you rather generator |
+| 2026-10-30 | `/blog/would-you-rather-questions` | Blog | would you rather questions |
+| 2026-10-30 | `/videos/would-you-rather` | Niche (live, 1 sample) | would you rather video maker |

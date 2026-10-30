@@ -18,6 +18,7 @@ import { SafeZonePreview } from "../tools/safe-zone/SafeZonePreview";
 import { ThumbnailPreview } from "../tools/thumbnail/ThumbnailPreview";
 import { DescriptionPreview } from "../tools/descriptions/DescriptionPreview";
 import { BioPreview } from "../tools/bios/BioPreview";
+import { WyrPreview } from "../tools/would-you-rather/WyrPreview";
 import { buttonClasses } from "../ui/Button";
 import { getTool, toolPath } from "@/lib/content/tools";
 import { cn } from "@/lib/utils";
@@ -301,6 +302,14 @@ const EMBEDS: Record<string, { preview: React.ReactNode; action: string }> = {
       </div>
     ),
     action: "Write my description",
+  },
+  "would-you-rather-generator": {
+    preview: (
+      <div className="flex justify-center bg-cv-bg-elevated px-4 py-8 sm:px-8">
+        <WyrPreview />
+      </div>
+    ),
+    action: "Make questions",
   },
   "bio-generator": {
     preview: (

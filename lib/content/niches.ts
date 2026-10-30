@@ -7,6 +7,7 @@ import { MOTIVATION } from "./niches/motivation";
 import { MYSTERY } from "./niches/mystery";
 import { SPACE } from "./niches/space";
 import { TRUE_CRIME } from "./niches/true-crime";
+import { WOULD_YOU_RATHER } from "./niches/would-you-rather";
 
 // Registry of niche generator pages (/videos/<slug>). The hub, the
 // sitemap, the footer and related-content links read from here. Rules for
@@ -56,7 +57,7 @@ export type NicheEntry = {
   related: { blog?: string; tool?: string; mode: string };
 };
 
-export const NICHES: NicheEntry[] = [HORROR_STORY, MOTIVATION, HISTORY, FUN_FACTS, TRUE_CRIME, BIBLE_STORIES, SPACE, KIDS_STORIES, MYSTERY];
+export const NICHES: NicheEntry[] = [HORROR_STORY, MOTIVATION, HISTORY, FUN_FACTS, TRUE_CRIME, BIBLE_STORIES, SPACE, KIDS_STORIES, MYSTERY, WOULD_YOU_RATHER];
 
 export const LIVE_NICHES = NICHES.filter((n) => n.status === "live");
 
