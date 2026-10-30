@@ -80,6 +80,8 @@ export const BILLING_PLANS: {
   name: string;
   annualMonthlyPrice: number;
   monthlyPrice: number;
+  /** Display only: the struck-through anchor shown beside `monthlyPrice` on pricing cards. Never charged. */
+  compareAtMonthlyPrice?: number;
   credits: number;
   featured?: boolean;
   /** Kept only so existing subscribers keep renewing; never sold or shown as a tier. */
@@ -91,6 +93,7 @@ export const BILLING_PLANS: {
     name: "Starter",
     annualMonthlyPrice: 24,
     monthlyPrice: 29,
+    compareAtMonthlyPrice: 39,
     credits: 2900,
     description: "For creators posting a few videos a week.",
   },
@@ -99,6 +102,7 @@ export const BILLING_PLANS: {
     name: "Creator",
     annualMonthlyPrice: 42,
     monthlyPrice: 49,
+    compareAtMonthlyPrice: 59,
     credits: 4900,
     description: "For creators posting most days of the week.",
   },
@@ -107,6 +111,7 @@ export const BILLING_PLANS: {
     name: "Pro",
     annualMonthlyPrice: 82,
     monthlyPrice: 89,
+    compareAtMonthlyPrice: 99,
     credits: 8900,
     featured: true,
     description: "For channels publishing several videos every week.",
@@ -116,6 +121,7 @@ export const BILLING_PLANS: {
     name: "Ultra Pro",
     annualMonthlyPrice: 192,
     monthlyPrice: 199,
+    compareAtMonthlyPrice: 249,
     credits: 19900,
     description: "For heavy creators using premium AI video modes.",
   },
@@ -124,6 +130,7 @@ export const BILLING_PLANS: {
     name: "Ultra Meter 1",
     annualMonthlyPrice: 282,
     monthlyPrice: 299,
+    compareAtMonthlyPrice: 399,
     credits: 29900,
     description: "Metered scale for agencies and multi-channel teams.",
   },
@@ -180,6 +187,12 @@ const VISUAL_CREDITS = {
 
 export function getBillingPlan(planId: string | null | undefined) {
   return BILLING_PLANS.find((plan) => plan.id === planId) ?? null;
+}
+
+/** Credits granted per paid term: one month, or all twelve months up front for
+ * yearly. Mirrors record_paid_credit_term (credits x months) in SQL. */
+export function planTermCredits(plan: { credits: number }, interval: BillingInterval): number {
+  return plan.credits * (interval === "yearly" ? 12 : 1);
 }
 
 export function isPurchasablePlan(planId: string | null | undefined): planId is BillingPlanId {

@@ -6,6 +6,7 @@ import { ResumeSubscriptionButton } from "./ResumeSubscriptionButton";
 import { DashboardToast } from "../components/DashboardToast";
 import {
   getBillingPlan,
+  planTermCredits,
   type BillingInterval,
   type BillingPlanId,
 } from "@/lib/billing/credits";
@@ -187,11 +188,13 @@ export function BillingView({
   const isSubscribed = !canStartNewSubscription && Boolean(access.subscriptionId || account?.plan_id);
   const currentPlan = getBillingPlan(currentPlanId);
   const balance = account?.balance ?? 0;
-  const usagePct = currentPlan
-    ? Math.min(100, Math.round((balance / currentPlan.credits) * 100))
-    : 0;
   // The interval actually on record; `interval` above falls back to the toggle.
   const subscribedInterval = canStartNewSubscription ? null : access.interval ?? account?.billing_interval ?? null;
+  // Yearly terms hold all twelve months of credits, so measure against the yearly total.
+  const planCredits = currentPlan ? planTermCredits(currentPlan, subscribedInterval ?? "monthly") : 0;
+  const usagePct = planCredits > 0
+    ? Math.min(100, Math.round((balance / planCredits) * 100))
+    : 0;
 
   useEffect(() => {
     if (!noCreditsNotice || noCreditsToastDismissed) return;
@@ -229,7 +232,7 @@ export function BillingView({
             <p className="mt-0.5 max-w-[60ch] text-body text-cv-text-secondary">
               {isSubscribed
                 ? "Your current credit balance and active subscription plan."
-                : "Pick a plan to keep generating. Every plan refills credits monthly. Secure checkout is provided by Dodo Payments."}
+                : "Pick a plan to keep generating. Monthly plans refill credits every month; yearly plans add all 12 months of credits at once. Secure checkout is provided by Dodo Payments."}
             </p>
             {syncError && <div role="alert" className="mt-4 rounded-lg border border-cv-warning/30 bg-cv-warning/8 p-4 text-body text-cv-text-secondary"><p>{syncError}</p><button type="button" onClick={() => router.refresh()} className="mt-2 rounded-xs font-semibold text-cv-text-primary underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent">Refresh billing status</button></div>}
             {pendingPlanId && <p role="status" className="mt-4 rounded-lg border border-cv-gold-muted bg-cv-accent-wash p-4 text-body text-cv-text-primary">Upgrade to {getBillingPlan(pendingPlanId)?.name ?? "your selected plan"} pending. Complete its checkout, or refresh if payment already succeeded. Credits update after verification.</p>}
@@ -288,7 +291,7 @@ export function BillingView({
                   {subscribedInterval ? (
                     <p className="mt-2 max-w-[60ch] text-label text-cv-text-secondary">
                       {subscribedInterval === "yearly"
-                        ? "Paid for 12 months up front. Your credits still refill every month."
+                        ? "Paid for 12 months up front. All 12 months of credits were added at once and stay available until this credit period ends."
                         : "Charged every month. Your credits refill each billing month."}
                     </p>
                   ) : null}
@@ -317,7 +320,7 @@ export function BillingView({
                         />
                       </div>
                       <p className="mt-2 text-caption text-cv-text-tertiary">
-                        of {currentPlan.credits.toLocaleString()} monthly plan credits
+                        of {planCredits.toLocaleString()} {subscribedInterval === "yearly" ? "yearly" : "monthly"} plan credits
                       </p>
                     </div>
                   ) : null}

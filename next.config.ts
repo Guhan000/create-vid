@@ -4,6 +4,10 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   // Blog posts are MDX files in content/blog/, imported by app/blog/[slug].
   pageExtensions: ["ts", "tsx", "md", "mdx"],
+  // Dev only: payment testing runs `next dev` behind a Cloudflare quick tunnel
+  // (Dodo can't reach localhost). Next blocks its dev resources (HMR) for any
+  // host but localhost unless listed. Ignored by production builds.
+  allowedDevOrigins: ["*.trycloudflare.com"],
   async redirects() {
     return [
       // Niche pages moved from /video-generators to /videos (2026-10-08).
