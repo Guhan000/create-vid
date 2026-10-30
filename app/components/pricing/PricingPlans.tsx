@@ -2,6 +2,7 @@ import {
   PUBLIC_BILLING_PLANS,
   estimateVideoCredits,
   getBillingPlan,
+  planTermCredits,
   type BillingInterval,
   type BillingPlanId,
 } from "@/lib/billing/credits";
@@ -116,7 +117,7 @@ export function BillingIntervalToggle({
 export function intervalSummary(interval: BillingInterval): string {
   return interval === "monthly"
     ? "Pay month to month. Cancel anytime."
-    : `Pay once for 12 months and save up to ${MAX_YEARLY_SAVINGS_PERCENT}%. Credits still refill every month.`;
+    : `Pay once for 12 months and save up to ${MAX_YEARLY_SAVINGS_PERCENT}%. All 12 months of credits arrive up front.`;
 }
 
 export type PricingCardBadge = "popular" | "current" | null;
@@ -142,8 +143,12 @@ export function PricingPlanCard({
   if (!plan) return null;
   const yearly = interval === "yearly";
   const price = yearly ? plan.annualMonthlyPrice : plan.monthlyPrice;
+  // Monthly strikes the display anchor; yearly strikes the real monthly price, which the savings pill is measured against.
+  const struckPrice = yearly ? plan.monthlyPrice : plan.compareAtMonthlyPrice;
   const yearlySavings = (plan.monthlyPrice - plan.annualMonthlyPrice) * 12;
-  const videos = Math.floor(plan.credits / CREDITS_PER_FACELESS_VIDEO);
+  // Yearly grants all twelve months of credits at once, so the card shows the yearly total.
+  const termCredits = planTermCredits(plan, interval);
+  const videos = Math.floor(termCredits / CREDITS_PER_FACELESS_VIDEO);
   const current = badge === "current";
   const emphasized = current || plan.featured;
   // From xl up the agency row lays its sections out side by side.
@@ -178,15 +183,16 @@ export function PricingPlanCard({
         </p>
       </div>
 
-      <div className={cn("mt-5", wide && "xl:mt-0")}>
-        <p className="flex items-baseline gap-2">
-          {yearly ? (
-            <s className="font-mono text-body-lg tabular-nums text-cv-text-tertiary">
-              <span className="sr-only">Was </span>${plan.monthlyPrice}
+      {/* Container query: the 4-up billing grid beside the sidebar leaves ~180px, too tight for the full-size price. */}
+      <div className={cn("@container mt-5", wide && "xl:mt-0")}>
+        <p className="flex items-baseline gap-1.5 whitespace-nowrap @[12rem]:gap-2">
+          {struckPrice && struckPrice > price ? (
+            <s className="font-mono text-body-lg tabular-nums text-cv-text-tertiary decoration-cv-text-tertiary decoration-[1.5px]">
+              <span className="sr-only">Was </span>${struckPrice}
             </s>
           ) : null}
-          <span className="font-mono text-[2.5rem] font-semibold leading-none tabular-nums tracking-tight text-cv-text-primary">
-            ${price}
+          <span className="font-mono text-4xl font-semibold @[12rem]:text-[2.5rem] leading-none tabular-nums tracking-tight text-cv-text-primary">
+            <span className="sr-only">Now </span>${price}
           </span>
           <span className="text-body text-cv-text-secondary">/mo</span>
         </p>
@@ -210,23 +216,26 @@ export function PricingPlanCard({
 
       {/* Credits, with the video equivalent revealed on hover/focus of the card.
           Touch screens have no hover, so they always show the equivalent. */}
-      <div className={cn("mt-5 rounded-lg bg-cv-bg-deep/60 px-3.5 py-3 transition-colors duration-base ease-cv group-hover/plan:bg-cv-bg-deep", wide && "xl:mt-0")}>
+      <div className={cn("@container mt-5 rounded-lg bg-cv-bg-deep/60 px-3.5 py-3 transition-colors duration-base ease-cv group-hover/plan:bg-cv-bg-deep", wide && "xl:mt-0")}>
         <p className="flex items-center gap-2 whitespace-nowrap text-body text-cv-text-secondary">
           <CoinIcon className="size-4 shrink-0" />
-          <span className="font-mono font-semibold tabular-nums text-cv-text-primary">{plan.credits.toLocaleString()}</span>
-          credits <span className="-ml-1 text-cv-text-tertiary">/ mo</span>
+          <span className="font-mono font-semibold tabular-nums text-cv-text-primary">{termCredits.toLocaleString()}</span>
+          {/* Six-digit yearly totals don't fit narrow 4-up cards with the word; the coin icon carries it there. */}
+          <span className={cn(yearly && "@max-[13.5rem]:sr-only")}>credits</span>
+          <span className="-ml-1 text-cv-text-tertiary">{yearly ? "/ yr" : "/ mo"}</span>
         </p>
         <p className="relative mt-1 h-4 text-caption">
           <span
             aria-hidden
             className="absolute inset-0 truncate text-cv-text-tertiary transition-opacity duration-base ease-cv group-hover/plan:opacity-0 group-focus-within/plan:opacity-0 motion-reduce:transition-none [@media(hover:none)]:opacity-0"
           >
-            Refills every month
+            {yearly ? "All 12 months up front" : "Refills every month"}
           </span>
           <span className="absolute inset-0 flex translate-y-1 items-center gap-1.5 text-cv-text-secondary opacity-0 transition-[opacity,transform] duration-base ease-cv group-hover/plan:translate-y-0 group-hover/plan:opacity-100 group-focus-within/plan:translate-y-0 group-focus-within/plan:opacity-100 motion-reduce:translate-y-0 motion-reduce:transition-none [@media(hover:none)]:translate-y-0 [@media(hover:none)]:opacity-100">
             <Clapperboard className="h-3 w-3 shrink-0 text-cv-accent" aria-hidden />
             <span className="truncate">
-              Up to <span className="font-mono font-semibold tabular-nums text-cv-text-primary">{videos.toLocaleString()}</span> faceless videos
+              Up to <span className="font-mono font-semibold tabular-nums text-cv-text-primary">{videos.toLocaleString()}</span>{" "}
+              <span className={cn(yearly && "@max-[13.5rem]:sr-only")}>faceless </span>videos
             </span>
           </span>
         </p>

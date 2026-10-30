@@ -522,6 +522,8 @@ export type BillingPaidTermRow = {
   id: string; user_id: string; provider: string; payment_reference: string;
   plan_id: string; billing_interval: "monthly" | "yearly";
   starts_at: string; ends_at: string; monthly_credits: number;
+  /** 'upfront': one period with monthly_credits x 12 (yearly terms since 2026-10-30). */
+  credit_schedule: "monthly" | "upfront";
   revoked_at: string | null; created_at: string;
 };
 export type CreditPeriodRow = {
@@ -573,7 +575,7 @@ export type Database = {
       billing_payment_reversals: BillingTable<BillingReversalRow, "created_at">;
       billing_paid_terms: {
         Row: BillingPaidTermRow;
-        Insert: Omit<BillingPaidTermRow, "id" | "created_at" | "revoked_at"> & Partial<Pick<BillingPaidTermRow, "id" | "created_at" | "revoked_at">>;
+        Insert: Omit<BillingPaidTermRow, "id" | "created_at" | "revoked_at" | "credit_schedule"> & Partial<Pick<BillingPaidTermRow, "id" | "created_at" | "revoked_at" | "credit_schedule">>;
         Update: Partial<BillingPaidTermRow>;
         Relationships: [];
       };

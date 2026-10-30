@@ -46,7 +46,7 @@ async function create(id, amount = 125, gen = randomUUID(), payload = {}) {
     prompt: 'Local database test only', duration_seconds: 30, aspect: '9:16', video_type: 'moving', ...payload,
   }])).rows[0].result;
 }
-async function paid(id, interval = 'yearly', reference = randomUUID(), start = null, end = null, plan = 'standard') {
+async function paid(id, interval = 'monthly', reference = randomUUID(), start = null, end = null, plan = 'standard') {
   return (await query(`select record_paid_credit_term($1,'test',$2,$3,$4,
     coalesce($5::timestamptz, date_trunc('day', now())),
     coalesce($6::timestamptz, date_trunc('day', now()) + case when $4 = 'yearly' then interval '1 year' else interval '1 month' end)) as id`,
@@ -131,51 +131,84 @@ test('completion settles once and cannot subsequently be refunded', async () => 
   assert.equal((await query('select charge_state from credit_transactions where reference_id=$1', [gen])).rows[0].charge_state, 'settled');
   await assert.rejects(query("update video_generations set status='failed' where id=$1", [gen]), /immutable/);
 });
-test('annual payment creates twelve monthly periods but grants only current month', async () => {
+const termDescription = async id => (await query("select description from credit_transactions where user_id=$1 and source='subscription' order by created_at desc limit 1", [id])).rows[0].description;
+test('annual payment grants all twelve months up front in one period', async () => {
   const id = await user(100), ref = randomUUID();
   const term = await paid(id, 'yearly', ref);
   assert.equal(await paid(id, 'yearly', ref), term);
-  assert.equal((await account(id)).balance, 4000);
-  assert.equal((await account(id)).subscription_balance, 3900);
-  assert.equal(Number((await query('select count(*) n from credit_periods where term_id=$1', [term])).rows[0].n), 12);
+  assert.equal((await account(id)).balance, 100 + 3900 * 12);
+  assert.equal((await account(id)).subscription_balance, 3900 * 12);
+  const periods = (await query('select allowance from credit_periods where term_id=$1', [term])).rows;
+  assert.deepEqual(periods.map(p => p.allowance), [3900 * 12]);
+  const t = (await query('select credit_schedule, monthly_credits from billing_paid_terms where id=$1', [term])).rows[0];
+  assert.deepEqual(t, { credit_schedule: 'upfront', monthly_credits: 3900 });
   assert.equal(await ledgerCount(id, 'subscription'), 1);
+  assert.equal(await termDescription(id), 'Yearly subscription credits');
   await assert.rejects(paid(id, 'yearly', ref, null, null, 'pro'), /different details/);
   await assert.rejects(paid(id), /overlap/);
 });
-test('monthly plans grant the same allowance and only one period', async () => {
+test('every plan grants credits x 12 yearly and credits x 1 monthly, always as one period', async () => {
   for (const [plan, credits] of [['starter',2900], ['creator',4900], ['standard',3900], ['pro',8900], ['ultra_pro',19900], ['ultra_meter_1',29900]]) {
-    const id = await user();
-    const term = await paid(id, 'monthly', randomUUID(), null, null, plan);
-    assert.equal((await account(id)).balance, credits);
-    assert.equal(Number((await query('select count(*) n from credit_periods where term_id=$1', [term])).rows[0].n), 1);
+    for (const [interval, months, schedule] of [['monthly', 1, 'monthly'], ['yearly', 12, 'upfront']]) {
+      const id = await user();
+      const term = await paid(id, interval, randomUUID(), null, null, plan);
+      assert.equal((await account(id)).balance, credits * months);
+      assert.equal(Number((await query('select count(*) n from credit_periods where term_id=$1', [term])).rows[0].n), 1);
+      assert.equal((await query('select credit_schedule from billing_paid_terms where id=$1', [term])).rows[0].credit_schedule, schedule);
+      assert.equal(await termDescription(id), interval === 'yearly' ? 'Yearly subscription credits' : 'Monthly subscription credits');
+    }
   }
 });
-test('anniversaries clamp February without drifting March; leap year handled', async () => {
+test('the yearly credit period matches the provider term exactly, leap year included', async () => {
   const id = await user();
   const term = await paid(id, 'yearly', randomUUID(), '2028-01-31T12:00:00Z', '2029-01-31T12:00:00Z');
-  const { rows } = await query("select to_char(starts_at at time zone 'UTC', 'YYYY-MM-DD HH24:MI') d from credit_periods where term_id=$1 order by starts_at", [term]);
-  assert.deepEqual(rows.slice(0,3).map(r=>r.d), ['2028-01-31 12:00','2028-02-29 12:00','2028-03-31 12:00']);
+  const { rows } = await query("select to_char(starts_at at time zone 'UTC', 'YYYY-MM-DD HH24:MI') s, to_char(ends_at at time zone 'UTC', 'YYYY-MM-DD HH24:MI') e from credit_periods where term_id=$1", [term]);
+  assert.deepEqual(rows, [{ s: '2028-01-31 12:00', e: '2029-01-31 12:00' }]);
 });
-test('lapsed months do not accumulate; revoked term cannot refill', async () => {
+test('a late-processed yearly payment grants once; revoked term cannot refill', async () => {
   const id = await user(77), ref = randomUUID();
   const dates = (await query("select (date_trunc('day',now())-interval '4 months')::text s, (date_trunc('day',now())+interval '8 months')::text e")).rows[0];
   await paid(id, 'yearly', ref, dates.s, dates.e);
-  assert.equal((await account(id)).balance, 3977);
+  assert.equal((await account(id)).balance, 77 + 3900 * 12);
+  assert.equal(await ledgerCount(id,'subscription'), 1);
+  await account(id);
   assert.equal(await ledgerCount(id,'subscription'), 1);
   await query("select revoke_paid_credit_term('test',$1)", [ref]);
   assert.equal((await account(id)).balance, 77);
   await paid(id, 'yearly', ref, dates.s, dates.e);
   assert.equal((await account(id)).balance, 77);
 });
+test('yearly renewal expires leftover credits, then grants a fresh twelve months once', async () => {
+  const id = await user(100);
+  const first = await paid(id, 'yearly');
+  await create(id, 1000);
+  // Move the first year into the past: fixture dates only, never the clock.
+  await query("update billing_paid_terms set starts_at=starts_at-interval '1 year', ends_at=ends_at-interval '1 year' where id=$1", [first]);
+  await query("update credit_periods set starts_at=starts_at-interval '1 year', ends_at=ends_at-interval '1 year' where term_id=$1", [first]);
+  await query("update credit_accounts set current_period_started_at=current_period_started_at-interval '1 year', current_period_ends_at=current_period_ends_at-interval '1 year' where user_id=$1", [id]);
+  await paid(id, 'yearly');
+  const a = await account(id);
+  assert.equal(a.balance, 100 + 3900 * 12);
+  assert.equal(a.subscription_balance, 3900 * 12);
+  assert.equal(await ledgerCount(id, 'subscription_expiry'), 1);
+  assert.equal((await query("select amount from credit_transactions where user_id=$1 and source='subscription_expiry'", [id])).rows[0].amount, -(3900 * 12 - 1000));
+  assert.equal(await ledgerCount(id, 'subscription'), 2);
+  await query('select refresh_due_credit_accounts(500)');
+  assert.equal((await account(id)).balance, 100 + 3900 * 12);
+});
 test('expiry refresh grants next period once; old subscription refunds cannot resurrect expired credits', async () => {
   const id = await user(50), gen = randomUUID();
-  const term = await paid(id);
+  // Two consecutive paid months: the second is granted when the first expires.
+  await paid(id);
+  const next = await paid(id, 'monthly', randomUUID(),
+    (await query("select (date_trunc('day', now()) + interval '1 month')::text d")).rows[0].d,
+    (await query("select (date_trunc('day', now()) + interval '2 months')::text d")).rows[0].d);
   await create(id, 3900, gen);
   // Move fixture boundaries, never override the production clock or RPC arguments.
   const old = (await account(id)).credit_period_id;
   await query("update credit_periods set starts_at=now()-interval '2 months', ends_at=now()-interval '1 month' where id=$1", [old]);
   await query("update credit_accounts set current_period_ends_at=now()-interval '1 month' where user_id=$1", [id]);
-  await query("update credit_periods set starts_at=now()-interval '1 hour' where id=(select id from credit_periods where term_id=$1 and id<>$2 order by starts_at limit 1)", [term,old]);
+  await query("update credit_periods set starts_at=now()-interval '1 hour' where term_id=$1", [next]);
   assert.equal((await account(id)).balance,3950);
   await refund(id, gen);
   assert.equal((await account(id)).balance,3950);
@@ -266,7 +299,7 @@ test('reversal before payment blocks a late grant; duplicate reversals are harml
 test('paid reversal removes current subscription credits and all future annual grants', async () => {
   const id = await user(100), payment = randomUUID();
   await query("select apply_provider_paid_term($1,'dodo:test_mode',$2,'standard','yearly',now(),now()+interval '1 year')",[id,payment]);
-  assert.equal((await account(id)).balance,4000);
+  assert.equal((await account(id)).balance,100+3900*12);
   await query("select reverse_provider_payment('dodo:test_mode',$1,'refund')", [payment]);
   assert.equal((await account(id)).balance,100);
   await query("select apply_provider_paid_term($1,'dodo:test_mode',$2,'standard','yearly',now(),now()+interval '1 year')",[id,payment]);
@@ -341,7 +374,7 @@ test('all tiers permit only higher tiers, keep cadence, and serialize pending up
   await assert.rejects(upgrade(u,'ultra_pro'),/Another upgrade/);
   await assert.rejects(query("select begin_subscription_upgrade('test',$1,$2,'pro','yearly','pro')",[u.sub,await user()]),/active renewing/);
 });
-test('paid annual upgrade adds only tier delta, preserves consumption and all anniversary dates',async()=>{
+test('paid annual upgrade adds twelve months of tier delta, preserves consumption and period dates',async()=>{
   const u=await subscriptionUser();
   await create(u.id,125);
   const before=(await query('select starts_at,ends_at from credit_periods where term_id=$1 order by starts_at',[u.term])).rows;
@@ -350,11 +383,12 @@ test('paid annual upgrade adds only tier delta, preserves consumption and all an
   await query('select apply_paid_subscription_upgrade($1,$2,$3)',[a.id,payment,a.amount]);
   await query('select apply_paid_subscription_upgrade($1,$2,$3)',[a.id,payment,a.amount]);
   const balance=await account(u.id);
-  assert.equal(balance.balance,100+8900-125);
-  assert.equal(balance.subscription_balance,8900-125);
+  assert.equal(balance.balance,100+8900*12-125);
+  assert.equal(balance.subscription_balance,8900*12-125);
   assert.equal(balance.plan_id,'pro');
   assert.deepEqual((await query('select starts_at,ends_at from credit_periods where term_id=$1 order by starts_at',[u.term])).rows,before);
-  assert.equal((await query('select count(*)::int n from credit_periods where term_id=$1 and allowance=8900',[u.term])).rows[0].n,12);
+  assert.deepEqual((await query('select allowance from credit_periods where term_id=$1',[u.term])).rows.map(p=>p.allowance),[8900*12]);
+  assert.equal((await query('select monthly_credits from billing_paid_terms where id=$1',[u.term])).rows[0].monthly_credits,8900);
   assert.equal(await ledgerCount(u.id,'subscription_upgrade'),1);
   await query("select reverse_provider_payment('test',$1,'full upgrade refund')",[payment]);
   assert.equal((await account(u.id)).balance,100);
@@ -368,13 +402,16 @@ test('native monthly and annual upgrades use provider dates, keep usage, and rep
   const args=[r.id,payment,r.amount,dates.start,dates.finish];
   await query('select apply_native_subscription_upgrade($1,$2,$3,$4,$5)',args);
   await query('select apply_native_subscription_upgrade($1,$2,$3,$4,$5)',args);
-  const a=await account(u.id);assert.equal(a.balance,100+8900-125);
+  const mult=interval==='yearly'?12:1;
+  const a=await account(u.id);assert.equal(a.balance,100+8900*mult-125);
+  assert.equal(a.current_period_ends_at.getTime(),dates.finish.getTime());
   const term=(await query('select ends_at from billing_paid_terms where id=$1',[u.term])).rows[0];
   assert.equal(term.ends_at.getTime(),dates.finish.getTime());
   const future=(await query('select * from credit_periods where term_id=$1 and ends_at>now() order by starts_at',[u.term])).rows;
-  assert.equal(future.length,interval==='yearly'?12:1);
-  assert.equal(future.at(-1).ends_at.getTime(),dates.finish.getTime());
-  for(let i=1;i<future.length;i++)assert.equal(future[i].starts_at.getTime(),future[i-1].ends_at.getTime());
+  // Both cadences hold one period, which now runs to the provider's new cycle end.
+  assert.equal(future.length,1);
+  assert.equal(future[0].ends_at.getTime(),dates.finish.getTime());
+  assert.equal(future[0].allowance,8900*mult);
   assert.equal(await ledgerCount(u.id,'subscription_upgrade'),1);
   const saved=(await query('select provider_period_start,provider_period_end from billing_plan_changes where id=$1',[r.id])).rows[0];
   assert.equal(saved.provider_period_start.getTime(),dates.start.getTime());
@@ -382,32 +419,55 @@ test('native monthly and annual upgrades use provider dates, keep usage, and rep
   assert.equal((await account(u.id)).balance,100);
  }
 });
-test('midyear native upgrade extends annual monthly schedule without deleting history',async()=>{
+test('midyear native upgrade stretches the up-front period to the new cycle end without adding periods',async()=>{
  const u=await subscriptionUser();
  await query("update billing_paid_terms set starts_at=starts_at-interval '6 months',ends_at=ends_at-interval '6 months' where id=$1",[u.term]);
- // Shift the fixture dates in ascending order to avoid the unique-date index.
- const periods=(await query('select id from credit_periods where term_id=$1 order by starts_at',[u.term])).rows;
- for(const p of periods)await query("update credit_periods set starts_at=starts_at-interval '6 months',ends_at=ends_at-interval '6 months' where id=$1",[p.id]);
+ await query("update credit_periods set starts_at=starts_at-interval '6 months',ends_at=ends_at-interval '6 months' where term_id=$1",[u.term]);
  await query("update credit_accounts set current_period_started_at=current_period_started_at-interval '6 months',current_period_ends_at=current_period_ends_at-interval '6 months' where user_id=$1",[u.id]);
- await account(u.id);
- const history=(await query('select id,starts_at,ends_at,allowance from credit_periods where term_id=$1 and ends_at<=now() order by starts_at',[u.term])).rows;
+ const before=(await query('select id,starts_at from credit_periods where term_id=$1',[u.term])).rows;
+ await create(u.id,500);
  const r=await upgrade(u),payment=randomUUID();
+ const finish=(await query("select now()+interval '1 year' f")).rows[0].f;
+ await query("select apply_native_subscription_upgrade($1,$2,$3,now(),$4)",[r.id,payment,r.amount,finish]);
+ const after=(await query('select id,starts_at,ends_at,allowance from credit_periods where term_id=$1',[u.term])).rows;
+ assert.equal(after.length,1);
+ assert.equal(after[0].id,before[0].id);
+ assert.equal(after[0].starts_at.getTime(),before[0].starts_at.getTime());
+ assert.equal(after[0].ends_at.getTime(),finish.getTime());
+ const a=await account(u.id);
+ assert.equal(a.subscription_balance,3900*12-500+(8900-3900)*12);
+ assert.equal(a.current_period_ends_at.getTime(),finish.getTime());
+ assert.equal(await ledgerCount(u.id,'subscription'),1);
+});
+test('a yearly term recorded before the up-front change keeps its monthly schedule, refresh and upgrade path',async()=>{
+ const id=await user(100), sub=randomUUID(), customer=randomUUID(), ref=randomUUID();
+ await query("insert into billing_customers(provider,user_id,customer_id) values('test',$1,$2)",[id,customer]);
+ // Recreate a pre-migration term: credit_schedule defaults to 'monthly', twelve monthly periods.
+ const t=(await query(`insert into billing_paid_terms(user_id,provider,payment_reference,plan_id,billing_interval,starts_at,ends_at,monthly_credits)
+   values($1,'test',$2,'standard','yearly',date_trunc('day',now()),date_trunc('day',now())+interval '1 year',3900) returning *`,[id,ref])).rows[0];
+ assert.equal(t.credit_schedule,'monthly');
+ await query(`insert into credit_periods(user_id,term_id,starts_at,ends_at,allowance)
+   select $1,$2,$3::timestamptz+make_interval(months=>i),$3::timestamptz+make_interval(months=>i+1),3900 from generate_series(0,11) i`,[id,t.id,t.starts_at]);
+ assert.equal((await account(id)).balance,4000);
+ assert.equal(await termDescription(id),'Monthly subscription credits');
+ await query('select sync_billing_subscription($1)',[{provider:'test',subscription_id:sub,customer_id:customer,product_id:'standard',status:'active',cancel_at_period_end:false,period_start:t.starts_at,period_end:t.ends_at,observed_at:new Date().toISOString(),plan_id:'standard',billing_interval:'yearly'}]);
+ const r=await upgrade({id,sub},'pro','yearly'), payment=randomUUID();
  await query("select apply_native_subscription_upgrade($1,$2,$3,now(),now()+interval '1 year')",[r.id,payment,r.amount]);
- assert.equal((await query('select count(*)::int n from credit_periods where term_id=$1 and ends_at>now()',[u.term])).rows[0].n,12);
- assert.deepEqual((await query('select id,starts_at,ends_at,allowance from credit_periods where term_id=$1 and ends_at<=now() order by starts_at',[u.term])).rows,history);
- assert.equal((await account(u.id)).subscription_balance,8900);
+ // Old behaviour: one month of tier delta now, twelve monthly periods at the new allowance.
+ assert.equal((await account(id)).balance,100+8900);
+ assert.equal((await query('select count(*)::int n from credit_periods where term_id=$1 and ends_at>now() and allowance=8900',[t.id])).rows[0].n,12);
 });
 test('native upgrade rejects invalid cycle atomically before granting credits',async()=>{
  const u=await subscriptionUser(),r=await upgrade(u);
  await assert.rejects(query("select apply_native_subscription_upgrade($1,$2,$3,now(),now()+interval '1 month')",[r.id,randomUUID(),r.amount]),/Invalid provider/);
- assert.equal((await account(u.id)).balance,4000);
+ assert.equal((await account(u.id)).balance,100+3900*12);
  assert.equal((await query('select status from billing_plan_changes where id=$1',[r.id])).rows[0].status,'pending');
 });
 test('reversed and expired upgrades cannot grant credits',async()=>{
   const u=await subscriptionUser(), a=await upgrade(u), payment=randomUUID();
   await query("select reverse_provider_payment('test',$1,'reversal before success')",[payment]);
   await assert.rejects(query('select apply_paid_subscription_upgrade($1,$2,$3)',[a.id,payment,a.amount]),/reversed/);
-  assert.equal((await account(u.id)).balance,4000);
+  assert.equal((await account(u.id)).balance,100+3900*12);
   await query("update billing_paid_terms set ends_at=now()-interval '1 second' where id=$1",[u.term]);
   await assert.rejects(query('select apply_paid_subscription_upgrade($1,$2,$3)',[a.id,randomUUID(),a.amount]),/reconciliation/);
 });

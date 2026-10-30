@@ -7,16 +7,19 @@ import { NextResponse } from "next/server";
 const DEFAULT_REDIRECT = "/dashboard";
 const VERIFY_REDIRECT = "/auth/verify";
 
-function buildRedirect(origin: string, path: string, error?: string): NextResponse {
-  const url = new URL(path, origin);
-  if (error) {
-    url.searchParams.set("error", error);
-  }
-  return NextResponse.redirect(url.toString());
+/**
+ * Relative Location, so the browser stays on the host it signed in from. Behind
+ * a proxy or tunnel request.url can carry the internal host (localhost:3000).
+ * `path` is a constant or came through safeRedirectPath; it is sent verbatim,
+ * never re-normalized ("/.//x" must not collapse into protocol-relative "//x").
+ */
+function buildRedirect(path: string, error?: string): NextResponse {
+  const location = error ? `${path}?error=${encodeURIComponent(error)}` : path;
+  return new NextResponse(null, { status: 307, headers: { Location: location } });
 }
 
 export async function GET(request: Request): Promise<NextResponse> {
-  const { searchParams, origin } = new URL(request.url);
+  const { searchParams } = new URL(request.url);
   const code = searchParams.get("code");
   const tokenHash = searchParams.get("token_hash");
   const type = searchParams.get("type");
@@ -24,7 +27,7 @@ export async function GET(request: Request): Promise<NextResponse> {
   const errorParam = searchParams.get("error");
 
   if (errorParam) {
-    return buildRedirect(origin, "/", errorParam);
+    return buildRedirect("/", errorParam);
   }
 
   const supabase = await createClient();
@@ -49,7 +52,7 @@ export async function GET(request: Request): Promise<NextResponse> {
   }
 
   if (exchangeError) {
-    return buildRedirect(origin, "/", exchangeError);
+    return buildRedirect("/", exchangeError);
   }
 
   const safeNext = safeRedirectPath(next, DEFAULT_REDIRECT);
@@ -58,7 +61,7 @@ export async function GET(request: Request): Promise<NextResponse> {
   } = await supabase.auth.getUser();
 
   if (!user) {
-    return buildRedirect(origin, "/", "auth_session_missing");
+    return buildRedirect("/", "auth_session_missing");
   }
 
   try {
@@ -68,14 +71,14 @@ export async function GET(request: Request): Promise<NextResponse> {
       "Auth profile synchronization failed",
       error instanceof Error ? error.message : "Database request failed",
     );
-    return buildRedirect(origin, "/", "profile_sync_failed");
+    return buildRedirect("/", "profile_sync_failed");
   }
 
   const provider = user.app_metadata?.provider;
   const isVerified = Boolean(user.email_confirmed_at);
   if (provider === "email" && !isVerified) {
-    return buildRedirect(origin, VERIFY_REDIRECT);
+    return buildRedirect(VERIFY_REDIRECT);
   }
 
-  return buildRedirect(origin, safeNext);
+  return buildRedirect(safeNext);
 }

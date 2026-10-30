@@ -18,6 +18,9 @@ assert.throws(()=>upgradeOffer('standard','starter','monthly','monthly'),/Only u
 assert.equal(upgradeOffer('standard','creator','monthly','monthly').amount,1000);
 assert.equal(upgradeOffer('standard','creator','yearly','yearly').amount,12000);
 assert.equal(upgradeOffer('standard','creator','monthly','monthly').extraCredits,1000);
+// Yearly terms grant twelve months of credits up front, so upgrades add twelve months of the difference.
+assert.equal(upgradeOffer('standard','creator','yearly','yearly').extraCredits,12000);
+assert.equal(upgradeOffer('starter','creator','yearly','yearly').extraCredits,24000);
 assert.equal(upgradeOffer('starter','creator','monthly','monthly').amount,2000);
 // The five public plans, plus the legacy $39 Standard (between Starter and Creator).
 const plans=['starter','creator','pro','ultra_pro','ultra_meter_1'];
@@ -42,6 +45,13 @@ for (const interval of ['monthly','yearly']) {
  assert.match(html,/>Standard</);
  assert.match(html,interval==='monthly'?/\$39 every month/:/\$384 once a year/);
  assert.match(html,interval==='monthly'?/\$10<\/span> today/:/\$120<\/span> today/);
+ scenarios++;
+}
+// The usage bar measures against the term's allowance: twelve months for yearly.
+for (const [interval,total] of [['monthly','2,900 monthly'],['yearly','34,800 yearly']]) {
+ const access={blocked:false,subscriptionId:'sub',status:'active',planId:'starter',interval};
+ const html=renderToStaticMarkup(React.createElement(BillingView,{account:{plan_id:'starter',billing_interval:interval,balance:1000},access}));
+ assert.match(html,new RegExp(`of ${total} plan credits`));
  scenarios++;
 }
 const blocked={blocked:true,message:'Payment failed.',subscriptionId:'sub',status:'on_hold',planId:'standard',interval:'monthly'};
