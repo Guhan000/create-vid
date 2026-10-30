@@ -37,6 +37,21 @@ import { TIKTOK_ALGO_FPS, TIKTOK_ALGO_FRAMES, TikTokAlgorithmCover } from "./Tik
 import { SafeZoneOg, VIDEO_SIZE_FPS, VIDEO_SIZE_FRAMES, VideoSizeCover, type SafeZoneOgProps } from "./VideoSizeCover";
 import { THUMB_FPS, THUMB_FRAMES, ThumbnailSizeCover, ThumbnailToolOg, type ThumbnailOgProps } from "./ThumbnailCover";
 import { AlternativesOg, STATS_FPS, STATS_FRAMES, ShortsPlatformOg, StatsCover, VsOg, type OgProps, type ShortsOgProps } from "./Oct29Covers";
+import { WYR_FPS, WYR_FRAMES, WouldYouRatherCover, WyrNicheOg, WyrToolOg, type WyrOgProps } from "./WouldYouRatherCover";
+
+const WYR_TOOL_OG: WyrOgProps = {
+  eyebrow: "Free tool · No sign-up",
+  title: "Would you rather generator",
+  accent: "Would you rather",
+  subtitle: "Shuffle 120 hand-written questions or have AI write ten on any topic, then download each as a 1080 × 1920 card.",
+};
+
+const WYR_NICHE_OG: WyrOgProps = {
+  eyebrow: "AI video generator",
+  title: "Would you rather video maker",
+  accent: "Would you rather",
+  subtitle: "A round of questions in, a narrated Short out: a scene for every option, a spoken countdown and big captions.",
+};
 
 const VS_REVID_OG: OgProps = {
   eyebrow: "Compared Oct 2026",
@@ -334,6 +349,9 @@ const BlogRoot: React.FC = () => (
     <Still id="VsRevidOg" component={VsOg} width={1200} height={630} defaultProps={VS_REVID_OG} />
     <Still id="RevidAlternativesOg" component={AlternativesOg} width={1200} height={630} defaultProps={REVID_ALTERNATIVES_OG} />
     <Still id="ShortsPlatformOg" component={ShortsPlatformOg} width={1200} height={630} defaultProps={SHORTS_PLATFORM_OG} />
+    <Composition id="WouldYouRatherCover" component={WouldYouRatherCover} fps={WYR_FPS} width={1280} height={720} durationInFrames={WYR_FRAMES} />
+    <Still id="WyrToolOg" component={WyrToolOg} width={1200} height={630} defaultProps={WYR_TOOL_OG} />
+    <Still id="WyrNicheOg" component={WyrNicheOg} width={1200} height={630} defaultProps={WYR_NICHE_OG} />
   </>
 );
 

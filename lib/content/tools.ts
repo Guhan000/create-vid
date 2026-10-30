@@ -1,3 +1,5 @@
+import { WYR_QUESTION_TOTAL } from "./would-you-rather";
+
 // Registry of the free tools under /tools. The index page, the sitemap, the
 // footer and related-content links all read from here, so adding a tool is
 // one entry plus its page in app/tools/<slug>/.
@@ -16,7 +18,7 @@ export type ToolEntry = {
   /** Last material change to the page (YYYY-MM-DD), used as the sitemap lastmod. Live tools only. */
   updatedAt?: string;
   /** Lucide icon name used by ToolIcon. */
-  icon: "reddit" | "script" | "hook" | "calculator" | "message" | "idea" | "title" | "timer" | "moon" | "hash" | "film" | "caption" | "pulse" | "align" | "user" | "frame" | "image";
+  icon: "reddit" | "script" | "hook" | "calculator" | "message" | "idea" | "title" | "timer" | "moon" | "hash" | "film" | "caption" | "pulse" | "align" | "user" | "frame" | "image" | "split";
 };
 
 export const TOOLS: ToolEntry[] = [
@@ -191,6 +193,16 @@ export const TOOLS: ToolEntry[] = [
     category: "Video tools",
     status: "live",
     icon: "image",
+  },
+  {
+    slug: "would-you-rather-generator",
+    updatedAt: "2026-10-30",
+    name: "Would You Rather Generator",
+    summary: `Shuffle ${WYR_QUESTION_TOTAL} hand-written would you rather questions or have AI write ten on any topic, then download each one as a 1080×1920 card for Shorts.`,
+    category: "Writing",
+    status: "live",
+    runsOnServer: true,
+    icon: "split",
   },
 ];
 

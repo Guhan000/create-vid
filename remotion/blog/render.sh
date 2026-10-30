@@ -4,7 +4,7 @@
 # lib/content/assets.ts). Output goes to remotion/blog/out/ (git-ignored);
 # upload its contents to R2 as-is.
 #
-# Usage: bash remotion/blog/render.sh [all|reddit|horror|shorts|hooks|faceless|motivation|niches-2|channel-ideas|ideas-posts|oct-11|true-crime|tiktok|oct-15|oct-16|oct-17|oct-18|oct-21|oct-22|oct-23|oct-25|oct-27|vertical-video|thumbnails|oct-29]   (default: all)
+# Usage: bash remotion/blog/render.sh [all|reddit|horror|shorts|hooks|faceless|motivation|niches-2|channel-ideas|ideas-posts|oct-11|true-crime|tiktok|oct-15|oct-16|oct-17|oct-18|oct-21|oct-22|oct-23|oct-25|oct-27|vertical-video|thumbnails|oct-29|oct-30]   (default: all)
 # Needs internet (fonts, the R2 gameplay clip) and ImageMagick `convert`.
 set -euo pipefail
 
@@ -251,6 +251,16 @@ if [[ "$WHAT" == all || "$WHAT" == oct-29 ]]; then
   convert "$TMP/alt-og.png" -quality 85 "$DEST/og/alternatives-revid.jpg"
   npx remotion still "$ENTRY" ShortsPlatformOg "$TMP/shorts-og.png"
   convert "$TMP/shorts-og.png" -quality 85 "$DEST/og/for-youtube-shorts.jpg"
+fi
+
+if [[ "$WHAT" == all || "$WHAT" == oct-30 ]]; then
+  video WouldYouRatherCover "$DEST/blog/would-you-rather-questions/cover.mp4"
+  poster WouldYouRatherCover 0 "$DEST/blog/would-you-rather-questions/cover.webp"
+  og_from_cover WouldYouRatherCover 0 "$DEST/og/blog-would-you-rather-questions.jpg"
+  npx remotion still "$ENTRY" WyrToolOg "$TMP/wyr-tool-og.png"
+  convert "$TMP/wyr-tool-og.png" -quality 85 "$DEST/og/tool-would-you-rather-generator.jpg"
+  npx remotion still "$ENTRY" WyrNicheOg "$TMP/wyr-niche-og.png"
+  convert "$TMP/wyr-niche-og.png" -quality 85 "$DEST/og/niche-would-you-rather.jpg"
 fi
 
 find "$DEST" -type f -newer "$ENTRY" -exec ls -lh {} \; 2>/dev/null || find "$DEST" -type f -exec ls -lh {} \;

@@ -38,6 +38,63 @@ export type BlogPost = {
 
 export const POSTS: BlogPost[] = [
   {
+    slug: "would-you-rather-questions",
+    title: "120 Would You Rather Questions, Sorted by Mood",
+    shortTitle: "Would you rather questions",
+    description:
+      "120 original would you rather questions in ten lists: funny, hard, deep, kids, teens, couples, food, superpowers, work and travel. Each one balanced.",
+    dek: "Most lists pad out to 500 questions, and half of them have an obvious answer. We wrote 120 and checked each one against four tests: both sides pull, the stakes match, you can picture it, and picking says something about you. Then we fixed five classic weak questions to show how.",
+    category: "Ideas",
+    keywords: [
+      "would you rather questions",
+      "funny would you rather questions",
+      "would you rather questions for kids",
+      "hard would you rather questions",
+      "deep would you rather questions",
+      "would you rather questions for couples",
+      "would you rather questions for work",
+    ],
+    author: "author",
+    publishedAt: "2026-10-30",
+    updatedAt: "2026-10-30",
+    readingMinutes: 9,
+    cover: {
+      video: contentAssetUrl("blog/would-you-rather-questions/cover.mp4"),
+      poster: contentAssetUrl("blog/would-you-rather-questions/cover.webp"),
+      alt: "A red and blue would you rather card cycling through three questions from the post, from pet geese to superpowers with a catch",
+    },
+    ogImage: "blog-would-you-rather-questions.jpg",
+    tools: ["would-you-rather-generator", "hook-generator"],
+    modePath: "/faceless-videos",
+    faqs: [
+      {
+        q: "What makes a good would you rather question?",
+        a: "Two options that pull about equally hard, so a group splits instead of agreeing. Match the size of the stakes, make each option easy to picture, and give each side a reason someone would defend it. If you can guess what nearly everyone will pick, the question needs another cost on the winning side.",
+      },
+      {
+        q: "What are some funny would you rather questions?",
+        a: "Silly, harmless ones that are easy to picture: would you rather narrate everything you do in a sports-commentator voice, or hear dramatic movie music every time you walk into a room? Would you rather be followed everywhere by a mariachi band, or by one very serious bagpipe player? There are ten more in the funny list above.",
+      },
+      {
+        q: "What are good would you rather questions for kids?",
+        a: "Big, imaginative choices with nothing scary in them, like having a dragon as a pet or being a dragon for a day, or living in a treehouse or a submarine. Questions about animals, food, school and superpowers work from about age five. Let younger kids point to their answer, then ask what they'd do first.",
+      },
+      {
+        q: "How do you play would you rather?",
+        a: "One person reads a question with two options, and everyone picks one at the same moment, on a count of three. Then each side gets a sentence to explain its choice before the next question. Variations include scoring a point for being on the smaller side, or keeping the winning option as half of the next question.",
+      },
+      {
+        q: "What is the hardest would you rather question?",
+        a: "The hardest ones trade two things people value, so neither answer feels safe: would you rather have unlimited money but no close friends, or amazing friends but always just scrape by? Or forget everything you learned in the last five years, or forget your five happiest memories? There's no single hardest; the best ones split the room you're in.",
+      },
+    ],
+    cta: {
+      title: "Turn a round into a Short",
+      lead: "Paste five questions. CreatVid writes the round, voices it, shows a scene for every option and times captions to each word.",
+      href: "/dashboard/create/faceless",
+    },
+  },
+  {
     slug: "short-form-video-statistics",
     title: "Short-Form Video Statistics 2026, All Sourced",
     shortTitle: "Short-form video statistics",

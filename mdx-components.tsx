@@ -23,6 +23,7 @@ import { StatBars, StatGrid, StatSources } from "@/app/components/blog/StatsBloc
 import { StoryPipeline } from "@/app/components/blog/StoryPipeline";
 import { ChatScript, ChatShapes, ChatTimer } from "@/app/components/blog/TextStoryBlocks";
 import { VideoLoop } from "@/app/components/blog/VideoLoop";
+import { WyrBalance, WyrFixes, WyrGames, WyrJump, WyrList, WyrTests } from "@/app/components/blog/WouldYouRatherBlocks";
 import type { MDXComponents } from "mdx/types";
 import Link from "next/link";
 import { isValidElement } from "react";
@@ -149,6 +150,12 @@ const components: MDXComponents = {
   UploadsTest,
   VerticalSwap,
   VideoLoop,
+  WyrBalance,
+  WyrFixes,
+  WyrGames,
+  WyrJump,
+  WyrList,
+  WyrTests,
   WhereToLook,
   WordBudget,
 };
