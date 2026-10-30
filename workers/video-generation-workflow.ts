@@ -67,6 +67,12 @@ type Env = {
   VIDEO_WORKFLOW_TRIGGER_SECRET?: string;
   /** Service binding to the creatvid-video-executor Worker (preferred). */
   VIDEO_EXECUTOR?: Fetcher;
+  /**
+   * "url" skips the binding and calls VIDEO_WORKFLOW_EXECUTOR_URL instead.
+   * Set only by `npm run video-workflow:dev`: locally, wrangler always provides
+   * the binding, and it answers 503 unless the executor Worker is also running.
+   */
+  VIDEO_WORKFLOW_EXECUTOR_MODE?: string;
   VIDEO_WORKFLOW_EXECUTOR_URL?: string;
   NEXT_PUBLIC_APP_URL?: string;
 };
@@ -175,7 +181,7 @@ async function callExecutor(
 
   // The binding runs steps in the executor Worker's own isolates, away from
   // site traffic; the public Next route is the rollback when it is unbound.
-  const executor = env.VIDEO_EXECUTOR;
+  const executor = env.VIDEO_WORKFLOW_EXECUTOR_MODE?.trim() === "url" ? undefined : env.VIDEO_EXECUTOR;
   const url = executor ? EXECUTOR_BINDING_URL : executorUrl(env);
   const send = executor ? executor.fetch.bind(executor) : fetch;
   const response = await send(url, {
