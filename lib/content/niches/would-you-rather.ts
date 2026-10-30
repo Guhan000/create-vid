@@ -1,4 +1,5 @@
 import type { NicheEntry } from "../niches";
+import { contentAssetUrl } from "../assets";
 import { COST_30, COST_60, n } from "../video-costs";
 
 // /videos/would-you-rather. Every setting named here exists in the product:
@@ -12,8 +13,8 @@ import { COST_30, COST_60, n } from "../video-costs";
 
 export const WOULD_YOU_RATHER: NicheEntry = {
   slug: "would-you-rather",
-  // Draft until a real sample made in CreatVid is in tools-assets/niche/would-you-rather/.
-  status: "draft",
+  // Live: a real sample made in CreatVid is in tools-assets/niche/would-you-rather/.
+  status: "live",
   name: "Would you rather",
   noun: "would you rather",
   summary: "Rapid-fire would you rather Shorts: a hook, four or five rounds that get harder, a scene for each option, a spoken countdown and a comment prompt at the end.",
@@ -46,7 +47,7 @@ export const WOULD_YOU_RATHER: NicheEntry = {
   brief: {
     label: "Which round?",
     value:
-      "A 60-second \"would you rather\" Short called Superpowers With a Catch. Open by telling viewers to pick fast and keep track of their answers. Then four rounds, easiest first, each read as a question with one bright scene for each option and a spoken \"three, two, one\" before the next: fly but only two meters off the ground, or run as fast as a car but only backwards; be invisible but only when nobody is looking, or read minds but only the minds of dogs; breathe underwater but only in swimming pools, or control the weather but only inside your bedroom; teleport anywhere but always arrive in your pajamas, or never need sleep but yawn every time someone talks to you. End by asking viewers to comment their four letters, like A, B, B, A.",
+      "A 30-second \"would you rather\" Short called Superpowers With a Catch. Open by telling viewers to pick fast and keep track of their answers. Then four rounds, easiest first, each read as a question with one bright scene for each option and a spoken \"three, two, one\" before the next: fly but only two meters off the ground, or run as fast as a car but only backwards; be invisible but only when nobody is looking, or read minds but only the minds of dogs; breathe underwater but only in swimming pools, or control the weather but only inside your bedroom; teleport anywhere but always arrive in your pajamas, or never need sleep but yawn every time someone talks to you. End by asking viewers to comment their four letters, like A, B, B, A.",
     ideas: [
       "Five food choices nobody agrees on",
       "Would you rather: school edition",
@@ -55,7 +56,14 @@ export const WOULD_YOU_RATHER: NicheEntry = {
     ],
   },
   studio: { voice: "Riley - Upbeat US", captions: "Center punch", music: "Viral Stomp" },
-  samples: [],
+  samples: [
+    {
+      // 540px, muted, faststart web copy of sample-1.mp4 (1080p original kept in R2)
+      video: contentAssetUrl("niche/would-you-rather/sample-1-web.mp4"),
+      poster: contentAssetUrl("niche/would-you-rather/sample-1.webp"),
+      label: "Superpowers With a Catch, made in CreatVid",
+    },
+  ],
   hooks: {
     title: "Would you rather hooks that set the rules",
     lead: "A would you rather video doesn't open on a question. It opens on a game: how to play, why it's hard, and a reason to stay until the last round. Each of these gives the viewer a job before round one.",
@@ -145,8 +153,8 @@ export const WOULD_YOU_RATHER: NicheEntry = {
       },
       {
         label: "Length",
-        value: "30s for 2 rounds, 60s for 4",
-        why: "A round takes about 12 seconds once you count the question, two scenes and the countdown. Thirty seconds fits a hook and two rounds; sixty fits four. More rounds means rushing, and a rushed option is one nobody had time to picture.",
+        value: "30s for a quick 4 rounds, 60s for a slower 4",
+        why: "The sample above fits a hook, four rounds and the comment prompt into 30 seconds, about 6 seconds a round at a fast read. At 60 seconds the same four rounds get longer pauses, like the script above, which suits harder questions. Past five rounds a Short starts to rush, and a rushed option is one nobody had time to picture.",
       },
     ],
   },
@@ -229,7 +237,7 @@ export const WOULD_YOU_RATHER: NicheEntry = {
     },
     {
       q: "How many questions fit in one Short?",
-      a: "About one every 12 seconds, counting the question, a scene for each option and a short countdown. That's two rounds plus a hook in 30 seconds, or four in 60. If you want ten questions, make a 90-second video or, better, split them into two videos and link them.",
+      a: "Four at a fast pace in 30 seconds, as in the sample on this page: about 6 seconds a round for the question, a scene for each option and a quick countdown. In 60 seconds, four or five rounds with longer pauses. If you want ten questions, split them into two videos and link them rather than rushing one.",
     },
     {
       q: "Will YouTube monetize would you rather Shorts?",
@@ -241,7 +249,7 @@ export const WOULD_YOU_RATHER: NicheEntry = {
     },
     {
       q: "How much does a would you rather channel cost to run on CreatVid?",
-      a: `A 30-second, two-round video in Moving image costs ${n(COST_30.movingLow)} credits, and a 60-second, four-round video ${n(COST_60.movingLow)}. Stock costs the same and works well for food and travel themes. A 30-second video every day comes to about ${n(COST_30.movingLow * 30)} credits a month.`,
+      a: `A 30-second video in Moving image costs ${n(COST_30.movingLow)} credits, and a 60-second one ${n(COST_60.movingLow)}. Stock costs the same and works well for food and travel themes. A 30-second video every day comes to about ${n(COST_30.movingLow * 30)} credits a month.`,
     },
   ],
   related: { blog: "would-you-rather-questions", tool: "would-you-rather-generator", mode: "/faceless-videos" },

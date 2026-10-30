@@ -81,7 +81,7 @@ Check here before you create any page. Add the row **when you start writing**, n
 | revid alternative | revid alternatives, revid ai alternative, apps like revid, sites like revid ai | `/alternatives/revid` | live (user asked for it 2026-10-29) |
 | would you rather questions | funny would you rather questions, would you rather questions for kids, hard would you rather questions, deep would you rather questions, would you rather questions for couples, would you rather questions for work, would you rather questions for teens | `/blog/would-you-rather-questions` | live |
 | would you rather generator | would you rather question generator, random would you rather, would you rather maker, would you rather card maker | `/tools/would-you-rather-generator` | live |
-| would you rather video maker | would you rather video generator, would you rather shorts, ai would you rather video, would you rather tiktok maker | `/videos/would-you-rather` | draft (waiting on sample) |
+| would you rather video maker | would you rather video generator, would you rather shorts, ai would you rather video, would you rather tiktok maker | `/videos/would-you-rather` | live |
 
 > Shorts-earnings keywords: the calculator owns "calculator" intent, the B5 post owns "how much / per 1000 views" intent. B18 (TikTok vs Shorts vs Reels) must stay a cross-platform comparison and link to both, not re-explain the Shorts pool.
 
@@ -170,7 +170,7 @@ Template is live (`lib/content/niches.ts`, one file per niche in `lib/content/ni
 | N17 | psychology-facts | psychology facts video generator | dark psychology shorts, psychology facts shorts | Human-behavior facts only; N5 owns general facts | B44 | needs-assets |
 | N18 | what-if | what if video generator | what if scenarios video, hypothetical video maker | Hypotheticals only; N10 keeps real space facts | B45 | needs-assets |
 | N19 | quiz | quiz video maker | trivia video maker, guess the video maker | Timed question → answer format | T22 | needs-assets |
-| N20 | would-you-rather | would you rather video maker | would you rather shorts | Moving image · Digital Art/Claymotion · Riley · Center punch · Viral Stomp | B46, T23 | needs-assets (built as draft 2026-10-30; flip to live once the sample is uploaded) |
+| N20 | would-you-rather | would you rather video maker | would you rather shorts | Moving image · Digital Art/Claymotion · Riley · Center punch · Viral Stomp | B46, T23 | live (1 sample) |
 | N21 | riddles | riddle video maker | riddle shorts, brain teaser video | Pause-before-answer format | T22 | needs-assets |
 | N22 | philosophy | philosophy video generator | philosophy shorts | Ideas and thinkers; N6 keeps quotes | B10 (link) | needs-assets |
 | N23 | science | science explainer video generator | how it works video maker | How things work; N5 keeps "did you know" facts | B13 (link) | needs-assets |
@@ -488,4 +488,4 @@ If a day's niche page lacks samples, swap in the next `todo` blog post. Never pu
 | 2026-10-29 | `/compare`, header, footer | Hub + nav | New `/compare` hub; header nav gains "Compare"; footer gains a Compare column and lists platform pages under Videos |
 | 2026-10-30 | `/tools/would-you-rather-generator` | Tool | would you rather generator |
 | 2026-10-30 | `/blog/would-you-rather-questions` | Blog | would you rather questions |
-| 2026-10-30 | `/videos/would-you-rather` | Niche (draft, waiting on sample) | would you rather video maker |
+| 2026-10-30 | `/videos/would-you-rather` | Niche (live, 1 sample) | would you rather video maker |
