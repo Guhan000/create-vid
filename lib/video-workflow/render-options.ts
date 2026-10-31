@@ -25,6 +25,8 @@ const HOOK_MODES = new Set<TransitionGenerationMode>(["moving_ai", "full_ai", "s
 
 export type CreationRenderOptions = {
   pipelineVersion: VideoPipelineVersion;
+  /** "auto" only on v2 (estimated from the brief and confirmed before charging). */
+  durationMode: "fixed" | "auto";
   /** Value stored in `transition_preset` and sent in the workflow payload. */
   transitionPreset: TransitionSelectionId | null;
   transitionSound: boolean;
@@ -42,9 +44,14 @@ export function resolveCreationRenderOptions(params: {
   transitionPreset?: string | null;
   transitionSound?: boolean | null;
   hookOverlay?: boolean | null;
+  durationMode?: string | null;
   pipelineVersion?: VideoPipelineVersion;
   env?: Record<string, string | undefined>;
 }): { ok: true; options: CreationRenderOptions } | { ok: false; error: string } {
+  const durationMode = params.durationMode ?? "fixed";
+  if (durationMode !== "fixed" && durationMode !== "auto") {
+    return { ok: false, error: "Invalid duration mode." };
+  }
   const requested = params.transitionPreset?.trim() || null;
   if (requested !== null && !isTransitionSelectionId(requested)) {
     return { ok: false, error: "Invalid transition preset." };
@@ -64,6 +71,7 @@ export function resolveCreationRenderOptions(params: {
     ok: true,
     options: {
       pipelineVersion,
+      durationMode: pipelineVersion === 2 ? durationMode : "fixed",
       transitionPreset,
       transitionSound: params.transitionSound ?? true,
       hookOverlay: (params.hookOverlay ?? true) && HOOK_MODES.has(params.mode),

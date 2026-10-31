@@ -159,6 +159,8 @@ export async function generateAndPersistStockSceneVideo(params: {
   targetDurationSeconds: number;
   excludeSourceIds: Set<string>;
   providerOrder: StockVideoProviderId[];
+  /** Pipeline v2: clip position inside the scene; parts after the first skip the edit minimum. */
+  partIndex?: number;
 }): Promise<PersistedStockVideo> {
   const queries = buildStockSearchQueries({
     scene: params.scene,
@@ -166,7 +168,7 @@ export async function generateAndPersistStockSceneVideo(params: {
     originalPrompt: params.originalPrompt,
   });
   const candidate = await findStockVideoForScene({
-    minimumDurationSeconds: params.scene.editDurationSeconds,
+    minimumDurationSeconds: params.partIndex ? undefined : params.scene.editDurationSeconds,
     queries,
     aspect: params.aspect,
     targetDurationSeconds: params.targetDurationSeconds,
@@ -189,6 +191,7 @@ export async function generateAndPersistStockSceneVideo(params: {
 
   return {
     sceneIndex: params.scene.index,
+    ...(params.partIndex ? { partIndex: params.partIndex } : {}),
     videoUrl,
     objectKey,
     predictionId: `stock:${candidate.provider}:${candidate.sourceId}`,

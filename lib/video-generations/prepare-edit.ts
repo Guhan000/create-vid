@@ -1,12 +1,13 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { buildEditDecisionList, scriptForEdits } from "@/lib/remotion/edit-decisions";
 import type { VideoScriptPack } from "@/lib/video-script/types";
+import { NATURAL_TOLERANCE_SECONDS } from "@/lib/video-workflow/natural-timing";
 
 /** Durable, shared barrier after transcription and before either engine creates assets. */
 export async function prepareGenerationEdit(generationId: string, script: VideoScriptPack): Promise<VideoScriptPack> {
   const db = createAdminClient();
   const { data, error } = await db.from("video_generations")
-    .select("generator_family, transcript, duration_seconds, edit_decision_list")
+    .select("generator_family, transcript, duration_seconds, edit_decision_list, pipeline_version")
     .eq("id", generationId).single();
   if (error || !data) throw new Error("Could not load edit inputs.");
   if (data.generator_family !== "faceless") return script;
@@ -15,7 +16,9 @@ export async function prepareGenerationEdit(generationId: string, script: VideoS
   if (!data.transcript) throw new Error("Shot editing requires narration timestamps.");
   let edits: ReturnType<typeof buildEditDecisionList>;
   try {
-    edits = buildEditDecisionList(script, data.transcript, data.duration_seconds);
+    // v2 narration may land anywhere in target ± 7s (plus trailing audio).
+    edits = buildEditDecisionList(script, data.transcript, data.duration_seconds,
+      data.pipeline_version === 2 ? NATURAL_TOLERANCE_SECONDS + 1 : undefined);
   } catch (error) {
     // Shot editing is an enhancement on top of a fully paid-for narration. If
     // the plan is missing or no phrase-safe cut sequence exists, fall back to

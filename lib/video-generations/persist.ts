@@ -188,11 +188,11 @@ function scenesFromVisualResults(
   videos: SceneVideoResult[] = [],
 ): VideoGenerationScene[] {
   const imageBySceneIndex = new Map(images.map((img) => [img.sceneIndex, img]));
-  const videoBySceneIndex = new Map(videos.map((video) => [video.sceneIndex, video]));
+  const videosBySceneIndex = groupSceneVideos(videos);
 
   return script.scenes.map((scene) => {
     const image = imageBySceneIndex.get(scene.index);
-    const video = videoBySceneIndex.get(scene.index);
+    const [video, ...parts] = videosBySceneIndex.get(scene.index) ?? [];
     return {
       index: scene.index,
       voiceover: scene.voiceover,
@@ -210,31 +210,47 @@ function scenesFromVisualResults(
             qualityReview: image.qualityReview,
           }
         : null,
-      video: video
-        ? {
-            url: video.videoUrl,
-            objectKey: video.objectKey,
-            predictionId: video.predictionId,
-            modelId: video.modelId,
-            contentType: video.contentType,
-            durationSeconds: video.durationSeconds,
-            resolution: video.resolution,
-            provider: video.provider,
-            sourceId: video.sourceId,
-            sourceUrl: video.sourceUrl,
-            thumbnailUrl: video.thumbnailUrl,
-            sourceDurationSeconds: video.sourceDurationSeconds,
-            width: video.width,
-            height: video.height,
-            fps: video.fps,
-            muted: video.muted,
-            authorName: video.authorName,
-            authorUrl: video.authorUrl,
-            searchQuery: video.searchQuery,
-          }
-        : null,
+      video: video ? toSceneVideo(video) : null,
+      ...(parts.length ? { videoParts: parts.map(toSceneVideo) } : {}),
     };
   });
+}
+
+/** Persisted shape of one clip result (shared by every mode). */
+function toSceneVideo(video: SceneVideoResult): NonNullable<VideoGenerationScene["video"]> {
+  return {
+    url: video.videoUrl,
+    objectKey: video.objectKey,
+    predictionId: video.predictionId,
+    modelId: video.modelId,
+    contentType: video.contentType,
+    durationSeconds: video.durationSeconds,
+    resolution: video.resolution,
+    provider: video.provider,
+    sourceId: video.sourceId,
+    sourceUrl: video.sourceUrl,
+    thumbnailUrl: video.thumbnailUrl,
+    sourceDurationSeconds: video.sourceDurationSeconds,
+    width: video.width,
+    height: video.height,
+    fps: video.fps,
+    muted: video.muted,
+    authorName: video.authorName,
+    authorUrl: video.authorUrl,
+    searchQuery: video.searchQuery,
+  };
+}
+
+/** Group clip results by scene: part 0 is the scene's video, the rest play after it. */
+function groupSceneVideos(videos: SceneVideoResult[]): Map<number, SceneVideoResult[]> {
+  const groups = new Map<number, SceneVideoResult[]>();
+  for (const video of videos) {
+    const list = groups.get(video.sceneIndex) ?? [];
+    list.push(video);
+    groups.set(video.sceneIndex, list);
+  }
+  for (const list of groups.values()) list.sort((a, b) => (a.partIndex ?? 0) - (b.partIndex ?? 0));
+  return groups;
 }
 
 export async function persistImagesAndStartVideoing(
@@ -299,27 +315,7 @@ export async function persistAvatarVideoAndStartRendering(
         "A UGC avatar presenter speaking directly to camera.",
       stockSearchQuery: null,
       image: null,
-      video: {
-        url: video.videoUrl,
-        objectKey: video.objectKey,
-        predictionId: video.predictionId,
-        modelId: video.modelId,
-        contentType: video.contentType,
-        durationSeconds: video.durationSeconds,
-        resolution: video.resolution,
-        provider: video.provider,
-        sourceId: video.sourceId,
-        sourceUrl: video.sourceUrl,
-        thumbnailUrl: video.thumbnailUrl,
-        sourceDurationSeconds: video.sourceDurationSeconds,
-        width: video.width,
-        height: video.height,
-        fps: video.fps,
-        muted: video.muted,
-        authorName: video.authorName,
-        authorUrl: video.authorUrl,
-        searchQuery: video.searchQuery,
-      },
+      video: toSceneVideo(video),
     },
   ];
 
@@ -344,6 +340,8 @@ export async function persistGameplayVideoAndStartRendering(
   generationId: string,
   script: VideoScriptPack,
   video: SceneVideoResult,
+  /** Pipeline v2: further clips of the same game chained after `video`. */
+  parts: SceneVideoResult[] = [],
 ): Promise<VideoGenerationScene[]> {
   const scenes: VideoGenerationScene[] = [
     {
@@ -354,27 +352,8 @@ export async function persistGameplayVideoAndStartRendering(
         "Portrait gameplay footage under narration.",
       stockSearchQuery: null,
       image: null,
-      video: {
-        url: video.videoUrl,
-        objectKey: video.objectKey,
-        predictionId: video.predictionId,
-        modelId: video.modelId,
-        contentType: video.contentType,
-        durationSeconds: video.durationSeconds,
-        resolution: video.resolution,
-        provider: video.provider,
-        sourceId: video.sourceId,
-        sourceUrl: video.sourceUrl,
-        thumbnailUrl: video.thumbnailUrl,
-        sourceDurationSeconds: video.sourceDurationSeconds,
-        width: video.width,
-        height: video.height,
-        fps: video.fps,
-        muted: video.muted,
-        authorName: video.authorName,
-        authorUrl: video.authorUrl,
-        searchQuery: video.searchQuery,
-      },
+      video: toSceneVideo(video),
+      ...(parts.length ? { videoParts: parts.map(toSceneVideo) } : {}),
     },
   ];
 

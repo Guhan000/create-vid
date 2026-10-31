@@ -70,14 +70,16 @@ export function narrationCutCandidates(transcript: VideoGenerationTranscript, pl
 
 /** Select meaningful boundaries with bounded dynamic programming, never proportional cuts. */
 export function buildEditDecisionList(script: VideoScriptPack, transcript: VideoGenerationTranscript,
-  targetDuration: 30 | 60 | 90): EditDecisionList {
+  targetDuration: 30 | 60 | 90,
+  /** Pipeline v2 passes its natural window (±8s incl. tail); v1 keeps max(3s, 15%). */
+  toleranceSeconds?: number): EditDecisionList {
   if (!script.productionPlan) throw new Error("Shot editing requires a valid production plan; regenerate with planning enabled.");
   const plan = script.productionPlan;
   const timeline = buildAudioTimeline({ scenes: script.scenes.map((s) => ({ ...s, image: null })),
     transcript, plan, durationSeconds: targetDuration, locale: script.narrationLocale ?? plan.locale });
   if (timeline.shotStatus !== "matched" || !timeline.shots) throw new Error("Shot editing needs confident word alignment; retranscribe or regenerate narration.");
   const sourceDurationSeconds = timeline.shots.sourceDurationSeconds;
-  if (Math.abs(sourceDurationSeconds - targetDuration) > Math.max(3, targetDuration * 0.15)) {
+  if (Math.abs(sourceDurationSeconds - targetDuration) > (toleranceSeconds ?? Math.max(3, targetDuration * 0.15))) {
     throw new Error("Narration exceeds the 15% runtime tolerance; regenerate narration instead of stretching it.");
   }
   const total = Math.ceil(sourceDurationSeconds * VIDEO_FPS);

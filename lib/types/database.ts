@@ -70,6 +70,8 @@ export type VideoGenerationTransformPresetId =
   | "punch_zoom"
   | "handheld_sway";
 export type VideoGenerationDuration = 30 | 60 | 90;
+/** How the target duration was chosen: by the user, or estimated from the brief. */
+export type VideoGenerationDurationMode = "fixed" | "auto";
 /** 1 = legacy pipeline, 2 = quality pipeline. Fixed per row at insert. */
 export type VideoPipelineVersion = 1 | 2;
 export type SocialPlatformId =
@@ -205,6 +207,11 @@ export type VideoGenerationScene = {
   stockSearchQuery?: string | null;
   image: VideoGenerationSceneImage | null;
   video?: VideoGenerationSceneVideo | null;
+  /**
+   * Pipeline v2: further clips that play after `video` inside the same scene
+   * window (long scenes, short stock clips, chained gameplay). In play order.
+   */
+  videoParts?: VideoGenerationSceneVideo[];
 };
 
 export type TranscriptWordType = "word" | "spacing" | "audio_event";
@@ -268,6 +275,7 @@ export type VideoGenerationRow = {
   transition_preset: VideoGenerationTransitionPresetId | null;
   transform_preset: VideoGenerationTransformPresetId | null;
   pipeline_version: VideoPipelineVersion;
+  duration_mode: VideoGenerationDurationMode;
   transition_sound: boolean;
   hook_overlay: boolean;
 
@@ -347,6 +355,7 @@ export type VideoGenerationInsert = Pick<
       | "transition_preset"
       | "transform_preset"
       | "pipeline_version"
+      | "duration_mode"
       | "transition_sound"
       | "hook_overlay"
       | "credit_cost"

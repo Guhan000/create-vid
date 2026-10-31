@@ -32,16 +32,16 @@ function fluxMegapixels(modelId: string): number {
 /** Build the pure cost input from a finished row and its recorded jobs. */
 export function providerCostInputFromRow(row: CostRow, jobs: JobRow[]): ProviderCostInput {
   const scenes = row.scenes ?? [];
-  const videoClips = scenes.flatMap((scene) => {
-    const video = scene.video;
-    // Stock and gameplay footage are free; only generated clips are billed.
-    if (!video || video.provider || !video.modelId?.startsWith("prunaai/")) return [];
-    return [{
-      modelId: video.modelId,
-      resolution: video.resolution,
-      billedSeconds: video.sourceDurationSeconds ?? video.durationSeconds,
-    }];
-  });
+  const videoClips = scenes.flatMap((scene) =>
+    [scene.video, ...(scene.videoParts ?? [])].flatMap((video) => {
+      // Stock and gameplay footage are free; only generated clips are billed.
+      if (!video || video.provider || !video.modelId?.startsWith("prunaai/")) return [];
+      return [{
+        modelId: video.modelId,
+        resolution: video.resolution,
+        billedSeconds: video.sourceDurationSeconds ?? video.durationSeconds,
+      }];
+    }));
   // Every recorded image job is one paid prediction (quality replacements
   // included); fall back to the scene images when no jobs were recorded.
   const imageJobs = jobs.filter((job) => job.provider === "replicate"

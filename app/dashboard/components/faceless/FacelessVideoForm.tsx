@@ -75,6 +75,13 @@ import {
   transitionChoiceLabel,
 } from "@/app/dashboard/components/create/TransitionPicker";
 import type { TransitionSelectionId } from "@/lib/remotion/transitions";
+import {
+  AutoDurationConfirm,
+  durationChoiceLabel,
+  durationChoiceOptions,
+  type DurationChoiceId,
+} from "@/app/dashboard/components/create/AutoDuration";
+import { estimateAutoDuration } from "@/app/dashboard/create/shared/estimate-duration";
 import { captureEvent } from "@/lib/analytics/track";
 import { dashboardAssetUrl } from "@/app/dashboard/components/create/dashboard-assets";
 import {
@@ -319,6 +326,10 @@ export function FacelessVideoForm({
   );
   const [aspect, setAspect] = useState<AspectRatioId>("9:16");
   const [durationSeconds, setDurationSeconds] = useState<DurationSecondsId>(30);
+  // v2: "auto" lets the brief decide the target; confirmed before charging.
+  const [durationChoice, setDurationChoice] = useState<DurationChoiceId>(() => (isPipelineV2 ? "auto" : 30));
+  const [autoDurationConfirm, setAutoDurationConfirm] = useState<DurationSecondsId | null>(null);
+  const [isEstimatingDuration, setIsEstimatingDuration] = useState(false);
   const [narrationLocale, setNarrationLocale] = useState("en-US");
   const [voiceDeliveryStyle, setVoiceDeliveryStyle] = useState<VoiceDeliveryStyle>("auto");
   const [selectedVoiceId, setSelectedVoiceId] = useState<string | null>(null);
@@ -1081,6 +1092,36 @@ export function FacelessVideoForm({
       router.push(NO_CREDITS_BILLING_PATH);
       return;
     }
+    if (isPipelineV2 && durationChoice === "auto") {
+      void requestAutoDuration();
+      return;
+    }
+    submitGeneration(durationSeconds, "fixed");
+  }
+
+  async function requestAutoDuration(): Promise<void> {
+    if (isEstimatingDuration) return;
+    setIsEstimatingDuration(true);
+    setGenerateMessage("Picking the best length for your idea…");
+    try {
+      const estimate = await estimateAutoDuration({
+        prompt: brief,
+        mode: isGameplay ? "gameplay" : videoType,
+      });
+      if (!estimate.ok) {
+        setGenerateMessage(estimate.error);
+        return;
+      }
+      setGenerateMessage(null);
+      // Credits on the confirm dialog follow the estimated tier.
+      setDurationSeconds(estimate.durationSeconds);
+      setAutoDurationConfirm(estimate.durationSeconds);
+    } finally {
+      setIsEstimatingDuration(false);
+    }
+  }
+
+  function submitGeneration(duration: DurationSecondsId, durationMode: "fixed" | "auto"): void {
     setGenerateMessage(
       "Preparing your render. History will show scripting, voice, captions, visuals, and final render progress.",
     );
@@ -1091,7 +1132,7 @@ export function FacelessVideoForm({
               prompt: brief,
               gameId: gameplayGameId,
               clipId: selectedGameplayClip!.id,
-              durationSeconds,
+              durationSeconds: duration,
               aspect: "9:16",
               scriptMode: false,
               elevenLabsVoiceId: selectedVoiceId,
@@ -1101,14 +1142,14 @@ export function FacelessVideoForm({
               musicSettings,
               captionStyleId: captionId,
               captionSettings,
-              ...(isPipelineV2 ? { transitionPreset, transitionSound, hookOverlay } : {}),
+              ...(isPipelineV2 ? { transitionPreset, transitionSound, hookOverlay, durationMode } : {}),
             })
           : await requestFacelessVideoGeneration({
               prompt: brief,
               narrationLocale,
               voiceDeliveryStyle,
               videoType,
-              durationSeconds,
+              durationSeconds: duration,
               aspect,
               scriptMode: false,
               videoStyle: videoType === "stock" ? null : styleId,
@@ -1124,14 +1165,15 @@ export function FacelessVideoForm({
                 : videoType === "moving" || videoType === "full_ai"
                   ? (transitionPreset as TransitionPresetId)
                   : null,
-              ...(isPipelineV2 ? { transitionSound, hookOverlay } : {}),
+              ...(isPipelineV2 ? { transitionSound, hookOverlay, durationMode } : {}),
               transformPreset: videoType === "moving" ? transformPreset : null,
             });
         if (result.ok) {
           captureEvent("video_generation_requested", {
             generation_mode: isGameplay ? "gameplay" : "faceless",
             video_type: isGameplay ? "gameplay" : videoType,
-            duration_seconds: durationSeconds,
+            duration_seconds: duration,
+            duration_mode: durationMode,
             aspect_ratio: isGameplay ? "9:16" : aspect,
             captions_enabled: captionId !== "off",
             music_enabled: Boolean(musicId && musicId !== MUSIC_NONE_ID),
@@ -1337,13 +1379,18 @@ export function FacelessVideoForm({
                   </span>
                   <SegmentedControl
                     ariaLabel="Target duration"
-                    options={DURATION_OPTIONS.map((d) => ({
-                      id: d.id,
-                      label: d.label,
-                      // sublabel: d.hint,
-                    }))}
-                    value={durationSeconds}
-                    onChange={setDurationSeconds}
+                    options={isPipelineV2
+                      ? durationChoiceOptions(true)
+                      : DURATION_OPTIONS.map((d) => ({
+                          id: d.id,
+                          label: d.label,
+                          // sublabel: d.hint,
+                        }))}
+                    value={isPipelineV2 ? durationChoice : durationSeconds}
+                    onChange={(next: DurationChoiceId) => {
+                      setDurationChoice(next);
+                      if (next !== "auto") setDurationSeconds(next);
+                    }}
                   />
                 </div>
               </div>
@@ -1438,12 +1485,13 @@ export function FacelessVideoForm({
             <GenerateBar
               estimateCredits={creditEstimate.total}
               balance={creditBalance}
-              meta={`${durationSeconds}s · ${isGameplay ? "9:16" : aspect}`}
+              meta={`${isPipelineV2 ? durationChoiceLabel(durationChoice, true) : `${durationSeconds}s`} · ${isGameplay ? "9:16" : aspect}`}
               hint={generateMessage}
               hintTone={
-                generateMessage && !generateMessage.startsWith("Preparing") ? "error" : "muted"
+                generateMessage && !generateMessage.startsWith("Preparing") && !generateMessage.startsWith("Picking")
+                  ? "error" : "muted"
               }
-              pending={isGeneratePending}
+              pending={isGeneratePending || isEstimatingDuration}
               disabled={!canSubmit}
               onGenerate={onGenerateVideoClick}
               onPreview={() => window.dispatchEvent(new Event("cv:open-preview"))}
@@ -2023,6 +2071,21 @@ export function FacelessVideoForm({
           onDone={closeLanguagePicker}
         />
       </PickerModal>
+
+      <AutoDurationConfirm
+        durationSeconds={autoDurationConfirm}
+        credits={creditEstimate.total}
+        onClose={() => {
+          // Back to manual choice, keeping the suggested length selected.
+          if (autoDurationConfirm) setDurationChoice(autoDurationConfirm);
+          setAutoDurationConfirm(null);
+        }}
+        onConfirm={() => {
+          const tier = autoDurationConfirm;
+          setAutoDurationConfirm(null);
+          if (tier) submitGeneration(tier, "auto");
+        }}
+      />
 
       <PickerModal
         open={picker === "advanced"}

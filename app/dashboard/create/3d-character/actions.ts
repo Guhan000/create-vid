@@ -66,6 +66,7 @@ export async function requestTalkingCharacterVideoGeneration(input: {
   transitionPreset?: string | null;
   transitionSound?: boolean;
   hookOverlay?: boolean;
+  durationMode?: "fixed" | "auto";
 }): Promise<{ ok: true; generationId: string } | { ok: false; error: string }> {
   const trimmed = input.prompt.trim();
   if (trimmed.length < 8) {
@@ -144,9 +145,10 @@ export async function requestTalkingCharacterVideoGeneration(input: {
     transitionPreset: input.transitionPreset,
     transitionSound: input.transitionSound,
     hookOverlay: input.hookOverlay,
+    durationMode: input.durationMode,
   });
   if (!renderOptions.ok) return renderOptions;
-  const { pipelineVersion, transitionPreset, transitionSound, hookOverlay } = renderOptions.options;
+  const { pipelineVersion, durationMode, transitionPreset, transitionSound, hookOverlay } = renderOptions.options;
 
   const generationId = crypto.randomUUID();
   const creditEstimate = estimateVideoCredits({
@@ -189,6 +191,7 @@ export async function requestTalkingCharacterVideoGeneration(input: {
       caption_settings: captionSettings,
       transition_preset: transitionPreset,
       pipeline_version: pipelineVersion,
+      duration_mode: durationMode,
       transition_sound: transitionSound,
       hook_overlay: hookOverlay,
     },

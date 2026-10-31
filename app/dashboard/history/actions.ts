@@ -110,6 +110,7 @@ type HistoryRow = {
   transform_preset: VideoGenerationTransformPresetId | null;
   transition_sound?: boolean;
   hook_overlay?: boolean;
+  duration_mode?: "fixed" | "auto";
   stock_settings: VideoGenerationStockSettings;
   duration_seconds: 30 | 60 | 90;
   created_at: string;
@@ -270,6 +271,7 @@ export async function retryVideoGeneration(
         "transform_preset",
         "transition_sound",
         "hook_overlay",
+        "duration_mode",
         "stock_settings",
       ].join(", "),
     )
@@ -311,6 +313,7 @@ export async function retryVideoGeneration(
     | "transform_preset"
     | "transition_sound"
     | "hook_overlay"
+    | "duration_mode"
     | "stock_settings"
   >;
 
@@ -444,9 +447,10 @@ export async function retryVideoGeneration(
     transitionPreset: source.transition_preset,
     transitionSound: source.transition_sound,
     hookOverlay: source.hook_overlay,
+    durationMode: source.duration_mode,
   });
   if (!renderOptions.ok) return renderOptions;
-  const { pipelineVersion, transitionPreset, transitionSound, hookOverlay } = renderOptions.options;
+  const { pipelineVersion, durationMode, transitionPreset, transitionSound, hookOverlay } = renderOptions.options;
   const charge = await createGenerationWithCredits({
     userId: user.id,
     generationId,
@@ -481,6 +485,7 @@ export async function retryVideoGeneration(
       transition_preset: transitionPreset,
       transform_preset: source.transform_preset,
       pipeline_version: pipelineVersion,
+      duration_mode: durationMode,
       transition_sound: transitionSound,
       hook_overlay: hookOverlay,
     },

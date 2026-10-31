@@ -15,10 +15,7 @@ import {
   synthesizeSpeechToTargetDurationMp3,
 } from "@/lib/elevenlabs/synthesize";
 import type { VoiceoverStepResult } from "@/lib/elevenlabs/voice-step-result";
-import {
-  getGameplayClipById,
-  resolveGameplayClipUrl,
-} from "@/lib/gameplay/catalog";
+import { getGameplayClipById } from "@/lib/gameplay/catalog";
 import {
   generateAndPersistBackgroundMusic,
   type BackgroundMusicStepResult,
@@ -37,6 +34,13 @@ import {
 } from "@/lib/video-workflow/errors";
 import { VIDEO_FPS } from "@/lib/remotion/composition-config";
 import { buildRenderProfile } from "@/lib/video-workflow/render-options";
+import {
+  CLIP_MARGIN_SECONDS,
+  naturalClipPlan,
+  naturalOutputSeconds,
+  naturalSceneWindows,
+} from "@/lib/video-workflow/natural-timing";
+import { gameplayClipChainFor, gameplaySceneVideo } from "@/lib/gameplay/scene-video";
 import type { VisualTransformPresetId } from "@/lib/remotion/transforms";
 import {
   isRenderFailedMessage,
@@ -597,6 +601,7 @@ export default inngest.createFunction(
             voiceDeliveryStyle, generationMode, videoStyle, aspect,
             mediaMode: generationMode === "moving_ai" ? "moving" :
               generationMode === "full_ai" || generationMode === "stock" ? generationMode : undefined,
+            pipelineVersion,
           });
         } catch (error) {
           if (error instanceof NarrationTimingFitError) throw new NonRetriableError(error.message, { cause: error });
@@ -644,7 +649,10 @@ export default inngest.createFunction(
               musicSettings,
               title: scriptResult.title,
               videoPrompt: prompt,
-              durationSeconds,
+              // v2: score the natural length plus its fade-out.
+              durationSeconds: pipelineVersion === 2
+                ? Math.ceil(naturalOutputSeconds(transcriptResult, durationSeconds) + 1.5)
+                : durationSeconds,
             });
           } catch (error) {
             const nonRetriable = toNonRetriableVoiceError(error);
@@ -804,10 +812,21 @@ export default inngest.createFunction(
               imageResults.map((image) => [image.sceneIndex, image]),
             );
 
-            return await inReplicateBatches(scriptResult.scenes, (scene) => {
+            // v2: clips sized to the natural scene windows; long scenes get
+            // extra shots instead of one slowed-down clip.
+            const naturalPlan = pipelineVersion === 2
+              ? naturalClipPlan({ script: scriptResult, transcript: transcriptResult, targetSeconds: durationSeconds })
+              : null;
+            const clipJobs = scriptResult.scenes.flatMap((scene) => {
+              const parts = naturalPlan?.get(scene.index)
+                ?? [clipDurationBySceneIndex.get(scene.index) ?? clipDurationSeconds];
+              return parts.map((seconds, partIndex) => ({ scene, seconds, partIndex, partCount: parts.length }));
+            });
+
+            return await inReplicateBatches(clipJobs, ({ scene, seconds, partIndex, partCount }) => {
                 const sceneIdPadded = String(scene.index).padStart(2, "0");
                 return step.run(
-                  `develop-video-from-image-scene-${sceneIdPadded}`,
+                  `develop-video-from-image-scene-${sceneIdPadded}${partIndex ? `-part-${partIndex + 1}` : ""}`,
                   async (): Promise<SceneVideoResult> => {
                     try {
                       const image = imageBySceneIndex.get(scene.index);
@@ -817,7 +836,7 @@ export default inngest.createFunction(
                         );
                       }
                       return await generateAndPersistSceneVideo({
-                        minimumDurationSeconds: scene.editDurationSeconds,
+                        minimumDurationSeconds: naturalPlan ? undefined : scene.editDurationSeconds,
                         userId,
                         generationId,
                         sceneIndex: scene.index,
@@ -825,10 +844,9 @@ export default inngest.createFunction(
                         prompt: scene.imagePrompt,
                         videoPrompt: scene.videoPrompt,
                         videoStyle,
-                        durationSeconds:
-                          clipDurationBySceneIndex.get(scene.index) ??
-                          clipDurationSeconds,
+                        durationSeconds: seconds,
                         resolution,
+                        ...(naturalPlan ? { partIndex, partCount } : {}),
                       });
                     } catch (error) {
                       const nonRetriable = toNonRetriableImageError(error);
@@ -866,36 +884,48 @@ export default inngest.createFunction(
               );
               const results: SceneVideoResult[] = [];
 
+              // v2: real-time stock footage; a clip shorter than its scene is
+              // followed by another clip instead of being slowed down.
+              const naturalWindows = pipelineVersion === 2
+                ? naturalSceneWindows({ script: scriptResult, transcript: transcriptResult, targetSeconds: durationSeconds })
+                : null;
               for (const scene of scriptResult.scenes) {
                 const sceneIdPadded = String(scene.index).padStart(2, "0");
-                const result = await step.run(
-                  `find-and-persist-stock-video-scene-${sceneIdPadded}`,
-                  async (): Promise<SceneVideoResult> => {
-                    try {
-                      return await generateAndPersistStockSceneVideo({
-                        userId,
-                        generationId,
-                        scene,
-                        title: scriptResult.title,
-                        originalPrompt: prompt,
-                        aspect,
-                        targetDurationSeconds:
-                          clipDurationBySceneIndex.get(scene.index) ??
-                          clipDurationSeconds,
-                        excludeSourceIds: usedSourceIds,
-                        providerOrder,
-                      });
-                    } catch (error) {
-                      const nonRetriable = toNonRetriableStockError(error);
-                      if (nonRetriable) {
-                        throw nonRetriable;
+                const windowSeconds = naturalWindows?.get(scene.index);
+                let coveredSeconds = 0;
+                for (let partIndex = 0; partIndex < (naturalWindows ? 3 : 1); partIndex++) {
+                  if (partIndex > 0 && (windowSeconds === undefined || coveredSeconds >= windowSeconds - 0.3)) break;
+                  const result = await step.run(
+                    `find-and-persist-stock-video-scene-${sceneIdPadded}${partIndex ? `-part-${partIndex + 1}` : ""}`,
+                    async (): Promise<SceneVideoResult> => {
+                      try {
+                        return await generateAndPersistStockSceneVideo({
+                          userId,
+                          generationId,
+                          scene,
+                          title: scriptResult.title,
+                          originalPrompt: prompt,
+                          aspect,
+                          targetDurationSeconds: windowSeconds !== undefined
+                            ? Math.max(1, Math.ceil(windowSeconds - coveredSeconds + CLIP_MARGIN_SECONDS))
+                            : clipDurationBySceneIndex.get(scene.index) ?? clipDurationSeconds,
+                          excludeSourceIds: usedSourceIds,
+                          providerOrder,
+                          ...(partIndex ? { partIndex } : {}),
+                        });
+                      } catch (error) {
+                        const nonRetriable = toNonRetriableStockError(error);
+                        if (nonRetriable) {
+                          throw nonRetriable;
+                        }
+                        throw error;
                       }
-                      throw error;
-                    }
-                  },
-                );
-                usedSourceIds.add(result.sourceId ?? result.predictionId);
-                results.push(result);
+                    },
+                  );
+                  usedSourceIds.add(result.sourceId ?? result.predictionId);
+                  results.push(result);
+                  coveredSeconds += result.sourceDurationSeconds ?? result.durationSeconds;
+                }
               }
 
               return results;
@@ -911,35 +941,18 @@ export default inngest.createFunction(
                   throw new NonRetriableError("Invalid gameplay clip selected.");
                 }
 
-                const gameplayVideo = await step.run(
-                  "resolve-gameplay-video-clip",
-                  async (): Promise<SceneVideoResult> => {
-                    try {
-                      return {
-                        sceneIndex: 1,
-                        videoUrl: resolveGameplayClipUrl(clip),
-                        objectKey: clip.objectKey,
-                        predictionId: clip.id,
-                        modelId: "r2:gameplay",
-                        contentType: "video/mp4",
-                        durationSeconds: durationSeconds,
-                        resolution: "1080p",
-                        sourceId: clip.id,
-                        sourceUrl: resolveGameplayClipUrl(clip),
-                        sourceDurationSeconds: clip.durationSeconds,
-                        muted: true,
-                        searchQuery: clip.gameId,
-                      };
-                    } catch (error) {
-                      const message =
-                        error instanceof Error
-                          ? error.message
-                          : "Could not resolve gameplay clip.";
-                      throw new NonRetriableError(message, { cause: error });
-                    }
-                  },
-                );
-                return [gameplayVideo];
+                // v2: chain further clips of the same game instead of looping.
+                const chain = pipelineVersion === 2
+                  ? gameplayClipChainFor(clip, naturalOutputSeconds(transcriptResult, durationSeconds))
+                  : [clip];
+                const gameplayVideos: SceneVideoResult[] = [];
+                for (const [partIndex, partClip] of chain.entries()) {
+                  gameplayVideos.push(await step.run(
+                    `resolve-gameplay-video-clip${partIndex ? `-part-${partIndex + 1}` : ""}`,
+                    async (): Promise<SceneVideoResult> => gameplaySceneVideo(partClip, durationSeconds, partIndex),
+                  ));
+                }
+                return gameplayVideos;
               })()
           : generationMode === "avatar"
             ? await (async () => {
@@ -1162,7 +1175,7 @@ export default inngest.createFunction(
             )
         : generationMode === "gameplay"
           ? await step.run("persist-gameplay-video-and-mark-rendering", async () => {
-              const gameplayVideo = videoResults[0];
+              const [gameplayVideo, ...gameplayParts] = videoResults;
               if (!gameplayVideo) {
                 throw new Error("Missing selected gameplay video.");
               }
@@ -1170,6 +1183,7 @@ export default inngest.createFunction(
                 generationId,
                 scriptResult,
                 gameplayVideo,
+                gameplayParts,
               );
             })
         : await step.run("persist-scenes-and-mark-rendering", async () => {
@@ -1224,7 +1238,9 @@ export default inngest.createFunction(
           generationMode === "avatar" ||
           generationMode === "talking_character" ||
           generationMode === "gameplay",
-        loopSceneVideo: generationMode === "gameplay" && durationSeconds > 30,
+        // v2 chains gameplay clips; only legacy renders loop one clip.
+        loopSceneVideo: pipelineVersion !== 2 && generationMode === "gameplay" && durationSeconds > 30,
+        transitionBetweenParts: generationMode === "gameplay",
         sceneTimingMode:
           generationMode === "talking_character"
             ? "equal"

@@ -12,6 +12,8 @@ const SCENE_VIDEO_TRANSFER_MS = 180_000;
 
 export type SceneVideoResult = {
   sceneIndex: number;
+  /** Pipeline v2: 0-based clip within the scene when one window needs several clips. */
+  partIndex?: number;
   videoUrl: string;
   objectKey: string;
   predictionId: string;
@@ -54,11 +56,18 @@ export function composeImageToVideoPrompt(params: {
   videoPrompt?: string;
   videoStyle: string | null;
   clipDurationSeconds: number;
+  /** Pipeline v2: 0-based clip within a long scene, and how many clips it has. */
+  partIndex?: number;
+  partCount?: number;
 }): string {
   const stylePrompt = buildImageStylePrompt(params.videoStyle);
+  const continuation = params.partIndex && params.partCount && params.partCount > 1
+    ? `This is shot ${params.partIndex + 1} of ${params.partCount} for the same moment: show it from a clearly different camera angle or framing (closer detail or wider reveal) while the same action continues, so it cuts naturally after the previous shot.`
+    : null;
   return [
     "Animate the provided image into a polished short-form video clip.",
     `Clip length: ${params.clipDurationSeconds} seconds.`,
+    continuation,
     `Source frame and stable visual facts: ${params.imagePrompt.trim()}`,
     params.videoPrompt?.trim() ? `Motion direction: ${params.videoPrompt.trim()}` : "Motion direction: animate the scene's single main action naturally.",
     stylePrompt
@@ -71,7 +80,7 @@ export function composeImageToVideoPrompt(params: {
     "Identity constraints: preserve face, anatomy, clothing, product geometry and distinguishing details. Avoid extra limbs, warped hands, morphing faces and flicker.",
     "No captions, no subtitles, no UI, no logos, no watermarks, no generated text overlays.",
     "No audio is needed; final voiceover and background music are added separately.",
-  ].join(" ");
+  ].filter(Boolean).join(" ");
 }
 
 export async function generateAndPersistSceneVideo(params: {
@@ -86,6 +95,9 @@ export async function generateAndPersistSceneVideo(params: {
   videoStyle: string | null;
   durationSeconds: number;
   resolution: PVideoResolution;
+  /** Pipeline v2: clip position/count when one scene window needs several clips. */
+  partIndex?: number;
+  partCount?: number;
 }): Promise<SceneVideoResult> {
   if (params.minimumDurationSeconds !== undefined && (!Number.isFinite(params.minimumDurationSeconds) || params.minimumDurationSeconds <= 0)) {
     throw new Error("Invalid minimum clip duration.");
@@ -107,6 +119,9 @@ export async function generateAndPersistSceneVideo(params: {
     }
   }
   const sceneIdPadded = String(params.sceneIndex).padStart(2, "0");
+  const partIndex = params.partIndex ?? 0;
+  // Part 0 keeps the legacy job key so in-flight v1 jobs resume unchanged.
+  const partKey = partIndex ? `:p${partIndex}` : "";
   const minimumFrames = params.minimumDurationSeconds !== undefined
     ? Math.ceil(params.minimumDurationSeconds * 30) : null;
 
@@ -114,7 +129,7 @@ export async function generateAndPersistSceneVideo(params: {
     const result = await generatePVideoUrl({
       job: {
         generationId: params.generationId,
-        jobKey: `video:scene-${sceneIdPadded}:d${durationSeconds}`,
+        jobKey: `video:scene-${sceneIdPadded}${partKey}:d${durationSeconds}`,
       },
       resumeReserveMs: SCENE_VIDEO_TRANSFER_MS,
       modelId: useV2 ? P_VIDEO_2_MODEL_ID : P_VIDEO_MODEL_ID,
@@ -125,6 +140,8 @@ export async function generateAndPersistSceneVideo(params: {
         videoPrompt: params.videoPrompt,
         videoStyle: params.videoStyle,
         clipDurationSeconds: durationSeconds,
+        partIndex,
+        partCount: params.partCount,
       }),
       imageUrl: params.imageUrl,
       durationSeconds,
@@ -147,7 +164,7 @@ export async function generateAndPersistSceneVideo(params: {
     const objectKey = buildGenerationAssetKey({
       userId: params.userId,
       generationId: params.generationId,
-      filename: versionedFilename(`scene-${sceneIdPadded}-video.mp4`, result.predictionId),
+      filename: versionedFilename(`scene-${sceneIdPadded}${partIndex ? `-part-${partIndex + 1}` : ""}-video.mp4`, result.predictionId),
     });
     const durationProbe = minimumFrames !== null ? new StreamingMp4Duration() : null;
     let sourceDurationSeconds: number | undefined;
@@ -189,6 +206,7 @@ export async function generateAndPersistSceneVideo(params: {
 
   return {
     sceneIndex: params.sceneIndex,
+    ...(partIndex ? { partIndex } : {}),
     videoUrl,
     objectKey,
     predictionId: pVideoResult.predictionId,

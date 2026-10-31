@@ -75,6 +75,7 @@ export async function requestFacelessVideoGeneration(input: {
   transitionPreset?: TransitionPresetId | "auto" | null;
   transitionSound?: boolean;
   hookOverlay?: boolean;
+  durationMode?: "fixed" | "auto";
   transformPreset?: TransformPresetId | null;
 }): Promise<{ ok: true; generationId: string } | { ok: false; error: string }> {
   const voiceDeliveryStyle = input.voiceDeliveryStyle ?? "auto";
@@ -179,9 +180,10 @@ export async function requestFacelessVideoGeneration(input: {
     transitionPreset: input.transitionPreset,
     transitionSound: input.transitionSound,
     hookOverlay: input.hookOverlay,
+    durationMode: input.durationMode,
   });
   if (!renderOptions.ok) return renderOptions;
-  const { pipelineVersion, transitionPreset, transitionSound, hookOverlay } = renderOptions.options;
+  const { pipelineVersion, durationMode, transitionPreset, transitionSound, hookOverlay } = renderOptions.options;
 
   const videoStyle =
     input.videoType === "stock" ? null : normalizeVideoStyleId(input.videoStyle);
@@ -231,6 +233,7 @@ export async function requestFacelessVideoGeneration(input: {
       transition_preset: transitionPreset,
       transform_preset: transformPreset,
       pipeline_version: pipelineVersion,
+      duration_mode: durationMode,
       transition_sound: transitionSound,
       hook_overlay: hookOverlay,
     },

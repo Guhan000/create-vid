@@ -59,6 +59,13 @@ import {
   transitionChoiceLabel,
 } from "@/app/dashboard/components/create/TransitionPicker";
 import type { TransitionSelectionId } from "@/lib/remotion/transitions";
+import {
+  AutoDurationConfirm,
+  durationChoiceLabel,
+  durationChoiceOptions,
+  type DurationChoiceId,
+} from "@/app/dashboard/components/create/AutoDuration";
+import { estimateAutoDuration } from "@/app/dashboard/create/shared/estimate-duration";
 import { captureEvent } from "@/lib/analytics/track";
 import {
   AudioWaveform,
@@ -209,6 +216,10 @@ export function AvatarVideoForm({
   const transitionMode = isTalkingCharacter ? "talking_character" : "avatar";
   const [transitionPreset, setTransitionPreset] = useState<TransitionSelectionId>("auto");
   const [transitionSound, setTransitionSound] = useState(true);
+  // v2: "auto" lets the brief decide the target; confirmed before charging.
+  const [durationChoice, setDurationChoice] = useState<DurationChoiceId>(() => (isPipelineV2 ? "auto" : 30));
+  const [autoDurationConfirm, setAutoDurationConfirm] = useState<DurationSecondsId | null>(null);
+  const [isEstimatingDuration, setIsEstimatingDuration] = useState(false);
   /** Picker to reopen when the language picker was opened from inside another one. */
   const [languageReturnTo, setLanguageReturnTo] = useState<PickerKind | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -494,7 +505,8 @@ export function AvatarVideoForm({
           : null;
   const generateHint = generateMessage ?? disabledHint;
   const generateHintTone =
-    generateMessage && !generateMessage.startsWith("Preparing") ? "error" : "muted";
+    generateMessage && !generateMessage.startsWith("Preparing") && !generateMessage.startsWith("Picking")
+      ? "error" : "muted";
 
   function openLanguageFromVoicePicker(): void {
     voicePreviewAudioRef.current?.pause();
@@ -678,6 +690,36 @@ export function AvatarVideoForm({
       router.push(NO_CREDITS_BILLING_PATH);
       return;
     }
+    if (isPipelineV2 && durationChoice === "auto") {
+      void requestAutoDuration();
+      return;
+    }
+    submitGeneration(durationSeconds, "fixed");
+  }
+
+  async function requestAutoDuration(): Promise<void> {
+    if (isEstimatingDuration) return;
+    setIsEstimatingDuration(true);
+    setGenerateMessage("Picking the best length for your idea…");
+    try {
+      const estimate = await estimateAutoDuration({
+        prompt: brief,
+        scriptMode,
+        mode: isTalkingCharacter ? "talking_character" : "avatar",
+      });
+      if (!estimate.ok) {
+        setGenerateMessage(estimate.error);
+        return;
+      }
+      setGenerateMessage(null);
+      setDurationSeconds(estimate.durationSeconds);
+      setAutoDurationConfirm(estimate.durationSeconds);
+    } finally {
+      setIsEstimatingDuration(false);
+    }
+  }
+
+  function submitGeneration(duration: DurationSecondsId, durationMode: "fixed" | "auto"): void {
     setGenerateMessage(
       "Preparing your render. History will show voice, captions, video animation, and final render progress.",
     );
@@ -690,7 +732,7 @@ export function AvatarVideoForm({
               voiceDeliveryStyle,
               talkingCharacterQuality: avatarQuality,
               voiceSource,
-              durationSeconds,
+              durationSeconds: duration,
               aspect,
               scriptMode,
               elevenLabsVoiceId:
@@ -699,7 +741,7 @@ export function AvatarVideoForm({
               musicSettings,
               captionStyleId: captionId,
               captionSettings,
-              ...(isPipelineV2 ? { transitionPreset, transitionSound } : {}),
+              ...(isPipelineV2 ? { transitionPreset, transitionSound, durationMode } : {}),
             })
           : await requestAvatarVideoGeneration({
               prompt: brief,
@@ -707,7 +749,7 @@ export function AvatarVideoForm({
               voiceDeliveryStyle,
               avatarPresetId,
               avatarQuality,
-              durationSeconds,
+              durationSeconds: duration,
               aspect,
               scriptMode,
               elevenLabsVoiceId: selectedVoiceId,
@@ -715,12 +757,13 @@ export function AvatarVideoForm({
               musicSettings,
               captionStyleId: captionId,
               captionSettings,
-              ...(isPipelineV2 ? { transitionPreset, transitionSound } : {}),
+              ...(isPipelineV2 ? { transitionPreset, transitionSound, durationMode } : {}),
             });
         if (result.ok) {
           captureEvent("video_generation_requested", {
             generation_mode: isTalkingCharacter ? "talking_character" : "avatar",
-            duration_seconds: durationSeconds,
+            duration_seconds: duration,
+            duration_mode: durationMode,
             aspect_ratio: aspect,
             quality: avatarQuality,
             voice_source: isTalkingCharacter ? voiceSource : "manual",
@@ -892,12 +935,17 @@ export function AvatarVideoForm({
                   </span>
                   <SegmentedControl
                     ariaLabel="Target duration"
-                    options={DURATION_OPTIONS.map((d) => ({
-                      id: d.id,
-                      label: d.label,
-                    }))}
-                    value={durationSeconds}
-                    onChange={setDurationSeconds}
+                    options={isPipelineV2
+                      ? durationChoiceOptions(true)
+                      : DURATION_OPTIONS.map((d) => ({
+                          id: d.id,
+                          label: d.label,
+                        }))}
+                    value={isPipelineV2 ? durationChoice : durationSeconds}
+                    onChange={(next: DurationChoiceId) => {
+                      setDurationChoice(next);
+                      if (next !== "auto") setDurationSeconds(next);
+                    }}
                   />
                 </div>
               </div>
@@ -986,10 +1034,10 @@ export function AvatarVideoForm({
             <GenerateBar
               estimateCredits={creditEstimate.total}
               balance={creditBalance}
-              meta={`${durationSeconds}s · ${aspect}`}
+              meta={`${isPipelineV2 ? durationChoiceLabel(durationChoice, false) : `${durationSeconds}s`} · ${aspect}`}
               hint={generateHint}
               hintTone={generateHintTone}
-              pending={isGeneratePending}
+              pending={isGeneratePending || isEstimatingDuration}
               disabled={!canSubmit}
               onGenerate={onGenerateVideoClick}
               onPreview={() => window.dispatchEvent(new Event("cv:open-preview"))}
@@ -1361,6 +1409,20 @@ export function AvatarVideoForm({
           onDone={() => setPicker(null)}
         />
       </PickerModal>
+
+      <AutoDurationConfirm
+        durationSeconds={autoDurationConfirm}
+        credits={creditEstimate.total}
+        onClose={() => {
+          if (autoDurationConfirm) setDurationChoice(autoDurationConfirm);
+          setAutoDurationConfirm(null);
+        }}
+        onConfirm={() => {
+          const tier = autoDurationConfirm;
+          setAutoDurationConfirm(null);
+          if (tier) submitGeneration(tier, "auto");
+        }}
+      />
 
       <PickerModal
         open={picker === "motion"}

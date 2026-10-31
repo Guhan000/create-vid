@@ -11,10 +11,8 @@ import {
   synthesizeExpressiveStoryToMp3,
   synthesizeSpeechToTargetDurationMp3,
 } from "@/lib/elevenlabs/synthesize";
-import {
-  getGameplayClipById,
-  resolveGameplayClipUrl,
-} from "@/lib/gameplay/catalog";
+import { getGameplayClipById } from "@/lib/gameplay/catalog";
+import { gameplaySceneVideo } from "@/lib/gameplay/scene-video";
 import { generateAndPersistBackgroundMusic } from "@/lib/music/persist-background-music";
 import { buildMainVideoInputProps } from "@/lib/remotion/build-input-props";
 import { prepareGenerationEdit } from "@/lib/video-generations/prepare-edit";
@@ -397,21 +395,7 @@ async function runAction(request: VideoWorkflowExecutorRequest): Promise<unknown
       if (!clip) {
         throw new Error("Invalid gameplay clip selected.");
       }
-      return {
-        sceneIndex: 1,
-        videoUrl: resolveGameplayClipUrl(clip),
-        objectKey: clip.objectKey,
-        predictionId: clip.id,
-        modelId: "r2:gameplay",
-        contentType: "video/mp4",
-        durationSeconds: request.payload.durationSeconds,
-        resolution: "1080p",
-        sourceId: clip.id,
-        sourceUrl: resolveGameplayClipUrl(clip),
-        sourceDurationSeconds: clip.durationSeconds,
-        muted: true,
-        searchQuery: clip.gameId,
-      };
+      return gameplaySceneVideo(clip, request.payload.durationSeconds, request.payload.partIndex ?? 0);
     }
 
     case "persist_gameplay_video_start_rendering":
@@ -419,6 +403,7 @@ async function runAction(request: VideoWorkflowExecutorRequest): Promise<unknown
         request.payload.generationId,
         request.payload.script,
         request.payload.video,
+        request.payload.parts ?? [],
       );
 
     case "generate_avatar_video": {

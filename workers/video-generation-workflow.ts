@@ -23,6 +23,14 @@ import type { VideoScriptPack } from "../lib/video-script/types";
 import { continuesPreviousVisual } from "../lib/scene-images/continuity";
 import { presenterSpeechTargetDurationSeconds } from "../lib/video-workflow/presenter-timing";
 import { buildRenderProfile } from "../lib/video-workflow/render-options";
+import {
+  CLIP_MARGIN_SECONDS,
+  gameplayClipChain,
+  naturalClipPlan,
+  naturalOutputSeconds,
+  naturalSceneWindows,
+} from "../lib/video-workflow/natural-timing";
+import { getGameplayClipById, getGameplayGameById } from "../lib/gameplay/catalog";
 import type {
   VideoGenerationWorkflowPayload,
   VideoWorkflowExecutorRequest,
@@ -646,9 +654,21 @@ async function generateVideos(params: {
     );
     const results: SceneVideoResult[] = [];
 
-    for (let i = 0; i < script.scenes.length; i += 1) {
-      const scene = script.scenes[i];
+    // v2: clips sized to the natural scene windows; long scenes get extra
+    // shots instead of one slowed-down clip.
+    const naturalPlan = payload.pipelineVersion === 2
+      ? naturalClipPlan({ script, transcript, targetSeconds: durationSeconds })
+      : null;
+    const clipJobs = script.scenes.flatMap((scene) => {
+      const parts = naturalPlan?.get(scene.index)
+        ?? [clipDurationBySceneIndex.get(scene.index) ?? defaultClipDuration];
+      return parts.map((seconds, partIndex) => ({ scene, seconds, partIndex, partCount: parts.length }));
+    });
+
+    for (let i = 0; i < clipJobs.length; i += 1) {
+      const { scene, seconds, partIndex, partCount } = clipJobs[i];
       const sceneIdPadded = String(scene.index).padStart(2, "0");
+      const partSuffix = partIndex ? `-part-${partIndex + 1}` : "";
       const image = imageBySceneIndex.get(scene.index);
       if (!image?.imageUrl) {
         throw new Error(`Missing image anchor for Full AI scene ${scene.index}.`);
@@ -658,11 +678,11 @@ async function generateVideos(params: {
         await executorStep<SceneVideoResult>(
           step,
           env,
-          `develop-video-from-image-scene-${sceneIdPadded}`,
+          `develop-video-from-image-scene-${sceneIdPadded}${partSuffix}`,
           {
             action: "generate_scene_video",
             payload: {
-              minimumDurationSeconds: scene.editDurationSeconds,
+              minimumDurationSeconds: naturalPlan ? undefined : scene.editDurationSeconds,
               userId,
               generationId,
               sceneIndex: scene.index,
@@ -670,17 +690,17 @@ async function generateVideos(params: {
               prompt: scene.imagePrompt,
               videoPrompt: scene.videoPrompt,
               videoStyle,
-              durationSeconds:
-                clipDurationBySceneIndex.get(scene.index) ?? defaultClipDuration,
+              durationSeconds: seconds,
               resolution: fullAiQualityToResolution(payload.fullAiQuality),
+              ...(naturalPlan ? { partIndex, partCount } : {}),
             },
           },
         ),
       );
 
-      if (i < script.scenes.length - 1) {
+      if (i < clipJobs.length - 1) {
         await step.sleep(
-          `pace-p-video-create-after-scene-${sceneIdPadded}`,
+          `pace-p-video-create-after-scene-${sceneIdPadded}${partSuffix}`,
           REPLICATE_P_VIDEO_CREATE_PACE,
         );
       }
@@ -692,43 +712,68 @@ async function generateVideos(params: {
   if (generationMode === "stock") {
     const usedSourceIds: string[] = [];
     const results: SceneVideoResult[] = [];
+    // v2: real-time stock footage; a clip shorter than its scene is followed
+    // by another clip instead of being slowed down.
+    const naturalWindows = payload.pipelineVersion === 2
+      ? naturalSceneWindows({ script, transcript, targetSeconds: durationSeconds })
+      : null;
     for (const scene of script.scenes) {
-      const result = await executorStep<SceneVideoResult>(
-        step,
-        env,
-        `find-and-persist-stock-video-scene-${String(scene.index).padStart(2, "0")}`,
-        {
-          action: "find_stock_video",
-          payload: {
-            userId,
-            generationId,
-            scene,
-            title: script.title,
-            originalPrompt: prompt,
-            aspect,
-            targetDurationSeconds:
-              clipDurationBySceneIndex.get(scene.index) ?? defaultClipDuration,
-            excludeSourceIds: usedSourceIds,
-            providerOrder: stockProviderOrder(payload.stockSettings),
+      const sceneIdPadded = String(scene.index).padStart(2, "0");
+      const windowSeconds = naturalWindows?.get(scene.index);
+      let coveredSeconds = 0;
+      for (let partIndex = 0; partIndex < (naturalWindows ? 3 : 1); partIndex++) {
+        if (partIndex > 0 && (windowSeconds === undefined || coveredSeconds >= windowSeconds - 0.3)) break;
+        const result = await executorStep<SceneVideoResult>(
+          step,
+          env,
+          `find-and-persist-stock-video-scene-${sceneIdPadded}${partIndex ? `-part-${partIndex + 1}` : ""}`,
+          {
+            action: "find_stock_video",
+            payload: {
+              userId,
+              generationId,
+              scene,
+              title: script.title,
+              originalPrompt: prompt,
+              aspect,
+              targetDurationSeconds: windowSeconds !== undefined
+                ? Math.max(1, Math.ceil(windowSeconds - coveredSeconds + CLIP_MARGIN_SECONDS))
+                : clipDurationBySceneIndex.get(scene.index) ?? defaultClipDuration,
+              excludeSourceIds: usedSourceIds,
+              providerOrder: stockProviderOrder(payload.stockSettings),
+              ...(partIndex ? { partIndex } : {}),
+            },
           },
-        },
-      );
-      usedSourceIds.push(result.sourceId ?? result.predictionId);
-      results.push(result);
+        );
+        usedSourceIds.push(result.sourceId ?? result.predictionId);
+        results.push(result);
+        coveredSeconds += result.sourceDurationSeconds ?? result.durationSeconds;
+      }
     }
     return results;
   }
 
   if (generationMode === "gameplay") {
-    return [
-      await executorStep<SceneVideoResult>(step, env, "resolve-gameplay-video-clip", {
-        action: "resolve_gameplay_video",
-        payload: {
-          gameplayClipId: payload.gameplayClipId,
-          durationSeconds,
-        },
-      }),
-    ];
+    // v2: chain further clips of the same game instead of looping one clip.
+    const selected = getGameplayClipById(payload.gameplayClipId);
+    const game = selected ? getGameplayGameById(selected.gameId) : null;
+    const chain = payload.pipelineVersion === 2 && selected && game
+      ? gameplayClipChain({ clips: game.clips, startClipId: selected.id,
+          neededSeconds: naturalOutputSeconds(transcript, durationSeconds) })
+      : [{ id: payload.gameplayClipId ?? "" }];
+    const videos: SceneVideoResult[] = [];
+    for (const [partIndex, clip] of chain.entries()) {
+      videos.push(await executorStep<SceneVideoResult>(step, env,
+        `resolve-gameplay-video-clip${partIndex ? `-part-${partIndex + 1}` : ""}`, {
+          action: "resolve_gameplay_video",
+          payload: {
+            gameplayClipId: partIndex ? clip.id : payload.gameplayClipId,
+            durationSeconds,
+            ...(partIndex ? { partIndex } : {}),
+          },
+        }));
+    }
+    return videos;
   }
 
   if (generationMode === "avatar") {
@@ -928,7 +973,7 @@ async function persistScenes(params: {
   }
 
   if (payload.generationMode === "gameplay") {
-    const video = videos[0];
+    const [video, ...parts] = videos;
     if (!video) throw new Error("Missing selected gameplay video.");
     return await executorStep<VideoGenerationScene[]>(
       step,
@@ -936,7 +981,7 @@ async function persistScenes(params: {
       "persist-gameplay-video-and-mark-rendering",
       {
         action: "persist_gameplay_video_start_rendering",
-        payload: { generationId, script, video },
+        payload: { generationId, script, video, ...(parts.length ? { parts } : {}) },
       },
       PERSIST_RETRY,
     );
@@ -1179,7 +1224,8 @@ export class VideoGenerationWorkflow extends WorkflowEntrypoint<
               narrationLocale: script.narrationLocale ?? payload.narrationLocale ?? "en-US", voiceDeliveryStyle: payload.voiceDeliveryStyle ?? "auto",
               generationMode: payload.generationMode, videoStyle: payload.videoStyle, aspect: payload.aspect,
               mediaMode: payload.generationMode === "moving_ai" ? "moving" :
-                payload.generationMode === "full_ai" || payload.generationMode === "stock" ? payload.generationMode : undefined },
+                payload.generationMode === "full_ai" || payload.generationMode === "stock" ? payload.generationMode : undefined,
+              pipelineVersion: payload.pipelineVersion },
           },
         );
         if (corrected.revised) {
@@ -1231,7 +1277,10 @@ export class VideoGenerationWorkflow extends WorkflowEntrypoint<
               musicSettings: payload.musicSettings,
               title: script.title,
               videoPrompt: payload.prompt,
-              durationSeconds: payload.durationSeconds,
+              // v2: score the natural length plus its fade-out.
+              durationSeconds: payload.pipelineVersion === 2
+                ? Math.ceil(naturalOutputSeconds(transcript, payload.durationSeconds) + 1.5)
+                : payload.durationSeconds,
             },
           },
           PERSIST_RETRY,
@@ -1307,9 +1356,12 @@ export class VideoGenerationWorkflow extends WorkflowEntrypoint<
               payload.generationMode === "avatar" ||
               payload.generationMode === "talking_character" ||
               payload.generationMode === "gameplay",
+            // v2 chains gameplay clips; only legacy renders loop one clip.
             loopSceneVideo:
+              payload.pipelineVersion !== 2 &&
               payload.generationMode === "gameplay" &&
               payload.durationSeconds > 30,
+            transitionBetweenParts: payload.generationMode === "gameplay",
             sceneTimingMode:
               payload.generationMode === "talking_character"
                 ? "equal"

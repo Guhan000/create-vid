@@ -216,6 +216,9 @@ export type VideoWorkflowExecutorRequest =
         videoStyle: string | null;
         durationSeconds: number;
         resolution: VideoWorkflowVideoResolution;
+        /** Pipeline v2: clip position/count when one scene needs several clips. */
+        partIndex?: number;
+        partCount?: number;
       };
     }
   | {
@@ -230,13 +233,16 @@ export type VideoWorkflowExecutorRequest =
         targetDurationSeconds: number;
         excludeSourceIds: string[];
         providerOrder: Array<"pexels" | "pixabay">;
+        partIndex?: number;
       };
     }
   | {
       action: "resolve_gameplay_video";
       payload: {
         gameplayClipId: string | null | undefined;
-        durationSeconds: 30 | 60 | 90;
+        durationSeconds: number;
+        /** Pipeline v2: position in the chained clip list. */
+        partIndex?: number;
       };
     }
   | {
@@ -245,6 +251,7 @@ export type VideoWorkflowExecutorRequest =
         generationId: string;
         script: VideoScriptPack;
         video: SceneVideoResult;
+        parts?: SceneVideoResult[];
       };
     }
   | {
@@ -326,6 +333,7 @@ export type VideoWorkflowExecutorRequest =
         emphasisPhrases?: string[];
         transitionSound?: boolean;
         grade?: RenderGrade | null;
+        transitionBetweenParts?: boolean;
       };
     }
   | {

@@ -106,7 +106,7 @@ test("pipeline version rollout: off by default, allowlist by user id, on for all
 });
 test("creation options store auto on v2 and the legacy preset on v1", () => {
   const v2 = resolveCreationRenderOptions({ userId: "u", mode: "stock", pipelineVersion: 2 });
-  assert.deepEqual(v2, { ok: true, options: { pipelineVersion: 2, transitionPreset: "auto", transitionSound: true, hookOverlay: true } });
+  assert.deepEqual(v2, { ok: true, options: { pipelineVersion: 2, durationMode: "fixed", transitionPreset: "auto", transitionSound: true, hookOverlay: true } });
   const v1 = resolveCreationRenderOptions({ userId: "u", mode: "moving_ai", transitionPreset: "auto", pipelineVersion: 1 });
   assert.equal(v1.options.transitionPreset, "whip_slide");
   assert.equal(resolveCreationRenderOptions({ userId: "u", mode: "stock", transitionPreset: "film_burn", pipelineVersion: 1 }).options.transitionPreset, null);
@@ -185,18 +185,20 @@ test("v1 props are byte-identical whether or not v2 inputs are passed", () => {
 test("v2 renders at the requested fps with a centred paired transition", () => {
   const props = buildMainVideoInputProps(base({ pipelineVersion: 2, fps: 24, hookText: "The Lost City", emphasisPhrases: ["five"] }));
   assert.equal(props.fps, 24);
-  assert.equal(props.durationInFrames, 720);
+  // Phase 2 natural duration: last word ends at 25.8s, + 0.8s hold = 26.6s.
+  assert.equal(props.durationInFrames, 638);
+  assert.equal(props.voicePlaybackRate, 1);
   assert.equal(props.pipelineVersion, 2);
   assert.equal(props.scenes[0].transitionIn, null);
   assert.deepEqual(props.scenes[1].transitionIn, { preset: "whip_slide", frames: 10 });
   assert.equal(props.scenes[0].startFrame, 0);
   assert.equal(props.scenes[1].startFrame, props.scenes[0].endFrame, "windows stay contiguous");
-  assert.equal(props.scenes.at(-1).endFrame, 720);
+  assert.equal(props.scenes.at(-1).endFrame, 638);
   assert.deepEqual(props.hook, { text: "The Lost City", endFrame: 53 });
   assert.deepEqual(props.soundEffects, []);
   const emphasised = props.captions.chunks.flatMap((chunk) => chunk.words).filter((word) => word.emphasis);
   assert.deepEqual(emphasised.map((word) => word.text), ["five"]);
-  assert.equal(props.captions.chunks.at(-1).endFrame <= 720, true);
+  assert.equal(props.captions.chunks.at(-1).endFrame <= 638, true);
   assert.ok(props.scenes[1].emphasisFrames?.length === 1);
 });
 test("v2 music without a ducking envelope fades in and out", () => {

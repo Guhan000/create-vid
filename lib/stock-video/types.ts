@@ -40,6 +40,8 @@ export type StockVideoSearchInput = {
 
 export type PersistedStockVideo = {
   sceneIndex: number;
+  /** Pipeline v2: 0-based clip within the scene (a second clip covers a short first one). */
+  partIndex?: number;
   videoUrl: string;
   objectKey: string;
   predictionId: string;
