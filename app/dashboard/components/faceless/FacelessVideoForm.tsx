@@ -68,6 +68,13 @@ import {
   SettingRow,
 } from "@/app/dashboard/components/create/ui";
 import { useCreditBalance } from "@/app/dashboard/components/create/useCreditBalance";
+import { usePipelineVersion } from "@/app/dashboard/components/create/usePipelineVersion";
+import {
+  ToggleRow,
+  TransitionPresetGrid,
+  transitionChoiceLabel,
+} from "@/app/dashboard/components/create/TransitionPicker";
+import type { TransitionSelectionId } from "@/lib/remotion/transitions";
 import { captureEvent } from "@/lib/analytics/track";
 import { dashboardAssetUrl } from "@/app/dashboard/components/create/dashboard-assets";
 import {
@@ -301,8 +308,12 @@ export function FacelessVideoForm({
   const [imageQuality, setImageQuality] = useState<ImageQualityId>("low");
   const [fullAiQuality, setFullAiQuality] = useState<FullAiQualityId>("high");
   const [styleId, setStyleId] = useState<string | null>(VIDEO_STYLES[0]?.id ?? null);
+  const pipelineVersion = usePipelineVersion();
+  const isPipelineV2 = pipelineVersion === 2;
   const [transitionPreset, setTransitionPreset] =
-    useState<TransitionPresetId>("whip_slide");
+    useState<TransitionSelectionId>(() => (isPipelineV2 ? "auto" : "whip_slide"));
+  const [transitionSound, setTransitionSound] = useState(true);
+  const [hookOverlay, setHookOverlay] = useState(true);
   const [transformPreset, setTransformPreset] = useState<TransformPresetId>(
     DEFAULT_VISUAL_TRANSFORM_PRESET,
   );
@@ -1027,11 +1038,13 @@ export function FacelessVideoForm({
     setVideoType(next);
     if (next === "stock") {
       setStyleId(null);
-      setTransitionPreset("off");
+      // v2 keeps the user's choice ("Auto" adapts per mode); v1 stock had none.
+      if (!isPipelineV2) setTransitionPreset("off");
       setTransformPreset(DEFAULT_VISUAL_TRANSFORM_PRESET);
     } else if (!styleId) {
       setStyleId(VIDEO_STYLES[0]?.id ?? null);
     }
+    if (isPipelineV2) return;
     if (next === "moving") {
       setTransitionPreset("whip_slide");
     }
@@ -1039,6 +1052,13 @@ export function FacelessVideoForm({
       setTransitionPreset("dreamy_zoom");
     }
   }
+
+  const transitionMode = isGameplay
+    ? "gameplay"
+    : videoType === "moving"
+      ? "moving_ai"
+      : videoType;
+  const showMotionRow = isPipelineV2 || (!isGameplay && (videoType === "moving" || videoType === "full_ai"));
 
   const canSubmit =
     brief.trim().length >= 8 &&
@@ -1081,6 +1101,7 @@ export function FacelessVideoForm({
               musicSettings,
               captionStyleId: captionId,
               captionSettings,
+              ...(isPipelineV2 ? { transitionPreset, transitionSound, hookOverlay } : {}),
             })
           : await requestFacelessVideoGeneration({
               prompt: brief,
@@ -1098,10 +1119,12 @@ export function FacelessVideoForm({
               musicSettings,
               captionStyleId: captionId,
               captionSettings,
-              transitionPreset:
-                videoType === "moving" || videoType === "full_ai"
-                  ? transitionPreset
+              transitionPreset: isPipelineV2
+                ? transitionPreset
+                : videoType === "moving" || videoType === "full_ai"
+                  ? (transitionPreset as TransitionPresetId)
                   : null,
+              ...(isPipelineV2 ? { transitionSound, hookOverlay } : {}),
               transformPreset: videoType === "moving" ? transformPreset : null,
             });
         if (result.ok) {
@@ -1387,13 +1410,19 @@ export function FacelessVideoForm({
                   actionLabel="Change captions"
                   onClick={() => setPicker("caption")}
                 />
-                {!isGameplay && (videoType === "moving" || videoType === "full_ai") ? (
+                {showMotionRow ? (
                   <SettingRow
                     icon={Settings2}
                     label="Motion"
-                    value={selectedTransition?.label ?? "Default"}
+                    value={isPipelineV2
+                      ? transitionChoiceLabel(transitionPreset, transitionMode)
+                      : selectedTransition?.label ?? "Default"}
                     detail={
-                      videoType === "moving" ? selectedTransform?.label : "Transition preset"
+                      videoType === "moving" && !isGameplay
+                        ? selectedTransform?.label
+                        : isPipelineV2
+                          ? transitionSound ? "Scene transition · sound on" : "Scene transition"
+                          : "Transition preset"
                     }
                     actionLabel="Change motion"
                     onClick={() => setPicker("advanced")}
@@ -2002,9 +2031,9 @@ export function FacelessVideoForm({
         icon={Settings2}
         title="Visual motion"
         description={
-          videoType === "moving"
+          videoType === "moving" && !isGameplay
             ? "Tune scene transitions and still-image movement for the final edit."
-            : "Choose the scene transition for generated AI video clips."
+            : "Choose how scenes change in the final edit."
         }
       >
         <div className="flex h-full min-h-0 flex-col gap-4">
@@ -2017,6 +2046,13 @@ export function FacelessVideoForm({
                 Applied between scenes
               </span>
             </div>
+            {isPipelineV2 ? (
+              <TransitionPresetGrid
+                value={transitionPreset}
+                onChange={setTransitionPreset}
+                mode={transitionMode}
+              />
+            ) : (
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {TRANSITION_PRESETS.filter((preset) => preset.id !== "off").map((preset) => (
                 <OptionCard
@@ -2034,9 +2070,27 @@ export function FacelessVideoForm({
                 />
               ))}
             </div>
+            )}
           </div>
 
-          {videoType === "moving" ? (
+          {isPipelineV2 ? (
+            <div className="grid gap-2 border-t border-cv-border pt-4 sm:grid-cols-2">
+              <ToggleRow
+                label="Transition sound"
+                description="Soft whoosh on each scene change"
+                checked={transitionSound}
+                onChange={setTransitionSound}
+              />
+              <ToggleRow
+                label="Opening hook title"
+                description="Show the title for the first two seconds"
+                checked={hookOverlay}
+                onChange={setHookOverlay}
+              />
+            </div>
+          ) : null}
+
+          {videoType === "moving" && !isGameplay ? (
             <div className="border-t border-cv-border pt-4">
               <div className="mb-2 flex items-center justify-between gap-3">
                 <p className="text-label font-medium text-cv-text-primary">
@@ -2070,8 +2124,10 @@ export function FacelessVideoForm({
             <div className="min-w-0">
               <p className={MONO_KICKER_CLASS}>Selected motion</p>
               <p className="mt-0.5 truncate text-body font-semibold text-cv-text-primary">
-                {TRANSITION_PRESETS.find((preset) => preset.id === transitionPreset)?.label}
-                {videoType === "moving" ? (
+                {isPipelineV2
+                  ? transitionChoiceLabel(transitionPreset, transitionMode)
+                  : TRANSITION_PRESETS.find((preset) => preset.id === transitionPreset)?.label}
+                {videoType === "moving" && !isGameplay ? (
                   <span className="text-cv-text-tertiary">
                     {" "}
                     · {TRANSFORM_PRESETS.find((preset) => preset.id === transformPreset)?.label}

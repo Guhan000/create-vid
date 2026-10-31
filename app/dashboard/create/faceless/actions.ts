@@ -7,10 +7,8 @@ import {
   getVoiceOptionByFormId,
   type ImageQualityId,
   isVisualTransformPresetId,
-  isVisualTransitionPresetId,
   normalizeVisualTransformPreset,
   isValidVoiceFormId,
-  normalizeVisualTransitionPreset,
   type TransformPresetId,
   type TransitionPresetId,
   type VideoTypeId,
@@ -31,6 +29,7 @@ import type {
   VideoGenerationMode,
 } from "@/lib/video-workflow/types";
 import { dispatchVideoGenerationWorkflow } from "@/lib/video-workflow/dispatch";
+import { resolveCreationRenderOptions } from "@/lib/video-workflow/render-options";
 import {
   DEFAULT_MUSIC_SETTINGS,
   isValidMusicSelection,
@@ -73,7 +72,9 @@ export async function requestFacelessVideoGeneration(input: {
   musicSettings?: Partial<MusicSettings> | null;
   captionStyleId?: string | null;
   captionSettings?: Partial<CaptionSettings> | null;
-  transitionPreset?: TransitionPresetId | null;
+  transitionPreset?: TransitionPresetId | "auto" | null;
+  transitionSound?: boolean;
+  hookOverlay?: boolean;
   transformPreset?: TransformPresetId | null;
 }): Promise<{ ok: true; generationId: string } | { ok: false; error: string }> {
   const voiceDeliveryStyle = input.voiceDeliveryStyle ?? "auto";
@@ -157,15 +158,6 @@ export async function requestFacelessVideoGeneration(input: {
   const captionSettings = normalizeCaptionSettings(
     input.captionSettings ?? DEFAULT_CAPTION_SETTINGS,
   );
-  const transitionPreset =
-    input.videoType === "moving"
-      ? normalizeVisualTransitionPreset(input.transitionPreset ?? "whip_slide")
-      : input.videoType === "full_ai"
-        ? normalizeVisualTransitionPreset(input.transitionPreset ?? "dreamy_zoom")
-        : null;
-  if (transitionPreset !== null && !isVisualTransitionPresetId(transitionPreset)) {
-    return { ok: false, error: "Invalid transition preset." };
-  }
   const transformPreset =
     input.videoType === "moving"
       ? normalizeVisualTransformPreset(input.transformPreset)
@@ -181,6 +173,15 @@ export async function requestFacelessVideoGeneration(input: {
   if (!user) {
     return { ok: false, error: "You must be signed in." };
   }
+  const renderOptions = resolveCreationRenderOptions({
+    userId: user.id,
+    mode: toGenerationMode(input.videoType),
+    transitionPreset: input.transitionPreset,
+    transitionSound: input.transitionSound,
+    hookOverlay: input.hookOverlay,
+  });
+  if (!renderOptions.ok) return renderOptions;
+  const { pipelineVersion, transitionPreset, transitionSound, hookOverlay } = renderOptions.options;
 
   const videoStyle =
     input.videoType === "stock" ? null : normalizeVideoStyleId(input.videoStyle);
@@ -229,6 +230,9 @@ export async function requestFacelessVideoGeneration(input: {
       caption_settings: captionSettings,
       transition_preset: transitionPreset,
       transform_preset: transformPreset,
+      pipeline_version: pipelineVersion,
+      transition_sound: transitionSound,
+      hook_overlay: hookOverlay,
     },
   });
   if (!charge.ok) return { ok: false, error: charge.error };
@@ -255,6 +259,9 @@ export async function requestFacelessVideoGeneration(input: {
       captionSettings,
       transitionPreset,
       transformPreset,
+      pipelineVersion,
+      transitionSound,
+      hookOverlay,
     });
     return { ok: true, generationId };
   } catch (err) {

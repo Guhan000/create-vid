@@ -52,6 +52,13 @@ import {
   SettingRow,
 } from "@/app/dashboard/components/create/ui";
 import { useCreditBalance } from "@/app/dashboard/components/create/useCreditBalance";
+import { usePipelineVersion } from "@/app/dashboard/components/create/usePipelineVersion";
+import {
+  ToggleRow,
+  TransitionPresetGrid,
+  transitionChoiceLabel,
+} from "@/app/dashboard/components/create/TransitionPicker";
+import type { TransitionSelectionId } from "@/lib/remotion/transitions";
 import { captureEvent } from "@/lib/analytics/track";
 import {
   AudioWaveform,
@@ -64,6 +71,7 @@ import {
   Pause,
   Play,
   Search,
+  Settings2,
   Sparkles,
   X,
 } from "lucide-react";
@@ -78,7 +86,7 @@ import {
   useTransition,
 } from "react";
 
-type PickerKind = "voice" | "music" | "caption" | "language";
+type PickerKind = "voice" | "music" | "caption" | "language" | "motion";
 type FormMode = "avatar" | "talking-character";
 type VoiceSource = "manual" | "video";
 type AvatarVoiceOption = { id: string; label: string; voiceId: string; tag: string; description: string };
@@ -197,6 +205,10 @@ export function AvatarVideoForm({
   const [captionSettings, setCaptionSettings] =
     useState<CaptionSettings>(DEFAULT_CAPTION_SETTINGS);
   const [picker, setPicker] = useState<PickerKind | null>(null);
+  const isPipelineV2 = usePipelineVersion() === 2;
+  const transitionMode = isTalkingCharacter ? "talking_character" : "avatar";
+  const [transitionPreset, setTransitionPreset] = useState<TransitionSelectionId>("auto");
+  const [transitionSound, setTransitionSound] = useState(true);
   /** Picker to reopen when the language picker was opened from inside another one. */
   const [languageReturnTo, setLanguageReturnTo] = useState<PickerKind | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -687,6 +699,7 @@ export function AvatarVideoForm({
               musicSettings,
               captionStyleId: captionId,
               captionSettings,
+              ...(isPipelineV2 ? { transitionPreset, transitionSound } : {}),
             })
           : await requestAvatarVideoGeneration({
               prompt: brief,
@@ -702,6 +715,7 @@ export function AvatarVideoForm({
               musicSettings,
               captionStyleId: captionId,
               captionSettings,
+              ...(isPipelineV2 ? { transitionPreset, transitionSound } : {}),
             });
         if (result.ok) {
           captureEvent("video_generation_requested", {
@@ -949,6 +963,16 @@ export function AvatarVideoForm({
                     actionLabel="Change captions"
                     onClick={() => setPicker("caption")}
                   />
+                  {isPipelineV2 ? (
+                    <SettingRow
+                      icon={Settings2}
+                      label="Motion"
+                      value={transitionChoiceLabel(transitionPreset, transitionMode)}
+                      detail={transitionSound ? "Camera cuts · sound on" : "Camera cuts"}
+                      actionLabel="Change motion"
+                      onClick={() => setPicker("motion")}
+                    />
+                  ) : null}
                 </SettingGrid>
                 {(!isTalkingCharacter || voiceSource === "manual") ? (
                   <div className="mt-3 border-t border-cv-border pt-5">
@@ -1336,6 +1360,46 @@ export function AvatarVideoForm({
           locale={narrationLocale}
           onDone={() => setPicker(null)}
         />
+      </PickerModal>
+
+      <PickerModal
+        open={picker === "motion"}
+        onClose={() => setPicker(null)}
+        size="wide"
+        icon={Settings2}
+        title="Visual motion"
+        description="How the camera moves between shots of your presenter."
+      >
+        <div className="flex h-full min-h-0 flex-col gap-4">
+          <TransitionPresetGrid
+            value={transitionPreset}
+            onChange={setTransitionPreset}
+            mode={transitionMode}
+          />
+          <div className="border-t border-cv-border pt-4">
+            <ToggleRow
+              label="Transition sound"
+              description="Soft whoosh on each camera change"
+              checked={transitionSound}
+              onChange={setTransitionSound}
+            />
+          </div>
+          <div className="sticky -bottom-4 -mx-4 -mb-4 mt-auto flex items-center justify-between gap-4 border-t border-cv-border bg-cv-bg-elevated px-4 py-3 sm:-bottom-5 sm:-mx-6 sm:-mb-5 sm:px-6 sm:py-4">
+            <div className="min-w-0">
+              <p className={MONO_KICKER_CLASS}>Selected motion</p>
+              <p className="mt-0.5 truncate text-body font-semibold text-cv-text-primary">
+                {transitionChoiceLabel(transitionPreset, transitionMode)}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setPicker(null)}
+              className={buttonClasses({ variant: "primary", size: "md", className: "min-h-11 sm:min-h-10" })}
+            >
+              Use motion
+            </button>
+          </div>
+        </div>
       </PickerModal>
 
       <PickerModal

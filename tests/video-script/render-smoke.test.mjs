@@ -357,6 +357,47 @@ try {
   console.log(
     "PASS native Phase 8 still inspection: decoded image dimensions and one review frame",
   );
+  // Pipeline v2: paired whip-slide at 24fps, centred on the cut, plus hook card.
+  const v2Still = (index, startFrame, endFrame, color) => {
+    const rest = still(index, startFrame, endFrame, color);
+    delete rest.editTransition;
+    return rest;
+  };
+  const v2Props = {
+    ...DEFAULT_INPUT_PROPS,
+    pipelineVersion: 2,
+    aspect: "16:9",
+    fps: 24,
+    durationInFrames: 48,
+    hook: { text: "Hook card", endFrame: 20 },
+    scenes: [
+      v2Still(1, 0, 24, "#ff0000"),
+      { ...v2Still(2, 24, 48, "#0000ff"), transitionIn: { preset: "whip_slide", frames: 12 } },
+    ],
+  };
+  const v2Composition = { ...composition, fps: 24, durationInFrames: 48, props: v2Props };
+  const v2Pixels = async (frameNumber) => {
+    const still = await renderStill({
+      serveUrl, browserExecutable, composition: v2Composition, inputProps: v2Props,
+      frame: frameNumber, imageFormat: "png", logLevel: "error",
+    });
+    const { data } = await sharp(still.buffer).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    return (x, y) => [...data.subarray((y * 320 + x) * 3, (y * 320 + x) * 3 + 3)];
+  };
+  const isRed = ([r, g, b]) => r > 170 && g < 90 && b < 90;
+  const isBlue = ([r, g, b]) => b > 170 && r < 90 && g < 90;
+  const beforeCut = await v2Pixels(12);
+  assert.ok(isRed(beforeCut(160, 150)), "v2: outgoing scene is untouched before the overlap");
+  const atCut = await v2Pixels(24);
+  assert.ok(isRed(atCut(20, 150)) && isBlue(atCut(300, 150)),
+    `v2: both scenes share the frame at the cut (left ${atCut(20, 150)}, right ${atCut(300, 150)})`);
+  const afterCut = await v2Pixels(40);
+  assert.ok(isBlue(afterCut(160, 150)), "v2: incoming scene fully settled after the overlap");
+  const hookFrame = await v2Pixels(8);
+  const [hookR] = hookFrame(160, 36);
+  assert.ok(hookR < 140, `v2: hook card draws over the opening (R=${hookR})`);
+  assert.ok(isRed(hookFrame(160, 150)), "v2: hook card stays in the top third");
+  console.log("PASS real v2 render: 24fps paired whip-slide shares the cut frame; hook card draws top-third");
   console.log(
     "PASS real Remotion render: directed still, dissolve, hard cut, final-frame hold and 3.2s MP4 runtime (no provider calls)",
   );

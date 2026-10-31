@@ -30,6 +30,7 @@ import type {
   VideoGenerationMode,
 } from "@/lib/video-workflow/types";
 import { dispatchVideoGenerationWorkflow } from "@/lib/video-workflow/dispatch";
+import { resolveCreationRenderOptions } from "@/lib/video-workflow/render-options";
 import { normalizeVideoStyleId } from "@/lib/video-styles/catalog";
 import { DEFAULT_STOCK_SETTINGS } from "@/lib/stock-video/types";
 import { normalizeCaptionSettings } from "@/lib/captions/styles";
@@ -107,6 +108,8 @@ type HistoryRow = {
   caption_settings: VideoGenerationCaptionSettings;
   transition_preset: VideoGenerationTransitionPresetId | null;
   transform_preset: VideoGenerationTransformPresetId | null;
+  transition_sound?: boolean;
+  hook_overlay?: boolean;
   stock_settings: VideoGenerationStockSettings;
   duration_seconds: 30 | 60 | 90;
   created_at: string;
@@ -265,6 +268,8 @@ export async function retryVideoGeneration(
         "caption_settings",
         "transition_preset",
         "transform_preset",
+        "transition_sound",
+        "hook_overlay",
         "stock_settings",
       ].join(", "),
     )
@@ -304,6 +309,8 @@ export async function retryVideoGeneration(
     | "caption_settings"
     | "transition_preset"
     | "transform_preset"
+    | "transition_sound"
+    | "hook_overlay"
     | "stock_settings"
   >;
 
@@ -421,6 +428,25 @@ export async function retryVideoGeneration(
               hasMusic: Boolean(source.music_track_id),
               hasCaptions: Boolean(source.caption_style_id && source.caption_style_id !== "off"),
             });
+  // A retry is a new generation: it re-resolves the pipeline version, keeping
+  // the original transition choice and toggles.
+  const retryMode =
+    source.generator_family === "talking_character"
+      ? "talking_character"
+      : source.generator_family === "avatar"
+        ? "avatar"
+        : source.generator_family === "gameplay"
+          ? "gameplay"
+          : toGenerationMode(source.video_type);
+  const renderOptions = resolveCreationRenderOptions({
+    userId: user.id,
+    mode: retryMode,
+    transitionPreset: source.transition_preset,
+    transitionSound: source.transition_sound,
+    hookOverlay: source.hook_overlay,
+  });
+  if (!renderOptions.ok) return renderOptions;
+  const { pipelineVersion, transitionPreset, transitionSound, hookOverlay } = renderOptions.options;
   const charge = await createGenerationWithCredits({
     userId: user.id,
     generationId,
@@ -452,8 +478,11 @@ export async function retryVideoGeneration(
       music_settings: source.music_settings,
       caption_style_id: source.caption_style_id,
       caption_settings: source.caption_settings,
-      transition_preset: source.transition_preset,
+      transition_preset: transitionPreset,
       transform_preset: source.transform_preset,
+      pipeline_version: pipelineVersion,
+      transition_sound: transitionSound,
+      hook_overlay: hookOverlay,
     },
   });
   if (!charge.ok) return { ok: false, error: charge.error };
@@ -491,8 +520,11 @@ export async function retryVideoGeneration(
       musicSettings: source.music_settings,
       captionStyleId: source.caption_style_id,
       captionSettings: normalizeCaptionSettings(source.caption_settings),
-      transitionPreset: source.transition_preset,
+      transitionPreset,
       transformPreset: source.transform_preset,
+      pipelineVersion,
+      transitionSound,
+      hookOverlay,
     });
     return { ok: true, generationId };
   } catch (err) {

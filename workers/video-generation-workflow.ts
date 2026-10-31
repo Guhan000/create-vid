@@ -22,6 +22,7 @@ import type {
 import type { VideoScriptPack } from "../lib/video-script/types";
 import { continuesPreviousVisual } from "../lib/scene-images/continuity";
 import { presenterSpeechTargetDurationSeconds } from "../lib/video-workflow/presenter-timing";
+import { buildRenderProfile } from "../lib/video-workflow/render-options";
 import type {
   VideoGenerationWorkflowPayload,
   VideoWorkflowExecutorRequest,
@@ -451,22 +452,6 @@ function stockProviderOrder(
   return providers.filter(
     (provider, index) => providers.indexOf(provider) === index,
   );
-}
-
-function renderTransitionPreset(payload: VideoGenerationWorkflowPayload) {
-  if (payload.generationMode === "moving_ai") {
-    return payload.transitionPreset ?? "whip_slide";
-  }
-  if (payload.generationMode === "full_ai") {
-    return payload.transitionPreset ?? "dreamy_zoom";
-  }
-  if (payload.generationMode === "avatar") {
-    return payload.transitionPreset ?? "cross_zoom";
-  }
-  if (payload.generationMode === "talking_character") {
-    return payload.transitionPreset ?? "ripple_warp";
-  }
-  return null;
 }
 
 function renderTransformPreset(payload: VideoGenerationWorkflowPayload) {
@@ -1299,6 +1284,7 @@ export class VideoGenerationWorkflow extends WorkflowEntrypoint<
           payload.talkingCharacterVoiceSource !== "video") &&
           persistedScenes.length > 1);
 
+      const renderProfile = buildRenderProfile(payload, script);
       const renderInput: Extract<VideoWorkflowExecutorRequest, { action: "build_remotion_input" }>["payload"] = {
             editDecisionList: script.editDecisionList,
             narrationLocale: payload.narrationLocale,
@@ -1313,7 +1299,7 @@ export class VideoGenerationWorkflow extends WorkflowEntrypoint<
             musicSettings: payload.musicSettings,
             captionStyleId: payload.captionStyleId,
             captionSettings: payload.captionSettings,
-            transitionPreset: renderTransitionPreset(payload),
+            ...renderProfile,
             transformPreset: renderTransformPreset(payload),
             preferSceneVideo:
               payload.generationMode === "full_ai" ||
@@ -1367,7 +1353,7 @@ export class VideoGenerationWorkflow extends WorkflowEntrypoint<
           payload: {
             generationId: payload.generationId,
             renderResult,
-            durationSecs: inputProps.durationInFrames / VIDEO_FPS,
+            durationSecs: inputProps.durationInFrames / (inputProps.fps || VIDEO_FPS),
           },
         },
         PERSIST_RETRY,

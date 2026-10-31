@@ -53,6 +53,7 @@ export type VideoGenerationGameplayGameId =
   | "steep-surfing";
 export type VideoGenerationStockProviderId = "pexels" | "pixabay";
 export type VideoGenerationTransitionPresetId =
+  | "auto"
   | "off"
   | "whip_slide"
   | "flash_zoom"
@@ -69,6 +70,8 @@ export type VideoGenerationTransformPresetId =
   | "punch_zoom"
   | "handheld_sway";
 export type VideoGenerationDuration = 30 | 60 | 90;
+/** 1 = legacy pipeline, 2 = quality pipeline. Fixed per row at insert. */
+export type VideoPipelineVersion = 1 | 2;
 export type SocialPlatformId =
   | "youtube"
   | "instagram"
@@ -264,6 +267,9 @@ export type VideoGenerationRow = {
   gameplay_clip_id: string | null;
   transition_preset: VideoGenerationTransitionPresetId | null;
   transform_preset: VideoGenerationTransformPresetId | null;
+  pipeline_version: VideoPipelineVersion;
+  transition_sound: boolean;
+  hook_overlay: boolean;
 
   title: string | null;
   full_voiceover_script: string | null;
@@ -297,6 +303,7 @@ export type VideoGenerationRow = {
   video_duration_secs: number | null;
   credit_cost: number;
   credit_transaction_id: string | null;
+  provider_cost_usd: number | null;
 
   created_at: string;
   updated_at: string;
@@ -339,6 +346,9 @@ export type VideoGenerationInsert = Pick<
       | "gameplay_clip_id"
       | "transition_preset"
       | "transform_preset"
+      | "pipeline_version"
+      | "transition_sound"
+      | "hook_overlay"
       | "credit_cost"
       | "credit_transaction_id"
     >

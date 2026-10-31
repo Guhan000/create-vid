@@ -37,6 +37,10 @@ export const Scene: React.FC<{
   transformPreset?: VisualTransformPresetId | null;
   animation: SceneAnimation;
   durationInFrames: number;
+  /** Pipeline v2: gentler entrance/drift so 2MP stills stay sharp. */
+  refined?: boolean;
+  /** Pipeline v2: frames (relative to this scene's sequence) to punch in on. */
+  emphasisFrames?: number[];
 }> = ({
   directedMotion,
   sourceType,
@@ -51,6 +55,8 @@ export const Scene: React.FC<{
   transformPreset,
   animation,
   durationInFrames,
+  refined = false,
+  emphasisFrames,
 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -67,9 +73,9 @@ export const Scene: React.FC<{
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
   });
-  const drift = 1.04 + driftProgress * 0.04;
+  const drift = refined ? 1.03 + driftProgress * 0.03 : 1.04 + driftProgress * 0.04;
 
-  const transform = `${buildTransform(animation, intro, drift)} ${buildMotionTransform({
+  const transform = `${buildTransform(animation, intro, drift, refined)} ${buildMotionTransform({
     preset: transformPreset,
     frame,
     durationInFrames,
@@ -85,8 +91,11 @@ export const Scene: React.FC<{
         ),
   );
 
+  const punch = emphasisPunchScale(frame, emphasisFrames);
+
   return (
     <AbsoluteFill style={{ backgroundColor: "#000000", overflow: "hidden" }}>
+      <AbsoluteFill style={punch > 1 ? { transform: `scale(${punch})` } : undefined}>
       {sourceType === "video" && videoUrl ? (
         videoShouldLoop ? (
           <LoopedSceneVideo
@@ -126,9 +135,29 @@ export const Scene: React.FC<{
           }}
         />
       )}
+      </AbsoluteFill>
     </AbsoluteFill>
   );
 };
+
+const PUNCH_ATTACK_FRAMES = 3;
+const PUNCH_RELEASE_FRAMES = 9;
+const PUNCH_DEPTH = 0.05;
+
+/** Quick push-in on an emphasised word: fast attack, eased release. */
+export function emphasisPunchScale(frame: number, emphasisFrames?: number[]): number {
+  if (!emphasisFrames?.length) return 1;
+  let amount = 0;
+  for (const start of emphasisFrames) {
+    const t = frame - start;
+    if (t < 0 || t >= PUNCH_ATTACK_FRAMES + PUNCH_RELEASE_FRAMES) continue;
+    const value = t < PUNCH_ATTACK_FRAMES
+      ? (t + 1) / PUNCH_ATTACK_FRAMES
+      : 1 - ((t - PUNCH_ATTACK_FRAMES) / PUNCH_RELEASE_FRAMES) ** 2;
+    amount = Math.max(amount, value);
+  }
+  return 1 + PUNCH_DEPTH * Math.max(0, Math.min(1, amount));
+}
 
 function SceneVideo({
   src,
@@ -202,22 +231,28 @@ function buildTransform(
   animation: SceneAnimation,
   intro: number,
   drift: number,
+  refined = false,
 ): string {
   const clamped = Math.max(0, Math.min(1, intro));
+  // v2 caps the entrance zoom at 1.10 (was 1.18) and the slide at 8%: large
+  // up-scales visibly soften still images.
+  const zoomStart = refined ? 1.1 : 1.18;
+  const zoomTravel = refined ? 0.08 : 0.14;
+  const slide = refined ? 8 : 12;
   switch (animation) {
     case "fadeIn":
       // No translate; just a tiny scale settle for life.
       return `scale(${1.02 + (drift - 1)})`;
     case "zoomIn": {
-      const scale = 1.18 - 0.14 * clamped + (drift - 1) * 0.5;
+      const scale = zoomStart - zoomTravel * clamped + (drift - 1) * 0.5;
       return `scale(${scale})`;
     }
     case "slideUp": {
-      const yPct = (1 - clamped) * 12;
+      const yPct = (1 - clamped) * slide;
       return `translate3d(0, ${yPct}%, 0) scale(${drift})`;
     }
     case "slideDown": {
-      const yPct = -(1 - clamped) * 12;
+      const yPct = -(1 - clamped) * slide;
       return `translate3d(0, ${yPct}%, 0) scale(${drift})`;
     }
   }

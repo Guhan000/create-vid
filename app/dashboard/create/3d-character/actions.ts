@@ -10,6 +10,7 @@ import { estimateVideoCredits } from "@/lib/billing/credits";
 import { createGenerationWithCredits } from "@/lib/billing/server";
 import type { VideoGenerationAspect } from "@/lib/video-workflow/types";
 import { dispatchVideoGenerationWorkflow } from "@/lib/video-workflow/dispatch";
+import { resolveCreationRenderOptions } from "@/lib/video-workflow/render-options";
 import {
   CAPTION_OFF_ID,
   DEFAULT_CAPTION_SETTINGS,
@@ -32,7 +33,6 @@ import { markGenerationFailed } from "@/lib/video-generations/persist";
 import { DEFAULT_STOCK_SETTINGS } from "@/lib/stock-video/types";
 import { MAX_VIDEO_PROMPT_LENGTH } from "@/lib/video-script/limits";
 
-const TALKING_CHARACTER_TRANSITION_PRESET = "ripple_warp";
 
 export type TalkingCharacterQualityId = "high" | "ultra_high";
 export type TalkingCharacterVoiceSource = "manual" | "video";
@@ -63,6 +63,9 @@ export async function requestTalkingCharacterVideoGeneration(input: {
   musicSettings?: Partial<MusicSettings> | null;
   captionStyleId?: string | null;
   captionSettings?: Partial<CaptionSettings> | null;
+  transitionPreset?: string | null;
+  transitionSound?: boolean;
+  hookOverlay?: boolean;
 }): Promise<{ ok: true; generationId: string } | { ok: false; error: string }> {
   const trimmed = input.prompt.trim();
   if (trimmed.length < 8) {
@@ -135,6 +138,15 @@ export async function requestTalkingCharacterVideoGeneration(input: {
   if (!user) {
     return { ok: false, error: "You must be signed in." };
   }
+  const renderOptions = resolveCreationRenderOptions({
+    userId: user.id,
+    mode: "talking_character",
+    transitionPreset: input.transitionPreset,
+    transitionSound: input.transitionSound,
+    hookOverlay: input.hookOverlay,
+  });
+  if (!renderOptions.ok) return renderOptions;
+  const { pipelineVersion, transitionPreset, transitionSound, hookOverlay } = renderOptions.options;
 
   const generationId = crypto.randomUUID();
   const creditEstimate = estimateVideoCredits({
@@ -175,7 +187,10 @@ export async function requestTalkingCharacterVideoGeneration(input: {
       music_settings: musicSettings,
       caption_style_id: captionStyleId,
       caption_settings: captionSettings,
-      transition_preset: TALKING_CHARACTER_TRANSITION_PRESET,
+      transition_preset: transitionPreset,
+      pipeline_version: pipelineVersion,
+      transition_sound: transitionSound,
+      hook_overlay: hookOverlay,
     },
   });
   if (!charge.ok) return { ok: false, error: charge.error };
@@ -204,7 +219,10 @@ export async function requestTalkingCharacterVideoGeneration(input: {
       musicSettings,
       captionStyleId,
       captionSettings,
-      transitionPreset: TALKING_CHARACTER_TRANSITION_PRESET,
+      transitionPreset,
+      pipelineVersion,
+      transitionSound,
+      hookOverlay,
     });
     return { ok: true, generationId };
   } catch (err) {

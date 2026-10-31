@@ -9,7 +9,8 @@ import type {
   LambdaRenderResult,
 } from "@/lib/remotion/render-lambda";
 import type { MainVideoInputProps } from "@/lib/remotion/types";
-import type { VisualTransitionPresetId } from "@/lib/remotion/transitions";
+import type { TransitionSelectionId, VisualTransitionPresetId } from "@/lib/remotion/transitions";
+import type { RenderGrade } from "@/lib/remotion/types";
 import type { VisualTransformPresetId } from "@/lib/remotion/transforms";
 import type { SceneImageResult } from "@/lib/scene-images/persist-scene-image";
 import type {
@@ -70,9 +71,14 @@ export type VideoGenerationWorkflowPayload = {
   musicSettings?: MusicSettings | null;
   captionStyleId: string | null;
   captionSettings?: CaptionSettings | null;
-  transitionPreset?: VisualTransitionPresetId | null;
+  /** Stored selection: a concrete preset or "auto" (resolved at render). */
+  transitionPreset?: TransitionSelectionId | null;
   transformPreset?: VisualTransformPresetId | null;
   aspect: VideoGenerationAspect;
+  /** Fixed at insert; absent on payloads queued before pipeline v2 shipped. */
+  pipelineVersion?: 1 | 2;
+  transitionSound?: boolean;
+  hookOverlay?: boolean;
 };
 
 export type VideoWorkflowStepCategory =
@@ -314,6 +320,12 @@ export type VideoWorkflowExecutorRequest =
         syncSceneVideoToTarget?: boolean;
         loopSceneVideo?: boolean;
         sceneTimingMode?: "transcript" | "equal" | "scene_duration";
+        pipelineVersion?: 1 | 2;
+        fps?: number;
+        hookText?: string | null;
+        emphasisPhrases?: string[];
+        transitionSound?: boolean;
+        grade?: RenderGrade | null;
       };
     }
   | {

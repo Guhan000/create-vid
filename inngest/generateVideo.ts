@@ -36,7 +36,7 @@ import {
   stepErrorKind,
 } from "@/lib/video-workflow/errors";
 import { VIDEO_FPS } from "@/lib/remotion/composition-config";
-import type { VisualTransitionPresetId } from "@/lib/remotion/transitions";
+import { buildRenderProfile } from "@/lib/video-workflow/render-options";
 import type { VisualTransformPresetId } from "@/lib/remotion/transforms";
 import {
   isRenderFailedMessage,
@@ -425,6 +425,9 @@ export default inngest.createFunction(
       transitionPreset = null,
       transformPreset = null,
       aspect,
+      pipelineVersion = 1,
+      transitionSound = true,
+      hookOverlay = true,
     } = event.data;
 
     if (generationMode === "avatar" && !elevenLabsVoiceId) {
@@ -444,16 +447,6 @@ export default inngest.createFunction(
     }
 
     // ─── 1. Script ────────────────────────────────────────────────────────
-    const renderTransitionPreset: VisualTransitionPresetId | null =
-      generationMode === "moving_ai"
-        ? transitionPreset ?? "whip_slide"
-        : generationMode === "full_ai"
-          ? transitionPreset ?? "dreamy_zoom"
-          : generationMode === "avatar"
-            ? transitionPreset ?? "cross_zoom"
-          : generationMode === "talking_character"
-            ? transitionPreset ?? "ripple_warp"
-            : null;
     const renderTransformPreset: VisualTransformPresetId | null =
       generationMode === "moving_ai" ? transformPreset : null;
     const usesPresenterSceneVoice =
@@ -1220,7 +1213,10 @@ export default inngest.createFunction(
         musicSettings,
         captionStyleId,
         captionSettings,
-        transitionPreset: renderTransitionPreset,
+        ...buildRenderProfile(
+          { generationMode, pipelineVersion, transitionPreset, transitionSound, hookOverlay },
+          scriptResult,
+        ),
         transformPreset: renderTransformPreset,
         preferSceneVideo:
           generationMode === "full_ai" ||
@@ -1301,7 +1297,7 @@ export default inngest.createFunction(
 
     // ─── 9. Persist final MP4 + mark completed ────────────────────────────
     await step.run("persist-video-and-complete", async () => {
-      const durationSecs = inputProps.durationInFrames / VIDEO_FPS;
+      const durationSecs = inputProps.durationInFrames / (inputProps.fps || VIDEO_FPS);
       try {
         await persistVideoAndComplete(generationId, finalRender, durationSecs);
       } catch (error) {

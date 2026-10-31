@@ -12,6 +12,7 @@ import { estimateVideoCredits } from "@/lib/billing/credits";
 import { createGenerationWithCredits } from "@/lib/billing/server";
 import type { VideoGenerationAspect } from "@/lib/video-workflow/types";
 import { dispatchVideoGenerationWorkflow } from "@/lib/video-workflow/dispatch";
+import { resolveCreationRenderOptions } from "@/lib/video-workflow/render-options";
 import {
   DEFAULT_CAPTION_SETTINGS,
   isValidCaptionStyleId,
@@ -61,6 +62,9 @@ export async function requestGameplayVideoGeneration(input: {
   musicSettings?: Partial<MusicSettings> | null;
   captionStyleId?: string | null;
   captionSettings?: Partial<CaptionSettings> | null;
+  transitionPreset?: string | null;
+  transitionSound?: boolean;
+  hookOverlay?: boolean;
 }): Promise<{ ok: true; generationId: string } | { ok: false; error: string }> {
   const trimmed = input.prompt.trim();
   if (trimmed.length < 8) {
@@ -145,6 +149,15 @@ export async function requestGameplayVideoGeneration(input: {
   if (!user) {
     return { ok: false, error: "You must be signed in." };
   }
+  const renderOptions = resolveCreationRenderOptions({
+    userId: user.id,
+    mode: "gameplay",
+    transitionPreset: input.transitionPreset,
+    transitionSound: input.transitionSound,
+    hookOverlay: input.hookOverlay,
+  });
+  if (!renderOptions.ok) return renderOptions;
+  const { pipelineVersion, transitionPreset, transitionSound, hookOverlay } = renderOptions.options;
 
   const generationId = crypto.randomUUID();
   const creditEstimate = estimateVideoCredits({
@@ -182,8 +195,11 @@ export async function requestGameplayVideoGeneration(input: {
       music_settings: musicSettings,
       caption_style_id: captionStyleId,
       caption_settings: captionSettings,
-      transition_preset: null,
+      transition_preset: transitionPreset,
       transform_preset: null,
+      pipeline_version: pipelineVersion,
+      transition_sound: transitionSound,
+      hook_overlay: hookOverlay,
     },
   });
   if (!charge.ok) return { ok: false, error: charge.error };
@@ -210,8 +226,11 @@ export async function requestGameplayVideoGeneration(input: {
       musicSettings,
       captionStyleId,
       captionSettings,
-      transitionPreset: null,
+      transitionPreset,
       transformPreset: null,
+      pipelineVersion,
+      transitionSound,
+      hookOverlay,
     });
     return { ok: true, generationId };
   } catch (err) {

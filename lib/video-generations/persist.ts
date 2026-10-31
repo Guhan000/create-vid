@@ -1,3 +1,4 @@
+import { recordGenerationProviderCost } from "@/lib/video-generations/provider-cost";
 import type { TranscriptionStepResult } from "@/lib/captions/types";
 import type { VoiceoverStepResult } from "@/lib/elevenlabs/voice-step-result";
 import type {
@@ -442,6 +443,8 @@ export async function persistVideoAndComplete(
       `Failed to persist final video for ${generationId}: ${error.message}`,
     );
   }
+  // Best-effort: never throws, so a telemetry problem can't fail the video.
+  await recordGenerationProviderCost(generationId);
 }
 
 export async function markGenerationFailed(

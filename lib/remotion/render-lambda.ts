@@ -156,6 +156,22 @@ function ensureAwsCredsInEnv(env: ReturnType<typeof readLambdaEnv>): void {
   }
 }
 
+/**
+ * Pipeline v2 encoding: near-lossless JPEG frames (default 80 adds visible
+ * blocking before H.264 even starts), a lower CRF so the upload survives the
+ * platforms' re-encode, and explicit BT.709 colour so phones don't shift it.
+ * Legacy renders keep Remotion's defaults.
+ */
+export function v2EncodingOptions(inputProps: MainVideoInputProps) {
+  if (inputProps.pipelineVersion !== 2) return {};
+  return {
+    jpegQuality: 95,
+    crf: 17,
+    x264Preset: "medium" as const,
+    colorSpace: "bt709" as const,
+  };
+}
+
 export async function triggerRemotionRender(params: {
   inputProps: MainVideoInputProps;
   outName: string;
@@ -190,6 +206,7 @@ export async function triggerRemotionRender(params: {
       // pressure). Remotion forbids passing `concurrency` together with this,
       // so this single value is the lever for "Rate Exceeded" mitigation.
       framesPerLambda: env.framesPerLambda,
+      ...v2EncodingOptions(params.inputProps),
     });
 
     const handle: LambdaRenderHandle = {

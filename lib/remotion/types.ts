@@ -27,12 +27,50 @@ export type RenderScene = {
   /** Exclusive end frame. */
   endFrame: number;
   animation: SceneAnimation;
+  /**
+   * Pipeline v2: paired transition INTO this scene, centred on `startFrame`
+   * (half the overlap before it, half after). Absent = hard cut.
+   */
+  transitionIn?: RenderSceneTransition | null;
+  /** Pipeline v2: absolute frames of emphasised words that get a punch-in. */
+  emphasisFrames?: number[];
+};
+
+export type RenderSceneTransition = {
+  preset: VisualTransitionPresetId;
+  /** Total overlap length in frames (even). */
+  frames: number;
+};
+
+export type RenderSoundEffect = {
+  url: string;
+  /** Absolute frame where the file starts playing. */
+  startFrame: number;
+  durationInFrames: number;
+  volume: number;
+};
+
+export type RenderHookOverlay = {
+  text: string;
+  /** Exclusive last frame of the card (it animates out before this). */
+  endFrame: number;
+};
+
+/** Pipeline v2 colour grade, applied to the picture layer (never captions). */
+export type RenderGrade = {
+  contrast: number;
+  saturation: number;
+  /** 0 = neutral, 1 = strong warm tint. */
+  warmth: number;
+  brightness: number;
 };
 
 export type RenderCaptionWord = {
   text: string;
   startFrame: number;
   endFrame: number;
+  /** Pipeline v2: keyword highlighted in any caption animation. */
+  emphasis?: boolean;
 };
 
 export type RenderCaptionChunk = {
@@ -74,6 +112,13 @@ export type MainVideoInputProps = {
     render: CaptionRender;
     chunks: RenderCaptionChunk[];
   };
+  /** 2 = quality pipeline. Absent on legacy renders, which must stay unchanged. */
+  pipelineVersion?: 2;
+  hook?: RenderHookOverlay | null;
+  soundEffects?: RenderSoundEffect[];
+  grade?: RenderGrade | null;
+  /** Music fade lengths used when no ducking envelope is present (v2). */
+  musicFade?: { inFrames: number; outFrames: number } | null;
 };
 
 export const DEFAULT_INPUT_PROPS: MainVideoInputProps = {

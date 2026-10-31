@@ -9,7 +9,10 @@ import {
   interpolate,
   useCurrentFrame,
 } from "remotion";
+import { transitionPairAt, type TransitionLayerStyle } from "../lib/remotion/presentations";
+import type { RenderGrade, RenderScene } from "../lib/remotion/types";
 import { CaptionTrack } from "./CaptionTrack";
+import { HookOverlay } from "./HookOverlay";
 import { Scene } from "./Scene";
 
 /**
@@ -21,6 +24,7 @@ import { Scene } from "./Scene";
  *   5. Voiceover audio (full duration).
  */
 export const MainVideo: React.FC<MainVideoInputProps> = (props) => {
+  if (props.pipelineVersion === 2) return <MainVideoV2 {...props} />;
   const music = props.backgroundMusic;
 
   return (
@@ -274,4 +278,137 @@ function buildTransitionStyle(params: {
     default:
       return base;
   }
+}
+
+/**
+ * Pipeline v2 composition. Scenes keep their contiguous [startFrame, endFrame)
+ * windows; a transition into scene i is centred on its startFrame, so the
+ * outgoing scene renders half an overlap past its end and the incoming scene
+ * pre-rolls half an overlap before its start. Both layers are styled from the
+ * same progress value (lib/remotion/presentations.ts).
+ */
+function MainVideoV2(props: MainVideoInputProps) {
+  const music = props.backgroundMusic;
+  const scenes = [...props.scenes].sort((a, b) => a.startFrame - b.startFrame);
+  const grade = gradeFilter(props.grade ?? null);
+
+  return (
+    <AbsoluteFill style={{ backgroundColor: "#000000" }}>
+      <AbsoluteFill style={grade ? { filter: grade } : undefined}>
+        {scenes.map((scene, i) => {
+          const into = scene.transitionIn ?? null;
+          const out = scenes[i + 1]?.transitionIn ?? null;
+          const from = Math.max(0, scene.startFrame - (into ? into.frames / 2 : 0));
+          const to = Math.min(props.durationInFrames, scene.endFrame + (out ? out.frames / 2 : 0));
+          const duration = Math.max(1, to - from);
+          return (
+            <Sequence key={scene.index} from={from} durationInFrames={duration} layout="none">
+              <PairedTransitionFrame scene={scene} next={scenes[i + 1] ?? null} sequenceFrom={from} zIndex={i + 1}>
+                <Scene
+                  directedMotion={scene.directedMotion}
+                  sourceType={scene.sourceType}
+                  imageUrl={scene.imageUrl}
+                  videoUrl={scene.videoUrl}
+                  videoDurationSeconds={scene.videoDurationSeconds}
+                  videoPlaybackRate={scene.videoPlaybackRate}
+                  videoMuted={scene.videoMuted}
+                  videoShouldLoop={scene.videoShouldLoop}
+                  videoPlayFrames={scene.videoPlayFrames}
+                  videoHoldFrames={scene.videoHoldFrames}
+                  transformPreset={scene.transformPreset}
+                  animation={scene.animation}
+                  durationInFrames={duration}
+                  refined
+                  emphasisFrames={scene.emphasisFrames?.map((frame) => frame - from)}
+                />
+              </PairedTransitionFrame>
+            </Sequence>
+          );
+        })}
+      </AbsoluteFill>
+
+      {props.hook ? (
+        <HookOverlay hook={props.hook} fontFamily={props.captions.render.fontFamily} />
+      ) : null}
+
+      <CaptionTrack
+        chunks={props.captions.chunks}
+        render={props.captions.render}
+        locale={props.captions.locale}
+        size={props.captions.size}
+      />
+
+      {(props.soundEffects ?? []).map((effect, i) => (
+        <Sequence key={`sfx-${i}`} from={effect.startFrame} durationInFrames={effect.durationInFrames} layout="none">
+          <Html5Audio src={effect.url} volume={effect.volume} />
+        </Sequence>
+      ))}
+
+      {music ? (
+        <Html5Audio src={music.url}
+          volume={(frame) => music.volume * (music.envelope
+            ? musicGainAtFrame(frame, props.durationInFrames, music.envelope)
+            : fadeGain(frame, props.durationInFrames, props.musicFade ?? null))}
+          loopVolumeCurveBehavior="extend" loop />
+      ) : null}
+
+      {props.voiceAudioUrl ? (
+        <Html5Audio
+          src={props.voiceAudioUrl}
+          volume={1}
+          playbackRate={props.voicePlaybackRate}
+        />
+      ) : null}
+    </AbsoluteFill>
+  );
+}
+
+function PairedTransitionFrame({ scene, next, sequenceFrom, zIndex, children }: {
+  scene: RenderScene;
+  next: RenderScene | null;
+  sequenceFrom: number;
+  zIndex: number;
+  children: React.ReactNode;
+}) {
+  const frame = useCurrentFrame();
+  const absolute = sequenceFrom + frame;
+  let style: TransitionLayerStyle = {};
+  const into = scene.transitionIn;
+  if (into && absolute < scene.startFrame + into.frames / 2) {
+    const progress = (absolute - (scene.startFrame - into.frames / 2) + 0.5) / into.frames;
+    style = transitionPairAt(into.preset, progress).enter;
+  }
+  const out = next?.transitionIn;
+  if (out && next && absolute >= next.startFrame - out.frames / 2) {
+    const progress = (absolute - (next.startFrame - out.frames / 2) + 0.5) / out.frames;
+    style = { ...style, ...transitionPairAt(out.preset, progress).exit };
+  }
+  return (
+    <AbsoluteFill style={{ overflow: "hidden", zIndex, willChange: "opacity, transform, filter, clip-path", ...style }}>
+      {children}
+    </AbsoluteFill>
+  );
+}
+
+function gradeFilter(grade: RenderGrade | null): string | undefined {
+  if (!grade) return undefined;
+  const parts: string[] = [];
+  if (Math.abs(grade.contrast - 1) > 0.001) parts.push(`contrast(${grade.contrast})`);
+  if (Math.abs(grade.saturation - 1) > 0.001) parts.push(`saturate(${grade.saturation})`);
+  if (Math.abs(grade.brightness - 1) > 0.001) parts.push(`brightness(${grade.brightness})`);
+  if (grade.warmth > 0.001) parts.push(`sepia(${Math.min(1, grade.warmth) * 0.18})`);
+  return parts.length ? parts.join(" ") : undefined;
+}
+
+/** Linear music fade in/out when no speech-ducking envelope is present. */
+export function fadeGain(
+  frame: number,
+  durationInFrames: number,
+  fade: { inFrames: number; outFrames: number } | null,
+): number {
+  if (!fade) return 1;
+  const fadeIn = fade.inFrames > 0 ? Math.min(1, Math.max(0, frame / fade.inFrames)) : 1;
+  const remaining = durationInFrames - frame;
+  const fadeOut = fade.outFrames > 0 ? Math.min(1, Math.max(0, remaining / fade.outFrames)) : 1;
+  return Math.min(fadeIn, fadeOut);
 }

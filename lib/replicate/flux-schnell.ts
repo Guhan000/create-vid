@@ -215,6 +215,7 @@ export function buildFluxInput(params: {
   outputFormat: FluxOutputFormat;
   seed?: number;
   referenceImages?: string[];
+  env?: Record<string, string | undefined>;
 }): Record<string, unknown> {
   if ((params.referenceImages?.length ?? 0) > 10) throw new Error("Flux supports at most ten reference images.");
   if (params.referenceImages?.some((url) => !url.startsWith("https://"))) throw new Error("Reference images must use HTTPS.");
@@ -236,7 +237,11 @@ export function buildFluxInput(params: {
   }
 
   if (params.modelId !== "black-forest-labs/flux-schnell") {
-    return base;
+    // Pipeline v2 sharpness: FLUX 2 Pro/Max at ~2MP. Opt-in because the exact
+    // enum string must match the model's Replicate schema (check its API tab,
+    // e.g. "2 MP"); a wrong value would fail paid image calls.
+    const resolution = (params.env ?? process.env).VIDEO_FLUX2_RESOLUTION?.trim();
+    return resolution ? { ...base, resolution, output_quality: 95 } : base;
   }
 
   return {

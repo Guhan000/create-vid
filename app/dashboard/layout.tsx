@@ -3,6 +3,7 @@ import { BillingAccessBoundary } from "./components/BillingAccessBoundary";
 import { getCreditAccount, getBillingAccess } from "@/lib/billing/server";
 import { startServerTimer } from "@/lib/perf/server-timing";
 import { getRequestAuth } from "@/lib/supabase/server";
+import { resolvePipelineVersion } from "@/lib/video-workflow/pipeline-version";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -37,6 +38,7 @@ export default async function DashboardLayout({
       userAvatarUrl={userAvatarUrl}
       credits={credits}
       isSubscribed={Boolean(account?.plan_id)}
+      pipelineVersion={user ? resolvePipelineVersion(user.id) : 1}
     >
       <BillingAccessBoundary access={access}>{children}</BillingAccessBoundary>
     </DashboardShell>

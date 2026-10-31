@@ -3,6 +3,7 @@
 import { ToastProvider } from "@/app/components/ui/Toast";
 import { TooltipProvider } from "@/app/components/ui/Tooltip";
 import { CreditBalanceProvider } from "@/app/dashboard/components/create/useCreditBalance";
+import { PipelineVersionProvider } from "@/app/dashboard/components/create/usePipelineVersion";
 import { cn } from "@/lib/utils";
 import * as RadixDialog from "@radix-ui/react-dialog";
 import { usePathname } from "next/navigation";
@@ -45,12 +46,14 @@ export function DashboardShell({
   userAvatarUrl = null,
   credits,
   isSubscribed,
+  pipelineVersion = 1,
   children,
 }: {
   userEmail: string;
   userAvatarUrl?: string | null;
   credits: number;
   isSubscribed: boolean;
+  pipelineVersion?: 1 | 2;
   children: React.ReactNode;
 }): React.ReactElement {
   const pathname = usePathname();
@@ -144,6 +147,7 @@ export function DashboardShell({
 
   return (
     <CreditBalanceProvider balance={creditBalance} refresh={() => refreshCredits(true)}>
+      <PipelineVersionProvider version={pipelineVersion}>
       <TooltipProvider>
         <ToastProvider>
           <div className="flex h-dvh max-h-dvh min-h-0 overflow-hidden bg-cv-bg-deep text-cv-text-primary">
@@ -212,6 +216,7 @@ export function DashboardShell({
           </div>
         </ToastProvider>
       </TooltipProvider>
+      </PipelineVersionProvider>
     </CreditBalanceProvider>
   );
 }
