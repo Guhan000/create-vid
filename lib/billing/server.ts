@@ -32,6 +32,8 @@ export async function createGenerationWithCredits(params: {
   amount: number;
   lines: CreditLine[];
   generation: Omit<VideoGenerationInsert, "id" | "user_id" | "credit_cost" | "credit_transaction_id">;
+  /** Rate card from the estimate (v2 rows use CREDIT_RATE_VERSION_V2). */
+  rateVersion?: string;
 }): Promise<ReservationResult> {
   if (!Number.isSafeInteger(params.amount) || params.amount <= 0) {
     throw new Error("Invalid credit reservation.");
@@ -42,7 +44,7 @@ export async function createGenerationWithCredits(params: {
     p_amount: params.amount,
     p_lines: params.lines.map(({ key, label, credits }) => ({ key, label, credits })),
     p_generation: params.generation as Json,
-    p_rate_version: CREDIT_RATE_VERSION,
+    p_rate_version: params.rateVersion ?? CREDIT_RATE_VERSION,
   });
   if (error) throw new Error(`Could not create generation: ${error.message}`);
   return data as ReservationResult;

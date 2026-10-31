@@ -53,6 +53,7 @@ import {
 } from "@/app/dashboard/components/create/ui";
 import { useCreditBalance } from "@/app/dashboard/components/create/useCreditBalance";
 import { usePipelineVersion } from "@/app/dashboard/components/create/usePipelineVersion";
+import { MusicSourceField } from "@/app/dashboard/components/create/MusicSourceField";
 import {
   ToggleRow,
   TransitionPresetGrid,
@@ -456,6 +457,8 @@ export function AvatarVideoForm({
             hasVoiceover: !usesPrunaVoice && effectiveVoiceSource === "manual" && Boolean(selectedVoiceId),
             hasMusic: Boolean(musicId && musicId !== MUSIC_NONE_ID),
             hasCaptions: Boolean(captionId && captionId !== "off"),
+            pipelineVersion: isPipelineV2 ? 2 : 1,
+            ...(isPipelineV2 ? { musicSource: musicSettings.source ?? "ai" } : {}),
           })
         : estimateVideoCredits({
             family: "avatar",
@@ -465,8 +468,12 @@ export function AvatarVideoForm({
             hasVoiceover: !usesPrunaVoice && Boolean(selectedVoiceId),
             hasMusic: Boolean(musicId && musicId !== MUSIC_NONE_ID),
             hasCaptions: Boolean(captionId && captionId !== "off"),
+            pipelineVersion: isPipelineV2 ? 2 : 1,
+            ...(isPipelineV2 ? { musicSource: musicSettings.source ?? "ai" } : {}),
           }),
     [
+      isPipelineV2,
+      musicSettings.source,
       aspect,
       avatarQuality,
       captionId,
@@ -924,8 +931,8 @@ export function AvatarVideoForm({
                     selected={avatarQuality === option.id}
                     onSelect={() => setAvatarQuality(option.id)}
                     title={option.label}
-                    meta={option.resolutionLabel}
-                    description={option.description}
+                    meta={isPipelineV2 ? option.v2.resolutionLabel : option.resolutionLabel}
+                    description={isPipelineV2 ? option.v2.description : option.description}
                   />
                 ))}
               </div>
@@ -1309,7 +1316,14 @@ export function AvatarVideoForm({
                 className="mt-3 w-full accent-cv-accent"
               />
             </div>
-            <MusicDirectionFields value={musicSettings.palette ?? {}} disabled={!musicId}
+            {isPipelineV2 ? (
+              <MusicSourceField
+                value={musicSettings.source ?? "ai"}
+                disabled={!musicId}
+                onChange={(source) => setMusicSettings((current) => ({ ...current, source }))}
+              />
+            ) : null}
+            <MusicDirectionFields value={musicSettings.palette ?? {}} disabled={!musicId || (isPipelineV2 && musicSettings.source === "library")}
               onChange={(palette) => setMusicSettings((current) => ({ ...current, palette }))} />
             {musicPreviewError ? (
               <p role="alert" className="rounded-lg border border-cv-danger/30 bg-cv-danger/8 px-3 py-2 text-caption text-cv-danger">

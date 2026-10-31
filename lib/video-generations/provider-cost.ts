@@ -16,6 +16,7 @@ type CostRow = Pick<
   | "transcript"
   | "music_audio_url"
   | "music_duration_secs"
+  | "music_generation"
   | "video_duration_secs"
 > & { pipeline_version?: number | null };
 
@@ -61,7 +62,8 @@ export function providerCostInputFromRow(row: CostRow, jobs: JobRow[]): Provider
       ? { characters: row.voice_character_count, modelId: row.voice_tts_model }
       : null,
     transcribedSeconds: row.transcript?.audioDurationSecs ?? 0,
-    musicSeconds: row.music_audio_url ? row.music_duration_secs ?? 0 : 0,
+    // Library tracks are free (no composition metadata); composed music is billed.
+    musicSeconds: row.music_audio_url && row.music_generation !== null ? row.music_duration_secs ?? 0 : 0,
     outputSeconds: row.video_duration_secs ?? 0,
   };
 }
@@ -76,7 +78,7 @@ export async function recordGenerationProviderCost(generationId: string): Promis
     const supabase = createAdminClient();
     const [{ data: row, error }, { data: jobs, error: jobsError }] = await Promise.all([
       supabase.from("video_generations")
-        .select("user_id, generator_family, video_type, duration_seconds, credit_cost, scenes, voice_character_count, voice_tts_model, transcript, music_audio_url, music_duration_secs, video_duration_secs, pipeline_version")
+        .select("user_id, generator_family, video_type, duration_seconds, credit_cost, scenes, voice_character_count, voice_tts_model, transcript, music_audio_url, music_duration_secs, music_generation, video_duration_secs, pipeline_version")
         .eq("id", generationId).single(),
       supabase.from("video_generation_jobs").select("job_key, model_id, provider").eq("generation_id", generationId),
     ]);

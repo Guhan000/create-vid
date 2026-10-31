@@ -2,8 +2,8 @@
 
 Quality pipeline, built in phases. Done: Phase 1 (foundation + Remotion polish),
 Phase 2 (natural duration), Phase 3 (UGC/3D single take), Phase 4 (Full AI on
-Pro), Phase 5 (continuity) and Phase 6 (genres, styles, scripts). AI Clip was
-removed from the plan; Phase 8 (credits/copy) is next. Everything is behind a per-row `pipeline_version`; v1 output is unchanged.
+Pro), Phase 5 (continuity), Phase 6 (genres, styles, scripts) and Phase 8
+(credits, music choice, copy). Phase 7 (AI Clip) is out of scope for now. Everything is behind a per-row `pipeline_version`; v1 output is unchanged.
 
 ## Phase 1: what changed (v2 rows only)
 - **Paired transitions** (`lib/remotion/presentations.ts`): outgoing and incoming
@@ -122,6 +122,32 @@ they have no transition points until Phase 3 (single take + separate audio).
     call fails, the original opening is kept.
   - v1 scripts are unchanged (no genre, no reasoning, no hook check).
 
+## Phase 8: credits, music choice, copy
+- **v2 rate card** (`CREDIT_RATE_VERSION_V2 = "2026-11-01-v2"`, stored on each
+  charge). 30s totals with every option on:
+
+  | Mode | High | Ultra |
+  |---|---|---|
+  | Full AI | 550 | 950 |
+  | UGC | 600 | 900 |
+  | 3D | 650 | 975 |
+
+  60s and 90s are 2× and 3× those totals. Moving, stock and gameplay keep the
+  v1 rates, and v1 rows keep the v1 rate card unchanged.
+- **Music source** (v2, music picker): "AI-composed" (charged, the default) or
+  "Library track". A library track is played as-is: no ElevenLabs call, no
+  music credit line, and $0 in provider cost.
+- **Margins:** `npm run billing:margin` covers the v2 modes. At Starter yearly,
+  the lowest credit value, with 60s videos and every option on, the v2 baseline
+  margin is about 58-62%. Tests require it to stay above 50% at every length
+  and positive under stress.
+- **Copy:** credit line details and the quality cards name the v2 models
+  (768p HD / 1080p) for v2 users.
+- **Public SEO/compare pages** still describe v1 (720p/1080p and v1 credit
+  costs) because v1 is what every customer gets. Update them when
+  `VIDEO_PIPELINE_V2=on`: `app/components/seo/content/avatar.ts` and
+  `talking-character.ts` (quality hints and the `COST_60` figures).
+
 ## Owner steps (in order)
 1. **Migrations** (SQL editor, dev first, then prod before merging):
    `supabase/migrations/20261101120000_pipeline_v2_foundation.sql`, then
@@ -153,6 +179,9 @@ they have no transition points until Phase 3 (single take + separate audio).
 6. **Style thumbnails** (Phase 6): `REPLICATE_API_TOKEN=... node scripts/generate-style-thumbnails.mjs`
    (~$0.30), then upload the WebPs to `video-style/`. Until then the new style
    cards show a placeholder.
+
+7. **Go live for everyone:** set `VIDEO_PIPELINE_V2=on`, then update the SEO
+   copy listed under Phase 8.
 
 ## Verify
 - `npm run test:pipeline-v2` (unit), `npm run test:video-render` (real Chromium:

@@ -14,6 +14,15 @@ const modes = [
   ['Avatar 1080p', { family: 'avatar', avatarQuality: 'ultra_high' }],
   ['Character 720p', { family: 'talking_character', talkingCharacterQuality: 'high' }],
   ['Character 1080p', { family: 'talking_character', talkingCharacterQuality: 'ultra_high' }],
+  // Pipeline v2 rate card (Pruna Pro models, natural duration, library music option).
+  ['v2 Moving low', { family: 'faceless', videoType: 'moving', imageQuality: 'low', pipelineVersion: 2 }],
+  ['v2 Full AI 768p', { family: 'faceless', videoType: 'full_ai', fullAiQuality: 'high', pipelineVersion: 2 }],
+  ['v2 Full AI 1080p', { family: 'faceless', videoType: 'full_ai', fullAiQuality: 'ultra_high', pipelineVersion: 2 }],
+  ['v2 UGC 768p', { family: 'avatar', avatarQuality: 'high', pipelineVersion: 2 }],
+  ['v2 UGC 1080p', { family: 'avatar', avatarQuality: 'ultra_high', pipelineVersion: 2 }],
+  ['v2 3D 768p', { family: 'talking_character', talkingCharacterQuality: 'high', pipelineVersion: 2 }],
+  ['v2 3D 1080p', { family: 'talking_character', talkingCharacterQuality: 'ultra_high', pipelineVersion: 2 }],
+  ['v2 Full AI 768p library music', { family: 'faceless', videoType: 'full_ai', fullAiQuality: 'high', pipelineVersion: 2, musicSource: 'library' }],
 ];
 const pct = n => `${(100*n).toFixed(1)}%`;
 const money = n => `$${n.toFixed(2)}`;

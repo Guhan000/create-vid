@@ -1,7 +1,7 @@
 import { composeBackgroundMusicToMp3 } from "@/lib/elevenlabs/music";
 import { buildGenerationAssetKey, contentVersion, versionedFilename } from "@/lib/r2/object-keys";
 import { uploadPublicMp3 } from "@/lib/r2/upload-public-mp3";
-import { getMusicTrackById, normalizeMusicSettings, type MusicSettings, type MusicTrack } from "./catalog";
+import { getMusicTrackById, normalizeMusicSettings, resolveMusicAssetUrl, type MusicSettings, type MusicTrack } from "./catalog";
 import {
   buildMusicCompositionPlan,
   parseMusicPalette,
@@ -141,6 +141,9 @@ export async function generateAndPersistBackgroundMusic(params: {
   if (!track) {
     return null;
   }
+  // Pipeline v2 "library": the catalog track is played as-is (no composition,
+  // no credits). The renderer loops it under the narration with fades.
+  if (params.musicSettings?.source === "library") return libraryTrackResult(track);
 
   const modelId = musicModel();
   const userPalette = normalizeMusicSettings(params.musicSettings).palette;
@@ -231,5 +234,20 @@ export async function generateAndPersistBackgroundMusic(params: {
     audioObjectKey: objectKey,
     contentType: "audio/mpeg",
     durationSeconds: musicDurationSeconds,
+  };
+}
+
+/** A library track used as-is; its public URL comes from the music library base. */
+export function libraryTrackResult(track: { id: string; assetKey: string; durationSeconds: number }): BackgroundMusicStepResult {
+  const audioUrl = resolveMusicAssetUrl(track.assetKey);
+  if (!audioUrl) {
+    throw new Error("Library music needs MUSIC_LIBRARY_BASE_URL or R2_PUBLIC_BASE_URL to be configured.");
+  }
+  return {
+    trackId: track.id,
+    audioUrl,
+    audioObjectKey: track.assetKey,
+    contentType: "audio/mpeg",
+    durationSeconds: track.durationSeconds,
   };
 }

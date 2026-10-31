@@ -147,6 +147,8 @@ export type CreditTransactionType = "grant" | "debit" | "refund" | "adjustment";
 export type VideoGenerationMusicSettings = {
   volume: number;
   palette?: import("@/lib/music/composition-plan").MusicPalette;
+  /** Pipeline v2: library track as-is (free) or AI-composed (charged). */
+  source?: "library" | "ai";
 };
 
 export type VideoGenerationCaptionSettings = {

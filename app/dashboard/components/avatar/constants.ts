@@ -15,6 +15,8 @@ export const AVATAR_QUALITY_OPTIONS: {
   description: string;
   resolutionLabel: string;
   modelLabel: string;
+  /** Pipeline v2 (Pruna P-Video 2 Pro Avatar, one continuous take) copy. */
+  v2: { description: string; resolutionLabel: string; modelLabel: string };
 }[] = [
   {
     id: "high",
@@ -22,6 +24,7 @@ export const AVATAR_QUALITY_OPTIONS: {
     description: "Fast, cost-efficient clips for social videos.",
     resolutionLabel: "720p",
     modelLabel: "Pruna p-video-avatar",
+    v2: { description: "One continuous HD take with natural lip sync and camera changes.", resolutionLabel: "768p HD", modelLabel: "Pruna P-Video 2 Pro Avatar" },
   },
   {
     id: "ultra_high",
@@ -29,6 +32,7 @@ export const AVATAR_QUALITY_OPTIONS: {
     description: "Sharper lip-sync and detail, best when the creator or character image is high quality.",
     resolutionLabel: "1080p",
     modelLabel: "Pruna p-video-avatar",
+    v2: { description: "Full HD continuous take: the sharpest lips, eyes and detail.", resolutionLabel: "1080p", modelLabel: "Pruna P-Video 2 Pro Avatar" },
   },
 ];
 

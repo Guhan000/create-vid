@@ -169,12 +169,15 @@ export async function requestGameplayVideoGeneration(input: {
     hasVoiceover: Boolean(elevenLabsVoiceId),
     hasMusic: Boolean(musicTrackId),
     hasCaptions: Boolean(captionStyleId && captionStyleId !== "off"),
+    pipelineVersion,
+    ...(pipelineVersion === 2 ? { musicSource: musicSettings.source } : {}),
   });
   const charge = await createGenerationWithCredits({
     userId: user.id,
     generationId,
     amount: creditEstimate.total,
     lines: creditEstimate.lines,
+    rateVersion: creditEstimate.rateVersion,
     generation: {
       status: "running",
       current_step: "scripting",

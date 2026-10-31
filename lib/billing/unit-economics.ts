@@ -33,7 +33,9 @@ export function estimateServiceCost(input: CreditEstimateInput, sceneCount: numb
   const proImage = 0.03 + (assumptions.imageMegapixels - 1) * 0.015;
   const maxImage = 0.07 + (assumptions.imageMegapixels - 1) * 0.03;
   let visuals = 0;
-  if (input.family === "faceless") {
+  if (input.pipelineVersion === 2) {
+    visuals = v2Visuals(input, sceneCount, assumptions, proImage, maxImage);
+  } else if (input.family === "faceless") {
     if (input.videoType === "moving") {
       visuals = sceneCount * (input.imageQuality === "ultra_high" ? maxImage : input.imageQuality === "high" ? proImage : 0.003);
     } else if (input.videoType === "full_ai") {
@@ -48,18 +50,62 @@ export function estimateServiceCost(input: CreditEstimateInput, sceneCount: numb
     // images; manual speech uses one image but can synthesize speech twice.
     if (input.family === "talking_character") visuals += sceneCount * maxImage;
   }
-  const voiceMultiplier = input.family === "talking_character" ? 2 : 1;
+  // v1 3D synthesizes speech per scene and again for manual voice; v2 is one take.
+  const voiceMultiplier = input.family === "talking_character" && input.pipelineVersion !== 2 ? 2 : 1;
   // $0.10/1K chars budgets for expressive v3, even when Turbo is cheaper.
   const voice = input.hasVoiceover ? minutes * assumptions.narrationCharactersPerMinute / 1000 * 0.10 * voiceMultiplier : 0;
   // The pipeline transcribes narration even when captions are disabled.
   const transcription = input.hasVoiceover ? minutes * 0.22 / 60 : 0;
-  const music = input.hasMusic ? minutes * 0.15 : 0;
+  // A v2 library track is played as-is: no composition cost.
+  const music = input.hasMusic && !(input.pipelineVersion === 2 && input.musicSource === "library") ? minutes * 0.15 : 0;
   const script = minutes * assumptions.scriptAndDirectionPerMinute;
   const infrastructure = minutes * assumptions.renderStorageQueuePerMinute;
   const renderLicense = 0.01; // Monthly minimum is a separate fixed-overhead floor.
   const direct = visuals + voice + transcription + music + script + infrastructure + renderLicense;
   return { visuals, voice, transcription, music, script, infrastructure, renderLicense,
     direct, budgeted: direct * (1 + assumptions.extraPaidWorkFraction) };
+}
+
+/** Pruna v2 rates (docs.api.pruna.ai, cost mode), USD per returned second. */
+const V2_RATES = {
+  proClip: { high: 0.025, ultra_high: 0.045 },
+  proAvatar: { high: 0.04, ultra_high: 0.06 },
+  referenceImage: 0.005,
+  /** Pro clips are whole seconds, at least 5s, sized to the window + 0.75s. */
+  clipMarginSeconds: 1.25,
+  /** Natural duration may run up to 7s past the selected tier. */
+  overrunSeconds: 7,
+} as const;
+
+function v2Visuals(
+  input: CreditEstimateInput,
+  sceneCount: number,
+  assumptions: (typeof COST_SCENARIOS)[CostScenario],
+  proImage: number,
+  maxImage: number,
+): number {
+  const seconds = input.durationSeconds + V2_RATES.overrunSeconds;
+  if (input.family === "faceless") {
+    if (input.videoType === "moving") {
+      return sceneCount * (input.imageQuality === "ultra_high" ? maxImage : input.imageQuality === "high" ? proImage : 0.003);
+    }
+    if (input.videoType === "full_ai") {
+      const ultra = input.fullAiQuality === "ultra_high";
+      const clipSeconds = seconds + sceneCount * V2_RATES.clipMarginSeconds;
+      // Scene images + one character sheet + up to 3 reference images per clip.
+      return (sceneCount + 1) * (ultra ? maxImage : proImage)
+        + clipSeconds * (ultra ? V2_RATES.proClip.ultra_high : V2_RATES.proClip.high)
+        + sceneCount * 3 * V2_RATES.referenceImage;
+    }
+    return 0;
+  }
+  if (input.family === "avatar" || input.family === "talking_character") {
+    const ultra = input.family === "avatar" ? input.avatarQuality === "ultra_high" : input.talkingCharacterQuality === "ultra_high";
+    // One continuous take; 3D adds one character image.
+    return seconds * assumptions.presenterDurationMultiplier * (ultra ? V2_RATES.proAvatar.ultra_high : V2_RATES.proAvatar.high)
+      + (input.family === "talking_character" ? maxImage : 0);
+  }
+  return 0;
 }
 
 export function estimateContribution(input: {

@@ -405,47 +405,6 @@ export async function retryVideoGeneration(
     source.generator_family === "gameplay" ? gameplayClip?.gameId ?? null : null;
   const gameplayClipId =
     source.generator_family === "gameplay" ? gameplayClip?.id ?? null : null;
-  const creditEstimate =
-    source.generator_family === "avatar"
-      ? estimateVideoCredits({
-          family: "avatar",
-          durationSeconds: source.duration_seconds,
-          aspect: source.aspect,
-          avatarQuality: avatarQuality ?? "high",
-          hasVoiceover: Boolean(source.voice_id),
-          hasMusic: Boolean(source.music_track_id),
-          hasCaptions: Boolean(source.caption_style_id && source.caption_style_id !== "off"),
-        })
-      : source.generator_family === "talking_character"
-        ? estimateVideoCredits({
-            family: "talking_character",
-            durationSeconds: source.duration_seconds,
-            aspect: source.aspect,
-            talkingCharacterQuality: talkingCharacterQuality ?? "high",
-            hasVoiceover: Boolean(source.voice_id),
-            hasMusic: Boolean(source.music_track_id),
-            hasCaptions: Boolean(source.caption_style_id && source.caption_style_id !== "off"),
-          })
-        : source.generator_family === "gameplay"
-          ? estimateVideoCredits({
-              family: "gameplay",
-              durationSeconds: source.duration_seconds,
-              aspect: "9:16",
-              hasVoiceover: Boolean(source.voice_id),
-              hasMusic: Boolean(source.music_track_id),
-              hasCaptions: Boolean(source.caption_style_id && source.caption_style_id !== "off"),
-            })
-          : estimateVideoCredits({
-              family: "faceless",
-              videoType: source.video_type ?? "moving",
-              durationSeconds: source.duration_seconds,
-              aspect: source.aspect,
-              imageQuality,
-              fullAiQuality,
-              hasVoiceover: Boolean(source.voice_id),
-              hasMusic: Boolean(source.music_track_id),
-              hasCaptions: Boolean(source.caption_style_id && source.caption_style_id !== "off"),
-            });
   // A retry is a new generation: it re-resolves the pipeline version, keeping
   // the original transition choice and toggles.
   const retryMode =
@@ -469,11 +428,58 @@ export async function retryVideoGeneration(
   if (source.voice_engine === "pruna" && pipelineVersion !== 2) {
     return { ok: false, error: "This video used a CreatVid voice. Create it again with an ElevenLabs voice." };
   }
+  const pricing = { pipelineVersion, ...(pipelineVersion === 2 ? { musicSource: source.music_settings?.source } : {}) };
+  const creditEstimate =
+    source.generator_family === "avatar"
+      ? estimateVideoCredits({
+          ...pricing,
+          family: "avatar",
+          durationSeconds: source.duration_seconds,
+          aspect: source.aspect,
+          avatarQuality: avatarQuality ?? "high",
+          hasVoiceover: Boolean(source.voice_id),
+          hasMusic: Boolean(source.music_track_id),
+          hasCaptions: Boolean(source.caption_style_id && source.caption_style_id !== "off"),
+        })
+      : source.generator_family === "talking_character"
+        ? estimateVideoCredits({
+          ...pricing,
+            family: "talking_character",
+            durationSeconds: source.duration_seconds,
+            aspect: source.aspect,
+            talkingCharacterQuality: talkingCharacterQuality ?? "high",
+            hasVoiceover: Boolean(source.voice_id),
+            hasMusic: Boolean(source.music_track_id),
+            hasCaptions: Boolean(source.caption_style_id && source.caption_style_id !== "off"),
+          })
+        : source.generator_family === "gameplay"
+          ? estimateVideoCredits({
+          ...pricing,
+              family: "gameplay",
+              durationSeconds: source.duration_seconds,
+              aspect: "9:16",
+              hasVoiceover: Boolean(source.voice_id),
+              hasMusic: Boolean(source.music_track_id),
+              hasCaptions: Boolean(source.caption_style_id && source.caption_style_id !== "off"),
+            })
+          : estimateVideoCredits({
+          ...pricing,
+              family: "faceless",
+              videoType: source.video_type ?? "moving",
+              durationSeconds: source.duration_seconds,
+              aspect: source.aspect,
+              imageQuality,
+              fullAiQuality,
+              hasVoiceover: Boolean(source.voice_id),
+              hasMusic: Boolean(source.music_track_id),
+              hasCaptions: Boolean(source.caption_style_id && source.caption_style_id !== "off"),
+            });
   const charge = await createGenerationWithCredits({
     userId: user.id,
     generationId,
     amount: creditEstimate.total,
     lines: creditEstimate.lines,
+    rateVersion: creditEstimate.rateVersion,
     generation: {
       status: "running",
       current_step: "scripting",

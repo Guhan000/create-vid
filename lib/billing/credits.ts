@@ -20,6 +20,8 @@ export type BillingInterval = "monthly" | "yearly";
 // Credit enforcement is always active; only verified payments grant paid terms.
 
 export const CREDIT_RATE_VERSION = "2026-09-27";
+/** Pipeline v2 rates (Pruna Pro models, library music option). Saved on each charge. */
+export const CREDIT_RATE_VERSION_V2 = "2026-11-01-v2";
 export const MIN_GENERATION_CREDITS: Record<VideoGenerationDuration, number> = {
   30: 100, 60: 180, 90: 260,
 };
@@ -34,9 +36,19 @@ export type CreditLine = {
 export type CreditEstimate = {
   total: number;
   lines: CreditLine[];
+  /** Rate card the total was priced with (stored on the charge). */
+  rateVersion: string;
 };
 
-export type CreditEstimateInput =
+/** Options shared by every family (pipeline v2 pricing). */
+export type CreditEstimateOptions = {
+  /** 2 = quality pipeline rate card. */
+  pipelineVersion?: 1 | 2;
+  /** "library" uses a catalog track as-is (free); "ai" composes music (charged). */
+  musicSource?: "library" | "ai";
+};
+
+export type CreditEstimateInput = CreditEstimateOptions & (
   | {
       family: "faceless";
       videoType: VideoGenerationVideoTypeId;
@@ -73,7 +85,7 @@ export type CreditEstimateInput =
       hasVoiceover: boolean;
       hasMusic: boolean;
       hasCaptions: boolean;
-    };
+    });
 
 export const BILLING_PLANS: {
   id: BillingPlanId;
@@ -185,6 +197,27 @@ const VISUAL_CREDITS = {
   },
 } as const;
 
+/**
+ * Pipeline v2 visual credits ("middle" option, 2026-11-01). With every common
+ * option on, 30s totals are Full AI 550/950, UGC 600/900, 3D 650/975, and
+ * 60s/90s totals are 2×/3× the 30s totals (visual = total − common lines).
+ * Moving, stock and gameplay keep the v1 rates.
+ */
+const VISUAL_CREDITS_V2 = {
+  full_ai: {
+    high: { 30: 425, 60: 875, 90: 1325 },
+    ultra_high: { 30: 825, 60: 1675, 90: 2525 },
+  },
+  avatar: {
+    high: { 30: 475, 60: 975, 90: 1475 },
+    ultra_high: { 30: 775, 60: 1575, 90: 2375 },
+  },
+  talking_character: {
+    high: { 30: 525, 60: 1075, 90: 1625 },
+    ultra_high: { 30: 850, 60: 1725, 90: 2600 },
+  },
+} as const;
+
 export function getBillingPlan(planId: string | null | undefined) {
   return BILLING_PLANS.find((plan) => plan.id === planId) ?? null;
 }
@@ -214,6 +247,7 @@ function pushCommonLines(
     hasVoiceover: boolean;
     hasMusic: boolean;
     hasCaptions: boolean;
+    musicSource?: "library" | "ai";
   },
 ): void {
   const common = COMMON_CREDITS[input.durationSeconds];
@@ -237,11 +271,14 @@ function pushCommonLines(
       credits: common.voiceover,
     });
   }
-  if (input.hasMusic) {
+  // A library track is used as-is: no composition cost, no credit line.
+  if (input.hasMusic && input.musicSource !== "library") {
     lines.push({
       key: "music",
       label: "Background music",
-      detail: "Licensed/generated background music mix.",
+      detail: input.musicSource === "ai"
+        ? "AI-composed music scored to your video."
+        : "Licensed/generated background music mix.",
       credits: common.music,
     });
   }
@@ -262,6 +299,7 @@ function addVisualLine(lines: CreditLine[], label: string, detail: string, credi
 
 export function estimateVideoCredits(input: CreditEstimateInput): CreditEstimate {
   const lines: CreditLine[] = [];
+  const v2 = input.pipelineVersion === 2;
   pushCommonLines(lines, input);
 
   if (input.family === "faceless") {
@@ -282,10 +320,14 @@ export function estimateVideoCredits(input: CreditEstimateInput): CreditEstimate
       addVisualLine(
         lines,
         "Full AI video model",
-        quality === "high"
-          ? "FLUX 2 Pro frames plus Pruna P-Video 720p clips."
-          : "FLUX 2 Max frames plus Pruna P-Video 1080p clips.",
-        VISUAL_CREDITS.full_ai[quality][input.durationSeconds],
+        v2
+          ? quality === "high"
+            ? "FLUX 2 Pro frames plus Pruna P-Video 2 Pro 768p clips with scene sound."
+            : "FLUX 2 Max frames plus Pruna P-Video 2 Pro clips upscaled to 1080p."
+          : quality === "high"
+            ? "FLUX 2 Pro frames plus Pruna P-Video 720p clips."
+            : "FLUX 2 Max frames plus Pruna P-Video 1080p clips.",
+        (v2 ? VISUAL_CREDITS_V2 : VISUAL_CREDITS).full_ai[quality][input.durationSeconds],
       );
     } else {
       addVisualLine(lines, "Stock footage", "Pexels/Pixabay stock assembly.", 0);
@@ -296,10 +338,14 @@ export function estimateVideoCredits(input: CreditEstimateInput): CreditEstimate
     addVisualLine(
       lines,
       "UGC video model",
-      input.avatarQuality === "high"
-        ? "Pruna P-Video Avatar 720p."
-        : "Pruna P-Video Avatar 1080p.",
-      VISUAL_CREDITS.avatar[input.avatarQuality][input.durationSeconds],
+      v2
+        ? input.avatarQuality === "high"
+          ? "Pruna P-Video 2 Pro Avatar 768p, one continuous take."
+          : "Pruna P-Video 2 Pro Avatar 1080p, one continuous take."
+        : input.avatarQuality === "high"
+          ? "Pruna P-Video Avatar 720p."
+          : "Pruna P-Video Avatar 1080p.",
+      (v2 ? VISUAL_CREDITS_V2 : VISUAL_CREDITS).avatar[input.avatarQuality][input.durationSeconds],
     );
   }
 
@@ -307,10 +353,14 @@ export function estimateVideoCredits(input: CreditEstimateInput): CreditEstimate
     addVisualLine(
       lines,
       "3D character video model",
-      input.talkingCharacterQuality === "high"
-        ? "FLUX 2 Max character images plus Pruna P-Video Avatar 720p."
-        : "FLUX 2 Max character images plus Pruna P-Video Avatar 1080p.",
-      VISUAL_CREDITS.talking_character[input.talkingCharacterQuality][
+      v2
+        ? input.talkingCharacterQuality === "high"
+          ? "FLUX 2 Max character image plus Pruna P-Video 2 Pro Avatar 768p, one take."
+          : "FLUX 2 Max character image plus Pruna P-Video 2 Pro Avatar 1080p, one take."
+        : input.talkingCharacterQuality === "high"
+          ? "FLUX 2 Max character images plus Pruna P-Video Avatar 720p."
+          : "FLUX 2 Max character images plus Pruna P-Video Avatar 1080p.",
+      (v2 ? VISUAL_CREDITS_V2 : VISUAL_CREDITS).talking_character[input.talkingCharacterQuality][
         input.durationSeconds
       ],
     );
@@ -326,5 +376,5 @@ export function estimateVideoCredits(input: CreditEstimateInput): CreditEstimate
       credits: minimum - subtotal,
     });
   }
-  return { total: Math.max(subtotal, minimum), lines };
+  return { total: Math.max(subtotal, minimum), lines, rateVersion: v2 ? CREDIT_RATE_VERSION_V2 : CREDIT_RATE_VERSION };
 }

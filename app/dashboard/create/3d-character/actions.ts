@@ -174,12 +174,15 @@ export async function requestTalkingCharacterVideoGeneration(input: {
     hasVoiceover: Boolean(elevenLabsVoiceId),
     hasMusic: Boolean(musicTrackId),
     hasCaptions: Boolean(captionStyleId && captionStyleId !== CAPTION_OFF_ID),
+    pipelineVersion,
+    ...(pipelineVersion === 2 ? { musicSource: musicSettings.source } : {}),
   });
   const charge = await createGenerationWithCredits({
     userId: user.id,
     generationId,
     amount: creditEstimate.total,
     lines: creditEstimate.lines,
+    rateVersion: creditEstimate.rateVersion,
     generation: {
       status: "running",
       current_step: "scripting",

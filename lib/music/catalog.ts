@@ -26,6 +26,11 @@ export type MusicSettings = {
   volume: number;
   /** Optional per-video direction; absent preserves the original preset behavior. */
   palette?: import("./composition-plan").MusicPalette;
+  /**
+   * Pipeline v2: "library" plays the catalog track as-is (free); "ai" composes
+   * music for this video (charged). Absent = legacy behavior (composed).
+   */
+  source?: "library" | "ai";
 };
 
 export const DEFAULT_MUSIC_SETTINGS: MusicSettings = {
@@ -39,9 +44,11 @@ export function normalizeMusicSettings(
   const palette = settings?.palette === undefined
     ? undefined
     : parseMusicPalette(settings.palette);
+  const source = settings?.source === "library" || settings?.source === "ai" ? settings.source : undefined;
   return {
     volume: Number.isFinite(volume) ? Math.max(0, Math.min(1, volume)) : 0.2,
     ...(palette && Object.keys(palette).length ? { palette } : {}),
+    ...(source ? { source } : {}),
   };
 }
 

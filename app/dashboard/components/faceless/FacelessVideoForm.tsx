@@ -69,6 +69,7 @@ import {
 } from "@/app/dashboard/components/create/ui";
 import { useCreditBalance } from "@/app/dashboard/components/create/useCreditBalance";
 import { usePipelineVersion } from "@/app/dashboard/components/create/usePipelineVersion";
+import { MusicSourceField } from "@/app/dashboard/components/create/MusicSourceField";
 import {
   ToggleRow,
   TransitionPresetGrid,
@@ -1019,6 +1020,8 @@ export function FacelessVideoForm({
             hasVoiceover: Boolean(selectedVoiceId),
             hasMusic: Boolean(musicId && musicId !== MUSIC_NONE_ID),
             hasCaptions: Boolean(captionId && captionId !== "off"),
+            pipelineVersion: isPipelineV2 ? 2 : 1,
+            ...(isPipelineV2 ? { musicSource: musicSettings.source ?? "ai" } : {}),
           })
         : estimateVideoCredits({
             family: "faceless",
@@ -1030,8 +1033,12 @@ export function FacelessVideoForm({
             hasVoiceover: Boolean(selectedVoiceId),
             hasMusic: Boolean(musicId && musicId !== MUSIC_NONE_ID),
             hasCaptions: Boolean(captionId && captionId !== "off"),
+            pipelineVersion: isPipelineV2 ? 2 : 1,
+            ...(isPipelineV2 ? { musicSource: musicSettings.source ?? "ai" } : {}),
           }),
     [
+      isPipelineV2,
+      musicSettings.source,
       aspect,
       captionId,
       durationSeconds,
@@ -1349,8 +1356,8 @@ export function FacelessVideoForm({
                       selected={fullAiQuality === option.id}
                       onSelect={() => setFullAiQuality(option.id)}
                       title={option.label}
-                      meta={option.resolutionLabel}
-                      description={`${option.description}`}
+                      meta={isPipelineV2 ? option.v2.resolutionLabel : option.resolutionLabel}
+                      description={isPipelineV2 ? option.v2.description : option.description}
                     />
                   ))}
                 </div>
@@ -1897,9 +1904,16 @@ export function FacelessVideoForm({
                 className="mt-3 w-full accent-cv-accent"
               />
             </div>
+            {isPipelineV2 ? (
+              <MusicSourceField
+                value={musicSettings.source ?? "ai"}
+                disabled={!musicId}
+                onChange={(source) => setMusicSettings((current) => ({ ...current, source }))}
+              />
+            ) : null}
             <MusicDirectionFields
               value={musicSettings.palette ?? {}}
-              disabled={!musicId}
+              disabled={!musicId || (isPipelineV2 && musicSettings.source === "library")}
               onChange={(palette) => setMusicSettings((current) => ({ ...current, palette }))}
             />
             {musicPreviewError ? (
