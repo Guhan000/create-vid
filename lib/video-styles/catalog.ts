@@ -46,7 +46,6 @@ export const VIDEO_STYLE_OPTIONS: VideoStyleOption[] = [
       "gritty street",
       "street gritty",
       "photographic",
-      "documentary",
       "warm-documentary",
       "warm documentary",
       "luxury-product",
@@ -117,7 +116,7 @@ export const VIDEO_STYLE_OPTIONS: VideoStyleOption[] = [
       "Maintain one surreal logic across scenes: recurring symbols, coherent impossible physics, consistent dream palette, repeated spatial motifs, and stable subject identity.",
     replicatePrompt:
       "surreal cinematic image, dreamlike atmosphere, coherent impossible environment, symbolic objects, refined composition, consistent palette",
-    aliases: ["watercolor-storybook", "watercolor storybook", "watercolor art", "nature organic"],
+    aliases: ["nature organic"],
   },
   {
     id: "vintage-film",
@@ -130,7 +129,7 @@ export const VIDEO_STYLE_OPTIONS: VideoStyleOption[] = [
       "Preserve vintage film continuity: same film stock look, grain strength, halation, color cast, era-specific props, wardrobe logic, and practical lighting.",
     replicatePrompt:
       "vintage film still, analog grain, soft halation, nostalgic color cast, practical lighting, cohesive film stock look, no text overlay",
-    aliases: ["retro-vhs", "retro vhs", "retro", "vhs"],
+    aliases: ["retro"],
   },
   {
     id: "minimalist",
@@ -158,6 +157,139 @@ export const VIDEO_STYLE_OPTIONS: VideoStyleOption[] = [
       "high-quality pixel art frame, crisp pixel grid, limited palette, readable silhouettes, retro game scene, consistent pixel density",
     aliases: ["retro-game", "retro game", "minecraft", "lofi-cozy", "lo-fi cozy", "pastel-3d", "pastel 3d", "3d glossy", "pastel soft", "sports-hype", "sports hype"],
   },
+  // Added with the pipeline v2 genre presets (2026-11). Thumbnails:
+  // scripts/generate-style-thumbnails.mjs (owner-run).
+  {
+    id: "3d-animated",
+    label: "3D Animated",
+    category: "illustrated",
+    description: "Polished feature-animation look: rounded forms, expressive characters, soft light.",
+    visualPrompt:
+      "high-end 3D animated film frame, stylized appealing characters, rounded forms, expressive faces, soft global illumination, subsurface skin, vibrant but balanced palette, clean shapes",
+    continuityPrompt:
+      "Keep one 3D animation language: same character proportions, shading model, materials, palette and soft lighting setup in every scene.",
+    replicatePrompt:
+      "stylized 3D animated movie still, appealing character design, soft global illumination, subsurface scattering, vibrant palette, clean render",
+    aliases: ["3d-cartoon", "3d cartoon", "animated"],
+  },
+  {
+    id: "watercolor",
+    label: "Watercolor",
+    category: "illustrated",
+    description: "Soft hand-painted washes, paper texture and gentle storybook color.",
+    visualPrompt:
+      "watercolor illustration, soft translucent washes, visible paper texture, gentle bleeding edges, delicate linework, airy storybook palette",
+    continuityPrompt:
+      "Maintain one watercolor treatment: same paper texture, wash density, edge softness, line weight and pastel palette across scenes.",
+    replicatePrompt:
+      "watercolor painting, soft washes, paper texture, delicate ink lines, storybook illustration, gentle palette",
+    aliases: ["watercolor-storybook", "watercolor storybook", "watercolor art"],
+  },
+  {
+    id: "comic-book",
+    label: "Comic Book",
+    category: "illustrated",
+    description: "Bold ink lines, halftone shading and punchy panel energy.",
+    visualPrompt:
+      "comic book panel art, bold black ink outlines, halftone dot shading, flat saturated colors, dynamic poses, dramatic angles, graphic novel energy",
+    continuityPrompt:
+      "Keep one comic language: same ink weight, halftone pattern, flat color palette and character model sheet across scenes.",
+    replicatePrompt:
+      "comic book illustration, bold ink lines, halftone shading, flat vivid colors, dynamic composition, no speech bubbles, no text",
+    aliases: ["comic", "graphic novel"],
+  },
+  {
+    id: "dark-fantasy",
+    label: "Dark Fantasy",
+    category: "illustrated",
+    description: "Moody mythic worlds, fog, candlelight and ancient mystery.",
+    visualPrompt:
+      "dark fantasy concept art, moody atmosphere, drifting fog, candlelight and moonlight, ancient architecture, mythic creatures, desaturated palette with warm accents, painterly detail",
+    continuityPrompt:
+      "Preserve one dark fantasy world: same fog density, light sources, architecture motifs, creature design and muted palette in every scene.",
+    replicatePrompt:
+      "dark fantasy art, moody fog, candlelight, ancient ruins, mythic atmosphere, painterly detail, muted palette",
+    aliases: ["gothic", "dark-fantasy-art"],
+  },
+  {
+    id: "documentary",
+    label: "Documentary",
+    category: "cinematic",
+    description: "Natural photojournalism: real places, honest light, observational framing.",
+    visualPrompt:
+      "documentary photojournalism frame, natural available light, real locations, candid observational composition, authentic textures, subtle film grain, honest color",
+    continuityPrompt:
+      "Keep a documentary look: consistent available-light quality, lens length, color honesty and location geography across scenes.",
+    replicatePrompt:
+      "documentary photo, natural light, candid composition, real location, authentic detail, subtle grain",
+    aliases: ["photojournalism"],
+  },
+  {
+    id: "film-noir",
+    label: "Film Noir",
+    category: "retro",
+    description: "High-contrast black and white, hard shadows and smoky intrigue.",
+    visualPrompt:
+      "film noir frame, high-contrast black and white, hard low-key lighting, venetian blind shadows, wet streets, smoke, 1940s mood, dramatic silhouettes",
+    continuityPrompt:
+      "Hold one noir look: black and white only, same hard key light direction, shadow patterns, era props and wardrobe in every scene.",
+    replicatePrompt:
+      "film noir still, black and white, hard shadows, low-key lighting, smoky 1940s atmosphere, dramatic silhouettes",
+    aliases: ["noir", "black and white"],
+  },
+  {
+    id: "paper-cutout",
+    label: "Paper Cutout",
+    category: "illustrated",
+    description: "Layered craft paper, soft shadows and handmade charm.",
+    visualPrompt:
+      "layered paper cutout diorama, craft paper textures, visible cut edges, soft drop shadows between layers, handmade charm, warm studio light",
+    continuityPrompt:
+      "Keep one paper craft style: same paper stocks, layer depth, edge cuts, shadow softness and palette across scenes.",
+    replicatePrompt:
+      "paper cutout art, layered craft paper diorama, soft shadows, handmade texture, warm light",
+    aliases: ["papercraft", "paper craft"],
+  },
+  {
+    id: "oil-painting",
+    label: "Oil Painting",
+    category: "illustrated",
+    description: "Classical brushwork, rich pigments and museum-grade light.",
+    visualPrompt:
+      "classical oil painting, visible impasto brushstrokes, rich pigments, chiaroscuro lighting, canvas texture, old masters composition",
+    continuityPrompt:
+      "Maintain one painterly treatment: same brushwork scale, canvas texture, pigment palette and directional light in every scene.",
+    replicatePrompt:
+      "oil painting, visible brushstrokes, rich pigments, chiaroscuro, canvas texture, classical composition",
+    aliases: ["oil painting", "classical painting"],
+  },
+  {
+    id: "pencil-sketch",
+    label: "Pencil Sketch",
+    category: "illustrated",
+    description: "Graphite lines, cross-hatching and sketchbook texture.",
+    visualPrompt:
+      "graphite pencil sketch, expressive linework, cross-hatching, smudged shading, sketchbook paper texture, monochrome with subtle warmth",
+    continuityPrompt:
+      "Keep one sketch style: same line weight, hatching density, paper texture and monochrome tone in every scene.",
+    replicatePrompt:
+      "pencil sketch, graphite lines, cross-hatching, sketchbook paper, monochrome drawing",
+    aliases: ["sketch", "pencil drawing"],
+  },
+  {
+    id: "retro-vhs",
+    label: "Retro VHS",
+    category: "retro",
+    description: "80s/90s camcorder look: tape noise, bloom and nostalgic color.",
+    visualPrompt:
+      "retro VHS camcorder frame, analog tape noise, chromatic bleed, soft bloom, scan lines, saturated 80s-90s colors, home-video nostalgia",
+    continuityPrompt:
+      "Preserve one VHS look: same tape noise level, color bleed, bloom, aspect framing and era props across scenes.",
+    replicatePrompt:
+      "retro VHS footage still, tape noise, color bleed, scan lines, soft bloom, 90s home video look, no text",
+    aliases: ["retro vhs", "vhs", "camcorder"],
+  },
+
 ];
 
 const STYLE_BY_ID = new Map(VIDEO_STYLE_OPTIONS.map((style) => [style.id, style]));

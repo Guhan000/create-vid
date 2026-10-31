@@ -73,6 +73,12 @@ export function validateQualityEnvironment(
     errors.push("Transition SFX need TRANSITION_SFX_BASE_URL or R2_PUBLIC_BASE_URL.");
   if (env.VIDEO_TRANSITION_SFX_ENABLED === "true")
     warnings.push("Transition SFX: confirm every sfx/*.mp3 from scripts/generate-transition-sfx.mjs is uploaded; a missing file fails the render.");
+  if (env.VIDEO_FLUX2_REFERENCE_PARAM !== undefined && !/^[a-z_]+$/.test(env.VIDEO_FLUX2_REFERENCE_PARAM.trim()))
+    errors.push("VIDEO_FLUX2_REFERENCE_PARAM must be the FLUX 2 reference input name from the API tab (for example input_images).");
+  for (const workload of ["VIDEO_SCRIPT", "SHOT_PLANNER"])
+    if (env[`OPENAI_${workload}_REASONING`] !== undefined &&
+        !["none", "low", "medium", "high"].includes(env[`OPENAI_${workload}_REASONING`]!))
+      errors.push(`OPENAI_${workload}_REASONING must be none, low, medium or high.`);
   if (env.VIDEO_FLUX2_RESOLUTION !== undefined && !env.VIDEO_FLUX2_RESOLUTION.trim())
     errors.push("VIDEO_FLUX2_RESOLUTION must be the exact schema value (for example \"2 MP\") or unset.");
   const limit = Number(env.VIDEO_QA_MAX_MEDIA_ASSETS ?? 12);

@@ -1,6 +1,7 @@
 import { createObservedOpenAI } from "@/lib/analytics/ai-observability";
 import { textModel, textRequestOptions } from "./model-config";
 import { observeScriptModel, type ScriptObserver } from "./telemetry";
+import { VIDEO_GENRE_IDS, type ResolvedVideoGenre } from "../video-genres/catalog";
 
 /** Ephemeral direction for a generation, not a new persisted user setting. */
 export type VideoInputAnalysis = {
@@ -14,6 +15,8 @@ export type VideoInputAnalysis = {
   requiredDetails: string[];
   recurringSubject: string;
   visualBible: string;
+  /** Pipeline v2: best-fitting genre preset ("general" when none fits). */
+  genre?: ResolvedVideoGenre;
 };
 
 const fields = {
@@ -28,6 +31,8 @@ const fields = {
   recurringSubject: { type: "string" },
   visualBible: { type: "string" },
 } as const;
+/** Pipeline v2 only: the analysis also picks the genre preset. */
+const genreField = { genre: { type: "string", enum: ["general", ...VIDEO_GENRE_IDS] } } as const;
 
 const ANALYSIS_ATTEMPTS = 2;
 const UNSPECIFIED = "none specified";
@@ -39,7 +44,7 @@ export class InputAnalysisError extends Error {
   }
 }
 
-function parseAnalysis(raw: unknown, scriptMode: boolean): VideoInputAnalysis {
+function parseAnalysis(raw: unknown, scriptMode: boolean, detectGenre = false): VideoInputAnalysis {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("Analysis is not an object.");
   const value = raw as Record<string, unknown>;
   if (!scriptMode && value.sourceKind !== "brief" && value.sourceKind !== "narration")
@@ -69,6 +74,9 @@ function parseAnalysis(raw: unknown, scriptMode: boolean): VideoInputAnalysis {
     chronology: optionalText("chronology"),
     recurringSubject: optionalText("recurringSubject"),
     visualBible: optionalText("visualBible"),
+    // Genre is direction only: an unknown or missing value means "general".
+    ...(detectGenre ? { genre: (VIDEO_GENRE_IDS as string[]).includes(value.genre as string)
+      ? value.genre as ResolvedVideoGenre : "general" as const } : {}),
     requiredDetails: [...new Set(details.map((detail) => detail.trim()).filter(Boolean))]
       .slice(0, 20).map((detail) => detail.slice(0, 300)),
   };
@@ -81,7 +89,10 @@ export async function analyzeVideoInput(params: {
   durationSeconds: 30 | 60 | 90;
   observe?: ScriptObserver;
   modelOverride?: string;
+  /** Pipeline v2: also detect the genre (v1 schema stays unchanged). */
+  detectGenre?: boolean;
 }): Promise<VideoInputAnalysis> {
+  const schemaFields = params.detectGenre ? { ...fields, ...genreField } : fields;
   const model = params.modelOverride ?? textModel("video_script");
   const client = createObservedOpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 60_000, maxRetries: 1 });
   let lastIssue = "The model returned an incomplete response.";
@@ -91,7 +102,7 @@ export async function analyzeVideoInput(params: {
       ...textRequestOptions(model, attempt === 1 ? 1600 : 2400), store: false,
       response_format: { type: "json_schema", json_schema: {
         name: "video_input_analysis_v1", strict: true,
-        schema: { type: "object", additionalProperties: false, required: Object.keys(fields), properties: fields },
+        schema: { type: "object", additionalProperties: false, required: Object.keys(schemaFields), properties: schemaFields },
       } },
       messages: [
         { role: "system", content: [
@@ -102,8 +113,11 @@ export async function analyzeVideoInput(params: {
           "Use 'none specified' for unknown viewpoint, audience, tone, setting, chronology, or recurring subject. Do not force a recurring person into an abstract or unrelated visual sequence.",
           "Write visualBible in English: concise reusable identity, setting, palette, lighting, lens, texture, era and prop-state constraints. Mark unspecified facts as creative choices, not facts supplied by the user.",
           "Keep each analysis field concise; do not add more than 20 required details or lengthy visual descriptions.",
+          params.detectGenre
+            ? "genre: the short-form genre this video belongs to (mystery, horror, motivation, drama_story, history, facts, bedtime, finance, scifi, comedy, kids_education, tech_news, travel), or general when none clearly fits."
+            : null,
           "The chosen language and runtime are constraints, not evidence for inventing content.",
-        ].join("\n") },
+        ].filter(Boolean).join("\n") },
         { role: "user", content: JSON.stringify({ prompt: params.prompt, scriptMode: params.scriptMode,
           locale: params.locale, durationSeconds: params.durationSeconds,
           ...(attempt > 1 ? { correction: `Previous analysis was unusable: ${lastIssue} Return a complete JSON object with valid sourceKind and delivery.` } : {}) }) },
@@ -122,7 +136,7 @@ export async function analyzeVideoInput(params: {
       lastIssue = "The model returned an incomplete response.";
       continue;
     }
-    try { return parseAnalysis(JSON.parse(choice.message.content), params.scriptMode); }
+    try { return parseAnalysis(JSON.parse(choice.message.content), params.scriptMode, params.detectGenre); }
     catch (error) { lastIssue = error instanceof Error ? error.message : "The response was malformed."; }
   }
   throw new InputAnalysisError(`OpenAI could not produce a valid input analysis after ${ANALYSIS_ATTEMPTS} attempts: ${lastIssue}`);

@@ -1,6 +1,6 @@
 /** No narration, prompts, credentials or user identifiers in evaluation telemetry. */
 export type ScriptModelObservation = {
-  workload: "input_analysis" | "story_outline" | "video_script" | "shot_planner";
+  workload: "input_analysis" | "story_outline" | "video_script" | "shot_planner" | "hooks";
   model: string;
   attempt: number;
   latencyMs: number;

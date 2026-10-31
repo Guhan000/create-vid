@@ -1,7 +1,9 @@
 # Video pipeline v2: rollout runbook
 
 Quality pipeline, built in phases. Done: Phase 1 (foundation + Remotion polish),
-Phase 2 (natural duration), Phase 3 (UGC/3D single take) and Phase 4 (Full AI on Pro). Everything is behind a per-row `pipeline_version`; v1 output is unchanged.
+Phase 2 (natural duration), Phase 3 (UGC/3D single take), Phase 4 (Full AI on
+Pro), Phase 5 (continuity) and Phase 6 (genres, styles, scripts). AI Clip was
+removed from the plan; Phase 8 (credits/copy) is next. Everything is behind a per-row `pipeline_version`; v1 output is unchanged.
 
 ## Phase 1: what changed (v2 rows only)
 - **Paired transitions** (`lib/remotion/presentations.ts`): outgoing and incoming
@@ -81,11 +83,51 @@ they have no transition points until Phase 3 (single take + separate audio).
   no music") plays at about −17 dB under the narration (form toggle, column
   `scene_sound`). These clips are not treated as speech, so transitions still overlap them.
 
+## Phase 5: continuity (v2 Moving / Full AI)
+- **Character sheet:** the input analysis records the story's recurring subject
+  (`recurring_subject`). If there is one, one FLUX 2 Max character sheet (front +
+  three-quarter view, plain background) becomes the visual anchor. It is never
+  reused as scene 1. No recurring subject means no sheet and no extra cost.
+- **Scene images** are conditioned on the sheet:
+  - Default: on Flux 3 (the existing reference path).
+  - To stay on the chosen FLUX 2 tier, set `VIDEO_FLUX2_REFERENCE_PARAM` to the
+    reference input name from the flux-2-pro/max API tab (e.g. `input_images`).
+- **Full AI clips** showing the subject use `prunaai/p-video-2-pro-reference`
+  (768p, cost mode): the scene image opens the clip and the sheet carries
+  identity. The next scene's image closes the clip when the shot plan connects
+  the two shots (plain Pro clips get that closing frame too). Reference images
+  cost $0.005 each and are included in `provider_cost_usd`.
+- Identity review: set `VIDEO_VISUAL_QA_ENABLED=true` with
+  `VIDEO_QA_PRE_RENDER_MODE=shadow` to record identity checks without blocking.
+
+## Phase 6: genres, styles, script quality (v2 Moving / Full AI)
+- **Genre picker**, before the style grid (Auto by default, free). 13 genres,
+  each a preset that sets:
+  - the hook, beat structure, ending and rules in the script prompt
+  - voice delivery when delivery is on Auto
+  - the transition when transitions are on Auto
+  - the colour grade
+  - which styles are marked "Suggested"
+
+  Auto takes the genre the input analysis detects; it is stored in `resolved_genre`.
+- **10 new visual styles** (20 total): 3D Animated, Watercolor, Comic Book, Dark
+  Fantasy, Documentary, Film Noir, Paper Cutout, Oil Painting, Pencil Sketch,
+  Retro VHS. The "documentary", "vhs" and "watercolor storybook" aliases now
+  point to the new styles.
+- **Scripts:**
+  - The script writer and shot planner reason at `low` (override with
+    `OPENAI_VIDEO_SCRIPT_REASONING` / `OPENAI_SHOT_PLANNER_REASONING`).
+  - A hook check scores the opening and rewrites only scene 1 when it scores
+    under 7/10. The rewrite must stay within ±15% length; otherwise, or if the
+    call fails, the original opening is kept.
+  - v1 scripts are unchanged (no genre, no reasoning, no hook check).
+
 ## Owner steps (in order)
 1. **Migrations** (SQL editor, dev first, then prod before merging):
    `supabase/migrations/20261101120000_pipeline_v2_foundation.sql`, then
    `supabase/migrations/20261101130000_duration_mode.sql`, then
-   `supabase/migrations/20261101140000_presenter_voice_engine_scene_sound.sql`.
+   `supabase/migrations/20261101140000_presenter_voice_engine_scene_sound.sql`, then
+   `supabase/migrations/20261101150000_genre_and_continuity.sql`.
 2. **Remotion site** (the composition changed): `npm run remotion:lambda:deploy-site`.
 3. **Env** (Cloudflare app + video workflow + executor; `.env.local` for dev):
    - `VIDEO_PIPELINE_V2=allowlist` and `VIDEO_PIPELINE_V2_USER_IDS=<your user id>`
@@ -108,6 +150,10 @@ they have no transition points until Phase 3 (single take + separate audio).
      (~$2), then upload the MP3s to `voice-previews/pruna/`. The picker
      works without them; it says previews aren't available yet.
 
+6. **Style thumbnails** (Phase 6): `REPLICATE_API_TOKEN=... node scripts/generate-style-thumbnails.mjs`
+   (~$0.30), then upload the WebPs to `video-style/`. Until then the new style
+   cards show a placeholder.
+
 ## Verify
 - `npm run test:pipeline-v2` (unit), `npm run test:video-render` (real Chromium:
   24fps paired whip-slide and hook card), plus the existing suites.
@@ -119,6 +165,10 @@ they have no transition points until Phase 3 (single take + separate audio).
   line, there is no slow-motion or frozen clip, long Full AI scenes cut to a
   second angle, gameplay over 30s changes clip instead of looping, and Auto
   length shows its confirm dialog before charging.
+- Phase 5-6 checks:
+  - A story with a recurring character keeps the same face and outfit across Full AI scenes.
+  - Picking Horror changes the hook, structure, voice, transition and grade.
+  - Auto detects the genre (check `resolved_genre`).
 - Phase 3-4 checks:
   - UGC/3D are one take with continuous lips across camera changes, and
     CreatVid voices speak each supported language.

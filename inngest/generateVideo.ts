@@ -34,6 +34,7 @@ import {
 } from "@/lib/video-workflow/errors";
 import { VIDEO_FPS } from "@/lib/remotion/composition-config";
 import { buildRenderProfile } from "@/lib/video-workflow/render-options";
+import { genreDeliveryStyle } from "@/lib/video-genres/catalog";
 import {
   CLIP_MARGIN_SECONDS,
   naturalClipPlan,
@@ -415,7 +416,7 @@ export default inngest.createFunction(
       userId,
       prompt,
       narrationLocale,
-      voiceDeliveryStyle = "auto",
+      voiceDeliveryStyle: requestedDeliveryStyle = "auto",
       generationMode,
       durationSeconds,
       scriptMode,
@@ -491,6 +492,9 @@ export default inngest.createFunction(
         }
       },
     );
+
+    // v2: when delivery is on Auto, the genre's delivery style is used.
+    const voiceDeliveryStyle = genreDeliveryStyle(requestedDeliveryStyle, scriptResult.genre);
 
     await step.run("persist-script", async () => {
       try {
@@ -778,6 +782,7 @@ export default inngest.createFunction(
                       aspectRatio: aspect,
                       imageQuality: sceneImageQuality,
                       referenceImages,
+                      ...(pipelineVersion === 2 ? { pipelineVersion: 2 as const } : {}),
                     });
                   } catch (error) {
                     const nonRetriable = toNonRetriableImageError(error);

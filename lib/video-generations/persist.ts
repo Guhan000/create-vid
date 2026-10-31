@@ -78,6 +78,9 @@ export async function persistScriptResult(
       final_quality_report: null,
       music_generation: null,
       scenes: scenesFromScript(script),
+      // Pipeline v2 only (v1 packs never carry these keys).
+      ...(script.genre !== undefined ? { resolved_genre: script.genre } : {}),
+      ...(script.recurringSubject !== undefined ? { recurring_subject: script.recurringSubject } : {}),
       current_step: nextStep,
     })
     .eq("id", generationId);
@@ -240,6 +243,7 @@ function toSceneVideo(video: SceneVideoResult): NonNullable<VideoGenerationScene
     searchQuery: video.searchQuery,
     ...(video.ambientAudio ? { ambientAudio: true } : {}),
     ...(video.upscaled ? { upscaled: true } : {}),
+    ...(video.referenceImages ? { referenceImages: video.referenceImages } : {}),
   };
 }
 

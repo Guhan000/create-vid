@@ -120,7 +120,7 @@ test("render profile: v1 adds nothing but the legacy preset; v2 adds fps, hook a
     { pipelineVersion: 1, transitionPreset: "dreamy_zoom" });
   const v2 = buildRenderProfile({ generationMode: "full_ai", pipelineVersion: 2, transitionPreset: "auto" }, script);
   assert.deepEqual(v2, { pipelineVersion: 2, transitionPreset: "dreamy_zoom", fps: 24, hookText: "The Lost City",
-    emphasisPhrases: ["red wheel", "leaves"], transitionSound: true });
+    emphasisPhrases: ["red wheel", "leaves"], transitionSound: true, grade: null });
   assert.equal(buildRenderProfile({ generationMode: "avatar", pipelineVersion: 2 }, script).hookText, null);
   assert.equal(buildRenderProfile({ generationMode: "stock", pipelineVersion: 2, hookOverlay: false }, script).hookText, null);
   assert.deepEqual(MODES.map((mode) => renderFpsForMode(mode, 2)), [30, 24, 30, 30, 24, 24]);

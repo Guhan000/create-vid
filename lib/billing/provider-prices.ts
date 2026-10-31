@@ -22,6 +22,9 @@ export const VIDEO_PRICE_PER_SECOND: Record<string, Record<string, number>> = {
   "prunaai/p-video-upscale": { "720p": 0.01, "1080p": 0.02, "2k": 0.04 },
 };
 
+/** p-video-2-pro-reference, cost mode: USD per reference image (first/last frames count). */
+export const PRO_REFERENCE_IMAGE_PRICE = 0.005;
+
 /** USD per image at ~1MP; `perExtraMegapixel` applies above 1MP. */
 export const IMAGE_PRICE: Record<string, { base: number; perExtraMegapixel: number }> = {
   "black-forest-labs/flux-schnell": { base: 0.003, perExtraMegapixel: 0 },

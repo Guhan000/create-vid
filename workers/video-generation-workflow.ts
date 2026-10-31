@@ -33,6 +33,7 @@ import {
 } from "../lib/video-workflow/natural-timing";
 import { getGameplayClipById, getGameplayGameById } from "../lib/gameplay/catalog";
 import { presenterTakeSpeech } from "../lib/scene-videos/presenter-speech";
+import { genreDeliveryStyle } from "../lib/video-genres/catalog";
 
 /** Pipeline v2 UGC/3D: one Pro-avatar take for the whole narration. */
 function isPresenterTakeV2(payload: VideoGenerationWorkflowPayload): boolean {
@@ -594,6 +595,7 @@ async function generateImages(params: {
             generationMode === "full_ai"
               ? fullAiQualityToImageQuality(fullAiQuality)
               : imageQuality,
+          ...(payload.pipelineVersion === 2 ? { pipelineVersion: 2 as const } : {}),
         },
       },
     );
@@ -810,7 +812,7 @@ async function generateVideos(params: {
             prunaVoice: payload.prunaVoice,
             prunaVoiceLanguage: payload.prunaVoiceLanguage,
             narrationLocale: script.narrationLocale ?? payload.narrationLocale,
-            voiceDeliveryStyle: payload.voiceDeliveryStyle,
+            voiceDeliveryStyle: genreDeliveryStyle(payload.voiceDeliveryStyle, script.genre),
             audioUrl: voice?.audioUrl,
           }),
           speechDurationSeconds: voice?.audioDurationSecs ?? null,
@@ -929,7 +931,7 @@ async function generateVideos(params: {
             maxDurationSeconds: targetDurationSeconds,
             fitPresenterScene: true,
             narrationLocale: payload.narrationLocale,
-            voiceDeliveryStyle: payload.voiceDeliveryStyle,
+            voiceDeliveryStyle: genreDeliveryStyle(payload.voiceDeliveryStyle, script.genre),
           },
         },
       );
@@ -1218,7 +1220,7 @@ export class VideoGenerationWorkflow extends WorkflowEntrypoint<
                     ? payload.durationSeconds
                     : undefined,
                 narrationLocale: payload.narrationLocale,
-                voiceDeliveryStyle: payload.voiceDeliveryStyle,
+                voiceDeliveryStyle: genreDeliveryStyle(payload.voiceDeliveryStyle, script.genre),
               },
             },
           )
@@ -1270,7 +1272,7 @@ export class VideoGenerationWorkflow extends WorkflowEntrypoint<
           step, this.env, "reconcile-narration-timing", { action: "reconcile_narration_timing",
             payload: { script, transcript, voice, targetSeconds: payload.durationSeconds,
               userId: payload.userId, generationId: payload.generationId,
-              narrationLocale: script.narrationLocale ?? payload.narrationLocale ?? "en-US", voiceDeliveryStyle: payload.voiceDeliveryStyle ?? "auto",
+              narrationLocale: script.narrationLocale ?? payload.narrationLocale ?? "en-US", voiceDeliveryStyle: genreDeliveryStyle(payload.voiceDeliveryStyle, script.genre),
               generationMode: payload.generationMode, videoStyle: payload.videoStyle, aspect: payload.aspect,
               mediaMode: payload.generationMode === "moving_ai" ? "moving" :
                 payload.generationMode === "full_ai" || payload.generationMode === "stock" ? payload.generationMode : undefined,

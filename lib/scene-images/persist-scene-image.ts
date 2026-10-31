@@ -1,6 +1,7 @@
 import { buildGenerationAssetKey, versionedFilename } from "@/lib/r2/object-keys";
 import {
   fluxOutputContentType,
+  fluxReferenceParam,
   generateFluxImageUrl,
   type FluxAspectRatio,
   type FluxImageModelId,
@@ -124,6 +125,8 @@ export async function generateAndPersistSceneImage(params: {
   imageQuality?: VideoGenerationImageQualityId | null;
   imageModelId?: FluxImageModelId;
   outputFormat?: FluxOutputFormat;
+  /** 2 = quality pipeline: condition on the v2 character sheet when one exists. */
+  pipelineVersion?: 1 | 2;
 }, qualityAttempt = 0): Promise<SceneImageResult> {
   const outputFormat = params.outputFormat ?? DEFAULT_OUTPUT_FORMAT;
   let modelId =
@@ -134,16 +137,22 @@ export async function generateAndPersistSceneImage(params: {
   let prompt = params.prompt;
   // Explicit model requests (including anchor preparation and talking characters)
   // retain their existing routing. Only faceless pipeline calls omit imageModelId.
-  if (!params.imageModelId && process.env.VIDEO_FLUX3_CONTINUITY_ENABLED === "true") {
+  const legacyContinuity = process.env.VIDEO_FLUX3_CONTINUITY_ENABLED === "true";
+  if (!params.imageModelId && (legacyContinuity || params.pipelineVersion === 2)) {
     const { data, error } = await createAdminClient().from("video_generations")
       .select("generator_family, video_type, visual_anchor, production_plan, edit_decision_list")
       .eq("id", params.generationId).eq("user_id", params.userId).single();
     if (error || !data) throw new Error("Could not load visual continuity anchor.");
-    if (data.generator_family === "faceless" && ["moving", "full_ai"].includes(data.video_type ?? "")) {
+    // v2 without the legacy flag: a story with no recurring subject has no sheet.
+    const sheetOptional = !legacyContinuity;
+    if (data.generator_family === "faceless" && ["moving", "full_ai"].includes(data.video_type ?? "")
+      && (data.visual_anchor || !sheetOptional)) {
       if (!data.visual_anchor) throw new Error("Visual anchor must be prepared before scene images.");
       if (process.env.VIDEO_VISUAL_QA_ENABLED === "true" && data.visual_anchor.reviewStatus !== "approved") throw new Error("Visual continuity anchor has not passed quality review.");
       if (params.sceneIndex === 1 && data.visual_anchor.reuseAsFirstScene !== false) return data.visual_anchor.image;
-      modelId = "black-forest-labs/flux-3-image";
+      // v2 keeps the chosen FLUX 2 tier when its reference input is configured
+      // (VIDEO_FLUX2_REFERENCE_PARAM); otherwise Flux 3 carries the reference.
+      modelId = sheetOptional && fluxReferenceParam(modelId) ? modelId : "black-forest-labs/flux-3-image";
       const subject = data.production_plan?.shots.find((shot) => shot.index === params.sceneIndex)?.subject.trim().toLocaleLowerCase("en");
       const useAnchor = !data.edit_decision_list || !data.visual_anchor.referenceSubject ||
         subject === data.visual_anchor.referenceSubject.toLocaleLowerCase("en");

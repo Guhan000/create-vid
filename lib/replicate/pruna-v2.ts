@@ -107,3 +107,52 @@ export function buildPVideoUpscaleInput(params: { videoUrl: string; target: "108
   if (!params.videoUrl.startsWith("https://")) throw new Error("Upscale needs an HTTPS video.");
   return { video: params.videoUrl, target: params.target, turbo: false, enable_safety_filter: false };
 }
+
+export const P_VIDEO_2_PRO_REFERENCE_MODEL_ID = "prunaai/p-video-2-pro-reference" as const;
+/** Pruna caps references at 9 images, first/last frames included. */
+export const PRO_REFERENCE_MAX_IMAGES = 9;
+
+/**
+ * p-video-2-pro-reference (continuity): the scene image opens the clip, the
+ * character sheet carries identity, and the next scene's image can close it.
+ * 768p, cost mode; reference images are billed per image.
+ */
+export function buildPVideo2ProReferenceInput(params: {
+  prompt: string;
+  firstFrameUrl: string;
+  lastFrameUrl?: string | null;
+  referenceImageUrls: string[];
+  durationSeconds: number;
+  aspect: VideoGenerationAspectId;
+  seed?: number;
+  env?: Record<string, string | undefined>;
+}): Record<string, unknown> {
+  const duration = Math.round(params.durationSeconds);
+  if (!Number.isFinite(duration) || duration < PRO_MIN_CLIP_SECONDS || duration > PRO_MAX_CLIP_SECONDS) {
+    throw new Error(`P-Video 2 Pro Reference duration must be ${PRO_MIN_CLIP_SECONDS}-${PRO_MAX_CLIP_SECONDS} seconds.`);
+  }
+  const urls = [params.firstFrameUrl, params.lastFrameUrl, ...params.referenceImageUrls].filter(Boolean) as string[];
+  if (urls.some((url) => !url.startsWith("https://"))) throw new Error("Reference images must use HTTPS.");
+  const frames = params.lastFrameUrl ? 2 : 1;
+  const references = [...new Set(params.referenceImageUrls)].slice(0, PRO_REFERENCE_MAX_IMAGES - frames);
+  if (!references.length) throw new Error("P-Video 2 Pro Reference needs at least one reference image.");
+  return {
+    prompt: params.prompt,
+    image: references,
+    first_frame_image: params.firstFrameUrl,
+    ...(params.lastFrameUrl ? { last_frame_image: params.lastFrameUrl } : {}),
+    duration,
+    resolution: "768p",
+    mode: "cost",
+    aspect_ratio: params.aspect,
+    prompt_upsampler: promptUpsampler(params.env),
+    ...(typeof params.seed === "number" ? { seed: params.seed } : {}),
+    enable_safety_filter: true,
+  };
+}
+
+/** Billed reference images for one clip (first/last frames count). */
+export function referenceImageCount(input: Record<string, unknown>): number {
+  const refs = Array.isArray(input.image) ? input.image.length : 0;
+  return refs + (input.first_frame_image ? 1 : 0) + (input.last_frame_image ? 1 : 0);
+}

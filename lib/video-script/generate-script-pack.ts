@@ -10,6 +10,9 @@ import { scriptResponseFormat } from "./schema";
 import { attachProductionPlan, createStoryOutline } from "./plan-script";
 import { observeScriptModel, type ScriptObserver } from "./telemetry";
 import { analyzeVideoInput, type VideoInputAnalysis } from "./analyze-input";
+import { genreScriptDirection, resolveVideoGenre, type VideoGenreChoice } from "@/lib/video-genres/catalog";
+import { strengthenHook } from "./hook-pass";
+import { workloadReasoning } from "./model-config";
 
 type SpokenWordBudget = {
   min: number;
@@ -601,6 +604,10 @@ export async function generateVideoScriptPack(params: {
   narrationPace?: NarrationPace;
   /** Pipeline v2: aim at the target but accept target ± 6s of speech. */
   naturalDuration?: boolean;
+  /** 2 = quality pipeline: genre presets, reasoning, hook check. */
+  pipelineVersion?: 1 | 2;
+  /** User genre choice (v2); "auto" uses the detected genre. */
+  genre?: VideoGenreChoice | null;
 }): Promise<VideoScriptPack> {
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey?.trim()) {
@@ -613,22 +620,34 @@ export async function generateVideoScriptPack(params: {
   const natural = Boolean(params.naturalDuration);
   const profile = narrationProfile(params.narrationLocale);
   const model = params.modelOverride ?? scriptModel();
+  const quality = params.pipelineVersion === 2;
   const analysis = await analyzeVideoInput({
     prompt: params.prompt, scriptMode: params.scriptMode, locale: profile.locale,
     durationSeconds: params.durationSeconds, modelOverride: model, observe: params.observe,
+    detectGenre: quality,
   });
+  const resolvedGenre = quality ? resolveVideoGenre(params.genre, analysis.genre) : undefined;
+  const genreDirection = quality ? genreScriptDirection(resolvedGenre) : [];
+  const recurringSubject = quality && analysis.recurringSubject && analysis.recurringSubject !== "none specified"
+    ? analysis.recurringSubject.slice(0, 300) : null;
   const planningEnabled = params.planningEligible !== false && process.env.VIDEO_SCRIPT_PLANNING_ENABLED === "true";
   const storyOutline = planningEnabled ? await createStoryOutline({
     prompt: params.prompt, scriptMode: params.scriptMode, durationSeconds: params.durationSeconds,
     locale: profile.locale, videoStyle: params.videoStyle, observe: params.observe, analysis,
   }) : null;
-  const finish = (script: VideoScriptPack) => {
-    const result = { ...script, narrationLocale: profile.locale, scriptModel: model };
-    if (!planningEnabled) return Promise.resolve(result);
-    if (!storyOutline) return Promise.resolve({ ...result, planningStatus: "failed" as const, productionPlan: null });
+  const finish = async (draft: VideoScriptPack) => {
+    // v2: a weak opening gets one targeted rewrite before planning.
+    const script = quality
+      ? await strengthenHook({ script: draft, locale: profile.locale, genre: resolvedGenre, observe: params.observe })
+      : draft;
+    const result = { ...script, narrationLocale: profile.locale, scriptModel: model,
+      ...(quality ? { genre: resolvedGenre, recurringSubject } : {}) };
+    if (!planningEnabled) return result;
+    if (!storyOutline) return { ...result, planningStatus: "failed" as const, productionPlan: null };
     return attachProductionPlan(result,
       { durationSeconds: params.durationSeconds, locale: profile.locale, visualMode,
-        videoStyle: params.videoStyle, mediaMode: params.mediaMode, aspect: params.aspect, observe: params.observe, storyOutline });
+        videoStyle: params.videoStyle, mediaMode: params.mediaMode, aspect: params.aspect, observe: params.observe, storyOutline,
+        ...(quality ? { reasoning: workloadReasoning("shot_planner") } : {}) });
   };
   const aiContext = createAiObservabilityContext({
     sessionId: params.generationId ? `generation-${params.generationId}` : undefined,
@@ -649,6 +668,7 @@ export async function generateVideoScriptPack(params: {
         analysis,
       }),
       storyOutline ? `STORY OUTLINE (creative direction, not spoken text; preserve its arc and continuity):\n${JSON.stringify(storyOutline)}` : null,
+      genreDirection.length ? ["", "GENRE DIRECTION (structure and tone; the brief stays the source of truth):", ...genreDirection].join("\n") : null,
       revisionNote
         ? [
             "",
@@ -663,7 +683,7 @@ export async function generateVideoScriptPack(params: {
 
     const startedAt = Date.now();
     const completion = await openai.chat.completions.create({
-      ...textRequestOptions(model, 4096),
+      ...textRequestOptions(model, 4096, quality ? workloadReasoning("video_script") : "none"),
       store: false,
       temperature:
         isPresenterVisualMode(visualMode)

@@ -8,6 +8,8 @@ import {
   type VisualTransitionPresetId,
 } from "../remotion/transitions";
 import { renderFpsForMode } from "../remotion/v2-effects";
+import type { RenderGrade } from "../remotion/types";
+import { getVideoGenre } from "../video-genres/catalog";
 import type { VideoPipelineVersion } from "../types/database";
 import type { VideoScriptPack } from "../video-script/types";
 import { resolvePipelineVersion } from "./pipeline-version";
@@ -95,6 +97,7 @@ export type RenderProfile = {
   hookText?: string | null;
   emphasisPhrases?: string[];
   transitionSound?: boolean;
+  grade?: RenderGrade | null;
 };
 
 /**
@@ -104,13 +107,17 @@ export type RenderProfile = {
  */
 export function buildRenderProfile(
   source: RenderProfileSource,
-  script: Pick<VideoScriptPack, "title" | "productionPlan"> | null,
+  script: Pick<VideoScriptPack, "title" | "productionPlan" | "genre"> | null,
 ): RenderProfile {
   const pipelineVersion = source.pipelineVersion === 2 ? 2 : 1;
+  const genre = pipelineVersion === 2 ? getVideoGenre(script?.genre) : null;
   const transitionPreset = resolveTransitionPreset({
     selection: source.transitionPreset,
     mode: source.generationMode,
     pipelineVersion,
+    // Genre presets apply to the faceless modes that have a genre picker.
+    genreDefault: source.generationMode === "moving_ai" || source.generationMode === "full_ai"
+      ? genre?.transition ?? null : null,
   });
   if (pipelineVersion === 1) return { pipelineVersion, transitionPreset };
   const emphasisPhrases = (script?.productionPlan?.beats ?? [])
@@ -126,5 +133,6 @@ export function buildRenderProfile(
       : null,
     emphasisPhrases,
     transitionSound: source.transitionSound !== false,
+    grade: genre && (source.generationMode === "moving_ai" || source.generationMode === "full_ai") ? genre.grade : null,
   };
 }

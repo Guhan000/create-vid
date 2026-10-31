@@ -365,6 +365,7 @@ async function runAction(request: VideoWorkflowExecutorRequest): Promise<unknown
         imageQuality: request.payload.imageQuality,
         imageModelId: request.payload.imageModelId,
         referenceImages: request.payload.referenceImages,
+        pipelineVersion: request.payload.pipelineVersion,
       });
     }
 

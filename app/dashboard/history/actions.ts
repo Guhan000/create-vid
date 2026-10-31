@@ -115,6 +115,7 @@ type HistoryRow = {
   pruna_voice?: string | null;
   pruna_voice_language?: string | null;
   scene_sound?: boolean;
+  genre?: import("@/lib/video-genres/catalog").VideoGenreChoice;
   stock_settings: VideoGenerationStockSettings;
   duration_seconds: 30 | 60 | 90;
   created_at: string;
@@ -280,6 +281,7 @@ export async function retryVideoGeneration(
         "pruna_voice",
         "pruna_voice_language",
         "scene_sound",
+        "genre",
         "stock_settings",
       ].join(", "),
     )
@@ -326,6 +328,7 @@ export async function retryVideoGeneration(
     | "pruna_voice"
     | "pruna_voice_language"
     | "scene_sound"
+    | "genre"
     | "stock_settings"
   >;
 
@@ -506,6 +509,7 @@ export async function retryVideoGeneration(
       pruna_voice: pipelineVersion === 2 ? source.pruna_voice ?? null : null,
       pruna_voice_language: pipelineVersion === 2 ? source.pruna_voice_language ?? null : null,
       scene_sound: source.scene_sound !== false,
+      genre: pipelineVersion === 2 ? source.genre ?? "auto" : "auto",
       transition_sound: transitionSound,
       hook_overlay: hookOverlay,
     },

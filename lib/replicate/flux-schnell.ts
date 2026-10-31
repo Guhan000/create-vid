@@ -208,6 +208,20 @@ export async function generateFluxImageUrl(params: {
   return { imageUrl, predictionId: prediction.id, modelId: params.modelId };
 }
 
+/**
+ * FLUX 2 Pro/Max accept reference images on Replicate, but the input name
+ * must match the live schema: opt in with VIDEO_FLUX2_REFERENCE_PARAM (for
+ * example "input_images") after checking the model's API tab.
+ */
+export function fluxReferenceParam(
+  modelId: FluxImageModelId,
+  env: Record<string, string | undefined> = process.env,
+): string | null {
+  if (modelId !== "black-forest-labs/flux-2-pro" && modelId !== "black-forest-labs/flux-2-max") return null;
+  const name = env.VIDEO_FLUX2_REFERENCE_PARAM?.trim();
+  return name && /^[a-z_]+$/.test(name) ? name : null;
+}
+
 export function buildFluxInput(params: {
   modelId: FluxImageModelId;
   prompt: string;
@@ -219,7 +233,8 @@ export function buildFluxInput(params: {
 }): Record<string, unknown> {
   if ((params.referenceImages?.length ?? 0) > 10) throw new Error("Flux supports at most ten reference images.");
   if (params.referenceImages?.some((url) => !url.startsWith("https://"))) throw new Error("Reference images must use HTTPS.");
-  if (params.referenceImages?.length && params.modelId !== "black-forest-labs/flux-3-image") {
+  const flux2ReferenceParam = fluxReferenceParam(params.modelId, params.env);
+  if (params.referenceImages?.length && params.modelId !== "black-forest-labs/flux-3-image" && !flux2ReferenceParam) {
     throw new Error("Reference conditioning requires the Flux 3 image adapter.");
   }
   const base = {
@@ -241,7 +256,9 @@ export function buildFluxInput(params: {
     // enum string must match the model's Replicate schema (check its API tab,
     // e.g. "2 MP"); a wrong value would fail paid image calls.
     const resolution = (params.env ?? process.env).VIDEO_FLUX2_RESOLUTION?.trim();
-    return resolution ? { ...base, resolution, output_quality: 95 } : base;
+    const references = flux2ReferenceParam && params.referenceImages?.length
+      ? { [flux2ReferenceParam]: params.referenceImages } : {};
+    return resolution ? { ...base, ...references, resolution, output_quality: 95 } : { ...base, ...references };
   }
 
   return {

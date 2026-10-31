@@ -30,6 +30,7 @@ import type {
 } from "@/lib/video-workflow/types";
 import { dispatchVideoGenerationWorkflow } from "@/lib/video-workflow/dispatch";
 import { resolveCreationRenderOptions } from "@/lib/video-workflow/render-options";
+import { isVideoGenreChoice, type VideoGenreChoice } from "@/lib/video-genres/catalog";
 import {
   DEFAULT_MUSIC_SETTINGS,
   isValidMusicSelection,
@@ -78,6 +79,8 @@ export async function requestFacelessVideoGeneration(input: {
   durationMode?: "fixed" | "auto";
   /** v2 Full AI: mix each clip's generated ambient sound under the narration. */
   sceneSound?: boolean;
+  /** v2 Moving / Full AI genre preset; "auto" detects it from the brief. */
+  genre?: string | null;
   transformPreset?: TransformPresetId | null;
 }): Promise<{ ok: true; generationId: string } | { ok: false; error: string }> {
   const voiceDeliveryStyle = input.voiceDeliveryStyle ?? "auto";
@@ -186,6 +189,10 @@ export async function requestFacelessVideoGeneration(input: {
   });
   if (!renderOptions.ok) return renderOptions;
   const { pipelineVersion, durationMode, transitionPreset, transitionSound, hookOverlay } = renderOptions.options;
+  if (input.genre && !isVideoGenreChoice(input.genre)) return { ok: false, error: "Choose a valid genre." };
+  // Genres shape v2 Moving / Full AI scripts; everything else stays "auto".
+  const genre = pipelineVersion === 2 && (input.videoType === "moving" || input.videoType === "full_ai")
+    ? (input.genre as VideoGenreChoice | null | undefined) ?? "auto" : "auto";
 
   const videoStyle =
     input.videoType === "stock" ? null : normalizeVideoStyleId(input.videoStyle);
@@ -237,6 +244,7 @@ export async function requestFacelessVideoGeneration(input: {
       pipeline_version: pipelineVersion,
       duration_mode: durationMode,
       scene_sound: input.sceneSound !== false,
+      genre,
       transition_sound: transitionSound,
       hook_overlay: hookOverlay,
     },

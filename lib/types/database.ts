@@ -186,6 +186,8 @@ export type VideoGenerationSceneVideo = {
   /** Pipeline v2: generated ambient sound (not speech), mixed low under narration. */
   ambientAudio?: boolean;
   upscaled?: boolean;
+  /** Pipeline v2 continuity: billed reference images for this clip. */
+  referenceImages?: number;
   provider?: VideoGenerationStockProviderId;
   sourceId?: string;
   sourceUrl?: string;
@@ -283,6 +285,9 @@ export type VideoGenerationRow = {
   pruna_voice: string | null;
   pruna_voice_language: string | null;
   scene_sound: boolean;
+  genre: import("@/lib/video-genres/catalog").VideoGenreChoice;
+  resolved_genre: import("@/lib/video-genres/catalog").ResolvedVideoGenre | null;
+  recurring_subject: string | null;
   transition_sound: boolean;
   hook_overlay: boolean;
 
@@ -367,6 +372,7 @@ export type VideoGenerationInsert = Pick<
       | "pruna_voice"
       | "pruna_voice_language"
       | "scene_sound"
+      | "genre"
       | "transition_sound"
       | "hook_overlay"
       | "credit_cost"

@@ -11,7 +11,7 @@ export async function generateVideoScriptForGeneration(
   const db = createAdminClient();
   const { data, error } = await db
     .from("video_generations")
-    .select("narration_locale, generator_family, video_type, aspect, script_rollout, pipeline_version")
+    .select("narration_locale, generator_family, video_type, aspect, script_rollout, pipeline_version, genre")
     .eq("id", params.generationId)
     .single();
   if (error || !data) throw new Error("Could not load narration settings for this generation.");
@@ -19,8 +19,11 @@ export async function generateVideoScriptForGeneration(
   const input = { ...params, narrationLocale: data.narration_locale,
     narrationPace: data.generator_family === "faceless" ? "directed" as const : "standard" as const,
     planningEligible: data.generator_family === "faceless", mediaMode: data.video_type ?? undefined, aspect: data.aspect,
-    // Pipeline v2: the narration sets the length (target ± 7s).
-    naturalDuration: data.pipeline_version === 2 };
+    // Pipeline v2: the narration sets the length (target ± 7s), genre presets,
+    // reasoning and the hook check.
+    naturalDuration: data.pipeline_version === 2,
+    pipelineVersion: data.pipeline_version === 2 ? 2 as const : 1 as const,
+    genre: data.pipeline_version === 2 ? data.genre ?? "auto" : null };
   if (input.planningEligible && process.env.VIDEO_SHOT_EDITING_ENABLED === "true" && process.env.VIDEO_SCRIPT_PLANNING_ENABLED !== "true") {
     // Configuration errors fail identically on every retry.
     throw permanentStepError("Shot editing requires VIDEO_SCRIPT_PLANNING_ENABLED before generation starts.");

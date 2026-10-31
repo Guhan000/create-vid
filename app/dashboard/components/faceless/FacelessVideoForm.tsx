@@ -82,6 +82,8 @@ import {
   type DurationChoiceId,
 } from "@/app/dashboard/components/create/AutoDuration";
 import { estimateAutoDuration } from "@/app/dashboard/create/shared/estimate-duration";
+import { GenrePicker } from "@/app/dashboard/components/create/GenrePicker";
+import { getVideoGenre, type VideoGenreChoice } from "@/lib/video-genres/catalog";
 import { captureEvent } from "@/lib/analytics/track";
 import { dashboardAssetUrl } from "@/app/dashboard/components/create/dashboard-assets";
 import {
@@ -322,6 +324,8 @@ export function FacelessVideoForm({
   const [transitionSound, setTransitionSound] = useState(true);
   const [hookOverlay, setHookOverlay] = useState(true);
   const [sceneSound, setSceneSound] = useState(true);
+  const [genre, setGenre] = useState<VideoGenreChoice>("auto");
+  const suggestedStyles = new Set(getVideoGenre(genre)?.suggestedStyles ?? []);
   const [transformPreset, setTransformPreset] = useState<TransformPresetId>(
     DEFAULT_VISUAL_TRANSFORM_PRESET,
   );
@@ -1166,7 +1170,7 @@ export function FacelessVideoForm({
                 : videoType === "moving" || videoType === "full_ai"
                   ? (transitionPreset as TransitionPresetId)
                   : null,
-              ...(isPipelineV2 ? { transitionSound, hookOverlay, durationMode, sceneSound } : {}),
+              ...(isPipelineV2 ? { transitionSound, hookOverlay, durationMode, sceneSound, genre } : {}),
               transformPreset: videoType === "moving" ? transformPreset : null,
             });
         if (result.ok) {
@@ -1399,6 +1403,11 @@ export function FacelessVideoForm({
                 <NarrationLanguageRow value={narrationLocale} onClick={() => setPicker("language")} />
               </div>
             </FormSection>
+            {isPipelineV2 && !isGameplay && (videoType === "moving" || videoType === "full_ai") ? (
+              <FormSection title="Genre">
+                <GenrePicker value={genre} onChange={setGenre} />
+              </FormSection>
+            ) : null}
             {!isGameplay && videoType !== "stock" ? (
               <FormSection
                 title="Video style"
@@ -1423,6 +1432,7 @@ export function FacelessVideoForm({
                           />
                         }
                         title={style.label}
+                        meta={isPipelineV2 && suggestedStyles.has(style.id) ? "Suggested" : undefined}
                       />
                     ))}
                   </div>

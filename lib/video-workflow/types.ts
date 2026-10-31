@@ -192,6 +192,8 @@ export type VideoWorkflowExecutorRequest =
         referenceImages?: string[];
         /** v2 3D single take: frame with room for closer crops. */
         singleTake?: boolean;
+        /** v2 faceless: condition on the continuity character sheet. */
+        pipelineVersion?: 1 | 2;
       };
     }
   | {

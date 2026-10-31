@@ -9,8 +9,11 @@ import { continuesPlannedVisual } from "@/lib/scene-images/continuity";
 import { runReplicateVideoModel } from "@/lib/replicate/run-video-model";
 import {
   buildPVideo2ProInput,
+  buildPVideo2ProReferenceInput,
   buildPVideoUpscaleInput,
   P_VIDEO_2_PRO_MODEL_ID,
+  P_VIDEO_2_PRO_REFERENCE_MODEL_ID,
+  referenceImageCount,
   P_VIDEO_UPSCALE_MODEL_ID,
   PRO_MAX_CLIP_SECONDS,
   PRO_MIN_CLIP_SECONDS,
@@ -37,6 +40,8 @@ export type SceneVideoResult = {
   ambientAudio?: boolean;
   /** Pipeline v2: the clip was upscaled after generation. */
   upscaled?: boolean;
+  /** Pipeline v2 continuity: billed reference images (first/last frames included). */
+  referenceImages?: number;
   provider?: "pexels" | "pixabay";
   sourceId?: string;
   sourceUrl?: string;
@@ -277,27 +282,46 @@ async function generateAndPersistProSceneVideo(params: Parameters<typeof generat
   const partKey = partIndex ? `:p${partIndex}` : "";
   const partName = partIndex ? `-part-${partIndex + 1}` : "";
   const duration = Math.min(PRO_MAX_CLIP_SECONDS, Math.max(PRO_MIN_CLIP_SECONDS, Math.round(params.durationSeconds)));
+  const lastPart = partIndex === Math.max(1, params.partCount ?? 1) - 1;
+  const continuity = await loadClipContinuity({ ...params, lastPart });
+  const basePrompt = composeImageToVideoPrompt({
+    imagePrompt: params.prompt,
+    videoPrompt: params.videoPrompt,
+    videoStyle: params.videoStyle,
+    clipDurationSeconds: duration,
+    partIndex,
+    partCount: params.partCount,
+    ambientSound: true,
+  });
+  const seed = stableSeed(`${params.generationId}:${params.sceneIndex}:${partIndex}`);
+  const aspect = params.aspect ?? "9:16";
+  // Continuity: the character sheet carries identity for shots of the subject.
+  const input = continuity.anchorUrl
+    ? buildPVideo2ProReferenceInput({
+        prompt: `${basePrompt} Keep the recurring subject identical to the reference image: same face, hair, body, clothing, colors and materials.`,
+        firstFrameUrl: params.imageUrl,
+        lastFrameUrl: continuity.lastFrameUrl,
+        referenceImageUrls: [continuity.anchorUrl],
+        durationSeconds: duration,
+        aspect,
+        seed,
+      })
+    : buildPVideo2ProInput({
+        prompt: basePrompt,
+        imageUrl: params.imageUrl,
+        lastFrameImageUrl: continuity.lastFrameUrl,
+        durationSeconds: duration,
+        aspect,
+        seed,
+      });
+  const modelId = continuity.anchorUrl ? P_VIDEO_2_PRO_REFERENCE_MODEL_ID : P_VIDEO_2_PRO_MODEL_ID;
   const generated = await runReplicateVideoModel({
-    modelId: P_VIDEO_2_PRO_MODEL_ID,
-    label: "Pruna P-Video 2 Pro",
-    input: buildPVideo2ProInput({
-      prompt: composeImageToVideoPrompt({
-        imagePrompt: params.prompt,
-        videoPrompt: params.videoPrompt,
-        videoStyle: params.videoStyle,
-        clipDurationSeconds: duration,
-        partIndex,
-        partCount: params.partCount,
-        ambientSound: true,
-      }),
-      imageUrl: params.imageUrl,
-      lastFrameImageUrl: params.lastFrameImageUrl,
-      durationSeconds: duration,
-      aspect: params.aspect ?? "9:16",
-      seed: stableSeed(`${params.generationId}:${params.sceneIndex}:${partIndex}`),
-    }),
+    modelId,
+    label: continuity.anchorUrl ? "Pruna P-Video 2 Pro Reference" : "Pruna P-Video 2 Pro",
+    input,
     maxWaitMs: 300_000,
-    job: { generationId: params.generationId, jobKey: `video-pro:scene-${sceneIdPadded}${partKey}:d${duration}` },
+    job: { generationId: params.generationId,
+      jobKey: `${continuity.anchorUrl ? "video-ref" : "video-pro"}:scene-${sceneIdPadded}${partKey}:d${duration}` },
     resumeReserveMs: SCENE_VIDEO_TRANSFER_MS,
   });
   const baseKey = buildGenerationAssetKey({
@@ -331,9 +355,10 @@ async function generateAndPersistProSceneVideo(params: Parameters<typeof generat
     videoUrl,
     objectKey,
     predictionId: generated.predictionId,
-    modelId: P_VIDEO_2_PRO_MODEL_ID,
+    modelId,
     contentType: "video/mp4",
     durationSeconds: duration,
+    ...(continuity.anchorUrl ? { referenceImages: referenceImageCount(input) } : {}),
     ...(base.seconds ? { sourceDurationSeconds: base.seconds } : {}),
     // Pro bills 768p generation (+ upscale) — the provider-cost table prices
     // "p-video-2-pro@1080p" as exactly that sum.
@@ -345,4 +370,39 @@ async function generateAndPersistProSceneVideo(params: Parameters<typeof generat
     muted: true,
     ambientAudio: true,
   };
+}
+
+/**
+ * Pipeline v2 continuity for one Full AI clip: the character sheet (when the
+ * story has one) for shots of the recurring subject, and the next scene's
+ * image as the closing frame when the shot plan connects the two shots.
+ */
+export async function loadClipContinuity(params: {
+  userId: string;
+  generationId: string;
+  sceneIndex: number;
+  lastFrameImageUrl?: string | null;
+  lastPart: boolean;
+}): Promise<{ anchorUrl: string | null; lastFrameUrl: string | null }> {
+  const { data, error } = await createAdminClient().from("video_generations")
+    .select("visual_anchor, production_plan, edit_decision_list, scenes")
+    .eq("id", params.generationId).eq("user_id", params.userId).single();
+  if (error || !data) throw new Error("Could not read clip continuity.");
+  const anchor = data.visual_anchor;
+  const shots = data.production_plan?.shots;
+  let anchorUrl: string | null = null;
+  if (anchor?.image?.imageUrl) {
+    // With an edit list shots are scenes, so only shots of the subject use it;
+    // without one, scenes are story beats and the recurring subject runs through them.
+    const subject = data.edit_decision_list
+      ? shots?.find((shot) => shot.index === params.sceneIndex)?.subject.trim().toLocaleLowerCase("en")
+      : null;
+    const reference = anchor.referenceSubject?.trim().toLocaleLowerCase("en");
+    anchorUrl = !data.edit_decision_list || !reference || subject === reference ? anchor.image.imageUrl : null;
+  }
+  let lastFrameUrl = params.lastFrameImageUrl ?? null;
+  if (!lastFrameUrl && params.lastPart && data.edit_decision_list && continuesPlannedVisual(shots, params.sceneIndex + 1)) {
+    lastFrameUrl = data.scenes?.find((scene) => scene.index === params.sceneIndex + 1)?.image?.url ?? null;
+  }
+  return { anchorUrl, lastFrameUrl };
 }

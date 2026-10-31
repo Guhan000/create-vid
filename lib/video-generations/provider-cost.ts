@@ -51,9 +51,12 @@ export function providerCostInputFromRow(row: CostRow, jobs: JobRow[]): Provider
     : [...new Map(scenes.flatMap((scene) => scene.image?.modelId
         ? [[scene.image.predictionId, scene.image.modelId] as const] : [])).values()]
         .map((modelId) => ({ modelId, megapixels: fluxMegapixels(modelId) }));
+  const referenceImages = scenes.reduce((sum, scene) => sum
+    + [scene.video, ...(scene.videoParts ?? [])].reduce((n, clip) => n + (clip?.referenceImages ?? 0), 0), 0);
   return {
     videoClips,
     images,
+    referenceImages,
     voice: row.voice_character_count
       ? { characters: row.voice_character_count, modelId: row.voice_tts_model }
       : null,

@@ -1,5 +1,6 @@
 import {
   ELEVENLABS_PRICE,
+  PRO_REFERENCE_IMAGE_PRICE,
   IMAGE_PRICE,
   PROVIDER_PRICE_VERSION,
   RENDER_ALLOWANCE,
@@ -8,7 +9,7 @@ import {
 } from "./provider-prices";
 
 export type ProviderCostLine = {
-  key: "video" | "image" | "voice" | "transcription" | "music" | "render";
+  key: "video" | "image" | "reference_images" | "voice" | "transcription" | "music" | "render";
   model: string;
   quantity: number;
   unit: "second" | "image" | "1k_chars" | "minute" | "render";
@@ -35,6 +36,8 @@ export type ProviderCostInput = {
   transcribedSeconds: number;
   musicSeconds: number;
   outputSeconds: number;
+  /** Pipeline v2 continuity: total billed reference images across clips. */
+  referenceImages?: number;
 };
 
 function money(value: number): number {
@@ -84,6 +87,14 @@ export function computeProviderCost(input: ProviderCostInput): ProviderCostRepor
       key: "image", model, quantity: group.count, unit: "image",
       unitPrice: money(group.cost / group.count), costUsd: money(group.cost),
       estimated: model === "black-forest-labs/flux-3-image" || !IMAGE_PRICE[model],
+    });
+  }
+
+  if (input.referenceImages && input.referenceImages > 0) {
+    lines.push({
+      key: "reference_images", model: "prunaai/p-video-2-pro-reference", quantity: input.referenceImages,
+      unit: "image", unitPrice: PRO_REFERENCE_IMAGE_PRICE,
+      costUsd: money(input.referenceImages * PRO_REFERENCE_IMAGE_PRICE), estimated: false,
     });
   }
 
