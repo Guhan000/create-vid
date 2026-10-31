@@ -238,6 +238,8 @@ function toSceneVideo(video: SceneVideoResult): NonNullable<VideoGenerationScene
     authorName: video.authorName,
     authorUrl: video.authorUrl,
     searchQuery: video.searchQuery,
+    ...(video.ambientAudio ? { ambientAudio: true } : {}),
+    ...(video.upscaled ? { upscaled: true } : {}),
   };
 }
 

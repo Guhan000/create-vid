@@ -11,6 +11,7 @@ import { createGenerationWithCredits } from "@/lib/billing/server";
 import type { VideoGenerationAspect } from "@/lib/video-workflow/types";
 import { dispatchVideoGenerationWorkflow } from "@/lib/video-workflow/dispatch";
 import { resolveCreationRenderOptions } from "@/lib/video-workflow/render-options";
+import { validatePrunaPresenterVoice } from "@/lib/voice/presenter-voice";
 import {
   CAPTION_OFF_ID,
   DEFAULT_CAPTION_SETTINGS,
@@ -67,7 +68,11 @@ export async function requestTalkingCharacterVideoGeneration(input: {
   transitionSound?: boolean;
   hookOverlay?: boolean;
   durationMode?: "fixed" | "auto";
+  /** v2: "pruna" lets the Pro avatar model speak the script with its own voice. */
+  voiceEngine?: "elevenlabs" | "pruna";
+  prunaVoice?: string | null;
 }): Promise<{ ok: true; generationId: string } | { ok: false; error: string }> {
+  const usesPrunaVoice = input.voiceEngine === "pruna";
   const trimmed = input.prompt.trim();
   if (trimmed.length < 8) {
     return { ok: false, error: "Add at least 8 characters to continue." };
@@ -96,8 +101,8 @@ export async function requestTalkingCharacterVideoGeneration(input: {
       ? input.elevenLabsVoiceId.trim()
       : null;
   const elevenLabsVoiceId =
-    input.voiceSource === "manual" ? explicitVoiceId || null : null;
-  if (input.voiceSource === "manual" && !elevenLabsVoiceId) {
+    input.voiceSource === "manual" && !usesPrunaVoice ? explicitVoiceId || null : null;
+  if (input.voiceSource === "manual" && !usesPrunaVoice && !elevenLabsVoiceId) {
     return { ok: false, error: "Pick a voice for manual lip-sync." };
   }
   const voiceDeliveryStyle = input.voiceDeliveryStyle ?? "auto";
@@ -106,10 +111,16 @@ export async function requestTalkingCharacterVideoGeneration(input: {
   try { narrationLocale = narrationProfile(input.narrationLocale).locale; }
   catch { return { ok: false, error: "Choose a supported narration language." }; }
   if (!isAvailableNarrationLocale(narrationLocale, "talking_character")) return { ok: false, error: "Choose a supported narration language." };
-  if (input.voiceSource === "video" && new Intl.Locale(narrationLocale).language !== "en") {
+  if (input.voiceSource === "video" && !usesPrunaVoice && new Intl.Locale(narrationLocale).language !== "en") {
     return { ok: false, error: "Use manual lip-sync for non-English 3D character speech." };
   }
-  if (input.voiceSource === "manual") {
+  const prunaCheck = usesPrunaVoice
+    ? validatePrunaPresenterVoice({ family: "talking_character", locale: narrationLocale, prunaVoice: input.prunaVoice })
+    : null;
+  if (prunaCheck && !prunaCheck.ok) return prunaCheck;
+  const prunaVoice = prunaCheck?.ok ? prunaCheck.prunaVoice : null;
+  const prunaVoiceLanguage = prunaCheck?.ok ? prunaCheck.prunaVoiceLanguage : null;
+  if (input.voiceSource === "manual" && !usesPrunaVoice) {
     const voiceCheck = await validateGenerationVoice({ family: "talking_character", locale: narrationLocale,
       voiceId: elevenLabsVoiceId });
     if (!voiceCheck.ok) return voiceCheck;
@@ -149,6 +160,10 @@ export async function requestTalkingCharacterVideoGeneration(input: {
   });
   if (!renderOptions.ok) return renderOptions;
   const { pipelineVersion, durationMode, transitionPreset, transitionSound, hookOverlay } = renderOptions.options;
+  if (usesPrunaVoice && pipelineVersion !== 2) {
+    return { ok: false, error: "CreatVid voices are not available on your account yet. Pick an ElevenLabs voice." };
+  }
+  const voiceEngine = pipelineVersion === 2 ? (usesPrunaVoice ? "pruna" as const : "elevenlabs" as const) : null;
 
   const generationId = crypto.randomUUID();
   const creditEstimate = estimateVideoCredits({
@@ -192,6 +207,9 @@ export async function requestTalkingCharacterVideoGeneration(input: {
       transition_preset: transitionPreset,
       pipeline_version: pipelineVersion,
       duration_mode: durationMode,
+      voice_engine: voiceEngine,
+      pruna_voice: prunaVoice,
+      pruna_voice_language: prunaVoiceLanguage,
       transition_sound: transitionSound,
       hook_overlay: hookOverlay,
     },
@@ -223,6 +241,7 @@ export async function requestTalkingCharacterVideoGeneration(input: {
       captionStyleId,
       captionSettings,
       transitionPreset,
+      ...(voiceEngine ? { voiceEngine, prunaVoice, prunaVoiceLanguage } : {}),
       pipelineVersion,
       transitionSound,
       hookOverlay,

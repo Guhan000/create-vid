@@ -79,6 +79,12 @@ export type VideoGenerationWorkflowPayload = {
   pipelineVersion?: 1 | 2;
   transitionSound?: boolean;
   hookOverlay?: boolean;
+  /** v2 UGC/3D: who speaks the take (Pruna's own voice or ElevenLabs audio). */
+  voiceEngine?: "elevenlabs" | "pruna";
+  prunaVoice?: string | null;
+  prunaVoiceLanguage?: string | null;
+  /** v2 Full AI: mix generated ambient sound under the narration. */
+  sceneSound?: boolean;
 };
 
 export type VideoWorkflowStepCategory =
@@ -184,7 +190,21 @@ export type VideoWorkflowExecutorRequest =
         imageQuality?: VideoGenerationImageQualityId | null;
         imageModelId?: VideoWorkflowImageModelId;
         referenceImages?: string[];
+        /** v2 3D single take: frame with room for closer crops. */
+        singleTake?: boolean;
       };
+    }
+  | {
+      action: "generate_presenter_take";
+      /** UGC passes avatarPresetId (resolved by the executor); 3D passes imageUrl. */
+      payload: Omit<Parameters<typeof import("@/lib/scene-videos/persist-presenter-take").generateAndPersistPresenterTake>[0], "imageUrl"> & {
+        imageUrl?: string;
+        avatarPresetId?: string | null;
+      };
+    }
+  | {
+      action: "transcribe_presenter_take";
+      payload: { takeUrl: string; languageCode?: string };
     }
   | {
       action: "persist_images_start_videoing";
@@ -219,6 +239,8 @@ export type VideoWorkflowExecutorRequest =
         /** Pipeline v2: clip position/count when one scene needs several clips. */
         partIndex?: number;
         partCount?: number;
+        pipelineVersion?: 1 | 2;
+        aspect?: VideoGenerationAspect;
       };
     }
   | {
@@ -334,6 +356,8 @@ export type VideoWorkflowExecutorRequest =
         transitionSound?: boolean;
         grade?: RenderGrade | null;
         transitionBetweenParts?: boolean;
+        presenterTake?: boolean;
+        sceneSound?: boolean;
       };
     }
   | {

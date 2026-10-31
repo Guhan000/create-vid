@@ -1,7 +1,7 @@
 # Video pipeline v2: rollout runbook
 
-Quality pipeline, built in phases. Done: Phase 1 (foundation + Remotion polish)
-and Phase 2 (natural duration). Everything is behind a per-row `pipeline_version`; v1 output is unchanged.
+Quality pipeline, built in phases. Done: Phase 1 (foundation + Remotion polish),
+Phase 2 (natural duration), Phase 3 (UGC/3D single take) and Phase 4 (Full AI on Pro). Everything is behind a per-row `pipeline_version`; v1 output is unchanged.
 
 ## Phase 1: what changed (v2 rows only)
 - **Paired transitions** (`lib/remotion/presentations.ts`): outgoing and incoming
@@ -51,10 +51,41 @@ they have no transition points until Phase 3 (single take + separate audio).
   (fallback 60s). A confirm dialog shows the length and credits before
   anything is charged. Stored as `duration_mode = 'auto'`.
 
+## Phase 3: UGC + 3D single take (v2 rows only)
+- **One `prunaai/p-video-2-pro-avatar` take for the whole narration** (768p;
+  Ultra 1080p, with prompt upsampling and moderation on). No per-scene clips,
+  no 5–10s regenerations, no speech rewrites to fit slots.
+  - UGC uses the creator preset image.
+  - 3D generates one character image, framed with room for closer crops.
+- **Voice engine:**
+  - *CreatVid voice* (default where supported): the model speaks the script
+    itself in Pruna's 30 voices and 10 languages, so lip sync is generated with
+    the speech. No ElevenLabs TTS, and no voiceover credit line.
+  - *ElevenLabs voice*: natural (not fitted) narration drives the take.
+  - Languages Pruna lacks fall back to ElevenLabs automatically.
+- **Render:** the take is transcribed (Scribe on the MP4). The renderer then
+  cuts it into 2.8–6.5s camera shots at sentence ends and pauses, cycling crops
+  of 1.0/1.14/1.26 around the face. All shots play the same clip continuously
+  (`continuousTake`), with the take's own audio as the voice track. That's why
+  transitions and emphasis punch-ins now work on presenters.
+- **Retries:** a Pruna-voiced take can only be retried while the account is on v2.
+
+## Phase 4: Full AI on p-video-2-pro (v2 rows only)
+- **Clips:** `prunaai/p-video-2-pro`, 768p, `mode: cost`, `prompt_upsampler: turbo`
+  (`VIDEO_PRO_PROMPT_UPSAMPLER=max` to test), safety filter on, stable seeds.
+  Clips are 5–15s sized to each scene window (shorter windows trim a 5s clip;
+  longer ones split into extra camera angles).
+- **Ultra:** each clip is upscaled with `prunaai/p-video-upscale` to 1080p
+  (per clip, under its 1,200-frame cap) and stored as a separate R2 object.
+- **AI scene sound:** each clip's generated ambient sound (prompted as "no speech,
+  no music") plays at about −17 dB under the narration (form toggle, column
+  `scene_sound`). These clips are not treated as speech, so transitions still overlap them.
+
 ## Owner steps (in order)
 1. **Migrations** (SQL editor, dev first, then prod before merging):
    `supabase/migrations/20261101120000_pipeline_v2_foundation.sql`, then
-   `supabase/migrations/20261101130000_duration_mode.sql`.
+   `supabase/migrations/20261101130000_duration_mode.sql`, then
+   `supabase/migrations/20261101140000_presenter_voice_engine_scene_sound.sql`.
 2. **Remotion site** (the composition changed): `npm run remotion:lambda:deploy-site`.
 3. **Env** (Cloudflare app + video workflow + executor; `.env.local` for dev):
    - `VIDEO_PIPELINE_V2=allowlist` and `VIDEO_PIPELINE_V2_USER_IDS=<your user id>`
@@ -69,6 +100,14 @@ they have no transition points until Phase 3 (single take + separate audio).
    then set `VIDEO_TRANSITION_SFX_ENABLED=true`. Leave it unset until every
    file is uploaded: a missing file fails the render.
 
+5. **CreatVid voices** (Phase 3):
+   - Run `REPLICATE_API_TOKEN=... node scripts/check-pruna-voices.mjs`. It
+     checks the 30 voice and 10 language enum strings against the live
+     schema; fix `lib/voice/pruna-voices.ts` if it reports a mismatch.
+   - Optional previews: `node scripts/generate-pruna-voice-previews.mjs https://<portrait>`
+     (~$2), then upload the MP3s to `voice-previews/pruna/`. The picker
+     works without them; it says previews aren't available yet.
+
 ## Verify
 - `npm run test:pipeline-v2` (unit), `npm run test:video-render` (real Chromium:
   24fps paired whip-slide and hook card), plus the existing suites.
@@ -80,3 +119,8 @@ they have no transition points until Phase 3 (single take + separate audio).
   line, there is no slow-motion or frozen clip, long Full AI scenes cut to a
   second angle, gameplay over 30s changes clip instead of looping, and Auto
   length shows its confirm dialog before charging.
+- Phase 3-4 checks:
+  - UGC/3D are one take with continuous lips across camera changes, and
+    CreatVid voices speak each supported language.
+  - Full AI clips are sharp 768p (1080p on Ultra) with soft ambient sound.
+  - `provider_cost_usd` matches the Replicate dashboard.

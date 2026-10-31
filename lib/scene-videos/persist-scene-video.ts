@@ -6,6 +6,17 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { StreamingMp4Duration } from "@/lib/video-quality/mp4-duration";
 import { fitEditedClip } from "@/lib/remotion/edit-decisions";
 import { continuesPlannedVisual } from "@/lib/scene-images/continuity";
+import { runReplicateVideoModel } from "@/lib/replicate/run-video-model";
+import {
+  buildPVideo2ProInput,
+  buildPVideoUpscaleInput,
+  P_VIDEO_2_PRO_MODEL_ID,
+  P_VIDEO_UPSCALE_MODEL_ID,
+  PRO_MAX_CLIP_SECONDS,
+  PRO_MIN_CLIP_SECONDS,
+  stableSeed,
+} from "@/lib/replicate/pruna-v2";
+import type { VideoGenerationAspectId } from "@/lib/types/database";
 
 /** Covers the streamed download + R2 upload; also reserved before the step deadline. */
 const SCENE_VIDEO_TRANSFER_MS = 180_000;
@@ -20,7 +31,12 @@ export type SceneVideoResult = {
   modelId: string;
   contentType: "video/mp4";
   durationSeconds: number;
-  resolution: PVideoResolution;
+  /** "768p" for Pruna v2 Pro outputs that are not upscaled. */
+  resolution: PVideoResolution | "768p";
+  /** Pipeline v2: the clip carries generated ambient sound (not speech). */
+  ambientAudio?: boolean;
+  /** Pipeline v2: the clip was upscaled after generation. */
+  upscaled?: boolean;
   provider?: "pexels" | "pixabay";
   sourceId?: string;
   sourceUrl?: string;
@@ -59,6 +75,8 @@ export function composeImageToVideoPrompt(params: {
   /** Pipeline v2: 0-based clip within a long scene, and how many clips it has. */
   partIndex?: number;
   partCount?: number;
+  /** Pipeline v2 (Pro): the clip's own ambient sound is mixed under the voice. */
+  ambientSound?: boolean;
 }): string {
   const stylePrompt = buildImageStylePrompt(params.videoStyle);
   const continuation = params.partIndex && params.partCount && params.partCount > 1
@@ -79,7 +97,9 @@ export function composeImageToVideoPrompt(params: {
     "Start pose: match the supplied first frame. End pose: settle naturally after one described action, preserving all identity, wardrobe, props and spatial relationships. No new subject or scene cut.",
     "Identity constraints: preserve face, anatomy, clothing, product geometry and distinguishing details. Avoid extra limbs, warped hands, morphing faces and flicker.",
     "No captions, no subtitles, no UI, no logos, no watermarks, no generated text overlays.",
-    "No audio is needed; final voiceover and background music are added separately.",
+    params.ambientSound
+      ? "Sound: only natural ambient sound effects that match the scene (environment, movement, objects). No speech, no voices, no singing, no music."
+      : "No audio is needed; final voiceover and background music are added separately.",
   ].filter(Boolean).join(" ");
 }
 
@@ -98,7 +118,11 @@ export async function generateAndPersistSceneVideo(params: {
   /** Pipeline v2: clip position/count when one scene window needs several clips. */
   partIndex?: number;
   partCount?: number;
+  /** 2 = quality pipeline: p-video-2-pro 768p (cost mode), Ultra upscaled to 1080p. */
+  pipelineVersion?: 1 | 2;
+  aspect?: VideoGenerationAspectId;
 }): Promise<SceneVideoResult> {
+  if (params.pipelineVersion === 2) return generateAndPersistProSceneVideo(params);
   if (params.minimumDurationSeconds !== undefined && (!Number.isFinite(params.minimumDurationSeconds) || params.minimumDurationSeconds <= 0)) {
     throw new Error("Invalid minimum clip duration.");
   }
@@ -217,5 +241,108 @@ export async function generateAndPersistSceneVideo(params: {
     resolution,
     fps: 24,
     muted: true,
+  };
+}
+
+/** Stream a provider MP4 into R2, measuring its real duration on the way. */
+async function streamClipToR2(sourceUrl: string, objectKey: string, label: string): Promise<{ videoUrl: string; seconds: number | undefined }> {
+  const response = await fetch(sourceUrl, { signal: AbortSignal.timeout(SCENE_VIDEO_TRANSFER_MS) });
+  if (!response.ok) throw new Error(`Failed to download ${label} clip (${response.status} ${response.statusText}).`);
+  if (!response.body) throw new Error(`${label} returned an empty video body.`);
+  const probe = new StreamingMp4Duration();
+  let probeFailed = false;
+  const videoUrl = await uploadPublicVideoStream({
+    objectKey,
+    body: response.body,
+    onChunk: (chunk) => {
+      if (probeFailed) return;
+      try { probe.push(chunk); } catch { probeFailed = true; }
+    },
+  });
+  let seconds: number | undefined;
+  if (!probeFailed) {
+    try { seconds = probe.finish(); } catch { seconds = undefined; }
+  }
+  return { videoUrl, seconds };
+}
+
+/**
+ * Pipeline v2 Full AI clip: p-video-2-pro 768p in cost mode (5–15s), with
+ * prompt upsampling and its own ambient sound. Ultra quality upscales each
+ * clip to 1080p (per clip: the upscaler caps at 1,200 processed frames).
+ */
+async function generateAndPersistProSceneVideo(params: Parameters<typeof generateAndPersistSceneVideo>[0]): Promise<SceneVideoResult> {
+  const sceneIdPadded = String(params.sceneIndex).padStart(2, "0");
+  const partIndex = params.partIndex ?? 0;
+  const partKey = partIndex ? `:p${partIndex}` : "";
+  const partName = partIndex ? `-part-${partIndex + 1}` : "";
+  const duration = Math.min(PRO_MAX_CLIP_SECONDS, Math.max(PRO_MIN_CLIP_SECONDS, Math.round(params.durationSeconds)));
+  const generated = await runReplicateVideoModel({
+    modelId: P_VIDEO_2_PRO_MODEL_ID,
+    label: "Pruna P-Video 2 Pro",
+    input: buildPVideo2ProInput({
+      prompt: composeImageToVideoPrompt({
+        imagePrompt: params.prompt,
+        videoPrompt: params.videoPrompt,
+        videoStyle: params.videoStyle,
+        clipDurationSeconds: duration,
+        partIndex,
+        partCount: params.partCount,
+        ambientSound: true,
+      }),
+      imageUrl: params.imageUrl,
+      lastFrameImageUrl: params.lastFrameImageUrl,
+      durationSeconds: duration,
+      aspect: params.aspect ?? "9:16",
+      seed: stableSeed(`${params.generationId}:${params.sceneIndex}:${partIndex}`),
+    }),
+    maxWaitMs: 300_000,
+    job: { generationId: params.generationId, jobKey: `video-pro:scene-${sceneIdPadded}${partKey}:d${duration}` },
+    resumeReserveMs: SCENE_VIDEO_TRANSFER_MS,
+  });
+  const baseKey = buildGenerationAssetKey({
+    userId: params.userId,
+    generationId: params.generationId,
+    filename: versionedFilename(`scene-${sceneIdPadded}${partName}-video.mp4`, generated.predictionId),
+  });
+  const base = await streamClipToR2(generated.videoUrl, baseKey, "P-Video 2 Pro");
+  let videoUrl = base.videoUrl;
+  let objectKey = baseKey;
+  const upscale = params.resolution === "1080p";
+  if (upscale) {
+    const upscaled = await runReplicateVideoModel({
+      modelId: P_VIDEO_UPSCALE_MODEL_ID,
+      label: "Pruna P-Video Upscale",
+      input: buildPVideoUpscaleInput({ videoUrl: base.videoUrl, target: "1080p" }),
+      maxWaitMs: 300_000,
+      job: { generationId: params.generationId, jobKey: `upscale:scene-${sceneIdPadded}${partKey}` },
+      resumeReserveMs: SCENE_VIDEO_TRANSFER_MS,
+    });
+    objectKey = buildGenerationAssetKey({
+      userId: params.userId,
+      generationId: params.generationId,
+      filename: versionedFilename(`scene-${sceneIdPadded}${partName}-video-1080p.mp4`, upscaled.predictionId),
+    });
+    videoUrl = (await streamClipToR2(upscaled.videoUrl, objectKey, "P-Video Upscale")).videoUrl;
+  }
+  return {
+    sceneIndex: params.sceneIndex,
+    ...(partIndex ? { partIndex } : {}),
+    videoUrl,
+    objectKey,
+    predictionId: generated.predictionId,
+    modelId: P_VIDEO_2_PRO_MODEL_ID,
+    contentType: "video/mp4",
+    durationSeconds: duration,
+    ...(base.seconds ? { sourceDurationSeconds: base.seconds } : {}),
+    // Pro bills 768p generation (+ upscale) — the provider-cost table prices
+    // "p-video-2-pro@1080p" as exactly that sum.
+    resolution: upscale ? "1080p" : "768p",
+    ...(upscale ? { upscaled: true } : {}),
+    fps: 24,
+    // No speech in the clip: transitions may overlap it; its ambient sound is
+    // mixed low under the narration by the renderer.
+    muted: true,
+    ambientAudio: true,
   };
 }

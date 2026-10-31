@@ -321,6 +321,7 @@ export function FacelessVideoForm({
     useState<TransitionSelectionId>(() => (isPipelineV2 ? "auto" : "whip_slide"));
   const [transitionSound, setTransitionSound] = useState(true);
   const [hookOverlay, setHookOverlay] = useState(true);
+  const [sceneSound, setSceneSound] = useState(true);
   const [transformPreset, setTransformPreset] = useState<TransformPresetId>(
     DEFAULT_VISUAL_TRANSFORM_PRESET,
   );
@@ -1165,7 +1166,7 @@ export function FacelessVideoForm({
                 : videoType === "moving" || videoType === "full_ai"
                   ? (transitionPreset as TransitionPresetId)
                   : null,
-              ...(isPipelineV2 ? { transitionSound, hookOverlay, durationMode } : {}),
+              ...(isPipelineV2 ? { transitionSound, hookOverlay, durationMode, sceneSound } : {}),
               transformPreset: videoType === "moving" ? transformPreset : null,
             });
         if (result.ok) {
@@ -2150,6 +2151,14 @@ export function FacelessVideoForm({
                 checked={hookOverlay}
                 onChange={setHookOverlay}
               />
+              {videoType === "full_ai" && !isGameplay ? (
+                <ToggleRow
+                  label="AI scene sound"
+                  description="Soft natural sound from each AI clip under the voice"
+                  checked={sceneSound}
+                  onChange={setSceneSound}
+                />
+              ) : null}
             </div>
           ) : null}
 

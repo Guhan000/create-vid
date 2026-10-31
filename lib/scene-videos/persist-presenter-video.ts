@@ -14,7 +14,8 @@ export async function persistPresenterVideo(params: {
   objectKey: string;
   label: string;
   speechDurationSeconds?: number | null;
-  targetDurationSeconds: number;
+  /** Expected clip length; null skips the pace check (the model sets the length). */
+  targetDurationSeconds: number | null;
 }): Promise<{ videoUrl: string; sourceDurationSeconds: number }> {
   // Covers the whole streamed download, not just the response headers.
   const response = await fetch(params.sourceUrl, { signal: AbortSignal.timeout(300_000) });
@@ -32,7 +33,9 @@ export async function persistPresenterVideo(params: {
     beforeComplete: () => {
       sourceDurationSeconds = durationProbe.finish();
       assertPresenterClipCoversSpeech(sourceDurationSeconds, params.speechDurationSeconds);
-      assertPresenterClipPlaybackPace(sourceDurationSeconds, params.targetDurationSeconds);
+      if (params.targetDurationSeconds !== null) {
+        assertPresenterClipPlaybackPace(sourceDurationSeconds, params.targetDurationSeconds);
+      }
     },
   });
   return { videoUrl, sourceDurationSeconds };

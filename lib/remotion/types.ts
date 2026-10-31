@@ -34,6 +34,15 @@ export type RenderScene = {
   transitionIn?: RenderSceneTransition | null;
   /** Pipeline v2: absolute frames of emphasised words that get a punch-in. */
   emphasisFrames?: number[];
+  /** Pipeline v2: play the clip's own ambient sound at this volume (0–1). */
+  ambientVolume?: number;
+  /**
+   * Pipeline v2 presenter take: the clip's time equals composition time, so
+   * consecutive shots of one take stay continuous (lips, gestures, audio).
+   */
+  continuousTake?: boolean;
+  /** Pipeline v2 presenter shot: crop around a focal point (1 = full frame). */
+  reframe?: { scale: number; focalX: number; focalY: number };
 };
 
 export type RenderSceneTransition = {

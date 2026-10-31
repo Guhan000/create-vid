@@ -29,8 +29,21 @@ import {
   naturalClipPlan,
   naturalOutputSeconds,
   naturalSceneWindows,
+  PRO_CLIP_LIMITS,
 } from "../lib/video-workflow/natural-timing";
 import { getGameplayClipById, getGameplayGameById } from "../lib/gameplay/catalog";
+import { presenterTakeSpeech } from "../lib/scene-videos/presenter-speech";
+
+/** Pipeline v2 UGC/3D: one Pro-avatar take for the whole narration. */
+function isPresenterTakeV2(payload: VideoGenerationWorkflowPayload): boolean {
+  return payload.pipelineVersion === 2 &&
+    (payload.generationMode === "avatar" || payload.generationMode === "talking_character");
+}
+
+/** v2 take spoken by Pruna's own voice (no ElevenLabs narration). */
+function prunaSpeaks(payload: VideoGenerationWorkflowPayload): boolean {
+  return isPresenterTakeV2(payload) && payload.voiceEngine === "pruna";
+}
 import type {
   VideoGenerationWorkflowPayload,
   VideoWorkflowExecutorRequest,
@@ -514,7 +527,7 @@ async function generateImages(params: {
   }
 
   if (generationMode === "talking_character") {
-    if (payload.talkingCharacterVoiceSource === "video") {
+    if (payload.talkingCharacterVoiceSource === "video" && !isPresenterTakeV2(payload)) {
       return await inReplicateBatches(
         script.scenes,
         (scene) => executorStep<SceneImageResult>(
@@ -554,6 +567,7 @@ async function generateImages(params: {
             title: script.title,
             aspect,
             imageModelId: "black-forest-labs/flux-2-max",
+            singleTake: isPresenterTakeV2(payload),
           },
         },
       ),
@@ -657,7 +671,7 @@ async function generateVideos(params: {
     // v2: clips sized to the natural scene windows; long scenes get extra
     // shots instead of one slowed-down clip.
     const naturalPlan = payload.pipelineVersion === 2
-      ? naturalClipPlan({ script, transcript, targetSeconds: durationSeconds })
+      ? naturalClipPlan({ script, transcript, targetSeconds: durationSeconds, ...PRO_CLIP_LIMITS })
       : null;
     const clipJobs = script.scenes.flatMap((scene) => {
       const parts = naturalPlan?.get(scene.index)
@@ -692,7 +706,7 @@ async function generateVideos(params: {
               videoStyle,
               durationSeconds: seconds,
               resolution: fullAiQualityToResolution(payload.fullAiQuality),
-              ...(naturalPlan ? { partIndex, partCount } : {}),
+              ...(naturalPlan ? { partIndex, partCount, pipelineVersion: 2 as const, aspect } : {}),
             },
           },
         ),
@@ -774,6 +788,38 @@ async function generateVideos(params: {
         }));
     }
     return videos;
+  }
+
+  if (isPresenterTakeV2(payload)) {
+    const imageUrl = generationMode === "avatar" ? undefined : images[0]?.imageUrl;
+    if (generationMode !== "avatar" && !imageUrl) throw new Error("The 3D character image is missing.");
+    if (!prunaSpeaks(payload) && !voice?.audioUrl) {
+      throw new Error("The presenter take requires a public voiceover URL.");
+    }
+    return [
+      await executorStep<SceneVideoResult>(step, env, "generate-presenter-take", {
+        action: "generate_presenter_take",
+        payload: {
+          userId,
+          generationId,
+          kind: generationMode === "avatar" ? "ugc" : "3d",
+          ...(generationMode === "avatar" ? { avatarPresetId: payload.avatarPresetId } : { imageUrl }),
+          speech: presenterTakeSpeech({
+            voiceEngine: payload.voiceEngine ?? "elevenlabs",
+            script: script.fullVoiceoverScript,
+            prunaVoice: payload.prunaVoice,
+            prunaVoiceLanguage: payload.prunaVoiceLanguage,
+            narrationLocale: script.narrationLocale ?? payload.narrationLocale,
+            voiceDeliveryStyle: payload.voiceDeliveryStyle,
+            audioUrl: voice?.audioUrl,
+          }),
+          speechDurationSeconds: voice?.audioDurationSecs ?? null,
+          resolution: (generationMode === "avatar" ? payload.avatarQuality : payload.talkingCharacterQuality) === "ultra_high"
+            ? "1080p" : "768p",
+          ...(generationMode === "avatar" ? {} : { searchQuery: script.title }),
+        },
+      }),
+    ];
   }
 
   if (generationMode === "avatar") {
@@ -938,7 +984,7 @@ async function persistScenes(params: {
   const { step, env, payload, script, images, videos } = params;
   const generationId = payload.generationId;
 
-  if (payload.generationMode === "avatar" && videos.length === 1) {
+  if ((payload.generationMode === "avatar" || isPresenterTakeV2(payload)) && videos.length === 1) {
     const video = videos[0];
     if (!video) throw new Error("Missing generated avatar video.");
     return await executorStep<VideoGenerationScene[]>(
@@ -1080,7 +1126,7 @@ async function markFailed(params: {
 
 /** Same up-front checks as the Inngest fallback, before any paid step runs. */
 function assertRunnablePayload(payload: VideoGenerationWorkflowPayload): void {
-  if (payload.generationMode === "avatar" && !payload.elevenLabsVoiceId) {
+  if (payload.generationMode === "avatar" && !payload.elevenLabsVoiceId && !prunaSpeaks(payload)) {
     throw new Error("Avatar video generation requires a voiceover.");
   }
   if (payload.generationMode === "gameplay" && !payload.elevenLabsVoiceId) {
@@ -1088,7 +1134,7 @@ function assertRunnablePayload(payload: VideoGenerationWorkflowPayload): void {
   }
   if (
     payload.generationMode === "talking_character" &&
-    (payload.talkingCharacterVoiceSource ?? "manual") === "manual" &&
+    (isPresenterTakeV2(payload) ? !prunaSpeaks(payload) : (payload.talkingCharacterVoiceSource ?? "manual") === "manual") &&
     !payload.elevenLabsVoiceId
   ) {
     throw new Error("Manual talking-character generation requires a voiceover.");
@@ -1106,7 +1152,9 @@ export class VideoGenerationWorkflow extends WorkflowEntrypoint<
     const payload = event.payload;
     try {
       assertRunnablePayload(payload);
+      const presenterTakeV2 = isPresenterTakeV2(payload);
       const usesPresenterSceneVoice =
+        !presenterTakeV2 &&
         payload.generationMode === "talking_character" &&
         (payload.talkingCharacterVoiceSource ?? "manual") !== "video";
       let script = await executorStep<VideoScriptPack>(
@@ -1137,7 +1185,7 @@ export class VideoGenerationWorkflow extends WorkflowEntrypoint<
             generationId: payload.generationId,
             script,
             nextStep:
-              payload.elevenLabsVoiceId && !usesPresenterSceneVoice
+              payload.elevenLabsVoiceId && !usesPresenterSceneVoice && !prunaSpeaks(payload)
                 ? "voicing"
                 : "transcribing",
           },
@@ -1145,7 +1193,7 @@ export class VideoGenerationWorkflow extends WorkflowEntrypoint<
         PERSIST_RETRY,
       );
 
-      let voice = payload.elevenLabsVoiceId && !usesPresenterSceneVoice
+      let voice = payload.elevenLabsVoiceId && !usesPresenterSceneVoice && !prunaSpeaks(payload)
         ? await executorStep<VoiceoverStepResult>(
             step,
             this.env,
@@ -1156,8 +1204,9 @@ export class VideoGenerationWorkflow extends WorkflowEntrypoint<
                 userId: payload.userId,
                 generationId: payload.generationId,
                 text: script.fullVoiceoverScript,
+                // v2 takes follow natural narration; v1 UGC fitted it to the tier.
                 storySegments:
-                  payload.generationMode === "avatar"
+                  payload.generationMode === "avatar" && !presenterTakeV2
                     ? undefined
                     : script.scenes.map((scene) => ({
                         index: scene.index,
@@ -1165,7 +1214,7 @@ export class VideoGenerationWorkflow extends WorkflowEntrypoint<
                       })),
                 elevenLabsVoiceId: payload.elevenLabsVoiceId,
                 targetDurationSeconds:
-                  payload.generationMode === "avatar"
+                  payload.generationMode === "avatar" && !presenterTakeV2
                     ? payload.durationSeconds
                     : undefined,
                 narrationLocale: payload.narrationLocale,
@@ -1362,17 +1411,33 @@ export class VideoGenerationWorkflow extends WorkflowEntrypoint<
               payload.generationMode === "gameplay" &&
               payload.durationSeconds > 30,
             transitionBetweenParts: payload.generationMode === "gameplay",
-            sceneTimingMode:
-              payload.generationMode === "talking_character"
+            presenterTake: presenterTakeV2,
+            sceneSound: payload.sceneSound !== false,
+            sceneTimingMode: presenterTakeV2
+              ? "scene_duration"
+              : payload.generationMode === "talking_character"
                 ? "equal"
                 : payload.generationMode === "avatar"
                   ? "scene_duration"
                   : "transcript",
       };
       const presenterCaptions =
+        !presenterTakeV2 &&
         (payload.generationMode === "avatar" || payload.generationMode === "talking_character") &&
         renderInput.captionStyleId && renderInput.captionStyleId !== "off";
-      if (presenterCaptions) {
+      if (presenterTakeV2) {
+        // Captions, emphasis and shot cuts all follow the take's real speech.
+        const takeTranscript = await executorStep<TranscriptionStepResult>(step, this.env,
+          "transcribe-presenter-take", {
+            action: "transcribe_presenter_take",
+            payload: { takeUrl: persistedScenes[0]?.video?.url ?? "", languageCode: payload.narrationLocale },
+          }, DEFAULT_RETRY);
+        await executorStep(step, this.env, "persist-final-caption-transcript", {
+          action: "persist_final_caption_transcript",
+          payload: { generationId: payload.generationId, transcript: takeTranscript },
+        }, PERSIST_RETRY);
+        renderInput.transcript = normalizeTranscript(takeTranscript);
+      } else if (presenterCaptions) {
         const preliminaryProps = await executorStep<MainVideoInputProps>(step, this.env,
           "build-preliminary-presenter-input", { action: "build_remotion_input", payload: renderInput }, PERSIST_RETRY);
         const finalTranscript = await executorStep<TranscriptionStepResult>(step, this.env,

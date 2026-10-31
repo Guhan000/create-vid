@@ -182,7 +182,10 @@ export type VideoGenerationSceneVideo = {
   modelId: string;
   contentType: VideoContentType;
   durationSeconds: number;
-  resolution: "720p" | "1080p";
+  resolution: "720p" | "768p" | "1080p";
+  /** Pipeline v2: generated ambient sound (not speech), mixed low under narration. */
+  ambientAudio?: boolean;
+  upscaled?: boolean;
   provider?: VideoGenerationStockProviderId;
   sourceId?: string;
   sourceUrl?: string;
@@ -276,6 +279,10 @@ export type VideoGenerationRow = {
   transform_preset: VideoGenerationTransformPresetId | null;
   pipeline_version: VideoPipelineVersion;
   duration_mode: VideoGenerationDurationMode;
+  voice_engine: "elevenlabs" | "pruna" | null;
+  pruna_voice: string | null;
+  pruna_voice_language: string | null;
+  scene_sound: boolean;
   transition_sound: boolean;
   hook_overlay: boolean;
 
@@ -356,6 +363,10 @@ export type VideoGenerationInsert = Pick<
       | "transform_preset"
       | "pipeline_version"
       | "duration_mode"
+      | "voice_engine"
+      | "pruna_voice"
+      | "pruna_voice_language"
+      | "scene_sound"
       | "transition_sound"
       | "hook_overlay"
       | "credit_cost"

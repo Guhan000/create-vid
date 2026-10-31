@@ -13,6 +13,7 @@ import { createGenerationWithCredits } from "@/lib/billing/server";
 import type { VideoGenerationAspect } from "@/lib/video-workflow/types";
 import { dispatchVideoGenerationWorkflow } from "@/lib/video-workflow/dispatch";
 import { resolveCreationRenderOptions } from "@/lib/video-workflow/render-options";
+import { validatePrunaPresenterVoice } from "@/lib/voice/presenter-voice";
 import {
   CAPTION_OFF_ID,
   DEFAULT_CAPTION_SETTINGS,
@@ -64,7 +65,11 @@ export async function requestAvatarVideoGeneration(input: {
   transitionSound?: boolean;
   hookOverlay?: boolean;
   durationMode?: "fixed" | "auto";
+  /** v2: "pruna" lets the Pro avatar model speak the script with its own voice. */
+  voiceEngine?: "elevenlabs" | "pruna";
+  prunaVoice?: string | null;
 }): Promise<{ ok: true; generationId: string } | { ok: false; error: string }> {
+  const usesPrunaVoice = input.voiceEngine === "pruna";
   const trimmed = input.prompt.trim();
   if (trimmed.length < 8) {
     return { ok: false, error: "Add at least 8 characters to continue." };
@@ -98,11 +103,11 @@ export async function requestAvatarVideoGeneration(input: {
       : typeof input.elevenLabsVoiceId === "string"
         ? input.elevenLabsVoiceId.trim()
         : null;
-  let elevenLabsVoiceId: string | null | undefined = explicitVoiceId;
+  let elevenLabsVoiceId: string | null | undefined = usesPrunaVoice ? null : explicitVoiceId;
   if (elevenLabsVoiceId === "") {
     elevenLabsVoiceId = null;
   }
-  if (!elevenLabsVoiceId) {
+  if (!elevenLabsVoiceId && !usesPrunaVoice) {
     if (!input.voiceFormId || !isValidVoiceFormId(input.voiceFormId)) {
       return { ok: false, error: "Pick a voice for the creator." };
     }
@@ -114,10 +119,14 @@ export async function requestAvatarVideoGeneration(input: {
   }
   const voiceDeliveryStyle = input.voiceDeliveryStyle ?? "auto";
   if (!isVoiceDeliveryStyle(voiceDeliveryStyle)) return { ok: false, error: "Choose a valid voice delivery style." };
-  const voiceCheck = await validateGenerationVoice({ family: "avatar", locale: input.narrationLocale,
-    voiceId: elevenLabsVoiceId });
+  const voiceCheck = usesPrunaVoice
+    ? validatePrunaPresenterVoice({ family: "avatar", locale: input.narrationLocale, prunaVoice: input.prunaVoice })
+    : await validateGenerationVoice({ family: "avatar", locale: input.narrationLocale,
+        voiceId: elevenLabsVoiceId ?? null });
   if (!voiceCheck.ok) return voiceCheck;
   const narrationLocale = voiceCheck.locale;
+  const prunaVoice: string | null = "prunaVoice" in voiceCheck ? String(voiceCheck.prunaVoice) : null;
+  const prunaVoiceLanguage: string | null = "prunaVoiceLanguage" in voiceCheck ? String(voiceCheck.prunaVoiceLanguage) : null;
 
   const rawMusicId = input.musicTrackId?.trim() ?? null;
   const musicTrackId = rawMusicId && rawMusicId !== MUSIC_NONE_ID ? rawMusicId : null;
@@ -153,6 +162,10 @@ export async function requestAvatarVideoGeneration(input: {
   });
   if (!renderOptions.ok) return renderOptions;
   const { pipelineVersion, durationMode, transitionPreset, transitionSound, hookOverlay } = renderOptions.options;
+  if (usesPrunaVoice && pipelineVersion !== 2) {
+    return { ok: false, error: "CreatVid voices are not available on your account yet. Pick an ElevenLabs voice." };
+  }
+  const voiceEngine = pipelineVersion === 2 ? (usesPrunaVoice ? "pruna" as const : "elevenlabs" as const) : null;
 
   const generationId = crypto.randomUUID();
   const creditEstimate = estimateVideoCredits({
@@ -194,6 +207,9 @@ export async function requestAvatarVideoGeneration(input: {
       transition_preset: transitionPreset,
       pipeline_version: pipelineVersion,
       duration_mode: durationMode,
+      voice_engine: voiceEngine,
+      pruna_voice: prunaVoice,
+      pruna_voice_language: prunaVoiceLanguage,
       transition_sound: transitionSound,
       hook_overlay: hookOverlay,
     },
@@ -217,12 +233,13 @@ export async function requestAvatarVideoGeneration(input: {
       stockSettings: DEFAULT_STOCK_SETTINGS,
       avatarPresetId: avatarPreset.id,
       avatarQuality: input.avatarQuality,
-      elevenLabsVoiceId,
+      elevenLabsVoiceId: elevenLabsVoiceId ?? null,
       musicTrackId,
       musicSettings,
       captionStyleId,
       captionSettings,
       transitionPreset,
+      ...(voiceEngine ? { voiceEngine, prunaVoice, prunaVoiceLanguage } : {}),
       pipelineVersion,
       transitionSound,
       hookOverlay,

@@ -398,6 +398,27 @@ try {
   assert.ok(hookR < 140, `v2: hook card draws over the opening (R=${hookR})`);
   assert.ok(isRed(hookFrame(160, 150)), "v2: hook card stays in the top third");
   console.log("PASS real v2 render: 24fps paired whip-slide shares the cut frame; hook card draws top-third");
+  // Pipeline v2 presenter take: two reframed shots of ONE clip stay continuous
+  // (shot 2 shows the clip's later, green frames instead of restarting red).
+  const takeShot = (startFrame, endFrame, scale) => ({
+    index: 1, startFrame, endFrame, imageUrl: svg("#000000"), sourceType: "video", animation: "fadeIn",
+    videoUrl: clipUrl, videoPlaybackRate: 1, videoMuted: true, continuousTake: true,
+    reframe: { scale, focalX: 0.5, focalY: 0.36 },
+  });
+  const takeProps = { ...DEFAULT_INPUT_PROPS, pipelineVersion: 2, aspect: "16:9", fps: 30, durationInFrames: 30,
+    scenes: [takeShot(0, 15, 1), { ...takeShot(15, 30, 1.26), transitionIn: null }] };
+  const takeFrame = async (frameNumber) => {
+    const still = await renderStill({ serveUrl, browserExecutable,
+      composition: { ...composition, durationInFrames: 30, props: takeProps }, inputProps: takeProps,
+      frame: frameNumber, imageFormat: "png", logLevel: "error" });
+    const { data } = await sharp(still.buffer).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    return [...data.subarray((90 * 320 + 160) * 3, (90 * 320 + 160) * 3 + 3)];
+  };
+  const [r1, g1] = await takeFrame(5);
+  const [r2, g2] = await takeFrame(22);
+  assert.ok(r1 > 170 && g1 < 90, `take shot 1 shows the clip start (red), got ${r1},${g1}`);
+  assert.ok(g2 > 170 && r2 < 90, `take shot 2 continues the clip (green), got ${r2},${g2}`);
+  console.log("PASS real v2 presenter take: reframed shots of one clip play continuously");
   console.log(
     "PASS real Remotion render: directed still, dissolve, hard cut, final-frame hold and 3.2s MP4 runtime (no provider calls)",
   );

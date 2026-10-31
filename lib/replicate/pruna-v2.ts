@@ -1,0 +1,109 @@
+/**
+ * Pruna v2 model inputs (pipeline v2). Pure builders, unit-tested; schemas
+ * from docs.api.pruna.ai (checked 2026-10-31). Prices: lib/billing/provider-prices.ts.
+ */
+import type { VideoGenerationAspectId } from "../types/database";
+
+export const P_VIDEO_2_PRO_MODEL_ID = "prunaai/p-video-2-pro" as const;
+export const P_VIDEO_2_PRO_AVATAR_MODEL_ID = "prunaai/p-video-2-pro-avatar" as const;
+export const P_VIDEO_UPSCALE_MODEL_ID = "prunaai/p-video-upscale" as const;
+
+export type PromptUpsampler = "off" | "turbo" | "max";
+
+/** Pro family prompt rewriting; on by default, never affects price. */
+export function promptUpsampler(env: Record<string, string | undefined> = process.env): PromptUpsampler {
+  const value = env.VIDEO_PRO_PROMPT_UPSAMPLER?.trim();
+  return value === "off" || value === "max" ? value : "turbo";
+}
+
+/** Stable per-generation seed so a retried clip reproduces its look. */
+export function stableSeed(key: string): number {
+  let hash = 2166136261;
+  for (let i = 0; i < key.length; i++) {
+    hash ^= key.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0) % 2_147_483_647;
+}
+
+export const PRO_MIN_CLIP_SECONDS = 5;
+export const PRO_MAX_CLIP_SECONDS = 15;
+
+/** p-video-2-pro: image-to-video, 768p, cost mode, 5–15s whole seconds. */
+export function buildPVideo2ProInput(params: {
+  prompt: string;
+  imageUrl: string;
+  lastFrameImageUrl?: string | null;
+  durationSeconds: number;
+  aspect: VideoGenerationAspectId;
+  seed?: number;
+  env?: Record<string, string | undefined>;
+}): Record<string, unknown> {
+  const duration = Math.round(params.durationSeconds);
+  if (!Number.isFinite(duration) || duration < PRO_MIN_CLIP_SECONDS || duration > PRO_MAX_CLIP_SECONDS) {
+    throw new Error(`P-Video 2 Pro duration must be ${PRO_MIN_CLIP_SECONDS}-${PRO_MAX_CLIP_SECONDS} seconds.`);
+  }
+  if (!params.imageUrl.startsWith("https://")) throw new Error("P-Video 2 Pro needs an HTTPS first frame.");
+  return {
+    prompt: params.prompt,
+    image: params.imageUrl,
+    ...(params.lastFrameImageUrl ? { last_frame_image: params.lastFrameImageUrl } : {}),
+    duration,
+    resolution: "768p",
+    mode: "cost",
+    aspect_ratio: params.aspect,
+    prompt_upsampler: promptUpsampler(params.env),
+    ...(typeof params.seed === "number" ? { seed: params.seed } : {}),
+    enable_safety_filter: true,
+  };
+}
+
+/** Pruna's 10 native speech languages (exact enum strings). */
+export const PRUNA_VOICE_LANGUAGES = [
+  "English (US)", "English (UK)", "Spanish", "French", "German",
+  "Italian", "Portuguese (Brazil)", "Japanese", "Korean", "Hindi",
+] as const;
+export type PrunaVoiceLanguage = (typeof PRUNA_VOICE_LANGUAGES)[number];
+
+export type ProAvatarSpeech =
+  | { kind: "audio"; audioUrl: string }
+  | { kind: "script"; text: string; voice: string; language: PrunaVoiceLanguage; deliveryPrompt: string };
+
+/**
+ * p-video-2-pro-avatar: ONE take for the whole narration (up to 3 min). Either
+ * drives our audio, or speaks the script with Pruna's own voice.
+ */
+export function buildPVideo2ProAvatarInput(params: {
+  imageUrl: string;
+  speech: ProAvatarSpeech;
+  prompt: string;
+  resolution: "768p" | "1080p";
+  seed?: number;
+}): Record<string, unknown> {
+  if (!params.imageUrl.startsWith("https://")) throw new Error("Pro avatar needs an HTTPS portrait.");
+  const speech = params.speech.kind === "audio"
+    ? { audio: params.speech.audioUrl }
+    : {
+        voice_script: params.speech.text.trim(),
+        voice: params.speech.voice,
+        voice_language: params.speech.language,
+        voice_prompt: params.speech.deliveryPrompt,
+      };
+  if (params.speech.kind === "script" && !params.speech.text.trim()) throw new Error("Pro avatar needs a script.");
+  return {
+    image: params.imageUrl,
+    ...speech,
+    prompt: params.prompt,
+    prompt_upsampling: true,
+    resolution: params.resolution,
+    ...(typeof params.seed === "number" ? { seed: params.seed } : {}),
+    // User scripts are spoken by the model: keep moderation on.
+    enable_safety_filter: true,
+  };
+}
+
+/** p-video-upscale: per clip (≤1,200 processed frames at 1080p), keeps fps/audio. */
+export function buildPVideoUpscaleInput(params: { videoUrl: string; target: "1080p" }): Record<string, unknown> {
+  if (!params.videoUrl.startsWith("https://")) throw new Error("Upscale needs an HTTPS video.");
+  return { video: params.videoUrl, target: params.target, turbo: false, enable_safety_filter: false };
+}

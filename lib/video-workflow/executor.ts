@@ -1,6 +1,6 @@
 import { avatarPresetFromObjectKey } from "@/lib/avatar/presets";
 import { buildSyntheticTranscriptFromScript } from "@/lib/captions/synthetic-transcript";
-import { transcribeFinalSceneVideos } from "@/lib/captions/final-video-transcript";
+import { transcribeFinalSceneVideos, transcribePresenterTake } from "@/lib/captions/final-video-transcript";
 import { persistVoiceMp3 } from "@/lib/elevenlabs/persist-voice-audio";
 import { transcribeAudioFromUrl } from "@/lib/elevenlabs/speech-to-text";
 import { NarrationTimingFitError, reconcileNarrationTiming } from "@/lib/video-script/reconcile-narration";
@@ -13,6 +13,7 @@ import {
 } from "@/lib/elevenlabs/synthesize";
 import { getGameplayClipById } from "@/lib/gameplay/catalog";
 import { gameplaySceneVideo } from "@/lib/gameplay/scene-video";
+import { generateAndPersistPresenterTake } from "@/lib/scene-videos/persist-presenter-take";
 import { generateAndPersistBackgroundMusic } from "@/lib/music/persist-background-music";
 import { buildMainVideoInputProps } from "@/lib/remotion/build-input-props";
 import { prepareGenerationEdit } from "@/lib/video-generations/prepare-edit";
@@ -352,6 +353,7 @@ async function runAction(request: VideoWorkflowExecutorRequest): Promise<unknown
                 prompt: request.payload.prompt,
                 title: request.payload.title ?? null,
                 aspect: request.payload.aspect,
+                singleTake: request.payload.singleTake,
               })
             : request.payload.prompt;
       return await generateAndPersistSceneImage({
@@ -389,6 +391,24 @@ async function runAction(request: VideoWorkflowExecutorRequest): Promise<unknown
         ...request.payload,
         excludeSourceIds: new Set(request.payload.excludeSourceIds),
       });
+
+    case "generate_presenter_take": {
+      const { avatarPresetId, imageUrl, ...take } = request.payload;
+      const preset = avatarPresetId ? avatarPresetFromObjectKey(avatarPresetId) : null;
+      if (avatarPresetId && !preset) throw new Error("Invalid avatar preset selected.");
+      const portrait = preset?.imageUrl ?? imageUrl;
+      if (!portrait) throw new Error("The presenter take is missing its portrait image.");
+      return await generateAndPersistPresenterTake({
+        ...take,
+        imageUrl: portrait,
+        presetPrompt: take.presetPrompt ?? preset?.videoPrompt ?? null,
+        sourceId: take.sourceId ?? preset?.id,
+        searchQuery: take.searchQuery ?? preset?.label,
+      });
+    }
+
+    case "transcribe_presenter_take":
+      return await transcribePresenterTake(request.payload.takeUrl, request.payload.languageCode);
 
     case "resolve_gameplay_video": {
       const clip = getGameplayClipById(request.payload.gameplayClipId);

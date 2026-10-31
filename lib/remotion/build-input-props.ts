@@ -47,6 +47,8 @@ import {
   findEmphasisWordGroups,
   hookOverlayText,
   presetFramesAt,
+  presenterShots,
+  AMBIENT_SCENE_VOLUME,
   sceneTransitionAt,
   transitionSoundEffects,
 } from "@/lib/remotion/v2-effects";
@@ -100,6 +102,13 @@ export type BuildInputPropsInput = {
   grade?: RenderGrade | null;
   /** v2: also transition between a scene's chained clips (gameplay joins). */
   transitionBetweenParts?: boolean;
+  /**
+   * v2 UGC/3D: the single scene is one continuous presenter take. It is cut
+   * into reframed shots and its own audio becomes the voice track.
+   */
+  presenterTake?: boolean;
+  /** v2: mix generated clips' ambient sound under the narration (default on). */
+  sceneSound?: boolean;
 };
 
 const HOOK_SECONDS = 2.2;
@@ -278,6 +287,9 @@ type V2Segment = {
   clipSeconds: number | null;
   videoUrl: string | null;
   muted: boolean;
+  ambient?: boolean;
+  continuousTake?: boolean;
+  reframe?: { scale: number; focalX: number; focalY: number };
 };
 
 /**
@@ -300,14 +312,25 @@ function buildV2RenderScenes(args: {
   const joinPreset = input.transitionBetweenParts ? input.transitionPreset ?? null : null;
   const partReserve = joinPreset && joinPreset !== "off" ? Math.ceil(presetFramesAt(joinPreset, fps) / 2) : 0;
   const segments: V2Segment[] = [];
-  aligned.forEach((scene, i) => {
+  const takeScene = input.presenterTake && aligned.length === 1 ? persistedByIndex.get(aligned[0].index) : undefined;
+  if (takeScene?.video) {
+    // One continuous take, cut into camera shots; its audio is the voice track.
+    for (const [part, shot] of presenterShots({
+      words: input.transcript.words, totalFrames: windows[0].endFrame, fps,
+    }).entries()) {
+      segments.push({ scene: aligned[0], sceneOrdinal: 0, part, startFrame: shot.startFrame, endFrame: shot.endFrame,
+        clipSeconds: null, videoUrl: takeScene.video.url, muted: true, continuousTake: true, reframe: shot.reframe });
+    }
+  }
+  if (!segments.length) aligned.forEach((scene, i) => {
     const { startFrame, endFrame } = windows[i];
     const persisted = persistedByIndex.get(scene.index);
     const clips = input.preferSceneVideo && persisted?.video
       ? [persisted.video, ...(persisted.videoParts ?? [])] : [];
     if (clips.length <= 1) {
       segments.push({ scene, sceneOrdinal: i, part: 0, startFrame, endFrame,
-        clipSeconds: scene.videoDurationSeconds, videoUrl: scene.videoUrl, muted: scene.videoMuted });
+        clipSeconds: scene.videoDurationSeconds, videoUrl: scene.videoUrl, muted: scene.videoMuted,
+        ambient: Boolean(persisted?.video?.ambientAudio) });
       return;
     }
     let cursor = startFrame;
@@ -318,7 +341,7 @@ function buildV2RenderScenes(args: {
       const last = j === clips.length - 1 || cursor + wanted >= endFrame - minPartFrames;
       const end = last ? endFrame : cursor + wanted;
       segments.push({ scene, sceneOrdinal: i, part: j, startFrame: cursor, endFrame: end,
-        clipSeconds: seconds, videoUrl: clip.url, muted: clip.muted ?? true });
+        clipSeconds: seconds, videoUrl: clip.url, muted: clip.muted ?? true, ambient: Boolean(clip.ambientAudio) });
       cursor = end;
       if (last) break;
     }
@@ -328,7 +351,8 @@ function buildV2RenderScenes(args: {
     if (k === 0) return null;
     const previous = segments[k - 1];
     const sameScene = previous.sceneOrdinal === segment.sceneOrdinal;
-    if (sameScene && !input.transitionBetweenParts) return null;
+    // Presenter shots are camera changes inside one take: they transition too.
+    if (sameScene && !input.transitionBetweenParts && !segment.continuousTake) return null;
     const shot = sameScene ? undefined : edits?.shots[segment.sceneOrdinal];
     const previousShot = sameScene ? undefined : edits?.shots[previous.sceneOrdinal];
     return sceneTransitionAt(input.transitionPreset ?? null, {
@@ -344,7 +368,7 @@ function buildV2RenderScenes(args: {
   return segments.map((segment, k) => {
     const window = segment.endFrame - segment.startFrame;
     const rendered = window + (transitions[k]?.frames ?? 0) / 2 + (transitions[k + 1]?.frames ?? 0) / 2;
-    const fit = input.preferSceneVideo && !input.loopSceneVideo
+    const fit = input.preferSceneVideo && !input.loopSceneVideo && !segment.continuousTake
       ? fitNaturalClip(segment.clipSeconds, rendered, fps) : null;
     const edit = edits?.shots[segment.sceneOrdinal];
     const persisted = persistedByIndex.get(segment.scene.index);
@@ -370,6 +394,8 @@ function buildV2RenderScenes(args: {
       endFrame: segment.endFrame,
       animation: pickSceneAnimation(segment.sceneOrdinal + segment.part),
       transitionIn: transitions[k],
+      ...(segment.ambient && input.sceneSound !== false ? { ambientVolume: AMBIENT_SCENE_VOLUME } : {}),
+      ...(segment.continuousTake ? { continuousTake: true, reframe: segment.reframe } : {}),
     };
   });
 }
@@ -614,12 +640,17 @@ export function buildMainVideoInputProps(
       : null;
   }
 
+  // v2 presenter take: the take's own speech plays as the voice track (the
+  // video layers are muted), so shots can cut and transition freely.
+  const takeVoiceUrl = v2 && input.presenterTake && input.scenes.length === 1
+    ? input.scenes[0].video?.url ?? null : null;
+
   return {
     ...v2Extras,
     aspect: input.aspect,
     fps,
     durationInFrames,
-    voiceAudioUrl: input.voiceAudioUrl,
+    voiceAudioUrl: takeVoiceUrl ?? input.voiceAudioUrl,
     voicePlaybackRate,
     backgroundMusic,
     transitionPreset: normalizeVisualTransitionPreset(input.transitionPreset),

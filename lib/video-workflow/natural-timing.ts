@@ -110,11 +110,15 @@ export function naturalClipPlan(params: {
   transcript: VideoGenerationTranscript;
   targetSeconds: number;
   maxClipSeconds?: number;
+  minClipSeconds?: number;
 }): Map<number, number[]> {
   const windows = naturalSceneWindows(params);
   return new Map([...windows].map(([index, seconds]) =>
-    [index, planClipParts(seconds, params.maxClipSeconds ?? DEFAULT_MAX_CLIP_SECONDS)]));
+    [index, planClipParts(seconds, params.maxClipSeconds ?? DEFAULT_MAX_CLIP_SECONDS, params.minClipSeconds ?? 1)]));
 }
+
+/** Pipeline v2 Full AI runs on p-video-2-pro: whole-second clips of 5–15s. */
+export const PRO_CLIP_LIMITS = { maxClipSeconds: 15, minClipSeconds: 5 } as const;
 
 /**
  * Gameplay: chain clips of the same game (starting from the chosen one)

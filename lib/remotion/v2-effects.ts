@@ -151,3 +151,69 @@ export function hookOverlayText(title: string | null | undefined): string | null
   if (!text || text.length < 4 || text.length > 70) return null;
   return text;
 }
+
+export type PresenterShot = {
+  startFrame: number;
+  endFrame: number;
+  reframe: { scale: number; focalX: number; focalY: number };
+};
+
+/** Wide → medium → wide → close → medium: varied without feeling jumpy. */
+const PRESENTER_CROPS = [1, 1.14, 1, 1.26, 1.08];
+/** Faces sit in the upper third of presenter portraits. */
+const PRESENTER_FOCUS = { focalX: 0.5, focalY: 0.36 };
+const SENTENCE_END = /[.!?…。！？]["'”’)\]]*$/u;
+
+/**
+ * Camera shots inside one continuous presenter take: cuts land between words,
+ * preferring sentence ends, then pauses; each shot is 2.8–6.5s. Without word
+ * timings the take is cut at even intervals. Pure and deterministic.
+ */
+export function presenterShots(params: {
+  words: TimedWord[];
+  totalFrames: number;
+  fps: number;
+  minSeconds?: number;
+  maxSeconds?: number;
+}): PresenterShot[] {
+  const { totalFrames, fps } = params;
+  const min = Math.round((params.minSeconds ?? 2.8) * fps);
+  const max = Math.round((params.maxSeconds ?? 6.5) * fps);
+  const spoken = params.words
+    .filter((word) => (word.type === undefined || word.type === "word") && Number.isFinite(word.start) && Number.isFinite(word.end))
+    .sort((a, b) => a.start - b.start);
+  type Candidate = { frame: number; strength: 0 | 1 | 2 };
+  const candidates: Candidate[] = [];
+  for (let i = 0; i < spoken.length - 1; i++) {
+    const word = spoken[i], next = spoken[i + 1];
+    const frame = Math.round(((word.end + next.start) / 2) * fps);
+    if (frame <= 0 || frame >= totalFrames) continue;
+    const sentence = SENTENCE_END.test(word.text.trim());
+    const pause = next.start - word.end >= 0.25;
+    candidates.push({ frame, strength: sentence ? 2 : pause ? 1 : 0 });
+  }
+  const cuts: number[] = [];
+  let last = 0;
+  while (totalFrames - last > max) {
+    const window = candidates.filter((c) => c.frame - last >= min && c.frame - last <= max);
+    const best = window.reduce<Candidate | null>((pick, c) =>
+      !pick || c.strength > pick.strength || (c.strength === pick.strength && c.frame < pick.frame) ? c : pick, null);
+    // Prefer an early sentence end, but don't cut on a weak boundary too soon.
+    const cut = best && (best.strength === 2 || best.frame - last >= (min + max) / 2)
+      ? best.frame
+      : best?.frame ?? last + Math.round((min + max) / 2);
+    cuts.push(cut);
+    last = cut;
+  }
+  // A last fragment shorter than ~2s reads as a glitch: merge it.
+  if (cuts.length && totalFrames - cuts[cuts.length - 1] < Math.round(fps * 2)) cuts.pop();
+  const bounds = [0, ...cuts, totalFrames];
+  return bounds.slice(0, -1).map((startFrame, i) => ({
+    startFrame,
+    endFrame: bounds[i + 1],
+    reframe: { scale: PRESENTER_CROPS[i % PRESENTER_CROPS.length], ...PRESENTER_FOCUS },
+  }));
+}
+
+/** Generated ambient sound sits well under the narration (about −17 dB). */
+export const AMBIENT_SCENE_VOLUME = 0.14;

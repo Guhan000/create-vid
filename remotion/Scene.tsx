@@ -41,6 +41,12 @@ export const Scene: React.FC<{
   refined?: boolean;
   /** Pipeline v2: frames (relative to this scene's sequence) to punch in on. */
   emphasisFrames?: number[];
+  /** Pipeline v2: the clip's own ambient sound level (muted when absent). */
+  ambientVolume?: number;
+  /** Pipeline v2 presenter take: start the clip this many frames in. */
+  videoStartFrom?: number;
+  /** Pipeline v2 presenter shot crop. */
+  reframe?: { scale: number; focalX: number; focalY: number };
 }> = ({
   directedMotion,
   sourceType,
@@ -57,6 +63,9 @@ export const Scene: React.FC<{
   durationInFrames,
   refined = false,
   emphasisFrames,
+  ambientVolume,
+  videoStartFrom,
+  reframe,
 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -110,8 +119,11 @@ export const Scene: React.FC<{
             <SceneVideo
               fallbackImageUrl={imageUrl}
               src={videoUrl}
-              muted={videoMuted}
+              muted={ambientVolume ? false : videoMuted}
+              volume={ambientVolume}
               playbackRate={videoPlaybackRate}
+              startFrom={videoStartFrom}
+              reframe={reframe}
             />
           </Freeze>
         )
@@ -162,13 +174,19 @@ export function emphasisPunchScale(frame: number, emphasisFrames?: number[]): nu
 function SceneVideo({
   src,
   muted,
+  volume,
   playbackRate,
   fallbackImageUrl,
+  startFrom,
+  reframe,
 }: {
   src: string;
   muted: boolean;
+  volume?: number;
   playbackRate: number;
   fallbackImageUrl?: string;
+  startFrom?: number;
+  reframe?: { scale: number; focalX: number; focalY: number };
 }): React.ReactElement {
   const [failed, setFailed] = useState(false);
   const style: React.CSSProperties = {
@@ -178,7 +196,8 @@ function SceneVideo({
     width: "100%",
     height: "100%",
     objectFit: "cover",
-    transform: "scale(1.01)",
+    transform: reframe ? `scale(${Math.max(1.01, reframe.scale)})` : "scale(1.01)",
+    ...(reframe ? { transformOrigin: `${reframe.focalX * 100}% ${reframe.focalY * 100}%` } : {}),
   };
   if (failed && fallbackImageUrl) {
     return <Img src={fallbackImageUrl} style={style} />;
@@ -187,6 +206,8 @@ function SceneVideo({
     <OffthreadVideo
       src={src}
       muted={muted}
+      {...(volume !== undefined && !muted ? { volume } : {})}
+      {...(startFrom ? { startFrom: Math.max(0, Math.round(startFrom)) } : {})}
       playbackRate={playbackRate}
       // Large remote MP4s can take longer than the 30s default to reach their
       // first frame inside a Lambda chunk; retry before giving up.

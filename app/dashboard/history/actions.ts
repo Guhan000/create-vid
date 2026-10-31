@@ -111,6 +111,10 @@ type HistoryRow = {
   transition_sound?: boolean;
   hook_overlay?: boolean;
   duration_mode?: "fixed" | "auto";
+  voice_engine?: "elevenlabs" | "pruna" | null;
+  pruna_voice?: string | null;
+  pruna_voice_language?: string | null;
+  scene_sound?: boolean;
   stock_settings: VideoGenerationStockSettings;
   duration_seconds: 30 | 60 | 90;
   created_at: string;
@@ -272,6 +276,10 @@ export async function retryVideoGeneration(
         "transition_sound",
         "hook_overlay",
         "duration_mode",
+        "voice_engine",
+        "pruna_voice",
+        "pruna_voice_language",
+        "scene_sound",
         "stock_settings",
       ].join(", "),
     )
@@ -314,6 +322,10 @@ export async function retryVideoGeneration(
     | "transition_sound"
     | "hook_overlay"
     | "duration_mode"
+    | "voice_engine"
+    | "pruna_voice"
+    | "pruna_voice_language"
+    | "scene_sound"
     | "stock_settings"
   >;
 
@@ -335,7 +347,7 @@ export async function retryVideoGeneration(
   if (source.generator_family === "avatar" && !source.avatar_preset_id) {
     return { ok: false, error: "This UGC video is missing its creator." };
   }
-  if (source.generator_family === "avatar" && !source.voice_id) {
+  if (source.generator_family === "avatar" && !source.voice_id && source.voice_engine !== "pruna") {
     return { ok: false, error: "UGC retry requires the original voice." };
   }
   if (
@@ -451,6 +463,9 @@ export async function retryVideoGeneration(
   });
   if (!renderOptions.ok) return renderOptions;
   const { pipelineVersion, durationMode, transitionPreset, transitionSound, hookOverlay } = renderOptions.options;
+  if (source.voice_engine === "pruna" && pipelineVersion !== 2) {
+    return { ok: false, error: "This video used a CreatVid voice. Create it again with an ElevenLabs voice." };
+  }
   const charge = await createGenerationWithCredits({
     userId: user.id,
     generationId,
@@ -486,6 +501,11 @@ export async function retryVideoGeneration(
       transform_preset: source.transform_preset,
       pipeline_version: pipelineVersion,
       duration_mode: durationMode,
+      // A Pruna-voiced take can only be retried on v2; otherwise fall back to v1 + ElevenLabs.
+      voice_engine: pipelineVersion === 2 ? source.voice_engine ?? null : null,
+      pruna_voice: pipelineVersion === 2 ? source.pruna_voice ?? null : null,
+      pruna_voice_language: pipelineVersion === 2 ? source.pruna_voice_language ?? null : null,
+      scene_sound: source.scene_sound !== false,
       transition_sound: transitionSound,
       hook_overlay: hookOverlay,
     },
@@ -528,6 +548,10 @@ export async function retryVideoGeneration(
       transitionPreset,
       transformPreset: source.transform_preset,
       pipelineVersion,
+      ...(pipelineVersion === 2 && source.voice_engine
+        ? { voiceEngine: source.voice_engine, prunaVoice: source.pruna_voice, prunaVoiceLanguage: source.pruna_voice_language }
+        : {}),
+      sceneSound: source.scene_sound !== false,
       transitionSound,
       hookOverlay,
     });

@@ -302,7 +302,7 @@ function MainVideoV2(props: MainVideoInputProps) {
           const to = Math.min(props.durationInFrames, scene.endFrame + (out ? out.frames / 2 : 0));
           const duration = Math.max(1, to - from);
           return (
-            <Sequence key={scene.index} from={from} durationInFrames={duration} layout="none">
+            <Sequence key={`${scene.index}-${scene.startFrame}`} from={from} durationInFrames={duration} layout="none">
               <PairedTransitionFrame scene={scene} next={scenes[i + 1] ?? null} sequenceFrom={from} zIndex={i + 1}>
                 <Scene
                   directedMotion={scene.directedMotion}
@@ -320,6 +320,9 @@ function MainVideoV2(props: MainVideoInputProps) {
                   durationInFrames={duration}
                   refined
                   emphasisFrames={scene.emphasisFrames?.map((frame) => frame - from)}
+                  ambientVolume={scene.ambientVolume}
+                  videoStartFrom={scene.continuousTake ? from : undefined}
+                  reframe={scene.reframe}
                 />
               </PairedTransitionFrame>
             </Sequence>

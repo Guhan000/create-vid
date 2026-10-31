@@ -76,6 +76,8 @@ export async function requestFacelessVideoGeneration(input: {
   transitionSound?: boolean;
   hookOverlay?: boolean;
   durationMode?: "fixed" | "auto";
+  /** v2 Full AI: mix each clip's generated ambient sound under the narration. */
+  sceneSound?: boolean;
   transformPreset?: TransformPresetId | null;
 }): Promise<{ ok: true; generationId: string } | { ok: false; error: string }> {
   const voiceDeliveryStyle = input.voiceDeliveryStyle ?? "auto";
@@ -234,6 +236,7 @@ export async function requestFacelessVideoGeneration(input: {
       transform_preset: transformPreset,
       pipeline_version: pipelineVersion,
       duration_mode: durationMode,
+      scene_sound: input.sceneSound !== false,
       transition_sound: transitionSound,
       hook_overlay: hookOverlay,
     },
@@ -263,6 +266,7 @@ export async function requestFacelessVideoGeneration(input: {
       transitionPreset,
       transformPreset,
       pipelineVersion,
+      ...(pipelineVersion === 2 && input.videoType === "full_ai" ? { sceneSound: input.sceneSound !== false } : {}),
       transitionSound,
       hookOverlay,
     });
