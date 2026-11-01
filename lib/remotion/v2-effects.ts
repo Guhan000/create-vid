@@ -119,13 +119,18 @@ export function sceneTransitionAt(
   return frames >= Math.max(4, Math.round(fps / 6)) ? { preset, frames } : null;
 }
 
-/** One SFX per transition, peaking on the cut frame. */
+/** Under speech a whoosh sits this much lower (about −5 dB) so words stay clear. */
+export const SFX_SPEECH_DUCK = 0.55;
+
+/** One SFX per transition, peaking on the cut frame, ducked under speech. */
 export function transitionSoundEffects(params: {
   transitions: Array<{ startFrame: number; transition: RenderSceneTransition }>;
   fps: number;
   durationInFrames: number;
   enabled: boolean;
   env?: Record<string, string | undefined>;
+  /** Spoken word spans in frames; an SFX overlapping one is ducked. */
+  speechFrames?: Array<{ startFrame: number; endFrame: number }>;
 }): RenderSoundEffect[] {
   if (!params.enabled) return [];
   const effects: RenderSoundEffect[] = [];
@@ -140,7 +145,9 @@ export function transitionSoundEffects(params: {
       params.durationInFrames - start,
     );
     if (length <= 0) continue;
-    effects.push({ url, startFrame: start, durationInFrames: length, volume: asset.volume });
+    const overSpeech = (params.speechFrames ?? []).some((word) => word.startFrame < start + length && word.endFrame > start);
+    const volume = Math.round(asset.volume * (overSpeech ? SFX_SPEECH_DUCK : 1) * 1000) / 1000;
+    effects.push({ url, startFrame: start, durationInFrames: length, volume });
   }
   return effects;
 }

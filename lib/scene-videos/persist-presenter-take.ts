@@ -7,7 +7,10 @@ import {
 } from "@/lib/replicate/pruna-v2";
 import { buildGenerationAssetKey, versionedFilename } from "@/lib/r2/object-keys";
 import { isPresenterClipRejection } from "@/lib/video-quality/mp4-duration";
-import { forgetWorkflowJob, type WorkflowJobKey } from "@/lib/video-workflow/jobs";
+import { findWorkflowJob, forgetWorkflowJob, type WorkflowJobKey } from "@/lib/video-workflow/jobs";
+import { countNarrationUnits, narrationProfile } from "@/lib/video-script/locale";
+import { fitVideoVoiceSceneText } from "@/lib/video-script/fit-presenter-scene";
+import { naturalDurationWindow } from "@/lib/video-workflow/natural-timing";
 import type { SceneVideoResult } from "./persist-scene-video";
 
 import { persistPresenterVideo, PRESENTER_RESUME_RESERVE_MS } from "./persist-presenter-video";
@@ -52,14 +55,23 @@ export async function generateAndPersistPresenterTake(params: {
   resolution: PresenterTakeResolution;
   sourceId?: string;
   searchQuery?: string;
+  /** Selected tier: guards a Pruna-voiced script that would overshoot the cap. */
+  targetSeconds?: number;
+  narrationLocale?: string;
 }): Promise<SceneVideoResult> {
   const job: WorkflowJobKey = { generationId: params.generationId, jobKey: "presenter:take" };
+  // Cost guard: the model sets the length when it speaks the script itself, so
+  // estimate first and rewrite once if it clearly overshoots target + 7s. A
+  // resumed take keeps its text (it is already paid for).
+  const speech = params.speech.kind === "script" && params.targetSeconds && !(await findWorkflowJob(job))
+    ? { ...params.speech, text: await guardSpokenLength(params.speech.text, params.targetSeconds, params.narrationLocale) }
+    : params.speech;
   const take = await runReplicateVideoModel({
     modelId: P_VIDEO_2_PRO_AVATAR_MODEL_ID,
     label: "Pruna P-Video 2 Pro Avatar",
     input: buildPVideo2ProAvatarInput({
       imageUrl: params.imageUrl,
-      speech: params.speech,
+      speech,
       prompt: composePresenterTakePrompt({ kind: params.kind, presetPrompt: params.presetPrompt }),
       resolution: params.resolution,
       seed: stableSeed(params.generationId),
@@ -75,7 +87,7 @@ export async function generateAndPersistPresenterTake(params: {
     generationId: params.generationId,
     filename: versionedFilename(`${params.kind}-presenter-take.mp4`, take.predictionId),
   });
-  const audioDriven = params.speech.kind === "audio";
+  const audioDriven = speech.kind === "audio";
   const { videoUrl, sourceDurationSeconds } = await persistPresenterVideo({
     sourceUrl: take.videoUrl,
     objectKey,
@@ -106,6 +118,16 @@ export async function generateAndPersistPresenterTake(params: {
     muted: false,
     searchQuery: params.searchQuery,
   };
+}
+
+/** Spoken-length estimate (locale speaking rate) for a script the model will speak. */
+export function estimatedSpokenSeconds(text: string, locale = "en-US"): number {
+  return countNarrationUnits(text, locale) / narrationProfile(locale).unitsPerSecond;
+}
+
+async function guardSpokenLength(text: string, targetSeconds: number, locale?: string): Promise<string> {
+  if (estimatedSpokenSeconds(text, locale) <= naturalDurationWindow(targetSeconds).max) return text;
+  return fitVideoVoiceSceneText({ text, targetDurationSeconds: targetSeconds, narrationLocale: locale });
 }
 
 export { presenterTakeSpeech, type PresenterVoiceEngine } from "./presenter-speech";

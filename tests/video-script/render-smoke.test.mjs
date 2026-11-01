@@ -419,6 +419,25 @@ try {
   assert.ok(r1 > 170 && g1 < 90, `take shot 1 shows the clip start (red), got ${r1},${g1}`);
   assert.ok(g2 > 170 && r2 < 90, `take shot 2 continues the clip (green), got ${r2},${g2}`);
   console.log("PASS real v2 presenter take: reframed shots of one clip play continuously");
+  // Genre film grain: a flat red frame gains visible pixel noise; none without grain.
+  const grainVariance = async (grade) => {
+    const grainProps = { ...DEFAULT_INPUT_PROPS, pipelineVersion: 2, aspect: "16:9", fps: 30, durationInFrames: 10, grade,
+      scenes: [{ ...v2Still(1, 0, 10, "#cc2222") }] };
+    const still = await renderStill({ serveUrl, browserExecutable,
+      composition: { ...composition, durationInFrames: 10, props: grainProps }, inputProps: grainProps,
+      frame: 3, imageFormat: "png", logLevel: "error" });
+    const { data } = await sharp(still.buffer).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    const reds = [];
+    for (let i = 0; i < data.length; i += 3 * 97) reds.push(data[i]);
+    const mean = reds.reduce((a, b) => a + b, 0) / reds.length;
+    return reds.reduce((a, b) => a + (b - mean) ** 2, 0) / reds.length;
+  };
+  const neutral = { contrast: 1, saturation: 1, warmth: 0, brightness: 1 };
+  const flat = await grainVariance(neutral);
+  const grainy = await grainVariance({ ...neutral, grain: 0.5 });
+  assert.ok(flat < 2 && grainy > flat + 4, `grain adds noise (flat ${flat.toFixed(2)}, grain ${grainy.toFixed(2)})`);
+  console.log(`  grain variance: flat ${flat.toFixed(1)}, grain 0.5 → ${grainy.toFixed(1)}`);
+  console.log("PASS real v2 grain: genre film grain adds visible noise only when enabled");
   console.log(
     "PASS real Remotion render: directed still, dissolve, hard cut, final-frame hold and 3.2s MP4 runtime (no provider calls)",
   );

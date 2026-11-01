@@ -72,6 +72,8 @@ export type RenderGrade = {
   /** 0 = neutral, 1 = strong warm tint. */
   warmth: number;
   brightness: number;
+  /** 0 = none, 1 = heavy animated film grain over the picture. */
+  grain?: number;
 };
 
 export type RenderCaptionWord = {
@@ -128,6 +130,8 @@ export type MainVideoInputProps = {
   grade?: RenderGrade | null;
   /** Music fade lengths used when no ducking envelope is present (v2). */
   musicFade?: { inFrames: number; outFrames: number } | null;
+  /** v2: skip this many frames of leading silence in the narration audio. */
+  voiceTrimBeforeFrames?: number;
 };
 
 export const DEFAULT_INPUT_PROPS: MainVideoInputProps = {

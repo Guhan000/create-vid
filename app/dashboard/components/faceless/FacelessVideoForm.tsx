@@ -84,7 +84,7 @@ import {
 } from "@/app/dashboard/components/create/AutoDuration";
 import { estimateAutoDuration } from "@/app/dashboard/create/shared/estimate-duration";
 import { GenrePicker } from "@/app/dashboard/components/create/GenrePicker";
-import { getVideoGenre, type VideoGenreChoice } from "@/lib/video-genres/catalog";
+import { genreSuggestsTrack, getVideoGenre, type VideoGenreChoice } from "@/lib/video-genres/catalog";
 import { captureEvent } from "@/lib/analytics/track";
 import { dashboardAssetUrl } from "@/app/dashboard/components/create/dashboard-assets";
 import {
@@ -975,6 +975,13 @@ export function FacelessVideoForm({
       return hay.includes(q);
     });
   }, [musicMoodFilter, musicSearch]);
+  // v2 genre hint: tracks that fit the picked genre are marked and listed first.
+  const musicGenre = isPipelineV2 && !isGameplay && (videoType === "moving" || videoType === "full_ai") ? genre : null;
+  const orderedMusicTracks = useMemo(() => {
+    if (!musicGenre || musicGenre === "auto") return filteredMusicTracks;
+    return [...filteredMusicTracks].sort((a, b) =>
+      Number(genreSuggestsTrack(musicGenre, b)) - Number(genreSuggestsTrack(musicGenre, a)));
+  }, [filteredMusicTracks, musicGenre]);
   const selectedMusicTrack = getMusicTrackById(musicId) ?? null;
   const caption = CAPTION_OPTIONS.find((c) => c.id === captionId) ?? CAPTION_OPTIONS[0];
   const voiceMeta =
@@ -1959,8 +1966,9 @@ export function FacelessVideoForm({
                 </li>
               ) : null}
 
-              {filteredMusicTracks.map((track) => {
+              {orderedMusicTracks.map((track) => {
                 const selected = musicId === track.id;
+                const suggested = Boolean(musicGenre && genreSuggestsTrack(musicGenre, track));
                 const isPlaying = activeMusicId === track.id;
                 const isLoading = musicPreviewLoadingId === track.id;
                 return (
@@ -1977,6 +1985,11 @@ export function FacelessVideoForm({
                         <span className="text-body font-semibold text-cv-text-primary">
                           {track.title}
                         </span>
+                        {suggested ? (
+                          <span className="rounded-xs border border-cv-gold-muted px-1.5 py-0.5 text-caption font-medium text-cv-accent">
+                            Suggested
+                          </span>
+                        ) : null}
                         {isPlaying ? <PlayingBars label="Playing music preview" /> : null}
                       </span>
                       <span className="flex flex-wrap items-center gap-1.5 text-caption font-medium text-cv-text-tertiary">

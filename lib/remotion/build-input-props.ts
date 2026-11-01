@@ -40,7 +40,7 @@ import type {
   RenderScene,
   SceneAnimation,
 } from "@/lib/remotion/types";
-import { naturalOutputSeconds } from "@/lib/video-workflow/natural-timing";
+import { leadingSilenceTrimSeconds, naturalOutputSeconds, shiftTranscript } from "@/lib/video-workflow/natural-timing";
 import type { AlignedScene as TimedScene } from "@/lib/remotion/scene-alignment";
 import {
   emphasisPunchFrames,
@@ -411,6 +411,11 @@ export function buildMainVideoInputProps(
   const edits = input.editDecisionList;
   if (edits) validateEditDecisionList(edits, input.scenes.map((s) => s.index), transcriptDurationSeconds(input.transcript));
   const v2 = input.pipelineVersion === 2;
+  // v2: narration that opens on noticeable dead air starts ~0.3s in. Shot-edit
+  // frames are fixed to the untrimmed audio, so edited videos keep it.
+  const voiceTrimSeconds = v2 && !edits && !input.presenterTake && input.voiceAudioUrl
+    ? leadingSilenceTrimSeconds(input.transcript) : 0;
+  if (voiceTrimSeconds) input = { ...input, transcript: shiftTranscript(input.transcript, voiceTrimSeconds) };
   // v1 always rendered at 30fps; keep it byte-for-byte identical.
   const fps = v2 && input.fps && Number.isFinite(input.fps) && input.fps > 0 ? input.fps : VIDEO_FPS;
   // v1: edit decisions are stored in source-audio frames and the finished video
@@ -621,6 +626,7 @@ export function buildMainVideoInputProps(
     }
     const hookText = hookOverlayText(input.hookText);
     v2Extras.pipelineVersion = 2;
+    if (voiceTrimSeconds) v2Extras.voiceTrimBeforeFrames = Math.round(voiceTrimSeconds * fps);
     v2Extras.hook = hookText
       ? { text: hookText, endFrame: Math.min(durationInFrames, Math.round(HOOK_SECONDS * fps)) }
       : null;
@@ -630,6 +636,9 @@ export function buildMainVideoInputProps(
       fps,
       durationInFrames,
       enabled: input.transitionSound !== false,
+      speechFrames: input.transcript.words
+        .filter((word) => word.type === "word" && Number.isFinite(word.start) && Number.isFinite(word.end))
+        .map((word) => ({ startFrame: Math.floor(word.start * timingScale * fps), endFrame: Math.ceil(word.end * timingScale * fps) })),
     });
     v2Extras.grade = input.grade ?? null;
     v2Extras.musicFade = backgroundMusic && !backgroundMusic.envelope

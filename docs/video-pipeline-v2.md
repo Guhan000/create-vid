@@ -148,6 +148,23 @@ they have no transition points until Phase 3 (single take + separate audio).
   `VIDEO_PIPELINE_V2=on`: `app/components/seo/content/avatar.ts` and
   `talking-character.ts` (quality hints and the `COST_60` figures).
 
+## Plan deviations, resolved (2026-11-01)
+- Transition sounds duck about −5 dB when they overlap a spoken word.
+- Genre film grain: animated procedural SVG noise (no asset to host). Horror
+  0.4, mystery 0.3, history 0.25, sci-fi 0.15, bedtime/travel 0.1.
+- The music picker marks tracks that fit the chosen genre as "Suggested" and
+  lists them first.
+- Narration that opens on more than 0.6s of silence starts 0.3s before the first
+  word (`voiceTrimBeforeFrames`; skipped for shot-edited and presenter videos).
+- CreatVid-voice takes estimate their spoken length first and rewrite the
+  script once if it would overshoot target + 7s (never on a resumed take).
+- Failed generations also record `provider_cost_usd` (a lower bound, PostHog
+  `status: failed`), so margins include failures.
+- **Kept by design:**
+  - A slightly short clip slows to no less than 0.9× and then holds its last
+    frame, instead of failing a paid video.
+  - Long Full AI scenes get a second camera angle rather than last-frame stitching.
+
 ## Owner steps (in order)
 1. **Migrations** (SQL editor, dev first, then prod before merging):
    `supabase/migrations/20261101120000_pipeline_v2_foundation.sql`, then

@@ -1012,6 +1012,8 @@ export default inngest.createFunction(
                       ),
                       sourceId: preset?.id,
                       searchQuery: preset?.label ?? scriptResult.title,
+                      targetSeconds: durationSeconds,
+                      narrationLocale,
                     });
                   } catch (error) {
                     const nonRetriable = toNonRetriableVoiceError(error) ?? toNonRetriableImageError(error);

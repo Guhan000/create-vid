@@ -819,6 +819,8 @@ async function generateVideos(params: {
           resolution: (generationMode === "avatar" ? payload.avatarQuality : payload.talkingCharacterQuality) === "ultra_high"
             ? "1080p" : "768p",
           ...(generationMode === "avatar" ? {} : { searchQuery: script.title }),
+          targetSeconds: durationSeconds,
+          narrationLocale: script.narrationLocale ?? payload.narrationLocale,
         },
       }),
     ];

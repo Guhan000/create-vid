@@ -452,4 +452,7 @@ export async function markGenerationFailed(
       `Failed to mark generation ${generationId} as failed: ${error.message}`,
     );
   }
+  // Failed jobs still cost money: record what the persisted assets cost so
+  // margins include failures (a lower bound; never throws).
+  await recordGenerationProviderCost(generationId, "failed");
 }

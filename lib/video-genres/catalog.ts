@@ -36,7 +36,7 @@ export type VideoGenre = {
   grade: RenderGrade;
   /** Visual style ids shown as "Suggested" (never forced). */
   suggestedStyles: string[];
-  /** Music library moods that fit (guidance for the music picker). */
+  /** Music catalog moods/tags (lowercase) that fit; tracks matching them are "Suggested". */
   musicMoods: string[];
 };
 
@@ -52,9 +52,9 @@ export const VIDEO_GENRES: VideoGenre[] = [
       rules: "Stay factual; mark speculation as speculation. Short sentences, controlled suspense, no gore.",
     },
     delivery: "dramatic", transition: "film_burn",
-    grade: { contrast: 1.08, saturation: 0.82, warmth: 0, brightness: 0.95 },
+    grade: { contrast: 1.08, saturation: 0.82, warmth: 0, brightness: 0.95, grain: 0.3 },
     suggestedStyles: ["film-noir", "cinematic", "dark-fantasy", "vintage-film"],
-    musicMoods: ["suspense", "dark", "tension"],
+    musicMoods: ["suspense", "mystery", "tension", "true-crime"],
   },
   {
     id: "horror", label: "Horror", description: "Creepy stories and eerie encounters.",
@@ -65,9 +65,9 @@ export const VIDEO_GENRES: VideoGenre[] = [
       rules: "Suggest rather than show; no graphic violence. Vary sentence length to control pacing.",
     },
     delivery: "dramatic", transition: "ripple_warp",
-    grade: { contrast: 1.12, saturation: 0.7, warmth: 0, brightness: 0.9 },
+    grade: { contrast: 1.12, saturation: 0.7, warmth: 0, brightness: 0.9, grain: 0.4 },
     suggestedStyles: ["dark-fantasy", "film-noir", "cinematic", "retro-vhs"],
-    musicMoods: ["dark", "suspense", "horror"],
+    musicMoods: ["suspense", "tension", "dramatic"],
   },
   {
     id: "motivation", label: "Motivation", description: "Mindset, discipline and comeback stories.",
@@ -80,7 +80,7 @@ export const VIDEO_GENRES: VideoGenre[] = [
     delivery: "energetic", transition: "flash_zoom",
     grade: { contrast: 1.08, saturation: 1.08, warmth: 0.25, brightness: 1.02 },
     suggestedStyles: ["cinematic", "realistic", "documentary"],
-    musicMoods: ["epic", "uplifting", "motivational"],
+    musicMoods: ["inspirational", "hype", "uplifting"],
   },
   {
     id: "drama_story", label: "Drama / Reddit story", description: "Relationship drama and first-person stories.",
@@ -92,7 +92,7 @@ export const VIDEO_GENRES: VideoGenre[] = [
     },
     delivery: "warm", transition: "whip_slide", grade: NEUTRAL,
     suggestedStyles: ["realistic", "cinematic", "digital-art"],
-    musicMoods: ["emotional", "chill", "lofi"],
+    musicMoods: ["dramatic", "lofi", "reflective", "piano"],
   },
   {
     id: "history", label: "History", description: "Events, empires and people of the past.",
@@ -103,9 +103,9 @@ export const VIDEO_GENRES: VideoGenre[] = [
       rules: "Accurate dates and names only; no invented quotes; present tense for immersion is fine.",
     },
     delivery: "authoritative", transition: "cinematic_wipe",
-    grade: { contrast: 1.04, saturation: 0.9, warmth: 0.45, brightness: 1 },
+    grade: { contrast: 1.04, saturation: 0.9, warmth: 0.45, brightness: 1, grain: 0.25 },
     suggestedStyles: ["oil-painting", "vintage-film", "documentary", "cinematic"],
-    musicMoods: ["epic", "orchestral", "documentary"],
+    musicMoods: ["cinematic", "documentary", "dramatic", "strings"],
   },
   {
     id: "facts", label: "Facts / Did you know", description: "Surprising facts and quick explainers.",
@@ -117,7 +117,7 @@ export const VIDEO_GENRES: VideoGenre[] = [
     },
     delivery: "energetic", transition: "cross_zoom", grade: NEUTRAL,
     suggestedStyles: ["3d-animated", "digital-art", "realistic", "minimalist"],
-    musicMoods: ["upbeat", "quirky", "news"],
+    musicMoods: ["quirky", "trending", "pop", "tech"],
   },
   {
     id: "bedtime", label: "Bedtime / Fables", description: "Calm stories and fables for winding down.",
@@ -128,9 +128,9 @@ export const VIDEO_GENRES: VideoGenre[] = [
       rules: "Soothing, simple vocabulary; no scary moments; slow, even rhythm.",
     },
     delivery: "calm", transition: "dreamy_zoom",
-    grade: { contrast: 0.96, saturation: 0.92, warmth: 0.5, brightness: 1.03 },
+    grade: { contrast: 0.96, saturation: 0.92, warmth: 0.5, brightness: 1.03, grain: 0.1 },
     suggestedStyles: ["watercolor", "paper-cutout", "claymotion", "3d-animated"],
-    musicMoods: ["calm", "lullaby", "soft"],
+    musicMoods: ["cozy", "lofi", "piano", "chill"],
   },
   {
     id: "finance", label: "Finance", description: "Money, investing and side-hustle explainers.",
@@ -142,7 +142,7 @@ export const VIDEO_GENRES: VideoGenre[] = [
     },
     delivery: "authoritative", transition: "whip_slide", grade: NEUTRAL,
     suggestedStyles: ["minimalist", "3d-animated", "realistic"],
-    musicMoods: ["corporate", "upbeat", "news"],
+    musicMoods: ["corporate", "clean", "saas"],
   },
   {
     id: "scifi", label: "Sci-fi", description: "Futures, space and what-if stories.",
@@ -153,9 +153,9 @@ export const VIDEO_GENRES: VideoGenre[] = [
       rules: "Keep invented technology consistent; ground it with one relatable detail.",
     },
     delivery: "dramatic", transition: "ripple_warp",
-    grade: { contrast: 1.06, saturation: 1.1, warmth: 0, brightness: 1 },
+    grade: { contrast: 1.06, saturation: 1.1, warmth: 0, brightness: 1, grain: 0.15 },
     suggestedStyles: ["cyberpunk", "cinematic", "digital-art", "surreal"],
-    musicMoods: ["synth", "electronic", "epic"],
+    musicMoods: ["cinematic", "synth", "synthwave", "tech"],
   },
   {
     id: "comedy", label: "Comedy", description: "Funny stories, skits and relatable bits.",
@@ -168,7 +168,7 @@ export const VIDEO_GENRES: VideoGenre[] = [
     delivery: "playful", transition: "flash_zoom",
     grade: { contrast: 1.02, saturation: 1.12, warmth: 0.15, brightness: 1.03 },
     suggestedStyles: ["comic-book", "3d-animated", "claymotion", "pixel-art"],
-    musicMoods: ["quirky", "comedy", "upbeat"],
+    musicMoods: ["quirky", "comedy", "playful"],
   },
   {
     id: "kids_education", label: "Kids education", description: "Learning for curious kids.",
@@ -181,7 +181,7 @@ export const VIDEO_GENRES: VideoGenre[] = [
     delivery: "warm", transition: "cross_zoom",
     grade: { contrast: 1, saturation: 1.12, warmth: 0.2, brightness: 1.04 },
     suggestedStyles: ["3d-animated", "claymotion", "watercolor", "paper-cutout"],
-    musicMoods: ["playful", "kids", "upbeat"],
+    musicMoods: ["playful", "quirky", "cozy"],
   },
   {
     id: "tech_news", label: "Tech / AI news", description: "New tools, launches and what they mean.",
@@ -193,7 +193,7 @@ export const VIDEO_GENRES: VideoGenre[] = [
     },
     delivery: "energetic", transition: "whip_slide", grade: NEUTRAL,
     suggestedStyles: ["minimalist", "digital-art", "cyberpunk", "realistic"],
-    musicMoods: ["electronic", "news", "upbeat"],
+    musicMoods: ["corporate", "tech", "synth", "clean"],
   },
   {
     id: "travel", label: "Travel", description: "Places, hidden gems and travel tips.",
@@ -204,9 +204,9 @@ export const VIDEO_GENRES: VideoGenre[] = [
       rules: "Concrete sensory details; accurate place names; no outdated prices.",
     },
     delivery: "warm", transition: "cinematic_wipe",
-    grade: { contrast: 1.04, saturation: 1.1, warmth: 0.3, brightness: 1.02 },
+    grade: { contrast: 1.04, saturation: 1.1, warmth: 0.3, brightness: 1.02, grain: 0.1 },
     suggestedStyles: ["cinematic", "documentary", "watercolor", "realistic"],
-    musicMoods: ["chill", "uplifting", "acoustic"],
+    musicMoods: ["acoustic", "chill", "uplifting", "lifestyle"],
   },
 ];
 
@@ -247,4 +247,14 @@ export function genreScriptDirection(genre: string | null | undefined): string[]
     `- Ending (last spoken line): ${found.script.ending}`,
     `- Genre rules: ${found.script.rules}`,
   ];
+}
+
+/** True when a catalog track's mood or tags fit the genre (music picker hint). */
+export function genreSuggestsTrack(
+  genre: string | null | undefined,
+  track: { mood: string; tags: readonly string[] },
+): boolean {
+  const moods = getVideoGenre(genre)?.musicMoods;
+  if (!moods?.length) return false;
+  return moods.includes(track.mood.toLowerCase()) || track.tags.some((tag) => moods.includes(tag.toLowerCase()));
 }

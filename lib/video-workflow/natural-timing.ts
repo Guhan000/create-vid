@@ -29,6 +29,28 @@ export function naturalDurationWindow(targetSeconds: number): { min: number; max
 
 type TimedTranscript = Pick<VideoGenerationTranscript, "words" | "audioDurationSecs">;
 
+/** Leading silence kept before the first word (a natural breath, not dead air). */
+export const NATURAL_LEAD_SECONDS = 0.3;
+/** Trim only noticeable dead air; tiny TTS lead-ins are left alone. */
+const LEAD_TRIM_THRESHOLD_SECONDS = 0.6;
+
+/** Seconds of narration audio to skip so speech starts ~0.3s in (0 = no trim). */
+export function leadingSilenceTrimSeconds(transcript: TimedTranscript): number {
+  const first = transcript.words.find((word) => (word.type === "word" || word.type === undefined) && Number.isFinite(word.start));
+  if (!first || first.start <= LEAD_TRIM_THRESHOLD_SECONDS) return 0;
+  return Math.round((first.start - NATURAL_LEAD_SECONDS) * 1000) / 1000;
+}
+
+/** The same transcript with every timestamp moved earlier by `seconds`. */
+export function shiftTranscript<T extends TimedTranscript>(transcript: T, seconds: number): T {
+  if (!seconds) return transcript;
+  return {
+    ...transcript,
+    audioDurationSecs: transcript.audioDurationSecs ? Math.max(0, transcript.audioDurationSecs - seconds) : transcript.audioDurationSecs,
+    words: transcript.words.map((word) => ({ ...word, start: Math.max(0, word.start - seconds), end: Math.max(0, word.end - seconds) })),
+  };
+}
+
 /** End of the last spoken word; trailing silence is not part of the story. */
 export function spokenEndSeconds(transcript: TimedTranscript): number | null {
   let end = 0;

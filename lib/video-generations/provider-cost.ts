@@ -73,7 +73,10 @@ export function providerCostInputFromRow(row: CostRow, jobs: JobRow[]): Provider
  * PostHog. Best-effort: any failure is logged and swallowed so it can never
  * fail a finished video.
  */
-export async function recordGenerationProviderCost(generationId: string): Promise<ProviderCostReport | null> {
+export async function recordGenerationProviderCost(
+  generationId: string,
+  status: "completed" | "failed" = "completed",
+): Promise<ProviderCostReport | null> {
   try {
     const supabase = createAdminClient();
     const [{ data: row, error }, { data: jobs, error: jobsError }] = await Promise.all([
@@ -94,6 +97,7 @@ export async function recordGenerationProviderCost(generationId: string): Promis
       event: "video_generation_cost",
       properties: {
         generation_id: generationId,
+        status,
         provider_cost_usd: report.totalUsd,
         credit_cost: costRow.credit_cost,
         generator_family: costRow.generator_family,

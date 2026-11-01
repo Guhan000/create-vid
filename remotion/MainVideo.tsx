@@ -330,6 +330,8 @@ function MainVideoV2(props: MainVideoInputProps) {
         })}
       </AbsoluteFill>
 
+      {props.grade?.grain ? <GrainOverlay amount={props.grade.grain} /> : null}
+
       {props.hook ? (
         <HookOverlay hook={props.hook} fontFamily={props.captions.render.fontFamily} />
       ) : null}
@@ -360,6 +362,7 @@ function MainVideoV2(props: MainVideoInputProps) {
           src={props.voiceAudioUrl}
           volume={1}
           playbackRate={props.voicePlaybackRate}
+          {...(props.voiceTrimBeforeFrames ? { trimBefore: props.voiceTrimBeforeFrames } : {})}
         />
       ) : null}
     </AbsoluteFill>
@@ -414,4 +417,32 @@ export function fadeGain(
   const remaining = durationInFrames - frame;
   const fadeOut = fade.outFrames > 0 ? Math.min(1, Math.max(0, remaining / fade.outFrames)) : 1;
   return Math.min(fadeIn, fadeOut);
+}
+
+/** A 256px fractal-noise tile, drawn by the browser (no asset to host). */
+const GRAIN_TILE = `url("data:image/svg+xml;utf8,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><filter id="n"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncR type="linear" slope="3" intercept="-1"/><feFuncG type="linear" slope="3" intercept="-1"/><feFuncB type="linear" slope="3" intercept="-1"/></feComponentTransfer></filter><rect width="100%" height="100%" filter="url(#n)"/></svg>',
+)}")`;
+
+/**
+ * Genre film grain over the picture (below hook card and captions). The tile
+ * jumps to a new deterministic offset every frame so the grain moves like film.
+ */
+function GrainOverlay({ amount }: { amount: number }) {
+  const frame = useCurrentFrame();
+  const x = (frame * 73) % 256;
+  const y = (frame * 151) % 256;
+  return (
+    <AbsoluteFill
+      style={{
+        pointerEvents: "none",
+        zIndex: 800,
+        backgroundImage: GRAIN_TILE,
+        backgroundSize: "256px 256px",
+        backgroundPosition: `${x}px ${y}px`,
+        mixBlendMode: "overlay",
+        opacity: Math.min(1, Math.max(0, amount)) * 0.5,
+      }}
+    />
+  );
 }
