@@ -33,6 +33,13 @@ import { createClient } from "@/lib/supabase/server";
 import { markGenerationFailed } from "@/lib/video-generations/persist";
 import { DEFAULT_STOCK_SETTINGS } from "@/lib/stock-video/types";
 import { MAX_VIDEO_PROMPT_LENGTH } from "@/lib/video-script/limits";
+import {
+  DEFAULT_STORY_VISUAL_STYLE,
+  isStoryVisualStyle,
+  normalizeStorySettings,
+  type CharacterFormat,
+  type StorySettings,
+} from "@/lib/character-story/settings";
 
 
 export type TalkingCharacterQualityId = "high" | "ultra_high";
@@ -71,7 +78,16 @@ export async function requestTalkingCharacterVideoGeneration(input: {
   /** v2: "pruna" lets the Pro avatar model speak the script with its own voice. */
   voiceEngine?: "elevenlabs" | "pruna";
   prunaVoice?: string | null;
+  /** v2: "story" = shot-based animated story; default "talking" (single take). */
+  characterFormat?: CharacterFormat;
+  story?: Partial<Omit<StorySettings, "version">> | null;
+  storyVisualStyle?: string | null;
 }): Promise<{ ok: true; generationId: string } | { ok: false; error: string }> {
+  const wantsStory = input.characterFormat === "story";
+  if (wantsStory && input.voiceEngine === "pruna") {
+    return { ok: false, error: "Story videos use one ElevenLabs voice for every shot. Pick an ElevenLabs voice." };
+  }
+  if (wantsStory && input.voiceSource !== "manual") return { ok: false, error: "Story videos need a voiceover." };
   const usesPrunaVoice = input.voiceEngine === "pruna";
   const trimmed = input.prompt.trim();
   if (trimmed.length < 8) {
@@ -164,6 +180,14 @@ export async function requestTalkingCharacterVideoGeneration(input: {
     return { ok: false, error: "CreatVid voices are not available on your account yet. Pick an ElevenLabs voice." };
   }
   const voiceEngine = pipelineVersion === 2 ? (usesPrunaVoice ? "pruna" as const : "elevenlabs" as const) : null;
+  if (wantsStory && pipelineVersion !== 2) {
+    return { ok: false, error: "The Story format isn't available on your account yet. Use Talking to camera." };
+  }
+  const characterFormat: CharacterFormat | null = pipelineVersion === 2 ? (wantsStory ? "story" : "talking") : null;
+  const storySettings = wantsStory ? normalizeStorySettings(input.story ?? {}) : null;
+  const storyVisualStyle = wantsStory
+    ? (isStoryVisualStyle(input.storyVisualStyle) ? input.storyVisualStyle : DEFAULT_STORY_VISUAL_STYLE)
+    : null;
 
   const generationId = crypto.randomUUID();
   const creditEstimate = estimateVideoCredits({
@@ -176,6 +200,7 @@ export async function requestTalkingCharacterVideoGeneration(input: {
     hasCaptions: Boolean(captionStyleId && captionStyleId !== CAPTION_OFF_ID),
     pipelineVersion,
     ...(pipelineVersion === 2 ? { musicSource: musicSettings.source } : {}),
+    ...(characterFormat ? { characterFormat } : {}),
   });
   const charge = await createGenerationWithCredits({
     userId: user.id,
@@ -194,7 +219,7 @@ export async function requestTalkingCharacterVideoGeneration(input: {
       aspect: input.aspect,
       generator_family: "talking_character",
       video_type: null,
-      video_style: null,
+      video_style: storyVisualStyle,
       image_quality: null,
       full_ai_quality: null,
       avatar_preset_id: null,
@@ -215,6 +240,8 @@ export async function requestTalkingCharacterVideoGeneration(input: {
       pruna_voice_language: prunaVoiceLanguage,
       transition_sound: transitionSound,
       hook_overlay: hookOverlay,
+      ...(characterFormat ? { character_format: characterFormat } : {}),
+      ...(storySettings ? { story_settings: storySettings } : {}),
     },
   });
   if (!charge.ok) return { ok: false, error: charge.error };
@@ -230,7 +257,7 @@ export async function requestTalkingCharacterVideoGeneration(input: {
       durationSeconds: input.durationSeconds,
       aspect: input.aspect satisfies VideoGenerationAspect,
       scriptMode: Boolean(input.scriptMode),
-      videoStyle: null,
+      videoStyle: storyVisualStyle,
       imageQuality: null,
       fullAiQuality: null,
       stockSettings: DEFAULT_STOCK_SETTINGS,
@@ -245,6 +272,7 @@ export async function requestTalkingCharacterVideoGeneration(input: {
       captionSettings,
       transitionPreset,
       ...(voiceEngine ? { voiceEngine, prunaVoice, prunaVoiceLanguage } : {}),
+      ...(characterFormat ? { characterFormat } : {}),
       pipelineVersion,
       transitionSound,
       hookOverlay,

@@ -96,6 +96,11 @@ import { NarrationTimingFitError, reconcileNarrationTiming } from "@/lib/video-s
 import { InputAnalysisError } from "@/lib/video-script/analyze-input";
 import { fitPresenterSceneSpeech, PresenterSceneTimingError } from "@/lib/video-script/fit-presenter-scene";
 import { continuesPreviousVisual } from "@/lib/scene-images/continuity";
+import { isCharacterStoryPayload } from "@/lib/character-story/settings";
+import { storyClipJobs, storySceneSpans } from "@/lib/character-story/timing";
+import { storyCastLine, storySheetUrls, storyShotFor } from "@/lib/character-story/plan-helpers";
+import { prepareStoryPlan, type PersistedStoryPlan } from "@/lib/character-story/prepare";
+import { generateAndPersistStoryShot } from "@/lib/character-story/shot-video";
 import type { VideoGenerationWorkflowPayload } from "@/lib/video-workflow/types";
 import {
   markGenerationFailed,
@@ -444,9 +449,12 @@ export default inngest.createFunction(
       prunaVoice = null,
       prunaVoiceLanguage = null,
       sceneSound = true,
+      characterFormat = null,
     } = event.data;
+    // v2 3D Story: shot-based animated story (Pro Reference shots, character sheets).
+    const characterStory = isCharacterStoryPayload({ pipelineVersion, generationMode, characterFormat });
     // Pipeline v2 UGC/3D: one Pro-avatar take for the whole narration.
-    const presenterTakeV2 = pipelineVersion === 2 &&
+    const presenterTakeV2 = pipelineVersion === 2 && !characterStory &&
       (generationMode === "avatar" || generationMode === "talking_character");
     const prunaSpeaks = presenterTakeV2 && voiceEngine === "pruna";
 
@@ -471,6 +479,7 @@ export default inngest.createFunction(
       generationMode === "moving_ai" ? transformPreset : null;
     const usesPresenterSceneVoice =
       !presenterTakeV2 &&
+      !characterStory &&
       generationMode === "talking_character" &&
       talkingCharacterVoiceSource === "manual";
 
@@ -621,6 +630,7 @@ export default inngest.createFunction(
             targetSeconds: durationSeconds, userId, generationId, narrationLocale,
             voiceDeliveryStyle, generationMode, videoStyle, aspect,
             mediaMode: generationMode === "moving_ai" ? "moving" :
+              characterStory ? "full_ai" :
               generationMode === "full_ai" || generationMode === "stock" ? generationMode : undefined,
             pipelineVersion,
           });
@@ -700,8 +710,41 @@ export default inngest.createFunction(
       }
     });
 
+    // 3D Story: plan every shot and draw one sheet per character first.
+    const storyPlan = characterStory
+      ? (await step.run("prepare-story-plan", () =>
+          prepareStoryPlan({ generationId, script: scriptResult }))) as PersistedStoryPlan
+      : null;
+
     const imageResults: SceneImageResult[] =
-      generationMode === "stock" ||
+      storyPlan
+        ? await inReplicateBatches(scriptResult.scenes, (scene) => {
+            const shot = storyShotFor(storyPlan, scene.index);
+            return step.run(`generate-story-keyframe-scene-${String(scene.index).padStart(2, "0")}`,
+              async (): Promise<SceneImageResult> => {
+                try {
+                  return await generateAndPersistSceneImage({
+                    userId,
+                    generationId,
+                    sceneIndex: scene.index,
+                    prompt: composeStyledImagePrompt(
+                      [shot.keyframe, storyCastLine(storyPlan, shot.characterIds)].filter(Boolean).join("\n"),
+                      videoStyle,
+                    ),
+                    aspectRatio: aspect,
+                    imageModelId: talkingCharacterQuality === "ultra_high"
+                      ? "black-forest-labs/flux-2-max" : "black-forest-labs/flux-2-pro",
+                    referenceImages: storySheetUrls(storyPlan, shot.characterIds),
+                    pipelineVersion: 2,
+                  });
+                } catch (error) {
+                  const nonRetriable = toNonRetriableImageError(error);
+                  if (nonRetriable) throw nonRetriable;
+                  throw error;
+                }
+              });
+          })
+        : generationMode === "stock" ||
       generationMode === "avatar" ||
       generationMode === "gameplay"
         ? []
@@ -809,7 +852,48 @@ export default inngest.createFunction(
 
     // ─── 5. Persist scenes + transition to 'rendering' ────────────────────
     const videoResults: SceneVideoResult[] =
-      generationMode === "full_ai"
+      storyPlan
+        ? await (async () => {
+            await step.run("persist-character-keyframes-and-mark-videoing", async () => {
+              await persistImagesAndStartVideoing(generationId, scriptResult, imageResults);
+            });
+            const voiceAudioUrl = voiceResult?.audioUrl;
+            if (!voiceAudioUrl) throw new NonRetriableError("A 3D story needs its narration audio.");
+            const keyframes = new Map(imageResults.map((image) => [image.sceneIndex, image.imageUrl]));
+            const jobs = storyClipJobs({
+              spans: storySceneSpans({ script: scriptResult, transcript: transcriptResult, targetSeconds: durationSeconds }),
+              shotKinds: new Map(storyPlan.shots.map((shot) => [shot.sceneIndex, shot.kind])),
+            });
+            return await inReplicateBatches(jobs, (job) => {
+              const shot = storyShotFor(storyPlan, job.sceneIndex);
+              const suffix = `${String(job.sceneIndex).padStart(2, "0")}${job.partIndex ? `-part-${job.partIndex + 1}` : ""}`;
+              return step.run(`develop-story-shot-scene-${suffix}`, async (): Promise<SceneVideoResult> => {
+                const keyframeUrl = keyframes.get(job.sceneIndex);
+                if (!keyframeUrl) throw new Error(`Missing keyframe for story scene ${job.sceneIndex}.`);
+                try {
+                  return await generateAndPersistStoryShot({
+                    userId,
+                    generationId,
+                    sceneIndex: job.sceneIndex,
+                    partIndex: job.partIndex,
+                    keyframeUrl,
+                    referenceImageUrls: storySheetUrls(storyPlan, shot.characterIds),
+                    motionPrompt: shot.motion,
+                    videoStyle,
+                    durationSeconds: job.durationSeconds,
+                    aspect,
+                    resolution: talkingCharacterQuality === "ultra_high" ? "1080p" : "768p",
+                    speech: job.speech ? { voiceAudioUrl, ...job.speech } : null,
+                  });
+                } catch (error) {
+                  const nonRetriable = toNonRetriableImageError(error);
+                  if (nonRetriable) throw nonRetriable;
+                  throw error;
+                }
+              });
+            });
+          })()
+        : generationMode === "full_ai"
         ? await (async () => {
             await step.run("persist-images-and-mark-videoing", async () => {
               await persistImagesAndStartVideoing(
@@ -1274,6 +1358,7 @@ export default inngest.createFunction(
       const useSceneVideoAudio =
         generationMode === "avatar" ||
         ((generationMode === "talking_character" &&
+          !characterStory &&
           talkingCharacterVoiceSource === "manual") &&
           persistedScenes.length > 1);
       return {
@@ -1317,8 +1402,11 @@ export default inngest.createFunction(
         transitionBetweenParts: generationMode === "gameplay",
         presenterTake: presenterTakeV2,
         sceneSound,
+        ...(characterStory ? { characterStory: true } : {}),
         sceneTimingMode: presenterTakeV2
           ? "scene_duration"
+          : characterStory
+            ? "transcript"
           : generationMode === "talking_character"
             ? "equal"
             : generationMode === "avatar"
@@ -1334,7 +1422,7 @@ export default inngest.createFunction(
       await step.run("persist-final-caption-transcript", async () =>
         persistFinalCaptionTranscript(generationId, takeTranscript));
       renderInput.transcript = takeTranscript;
-    } else if ((generationMode === "avatar" || generationMode === "talking_character") &&
+    } else if (!characterStory && (generationMode === "avatar" || generationMode === "talking_character") &&
         renderInput.captionStyleId && renderInput.captionStyleId !== "off") {
       const finalTranscript = await step.run("transcribe-final-presenter-clips", async () =>
         transcribeFinalSceneVideos(buildMainVideoInputProps(renderInput), narrationLocale));

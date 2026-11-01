@@ -126,11 +126,17 @@ export function buildPVideo2ProReferenceInput(params: {
   aspect: VideoGenerationAspectId;
   seed?: number;
   env?: Record<string, string | undefined>;
+  /**
+   * 3D Story speaking shots: one narration slice used as the clip's own
+   * soundtrack (keep_audio) so the character lip-syncs to it. At most 15s.
+   */
+  soundtrackUrl?: string | null;
 }): Record<string, unknown> {
   const duration = Math.round(params.durationSeconds);
   if (!Number.isFinite(duration) || duration < PRO_MIN_CLIP_SECONDS || duration > PRO_MAX_CLIP_SECONDS) {
     throw new Error(`P-Video 2 Pro Reference duration must be ${PRO_MIN_CLIP_SECONDS}-${PRO_MAX_CLIP_SECONDS} seconds.`);
   }
+  if (params.soundtrackUrl && !params.soundtrackUrl.startsWith("https://")) throw new Error("Soundtrack audio must use HTTPS.");
   const urls = [params.firstFrameUrl, params.lastFrameUrl, ...params.referenceImageUrls].filter(Boolean) as string[];
   if (urls.some((url) => !url.startsWith("https://"))) throw new Error("Reference images must use HTTPS.");
   const frames = params.lastFrameUrl ? 2 : 1;
@@ -147,6 +153,7 @@ export function buildPVideo2ProReferenceInput(params: {
     aspect_ratio: params.aspect,
     prompt_upsampler: promptUpsampler(params.env),
     ...(typeof params.seed === "number" ? { seed: params.seed } : {}),
+    ...(params.soundtrackUrl ? { audio: [params.soundtrackUrl], keep_audio: true } : {}),
     enable_safety_filter: true,
   };
 }

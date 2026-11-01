@@ -1,3 +1,7 @@
+import { isCharacterStoryPayload } from "../lib/character-story/settings";
+import { storySceneSpans, storyClipJobs } from "../lib/character-story/timing";
+import { storyCastLine, storySheetUrls, storyShotFor } from "../lib/character-story/plan-helpers";
+import type { PersistedStoryPlan } from "../lib/character-story/prepare";
 import {
   WorkflowEntrypoint,
   type WorkflowEvent,
@@ -37,7 +41,7 @@ import { genreDeliveryStyle } from "../lib/video-genres/catalog";
 
 /** Pipeline v2 UGC/3D: one Pro-avatar take for the whole narration. */
 function isPresenterTakeV2(payload: VideoGenerationWorkflowPayload): boolean {
-  return payload.pipelineVersion === 2 &&
+  return payload.pipelineVersion === 2 && !isCharacterStoryPayload(payload) &&
     (payload.generationMode === "avatar" || payload.generationMode === "talking_character");
 }
 
@@ -506,8 +510,9 @@ async function generateImages(params: {
   env: Env;
   payload: VideoGenerationWorkflowPayload;
   script: VideoScriptPack;
+  storyPlan?: PersistedStoryPlan | null;
 }): Promise<SceneImageResult[]> {
-  const { step, env, payload, script } = params;
+  const { step, env, payload, script, storyPlan } = params;
   const {
     generationMode,
     userId,
@@ -525,6 +530,30 @@ async function generateImages(params: {
     generationMode === "gameplay"
   ) {
     return [];
+  }
+
+  if (storyPlan) {
+    // 3D Story: one keyframe per shot, conditioned on the visible characters' sheets.
+    return await inReplicateBatches(script.scenes, (scene) => {
+      const shot = storyShotFor(storyPlan, scene.index);
+      return executorStep<SceneImageResult>(step, env,
+        `generate-story-keyframe-scene-${String(scene.index).padStart(2, "0")}`, {
+          action: "generate_scene_image",
+          payload: {
+            userId,
+            generationId,
+            sceneIndex: scene.index,
+            prompt: [shot.keyframe, storyCastLine(storyPlan, shot.characterIds)].filter(Boolean).join("\n"),
+            promptMode: "styled",
+            videoStyle,
+            aspect,
+            imageModelId: payload.talkingCharacterQuality === "ultra_high"
+              ? "black-forest-labs/flux-2-max" : "black-forest-labs/flux-2-pro",
+            referenceImages: storySheetUrls(storyPlan, shot.characterIds),
+            pipelineVersion: 2,
+          },
+        });
+    });
   }
 
   if (generationMode === "talking_character") {
@@ -619,8 +648,9 @@ async function generateVideos(params: {
   transcript: TranscriptionStepResult;
   voice: VoiceoverStepResult | null;
   images: SceneImageResult[];
+  storyPlan?: PersistedStoryPlan | null;
 }): Promise<SceneVideoResult[]> {
-  const { step, env, payload, script, transcript, voice, images } = params;
+  const { step, env, payload, script, transcript, voice, images, storyPlan } = params;
   const {
     generationId,
     userId,
@@ -663,6 +693,44 @@ async function generateVideos(params: {
     transcript,
     totalDurationSeconds: durationSeconds,
   });
+
+  if (storyPlan) {
+    if (!voice?.audioUrl) throw new Error("A 3D story needs its narration audio.");
+    const keyframes = new Map(images.map((image) => [image.sceneIndex, image.imageUrl]));
+    const jobs = storyClipJobs({
+      spans: storySceneSpans({ script, transcript, targetSeconds: durationSeconds }),
+      shotKinds: new Map(storyPlan.shots.map((shot) => [shot.sceneIndex, shot.kind])),
+    });
+    const results: SceneVideoResult[] = [];
+    for (let i = 0; i < jobs.length; i += 1) {
+      const job = jobs[i];
+      const shot = storyShotFor(storyPlan, job.sceneIndex);
+      const keyframeUrl = keyframes.get(job.sceneIndex);
+      if (!keyframeUrl) throw new Error(`Missing keyframe for story scene ${job.sceneIndex}.`);
+      const suffix = `${String(job.sceneIndex).padStart(2, "0")}${job.partIndex ? `-part-${job.partIndex + 1}` : ""}`;
+      results.push(await executorStep<SceneVideoResult>(step, env, `develop-story-shot-scene-${suffix}`, {
+        action: "generate_story_shot",
+        payload: {
+          userId,
+          generationId,
+          sceneIndex: job.sceneIndex,
+          partIndex: job.partIndex,
+          keyframeUrl,
+          referenceImageUrls: storySheetUrls(storyPlan, shot.characterIds),
+          motionPrompt: shot.motion,
+          videoStyle,
+          durationSeconds: job.durationSeconds,
+          aspect,
+          resolution: payload.talkingCharacterQuality === "ultra_high" ? "1080p" : "768p",
+          speech: job.speech ? { voiceAudioUrl: voice.audioUrl, ...job.speech } : null,
+        },
+      }));
+      if (i < jobs.length - 1) {
+        await step.sleep(`pace-story-shot-after-scene-${suffix}`, REPLICATE_P_VIDEO_CREATE_PACE);
+      }
+    }
+    return results;
+  }
 
   if (generationMode === "full_ai") {
     const imageBySceneIndex = new Map(
@@ -1005,6 +1073,7 @@ async function persistScenes(params: {
 
   if (
     payload.generationMode === "talking_character" &&
+    !isCharacterStoryPayload(payload) &&
     payload.talkingCharacterVoiceSource !== "video" &&
     videos.length === 1
   ) {
@@ -1157,8 +1226,10 @@ export class VideoGenerationWorkflow extends WorkflowEntrypoint<
     try {
       assertRunnablePayload(payload);
       const presenterTakeV2 = isPresenterTakeV2(payload);
+      const characterStory = isCharacterStoryPayload(payload);
       const usesPresenterSceneVoice =
         !presenterTakeV2 &&
+        !characterStory &&
         payload.generationMode === "talking_character" &&
         (payload.talkingCharacterVoiceSource ?? "manual") !== "video";
       let script = await executorStep<VideoScriptPack>(
@@ -1277,6 +1348,7 @@ export class VideoGenerationWorkflow extends WorkflowEntrypoint<
               narrationLocale: script.narrationLocale ?? payload.narrationLocale ?? "en-US", voiceDeliveryStyle: genreDeliveryStyle(payload.voiceDeliveryStyle, script.genre),
               generationMode: payload.generationMode, videoStyle: payload.videoStyle, aspect: payload.aspect,
               mediaMode: payload.generationMode === "moving_ai" ? "moving" :
+                characterStory ? "full_ai" :
                 payload.generationMode === "full_ai" || payload.generationMode === "stock" ? payload.generationMode : undefined,
               pipelineVersion: payload.pipelineVersion },
           },
@@ -1357,11 +1429,19 @@ export class VideoGenerationWorkflow extends WorkflowEntrypoint<
         PERSIST_RETRY,
       );
 
+      // 3D Story: plan every shot and draw one sheet per character first.
+      const storyPlan = characterStory
+        ? await executorStep<PersistedStoryPlan>(step, this.env, "prepare-story-plan", {
+            action: "prepare_story_plan",
+            payload: { generationId: payload.generationId, script },
+          })
+        : null;
       const images = await generateImages({
         step,
         env: this.env,
         payload,
         script,
+        storyPlan,
       });
       const videos = await generateVideos({
         step,
@@ -1371,6 +1451,7 @@ export class VideoGenerationWorkflow extends WorkflowEntrypoint<
         transcript,
         voice,
         images,
+        storyPlan,
       });
       const persistedScenes = await persistScenes({
         step,
@@ -1383,6 +1464,7 @@ export class VideoGenerationWorkflow extends WorkflowEntrypoint<
       const useSceneVideoAudio =
         payload.generationMode === "avatar" ||
         ((payload.generationMode === "talking_character" &&
+          !characterStory &&
           payload.talkingCharacterVoiceSource !== "video") &&
           persistedScenes.length > 1);
 
@@ -1417,8 +1499,11 @@ export class VideoGenerationWorkflow extends WorkflowEntrypoint<
             transitionBetweenParts: payload.generationMode === "gameplay",
             presenterTake: presenterTakeV2,
             sceneSound: payload.sceneSound !== false,
+            ...(characterStory ? { characterStory: true } : {}),
             sceneTimingMode: presenterTakeV2
               ? "scene_duration"
+              : characterStory
+                ? "transcript"
               : payload.generationMode === "talking_character"
                 ? "equal"
                 : payload.generationMode === "avatar"
@@ -1427,6 +1512,7 @@ export class VideoGenerationWorkflow extends WorkflowEntrypoint<
       };
       const presenterCaptions =
         !presenterTakeV2 &&
+        !characterStory &&
         (payload.generationMode === "avatar" || payload.generationMode === "talking_character") &&
         renderInput.captionStyleId && renderInput.captionStyleId !== "off";
       if (presenterTakeV2) {

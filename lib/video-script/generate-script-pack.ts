@@ -683,16 +683,15 @@ export async function generateVideoScriptPack(params: {
 
     const startedAt = Date.now();
     const completion = await openai.chat.completions.create({
-      ...textRequestOptions(model, 4096, quality ? workloadReasoning("video_script") : "none"),
-      store: false,
-      temperature:
+      ...textRequestOptions(
+        model,
+        4096,
+        quality ? workloadReasoning("video_script") : "none",
         isPresenterVisualMode(visualMode)
-          ? attempt === 0
-            ? 0.68
-            : 0.35
-          : attempt === 0
-            ? 0.62
-            : 0.3,
+          ? attempt === 0 ? 0.68 : 0.35
+          : attempt === 0 ? 0.62 : 0.3,
+      ),
+      store: false,
       response_format: scriptResponseFormat(visualMode === "stock"),
       messages: [
         {

@@ -127,13 +127,19 @@ export async function generateAndPersistSceneImage(params: {
   outputFormat?: FluxOutputFormat;
   /** 2 = quality pipeline: condition on the v2 character sheet when one exists. */
   pipelineVersion?: 1 | 2;
+  /** Overrides the job-key label (e.g. one key per 3D Story character sheet). */
+  jobLabel?: string;
 }, qualityAttempt = 0): Promise<SceneImageResult> {
   const outputFormat = params.outputFormat ?? DEFAULT_OUTPUT_FORMAT;
   let modelId =
     params.imageModelId ?? imageQualityToFluxModel(params.imageQuality ?? "low");
   if (!params.imageModelId && params.imageQuality === "ultra_high"
     && process.env.VIDEO_FLUX3_PREMIUM_ENABLED === "true") modelId = "black-forest-labs/flux-3-image";
-  let references = params.imageModelId === "black-forest-labs/flux-3-image" ? params.referenceImages : undefined;
+  // Explicit references go to Flux 3 (any pipeline) or, in v2, to a FLUX 2
+  // tier through its input_images (3D Story keyframes with character sheets).
+  let references = params.imageModelId === "black-forest-labs/flux-3-image"
+    || (params.pipelineVersion === 2 && params.imageModelId && params.referenceImages?.length && fluxReferenceParam(params.imageModelId))
+    ? params.referenceImages : undefined;
   let prompt = params.prompt;
   // Explicit model requests (including anchor preparation and talking characters)
   // retain their existing routing. Only faceless pipeline calls omit imageModelId.
@@ -150,8 +156,8 @@ export async function generateAndPersistSceneImage(params: {
       if (!data.visual_anchor) throw new Error("Visual anchor must be prepared before scene images.");
       if (process.env.VIDEO_VISUAL_QA_ENABLED === "true" && data.visual_anchor.reviewStatus !== "approved") throw new Error("Visual continuity anchor has not passed quality review.");
       if (params.sceneIndex === 1 && data.visual_anchor.reuseAsFirstScene !== false) return data.visual_anchor.image;
-      // v2 keeps the chosen FLUX 2 tier when its reference input is configured
-      // (VIDEO_FLUX2_REFERENCE_PARAM); otherwise Flux 3 carries the reference.
+      // v2 keeps the chosen FLUX 2 tier (references via input_images, unless
+      // VIDEO_FLUX2_REFERENCE_PARAM=off); otherwise Flux 3 carries the reference.
       modelId = sheetOptional && fluxReferenceParam(modelId) ? modelId : "black-forest-labs/flux-3-image";
       const subject = data.production_plan?.shots.find((shot) => shot.index === params.sceneIndex)?.subject.trim().toLocaleLowerCase("en");
       const useAnchor = !data.edit_decision_list || !data.visual_anchor.referenceSubject ||
@@ -163,9 +169,9 @@ export async function generateAndPersistSceneImage(params: {
 
   const tracePresenterImage = params.sceneIndex === 1 && modelId === "black-forest-labs/flux-2-max";
   if (tracePresenterImage) console.info("Presenter image generation started", { generationId: params.generationId, modelId });
-  const sceneJobLabel = params.assetRole === "continuity_anchor"
+  const sceneJobLabel = params.jobLabel ?? (params.assetRole === "continuity_anchor"
     ? "anchor"
-    : `scene-${String(params.sceneIndex).padStart(2, "0")}`;
+    : `scene-${String(params.sceneIndex).padStart(2, "0")}`);
   // Quality replacements get their own key so a rejected image is never resumed.
   const jobKey = `image:${sceneJobLabel}:q${qualityAttempt}`;
   const safeJob = { generationId: params.generationId, jobKey: `${jobKey}:safe` };
@@ -177,6 +183,46 @@ export async function generateAndPersistSceneImage(params: {
     aspectRatio: params.aspectRatio,
     outputFormat,
   });
+  // v2: a creator should never lose a video to a false-positive safety flag
+  // on an ordinary prompt. After the neutral rewrite is also flagged, retry
+  // without the character reference (input images are moderated strictly),
+  // then once on FLUX Schnell (Replicate's own, separate safety checker).
+  // Each stage has its own job key; a recorded later stage means the earlier
+  // ones were already rejected, so a resumed step starts there.
+  const fallbackStages = params.pipelineVersion === 2 && !params.assetRole
+    ? [
+        ...(references?.length ? [{ key: `${jobKey}:safe-noref`, model: modelId, dropReferences: true }] : []),
+        ...(modelId !== "black-forest-labs/flux-schnell"
+          ? [{ key: `${jobKey}:safe-alt`, model: "black-forest-labs/flux-schnell" as FluxImageModelId, dropReferences: true }]
+          : []),
+      ]
+    : [];
+  const runFallbacks = async (rejection: unknown, safePrompt: string, from = 0) => {
+    let lastRejection = rejection;
+    for (const stage of fallbackStages.slice(from)) {
+      console.info("Retrying a flagged scene image with a fallback", {
+        generationId: params.generationId, sceneIndex: params.sceneIndex, from: modelId, to: stage.model,
+        references: !stage.dropReferences,
+      });
+      try {
+        const result = await generateFluxImageUrl({
+          job: { generationId: params.generationId, jobKey: stage.key },
+          modelId: stage.model,
+          prompt: safePrompt,
+          ...(stage.dropReferences ? {} : { referenceImages: references }),
+          aspectRatio: params.aspectRatio,
+          outputFormat,
+        });
+        modelId = stage.model;
+        if (stage.dropReferences) references = undefined;
+        return result;
+      } catch (error) {
+        if (!isImageModerationRejection(error)) throw error;
+        lastRejection = error;
+      }
+    }
+    throw lastRejection;
+  };
   // One safety-filter rejection gets one neutral rewrite under its own job key.
   // A ledger entry for that key means an earlier run of this step was already
   // rejected, so go straight to the rewrite instead of paying for the same
@@ -196,7 +242,17 @@ export async function generateAndPersistSceneImage(params: {
       generationId: params.generationId, sceneIndex: params.sceneIndex, modelId,
     });
     prompt = safePrompt;
-    return runFlux(safeJob, safePrompt);
+    // A recorded fallback stage: the rewrite was already rejected on a
+    // previous run of this step, so resume at the latest recorded stage.
+    let resumeAt = -1;
+    for (let i = fallbackStages.length - 1; i >= 0 && resumeAt < 0; i--) {
+      if (await findWorkflowJob({ generationId: params.generationId, jobKey: fallbackStages[i].key })) resumeAt = i;
+    }
+    if (resumeAt >= 0) return runFallbacks(rejection, safePrompt, resumeAt);
+    return runFlux(safeJob, safePrompt).catch((error: unknown) => {
+      if (!isImageModerationRejection(error) || !fallbackStages.length) throw error;
+      return runFallbacks(error, safePrompt);
+    });
   };
   const { imageUrl: replicateUrl, predictionId } = await findWorkflowJob(safeJob)
     ? await safeRetry(new Error("An earlier attempt of this scene image was blocked by the provider's content filter."))

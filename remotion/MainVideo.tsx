@@ -323,6 +323,7 @@ function MainVideoV2(props: MainVideoInputProps) {
                   ambientVolume={scene.ambientVolume}
                   videoStartFrom={scene.continuousTake ? from : undefined}
                   reframe={scene.reframe}
+                  videoLeadFrames={scene.videoLeadFrames}
                 />
               </PairedTransitionFrame>
             </Sequence>

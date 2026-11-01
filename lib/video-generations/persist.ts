@@ -243,6 +243,8 @@ function toSceneVideo(video: SceneVideoResult): NonNullable<VideoGenerationScene
     searchQuery: video.searchQuery,
     ...(video.ambientAudio ? { ambientAudio: true } : {}),
     ...(video.upscaled ? { upscaled: true } : {}),
+    ...(video.providerMode ? { providerMode: video.providerMode } : {}),
+    ...(video.windowSeconds ? { windowSeconds: video.windowSeconds } : {}),
     ...(video.referenceImages ? { referenceImages: video.referenceImages } : {}),
   };
 }

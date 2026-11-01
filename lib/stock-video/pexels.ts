@@ -4,6 +4,7 @@ import {
   aspectToOrientation,
   type StockVideoCandidate,
   type StockVideoSearchInput,
+  stockOversizePenalty,
 } from "./types";
 
 const STOCK_SEARCH_TIMEOUT_MS = 15_000;
@@ -64,7 +65,7 @@ function fileScore(file: PexelsVideoFile, input: StockVideoSearchInput): number 
           : -12;
   const oversizePenalty = longEdge > 2200 ? 16 : 0;
   const qualityScore = file.quality === "hd" ? 10 : 0;
-  return orientationScore + resolutionScore + qualityScore - oversizePenalty;
+  return orientationScore + resolutionScore + qualityScore - oversizePenalty - stockOversizePenalty(longEdge);
 }
 
 function bestFileForVideo(

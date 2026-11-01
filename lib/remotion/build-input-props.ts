@@ -107,6 +107,11 @@ export type BuildInputPropsInput = {
    * into reframed shots and its own audio becomes the voice track.
    */
   presenterTake?: boolean;
+  /**
+   * v2 3D Story: speaking clips lip-sync to narration slices cut at exact
+   * timeline positions, so the narration is never trimmed or shifted.
+   */
+  characterStory?: boolean;
   /** v2: mix generated clips' ambient sound under the narration (default on). */
   sceneSound?: boolean;
 };
@@ -278,6 +283,18 @@ export function fitNaturalClip(
   return { rate: MIN_NATURAL_PLAYBACK_RATE, playFrames, holdFrames: frames - playFrames };
 }
 
+/** 3D Story speaking clip: always 1×, frozen through the lead-in, held if short. */
+export function fitLipSyncClip(
+  clipSeconds: number | null | undefined,
+  frames: number,
+  leadFrames: number,
+  fps: number,
+): { rate: number; playFrames?: number; holdFrames?: number } {
+  if (!clipSeconds || !Number.isFinite(clipSeconds) || clipSeconds <= 0 || frames <= 0) return { rate: 1 };
+  const playFrames = Math.floor(leadFrames + clipSeconds * fps + 1e-6);
+  return playFrames >= frames ? { rate: 1 } : { rate: 1, playFrames: Math.max(1, playFrames), holdFrames: frames - Math.max(1, playFrames) };
+}
+
 type V2Segment = {
   scene: TimedScene;
   sceneOrdinal: number;
@@ -290,6 +307,8 @@ type V2Segment = {
   ambient?: boolean;
   continuousTake?: boolean;
   reframe?: { scale: number; focalX: number; focalY: number };
+  /** 3D Story speaking clip: 1× playback anchored to its window (lip sync). */
+  lipSync?: boolean;
 };
 
 /**
@@ -330,18 +349,23 @@ function buildV2RenderScenes(args: {
     if (clips.length <= 1) {
       segments.push({ scene, sceneOrdinal: i, part: 0, startFrame, endFrame,
         clipSeconds: scene.videoDurationSeconds, videoUrl: scene.videoUrl, muted: scene.videoMuted,
-        ambient: Boolean(persisted?.video?.ambientAudio) });
+        ambient: Boolean(persisted?.video?.ambientAudio),
+        ...(input.preferSceneVideo && persisted?.video?.windowSeconds ? { lipSync: true } : {}) });
       return;
     }
     let cursor = startFrame;
     for (let j = 0; j < clips.length; j++) {
       const clip = clips[j];
-      const seconds = clip.sourceDurationSeconds ?? clip.durationSeconds;
-      const wanted = Math.max(1, Math.floor(seconds * fps) - partReserve);
+      // A Story speaking clip owns exactly its narration slice on the timeline.
+      const seconds = clip.windowSeconds ?? clip.sourceDurationSeconds ?? clip.durationSeconds;
+      const wanted = Math.max(1, (clip.windowSeconds ? Math.round(seconds * fps) : Math.floor(seconds * fps)) - partReserve);
       const last = j === clips.length - 1 || cursor + wanted >= endFrame - minPartFrames;
       const end = last ? endFrame : cursor + wanted;
       segments.push({ scene, sceneOrdinal: i, part: j, startFrame: cursor, endFrame: end,
-        clipSeconds: seconds, videoUrl: clip.url, muted: clip.muted ?? true, ambient: Boolean(clip.ambientAudio) });
+        // Playback fitting uses the clip's real length (a slightly short clip holds its last frame).
+        clipSeconds: clip.sourceDurationSeconds ?? clip.durationSeconds,
+        videoUrl: clip.url, muted: clip.muted ?? true, ambient: Boolean(clip.ambientAudio),
+        ...(clip.windowSeconds ? { lipSync: true } : {}) });
       cursor = end;
       if (last) break;
     }
@@ -368,8 +392,14 @@ function buildV2RenderScenes(args: {
   return segments.map((segment, k) => {
     const window = segment.endFrame - segment.startFrame;
     const rendered = window + (transitions[k]?.frames ?? 0) / 2 + (transitions[k + 1]?.frames ?? 0) / 2;
-    const fit = input.preferSceneVideo && !input.loopSceneVideo && !segment.continuousTake
-      ? fitNaturalClip(segment.clipSeconds, rendered, fps) : null;
+    // Speaking clips never change speed: hold the first frame through the
+    // transition lead-in (the sequence starts half a transition early), play
+    // at 1× from the window start, and hold the last frame if they run short.
+    const lead = segment.lipSync ? Math.min(segment.startFrame, (transitions[k]?.frames ?? 0) / 2) : 0;
+    const fit = segment.lipSync
+      ? fitLipSyncClip(segment.clipSeconds, rendered, lead, fps)
+      : input.preferSceneVideo && !input.loopSceneVideo && !segment.continuousTake
+        ? fitNaturalClip(segment.clipSeconds, rendered, fps) : null;
     const edit = edits?.shots[segment.sceneOrdinal];
     const persisted = persistedByIndex.get(segment.scene.index);
     return {
@@ -379,6 +409,7 @@ function buildV2RenderScenes(args: {
       ...(!edit && !input.preferSceneVideo && process.env.VIDEO_DIRECTED_STILL_MOTION_ENABLED === "true"
         ? { directedMotion: inferStillMotion(segment.scene.imagePrompt, input.transformPreset) } : {}),
       ...(fit?.holdFrames ? { videoPlayFrames: fit.playFrames, videoHoldFrames: fit.holdFrames } : {}),
+      ...(lead > 0 ? { videoLeadFrames: lead } : {}),
       index: segment.scene.index,
       sourceType: input.preferSceneVideo ? "video" as const : "image" as const,
       imageUrl: segment.scene.imageUrl ?? "",
@@ -413,7 +444,7 @@ export function buildMainVideoInputProps(
   const v2 = input.pipelineVersion === 2;
   // v2: narration that opens on noticeable dead air starts ~0.3s in. Shot-edit
   // frames are fixed to the untrimmed audio, so edited videos keep it.
-  const voiceTrimSeconds = v2 && !edits && !input.presenterTake && input.voiceAudioUrl
+  const voiceTrimSeconds = v2 && !edits && !input.presenterTake && !input.characterStory && input.voiceAudioUrl
     ? leadingSilenceTrimSeconds(input.transcript) : 0;
   if (voiceTrimSeconds) input = { ...input, transcript: shiftTranscript(input.transcript, voiceTrimSeconds) };
   // v1 always rendered at 30fps; keep it byte-for-byte identical.

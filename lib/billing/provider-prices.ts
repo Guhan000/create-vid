@@ -16,8 +16,9 @@ export const VIDEO_PRICE_PER_SECOND: Record<string, Record<string, number>> = {
   "prunaai/p-video-2": { "720p": 0.025, "1080p": 0.05 },
   "prunaai/p-video-avatar": { "720p": 0.025, "1080p": 0.045 },
   // Pipeline v2 models (phases 3-5). mode=cost prices for Pro/reference.
-  "prunaai/p-video-2-pro": { "480p": 0.01, "768p": 0.025, "1080p": 0.045 },
-  "prunaai/p-video-2-pro-reference": { "480p": 0.015, "768p": 0.025, "1080p": 0.045 },
+  // "-speed" keys: the schema-fallback mode (Pruna docs: 768p $0.035, +upscale for 1080p).
+  "prunaai/p-video-2-pro": { "480p": 0.01, "768p": 0.025, "1080p": 0.045, "768p-speed": 0.035, "1080p-speed": 0.055 },
+  "prunaai/p-video-2-pro-reference": { "480p": 0.015, "768p": 0.025, "1080p": 0.045, "768p-speed": 0.035, "1080p-speed": 0.055 },
   "prunaai/p-video-2-pro-avatar": { "480p": 0.02, "768p": 0.04, "1080p": 0.06, "2k": 0.08 },
   "prunaai/p-video-upscale": { "720p": 0.01, "1080p": 0.02, "2k": 0.04 },
 };

@@ -10,6 +10,7 @@ import {
   Img,
   Loop,
   OffthreadVideo,
+  Sequence,
   interpolate,
   spring,
   useCurrentFrame,
@@ -47,6 +48,8 @@ export const Scene: React.FC<{
   videoStartFrom?: number;
   /** Pipeline v2 presenter shot crop. */
   reframe?: { scale: number; focalX: number; focalY: number };
+  /** v2 3D Story speaking clip: hold frame 0 this long, then play in real time. */
+  videoLeadFrames?: number;
 }> = ({
   directedMotion,
   sourceType,
@@ -66,6 +69,7 @@ export const Scene: React.FC<{
   ambientVolume,
   videoStartFrom,
   reframe,
+  videoLeadFrames,
 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -116,15 +120,31 @@ export const Scene: React.FC<{
           />
         ) : (
           <Freeze frame={Math.max(0, (videoPlayFrames ?? durationInFrames) - 1)} active={Boolean(videoHoldFrames && frame >= (videoPlayFrames ?? durationInFrames))}>
-            <SceneVideo
-              fallbackImageUrl={imageUrl}
-              src={videoUrl}
-              muted={ambientVolume ? false : videoMuted}
-              volume={ambientVolume}
-              playbackRate={videoPlaybackRate}
-              startFrom={videoStartFrom}
-              reframe={reframe}
-            />
+            {videoLeadFrames && videoLeadFrames > 0 ? (
+              // Frozen on the clip's first frame through the lead-in, then real time.
+              <Freeze frame={videoLeadFrames} active={frame < videoLeadFrames}>
+                <Sequence from={videoLeadFrames} layout="none">
+                  <SceneVideo
+                    fallbackImageUrl={imageUrl}
+                    src={videoUrl}
+                    muted={ambientVolume ? false : videoMuted}
+                    volume={ambientVolume}
+                    playbackRate={videoPlaybackRate}
+                    reframe={reframe}
+                  />
+                </Sequence>
+              </Freeze>
+            ) : (
+              <SceneVideo
+                fallbackImageUrl={imageUrl}
+                src={videoUrl}
+                muted={ambientVolume ? false : videoMuted}
+                volume={ambientVolume}
+                playbackRate={videoPlaybackRate}
+                startFrom={videoStartFrom}
+                reframe={reframe}
+              />
+            )}
           </Freeze>
         )
       ) : (

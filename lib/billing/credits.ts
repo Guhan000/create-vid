@@ -85,6 +85,8 @@ export type CreditEstimateInput = CreditEstimateOptions & (
       hasVoiceover: boolean;
       hasMusic: boolean;
       hasCaptions: boolean;
+      /** v2: Story is priced like the single take (same tier totals). */
+      characterFormat?: "talking" | "story";
     });
 
 export const BILLING_PLANS: {
@@ -353,7 +355,11 @@ export function estimateVideoCredits(input: CreditEstimateInput): CreditEstimate
     addVisualLine(
       lines,
       "3D character video model",
-      v2
+      v2 && input.characterFormat === "story"
+        ? input.talkingCharacterQuality === "high"
+          ? "FLUX 2 Max character sheets, scene keyframes and Pruna P-Video 2 Pro Reference story shots at 768p, lip-synced."
+          : "FLUX 2 Max character sheets, scene keyframes and Pruna P-Video 2 Pro Reference story shots upscaled to 1080p, lip-synced."
+      : v2
         ? input.talkingCharacterQuality === "high"
           ? "FLUX 2 Max character image plus Pruna P-Video 2 Pro Avatar 768p, one take."
           : "FLUX 2 Max character image plus Pruna P-Video 2 Pro Avatar 1080p, one take."

@@ -283,6 +283,8 @@ export async function retryVideoGeneration(
         "scene_sound",
         "genre",
         "stock_settings",
+        "character_format",
+        "story_settings",
       ].join(", "),
     )
     .eq("id", id)
@@ -331,6 +333,10 @@ export async function retryVideoGeneration(
     | "genre"
     | "stock_settings"
   >;
+
+  // 3D Story inputs travel with the retry; its shot plan is made fresh.
+  const storySource = data as unknown as Pick<import("@/lib/types/database").VideoGenerationRow, "character_format" | "story_settings">;
+  const retriesStory = source.generator_family === "talking_character" && storySource.character_format === "story";
 
   if (source.status !== "failed") {
     return { ok: false, error: "Only failed generations can be retried." };
@@ -384,7 +390,9 @@ export async function retryVideoGeneration(
   const videoStyle =
     source.generator_family === "faceless" && source.video_type !== "stock"
       ? normalizeVideoStyleId(source.video_style)
-      : null;
+      : retriesStory
+        ? source.video_style
+        : null;
   const avatarPresetId =
     source.generator_family === "avatar" ? source.avatar_preset_id : null;
   const avatarQuality =
@@ -428,6 +436,12 @@ export async function retryVideoGeneration(
   if (source.voice_engine === "pruna" && pipelineVersion !== 2) {
     return { ok: false, error: "This video used a CreatVid voice. Create it again with an ElevenLabs voice." };
   }
+  if (retriesStory && pipelineVersion !== 2) {
+    return { ok: false, error: "Story videos aren't available on your account right now. Create it again as Talking to camera." };
+  }
+  const characterFormat = source.generator_family === "talking_character" && pipelineVersion === 2
+    ? (retriesStory ? "story" as const : "talking" as const)
+    : null;
   const pricing = { pipelineVersion, ...(pipelineVersion === 2 ? { musicSource: source.music_settings?.source } : {}) };
   const creditEstimate =
     source.generator_family === "avatar"
@@ -451,6 +465,7 @@ export async function retryVideoGeneration(
             hasVoiceover: Boolean(source.voice_id),
             hasMusic: Boolean(source.music_track_id),
             hasCaptions: Boolean(source.caption_style_id && source.caption_style_id !== "off"),
+            ...(characterFormat ? { characterFormat } : {}),
           })
         : source.generator_family === "gameplay"
           ? estimateVideoCredits({
@@ -518,6 +533,8 @@ export async function retryVideoGeneration(
       genre: pipelineVersion === 2 ? source.genre ?? "auto" : "auto",
       transition_sound: transitionSound,
       hook_overlay: hookOverlay,
+      ...(characterFormat ? { character_format: characterFormat } : {}),
+      ...(retriesStory && storySource.story_settings ? { story_settings: storySource.story_settings } : {}),
     },
   });
   if (!charge.ok) return { ok: false, error: charge.error };
@@ -562,6 +579,7 @@ export async function retryVideoGeneration(
         ? { voiceEngine: source.voice_engine, prunaVoice: source.pruna_voice, prunaVoiceLanguage: source.pruna_voice_language }
         : {}),
       sceneSound: source.scene_sound !== false,
+      ...(characterFormat ? { characterFormat } : {}),
       transitionSound,
       hookOverlay,
     });

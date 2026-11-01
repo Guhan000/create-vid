@@ -43,6 +43,12 @@ export type RenderScene = {
   continuousTake?: boolean;
   /** Pipeline v2 presenter shot: crop around a focal point (1 = full frame). */
   reframe?: { scale: number; focalX: number; focalY: number };
+  /**
+   * v2 3D Story speaking clip: frames of transition lead-in before its window.
+   * The clip holds its first frame through them and starts playing exactly at
+   * the window, so its lips stay on the narration.
+   */
+  videoLeadFrames?: number;
 };
 
 export type RenderSceneTransition = {

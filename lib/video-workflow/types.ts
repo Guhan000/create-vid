@@ -85,6 +85,8 @@ export type VideoGenerationWorkflowPayload = {
   prunaVoiceLanguage?: string | null;
   /** v2 Full AI: mix generated ambient sound under the narration. */
   sceneSound?: boolean;
+  /** v2 3D: "story" = shot-based animated story; absent/"talking" = single take. */
+  characterFormat?: import("@/lib/character-story/settings").CharacterFormat | null;
 };
 
 export type VideoWorkflowStepCategory =
@@ -207,6 +209,16 @@ export type VideoWorkflowExecutorRequest =
   | {
       action: "transcribe_presenter_take";
       payload: { takeUrl: string; languageCode?: string };
+    }
+  | {
+      /** 3D Story: plan the shots and make one character sheet per character. */
+      action: "prepare_story_plan";
+      payload: { generationId: string; script: VideoScriptPack };
+    }
+  | {
+      /** 3D Story: one speaking or action clip (Pro Reference, character sheets). */
+      action: "generate_story_shot";
+      payload: Parameters<typeof import("@/lib/character-story/shot-video").generateAndPersistStoryShot>[0];
     }
   | {
       action: "persist_images_start_videoing";
@@ -360,6 +372,7 @@ export type VideoWorkflowExecutorRequest =
         transitionBetweenParts?: boolean;
         presenterTake?: boolean;
         sceneSound?: boolean;
+        characterStory?: boolean;
       };
     }
   | {

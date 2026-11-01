@@ -7,6 +7,8 @@ import { StreamingMp4Duration } from "@/lib/video-quality/mp4-duration";
 import { fitEditedClip } from "@/lib/remotion/edit-decisions";
 import { continuesPlannedVisual } from "@/lib/scene-images/continuity";
 import { runReplicateVideoModel } from "@/lib/replicate/run-video-model";
+import { PRUNA_PRO_FALLBACK_RULES } from "@/lib/replicate/validation-fallback";
+import { withTransferWatchdog } from "@/lib/video-workflow/transfer-watchdog";
 import {
   buildPVideo2ProInput,
   buildPVideo2ProReferenceInput,
@@ -22,7 +24,10 @@ import {
 import type { VideoGenerationAspectId } from "@/lib/types/database";
 
 /** Covers the streamed download + R2 upload; also reserved before the step deadline. */
+/** Executor time kept for a clip transfer after its prediction finishes. */
 const SCENE_VIDEO_TRANSFER_MS = 180_000;
+/** Hard cap for one clip transfer; it fails earlier only if it stalls. */
+const SCENE_VIDEO_TRANSFER_MAX_MS = 420_000;
 
 export type SceneVideoResult = {
   sceneIndex: number;
@@ -40,6 +45,10 @@ export type SceneVideoResult = {
   ambientAudio?: boolean;
   /** Pipeline v2: the clip was upscaled after generation. */
   upscaled?: boolean;
+  /** Set when Pro ran in "speed" mode (schema fallback); priced accordingly. */
+  providerMode?: "speed";
+  /** 3D Story speaking clip: seconds it covers on the timeline. */
+  windowSeconds?: number;
   /** Pipeline v2 continuity: billed reference images (first/last frames included). */
   referenceImages?: number;
   provider?: "pexels" | "pixabay";
@@ -182,18 +191,20 @@ export async function generateAndPersistSceneVideo(params: {
 
     // Stream into R2 instead of buffering: whole 1080p clips, two at a time,
     // pushed the shared executor isolate past 128 MB (Cloudflare 1102).
-    const downloadRes = await fetch(result.videoUrl, { signal: AbortSignal.timeout(SCENE_VIDEO_TRANSFER_MS) });
-    if (!downloadRes.ok) {
-      throw new Error(
-        `Failed to download P-Video clip (${downloadRes.status} ${downloadRes.statusText}).`,
-      );
-    }
-    if (!downloadRes.body) throw new Error("P-Video returned an empty video body.");
+    return withTransferWatchdog({ label: "P-Video clip transfer", maxMs: SCENE_VIDEO_TRANSFER_MAX_MS }, async ({ signal, touch }) => {
+      const downloadRes = await fetch(result.videoUrl, { signal });
+      touch();
+      if (!downloadRes.ok) {
+        throw new Error(
+          `Failed to download P-Video clip (${downloadRes.status} ${downloadRes.statusText}).`,
+        );
+      }
+      if (!downloadRes.body) throw new Error("P-Video returned an empty video body.");
 
-    const objectKey = buildGenerationAssetKey({
-      userId: params.userId,
-      generationId: params.generationId,
-      filename: versionedFilename(`scene-${sceneIdPadded}${partIndex ? `-part-${partIndex + 1}` : ""}-video.mp4`, result.predictionId),
+      const objectKey = buildGenerationAssetKey({
+        userId: params.userId,
+        generationId: params.generationId,
+        filename: versionedFilename(`scene-${sceneIdPadded}${partIndex ? `-part-${partIndex + 1}` : ""}-video.mp4`, result.predictionId),
     });
     const durationProbe = minimumFrames !== null ? new StreamingMp4Duration() : null;
     let sourceDurationSeconds: number | undefined;
@@ -202,7 +213,10 @@ export async function generateAndPersistSceneVideo(params: {
       const videoUrl = await uploadPublicVideoStream({
         objectKey,
         body: downloadRes.body,
-        onChunk: durationProbe ? (chunk) => durationProbe.push(chunk) : undefined,
+        onChunk: (chunk) => {
+          touch();
+          durationProbe?.push(chunk);
+        },
         beforeComplete: () => {
           if (!durationProbe || minimumFrames === null) return;
           sourceDurationSeconds = durationProbe.finish();
@@ -216,6 +230,7 @@ export async function generateAndPersistSceneVideo(params: {
       if (error === tooShort) return { result, objectKey, videoUrl: null, sourceDurationSeconds, tooShort };
       throw error;
     }
+    });
   }
 
   let requestedDuration = Math.round(params.durationSeconds);
@@ -251,24 +266,66 @@ export async function generateAndPersistSceneVideo(params: {
 
 /** Stream a provider MP4 into R2, measuring its real duration on the way. */
 async function streamClipToR2(sourceUrl: string, objectKey: string, label: string): Promise<{ videoUrl: string; seconds: number | undefined }> {
-  const response = await fetch(sourceUrl, { signal: AbortSignal.timeout(SCENE_VIDEO_TRANSFER_MS) });
-  if (!response.ok) throw new Error(`Failed to download ${label} clip (${response.status} ${response.statusText}).`);
-  if (!response.body) throw new Error(`${label} returned an empty video body.`);
-  const probe = new StreamingMp4Duration();
-  let probeFailed = false;
-  const videoUrl = await uploadPublicVideoStream({
-    objectKey,
-    body: response.body,
-    onChunk: (chunk) => {
-      if (probeFailed) return;
-      try { probe.push(chunk); } catch { probeFailed = true; }
-    },
+  return withTransferWatchdog({ label: `${label} clip transfer`, maxMs: SCENE_VIDEO_TRANSFER_MAX_MS }, async ({ signal, touch }) => {
+    const response = await fetch(sourceUrl, { signal });
+    touch();
+    if (!response.ok) throw new Error(`Failed to download ${label} clip (${response.status} ${response.statusText}).`);
+    if (!response.body) throw new Error(`${label} returned an empty video body.`);
+    const probe = new StreamingMp4Duration();
+    let probeFailed = false;
+    const videoUrl = await uploadPublicVideoStream({
+      objectKey,
+      body: response.body,
+      onChunk: (chunk) => {
+        touch();
+        if (probeFailed) return;
+        try { probe.push(chunk); } catch { probeFailed = true; }
+      },
+    });
+    let seconds: number | undefined;
+    if (!probeFailed) {
+      try { seconds = probe.finish(); } catch { seconds = undefined; }
+    }
+    return { videoUrl, seconds };
   });
-  let seconds: number | undefined;
-  if (!probeFailed) {
-    try { seconds = probe.finish(); } catch { seconds = undefined; }
-  }
-  return { videoUrl, seconds };
+}
+
+/**
+ * Store a finished Pro clip in R2; Ultra (1080p) then upscales it per clip and
+ * stores that too. Shared by Full AI and 3D Story shots.
+ */
+export async function storeProClip(params: {
+  userId: string;
+  generationId: string;
+  /** e.g. "scene-03-part-2" (file names) */
+  fileStem: string;
+  /** e.g. "scene-03:p1" (upscale job key) */
+  jobStem: string;
+  generated: { videoUrl: string; predictionId: string };
+  resolution: "720p" | "768p" | "1080p";
+}): Promise<{ videoUrl: string; objectKey: string; seconds: number | undefined; upscaled: boolean }> {
+  const baseKey = buildGenerationAssetKey({
+    userId: params.userId,
+    generationId: params.generationId,
+    filename: versionedFilename(`${params.fileStem}-video.mp4`, params.generated.predictionId),
+  });
+  const base = await streamClipToR2(params.generated.videoUrl, baseKey, "P-Video 2 Pro");
+  if (params.resolution !== "1080p") return { videoUrl: base.videoUrl, objectKey: baseKey, seconds: base.seconds, upscaled: false };
+  const upscaled = await runReplicateVideoModel({
+    modelId: P_VIDEO_UPSCALE_MODEL_ID,
+    label: "Pruna P-Video Upscale",
+    input: buildPVideoUpscaleInput({ videoUrl: base.videoUrl, target: "1080p" }),
+    maxWaitMs: 300_000,
+    job: { generationId: params.generationId, jobKey: `upscale:${params.jobStem}` },
+    resumeReserveMs: SCENE_VIDEO_TRANSFER_MS,
+  });
+  const objectKey = buildGenerationAssetKey({
+    userId: params.userId,
+    generationId: params.generationId,
+    filename: versionedFilename(`${params.fileStem}-video-1080p.mp4`, upscaled.predictionId),
+  });
+  const videoUrl = (await streamClipToR2(upscaled.videoUrl, objectKey, "P-Video Upscale")).videoUrl;
+  return { videoUrl, objectKey, seconds: base.seconds, upscaled: true };
 }
 
 /**
@@ -323,32 +380,18 @@ async function generateAndPersistProSceneVideo(params: Parameters<typeof generat
     job: { generationId: params.generationId,
       jobKey: `${continuity.anchorUrl ? "video-ref" : "video-pro"}:scene-${sceneIdPadded}${partKey}:d${duration}` },
     resumeReserveMs: SCENE_VIDEO_TRANSFER_MS,
+    // Pruna documents mode "cost"; if Replicate's schema rejects it, run "speed" once.
+    validationFallback: PRUNA_PRO_FALLBACK_RULES,
   });
-  const baseKey = buildGenerationAssetKey({
-    userId: params.userId,
-    generationId: params.generationId,
-    filename: versionedFilename(`scene-${sceneIdPadded}${partName}-video.mp4`, generated.predictionId),
+  const providerMode = generated.input.mode === "speed" ? "speed" as const : undefined;
+  const stored = await storeProClip({
+    userId: params.userId, generationId: params.generationId,
+    fileStem: `scene-${sceneIdPadded}${partName}`, jobStem: `scene-${sceneIdPadded}${partKey}`,
+    generated, resolution: params.resolution,
   });
-  const base = await streamClipToR2(generated.videoUrl, baseKey, "P-Video 2 Pro");
-  let videoUrl = base.videoUrl;
-  let objectKey = baseKey;
-  const upscale = params.resolution === "1080p";
-  if (upscale) {
-    const upscaled = await runReplicateVideoModel({
-      modelId: P_VIDEO_UPSCALE_MODEL_ID,
-      label: "Pruna P-Video Upscale",
-      input: buildPVideoUpscaleInput({ videoUrl: base.videoUrl, target: "1080p" }),
-      maxWaitMs: 300_000,
-      job: { generationId: params.generationId, jobKey: `upscale:scene-${sceneIdPadded}${partKey}` },
-      resumeReserveMs: SCENE_VIDEO_TRANSFER_MS,
-    });
-    objectKey = buildGenerationAssetKey({
-      userId: params.userId,
-      generationId: params.generationId,
-      filename: versionedFilename(`scene-${sceneIdPadded}${partName}-video-1080p.mp4`, upscaled.predictionId),
-    });
-    videoUrl = (await streamClipToR2(upscaled.videoUrl, objectKey, "P-Video Upscale")).videoUrl;
-  }
+  const { videoUrl, objectKey } = stored;
+  const base = { seconds: stored.seconds };
+  const upscale = stored.upscaled;
   return {
     sceneIndex: params.sceneIndex,
     ...(partIndex ? { partIndex } : {}),
@@ -364,6 +407,7 @@ async function generateAndPersistProSceneVideo(params: Parameters<typeof generat
     // "p-video-2-pro@1080p" as exactly that sum.
     resolution: upscale ? "1080p" : "768p",
     ...(upscale ? { upscaled: true } : {}),
+    ...(providerMode ? { providerMode } : {}),
     fps: 24,
     // No speech in the clip: transitions may overlap it; its ambient sound is
     // mixed low under the narration by the renderer.

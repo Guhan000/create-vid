@@ -79,6 +79,16 @@ export function targetAspectRatio(aspect: VideoGenerationAspectId): number {
 /** Larger provider files are slow to download and decode in every render chunk. */
 export const MAX_STOCK_VIDEO_BYTES = 150 * 1024 * 1024;
 
+/**
+ * Local-dev bandwidth cap: STOCK_VIDEO_MAX_LONG_EDGE=1280 makes the picker
+ * prefer files whose long edge fits (720p, ~3x smaller), so clips stream
+ * through a slow home uplink. Unset in prod (1080p as before).
+ */
+export function stockOversizePenalty(longEdge: number, env: Record<string, string | undefined> = process.env): number {
+  const cap = Number(env.STOCK_VIDEO_MAX_LONG_EDGE);
+  return Number.isFinite(cap) && cap > 0 && longEdge > cap ? 100 : 0;
+}
+
 export function stockResolutionLabel(candidate: {
   width: number;
   height: number;

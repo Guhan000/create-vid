@@ -209,6 +209,45 @@ await test("a retried step resumes its recorded prediction instead of paying aga
   }
 });
 
+await test("a video take whose output expired before it was stored fails instead of paying again", async () => {
+  const originalFetch = globalThis.fetch;
+  const job = { generationId: "gen", jobKey: "presenter:take" };
+  const isPrediction = (value) => typeof value?.id === "string";
+  let creates = 0;
+  const create = async () => { creates += 1; return { id: `take-${creates}`, status: "processing", output: null, error: null, urls: { get: "g", cancel: "c" } }; };
+  const recordAged = (minutes) => ledgerRows.set("gen/presenter:take", { external_id: "take-0", model_id: "prunaai/p-video-2-pro-avatar",
+    data: null, created_at: new Date(Date.now() - minutes * 60_000).toISOString() });
+  try {
+    globalThis.fetch = async () => Response.json({ id: "take-0", status: "succeeded", output: "https://replicate.delivery/x.mp4", error: null, urls: { get: "g", cancel: "c" } });
+    // Inside the 50 min reuse window: the paid output is reused.
+    ledgerRows.clear(); recordAged(30);
+    assert.equal((await startOrResumePrediction({ job, token: "t", modelId: "prunaai/p-video-2-pro-avatar", maxWaitMs: 1_200_000, isPrediction, create, failOnExpiredOutput: true })).id, "take-0");
+    // Past it (same run still failing to store it): fail clearly, never re-pay.
+    ledgerRows.clear(); recordAged(55);
+    await assert.rejects(startOrResumePrediction({ job, token: "t", modelId: "prunaai/p-video-2-pro-avatar", maxWaitMs: 1_200_000, isPrediction, create, failOnExpiredOutput: true }),
+      /could not be stored before Replicate's output expired/);
+    assert.equal(creates, 0);
+    // Cheap images keep the old behaviour: regenerate.
+    ledgerRows.clear(); recordAged(55);
+    assert.equal((await startOrResumePrediction({ job, token: "t", modelId: "flux", maxWaitMs: 60_000, isPrediction, create })).id, "take-1");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+await test("a slow media transfer finishes; a stalled one fails with a readable reason", async () => {
+  const { withTransferWatchdog } = await loadScriptModule("lib/video-workflow/transfer-watchdog.ts");
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const moving = await withTransferWatchdog({ label: "take transfer", idleMs: 60, maxMs: 2000 }, async ({ touch }) => {
+    for (let i = 0; i < 6; i++) { await wait(30); touch(); }
+    return "stored";
+  });
+  assert.equal(moving, "stored", "180ms total, but bytes kept moving");
+  await assert.rejects(withTransferWatchdog({ label: "take transfer", idleMs: 50, maxMs: 2000 }, async ({ signal }) => {
+    await new Promise((_, reject) => signal.addEventListener("abort", () => reject(new DOMException("The operation was aborted due to timeout", "TimeoutError"))));
+  }), /take transfer stalled \(no data for/);
+});
+
 await test("a long wait pauses near the executor deadline instead of hitting the step timeout", async () => {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async () => { throw new Error("should pause before polling"); };

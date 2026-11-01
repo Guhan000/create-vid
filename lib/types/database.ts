@@ -188,6 +188,10 @@ export type VideoGenerationSceneVideo = {
   /** Pipeline v2: generated ambient sound (not speech), mixed low under narration. */
   ambientAudio?: boolean;
   upscaled?: boolean;
+  /** Pro ran in "speed" mode after the schema rejected "cost" (priced higher). */
+  providerMode?: "speed";
+  /** 3D Story speaking clip: seconds it covers on the timeline (its narration slice). */
+  windowSeconds?: number;
   /** Pipeline v2 continuity: billed reference images for this clip. */
   referenceImages?: number;
   provider?: VideoGenerationStockProviderId;
@@ -290,6 +294,10 @@ export type VideoGenerationRow = {
   genre: import("@/lib/video-genres/catalog").VideoGenreChoice;
   resolved_genre: import("@/lib/video-genres/catalog").ResolvedVideoGenre | null;
   recurring_subject: string | null;
+  /** 3D Character (v2): "story" = shot-based animated story; "talking"/null = single take. */
+  character_format: import("@/lib/character-story/settings").CharacterFormat | null;
+  story_settings: import("@/lib/character-story/settings").StorySettings | null;
+  story_plan: import("@/lib/character-story/prepare").PersistedStoryPlan | null;
   transition_sound: boolean;
   hook_overlay: boolean;
 
@@ -375,6 +383,8 @@ export type VideoGenerationInsert = Pick<
       | "pruna_voice_language"
       | "scene_sound"
       | "genre"
+      | "character_format"
+      | "story_settings"
       | "transition_sound"
       | "hook_overlay"
       | "credit_cost"

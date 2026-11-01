@@ -39,7 +39,7 @@ export function providerCostInputFromRow(row: CostRow, jobs: JobRow[]): Provider
       if (!video || video.provider || !video.modelId?.startsWith("prunaai/")) return [];
       return [{
         modelId: video.modelId,
-        resolution: video.resolution,
+        resolution: video.providerMode === "speed" ? `${video.resolution}-speed` : video.resolution,
         billedSeconds: video.sourceDurationSeconds ?? video.durationSeconds,
       }];
     }));

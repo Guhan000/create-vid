@@ -419,6 +419,29 @@ try {
   assert.ok(r1 > 170 && g1 < 90, `take shot 1 shows the clip start (red), got ${r1},${g1}`);
   assert.ok(g2 > 170 && r2 < 90, `take shot 2 continues the clip (green), got ${r2},${g2}`);
   console.log("PASS real v2 presenter take: reframed shots of one clip play continuously");
+  // 3D Story speaking clip: the sequence starts half a transition early, but
+  // the clip holds its first frame through that lead-in and plays from the
+  // window start, so its lips match the narration (red frames 0-14, green 15+).
+  const speakProps = { ...DEFAULT_INPUT_PROPS, pipelineVersion: 2, aspect: "16:9", fps: 30, durationInFrames: 60,
+    scenes: [
+      { ...v2Still(1, 0, 20, "#000000") },
+      { index: 2, startFrame: 20, endFrame: 60, imageUrl: svg("#000000"), sourceType: "video", animation: "fadeIn",
+        videoUrl: clipUrl, videoPlaybackRate: 1, videoMuted: true, videoLeadFrames: 5,
+        videoPlayFrames: 35, videoHoldFrames: 10,
+        transitionIn: { preset: "whip_slide", frames: 10 } },
+    ] };
+  const speakFrame = async (frameNumber) => {
+    const still = await renderStill({ serveUrl, browserExecutable,
+      composition: { ...composition, durationInFrames: 60, props: speakProps }, inputProps: speakProps,
+      frame: frameNumber, imageFormat: "png", logLevel: "error" });
+    const { data } = await sharp(still.buffer).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    return [...data.subarray((90 * 320 + 160) * 3, (90 * 320 + 160) * 3 + 3)];
+  };
+  const [sr, sg] = await speakFrame(34);
+  const [gr, gg] = await speakFrame(37);
+  assert.ok(sr > 170 && sg < 90, `speaking clip is 5 frames behind its sequence: frame 34 = clip frame 14 (red), got ${sr},${sg}`);
+  assert.ok(gg > 170 && gr < 90, `then plays in real time: frame 37 = clip frame 17 (green), got ${gr},${gg}`);
+  console.log("PASS real v2 story speaking clip: frozen through the transition lead-in, then in sync with the narration");
   // Genre film grain: a flat red frame gains visible pixel noise; none without grain.
   const grainVariance = async (grade) => {
     const grainProps = { ...DEFAULT_INPUT_PROPS, pipelineVersion: 2, aspect: "16:9", fps: 30, durationInFrames: 10, grade,

@@ -1,4 +1,5 @@
 import { pollPrediction, predictionFailure, startOrResumePrediction } from "./poll";
+import { FLUX2_FALLBACK_RULES, relaxedInputFor422 } from "./validation-fallback";
 import type { WorkflowJobKey } from "@/lib/video-workflow/jobs";
 import { providerHttpError } from "@/lib/video-workflow/errors";
 /**
@@ -143,7 +144,7 @@ export async function generateFluxImageUrl(params: {
     maxWaitMs: timeoutMs,
     isPrediction: isReplicatePrediction,
     create: async () => {
-      const createRes = await fetch(endpoint, {
+      const post = (input: Record<string, unknown>) => fetch(endpoint, {
         method: "POST",
         headers: {
           Authorization: `Bearer ${token}`,
@@ -151,20 +152,31 @@ export async function generateFluxImageUrl(params: {
           // Recorded jobs return at once so the id is saved before any waiting.
           ...(params.job ? {} : { Prefer: "wait=55" }),
         },
-        body: JSON.stringify({
-          input: buildFluxInput({
-            modelId: params.modelId,
-            prompt: params.prompt,
-            aspectRatio: params.aspectRatio,
-            outputFormat,
-            seed: params.seed,
-            referenceImages: params.referenceImages,
-          }),
-        }),
+        body: JSON.stringify({ input }),
         signal,
       }).catch((error: unknown) => {
         throw transportError("create", params.modelId, error);
       });
+      const input = buildFluxInput({
+        modelId: params.modelId,
+        prompt: params.prompt,
+        aspectRatio: params.aspectRatio,
+        outputFormat,
+        seed: params.seed,
+        referenceImages: params.referenceImages,
+      });
+      let createRes = await post(input);
+      if (createRes.status === 422 && params.modelId.startsWith("black-forest-labs/flux-2-")) {
+        // A FLUX 2 resolution string the live schema rejects: retry once at the default (free; nothing ran).
+        const body = await createRes.text().catch(() => "");
+        const relaxed = relaxedInputFor422(422, body, input, FLUX2_FALLBACK_RULES);
+        if (!relaxed) {
+          throw providerHttpError({ provider: "replicate", status: 422, headers: createRes.headers,
+            message: `Replicate request failed: 422 ${body}` });
+        }
+        console.warn("FLUX 2: schema rejected an input, retrying once", { body: body.slice(0, 500) });
+        createRes = await post(relaxed);
+      }
 
       if (!createRes.ok) {
         const body = await createRes.text().catch(() => "");
@@ -209,17 +221,21 @@ export async function generateFluxImageUrl(params: {
 }
 
 /**
- * FLUX 2 Pro/Max accept reference images on Replicate, but the input name
- * must match the live schema: opt in with VIDEO_FLUX2_REFERENCE_PARAM (for
- * example "input_images") after checking the model's API tab.
+ * FLUX 2 Pro/Max take reference images as `input_images` (max 8; Replicate
+ * schema checked 2026-11-01). VIDEO_FLUX2_REFERENCE_PARAM overrides the name;
+ * "off" routes references to Flux 3 instead.
  */
+export const FLUX2_REFERENCE_PARAM_DEFAULT = "input_images";
+
 export function fluxReferenceParam(
   modelId: FluxImageModelId,
   env: Record<string, string | undefined> = process.env,
 ): string | null {
   if (modelId !== "black-forest-labs/flux-2-pro" && modelId !== "black-forest-labs/flux-2-max") return null;
-  const name = env.VIDEO_FLUX2_REFERENCE_PARAM?.trim();
-  return name && /^[a-z_]+$/.test(name) ? name : null;
+  const configured = env.VIDEO_FLUX2_REFERENCE_PARAM?.trim();
+  if (configured === "off") return null;
+  const name = configured || FLUX2_REFERENCE_PARAM_DEFAULT;
+  return /^[a-z_]+$/.test(name) ? name : null;
 }
 
 export function buildFluxInput(params: {

@@ -75,6 +75,27 @@ test("presenter cost guard estimates spoken length from the locale rate", () => 
   assert.ok(estimatedSpokenSeconds(Array(74).fill("word").join(" "), "en-US") < 37, "fits: left alone");
 });
 
+const { relaxedInputFor422, PRUNA_PRO_FALLBACK_RULES, FLUX2_FALLBACK_RULES } = await loadScriptModule("lib/replicate/validation-fallback.ts");
+test("schema fallback: a rejected Pro cost mode retries once in speed; unrelated 422s are not retried", () => {
+  const input = { prompt: "p", mode: "cost", enable_safety_filter: true, duration: 5 };
+  const body = '{"detail":"- input.mode: mode must be one of the following: \\"speed\\", \\"quality\\""}';
+  assert.deepEqual(relaxedInputFor422(422, body, input, PRUNA_PRO_FALLBACK_RULES),
+    { prompt: "p", mode: "speed", enable_safety_filter: true, duration: 5 });
+  assert.equal(relaxedInputFor422(422, '{"detail":"input.duration must be <= 15"}', input, PRUNA_PRO_FALLBACK_RULES), null);
+  assert.equal(relaxedInputFor422(500, body, input, PRUNA_PRO_FALLBACK_RULES), null, "only validation errors");
+  assert.equal(relaxedInputFor422(422, body, { ...input, mode: "speed" }, PRUNA_PRO_FALLBACK_RULES), null, "no second retry");
+  const unknown = relaxedInputFor422(422, "Additional property enable_safety_filter is not allowed", input, PRUNA_PRO_FALLBACK_RULES);
+  assert.equal("enable_safety_filter" in unknown, false);
+  assert.deepEqual(relaxedInputFor422(422, "input.resolution: must be one of", { prompt: "x", resolution: "2 MP" }, FLUX2_FALLBACK_RULES), { prompt: "x" });
+});
+const { providerCostInputFromRow } = await loadScriptModule("lib/video-generations/provider-cost.ts");
+test("a speed-mode fallback clip is priced at the speed rate", () => {
+  const clip = { url: "u", objectKey: "k", predictionId: "p", modelId: "prunaai/p-video-2-pro", contentType: "video/mp4",
+    durationSeconds: 6, resolution: "768p", providerMode: "speed" };
+  const cost = providerCostInputFromRow({ scenes: [{ index: 1, video: clip }], pipeline_version: 2 }, []);
+  assert.deepEqual(cost.videoClips[0], { modelId: "prunaai/p-video-2-pro", resolution: "768p-speed", billedSeconds: 6 });
+});
+
 let failed = 0;
 for (const { name, run } of cases) {
   try {

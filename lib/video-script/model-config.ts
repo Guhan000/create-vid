@@ -22,12 +22,26 @@ export function workloadReasoning(
   return workload === "video_script" || workload === "shot_planner" ? "low" : "none";
 }
 
-/** Keep the 4.x rollback request free of unsupported reasoning parameters. */
-export function textRequestOptions(model: string, maxTokens: number, reasoning: ReasoningEffort = "none") {
+const REASONING_MODEL = /^gpt-6-luna(?:-|$)/;
+
+/**
+ * Keep the 4.x rollback request free of unsupported reasoning parameters.
+ * Reasoning models accept a custom temperature only with reasoning "none";
+ * with reasoning on, only the default (1) is allowed, so it is omitted.
+ */
+export function textRequestOptions(
+  model: string,
+  maxTokens: number,
+  reasoning: ReasoningEffort = "none",
+  temperature?: number,
+) {
+  const reasons = REASONING_MODEL.test(model);
+  const effectiveReasoning = reasons ? reasoning : "none";
   return {
     model,
     // Reasoning tokens share the completion budget; keep room for the answer.
-    max_completion_tokens: reasoning === "none" ? maxTokens : maxTokens + 4096,
-    ...(/^gpt-6-luna(?:-|$)/.test(model) ? { reasoning_effort: reasoning } : {}),
+    max_completion_tokens: effectiveReasoning === "none" ? maxTokens : maxTokens + 4096,
+    ...(reasons ? { reasoning_effort: reasoning } : {}),
+    ...(temperature !== undefined && effectiveReasoning === "none" ? { temperature } : {}),
   };
 }

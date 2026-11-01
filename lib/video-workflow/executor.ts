@@ -40,6 +40,8 @@ import {
   generateAndPersistTalkingCharacterVideo,
 } from "@/lib/scene-videos/persist-talking-character-video";
 import { generateAndPersistStockSceneVideo } from "@/lib/stock-video/persist-stock-video";
+import { prepareStoryPlan } from "@/lib/character-story/prepare";
+import { generateAndPersistStoryShot } from "@/lib/character-story/shot-video";
 import { generateVideoScriptForGeneration as generateVideoScriptPack } from "@/lib/video-generations/generate-script";
 import {
   markGenerationFailed,
@@ -410,6 +412,12 @@ async function runAction(request: VideoWorkflowExecutorRequest): Promise<unknown
 
     case "transcribe_presenter_take":
       return await transcribePresenterTake(request.payload.takeUrl, request.payload.languageCode);
+
+    case "prepare_story_plan":
+      return await prepareStoryPlan(request.payload);
+
+    case "generate_story_shot":
+      return await generateAndPersistStoryShot(request.payload);
 
     case "resolve_gameplay_video": {
       const clip = getGameplayClipById(request.payload.gameplayClipId);

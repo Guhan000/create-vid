@@ -62,6 +62,23 @@ test("checks reject invalid values", async () => {
   for (const preset of ["off", "whip_slide", "ripple_warp"]) await insert({ transition_preset: preset });
 });
 
+test("3D Story columns: defaults, values and checks", async () => {
+  const { rows: [legacy] } = await insert({ generator_family: "talking_character", video_type: null });
+  assert.equal(legacy.character_format, null);
+  assert.equal(legacy.story_settings, null);
+  assert.equal(legacy.story_plan, null);
+  const settings = { version: 1, characters: [{ name: "Fox", description: "orange fox", role: "main" }],
+    speakingStyle: "narrates", cameraEnergy: "dynamic", setting: null };
+  const { rows: [story] } = await insert({ generator_family: "talking_character", video_type: null, pipeline_version: 2,
+    character_format: "story", story_settings: settings });
+  assert.equal(story.character_format, "story");
+  assert.deepEqual(story.story_settings, settings);
+  await insert({ generator_family: "talking_character", video_type: null, character_format: "talking" });
+  for (const bad of [{ character_format: "dialogue" }, { story_settings: [1, 2] }, { story_plan: "plan" }]) {
+    await assert.rejects(insert({ generator_family: "talking_character", video_type: null, ...bad }), undefined, JSON.stringify(bad));
+  }
+});
+
 let failed = 0;
 for (const { name, run } of cases) {
   try {

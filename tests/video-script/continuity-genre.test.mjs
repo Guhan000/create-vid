@@ -76,9 +76,11 @@ test("pro reference input: sheet as reference, scene image opens, next image clo
   assert.throws(() => pruna.buildPVideo2ProReferenceInput({ prompt: "p", firstFrameUrl: "http://e/1.png", referenceImageUrls: ["https://e/s.png"],
     durationSeconds: 5, aspect: "9:16" }), /HTTPS/);
 });
-test("FLUX 2 references are opt-in by schema name; Flux 3 path unchanged", () => {
+test("FLUX 2 references default to input_images (live schema); off routes to Flux 3", () => {
   const params = { prompt: "x", aspectRatio: "9:16", outputFormat: "webp", referenceImages: ["https://e/s.png"] };
-  assert.throws(() => buildFluxInput({ ...params, modelId: "black-forest-labs/flux-2-pro", env: {} }), /Flux 3/);
+  assert.deepEqual(buildFluxInput({ ...params, modelId: "black-forest-labs/flux-2-pro", env: {} }).input_images, ["https://e/s.png"]);
+  assert.throws(() => buildFluxInput({ ...params, modelId: "black-forest-labs/flux-2-pro", env: { VIDEO_FLUX2_REFERENCE_PARAM: "off" } }), /Flux 3/);
+  assert.equal(fluxReferenceParam("black-forest-labs/flux-2-max", {}), "input_images");
   assert.deepEqual(buildFluxInput({ ...params, modelId: "black-forest-labs/flux-2-max", env: { VIDEO_FLUX2_REFERENCE_PARAM: "input_images" } }),
     { prompt: "x", aspect_ratio: "9:16", output_format: "webp", input_images: ["https://e/s.png"] });
   assert.equal(fluxReferenceParam("black-forest-labs/flux-2-pro", { VIDEO_FLUX2_REFERENCE_PARAM: "bad name!" }), null);
@@ -189,6 +191,10 @@ test("reasoning: v2 script + planner reason low; budget leaves room; overrides",
   assert.deepEqual(textRequestOptions("gpt-6-luna", 4096), { model: "gpt-6-luna", max_completion_tokens: 4096, reasoning_effort: "none" });
   assert.deepEqual(textRequestOptions("gpt-6-luna", 4096, "low"), { model: "gpt-6-luna", max_completion_tokens: 8192, reasoning_effort: "low" });
   assert.equal("reasoning_effort" in textRequestOptions("gpt-4.1", 100, "low"), false);
+  // OpenAI rejects a custom temperature while reasoning is on (only the default 1).
+  assert.equal(textRequestOptions("gpt-6-luna", 4096, "low", 0.62).temperature, undefined);
+  assert.equal(textRequestOptions("gpt-6-luna", 4096, "none", 0.62).temperature, 0.62);
+  assert.equal(textRequestOptions("gpt-4.1", 100, "low", 0.62).temperature, 0.62, "non-reasoning model keeps it");
 });
 // Five scenes of ~14 words = 70 words: inside the 30s natural budget.
 const scriptWith = (opening) => {

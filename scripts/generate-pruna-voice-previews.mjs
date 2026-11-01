@@ -8,14 +8,20 @@
  *   REPLICATE_API_TOKEN=... node scripts/generate-pruna-voice-previews.mjs \
  *     https://<public-portrait.jpg> [outDir]
  *
- * Upload target: the dashboard asset bucket under voice-previews/pruna/<name>.mp3
+ * Upload target: R2 bucket creat-vid1 under assets/voice-previews/pruna/<name>.mp3
  * (served via NEXT_PUBLIC_DASHBOARD_ASSET_BASE_URL).
  */
+import dns from "node:dns";
+import net from "node:net";
 import { execFile } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { loadScriptModule } from "./load-script-module.mjs";
+
+// Local networks without IPv6 time out on Node's 250ms per-address attempts.
+net.setDefaultAutoSelectFamily(false);
+dns.setDefaultResultOrder("ipv4first");
 
 const run = promisify(execFile);
 const token = process.env.REPLICATE_API_TOKEN?.trim();
@@ -61,4 +67,5 @@ for (const voice of PRUNA_VOICES) {
   console.log(`wrote ${join(outDir, `${name}.mp3`)}`);
 }
 console.log("\nUpload (run yourself), e.g.:");
-console.log(`for f in ${outDir}/*.mp3; do npx wrangler r2 object put <dashboard-asset-bucket>/voice-previews/pruna/$(basename "$f") --file "$f" --content-type audio/mpeg --remote; done`);
+// Bucket creat-vid1 serves https://media.creatvid.com; dashboard assets live under assets/.
+console.log(`for f in ${outDir}/*.mp3; do npx wrangler r2 object put "creat-vid1/assets/voice-previews/pruna/$(basename "$f")" --file "$f" --content-type audio/mpeg --cache-control "public, max-age=31536000, immutable" --remote; done`);

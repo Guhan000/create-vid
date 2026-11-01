@@ -68,6 +68,7 @@ import {
 } from "@/app/dashboard/components/create/AutoDuration";
 import { estimateAutoDuration } from "@/app/dashboard/create/shared/estimate-duration";
 import { PrunaVoicePicker } from "@/app/dashboard/components/create/PrunaVoicePicker";
+import { DEFAULT_STORY_FORM, StoryFields, storyFormToSettings, type StoryFormState } from "./StoryFields";
 import {
   DEFAULT_PRUNA_VOICE,
   PRUNA_VOICES,
@@ -224,6 +225,9 @@ export function AvatarVideoForm({
   // v2: one take for the whole video. "pruna" = the presenter model speaks the
   // script itself (lip sync generated with the speech); else ElevenLabs audio.
   const [voiceEngine, setVoiceEngine] = useState<"pruna" | "elevenlabs">("pruna");
+  // v2 3D: Story (shot-based animated story) or Talking to camera (one take).
+  const [characterFormat, setCharacterFormat] = useState<"story" | "talking">("story");
+  const [storyForm, setStoryForm] = useState<StoryFormState>(DEFAULT_STORY_FORM);
   const [prunaVoice, setPrunaVoice] = useState(DEFAULT_PRUNA_VOICE);
   const transitionMode = isTalkingCharacter ? "talking_character" : "avatar";
   const [transitionPreset, setTransitionPreset] = useState<TransitionSelectionId>("auto");
@@ -442,7 +446,9 @@ export function AvatarVideoForm({
       : `${captionSettings.placement[0].toUpperCase()}${captionSettings.placement.slice(1)} · ${captionSettings.size} size`;
   const availableMusicMoods = MUSIC_MOODS;
   const prunaLanguage = prunaLanguageForLocale(narrationLocale);
-  const usesPrunaVoice = isPipelineV2 && voiceEngine === "pruna" && Boolean(prunaLanguage);
+  const isStory = isTalkingCharacter && isPipelineV2 && characterFormat === "story";
+  // A Story shares one ElevenLabs voice track across every shot.
+  const usesPrunaVoice = isPipelineV2 && !isStory && voiceEngine === "pruna" && Boolean(prunaLanguage);
   // v2 3D is always one take; ElevenLabs narration then drives it ("manual").
   const effectiveVoiceSource = isPipelineV2 ? "manual" : voiceSource;
   const selectedPrunaVoice = PRUNA_VOICES.find((voice) => prunaVoiceId(voice) === prunaVoice) ?? PRUNA_VOICES[0];
@@ -459,6 +465,7 @@ export function AvatarVideoForm({
             hasCaptions: Boolean(captionId && captionId !== "off"),
             pipelineVersion: isPipelineV2 ? 2 : 1,
             ...(isPipelineV2 ? { musicSource: musicSettings.source ?? "ai" } : {}),
+            ...(isStory ? { characterFormat: "story" as const } : {}),
           })
         : estimateVideoCredits({
             family: "avatar",
@@ -483,6 +490,7 @@ export function AvatarVideoForm({
       selectedVoiceId,
       usesPrunaVoice,
       effectiveVoiceSource,
+      isStory,
     ],
   );
 
@@ -522,7 +530,7 @@ export function AvatarVideoForm({
   const disabledHint = brief.trim().length < 8
     ? "Add a short brief to generate."
     : isTalkingCharacter && effectiveVoiceSource === "manual" && !usesPrunaVoice && !selectedVoiceId
-      ? "Pick a manual voice."
+      ? isStory ? "Pick a voice for your character." : "Pick a manual voice."
       : !isTalkingCharacter && !avatarPresetId
         ? "Pick a creator."
         : !isTalkingCharacter && !usesPrunaVoice && !selectedVoiceId
@@ -763,6 +771,8 @@ export function AvatarVideoForm({
               elevenLabsVoiceId:
                 effectiveVoiceSource === "manual" && !usesPrunaVoice ? selectedVoiceId : null,
               ...(isPipelineV2 ? { voiceEngine: usesPrunaVoice ? "pruna" as const : "elevenlabs" as const, prunaVoice } : {}),
+              ...(isPipelineV2 ? { characterFormat: isStory ? "story" as const : "talking" as const } : {}),
+              ...(isStory ? { story: storyFormToSettings(storyForm), storyVisualStyle: storyForm.visualStyle } : {}),
               musicTrackId: musicId ?? MUSIC_NONE_ID,
               musicSettings,
               captionStyleId: captionId,
@@ -789,6 +799,7 @@ export function AvatarVideoForm({
         if (result.ok) {
           captureEvent("video_generation_requested", {
             generation_mode: isTalkingCharacter ? "talking_character" : "avatar",
+            ...(isTalkingCharacter && isPipelineV2 ? { character_format: isStory ? "story" : "talking" } : {}),
             duration_seconds: duration,
             duration_mode: durationMode,
             aspect_ratio: aspect,
@@ -839,6 +850,8 @@ export function AvatarVideoForm({
                       ? isTalkingCharacter
                         ? "Paste the exact 3D character script. Keep it close to the selected duration for best delivery..."
                         : "Paste the exact UGC script. Keep it close to the selected duration for best lip-sync..."
+                      : isStory
+                        ? "Example: a tiny fox explorer searches a jungle temple for a hidden door and finds an unexpected friend inside..."
                       : isTalkingCharacter
                         ? "Example: a chaotic 3D capybara CEO explains why this app saves creators hours, with fast meme energy and a punchy CTA..."
                         : "Describe your UGC video: hook, product, audience, talking points, tone, and CTA..."
@@ -847,6 +860,32 @@ export function AvatarVideoForm({
                 />
               </label>
             </FormSection>
+
+            {isTalkingCharacter && isPipelineV2 ? (
+              <FormSection title="Video type">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" role="radiogroup" aria-label="3D video type">
+                  <OptionCard
+                    selected={characterFormat === "story"}
+                    onSelect={() => setCharacterFormat("story")}
+                    title="Story"
+                    meta="New"
+                    description="An animated short with scenes, camera motion and a cast. Your character speaks on camera with lip sync."
+                  />
+                  <OptionCard
+                    selected={characterFormat === "talking"}
+                    onSelect={() => setCharacterFormat("talking")}
+                    title="Talking to camera"
+                    description="One continuous take of your character speaking straight to the viewer."
+                  />
+                </div>
+              </FormSection>
+            ) : null}
+
+            {isStory ? (
+              <FormSection title="Characters & story">
+                <StoryFields value={storyForm} onChange={setStoryForm} />
+              </FormSection>
+            ) : null}
 
             {!isTalkingCharacter ? (
               <FormSection
@@ -983,7 +1022,10 @@ export function AvatarVideoForm({
               title="Audio & captions"
             >
               <div className="flex flex-col gap-2">
-                {isPipelineV2 ? (
+                {isStory ? (
+                  <p className="text-caption text-cv-text-secondary">Stories use one ElevenLabs voice for your character across every shot, in any language.</p>
+                ) : null}
+                {isPipelineV2 && !isStory ? (
                   <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Voice">
                     <OptionCard
                       selected={usesPrunaVoice}
@@ -1002,7 +1044,7 @@ export function AvatarVideoForm({
                     />
                   </div>
                 ) : null}
-                {isPipelineV2 && voiceEngine === "pruna" && !prunaLanguage ? (
+                {isPipelineV2 && !isStory && voiceEngine === "pruna" && !prunaLanguage ? (
                   <p className="text-caption text-cv-text-secondary">CreatVid voices speak English, Spanish, French, German, Italian, Portuguese (Brazil), Japanese, Korean and Hindi. This language uses an ElevenLabs voice.</p>
                 ) : null}
                 {isTalkingCharacter && !isPipelineV2 ? (

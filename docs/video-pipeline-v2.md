@@ -89,9 +89,9 @@ they have no transition points until Phase 3 (single take + separate audio).
   three-quarter view, plain background) becomes the visual anchor. It is never
   reused as scene 1. No recurring subject means no sheet and no extra cost.
 - **Scene images** are conditioned on the sheet:
-  - Default: on Flux 3 (the existing reference path).
-  - To stay on the chosen FLUX 2 tier, set `VIDEO_FLUX2_REFERENCE_PARAM` to the
-    reference input name from the flux-2-pro/max API tab (e.g. `input_images`).
+  - Default: on the chosen FLUX 2 tier via `input_images` (max 8; Replicate
+    schema checked 2026-11-01).
+  - `VIDEO_FLUX2_REFERENCE_PARAM=off` routes the references to Flux 3 instead.
 - **Full AI clips** showing the subject use `prunaai/p-video-2-pro-reference`
   (768p, cost mode): the scene image opens the clip and the sheet carries
   identity. The next scene's image closes the clip when the shot plan connects
@@ -160,10 +160,88 @@ they have no transition points until Phase 3 (single take + separate audio).
   script once if it would overshoot target + 7s (never on a resumed take).
 - Failed generations also record `provider_cost_usd` (a lower bound, PostHog
   `status: failed`), so margins include failures.
+- **Model schema check (2026-11-01):**
+  - **Script:** OpenAI rejects a custom `temperature` while reasoning is on.
+    `textRequestOptions` now drops it whenever reasoning is not `none`. This
+    fixed the v2 script 400 error.
+  - **Pro / Pro Reference:** Pruna's docs list `mode: "cost"`, but Replicate's
+    readme shows only speed/quality (Pro) or speed/cost (Reference).
+    - A 422 that names `mode` retries once in `speed`.
+    - Such a clip is stored as `providerMode: "speed"` and priced at the
+      speed rate ($0.035/s at 768p).
+  - **Verified:**
+    - Pro Avatar: voice/language enums, 768p/1080p, prompt_upsampling.
+    - Upscale: 1080p, at most 1,200 frames, so clips of up to 15s are safe.
+    - Flux 3: `images`, `2k`.
+    - FLUX 2: `input_images`, "N MP".
 - **Kept by design:**
   - A slightly short clip slows to no less than 0.9× and then holds its last
     frame, instead of failing a paid video.
   - Long Full AI scenes get a second camera angle rather than last-frame stitching.
+
+## 3D Character: Story format (v2, 2026-11-01)
+3D now has two formats, chosen under **Video type** in the form:
+- **Story** (default): an animated short with scenes, camera motion and a cast.
+- **Talking to camera**: today's single Pro Avatar take, unchanged.
+
+Rows carry `character_format` ('story' | 'talking'; NULL on v1),
+`story_settings` (the inputs) and `story_plan` (the shot plan and character
+sheets). Migration: `20261101160000_character_story.sql`.
+
+**Story pipeline (both orchestrators):**
+1. Script: written like a Full AI story. The cast and world join a written
+   brief; a pasted script is spoken exactly as written.
+2. ElevenLabs narration and STT, as in Full AI. Story uses ElevenLabs voices
+   only, because every shot shares one voice track.
+3. `prepare-story-plan` (`lib/character-story/prepare.ts`):
+   - The shot planner (one model call; a deterministic plan if it fails)
+     marks each scene as speaking or action, and picks the cast on screen,
+     the camera move, the keyframe prompt and the motion prompt.
+   - Then one FLUX 2 Max sheet per character (up to 3), each with its own job key.
+4. One keyframe per scene: FLUX 2 Pro (High) or Max (Ultra), with the sheets
+   of the characters on screen as `input_images`. The safety-flag fallback
+   chain applies.
+5. Clips: all on `p-video-2-pro-reference` (768p, cost mode, sheets as references).
+   - Speaking scenes are cut into parts of at most 15s.
+   - Each speaking part gets its exact slice of the narration MP3, cut on
+     frame boundaries (`lib/audio/mp3-slice.ts`), as `audio` + `keep_audio`,
+     so the lips match the voice track at that moment.
+   - Action scenes keep their ambient sound.
+   - Ultra upscales each clip.
+6. Render (transcript timing):
+   - The narration is never trimmed, so render time = narration time.
+   - Speaking clips play muted at exactly 1×. Through a transition lead-in
+     they hold their first frame (`videoLeadFrames`), then play from their
+     window start.
+   - Captions use the narration transcript.
+
+**Enhancement after the first live test (2026-11-01):** fixes for a second voice
+under the narration and weak lip sync.
+- **Speaking shots now run on Pro Avatar.** It animates the scene keyframe to
+  the exact narration slice, so the clip is exactly as long as the line, and
+  Ultra renders 1080p natively. `VIDEO_STORY_SPEAKING_MODEL=reference`
+  switches back to Pro Reference + keep_audio.
+- **Speaking shots show only the main character**, as a close-up facing the
+  camera (enforced in the planner, the plan repair and the fallback plan).
+- **Action shots: nobody talks.** Mouths stay closed apart from reactions.
+- **Action-clip audio is speech-checked** (ElevenLabs STT, about $0.0001 per
+  clip). A clip with any voice is muted; clean ambience plays at 14%.
+- **Speaking scenes under 2s are shown as action.**
+- Extra cost: about $0.15–0.25 per 30s (avatar $0.04/s vs reference $0.025/s).
+
+**Credits:** same tier totals as the single take (30s: 650 High / 975 Ultra).
+Estimated provider cost for 30s High is about $1.5–2.0 (sheets, keyframes,
+about 30s of Pro Reference plus references, TTS/STT), so margin stays around 65%.
+
+**Known limits (v1 of Story):**
+- Only the main character speaks. Supporting characters appear and react;
+  multi-voice dialogue is a follow-up.
+- MP3 slices can sit about 30ms early (encoder priming). The mouth then
+  leads the sound slightly, which is below what viewers notice.
+- A speaking clip shorter than its window holds its last frame rather than
+  slowing down.
+
+**Retry from history** keeps the Story format and inputs; the shot plan is made fresh.
 
 ## Owner steps (in order)
 1. **Migrations** (SQL editor, dev first, then prod before merging):
@@ -175,10 +253,10 @@ they have no transition points until Phase 3 (single take + separate audio).
 3. **Env** (Cloudflare app + video workflow + executor; `.env.local` for dev):
    - `VIDEO_PIPELINE_V2=allowlist` and `VIDEO_PIPELINE_V2_USER_IDS=<your user id>`
      (later `on` for everyone). Run `npm run check:video-quality-env`.
-   - Optional sharper FLUX 2 images: `VIDEO_FLUX2_RESOLUTION` = the exact
-     2-megapixel value from the flux-2-pro/max **API tab** on Replicate (for
-     example `2 MP`). A wrong value fails image generation, so copy it exactly.
-     It applies to every row, and adds about $0.015 per Pro image.
+   - Optional sharper FLUX 2 images: `VIDEO_FLUX2_RESOLUTION="2 MP"`.
+     - It applies to every row and adds about $0.015 per Pro image.
+     - If Replicate rejects the value (422), the image retries once at the
+       default resolution, so a wrong value never fails a video.
 4. **Transition sounds (optional):**
    `ELEVENLABS_API_KEY=... node scripts/generate-transition-sfx.mjs`, listen to
    the files, upload them with the printed `wrangler r2 object put` commands,
