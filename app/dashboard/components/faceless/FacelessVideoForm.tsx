@@ -55,6 +55,8 @@ import type { VoiceDeliveryStyle } from "@/lib/elevenlabs/delivery-style";
 import { MusicDirectionFields } from "./MusicDirectionFields";
 import { availableVoiceChoice } from "@/lib/elevenlabs/voice-catalog-choice";
 import { CaptionPickerContent } from "@/app/dashboard/components/create/CaptionPickerContent";
+import { CaptionPickerV2, captionSettingsSummaryV2 } from "@/app/dashboard/components/create/CaptionPickerV2";
+import { DEFAULT_CAPTION_SETTINGS_V2, DEFAULT_CAPTION_STYLE_V2 } from "@/lib/captions/styles";
 import { PickerModal } from "./PickerModal";
 import { VideoPreviewPanel } from "./VideoPreviewPanel";
 import {
@@ -323,7 +325,6 @@ export function FacelessVideoForm({
   const [transitionPreset, setTransitionPreset] =
     useState<TransitionSelectionId>(() => (isPipelineV2 ? "auto" : "whip_slide"));
   const [transitionSound, setTransitionSound] = useState(true);
-  const [hookOverlay, setHookOverlay] = useState(true);
   const [sceneSound, setSceneSound] = useState(true);
   const [genre, setGenre] = useState<VideoGenreChoice>("auto");
   const suggestedStyles = new Set(getVideoGenre(genre)?.suggestedStyles ?? []);
@@ -350,11 +351,12 @@ export function FacelessVideoForm({
   const [musicSettings, setMusicSettings] = useState<MusicSettings>(
     DEFAULT_MUSIC_SETTINGS,
   );
-  const [captionId, setCaptionId] = useState<string>(
-    CAPTION_OPTIONS.find((c) => c.id === "tiktok")?.id ?? CAPTION_OPTIONS[0].id,
-  );
+  // v2: the Spotlight style, small text and the spoken word in colour.
+  const [captionId, setCaptionId] = useState<string>(() => isPipelineV2
+    ? DEFAULT_CAPTION_STYLE_V2
+    : CAPTION_OPTIONS.find((c) => c.id === "tiktok")?.id ?? CAPTION_OPTIONS[0].id);
   const [captionSettings, setCaptionSettings] = useState<CaptionSettings>(
-    DEFAULT_CAPTION_SETTINGS,
+    () => (isPipelineV2 ? DEFAULT_CAPTION_SETTINGS_V2 : DEFAULT_CAPTION_SETTINGS),
   );
   const [picker, setPicker] = useState<PickerKind | null>(null);
   /** Picker to reopen when the language picker was opened from inside another one. */
@@ -1005,7 +1007,9 @@ export function FacelessVideoForm({
   const captionMeta =
     captionId === "off"
       ? "Captions disabled"
-      : `${captionSettings.placement[0].toUpperCase()}${captionSettings.placement.slice(1)} · ${captionSettings.size} size`;
+      : isPipelineV2
+        ? captionSettingsSummaryV2(captionSettings)
+        : `${captionSettings.placement[0].toUpperCase()}${captionSettings.placement.slice(1)} · ${captionSettings.size} size`;
   const selectedTransition =
     TRANSITION_PRESETS.find((preset) => preset.id === transitionPreset) ??
     TRANSITION_PRESETS[0];
@@ -1161,7 +1165,7 @@ export function FacelessVideoForm({
               musicSettings,
               captionStyleId: captionId,
               captionSettings,
-              ...(isPipelineV2 ? { transitionPreset, transitionSound, hookOverlay, durationMode } : {}),
+              ...(isPipelineV2 ? { transitionPreset, transitionSound, durationMode } : {}),
             })
           : await requestFacelessVideoGeneration({
               prompt: brief,
@@ -1184,7 +1188,7 @@ export function FacelessVideoForm({
                 : videoType === "moving" || videoType === "full_ai"
                   ? (transitionPreset as TransitionPresetId)
                   : null,
-              ...(isPipelineV2 ? { transitionSound, hookOverlay, durationMode, sceneSound, genre } : {}),
+              ...(isPipelineV2 ? { transitionSound, durationMode, sceneSound, genre } : {}),
               transformPreset: videoType === "moving" ? transformPreset : null,
             });
         if (result.ok) {
@@ -2083,15 +2087,27 @@ export function FacelessVideoForm({
         title="Captions"
         description="Choose a caption style, placement, size, and readable color pair."
       >
-        <CaptionPickerContent
-          styleId={captionId}
-          onStyleChange={setCaptionId}
-          settings={captionSettings}
-          onSettingsChange={setCaptionSettings}
-          aspect={isGameplay ? "9:16" : aspect}
-          locale={narrationLocale}
-          onDone={() => setPicker(null)}
-        />
+        {isPipelineV2 ? (
+          <CaptionPickerV2
+            styleId={captionId}
+            onStyleChange={setCaptionId}
+            settings={captionSettings}
+            onSettingsChange={setCaptionSettings}
+            aspect={isGameplay ? "9:16" : aspect}
+            locale={narrationLocale}
+            onDone={() => setPicker(null)}
+          />
+        ) : (
+          <CaptionPickerContent
+            styleId={captionId}
+            onStyleChange={setCaptionId}
+            settings={captionSettings}
+            onSettingsChange={setCaptionSettings}
+            aspect={isGameplay ? "9:16" : aspect}
+            locale={narrationLocale}
+            onDone={() => setPicker(null)}
+          />
+        )}
       </PickerModal>
 
       <PickerModal
@@ -2181,12 +2197,6 @@ export function FacelessVideoForm({
                 description="Soft whoosh on each scene change"
                 checked={transitionSound}
                 onChange={setTransitionSound}
-              />
-              <ToggleRow
-                label="Opening hook title"
-                description="Show the title for the first two seconds"
-                checked={hookOverlay}
-                onChange={setHookOverlay}
               />
               {videoType === "full_ai" && !isGameplay ? (
                 <ToggleRow

@@ -18,6 +18,7 @@ import {
   isValidCaptionStyleId,
   normalizeCaptionSettings,
   type CaptionSettings,
+  captionStyleForPipeline,
 } from "@/lib/captions/styles";
 import { validateGenerationVoice } from "@/lib/elevenlabs/voice-selection";
 import { isVoiceDeliveryStyle, type VoiceDeliveryStyle } from "@/lib/elevenlabs/delivery-style";
@@ -160,6 +161,8 @@ export async function requestGameplayVideoGeneration(input: {
   });
   if (!renderOptions.ok) return renderOptions;
   const { pipelineVersion, durationMode, transitionPreset, transitionSound, hookOverlay } = renderOptions.options;
+  // v2-only caption styles need the v2 renderer.
+  const storedCaptionStyleId = captionStyleForPipeline(captionStyleId, pipelineVersion);
 
   const generationId = crypto.randomUUID();
   const creditEstimate = estimateVideoCredits({
@@ -198,7 +201,7 @@ export async function requestGameplayVideoGeneration(input: {
       voice_id: elevenLabsVoiceId,
       music_track_id: musicTrackId,
       music_settings: musicSettings,
-      caption_style_id: captionStyleId,
+      caption_style_id: storedCaptionStyleId,
       caption_settings: captionSettings,
       transition_preset: transitionPreset,
       transform_preset: null,
@@ -230,7 +233,7 @@ export async function requestGameplayVideoGeneration(input: {
       elevenLabsVoiceId,
       musicTrackId,
       musicSettings,
-      captionStyleId,
+      captionStyleId: storedCaptionStyleId,
       captionSettings,
       transitionPreset,
       transformPreset: null,

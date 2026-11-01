@@ -13,6 +13,8 @@ import { MusicDirectionFields } from "@/app/dashboard/components/faceless/MusicD
 import { availableVoiceChoice } from "@/lib/elevenlabs/voice-catalog-choice";
 import type { VoiceDeliveryStyle } from "@/lib/elevenlabs/delivery-style";
 import { CaptionPickerContent } from "@/app/dashboard/components/create/CaptionPickerContent";
+import { CaptionPickerV2, captionSettingsSummaryV2 } from "@/app/dashboard/components/create/CaptionPickerV2";
+import { DEFAULT_CAPTION_SETTINGS_V2 } from "@/lib/captions/styles";
 import { PickerModal } from "@/app/dashboard/components/faceless/PickerModal";
 import { estimateVideoCredits } from "@/lib/billing/credits";
 import { MAX_VIDEO_PROMPT_LENGTH } from "@/lib/video-script/limits";
@@ -217,11 +219,12 @@ export function AvatarVideoForm({
   const [musicId, setMusicId] = useState<string | null>(null);
   const [musicSettings, setMusicSettings] =
     useState<MusicSettings>(DEFAULT_MUSIC_SETTINGS);
+  const isPipelineV2 = usePipelineVersion() === 2;
+  // UGC/3D keep captions off by default; v2 turns them on with the new defaults.
   const [captionId, setCaptionId] = useState<string>("off");
   const [captionSettings, setCaptionSettings] =
-    useState<CaptionSettings>(DEFAULT_CAPTION_SETTINGS);
+    useState<CaptionSettings>(() => (isPipelineV2 ? DEFAULT_CAPTION_SETTINGS_V2 : DEFAULT_CAPTION_SETTINGS));
   const [picker, setPicker] = useState<PickerKind | null>(null);
-  const isPipelineV2 = usePipelineVersion() === 2;
   // v2: one take for the whole video. "pruna" = the presenter model speaks the
   // script itself (lip sync generated with the speech); else ElevenLabs audio.
   const [voiceEngine, setVoiceEngine] = useState<"pruna" | "elevenlabs">("pruna");
@@ -443,7 +446,9 @@ export function AvatarVideoForm({
   const captionMeta =
     captionId === "off"
       ? "Captions disabled"
-      : `${captionSettings.placement[0].toUpperCase()}${captionSettings.placement.slice(1)} · ${captionSettings.size} size`;
+      : isPipelineV2
+        ? captionSettingsSummaryV2(captionSettings)
+        : `${captionSettings.placement[0].toUpperCase()}${captionSettings.placement.slice(1)} · ${captionSettings.size} size`;
   const availableMusicMoods = MUSIC_MOODS;
   const prunaLanguage = prunaLanguageForLocale(narrationLocale);
   const isStory = isTalkingCharacter && isPipelineV2 && characterFormat === "story";
@@ -1506,15 +1511,27 @@ export function AvatarVideoForm({
         title="Captions"
         description="Choose a caption style, placement, size, and readable color pair."
       >
-        <CaptionPickerContent
-          styleId={captionId}
-          onStyleChange={setCaptionId}
-          settings={captionSettings}
-          onSettingsChange={setCaptionSettings}
-          aspect={aspect}
-          locale={narrationLocale}
-          onDone={() => setPicker(null)}
-        />
+        {isPipelineV2 ? (
+          <CaptionPickerV2
+            styleId={captionId}
+            onStyleChange={setCaptionId}
+            settings={captionSettings}
+            onSettingsChange={setCaptionSettings}
+            aspect={aspect}
+            locale={narrationLocale}
+            onDone={() => setPicker(null)}
+          />
+        ) : (
+          <CaptionPickerContent
+            styleId={captionId}
+            onStyleChange={setCaptionId}
+            settings={captionSettings}
+            onSettingsChange={setCaptionSettings}
+            aspect={aspect}
+            locale={narrationLocale}
+            onDone={() => setPicker(null)}
+          />
+        )}
       </PickerModal>
 
       <PickerModal

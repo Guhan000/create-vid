@@ -4,6 +4,7 @@ import { reconcileCaptionWords } from "@/lib/captions/reconcile";
 import { captionLanguage } from "@/lib/captions/locale";
 import {
   applyCaptionSettings,
+  applyCaptionSettingsV2,
   captionLayout,
   CAPTION_OFF_ID,
   getCaptionStyleById,
@@ -572,7 +573,10 @@ export function buildMainVideoInputProps(
     input.musicSettings,
   );
   const normalizedCaptionSettings = normalizeCaptionSettings(input.captionSettings);
-  const renderCaptionStyle = applyCaptionSettings(resolvedStyle.render, normalizedCaptionSettings);
+  // v2 captions: per-style looks, colour/background word highlight, motion.
+  const renderCaptionStyle = v2
+    ? applyCaptionSettingsV2(resolvedStyle.render, normalizedCaptionSettings)
+    : applyCaptionSettings(resolvedStyle.render, normalizedCaptionSettings);
   const captionMetrics = captionLayout(input.aspect, normalizedCaptionSettings.size);
 
   if (backgroundMusic && process.env.VIDEO_MUSIC_DUCKING_ENABLED === "true") {

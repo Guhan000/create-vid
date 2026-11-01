@@ -33,7 +33,9 @@ import { dispatchVideoGenerationWorkflow } from "@/lib/video-workflow/dispatch";
 import { resolveCreationRenderOptions } from "@/lib/video-workflow/render-options";
 import { normalizeVideoStyleId } from "@/lib/video-styles/catalog";
 import { DEFAULT_STOCK_SETTINGS } from "@/lib/stock-video/types";
-import { normalizeCaptionSettings } from "@/lib/captions/styles";
+import { normalizeCaptionSettings,
+  captionStyleForPipeline,
+} from "@/lib/captions/styles";
 import { getGameplayClipById } from "@/lib/gameplay/catalog";
 import type { VideoHistoryItem } from "./types";
 
@@ -519,7 +521,7 @@ export async function retryVideoGeneration(
       voice_id: source.voice_id,
       music_track_id: source.music_track_id,
       music_settings: source.music_settings,
-      caption_style_id: source.caption_style_id,
+      caption_style_id: source.caption_style_id ? captionStyleForPipeline(source.caption_style_id, pipelineVersion) : null,
       caption_settings: source.caption_settings,
       transition_preset: transitionPreset,
       transform_preset: source.transform_preset,
@@ -570,7 +572,7 @@ export async function retryVideoGeneration(
       elevenLabsVoiceId: source.voice_id,
       musicTrackId: source.music_track_id,
       musicSettings: source.music_settings,
-      captionStyleId: source.caption_style_id,
+      captionStyleId: source.caption_style_id ? captionStyleForPipeline(source.caption_style_id, pipelineVersion) : null,
       captionSettings: normalizeCaptionSettings(source.caption_settings),
       transitionPreset,
       transformPreset: source.transform_preset,

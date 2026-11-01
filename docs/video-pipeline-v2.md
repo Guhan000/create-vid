@@ -243,6 +243,61 @@ about 30s of Pro Reference plus references, TTS/STT), so margin stays around 65%
 
 **Retry from history** keeps the Story format and inputs; the shot plan is made fresh.
 
+## Captions v2 (phase 2 branch, v2 rows only)
+Every v2 video type (Faceless, Gameplay, UGC, 3D) uses the new caption look.
+v1 rows and the v1 picker are unchanged: the v1 render test stays byte-identical.
+
+**Look and position:**
+- Bottom placement sits at 83% (v1: 76%).
+- Styles keep their own colours, boxes and layers; v2 no longer flattens them.
+
+**Spoken-word highlight** (`caption_settings.highlightMode`; picker labels Off / Text / Box):
+- `off`: no highlight. Every word stays in the text colour, key-word emphasis included.
+- `color` ("Text"), the default: the word eases into the highlight colour and scales up slightly.
+- `background` ("Box"): a box fades in behind the word.
+- Picker rows:
+  - Text: "Spoken word color" (`highlightColor`).
+  - Box: "Box color" (`boxColor`) plus "Spoken word color" for the word inside
+    the box (`auto` = readable contrast).
+  - Always: "All words color" (`textColor`, `auto` = the style's own). There is
+    no hidden "More".
+- Settings saved before `boxColor` existed used the highlight swatch for the box.
+
+**Opening title card retired (2026-11-02):** `hookText` is always null, and new
+rows store `hook_overlay = false`. The form toggle is removed. The
+`HookOverlay` component stays in the composition but is never fed.
+- `highlightColor` is `auto` (the style's accent) or a hex.
+- Settings saved without a mode render as `background` with the old box
+  colour, so earlier v2 rows keep their look.
+
+**Motion** (`remotion/CaptionV2.tsx`):
+- Entrances per style: pop, bounce, slide, blur, fade, or a word-by-word reveal.
+- A short fade-and-lift exit, so chunks hand over smoothly.
+- The highlight eases in over 3 frames and back out after the word ends.
+- Long words scale less, so they never touch their neighbours.
+
+**Layers:** stacked 3D shadow, glow, gradient fill, word boxes and chunk bubbles.
+
+**9 new styles** (`v2Only`, hidden from the v1 picker): Spotlight (the v2
+default), Glow pop, Retro 3D, Gradient, Bubble, Word reveal, Cinematic, Bold
+box and Comic.
+- Their Google Fonts (Montserrat, Poppins, Outfit, Anton, Bebas Neue, Archivo
+  Black, Bangers) load in both the render and the picker preview.
+
+**Defaults for new v2 videos:**
+- Faceless and Gameplay: Spotlight, Small size, colour highlight.
+- UGC and 3D: captions still Off by default; the same settings apply when turned on.
+
+**v1 safety:** a v1 request that names a v2-only style is stored as `tiktok`
+(`captionStyleForPipeline`, also applied on retry).
+
+**Picker** (`CaptionPickerV2`): one screen with a live preview (the real
+caption component on a simulated clock), the style grid, Position, Size, the
+spoken-word mode and colour, and text colour under "More".
+
+**Deploy:** captions are part of the Remotion composition, so redeploy the
+Remotion site (dev and prod). There is no migration (`caption_settings` is jsonb).
+
 ## Owner steps (in order)
 1. **Migrations** (SQL editor, dev first, then prod before merging):
    `supabase/migrations/20261101120000_pipeline_v2_foundation.sql`, then

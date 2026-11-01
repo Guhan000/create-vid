@@ -20,7 +20,7 @@
     "eval:video-frames": "node scripts/review-video-frames.mjs",
     "test:video-quality": "node tests/video-script/quality-pipeline.test.mjs && node tests/video-script/presenter-video-stream.test.mjs && node tests/video-script/presenter-scene-fit.test.mjs && node tests/video-script/workflow-errors.test.mjs",
     "test:video-render": "node tests/video-script/render-smoke.test.mjs",
-    "test:pipeline-v2": "node tests/video-script/pipeline-v2.test.mjs && node tests/video-script/natural-duration.test.mjs && node tests/video-script/presenter-pro.test.mjs && node tests/video-script/continuity-genre.test.mjs && node tests/video-script/v2-migrations.test.mjs && node tests/video-script/deviation-fixes.test.mjs && node tests/video-script/character-story.test.mjs",
+    "test:pipeline-v2": "node tests/video-script/pipeline-v2.test.mjs && node tests/video-script/natural-duration.test.mjs && node tests/video-script/presenter-pro.test.mjs && node tests/video-script/continuity-genre.test.mjs && node tests/video-script/v2-migrations.test.mjs && node tests/video-script/deviation-fixes.test.mjs && node tests/video-script/character-story.test.mjs && node tests/video-script/captions-v2.test.mjs",
     "dev": "NODE_OPTIONS=\"${NODE_OPTIONS:-} --no-network-family-autoselection --dns-result-order=ipv4first\" next dev",
     "build": "next build",
     "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
