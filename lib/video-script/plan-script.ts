@@ -95,6 +95,8 @@ export async function attachProductionPlan(script: VideoScriptPack, params: {
   mediaMode?: "moving" | "full_ai" | "stock";
   aspect?: "9:16" | "16:9" | "1:1";
   storyOutline: ProductionPlan["story"];
+  /** Pipeline v2 asks the planner to reason a little. */
+  reasoning?: import("./model-config").ReasoningEffort;
 }): Promise<VideoScriptPack> {
   if (process.env.VIDEO_SCRIPT_PLANNING_ENABLED !== "true") return script;
   const model = textModel("shot_planner");
@@ -104,7 +106,7 @@ export async function attachProductionPlan(script: VideoScriptPack, params: {
     const client = createObservedOpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 180_000, maxRetries: 1 });
     const startedAt = Date.now();
     const response = await client.chat.completions.create({
-      ...textRequestOptions(model, 4000 + 750 * maxShots), store: false,
+      ...textRequestOptions(model, 4000 + 750 * maxShots, params.reasoning ?? "none"), store: false,
       response_format: { type: "json_schema", json_schema: {
         name: "production_plan_v2", strict: true, schema: productionPlanSchema,
       } },

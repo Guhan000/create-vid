@@ -52,6 +52,29 @@ import {
   SettingRow,
 } from "@/app/dashboard/components/create/ui";
 import { useCreditBalance } from "@/app/dashboard/components/create/useCreditBalance";
+import { usePipelineVersion } from "@/app/dashboard/components/create/usePipelineVersion";
+import { MusicSourceField } from "@/app/dashboard/components/create/MusicSourceField";
+import {
+  ToggleRow,
+  TransitionPresetGrid,
+  transitionChoiceLabel,
+} from "@/app/dashboard/components/create/TransitionPicker";
+import type { TransitionSelectionId } from "@/lib/remotion/transitions";
+import {
+  AutoDurationConfirm,
+  durationChoiceLabel,
+  durationChoiceOptions,
+  type DurationChoiceId,
+} from "@/app/dashboard/components/create/AutoDuration";
+import { estimateAutoDuration } from "@/app/dashboard/create/shared/estimate-duration";
+import { PrunaVoicePicker } from "@/app/dashboard/components/create/PrunaVoicePicker";
+import { DEFAULT_STORY_FORM, StoryFields, storyFormToSettings, type StoryFormState } from "./StoryFields";
+import {
+  DEFAULT_PRUNA_VOICE,
+  PRUNA_VOICES,
+  prunaLanguageForLocale,
+  prunaVoiceId,
+} from "@/lib/voice/pruna-voices";
 import { captureEvent } from "@/lib/analytics/track";
 import {
   AudioWaveform,
@@ -64,6 +87,7 @@ import {
   Pause,
   Play,
   Search,
+  Settings2,
   Sparkles,
   X,
 } from "lucide-react";
@@ -78,7 +102,7 @@ import {
   useTransition,
 } from "react";
 
-type PickerKind = "voice" | "music" | "caption" | "language";
+type PickerKind = "voice" | "music" | "caption" | "language" | "motion" | "pruna-voice";
 type FormMode = "avatar" | "talking-character";
 type VoiceSource = "manual" | "video";
 type AvatarVoiceOption = { id: string; label: string; voiceId: string; tag: string; description: string };
@@ -197,6 +221,21 @@ export function AvatarVideoForm({
   const [captionSettings, setCaptionSettings] =
     useState<CaptionSettings>(DEFAULT_CAPTION_SETTINGS);
   const [picker, setPicker] = useState<PickerKind | null>(null);
+  const isPipelineV2 = usePipelineVersion() === 2;
+  // v2: one take for the whole video. "pruna" = the presenter model speaks the
+  // script itself (lip sync generated with the speech); else ElevenLabs audio.
+  const [voiceEngine, setVoiceEngine] = useState<"pruna" | "elevenlabs">("pruna");
+  // v2 3D: Story (shot-based animated story) or Talking to camera (one take).
+  const [characterFormat, setCharacterFormat] = useState<"story" | "talking">("story");
+  const [storyForm, setStoryForm] = useState<StoryFormState>(DEFAULT_STORY_FORM);
+  const [prunaVoice, setPrunaVoice] = useState(DEFAULT_PRUNA_VOICE);
+  const transitionMode = isTalkingCharacter ? "talking_character" : "avatar";
+  const [transitionPreset, setTransitionPreset] = useState<TransitionSelectionId>("auto");
+  const [transitionSound, setTransitionSound] = useState(true);
+  // v2: "auto" lets the brief decide the target; confirmed before charging.
+  const [durationChoice, setDurationChoice] = useState<DurationChoiceId>(() => (isPipelineV2 ? "auto" : 30));
+  const [autoDurationConfirm, setAutoDurationConfirm] = useState<DurationSecondsId | null>(null);
+  const [isEstimatingDuration, setIsEstimatingDuration] = useState(false);
   /** Picker to reopen when the language picker was opened from inside another one. */
   const [languageReturnTo, setLanguageReturnTo] = useState<PickerKind | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -406,6 +445,13 @@ export function AvatarVideoForm({
       ? "Captions disabled"
       : `${captionSettings.placement[0].toUpperCase()}${captionSettings.placement.slice(1)} · ${captionSettings.size} size`;
   const availableMusicMoods = MUSIC_MOODS;
+  const prunaLanguage = prunaLanguageForLocale(narrationLocale);
+  const isStory = isTalkingCharacter && isPipelineV2 && characterFormat === "story";
+  // A Story shares one ElevenLabs voice track across every shot.
+  const usesPrunaVoice = isPipelineV2 && !isStory && voiceEngine === "pruna" && Boolean(prunaLanguage);
+  // v2 3D is always one take; ElevenLabs narration then drives it ("manual").
+  const effectiveVoiceSource = isPipelineV2 ? "manual" : voiceSource;
+  const selectedPrunaVoice = PRUNA_VOICES.find((voice) => prunaVoiceId(voice) === prunaVoice) ?? PRUNA_VOICES[0];
   const creditEstimate = useMemo(
     () =>
       isTalkingCharacter
@@ -414,20 +460,27 @@ export function AvatarVideoForm({
             durationSeconds,
             aspect,
             talkingCharacterQuality: avatarQuality,
-            hasVoiceover: voiceSource === "manual" && Boolean(selectedVoiceId),
+            hasVoiceover: !usesPrunaVoice && effectiveVoiceSource === "manual" && Boolean(selectedVoiceId),
             hasMusic: Boolean(musicId && musicId !== MUSIC_NONE_ID),
             hasCaptions: Boolean(captionId && captionId !== "off"),
+            pipelineVersion: isPipelineV2 ? 2 : 1,
+            ...(isPipelineV2 ? { musicSource: musicSettings.source ?? "ai" } : {}),
+            ...(isStory ? { characterFormat: "story" as const } : {}),
           })
         : estimateVideoCredits({
             family: "avatar",
             durationSeconds,
             aspect,
             avatarQuality,
-            hasVoiceover: Boolean(selectedVoiceId),
+            hasVoiceover: !usesPrunaVoice && Boolean(selectedVoiceId),
             hasMusic: Boolean(musicId && musicId !== MUSIC_NONE_ID),
             hasCaptions: Boolean(captionId && captionId !== "off"),
+            pipelineVersion: isPipelineV2 ? 2 : 1,
+            ...(isPipelineV2 ? { musicSource: musicSettings.source ?? "ai" } : {}),
           }),
     [
+      isPipelineV2,
+      musicSettings.source,
       aspect,
       avatarQuality,
       captionId,
@@ -435,7 +488,9 @@ export function AvatarVideoForm({
       isTalkingCharacter,
       musicId,
       selectedVoiceId,
-      voiceSource,
+      usesPrunaVoice,
+      effectiveVoiceSource,
+      isStory,
     ],
   );
 
@@ -466,23 +521,25 @@ export function AvatarVideoForm({
     });
   }, [musicMoodFilter, musicSearch]);
 
+  const hasVoice = usesPrunaVoice || (Boolean(selectedVoiceId) && !isVoiceOptionsLoading);
   const canSubmit =
     brief.trim().length >= 8 &&
     (isTalkingCharacter
-      ? voiceSource === "video" || (Boolean(selectedVoiceId) && !isVoiceOptionsLoading)
-      : Boolean(avatarPresetId) && Boolean(selectedVoiceId) && !isVoiceOptionsLoading);
+      ? effectiveVoiceSource === "video" || hasVoice
+      : Boolean(avatarPresetId) && hasVoice);
   const disabledHint = brief.trim().length < 8
     ? "Add a short brief to generate."
-    : isTalkingCharacter && voiceSource === "manual" && !selectedVoiceId
-      ? "Pick a manual voice."
+    : isTalkingCharacter && effectiveVoiceSource === "manual" && !usesPrunaVoice && !selectedVoiceId
+      ? isStory ? "Pick a voice for your character." : "Pick a manual voice."
       : !isTalkingCharacter && !avatarPresetId
         ? "Pick a creator."
-        : !isTalkingCharacter && !selectedVoiceId
+        : !isTalkingCharacter && !usesPrunaVoice && !selectedVoiceId
           ? "Pick a voice."
           : null;
   const generateHint = generateMessage ?? disabledHint;
   const generateHintTone =
-    generateMessage && !generateMessage.startsWith("Preparing") ? "error" : "muted";
+    generateMessage && !generateMessage.startsWith("Preparing") && !generateMessage.startsWith("Picking")
+      ? "error" : "muted";
 
   function openLanguageFromVoicePicker(): void {
     voicePreviewAudioRef.current?.pause();
@@ -666,6 +723,36 @@ export function AvatarVideoForm({
       router.push(NO_CREDITS_BILLING_PATH);
       return;
     }
+    if (isPipelineV2 && durationChoice === "auto") {
+      void requestAutoDuration();
+      return;
+    }
+    submitGeneration(durationSeconds, "fixed");
+  }
+
+  async function requestAutoDuration(): Promise<void> {
+    if (isEstimatingDuration) return;
+    setIsEstimatingDuration(true);
+    setGenerateMessage("Picking the best length for your idea…");
+    try {
+      const estimate = await estimateAutoDuration({
+        prompt: brief,
+        scriptMode,
+        mode: isTalkingCharacter ? "talking_character" : "avatar",
+      });
+      if (!estimate.ok) {
+        setGenerateMessage(estimate.error);
+        return;
+      }
+      setGenerateMessage(null);
+      setDurationSeconds(estimate.durationSeconds);
+      setAutoDurationConfirm(estimate.durationSeconds);
+    } finally {
+      setIsEstimatingDuration(false);
+    }
+  }
+
+  function submitGeneration(duration: DurationSecondsId, durationMode: "fixed" | "auto"): void {
     setGenerateMessage(
       "Preparing your render. History will show voice, captions, video animation, and final render progress.",
     );
@@ -677,16 +764,20 @@ export function AvatarVideoForm({
               narrationLocale,
               voiceDeliveryStyle,
               talkingCharacterQuality: avatarQuality,
-              voiceSource,
-              durationSeconds,
+              voiceSource: effectiveVoiceSource,
+              durationSeconds: duration,
               aspect,
               scriptMode,
               elevenLabsVoiceId:
-                voiceSource === "manual" ? selectedVoiceId : null,
+                effectiveVoiceSource === "manual" && !usesPrunaVoice ? selectedVoiceId : null,
+              ...(isPipelineV2 ? { voiceEngine: usesPrunaVoice ? "pruna" as const : "elevenlabs" as const, prunaVoice } : {}),
+              ...(isPipelineV2 ? { characterFormat: isStory ? "story" as const : "talking" as const } : {}),
+              ...(isStory ? { story: storyFormToSettings(storyForm), storyVisualStyle: storyForm.visualStyle } : {}),
               musicTrackId: musicId ?? MUSIC_NONE_ID,
               musicSettings,
               captionStyleId: captionId,
               captionSettings,
+              ...(isPipelineV2 ? { transitionPreset, transitionSound, durationMode } : {}),
             })
           : await requestAvatarVideoGeneration({
               prompt: brief,
@@ -694,22 +785,26 @@ export function AvatarVideoForm({
               voiceDeliveryStyle,
               avatarPresetId,
               avatarQuality,
-              durationSeconds,
+              durationSeconds: duration,
               aspect,
               scriptMode,
-              elevenLabsVoiceId: selectedVoiceId,
+              elevenLabsVoiceId: usesPrunaVoice ? null : selectedVoiceId,
+              ...(isPipelineV2 ? { voiceEngine: usesPrunaVoice ? "pruna" as const : "elevenlabs" as const, prunaVoice } : {}),
               musicTrackId: musicId ?? MUSIC_NONE_ID,
               musicSettings,
               captionStyleId: captionId,
               captionSettings,
+              ...(isPipelineV2 ? { transitionPreset, transitionSound, durationMode } : {}),
             });
         if (result.ok) {
           captureEvent("video_generation_requested", {
             generation_mode: isTalkingCharacter ? "talking_character" : "avatar",
-            duration_seconds: durationSeconds,
+            ...(isTalkingCharacter && isPipelineV2 ? { character_format: isStory ? "story" : "talking" } : {}),
+            duration_seconds: duration,
+            duration_mode: durationMode,
             aspect_ratio: aspect,
             quality: avatarQuality,
-            voice_source: isTalkingCharacter ? voiceSource : "manual",
+            voice_source: isPipelineV2 ? (usesPrunaVoice ? "pruna" : "elevenlabs") : isTalkingCharacter ? voiceSource : "manual",
             captions_enabled: captionId !== "off",
             music_enabled: Boolean(musicId && musicId !== MUSIC_NONE_ID),
           });
@@ -755,6 +850,8 @@ export function AvatarVideoForm({
                       ? isTalkingCharacter
                         ? "Paste the exact 3D character script. Keep it close to the selected duration for best delivery..."
                         : "Paste the exact UGC script. Keep it close to the selected duration for best lip-sync..."
+                      : isStory
+                        ? "Example: a tiny fox explorer searches a jungle temple for a hidden door and finds an unexpected friend inside..."
                       : isTalkingCharacter
                         ? "Example: a chaotic 3D capybara CEO explains why this app saves creators hours, with fast meme energy and a punchy CTA..."
                         : "Describe your UGC video: hook, product, audience, talking points, tone, and CTA..."
@@ -763,6 +860,32 @@ export function AvatarVideoForm({
                 />
               </label>
             </FormSection>
+
+            {isTalkingCharacter && isPipelineV2 ? (
+              <FormSection title="Video type">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" role="radiogroup" aria-label="3D video type">
+                  <OptionCard
+                    selected={characterFormat === "story"}
+                    onSelect={() => setCharacterFormat("story")}
+                    title="Story"
+                    meta="New"
+                    description="An animated short with scenes, camera motion and a cast. Your character speaks on camera with lip sync."
+                  />
+                  <OptionCard
+                    selected={characterFormat === "talking"}
+                    onSelect={() => setCharacterFormat("talking")}
+                    title="Talking to camera"
+                    description="One continuous take of your character speaking straight to the viewer."
+                  />
+                </div>
+              </FormSection>
+            ) : null}
+
+            {isStory ? (
+              <FormSection title="Characters & story">
+                <StoryFields value={storyForm} onChange={setStoryForm} />
+              </FormSection>
+            ) : null}
 
             {!isTalkingCharacter ? (
               <FormSection
@@ -847,8 +970,8 @@ export function AvatarVideoForm({
                     selected={avatarQuality === option.id}
                     onSelect={() => setAvatarQuality(option.id)}
                     title={option.label}
-                    meta={option.resolutionLabel}
-                    description={option.description}
+                    meta={isPipelineV2 ? option.v2.resolutionLabel : option.resolutionLabel}
+                    description={isPipelineV2 ? option.v2.description : option.description}
                   />
                 ))}
               </div>
@@ -878,12 +1001,17 @@ export function AvatarVideoForm({
                   </span>
                   <SegmentedControl
                     ariaLabel="Target duration"
-                    options={DURATION_OPTIONS.map((d) => ({
-                      id: d.id,
-                      label: d.label,
-                    }))}
-                    value={durationSeconds}
-                    onChange={setDurationSeconds}
+                    options={isPipelineV2
+                      ? durationChoiceOptions(true)
+                      : DURATION_OPTIONS.map((d) => ({
+                          id: d.id,
+                          label: d.label,
+                        }))}
+                    value={isPipelineV2 ? durationChoice : durationSeconds}
+                    onChange={(next: DurationChoiceId) => {
+                      setDurationChoice(next);
+                      if (next !== "auto") setDurationSeconds(next);
+                    }}
                   />
                 </div>
               </div>
@@ -894,7 +1022,32 @@ export function AvatarVideoForm({
               title="Audio & captions"
             >
               <div className="flex flex-col gap-2">
-                {isTalkingCharacter ? (
+                {isStory ? (
+                  <p className="text-caption text-cv-text-secondary">Stories use one ElevenLabs voice for your character across every shot, in any language.</p>
+                ) : null}
+                {isPipelineV2 && !isStory ? (
+                  <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Voice">
+                    <OptionCard
+                      selected={usesPrunaVoice}
+                      onSelect={() => setVoiceEngine("pruna")}
+                      title="CreatVid voice"
+                      description={prunaLanguage
+                        ? "Spoken by the video model itself: lip sync is generated with the speech."
+                        : "Not available in this language yet."}
+                      meta="Best lip sync"
+                    />
+                    <OptionCard
+                      selected={!usesPrunaVoice}
+                      onSelect={() => setVoiceEngine("elevenlabs")}
+                      title="ElevenLabs voice"
+                      description="Choose from the full ElevenLabs library and every language."
+                    />
+                  </div>
+                ) : null}
+                {isPipelineV2 && !isStory && voiceEngine === "pruna" && !prunaLanguage ? (
+                  <p className="text-caption text-cv-text-secondary">CreatVid voices speak English, Spanish, French, German, Italian, Portuguese (Brazil), Japanese, Korean and Hindi. This language uses an ElevenLabs voice.</p>
+                ) : null}
+                {isTalkingCharacter && !isPipelineV2 ? (
                   <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Voice source">
                     {[
                       {
@@ -918,12 +1071,21 @@ export function AvatarVideoForm({
                     ))}
                   </div>
                 ) : null}
-                {isTalkingCharacter && new Intl.Locale(narrationLocale).language !== "en" ? (
+                {isTalkingCharacter && !isPipelineV2 && new Intl.Locale(narrationLocale).language !== "en" ? (
                   <p className="text-caption text-cv-text-secondary">Non-English speech uses ElevenLabs voice-driven lip-sync. Video-model speech is currently English only.</p>
                 ) : null}
 
                 <SettingGrid>
-                  {(!isTalkingCharacter || voiceSource === "manual") ? (
+                  {usesPrunaVoice ? (
+                    <SettingRow
+                      icon={Mic}
+                      label="Voice"
+                      value={selectedPrunaVoice.name}
+                      detail={`${selectedPrunaVoice.gender} · ${selectedPrunaVoice.style} · ${prunaLanguage}`}
+                      actionLabel="Change voice"
+                      onClick={() => setPicker("pruna-voice")}
+                    />
+                  ) : (!isTalkingCharacter || effectiveVoiceSource === "manual") ? (
                     <SettingRow
                       icon={Mic}
                       label="Voice"
@@ -949,8 +1111,18 @@ export function AvatarVideoForm({
                     actionLabel="Change captions"
                     onClick={() => setPicker("caption")}
                   />
+                  {isPipelineV2 ? (
+                    <SettingRow
+                      icon={Settings2}
+                      label="Motion"
+                      value={transitionChoiceLabel(transitionPreset, transitionMode)}
+                      detail={transitionSound ? "Camera cuts · sound on" : "Camera cuts"}
+                      actionLabel="Change motion"
+                      onClick={() => setPicker("motion")}
+                    />
+                  ) : null}
                 </SettingGrid>
-                {(!isTalkingCharacter || voiceSource === "manual") ? (
+                {(!isTalkingCharacter || effectiveVoiceSource === "manual") ? (
                   <div className="mt-3 border-t border-cv-border pt-5">
                     <VoiceDeliveryField value={voiceDeliveryStyle} onChange={onVoiceDeliveryChange} />
                   </div>
@@ -962,10 +1134,10 @@ export function AvatarVideoForm({
             <GenerateBar
               estimateCredits={creditEstimate.total}
               balance={creditBalance}
-              meta={`${durationSeconds}s · ${aspect}`}
+              meta={`${isPipelineV2 ? durationChoiceLabel(durationChoice, false) : `${durationSeconds}s`} · ${aspect}`}
               hint={generateHint}
               hintTone={generateHintTone}
-              pending={isGeneratePending}
+              pending={isGeneratePending || isEstimatingDuration}
               disabled={!canSubmit}
               onGenerate={onGenerateVideoClick}
               onPreview={() => window.dispatchEvent(new Event("cv:open-preview"))}
@@ -1186,7 +1358,14 @@ export function AvatarVideoForm({
                 className="mt-3 w-full accent-cv-accent"
               />
             </div>
-            <MusicDirectionFields value={musicSettings.palette ?? {}} disabled={!musicId}
+            {isPipelineV2 ? (
+              <MusicSourceField
+                value={musicSettings.source ?? "ai"}
+                disabled={!musicId}
+                onChange={(source) => setMusicSettings((current) => ({ ...current, source }))}
+              />
+            ) : null}
+            <MusicDirectionFields value={musicSettings.palette ?? {}} disabled={!musicId || (isPipelineV2 && musicSettings.source === "library")}
               onChange={(palette) => setMusicSettings((current) => ({ ...current, palette }))} />
             {musicPreviewError ? (
               <p role="alert" className="rounded-lg border border-cv-danger/30 bg-cv-danger/8 px-3 py-2 text-caption text-cv-danger">
@@ -1336,6 +1515,88 @@ export function AvatarVideoForm({
           locale={narrationLocale}
           onDone={() => setPicker(null)}
         />
+      </PickerModal>
+
+      <PickerModal
+        open={picker === "pruna-voice"}
+        onClose={() => setPicker(null)}
+        size="wide"
+        icon={Mic}
+        title="CreatVid voices"
+        description="Spoken by the same model that animates your presenter, so the lips match the speech."
+      >
+        <div className="flex h-full min-h-0 flex-col gap-4">
+          <PrunaVoicePicker value={prunaVoice} onChange={setPrunaVoice} />
+          <div className="sticky -bottom-4 -mx-4 -mb-4 mt-auto flex items-center justify-between gap-4 border-t border-cv-border bg-cv-bg-elevated px-4 py-3 sm:-bottom-5 sm:-mx-6 sm:-mb-5 sm:px-6 sm:py-4">
+            <div className="min-w-0">
+              <p className={MONO_KICKER_CLASS}>Selected voice</p>
+              <p className="mt-0.5 truncate text-body font-semibold text-cv-text-primary">
+                {selectedPrunaVoice.name} · {selectedPrunaVoice.style}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setPicker(null)}
+              className={buttonClasses({ variant: "primary", size: "md", className: "min-h-11 sm:min-h-10" })}
+            >
+              Use this voice
+            </button>
+          </div>
+        </div>
+      </PickerModal>
+
+      <AutoDurationConfirm
+        durationSeconds={autoDurationConfirm}
+        credits={creditEstimate.total}
+        onClose={() => {
+          if (autoDurationConfirm) setDurationChoice(autoDurationConfirm);
+          setAutoDurationConfirm(null);
+        }}
+        onConfirm={() => {
+          const tier = autoDurationConfirm;
+          setAutoDurationConfirm(null);
+          if (tier) submitGeneration(tier, "auto");
+        }}
+      />
+
+      <PickerModal
+        open={picker === "motion"}
+        onClose={() => setPicker(null)}
+        size="wide"
+        icon={Settings2}
+        title="Visual motion"
+        description="How the camera moves between shots of your presenter."
+      >
+        <div className="flex h-full min-h-0 flex-col gap-4">
+          <TransitionPresetGrid
+            value={transitionPreset}
+            onChange={setTransitionPreset}
+            mode={transitionMode}
+          />
+          <div className="border-t border-cv-border pt-4">
+            <ToggleRow
+              label="Transition sound"
+              description="Soft whoosh on each camera change"
+              checked={transitionSound}
+              onChange={setTransitionSound}
+            />
+          </div>
+          <div className="sticky -bottom-4 -mx-4 -mb-4 mt-auto flex items-center justify-between gap-4 border-t border-cv-border bg-cv-bg-elevated px-4 py-3 sm:-bottom-5 sm:-mx-6 sm:-mb-5 sm:px-6 sm:py-4">
+            <div className="min-w-0">
+              <p className={MONO_KICKER_CLASS}>Selected motion</p>
+              <p className="mt-0.5 truncate text-body font-semibold text-cv-text-primary">
+                {transitionChoiceLabel(transitionPreset, transitionMode)}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setPicker(null)}
+              className={buttonClasses({ variant: "primary", size: "md", className: "min-h-11 sm:min-h-10" })}
+            >
+              Use motion
+            </button>
+          </div>
+        </div>
       </PickerModal>
 
       <PickerModal

@@ -30,6 +30,7 @@ import type {
   VideoGenerationMode,
 } from "@/lib/video-workflow/types";
 import { dispatchVideoGenerationWorkflow } from "@/lib/video-workflow/dispatch";
+import { resolveCreationRenderOptions } from "@/lib/video-workflow/render-options";
 import { normalizeVideoStyleId } from "@/lib/video-styles/catalog";
 import { DEFAULT_STOCK_SETTINGS } from "@/lib/stock-video/types";
 import { normalizeCaptionSettings } from "@/lib/captions/styles";
@@ -107,6 +108,14 @@ type HistoryRow = {
   caption_settings: VideoGenerationCaptionSettings;
   transition_preset: VideoGenerationTransitionPresetId | null;
   transform_preset: VideoGenerationTransformPresetId | null;
+  transition_sound?: boolean;
+  hook_overlay?: boolean;
+  duration_mode?: "fixed" | "auto";
+  voice_engine?: "elevenlabs" | "pruna" | null;
+  pruna_voice?: string | null;
+  pruna_voice_language?: string | null;
+  scene_sound?: boolean;
+  genre?: import("@/lib/video-genres/catalog").VideoGenreChoice;
   stock_settings: VideoGenerationStockSettings;
   duration_seconds: 30 | 60 | 90;
   created_at: string;
@@ -265,7 +274,17 @@ export async function retryVideoGeneration(
         "caption_settings",
         "transition_preset",
         "transform_preset",
+        "transition_sound",
+        "hook_overlay",
+        "duration_mode",
+        "voice_engine",
+        "pruna_voice",
+        "pruna_voice_language",
+        "scene_sound",
+        "genre",
         "stock_settings",
+        "character_format",
+        "story_settings",
       ].join(", "),
     )
     .eq("id", id)
@@ -304,8 +323,20 @@ export async function retryVideoGeneration(
     | "caption_settings"
     | "transition_preset"
     | "transform_preset"
+    | "transition_sound"
+    | "hook_overlay"
+    | "duration_mode"
+    | "voice_engine"
+    | "pruna_voice"
+    | "pruna_voice_language"
+    | "scene_sound"
+    | "genre"
     | "stock_settings"
   >;
+
+  // 3D Story inputs travel with the retry; its shot plan is made fresh.
+  const storySource = data as unknown as Pick<import("@/lib/types/database").VideoGenerationRow, "character_format" | "story_settings">;
+  const retriesStory = source.generator_family === "talking_character" && storySource.character_format === "story";
 
   if (source.status !== "failed") {
     return { ok: false, error: "Only failed generations can be retried." };
@@ -325,7 +356,7 @@ export async function retryVideoGeneration(
   if (source.generator_family === "avatar" && !source.avatar_preset_id) {
     return { ok: false, error: "This UGC video is missing its creator." };
   }
-  if (source.generator_family === "avatar" && !source.voice_id) {
+  if (source.generator_family === "avatar" && !source.voice_id && source.voice_engine !== "pruna") {
     return { ok: false, error: "UGC retry requires the original voice." };
   }
   if (
@@ -359,7 +390,9 @@ export async function retryVideoGeneration(
   const videoStyle =
     source.generator_family === "faceless" && source.video_type !== "stock"
       ? normalizeVideoStyleId(source.video_style)
-      : null;
+      : retriesStory
+        ? source.video_style
+        : null;
   const avatarPresetId =
     source.generator_family === "avatar" ? source.avatar_preset_id : null;
   const avatarQuality =
@@ -380,9 +413,40 @@ export async function retryVideoGeneration(
     source.generator_family === "gameplay" ? gameplayClip?.gameId ?? null : null;
   const gameplayClipId =
     source.generator_family === "gameplay" ? gameplayClip?.id ?? null : null;
+  // A retry is a new generation: it re-resolves the pipeline version, keeping
+  // the original transition choice and toggles.
+  const retryMode =
+    source.generator_family === "talking_character"
+      ? "talking_character"
+      : source.generator_family === "avatar"
+        ? "avatar"
+        : source.generator_family === "gameplay"
+          ? "gameplay"
+          : toGenerationMode(source.video_type);
+  const renderOptions = resolveCreationRenderOptions({
+    userId: user.id,
+    mode: retryMode,
+    transitionPreset: source.transition_preset,
+    transitionSound: source.transition_sound,
+    hookOverlay: source.hook_overlay,
+    durationMode: source.duration_mode,
+  });
+  if (!renderOptions.ok) return renderOptions;
+  const { pipelineVersion, durationMode, transitionPreset, transitionSound, hookOverlay } = renderOptions.options;
+  if (source.voice_engine === "pruna" && pipelineVersion !== 2) {
+    return { ok: false, error: "This video used a CreatVid voice. Create it again with an ElevenLabs voice." };
+  }
+  if (retriesStory && pipelineVersion !== 2) {
+    return { ok: false, error: "Story videos aren't available on your account right now. Create it again as Talking to camera." };
+  }
+  const characterFormat = source.generator_family === "talking_character" && pipelineVersion === 2
+    ? (retriesStory ? "story" as const : "talking" as const)
+    : null;
+  const pricing = { pipelineVersion, ...(pipelineVersion === 2 ? { musicSource: source.music_settings?.source } : {}) };
   const creditEstimate =
     source.generator_family === "avatar"
       ? estimateVideoCredits({
+          ...pricing,
           family: "avatar",
           durationSeconds: source.duration_seconds,
           aspect: source.aspect,
@@ -393,6 +457,7 @@ export async function retryVideoGeneration(
         })
       : source.generator_family === "talking_character"
         ? estimateVideoCredits({
+          ...pricing,
             family: "talking_character",
             durationSeconds: source.duration_seconds,
             aspect: source.aspect,
@@ -400,9 +465,11 @@ export async function retryVideoGeneration(
             hasVoiceover: Boolean(source.voice_id),
             hasMusic: Boolean(source.music_track_id),
             hasCaptions: Boolean(source.caption_style_id && source.caption_style_id !== "off"),
+            ...(characterFormat ? { characterFormat } : {}),
           })
         : source.generator_family === "gameplay"
           ? estimateVideoCredits({
+          ...pricing,
               family: "gameplay",
               durationSeconds: source.duration_seconds,
               aspect: "9:16",
@@ -411,6 +478,7 @@ export async function retryVideoGeneration(
               hasCaptions: Boolean(source.caption_style_id && source.caption_style_id !== "off"),
             })
           : estimateVideoCredits({
+          ...pricing,
               family: "faceless",
               videoType: source.video_type ?? "moving",
               durationSeconds: source.duration_seconds,
@@ -426,6 +494,7 @@ export async function retryVideoGeneration(
     generationId,
     amount: creditEstimate.total,
     lines: creditEstimate.lines,
+    rateVersion: creditEstimate.rateVersion,
     generation: {
       status: "running",
       current_step: "scripting",
@@ -452,8 +521,20 @@ export async function retryVideoGeneration(
       music_settings: source.music_settings,
       caption_style_id: source.caption_style_id,
       caption_settings: source.caption_settings,
-      transition_preset: source.transition_preset,
+      transition_preset: transitionPreset,
       transform_preset: source.transform_preset,
+      pipeline_version: pipelineVersion,
+      duration_mode: durationMode,
+      // A Pruna-voiced take can only be retried on v2; otherwise fall back to v1 + ElevenLabs.
+      voice_engine: pipelineVersion === 2 ? source.voice_engine ?? null : null,
+      pruna_voice: pipelineVersion === 2 ? source.pruna_voice ?? null : null,
+      pruna_voice_language: pipelineVersion === 2 ? source.pruna_voice_language ?? null : null,
+      scene_sound: source.scene_sound !== false,
+      genre: pipelineVersion === 2 ? source.genre ?? "auto" : "auto",
+      transition_sound: transitionSound,
+      hook_overlay: hookOverlay,
+      ...(characterFormat ? { character_format: characterFormat } : {}),
+      ...(retriesStory && storySource.story_settings ? { story_settings: storySource.story_settings } : {}),
     },
   });
   if (!charge.ok) return { ok: false, error: charge.error };
@@ -491,8 +572,16 @@ export async function retryVideoGeneration(
       musicSettings: source.music_settings,
       captionStyleId: source.caption_style_id,
       captionSettings: normalizeCaptionSettings(source.caption_settings),
-      transitionPreset: source.transition_preset,
+      transitionPreset,
       transformPreset: source.transform_preset,
+      pipelineVersion,
+      ...(pipelineVersion === 2 && source.voice_engine
+        ? { voiceEngine: source.voice_engine, prunaVoice: source.pruna_voice, prunaVoiceLanguage: source.pruna_voice_language }
+        : {}),
+      sceneSound: source.scene_sound !== false,
+      ...(characterFormat ? { characterFormat } : {}),
+      transitionSound,
+      hookOverlay,
     });
     return { ok: true, generationId };
   } catch (err) {

@@ -10,6 +10,7 @@ import {
   Img,
   Loop,
   OffthreadVideo,
+  Sequence,
   interpolate,
   spring,
   useCurrentFrame,
@@ -37,6 +38,18 @@ export const Scene: React.FC<{
   transformPreset?: VisualTransformPresetId | null;
   animation: SceneAnimation;
   durationInFrames: number;
+  /** Pipeline v2: gentler entrance/drift so 2MP stills stay sharp. */
+  refined?: boolean;
+  /** Pipeline v2: frames (relative to this scene's sequence) to punch in on. */
+  emphasisFrames?: number[];
+  /** Pipeline v2: the clip's own ambient sound level (muted when absent). */
+  ambientVolume?: number;
+  /** Pipeline v2 presenter take: start the clip this many frames in. */
+  videoStartFrom?: number;
+  /** Pipeline v2 presenter shot crop. */
+  reframe?: { scale: number; focalX: number; focalY: number };
+  /** v2 3D Story speaking clip: hold frame 0 this long, then play in real time. */
+  videoLeadFrames?: number;
 }> = ({
   directedMotion,
   sourceType,
@@ -51,6 +64,12 @@ export const Scene: React.FC<{
   transformPreset,
   animation,
   durationInFrames,
+  refined = false,
+  emphasisFrames,
+  ambientVolume,
+  videoStartFrom,
+  reframe,
+  videoLeadFrames,
 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -67,9 +86,9 @@ export const Scene: React.FC<{
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
   });
-  const drift = 1.04 + driftProgress * 0.04;
+  const drift = refined ? 1.03 + driftProgress * 0.03 : 1.04 + driftProgress * 0.04;
 
-  const transform = `${buildTransform(animation, intro, drift)} ${buildMotionTransform({
+  const transform = `${buildTransform(animation, intro, drift, refined)} ${buildMotionTransform({
     preset: transformPreset,
     frame,
     durationInFrames,
@@ -85,8 +104,11 @@ export const Scene: React.FC<{
         ),
   );
 
+  const punch = emphasisPunchScale(frame, emphasisFrames);
+
   return (
     <AbsoluteFill style={{ backgroundColor: "#000000", overflow: "hidden" }}>
+      <AbsoluteFill style={punch > 1 ? { transform: `scale(${punch})` } : undefined}>
       {sourceType === "video" && videoUrl ? (
         videoShouldLoop ? (
           <LoopedSceneVideo
@@ -98,12 +120,31 @@ export const Scene: React.FC<{
           />
         ) : (
           <Freeze frame={Math.max(0, (videoPlayFrames ?? durationInFrames) - 1)} active={Boolean(videoHoldFrames && frame >= (videoPlayFrames ?? durationInFrames))}>
-            <SceneVideo
-              fallbackImageUrl={imageUrl}
-              src={videoUrl}
-              muted={videoMuted}
-              playbackRate={videoPlaybackRate}
-            />
+            {videoLeadFrames && videoLeadFrames > 0 ? (
+              // Frozen on the clip's first frame through the lead-in, then real time.
+              <Freeze frame={videoLeadFrames} active={frame < videoLeadFrames}>
+                <Sequence from={videoLeadFrames} layout="none">
+                  <SceneVideo
+                    fallbackImageUrl={imageUrl}
+                    src={videoUrl}
+                    muted={ambientVolume ? false : videoMuted}
+                    volume={ambientVolume}
+                    playbackRate={videoPlaybackRate}
+                    reframe={reframe}
+                  />
+                </Sequence>
+              </Freeze>
+            ) : (
+              <SceneVideo
+                fallbackImageUrl={imageUrl}
+                src={videoUrl}
+                muted={ambientVolume ? false : videoMuted}
+                volume={ambientVolume}
+                playbackRate={videoPlaybackRate}
+                startFrom={videoStartFrom}
+                reframe={reframe}
+              />
+            )}
           </Freeze>
         )
       ) : (
@@ -126,20 +167,46 @@ export const Scene: React.FC<{
           }}
         />
       )}
+      </AbsoluteFill>
     </AbsoluteFill>
   );
 };
 
+const PUNCH_ATTACK_FRAMES = 3;
+const PUNCH_RELEASE_FRAMES = 9;
+const PUNCH_DEPTH = 0.05;
+
+/** Quick push-in on an emphasised word: fast attack, eased release. */
+export function emphasisPunchScale(frame: number, emphasisFrames?: number[]): number {
+  if (!emphasisFrames?.length) return 1;
+  let amount = 0;
+  for (const start of emphasisFrames) {
+    const t = frame - start;
+    if (t < 0 || t >= PUNCH_ATTACK_FRAMES + PUNCH_RELEASE_FRAMES) continue;
+    const value = t < PUNCH_ATTACK_FRAMES
+      ? (t + 1) / PUNCH_ATTACK_FRAMES
+      : 1 - ((t - PUNCH_ATTACK_FRAMES) / PUNCH_RELEASE_FRAMES) ** 2;
+    amount = Math.max(amount, value);
+  }
+  return 1 + PUNCH_DEPTH * Math.max(0, Math.min(1, amount));
+}
+
 function SceneVideo({
   src,
   muted,
+  volume,
   playbackRate,
   fallbackImageUrl,
+  startFrom,
+  reframe,
 }: {
   src: string;
   muted: boolean;
+  volume?: number;
   playbackRate: number;
   fallbackImageUrl?: string;
+  startFrom?: number;
+  reframe?: { scale: number; focalX: number; focalY: number };
 }): React.ReactElement {
   const [failed, setFailed] = useState(false);
   const style: React.CSSProperties = {
@@ -149,7 +216,8 @@ function SceneVideo({
     width: "100%",
     height: "100%",
     objectFit: "cover",
-    transform: "scale(1.01)",
+    transform: reframe ? `scale(${Math.max(1.01, reframe.scale)})` : "scale(1.01)",
+    ...(reframe ? { transformOrigin: `${reframe.focalX * 100}% ${reframe.focalY * 100}%` } : {}),
   };
   if (failed && fallbackImageUrl) {
     return <Img src={fallbackImageUrl} style={style} />;
@@ -158,6 +226,8 @@ function SceneVideo({
     <OffthreadVideo
       src={src}
       muted={muted}
+      {...(volume !== undefined && !muted ? { volume } : {})}
+      {...(startFrom ? { startFrom: Math.max(0, Math.round(startFrom)) } : {})}
       playbackRate={playbackRate}
       // Large remote MP4s can take longer than the 30s default to reach their
       // first frame inside a Lambda chunk; retry before giving up.
@@ -202,22 +272,28 @@ function buildTransform(
   animation: SceneAnimation,
   intro: number,
   drift: number,
+  refined = false,
 ): string {
   const clamped = Math.max(0, Math.min(1, intro));
+  // v2 caps the entrance zoom at 1.10 (was 1.18) and the slide at 8%: large
+  // up-scales visibly soften still images.
+  const zoomStart = refined ? 1.1 : 1.18;
+  const zoomTravel = refined ? 0.08 : 0.14;
+  const slide = refined ? 8 : 12;
   switch (animation) {
     case "fadeIn":
       // No translate; just a tiny scale settle for life.
       return `scale(${1.02 + (drift - 1)})`;
     case "zoomIn": {
-      const scale = 1.18 - 0.14 * clamped + (drift - 1) * 0.5;
+      const scale = zoomStart - zoomTravel * clamped + (drift - 1) * 0.5;
       return `scale(${scale})`;
     }
     case "slideUp": {
-      const yPct = (1 - clamped) * 12;
+      const yPct = (1 - clamped) * slide;
       return `translate3d(0, ${yPct}%, 0) scale(${drift})`;
     }
     case "slideDown": {
-      const yPct = -(1 - clamped) * 12;
+      const yPct = -(1 - clamped) * slide;
       return `translate3d(0, ${yPct}%, 0) scale(${drift})`;
     }
   }

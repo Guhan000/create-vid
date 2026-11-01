@@ -10,6 +10,9 @@ import { scriptResponseFormat } from "./schema";
 import { attachProductionPlan, createStoryOutline } from "./plan-script";
 import { observeScriptModel, type ScriptObserver } from "./telemetry";
 import { analyzeVideoInput, type VideoInputAnalysis } from "./analyze-input";
+import { genreScriptDirection, resolveVideoGenre, type VideoGenreChoice } from "@/lib/video-genres/catalog";
+import { strengthenHook } from "./hook-pass";
+import { workloadReasoning } from "./model-config";
 
 type SpokenWordBudget = {
   min: number;
@@ -123,11 +126,39 @@ function presenterBudgetFactor(visualMode: VisualMode, durationSeconds: ScriptPa
   return 1;
 }
 
+/**
+ * Pipeline v2 natural duration: the target stays the aim, but the accepted
+ * range spans ±NATURAL_BUDGET_SECONDS of speech (inside the renderer's ±7s
+ * window) so a complete story is never trimmed or padded to an exact second.
+ * Presenter modes keep fixed per-scene slots until their single-take path.
+ */
+const NATURAL_BUDGET_SECONDS = 6;
+
+function naturalizeBudget(budget: SpokenWordBudget, durationSeconds: ScriptPackDuration): SpokenWordBudget {
+  const perSecond = budget.target / durationSeconds;
+  return {
+    min: Math.min(budget.min, Math.round(perSecond * (durationSeconds - NATURAL_BUDGET_SECONDS))),
+    target: budget.target,
+    max: Math.max(budget.max, Math.round(perSecond * (durationSeconds + NATURAL_BUDGET_SECONDS))),
+  };
+}
+
 function spokenWordBudget(
   durationSeconds: ScriptPackDuration,
   visualMode: VisualMode = "generated",
   locale = "en-US",
   pace: NarrationPace = "standard",
+  natural = false,
+): SpokenWordBudget {
+  const fixed = fixedSpokenWordBudget(durationSeconds, visualMode, locale, pace);
+  return natural && !isPresenterVisualMode(visualMode) ? naturalizeBudget(fixed, durationSeconds) : fixed;
+}
+
+function fixedSpokenWordBudget(
+  durationSeconds: ScriptPackDuration,
+  visualMode: VisualMode,
+  locale: string,
+  pace: NarrationPace,
 ): SpokenWordBudget {
   const profile = narrationProfile(locale);
   // Presenter clips have their own tail buffers; the voice director only
@@ -154,8 +185,9 @@ function sceneWordBudget(
   visualMode: VisualMode,
   locale = "en-US",
   pace: NarrationPace = "standard",
+  natural = false,
 ): SceneWordBudget {
-  const budget = spokenWordBudget(durationSeconds, visualMode, locale, pace);
+  const budget = spokenWordBudget(durationSeconds, visualMode, locale, pace, natural);
   const slotSeconds = durationSeconds / sceneCount;
   const min = Math.max(4, Math.floor(budget.min / sceneCount));
   const target = Math.max(min, Math.round(budget.target / sceneCount));
@@ -168,8 +200,9 @@ function sceneWordRange(
   sceneCount: number,
   visualMode: VisualMode,
   pace: NarrationPace = "standard",
+  natural = false,
 ): string {
-  const budget = sceneWordBudget(durationSeconds, sceneCount, visualMode, "en-US", pace);
+  const budget = sceneWordBudget(durationSeconds, sceneCount, visualMode, "en-US", pace, natural);
   return `${budget.min}-${budget.max}`;
 }
 
@@ -179,8 +212,9 @@ function scriptBudgetMismatch(
   visualMode: VisualMode,
   locale = "en-US",
   pace: NarrationPace = "standard",
+  natural = false,
 ): string | null {
-  const budget = spokenWordBudget(durationSeconds, visualMode, locale, pace);
+  const budget = spokenWordBudget(durationSeconds, visualMode, locale, pace, natural);
   const fullScriptWords = countNarrationUnits(script.fullVoiceoverScript, locale);
   const sceneWords = countNarrationUnits(script.scenes.map((scene) => scene.voiceover).join(" "), locale);
   const range = `${budget.min}-${budget.max}`;
@@ -190,6 +224,7 @@ function scriptBudgetMismatch(
     visualMode,
     locale,
     pace,
+    natural,
   );
 
   if (fullScriptWords < budget.min || fullScriptWords > budget.max) {
@@ -269,8 +304,9 @@ function fitOverlongScriptToBudget(
   durationSeconds: ScriptPackDuration,
   visualMode: VisualMode,
   pace: NarrationPace = "standard",
+  natural = false,
 ): VideoScriptPack {
-  const budget = spokenWordBudget(durationSeconds, visualMode, "en-US", pace);
+  const budget = spokenWordBudget(durationSeconds, visualMode, "en-US", pace, natural);
   const sceneWords = countSpokenWords(
     script.scenes.map((scene) => scene.voiceover).join(" "),
   );
@@ -345,9 +381,10 @@ function normalizeLocalizedScriptTiming(
   visualMode: VisualMode,
   locale: string,
   pace: NarrationPace = "standard",
+  natural = false,
 ): VideoScriptPack | null {
-  const budget = spokenWordBudget(durationSeconds, visualMode, locale, pace);
-  const perSceneBudget = sceneWordBudget(durationSeconds, script.scenes.length, visualMode, locale, pace);
+  const budget = spokenWordBudget(durationSeconds, visualMode, locale, pace, natural);
+  const perSceneBudget = sceneWordBudget(durationSeconds, script.scenes.length, visualMode, locale, pace, natural);
   const segmenter = new Intl.Segmenter(locale, { granularity: "word" });
   const trimToUnits = (text: string, maxUnits: number): string => {
     const words = [...segmenter.segment(text)].filter((part) => part.isWordLike);
@@ -399,11 +436,13 @@ function buildSystemPrompt(
   enhancedNarration = false,
   delivery: VideoInputAnalysis["delivery"] = "story",
   pace: NarrationPace = "standard",
+  naturalDuration = false,
 ): string {
-  const budget = spokenWordBudget(durationSeconds, visualMode, locale, pace);
+  const natural = naturalDuration && !isPresenterVisualMode(visualMode);
+  const budget = spokenWordBudget(durationSeconds, visualMode, locale, pace, natural);
   const wordRange = `${budget.min}-${budget.max}`;
-  const perSceneBudget = sceneWordBudget(durationSeconds, sceneCount, visualMode, locale, pace);
-  const perSceneRange = locale.startsWith("en") ? sceneWordRange(durationSeconds, sceneCount, visualMode, pace) : `${perSceneBudget.min}-${perSceneBudget.max}`;
+  const perSceneBudget = sceneWordBudget(durationSeconds, sceneCount, visualMode, locale, pace, natural);
+  const perSceneRange = locale.startsWith("en") ? sceneWordRange(durationSeconds, sceneCount, visualMode, pace, natural) : `${perSceneBudget.min}-${perSceneBudget.max}`;
   return [
     "You write structured short-form vertical video (TikTok, Reels, YouTube Shorts) scripts.",
     enhancedNarration
@@ -419,12 +458,19 @@ function buildSystemPrompt(
       : '{"title":string,"fullVoiceoverScript":string,"scenes":[{"index":number,"voiceover":string,"imagePrompt":string}]}',
     `Rules:`,
     `- scenes: exactly ${sceneCount} objects, with index 1 through ${sceneCount} in order.`,
-    `- Runtime is selected by the user and is non-negotiable: ${durationSeconds} seconds.`,
+    natural
+      ? `- Target runtime: about ${durationSeconds} seconds. The finished video follows the narration and may run anywhere from ${durationSeconds - 7} to ${durationSeconds + 7} seconds, so tell the complete story with a real ending: never cut an idea short or pad to hit an exact second.`
+      : `- Runtime is selected by the user and is non-negotiable: ${durationSeconds} seconds.`,
     isPresenterVisualMode(visualMode)
       ? `- fullVoiceoverScript: one continuous narration suitable for presenter TTS, ${wordRange} spoken words total, aiming near ${budget.target} words. This budget leaves a small end buffer so every talking-video scene can finish its final word cleanly.`
       : `- fullVoiceoverScript: one continuous narration suitable for voiceover/TTS, ${wordRange} spoken words total, aiming near ${budget.target} words.`,
     `- Never make the script longer because the creative brief is long. Compress, prioritize, and omit weaker details so the spoken word count stays inside ${wordRange}.`,
-    `- If the brief is short, expand only enough to reach the selected duration. Do not pad with filler.`,
+    natural
+      ? `- If the brief is short, expand only enough to tell it well near the target. Do not pad with filler.`
+      : `- If the brief is short, expand only enough to reach the selected duration. Do not pad with filler.`,
+    natural
+      ? `- End on a satisfying final line (payoff, reveal or takeaway) that lands as the last spoken words; no trailing call to wait or abrupt stop.`
+      : null,
     `- Keep a natural conversational pace with short speakable sentences and room for breath. Do not depend on rushed delivery, long theatrical pauses, or artificially slowed TTS to fill the runtime.`,
     `- Each scene voiceover is one beat of the same narration; read in order they must flow naturally and together match fullVoiceoverScript.`,
     isPresenterVisualMode(visualMode)
@@ -461,8 +507,10 @@ function buildUserPrompt(params: {
   generationId?: string | null;
   narrationLocale?: string;
   narrationPace?: NarrationPace;
+  naturalDuration?: boolean;
   analysis: VideoInputAnalysis;
 }): string {
+  const natural = Boolean(params.naturalDuration) && !isPresenterVisualMode(params.visualMode);
   const stylePrompt = buildVideoStylePrompt(params.videoStyle);
   const styleLabel = getVideoStyleLabel(params.videoStyle);
   const styleLine = stylePrompt
@@ -477,13 +525,14 @@ function buildUserPrompt(params: {
       : isPresenterVisualMode(params.visualMode)
         ? "Before writing scene directions, mentally define one presenter bible: identity, silhouette, wardrobe/materials, palette, lighting direction, camera family, and speaking style. Every scene direction should preserve that bible while adding a clear beat-specific expression, gesture, motion, or camera emphasis."
       : "Before writing scene prompts, mentally define a visual bible for the whole video: recurring subject traits, setting motifs, palette, lighting, lens, texture, and mood. Bake those details into each imagePrompt so generated images continue from one another.";
-  const budget = spokenWordBudget(params.durationSeconds, params.visualMode, params.narrationLocale, params.narrationPace);
+  const budget = spokenWordBudget(params.durationSeconds, params.visualMode, params.narrationLocale, params.narrationPace, natural);
   const perSceneBudget = sceneWordBudget(
     params.durationSeconds,
     params.sceneCount,
     params.visualMode,
     params.narrationLocale,
     params.narrationPace,
+    natural,
   );
   const budgetLine = `Spoken narration budget: ${budget.min}-${budget.max} total words, target ${budget.target}. This limit overrides the length of the user's prompt.`;
   const presenterTimingLine =
@@ -499,7 +548,9 @@ function buildUserPrompt(params: {
   if (params.scriptMode || params.analysis.sourceKind === "narration") {
     return [
       `The user provided source narration. Preserve its wording, ${params.analysis.delivery} format, point of view, order, tone, and specific details wherever possible.`,
-      `Make only the minimum edits needed for natural delivery at ${params.durationSeconds} seconds: condense if too long, expand lightly if too short. Never change the core meaning.`,
+      natural
+        ? `Make only the minimum edits needed for natural delivery at about ${params.durationSeconds} seconds (anything from ${params.durationSeconds - 7} to ${params.durationSeconds + 7} seconds is fine): condense only if clearly too long, expand lightly only if clearly too short. Never change the core meaning.`
+        : `Make only the minimum edits needed for natural delivery at ${params.durationSeconds} seconds: condense if too long, expand lightly if too short. Never change the core meaning.`,
       analysisLine,
       uniquenessLine,
       budgetLine,
@@ -516,7 +567,7 @@ function buildUserPrompt(params: {
   }
 
   return [
-    `Write a ${params.analysis.delivery === "story" ? "chronological story" : "direct voiceover"} from this creative brief for a ${params.durationSeconds}-second short-form video.`,
+    `Write a ${params.analysis.delivery === "story" ? "chronological story" : "direct voiceover"} from this creative brief for ${natural ? "an about " : "a "}${params.durationSeconds}-second short-form video.`,
     analysisLine,
     uniquenessLine,
     budgetLine,
@@ -551,6 +602,12 @@ export async function generateVideoScriptPack(params: {
   narrationLocale?: string;
   /** "directed" for faceless (voice director narration); budgets differ by pace. */
   narrationPace?: NarrationPace;
+  /** Pipeline v2: aim at the target but accept target ± 6s of speech. */
+  naturalDuration?: boolean;
+  /** 2 = quality pipeline: genre presets, reasoning, hook check. */
+  pipelineVersion?: 1 | 2;
+  /** User genre choice (v2); "auto" uses the detected genre. */
+  genre?: VideoGenreChoice | null;
 }): Promise<VideoScriptPack> {
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey?.trim()) {
@@ -560,24 +617,37 @@ export async function generateVideoScriptPack(params: {
   const sceneCount = requiredSceneCount(params.durationSeconds);
   const visualMode = params.visualMode ?? "generated";
   const pace = params.narrationPace ?? "standard";
+  const natural = Boolean(params.naturalDuration);
   const profile = narrationProfile(params.narrationLocale);
   const model = params.modelOverride ?? scriptModel();
+  const quality = params.pipelineVersion === 2;
   const analysis = await analyzeVideoInput({
     prompt: params.prompt, scriptMode: params.scriptMode, locale: profile.locale,
     durationSeconds: params.durationSeconds, modelOverride: model, observe: params.observe,
+    detectGenre: quality,
   });
+  const resolvedGenre = quality ? resolveVideoGenre(params.genre, analysis.genre) : undefined;
+  const genreDirection = quality ? genreScriptDirection(resolvedGenre) : [];
+  const recurringSubject = quality && analysis.recurringSubject && analysis.recurringSubject !== "none specified"
+    ? analysis.recurringSubject.slice(0, 300) : null;
   const planningEnabled = params.planningEligible !== false && process.env.VIDEO_SCRIPT_PLANNING_ENABLED === "true";
   const storyOutline = planningEnabled ? await createStoryOutline({
     prompt: params.prompt, scriptMode: params.scriptMode, durationSeconds: params.durationSeconds,
     locale: profile.locale, videoStyle: params.videoStyle, observe: params.observe, analysis,
   }) : null;
-  const finish = (script: VideoScriptPack) => {
-    const result = { ...script, narrationLocale: profile.locale, scriptModel: model };
-    if (!planningEnabled) return Promise.resolve(result);
-    if (!storyOutline) return Promise.resolve({ ...result, planningStatus: "failed" as const, productionPlan: null });
+  const finish = async (draft: VideoScriptPack) => {
+    // v2: a weak opening gets one targeted rewrite before planning.
+    const script = quality
+      ? await strengthenHook({ script: draft, locale: profile.locale, genre: resolvedGenre, observe: params.observe })
+      : draft;
+    const result = { ...script, narrationLocale: profile.locale, scriptModel: model,
+      ...(quality ? { genre: resolvedGenre, recurringSubject } : {}) };
+    if (!planningEnabled) return result;
+    if (!storyOutline) return { ...result, planningStatus: "failed" as const, productionPlan: null };
     return attachProductionPlan(result,
       { durationSeconds: params.durationSeconds, locale: profile.locale, visualMode,
-        videoStyle: params.videoStyle, mediaMode: params.mediaMode, aspect: params.aspect, observe: params.observe, storyOutline });
+        videoStyle: params.videoStyle, mediaMode: params.mediaMode, aspect: params.aspect, observe: params.observe, storyOutline,
+        ...(quality ? { reasoning: workloadReasoning("shot_planner") } : {}) });
   };
   const aiContext = createAiObservabilityContext({
     sessionId: params.generationId ? `generation-${params.generationId}` : undefined,
@@ -598,6 +668,7 @@ export async function generateVideoScriptPack(params: {
         analysis,
       }),
       storyOutline ? `STORY OUTLINE (creative direction, not spoken text; preserve its arc and continuity):\n${JSON.stringify(storyOutline)}` : null,
+      genreDirection.length ? ["", "GENRE DIRECTION (structure and tone; the brief stays the source of truth):", ...genreDirection].join("\n") : null,
       revisionNote
         ? [
             "",
@@ -612,21 +683,20 @@ export async function generateVideoScriptPack(params: {
 
     const startedAt = Date.now();
     const completion = await openai.chat.completions.create({
-      ...textRequestOptions(model, 4096),
-      store: false,
-      temperature:
+      ...textRequestOptions(
+        model,
+        4096,
+        quality ? workloadReasoning("video_script") : "none",
         isPresenterVisualMode(visualMode)
-          ? attempt === 0
-            ? 0.68
-            : 0.35
-          : attempt === 0
-            ? 0.62
-            : 0.3,
+          ? attempt === 0 ? 0.68 : 0.35
+          : attempt === 0 ? 0.62 : 0.3,
+      ),
+      store: false,
       response_format: scriptResponseFormat(visualMode === "stock"),
       messages: [
         {
           role: "system",
-          content: buildSystemPrompt(sceneCount, params.durationSeconds, visualMode, profile.locale, Boolean(storyOutline), analysis.delivery, pace),
+          content: buildSystemPrompt(sceneCount, params.durationSeconds, visualMode, profile.locale, Boolean(storyOutline), analysis.delivery, pace, natural),
         },
         {
           role: "user",
@@ -670,13 +740,13 @@ export async function generateVideoScriptPack(params: {
       revisionNote = "Follow the required schema with non-empty scenes indexed sequentially from 1.";
       continue;
     }
-    const mismatch = scriptBudgetMismatch(script, params.durationSeconds, visualMode, profile.locale, pace);
+    const mismatch = scriptBudgetMismatch(script, params.durationSeconds, visualMode, profile.locale, pace, natural);
     if (!mismatch) {
       return finish(script);
     }
     lastParsed = script;
     if (profile.language !== "en") localizedDrafts.push(script);
-    revisionNote = `${mismatch} The final narration and the combined scene voiceovers must both fit the selected ${params.durationSeconds}-second duration. For presenter mode, fix every individual scene duration by rewriting the scene voiceovers to the exact per-scene word budget.`;
+    revisionNote = `${mismatch} The final narration and the combined scene voiceovers must both fit the ${natural ? "word range for the about " : "selected "}${params.durationSeconds}-second duration. For presenter mode, fix every individual scene duration by rewriting the scene voiceovers to the exact per-scene word budget.`;
   }
 
   if (lastParsed) {
@@ -684,7 +754,7 @@ export async function generateVideoScriptPack(params: {
       // The last revision can be worse than an earlier valid draft. Prefer the
       // newest draft that can be bounded without leaving severely short scenes.
       for (const draft of localizedDrafts.reverse()) {
-        const fitted = normalizeLocalizedScriptTiming(draft, params.durationSeconds, visualMode, profile.locale, pace);
+        const fitted = normalizeLocalizedScriptTiming(draft, params.durationSeconds, visualMode, profile.locale, pace, natural);
         if (fitted) return finish(fitted);
       }
       throw new Error("Narration could not fit the selected locale's duration budget. Try a shorter brief.");
@@ -695,6 +765,7 @@ export async function generateVideoScriptPack(params: {
       visualMode,
       "en-US",
       pace,
+      natural,
     );
     if (isPresenterVisualMode(visualMode) && mismatch) {
       return finish(normalizePresenterScriptTiming(lastParsed, params.durationSeconds));
@@ -704,6 +775,7 @@ export async function generateVideoScriptPack(params: {
       params.durationSeconds,
       visualMode,
       pace,
+      natural,
     ));
   }
   throw lastError ?? new Error("OpenAI could not generate a valid script response.");

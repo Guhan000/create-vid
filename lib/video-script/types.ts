@@ -23,4 +23,8 @@ export type VideoScriptPack = {
   title: string;
   fullVoiceoverScript: string;
   scenes: VideoScriptScene[];
+  /** Pipeline v2: genre the script was written for. */
+  genre?: import("../video-genres/catalog").ResolvedVideoGenre;
+  /** Pipeline v2: subject recurring across the story (drives the continuity sheet). */
+  recurringSubject?: string | null;
 };

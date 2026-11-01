@@ -9,7 +9,8 @@ import type {
   LambdaRenderResult,
 } from "@/lib/remotion/render-lambda";
 import type { MainVideoInputProps } from "@/lib/remotion/types";
-import type { VisualTransitionPresetId } from "@/lib/remotion/transitions";
+import type { TransitionSelectionId, VisualTransitionPresetId } from "@/lib/remotion/transitions";
+import type { RenderGrade } from "@/lib/remotion/types";
 import type { VisualTransformPresetId } from "@/lib/remotion/transforms";
 import type { SceneImageResult } from "@/lib/scene-images/persist-scene-image";
 import type {
@@ -70,9 +71,22 @@ export type VideoGenerationWorkflowPayload = {
   musicSettings?: MusicSettings | null;
   captionStyleId: string | null;
   captionSettings?: CaptionSettings | null;
-  transitionPreset?: VisualTransitionPresetId | null;
+  /** Stored selection: a concrete preset or "auto" (resolved at render). */
+  transitionPreset?: TransitionSelectionId | null;
   transformPreset?: VisualTransformPresetId | null;
   aspect: VideoGenerationAspect;
+  /** Fixed at insert; absent on payloads queued before pipeline v2 shipped. */
+  pipelineVersion?: 1 | 2;
+  transitionSound?: boolean;
+  hookOverlay?: boolean;
+  /** v2 UGC/3D: who speaks the take (Pruna's own voice or ElevenLabs audio). */
+  voiceEngine?: "elevenlabs" | "pruna";
+  prunaVoice?: string | null;
+  prunaVoiceLanguage?: string | null;
+  /** v2 Full AI: mix generated ambient sound under the narration. */
+  sceneSound?: boolean;
+  /** v2 3D: "story" = shot-based animated story; absent/"talking" = single take. */
+  characterFormat?: import("@/lib/character-story/settings").CharacterFormat | null;
 };
 
 export type VideoWorkflowStepCategory =
@@ -178,7 +192,33 @@ export type VideoWorkflowExecutorRequest =
         imageQuality?: VideoGenerationImageQualityId | null;
         imageModelId?: VideoWorkflowImageModelId;
         referenceImages?: string[];
+        /** v2 3D single take: frame with room for closer crops. */
+        singleTake?: boolean;
+        /** v2 faceless: condition on the continuity character sheet. */
+        pipelineVersion?: 1 | 2;
       };
+    }
+  | {
+      action: "generate_presenter_take";
+      /** UGC passes avatarPresetId (resolved by the executor); 3D passes imageUrl. */
+      payload: Omit<Parameters<typeof import("@/lib/scene-videos/persist-presenter-take").generateAndPersistPresenterTake>[0], "imageUrl"> & {
+        imageUrl?: string;
+        avatarPresetId?: string | null;
+      };
+    }
+  | {
+      action: "transcribe_presenter_take";
+      payload: { takeUrl: string; languageCode?: string };
+    }
+  | {
+      /** 3D Story: plan the shots and make one character sheet per character. */
+      action: "prepare_story_plan";
+      payload: { generationId: string; script: VideoScriptPack };
+    }
+  | {
+      /** 3D Story: one speaking or action clip (Pro Reference, character sheets). */
+      action: "generate_story_shot";
+      payload: Parameters<typeof import("@/lib/character-story/shot-video").generateAndPersistStoryShot>[0];
     }
   | {
       action: "persist_images_start_videoing";
@@ -210,6 +250,11 @@ export type VideoWorkflowExecutorRequest =
         videoStyle: string | null;
         durationSeconds: number;
         resolution: VideoWorkflowVideoResolution;
+        /** Pipeline v2: clip position/count when one scene needs several clips. */
+        partIndex?: number;
+        partCount?: number;
+        pipelineVersion?: 1 | 2;
+        aspect?: VideoGenerationAspect;
       };
     }
   | {
@@ -224,13 +269,16 @@ export type VideoWorkflowExecutorRequest =
         targetDurationSeconds: number;
         excludeSourceIds: string[];
         providerOrder: Array<"pexels" | "pixabay">;
+        partIndex?: number;
       };
     }
   | {
       action: "resolve_gameplay_video";
       payload: {
         gameplayClipId: string | null | undefined;
-        durationSeconds: 30 | 60 | 90;
+        durationSeconds: number;
+        /** Pipeline v2: position in the chained clip list. */
+        partIndex?: number;
       };
     }
   | {
@@ -239,6 +287,7 @@ export type VideoWorkflowExecutorRequest =
         generationId: string;
         script: VideoScriptPack;
         video: SceneVideoResult;
+        parts?: SceneVideoResult[];
       };
     }
   | {
@@ -314,6 +363,16 @@ export type VideoWorkflowExecutorRequest =
         syncSceneVideoToTarget?: boolean;
         loopSceneVideo?: boolean;
         sceneTimingMode?: "transcript" | "equal" | "scene_duration";
+        pipelineVersion?: 1 | 2;
+        fps?: number;
+        hookText?: string | null;
+        emphasisPhrases?: string[];
+        transitionSound?: boolean;
+        grade?: RenderGrade | null;
+        transitionBetweenParts?: boolean;
+        presenterTake?: boolean;
+        sceneSound?: boolean;
+        characterStory?: boolean;
       };
     }
   | {

@@ -36,9 +36,22 @@ import type {
   RenderBackgroundMusic,
   MainVideoInputProps,
   RenderCaptionChunk,
+  RenderGrade,
   RenderScene,
   SceneAnimation,
 } from "@/lib/remotion/types";
+import { leadingSilenceTrimSeconds, naturalOutputSeconds, shiftTranscript } from "@/lib/video-workflow/natural-timing";
+import type { AlignedScene as TimedScene } from "@/lib/remotion/scene-alignment";
+import {
+  emphasisPunchFrames,
+  findEmphasisWordGroups,
+  hookOverlayText,
+  presetFramesAt,
+  presenterShots,
+  AMBIENT_SCENE_VOLUME,
+  sceneTransitionAt,
+  transitionSoundEffects,
+} from "@/lib/remotion/v2-effects";
 import type {
   VideoGenerationAspectId,
   VideoGenerationScene,
@@ -76,7 +89,36 @@ export type BuildInputPropsInput = {
   syncSceneVideoToTarget?: boolean;
   loopSceneVideo?: boolean;
   sceneTimingMode?: "transcript" | "equal" | "scene_duration";
+  /** 2 = quality pipeline. Everything below only applies to v2. */
+  pipelineVersion?: 1 | 2;
+  /** Composition frame rate (v2 renders Pruna modes at 24fps). */
+  fps?: number;
+  /** Opening hook card text (already chosen by the pipeline), or null. */
+  hookText?: string | null;
+  /** Production-plan emphasis phrases for punch-ins and keyword captions. */
+  emphasisPhrases?: string[];
+  /** Transition sound effects toggle (row `transition_sound`). */
+  transitionSound?: boolean;
+  grade?: RenderGrade | null;
+  /** v2: also transition between a scene's chained clips (gameplay joins). */
+  transitionBetweenParts?: boolean;
+  /**
+   * v2 UGC/3D: the single scene is one continuous presenter take. It is cut
+   * into reframed shots and its own audio becomes the voice track.
+   */
+  presenterTake?: boolean;
+  /**
+   * v2 3D Story: speaking clips lip-sync to narration slices cut at exact
+   * timeline positions, so the narration is never trimmed or shifted.
+   */
+  characterStory?: boolean;
+  /** v2: mix generated clips' ambient sound under the narration (default on). */
+  sceneSound?: boolean;
 };
+
+const HOOK_SECONDS = 2.2;
+const MUSIC_FADE_IN_SECONDS = 0.5;
+const MUSIC_FADE_OUT_SECONDS = 1.5;
 
 function resolveBackgroundMusic(
   musicTrackId: string | null,
@@ -203,6 +245,193 @@ function alignScenesToSceneDurations(
 }
 
 /**
+ * v2 render length. Narrated modes end at the last spoken word plus a short
+ * hold; presenter modes (audio inside the clips) run for their clips' length.
+ */
+function naturalRenderSeconds(input: BuildInputPropsInput): number {
+  if (input.sceneTimingMode === "equal" || input.sceneTimingMode === "scene_duration") {
+    const seconds = input.scenes.flatMap((scene) => scene.video
+      ? [scene.video, ...(scene.videoParts ?? [])].map((clip) => clip.sourceDurationSeconds ?? clip.durationSeconds)
+      : []);
+    if (seconds.length && seconds.every((value) => Number.isFinite(value) && value > 0)) {
+      return seconds.reduce((sum, value) => sum + value, 0);
+    }
+    return input.targetDurationSeconds;
+  }
+  return naturalOutputSeconds(input.transcript, input.targetDurationSeconds);
+}
+
+/** Slowest a v2 clip may play before it holds its last frame instead. */
+const MIN_NATURAL_PLAYBACK_RATE = 0.9;
+
+/**
+ * v2 clip fit: real-time playback trimmed by the window. A slightly short clip
+ * plays down to 0.9×; anything shorter plays at 0.9× and holds its final frame
+ * (the clip planners size clips so this is a rare fallback, never 0.25× slow-mo).
+ */
+export function fitNaturalClip(
+  clipSeconds: number | null | undefined,
+  frames: number,
+  fps: number,
+): { rate: number; playFrames?: number; holdFrames?: number } {
+  if (!clipSeconds || !Number.isFinite(clipSeconds) || clipSeconds <= 0 || frames <= 0) return { rate: 1 };
+  const needed = frames / fps;
+  if (clipSeconds >= needed - 0.5 / fps) return { rate: 1 };
+  const rate = clipSeconds / needed;
+  if (rate >= MIN_NATURAL_PLAYBACK_RATE) return { rate: Math.round(rate * 10_000) / 10_000 };
+  const playFrames = Math.max(1, Math.min(frames - 1, Math.floor((clipSeconds / MIN_NATURAL_PLAYBACK_RATE) * fps + 1e-6)));
+  return { rate: MIN_NATURAL_PLAYBACK_RATE, playFrames, holdFrames: frames - playFrames };
+}
+
+/** 3D Story speaking clip: always 1×, frozen through the lead-in, held if short. */
+export function fitLipSyncClip(
+  clipSeconds: number | null | undefined,
+  frames: number,
+  leadFrames: number,
+  fps: number,
+): { rate: number; playFrames?: number; holdFrames?: number } {
+  if (!clipSeconds || !Number.isFinite(clipSeconds) || clipSeconds <= 0 || frames <= 0) return { rate: 1 };
+  const playFrames = Math.floor(leadFrames + clipSeconds * fps + 1e-6);
+  return playFrames >= frames ? { rate: 1 } : { rate: 1, playFrames: Math.max(1, playFrames), holdFrames: frames - Math.max(1, playFrames) };
+}
+
+type V2Segment = {
+  scene: TimedScene;
+  sceneOrdinal: number;
+  part: number;
+  startFrame: number;
+  endFrame: number;
+  clipSeconds: number | null;
+  videoUrl: string | null;
+  muted: boolean;
+  ambient?: boolean;
+  continuousTake?: boolean;
+  reframe?: { scale: number; focalX: number; focalY: number };
+  /** 3D Story speaking clip: 1× playback anchored to its window (lip sync). */
+  lipSync?: boolean;
+};
+
+/**
+ * v2 scenes: each scene window is split across its clips (a long scene's
+ * extra shots, a second stock clip, chained gameplay), transitions are paired
+ * and centred on cuts, and clips play in real time.
+ */
+function buildV2RenderScenes(args: {
+  input: BuildInputPropsInput;
+  aligned: TimedScene[];
+  windows: { startFrame: number; endFrame: number }[];
+  fps: number;
+  edits?: EditDecisionList;
+}): RenderScene[] {
+  const { input, aligned, windows, fps, edits } = args;
+  const persistedByIndex = new Map(input.scenes.map((scene) => [scene.index, scene]));
+  const minPartFrames = Math.round(fps * 0.5);
+  // A join with a transition overlaps half of it into the outgoing clip; end
+  // that clip early by the same amount so it still plays at 1×.
+  const joinPreset = input.transitionBetweenParts ? input.transitionPreset ?? null : null;
+  const partReserve = joinPreset && joinPreset !== "off" ? Math.ceil(presetFramesAt(joinPreset, fps) / 2) : 0;
+  const segments: V2Segment[] = [];
+  const takeScene = input.presenterTake && aligned.length === 1 ? persistedByIndex.get(aligned[0].index) : undefined;
+  if (takeScene?.video) {
+    // One continuous take, cut into camera shots; its audio is the voice track.
+    for (const [part, shot] of presenterShots({
+      words: input.transcript.words, totalFrames: windows[0].endFrame, fps,
+    }).entries()) {
+      segments.push({ scene: aligned[0], sceneOrdinal: 0, part, startFrame: shot.startFrame, endFrame: shot.endFrame,
+        clipSeconds: null, videoUrl: takeScene.video.url, muted: true, continuousTake: true, reframe: shot.reframe });
+    }
+  }
+  if (!segments.length) aligned.forEach((scene, i) => {
+    const { startFrame, endFrame } = windows[i];
+    const persisted = persistedByIndex.get(scene.index);
+    const clips = input.preferSceneVideo && persisted?.video
+      ? [persisted.video, ...(persisted.videoParts ?? [])] : [];
+    if (clips.length <= 1) {
+      segments.push({ scene, sceneOrdinal: i, part: 0, startFrame, endFrame,
+        clipSeconds: scene.videoDurationSeconds, videoUrl: scene.videoUrl, muted: scene.videoMuted,
+        ambient: Boolean(persisted?.video?.ambientAudio),
+        ...(input.preferSceneVideo && persisted?.video?.windowSeconds ? { lipSync: true } : {}) });
+      return;
+    }
+    let cursor = startFrame;
+    for (let j = 0; j < clips.length; j++) {
+      const clip = clips[j];
+      // A Story speaking clip owns exactly its narration slice on the timeline.
+      const seconds = clip.windowSeconds ?? clip.sourceDurationSeconds ?? clip.durationSeconds;
+      const wanted = Math.max(1, (clip.windowSeconds ? Math.round(seconds * fps) : Math.floor(seconds * fps)) - partReserve);
+      const last = j === clips.length - 1 || cursor + wanted >= endFrame - minPartFrames;
+      const end = last ? endFrame : cursor + wanted;
+      segments.push({ scene, sceneOrdinal: i, part: j, startFrame: cursor, endFrame: end,
+        // Playback fitting uses the clip's real length (a slightly short clip holds its last frame).
+        clipSeconds: clip.sourceDurationSeconds ?? clip.durationSeconds,
+        videoUrl: clip.url, muted: clip.muted ?? true, ambient: Boolean(clip.ambientAudio),
+        ...(clip.windowSeconds ? { lipSync: true } : {}) });
+      cursor = end;
+      if (last) break;
+    }
+  });
+
+  const transitions = segments.map((segment, k) => {
+    if (k === 0) return null;
+    const previous = segments[k - 1];
+    const sameScene = previous.sceneOrdinal === segment.sceneOrdinal;
+    // Presenter shots are camera changes inside one take: they transition too.
+    if (sameScene && !input.transitionBetweenParts && !segment.continuousTake) return null;
+    const shot = sameScene ? undefined : edits?.shots[segment.sceneOrdinal];
+    const previousShot = sameScene ? undefined : edits?.shots[previous.sceneOrdinal];
+    return sceneTransitionAt(input.transitionPreset ?? null, {
+      startFrame: segment.startFrame,
+      previousSceneFrames: previous.endFrame - previous.startFrame,
+      nextSceneFrames: segment.endFrame - segment.startFrame,
+      carriesAudio: Boolean(input.preferSceneVideo) && (segment.muted === false || previous.muted === false),
+      hardCut: Boolean(shot && previousShot && shot.beatIndex === previousShot.beatIndex
+        && (shot.transition.kind === "cut" || shot.transition.kind === "match_cut")),
+    }, fps);
+  });
+
+  return segments.map((segment, k) => {
+    const window = segment.endFrame - segment.startFrame;
+    const rendered = window + (transitions[k]?.frames ?? 0) / 2 + (transitions[k + 1]?.frames ?? 0) / 2;
+    // Speaking clips never change speed: hold the first frame through the
+    // transition lead-in (the sequence starts half a transition early), play
+    // at 1× from the window start, and hold the last frame if they run short.
+    const lead = segment.lipSync ? Math.min(segment.startFrame, (transitions[k]?.frames ?? 0) / 2) : 0;
+    const fit = segment.lipSync
+      ? fitLipSyncClip(segment.clipSeconds, rendered, lead, fps)
+      : input.preferSceneVideo && !input.loopSceneVideo && !segment.continuousTake
+        ? fitNaturalClip(segment.clipSeconds, rendered, fps) : null;
+    const edit = edits?.shots[segment.sceneOrdinal];
+    const persisted = persistedByIndex.get(segment.scene.index);
+    return {
+      ...(edit ? { directedMotion: { ...inferStillMotion(edit.motion),
+        focalPoint: persisted?.image?.qualityReview?.focalPoint ?? edit.focalPoint,
+        intensity: edit.motionIntensity, focalSource: "provided" as const } } : {}),
+      ...(!edit && !input.preferSceneVideo && process.env.VIDEO_DIRECTED_STILL_MOTION_ENABLED === "true"
+        ? { directedMotion: inferStillMotion(segment.scene.imagePrompt, input.transformPreset) } : {}),
+      ...(fit?.holdFrames ? { videoPlayFrames: fit.playFrames, videoHoldFrames: fit.holdFrames } : {}),
+      ...(lead > 0 ? { videoLeadFrames: lead } : {}),
+      index: segment.scene.index,
+      sourceType: input.preferSceneVideo ? "video" as const : "image" as const,
+      imageUrl: segment.scene.imageUrl ?? "",
+      videoUrl: segment.videoUrl,
+      videoDurationSeconds: segment.clipSeconds,
+      videoPlaybackRate: fit?.rate ?? 1,
+      videoMuted: segment.muted,
+      videoShouldLoop: Boolean(input.loopSceneVideo),
+      transformPreset: input.preferSceneVideo
+        ? null
+        : normalizeVisualTransformPreset(input.transformPreset),
+      startFrame: segment.startFrame,
+      endFrame: segment.endFrame,
+      animation: pickSceneAnimation(segment.sceneOrdinal + segment.part),
+      transitionIn: transitions[k],
+      ...(segment.ambient && input.sceneSound !== false ? { ambientVolume: AMBIENT_SCENE_VOLUME } : {}),
+      ...(segment.continuousTake ? { continuousTake: true, reframe: segment.reframe } : {}),
+    };
+  });
+}
+
+/**
  * Pure orchestrator that turns the persisted generation data into a ready-to-
  * render Remotion input payload. Runs in the Inngest function (server side)
  * just before triggering the Lambda render.
@@ -212,26 +441,36 @@ export function buildMainVideoInputProps(
 ): MainVideoInputProps {
   const edits = input.editDecisionList;
   if (edits) validateEditDecisionList(edits, input.scenes.map((s) => s.index), transcriptDurationSeconds(input.transcript));
-  // Edit decisions are stored in source-audio frames; the finished video still
-  // has the user's selected runtime, even when TTS is slightly longer/shorter.
-  const totalSec = input.targetDurationSeconds;
+  const v2 = input.pipelineVersion === 2;
+  // v2: narration that opens on noticeable dead air starts ~0.3s in. Shot-edit
+  // frames are fixed to the untrimmed audio, so edited videos keep it.
+  const voiceTrimSeconds = v2 && !edits && !input.presenterTake && !input.characterStory && input.voiceAudioUrl
+    ? leadingSilenceTrimSeconds(input.transcript) : 0;
+  if (voiceTrimSeconds) input = { ...input, transcript: shiftTranscript(input.transcript, voiceTrimSeconds) };
+  // v1 always rendered at 30fps; keep it byte-for-byte identical.
+  const fps = v2 && input.fps && Number.isFinite(input.fps) && input.fps > 0 ? input.fps : VIDEO_FPS;
+  // v1: edit decisions are stored in source-audio frames and the finished video
+  // keeps the user's selected runtime (voice/scenes/captions are retimed).
+  // v2: the video follows the narration (natural duration), nothing is retimed.
+  const totalSec = v2 ? naturalRenderSeconds(input) : input.targetDurationSeconds;
+  const sceneTimingMode = v2 && input.sceneTimingMode === "equal" ? "scene_duration" : input.sceneTimingMode;
   const usesFixedSceneTiming =
-    input.sceneTimingMode === "equal" ||
-    input.sceneTimingMode === "scene_duration";
+    sceneTimingMode === "equal" ||
+    sceneTimingMode === "scene_duration";
   const aligned = edits ? input.scenes.map((scene, i) => ({
     index: scene.index, voiceover: scene.voiceover, imagePrompt: scene.imagePrompt,
     imageUrl: scene.image?.url ?? null, videoUrl: scene.video?.url ?? null,
     videoDurationSeconds: scene.video?.sourceDurationSeconds ?? scene.video?.durationSeconds ?? null,
-    videoMuted: true, startSec: edits.shots[i].startFrame / VIDEO_FPS, endSec: edits.shots[i].endFrame / VIDEO_FPS,
-  })) : input.sceneTimingMode === "equal"
+    videoMuted: true, startSec: edits.shots[i].startFrame / edits.fps, endSec: edits.shots[i].endFrame / edits.fps,
+  })) : sceneTimingMode === "equal"
       ? alignScenesEqually(input.scenes, totalSec)
-      : input.sceneTimingMode === "scene_duration"
+      : sceneTimingMode === "scene_duration"
         ? alignScenesToSceneDurations(input.scenes, totalSec)
       : alignScenesToTranscript(input.scenes, {
           ...input.transcript,
           audioDurationSecs: transcriptDurationSeconds(input.transcript) || totalSec,
         });
-  const sourceDurationSec = usesFixedSceneTiming
+  const sourceDurationSec = v2 || usesFixedSceneTiming
     ? totalSec
     : edits
       ? edits.sourceDurationSeconds
@@ -245,7 +484,7 @@ export function buildMainVideoInputProps(
   const voicePlaybackRate = input.voiceAudioUrl
     ? clampPlaybackRate(sourceDurationSec / totalSec)
     : 1;
-  const durationInFrames = secondsToFrames(totalSec);
+  const durationInFrames = secondsToFrames(totalSec, fps);
   if (!Number.isFinite(durationInFrames) || durationInFrames < 1) {
     throw new Error(`Invalid render duration (${String(input.targetDurationSeconds)}s).`);
   }
@@ -263,9 +502,11 @@ export function buildMainVideoInputProps(
   }
   if (edits && renderableAlignedScenes.length !== edits.shots.length) throw new Error("An edited shot is missing its asset; replacement is required.");
   const windows = contiguousFrameWindows(renderableAlignedScenes.map((scene) =>
-    scaleSeconds(scene.endSec, timingScale, totalSec)), durationInFrames, VIDEO_FPS);
+    scaleSeconds(scene.endSec, timingScale, totalSec)), durationInFrames, fps);
 
-  const renderScenes: RenderScene[] = renderableAlignedScenes
+  const renderScenes: RenderScene[] = v2
+    ? buildV2RenderScenes({ input, aligned: renderableAlignedScenes, windows, fps, edits })
+    : renderableAlignedScenes
     .map((s, i) => {
       const { startFrame, endFrame } = windows[i];
       const sceneDurationSeconds = (endFrame - startFrame) / VIDEO_FPS;
@@ -336,7 +577,7 @@ export function buildMainVideoInputProps(
 
   if (backgroundMusic && process.env.VIDEO_MUSIC_DUCKING_ENABLED === "true") {
     const track = getMusicTrackById(input.musicTrackId);
-    backgroundMusic.envelope = buildMusicEnvelope(input.transcript.words, VIDEO_FPS, timingScale,
+    backgroundMusic.envelope = buildMusicEnvelope(input.transcript.words, fps, timingScale,
       track?.intensity === "high" || Boolean(track?.tags.some((tag) => /bass|808|trap/.test(tag))));
   }
   const captionLocale = process.env.VIDEO_MULTILINGUAL_CAPTIONS_ENABLED === "true"
@@ -346,6 +587,13 @@ export function buildMainVideoInputProps(
       : undefined;
   const captionWords = captionLocale ? reconcileCaptionWords(input.transcript.words,
     [...input.scenes].sort((a, b) => a.index - b.index).map((scene) => scene.voiceover).join(" "), captionLocale) : input.transcript.words;
+  // v2 emphasis: production-plan phrases matched against the spoken words.
+  const emphasisGroups = v2 && input.emphasisPhrases?.length
+    ? findEmphasisWordGroups(input.transcript.words, input.emphasisPhrases)
+    : [];
+  const emphasisStarts = new Set(emphasisGroups.flat()
+    .map((index) => Math.round((input.transcript.words[index]?.start ?? -1) * 100)));
+  const isEmphasisWord = (startSec: number) => emphasisStarts.has(Math.round(startSec * 100));
   const chunks: RenderCaptionChunk[] =
     resolvedStyle.id === "off"
       ? []
@@ -357,6 +605,7 @@ export function buildMainVideoInputProps(
           text: chunk.text,
           startFrame: secondsToFrames(
             scaleSeconds(chunk.startSec, timingScale, totalSec),
+            fps,
           ),
           endFrame: secondsToFrames(
             Math.min(
@@ -366,9 +615,10 @@ export function buildMainVideoInputProps(
                 scaleSeconds(chunk.endSec, timingScale, totalSec),
               ),
             ),
+            fps,
           ),
           words: chunk.words.map((w) => {
-            const startFrame = secondsToFrames(scaleSeconds(w.startSec, timingScale, totalSec));
+            const startFrame = secondsToFrames(scaleSeconds(w.startSec, timingScale, totalSec), fps);
             const endFrame = secondsToFrames(
               Math.min(
                 totalSec,
@@ -377,6 +627,7 @@ export function buildMainVideoInputProps(
                   scaleSeconds(w.endSec, timingScale, totalSec),
                 ),
               ),
+              fps,
             );
             // A very short word must still own at least one frame, or it is
             // never highlighted.
@@ -384,15 +635,62 @@ export function buildMainVideoInputProps(
               text: w.text,
               startFrame,
               endFrame: Math.min(durationInFrames, Math.max(endFrame, startFrame + 1)),
+              ...(emphasisStarts.size && isEmphasisWord(w.startSec) ? { emphasis: true } : {}),
             };
           }),
         }));
 
+  const v2Extras: Partial<MainVideoInputProps> = {};
+  if (v2) {
+    const cutFrames = renderScenes.slice(1).map((scene) => scene.startFrame);
+    const punchFrames = emphasisPunchFrames({
+      words: input.transcript.words,
+      groups: emphasisGroups,
+      fps,
+      timingScale,
+      durationInFrames,
+      cutFrames,
+    });
+    for (const scene of renderScenes) {
+      const frames = punchFrames.filter((frame) => frame >= scene.startFrame && frame < scene.endFrame);
+      if (frames.length) scene.emphasisFrames = frames;
+    }
+    const hookText = hookOverlayText(input.hookText);
+    v2Extras.pipelineVersion = 2;
+    if (voiceTrimSeconds) v2Extras.voiceTrimBeforeFrames = Math.round(voiceTrimSeconds * fps);
+    v2Extras.hook = hookText
+      ? { text: hookText, endFrame: Math.min(durationInFrames, Math.round(HOOK_SECONDS * fps)) }
+      : null;
+    v2Extras.soundEffects = transitionSoundEffects({
+      transitions: renderScenes.flatMap((scene) => scene.transitionIn
+        ? [{ startFrame: scene.startFrame, transition: scene.transitionIn }] : []),
+      fps,
+      durationInFrames,
+      enabled: input.transitionSound !== false,
+      speechFrames: input.transcript.words
+        .filter((word) => word.type === "word" && Number.isFinite(word.start) && Number.isFinite(word.end))
+        .map((word) => ({ startFrame: Math.floor(word.start * timingScale * fps), endFrame: Math.ceil(word.end * timingScale * fps) })),
+    });
+    v2Extras.grade = input.grade ?? null;
+    v2Extras.musicFade = backgroundMusic && !backgroundMusic.envelope
+      ? {
+          inFrames: Math.round(MUSIC_FADE_IN_SECONDS * fps),
+          outFrames: Math.round(MUSIC_FADE_OUT_SECONDS * fps),
+        }
+      : null;
+  }
+
+  // v2 presenter take: the take's own speech plays as the voice track (the
+  // video layers are muted), so shots can cut and transition freely.
+  const takeVoiceUrl = v2 && input.presenterTake && input.scenes.length === 1
+    ? input.scenes[0].video?.url ?? null : null;
+
   return {
+    ...v2Extras,
     aspect: input.aspect,
-    fps: VIDEO_FPS,
+    fps,
     durationInFrames,
-    voiceAudioUrl: input.voiceAudioUrl,
+    voiceAudioUrl: takeVoiceUrl ?? input.voiceAudioUrl,
     voicePlaybackRate,
     backgroundMusic,
     transitionPreset: normalizeVisualTransitionPreset(input.transitionPreset),

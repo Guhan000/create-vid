@@ -53,6 +53,7 @@ export type VideoGenerationGameplayGameId =
   | "steep-surfing";
 export type VideoGenerationStockProviderId = "pexels" | "pixabay";
 export type VideoGenerationTransitionPresetId =
+  | "auto"
   | "off"
   | "whip_slide"
   | "flash_zoom"
@@ -69,6 +70,10 @@ export type VideoGenerationTransformPresetId =
   | "punch_zoom"
   | "handheld_sway";
 export type VideoGenerationDuration = 30 | 60 | 90;
+/** How the target duration was chosen: by the user, or estimated from the brief. */
+export type VideoGenerationDurationMode = "fixed" | "auto";
+/** 1 = legacy pipeline, 2 = quality pipeline. Fixed per row at insert. */
+export type VideoPipelineVersion = 1 | 2;
 export type SocialPlatformId =
   | "youtube"
   | "instagram"
@@ -142,6 +147,8 @@ export type CreditTransactionType = "grant" | "debit" | "refund" | "adjustment";
 export type VideoGenerationMusicSettings = {
   volume: number;
   palette?: import("@/lib/music/composition-plan").MusicPalette;
+  /** Pipeline v2: library track as-is (free) or AI-composed (charged). */
+  source?: "library" | "ai";
 };
 
 export type VideoGenerationCaptionSettings = {
@@ -177,7 +184,16 @@ export type VideoGenerationSceneVideo = {
   modelId: string;
   contentType: VideoContentType;
   durationSeconds: number;
-  resolution: "720p" | "1080p";
+  resolution: "720p" | "768p" | "1080p";
+  /** Pipeline v2: generated ambient sound (not speech), mixed low under narration. */
+  ambientAudio?: boolean;
+  upscaled?: boolean;
+  /** Pro ran in "speed" mode after the schema rejected "cost" (priced higher). */
+  providerMode?: "speed";
+  /** 3D Story speaking clip: seconds it covers on the timeline (its narration slice). */
+  windowSeconds?: number;
+  /** Pipeline v2 continuity: billed reference images for this clip. */
+  referenceImages?: number;
   provider?: VideoGenerationStockProviderId;
   sourceId?: string;
   sourceUrl?: string;
@@ -202,6 +218,11 @@ export type VideoGenerationScene = {
   stockSearchQuery?: string | null;
   image: VideoGenerationSceneImage | null;
   video?: VideoGenerationSceneVideo | null;
+  /**
+   * Pipeline v2: further clips that play after `video` inside the same scene
+   * window (long scenes, short stock clips, chained gameplay). In play order.
+   */
+  videoParts?: VideoGenerationSceneVideo[];
 };
 
 export type TranscriptWordType = "word" | "spacing" | "audio_event";
@@ -264,6 +285,21 @@ export type VideoGenerationRow = {
   gameplay_clip_id: string | null;
   transition_preset: VideoGenerationTransitionPresetId | null;
   transform_preset: VideoGenerationTransformPresetId | null;
+  pipeline_version: VideoPipelineVersion;
+  duration_mode: VideoGenerationDurationMode;
+  voice_engine: "elevenlabs" | "pruna" | null;
+  pruna_voice: string | null;
+  pruna_voice_language: string | null;
+  scene_sound: boolean;
+  genre: import("@/lib/video-genres/catalog").VideoGenreChoice;
+  resolved_genre: import("@/lib/video-genres/catalog").ResolvedVideoGenre | null;
+  recurring_subject: string | null;
+  /** 3D Character (v2): "story" = shot-based animated story; "talking"/null = single take. */
+  character_format: import("@/lib/character-story/settings").CharacterFormat | null;
+  story_settings: import("@/lib/character-story/settings").StorySettings | null;
+  story_plan: import("@/lib/character-story/prepare").PersistedStoryPlan | null;
+  transition_sound: boolean;
+  hook_overlay: boolean;
 
   title: string | null;
   full_voiceover_script: string | null;
@@ -297,6 +333,7 @@ export type VideoGenerationRow = {
   video_duration_secs: number | null;
   credit_cost: number;
   credit_transaction_id: string | null;
+  provider_cost_usd: number | null;
 
   created_at: string;
   updated_at: string;
@@ -339,6 +376,17 @@ export type VideoGenerationInsert = Pick<
       | "gameplay_clip_id"
       | "transition_preset"
       | "transform_preset"
+      | "pipeline_version"
+      | "duration_mode"
+      | "voice_engine"
+      | "pruna_voice"
+      | "pruna_voice_language"
+      | "scene_sound"
+      | "genre"
+      | "character_format"
+      | "story_settings"
+      | "transition_sound"
+      | "hook_overlay"
       | "credit_cost"
       | "credit_transaction_id"
     >

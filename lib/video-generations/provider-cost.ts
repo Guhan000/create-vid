@@ -1,0 +1,120 @@
+import { captureServerEvent } from "@/lib/analytics/server-capture";
+import { computeProviderCost, type ProviderCostInput, type ProviderCostReport } from "@/lib/billing/provider-costs";
+import { createAdminClient } from "@/lib/supabase/admin";
+import type { VideoGenerationRow } from "@/lib/types/database";
+
+type CostRow = Pick<
+  VideoGenerationRow,
+  | "user_id"
+  | "generator_family"
+  | "video_type"
+  | "duration_seconds"
+  | "credit_cost"
+  | "scenes"
+  | "voice_character_count"
+  | "voice_tts_model"
+  | "transcript"
+  | "music_audio_url"
+  | "music_duration_secs"
+  | "music_generation"
+  | "video_duration_secs"
+> & { pipeline_version?: number | null };
+
+type JobRow = { job_key: string; model_id: string | null; provider: string };
+
+/** FLUX 2 at the opt-in resolution is billed by megapixel. */
+function fluxMegapixels(modelId: string): number {
+  if (!modelId.startsWith("black-forest-labs/flux-2")) return 1;
+  const match = /([\d.]+)\s*mp/i.exec(process.env.VIDEO_FLUX2_RESOLUTION ?? "");
+  const value = match ? Number(match[1]) : 1;
+  return Number.isFinite(value) && value > 0 ? value : 1;
+}
+
+/** Build the pure cost input from a finished row and its recorded jobs. */
+export function providerCostInputFromRow(row: CostRow, jobs: JobRow[]): ProviderCostInput {
+  const scenes = row.scenes ?? [];
+  const videoClips = scenes.flatMap((scene) =>
+    [scene.video, ...(scene.videoParts ?? [])].flatMap((video) => {
+      // Stock and gameplay footage are free; only generated clips are billed.
+      if (!video || video.provider || !video.modelId?.startsWith("prunaai/")) return [];
+      return [{
+        modelId: video.modelId,
+        resolution: video.providerMode === "speed" ? `${video.resolution}-speed` : video.resolution,
+        billedSeconds: video.sourceDurationSeconds ?? video.durationSeconds,
+      }];
+    }));
+  // Every recorded image job is one paid prediction (quality replacements
+  // included); fall back to the scene images when no jobs were recorded.
+  const imageJobs = jobs.filter((job) => job.provider === "replicate"
+    && job.model_id?.startsWith("black-forest-labs/"));
+  const images = imageJobs.length
+    ? imageJobs.map((job) => ({ modelId: job.model_id!, megapixels: fluxMegapixels(job.model_id!) }))
+    : [...new Map(scenes.flatMap((scene) => scene.image?.modelId
+        ? [[scene.image.predictionId, scene.image.modelId] as const] : [])).values()]
+        .map((modelId) => ({ modelId, megapixels: fluxMegapixels(modelId) }));
+  const referenceImages = scenes.reduce((sum, scene) => sum
+    + [scene.video, ...(scene.videoParts ?? [])].reduce((n, clip) => n + (clip?.referenceImages ?? 0), 0), 0);
+  return {
+    videoClips,
+    images,
+    referenceImages,
+    voice: row.voice_character_count
+      ? { characters: row.voice_character_count, modelId: row.voice_tts_model }
+      : null,
+    transcribedSeconds: row.transcript?.audioDurationSecs ?? 0,
+    // Library tracks are free (no composition metadata); composed music is billed.
+    musicSeconds: row.music_audio_url && row.music_generation !== null ? row.music_duration_secs ?? 0 : 0,
+    outputSeconds: row.video_duration_secs ?? 0,
+  };
+}
+
+/**
+ * Measure and store what a completed generation cost us, then report it to
+ * PostHog. Best-effort: any failure is logged and swallowed so it can never
+ * fail a finished video.
+ */
+export async function recordGenerationProviderCost(
+  generationId: string,
+  status: "completed" | "failed" = "completed",
+): Promise<ProviderCostReport | null> {
+  try {
+    const supabase = createAdminClient();
+    const [{ data: row, error }, { data: jobs, error: jobsError }] = await Promise.all([
+      supabase.from("video_generations")
+        .select("user_id, generator_family, video_type, duration_seconds, credit_cost, scenes, voice_character_count, voice_tts_model, transcript, music_audio_url, music_duration_secs, music_generation, video_duration_secs, pipeline_version")
+        .eq("id", generationId).single(),
+      supabase.from("video_generation_jobs").select("job_key, model_id, provider").eq("generation_id", generationId),
+    ]);
+    if (error || !row) throw new Error(error?.message ?? "generation not found");
+    if (jobsError) throw new Error(jobsError.message);
+    const costRow = row as unknown as CostRow;
+    const report = computeProviderCost(providerCostInputFromRow(costRow, (jobs ?? []) as JobRow[]));
+    const { error: updateError } = await supabase.from("video_generations")
+      .update({ provider_cost_usd: report.totalUsd }).eq("id", generationId);
+    if (updateError) throw new Error(updateError.message);
+    await captureServerEvent({
+      distinctId: costRow.user_id,
+      event: "video_generation_cost",
+      properties: {
+        generation_id: generationId,
+        status,
+        provider_cost_usd: report.totalUsd,
+        credit_cost: costRow.credit_cost,
+        generator_family: costRow.generator_family,
+        video_type: costRow.video_type ?? null,
+        duration_seconds: costRow.duration_seconds,
+        pipeline_version: costRow.pipeline_version ?? 1,
+        rate_version: report.rateVersion,
+        unpriced_models: report.unpricedModels.join(",") || null,
+        ...Object.fromEntries(report.lines.map((line) => [`cost_${line.key}`, line.costUsd])),
+      },
+    });
+    return report;
+  } catch (error) {
+    console.error("Could not record provider cost", {
+      generationId,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return null;
+  }
+}

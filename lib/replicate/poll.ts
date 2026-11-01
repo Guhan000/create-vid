@@ -25,6 +25,13 @@ export type PolledPrediction = {
 const MAX_CONSECUTIVE_POLL_ERRORS = 5;
 // Replicate deletes prediction outputs after about an hour.
 const OUTPUT_REUSE_WINDOW_MS = 50 * 60 * 1000;
+/**
+ * A finished prediction older than the reuse window but within this span is
+ * the same run still failing to store its output (Replicate deletes outputs
+ * after ~1h). Expensive video jobs fail clearly here (credits are refunded)
+ * instead of silently paying for the same take again.
+ */
+const EXPIRED_OUTPUT_GUARD_MS = 6 * 60 * 60 * 1000;
 const MAX_POLL_BACKOFF_MS = 15_000;
 
 function sleep(ms: number): Promise<void> {
@@ -80,6 +87,8 @@ export async function startOrResumePrediction<T extends PolledPrediction>(params
   maxWaitMs: number;
   isPrediction: (value: unknown) => value is T;
   create: () => Promise<T>;
+  /** Fail instead of re-paying when a finished output expired before it was stored. */
+  failOnExpiredOutput?: boolean;
 }): Promise<T> {
   if (params.job) {
     const recorded = await findWorkflowJob(params.job);
@@ -89,6 +98,12 @@ export async function startOrResumePrediction<T extends PolledPrediction>(params
       if (existing) {
         if (isRunning(existing) && ageMs < params.maxWaitMs) return existing;
         if (existing.status === "succeeded" && ageMs < OUTPUT_REUSE_WINDOW_MS) return existing;
+        if (existing.status === "succeeded" && params.failOnExpiredOutput && ageMs < EXPIRED_OUTPUT_GUARD_MS) {
+          throw permanentStepError(
+            `${params.modelId} finished, but its video could not be stored before Replicate's output expired; not generating it again.`,
+            { provider: "replicate" },
+          );
+        }
         if (isRunning(existing)) await cancelPrediction(existing, params.token);
       }
     }

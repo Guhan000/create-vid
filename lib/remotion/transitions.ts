@@ -91,3 +91,65 @@ export function getVisualTransitionPreset(
     ) ?? VISUAL_TRANSITION_PRESETS[0]
   );
 }
+
+/** What a user (or stored row) can select: a concrete preset, or "auto". */
+export type TransitionSelectionId = VisualTransitionPresetId | "auto";
+
+export const AUTO_TRANSITION_ID = "auto" as const;
+
+export function isTransitionSelectionId(
+  value: string | null | undefined,
+): value is TransitionSelectionId {
+  return value === AUTO_TRANSITION_ID || isVisualTransitionPresetId(value);
+}
+
+/** Generation modes as the workflow names them (kept local: this module is in the Remotion bundle). */
+export type TransitionGenerationMode =
+  | "moving_ai"
+  | "full_ai"
+  | "stock"
+  | "avatar"
+  | "talking_character"
+  | "gameplay";
+
+/** Mode defaults for "auto" until genres provide their own (pipeline v2). */
+export const AUTO_TRANSITION_BY_MODE: Record<TransitionGenerationMode, VisualTransitionPresetId> = {
+  moving_ai: "whip_slide",
+  full_ai: "dreamy_zoom",
+  stock: "cinematic_wipe",
+  gameplay: "flash_zoom",
+  avatar: "cross_zoom",
+  talking_character: "ripple_warp",
+};
+
+/** Legacy (v1) defaults: stock and gameplay rendered without transitions. */
+const LEGACY_DEFAULT_BY_MODE: Partial<Record<TransitionGenerationMode, VisualTransitionPresetId>> = {
+  moving_ai: "whip_slide",
+  full_ai: "dreamy_zoom",
+  avatar: "cross_zoom",
+  talking_character: "ripple_warp",
+};
+
+/**
+ * Resolve the stored selection into the concrete preset the renderer uses.
+ * v1 keeps its historical defaults exactly; v2 resolves null/"auto" through
+ * the mode (and, later, genre) defaults and honours every explicit choice.
+ */
+export function resolveTransitionPreset(params: {
+  selection: string | null | undefined;
+  mode: TransitionGenerationMode;
+  pipelineVersion: 1 | 2;
+  genreDefault?: VisualTransitionPresetId | null;
+}): VisualTransitionPresetId | null {
+  const selection = params.selection ?? null;
+  if (params.pipelineVersion === 2) {
+    if (selection && selection !== AUTO_TRANSITION_ID && isVisualTransitionPresetId(selection)) {
+      return selection;
+    }
+    return params.genreDefault ?? AUTO_TRANSITION_BY_MODE[params.mode];
+  }
+  const legacyDefault = LEGACY_DEFAULT_BY_MODE[params.mode] ?? null;
+  if (!legacyDefault) return null;
+  if (selection && isVisualTransitionPresetId(selection)) return selection;
+  return legacyDefault;
+}

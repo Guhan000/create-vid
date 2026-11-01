@@ -85,6 +85,12 @@ export const CaptionChunkView: React.FC<{
   const activeWordBackgroundRadius =
     render.activeWordBackgroundRadius ?? render.backgroundRadius;
   const shouldRenderTimedWords = chunk.words.length > 0;
+  // Emphasis words use the style's highlight colour; styles without a distinct
+  // highlight fall back to a legible warm yellow.
+  const keywordColor =
+    render.highlightColor && render.highlightColor.toLowerCase() !== render.color.toLowerCase()
+      ? render.highlightColor
+      : "#FFD60A";
   const displayTextStyle: React.CSSProperties = activeWordBackground
     ? {
         display: "inline",
@@ -114,7 +120,11 @@ export const CaptionChunkView: React.FC<{
                   render.animation === "karaoke" &&
                   render.highlightColor
                     ? render.highlightColor
-                    : baseTextStyle.color,
+                    : word.emphasis
+                      ? keywordColor
+                      : baseTextStyle.color,
+                // v2 keyword emphasis: a touch larger, never reflowing the line.
+                transform: word.emphasis ? "scale(1.08)" : undefined,
                 background: active
                   ? (activeWordBackground ?? undefined)
                   : activeWordBackground

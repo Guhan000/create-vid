@@ -88,6 +88,35 @@ export function isContentModerationMessage(message: string): boolean {
   return /\bnsfw\b|flagged as sensitive|\bE005\b|content moderation|safety (?:filter|checker|system)|moderat(?:ed|ion) (?:block|reject)|inappropriate content/i.test(message);
 }
 
+/**
+ * Abort a transfer only when it STALLS (no bytes for `idleMs`), with a hard
+ * cap. A slow but moving download (a home uplink in local dev) finishes; a
+ * stuck one fails fast. Call `touch()` on every chunk; `dispose()` when done.
+ */
+export function stallSignal(params: { idleMs: number; maxMs: number; label: string }): {
+  signal: AbortSignal;
+  touch: () => void;
+  dispose: () => void;
+} {
+  const controller = new AbortController();
+  const fail = (reason: string) => {
+    if (!controller.signal.aborted) controller.abort(retriableStepError(`${params.label} ${reason}`));
+  };
+  const cap = setTimeout(() => fail(`did not finish within ${Math.round(params.maxMs / 1000)}s.`), params.maxMs);
+  let idle = setTimeout(() => fail(`stalled (no data for ${Math.round(params.idleMs / 1000)}s).`), params.idleMs);
+  return {
+    signal: controller.signal,
+    touch: () => {
+      clearTimeout(idle);
+      idle = setTimeout(() => fail(`stalled (no data for ${Math.round(params.idleMs / 1000)}s).`), params.idleMs);
+    },
+    dispose: () => {
+      clearTimeout(cap);
+      clearTimeout(idle);
+    },
+  };
+}
+
 /** Fetch with a hard deadline; combines with an optional caller signal. */
 export function timeoutSignal(ms: number, signal?: AbortSignal): AbortSignal {
   const deadline = AbortSignal.timeout(ms);

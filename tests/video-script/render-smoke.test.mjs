@@ -357,6 +357,110 @@ try {
   console.log(
     "PASS native Phase 8 still inspection: decoded image dimensions and one review frame",
   );
+  // Pipeline v2: paired whip-slide at 24fps, centred on the cut, plus hook card.
+  const v2Still = (index, startFrame, endFrame, color) => {
+    const rest = still(index, startFrame, endFrame, color);
+    delete rest.editTransition;
+    return rest;
+  };
+  const v2Props = {
+    ...DEFAULT_INPUT_PROPS,
+    pipelineVersion: 2,
+    aspect: "16:9",
+    fps: 24,
+    durationInFrames: 48,
+    hook: { text: "Hook card", endFrame: 20 },
+    scenes: [
+      v2Still(1, 0, 24, "#ff0000"),
+      { ...v2Still(2, 24, 48, "#0000ff"), transitionIn: { preset: "whip_slide", frames: 12 } },
+    ],
+  };
+  const v2Composition = { ...composition, fps: 24, durationInFrames: 48, props: v2Props };
+  const v2Pixels = async (frameNumber) => {
+    const still = await renderStill({
+      serveUrl, browserExecutable, composition: v2Composition, inputProps: v2Props,
+      frame: frameNumber, imageFormat: "png", logLevel: "error",
+    });
+    const { data } = await sharp(still.buffer).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    return (x, y) => [...data.subarray((y * 320 + x) * 3, (y * 320 + x) * 3 + 3)];
+  };
+  const isRed = ([r, g, b]) => r > 170 && g < 90 && b < 90;
+  const isBlue = ([r, g, b]) => b > 170 && r < 90 && g < 90;
+  const beforeCut = await v2Pixels(12);
+  assert.ok(isRed(beforeCut(160, 150)), "v2: outgoing scene is untouched before the overlap");
+  const atCut = await v2Pixels(24);
+  assert.ok(isRed(atCut(20, 150)) && isBlue(atCut(300, 150)),
+    `v2: both scenes share the frame at the cut (left ${atCut(20, 150)}, right ${atCut(300, 150)})`);
+  const afterCut = await v2Pixels(40);
+  assert.ok(isBlue(afterCut(160, 150)), "v2: incoming scene fully settled after the overlap");
+  const hookFrame = await v2Pixels(8);
+  const [hookR] = hookFrame(160, 36);
+  assert.ok(hookR < 140, `v2: hook card draws over the opening (R=${hookR})`);
+  assert.ok(isRed(hookFrame(160, 150)), "v2: hook card stays in the top third");
+  console.log("PASS real v2 render: 24fps paired whip-slide shares the cut frame; hook card draws top-third");
+  // Pipeline v2 presenter take: two reframed shots of ONE clip stay continuous
+  // (shot 2 shows the clip's later, green frames instead of restarting red).
+  const takeShot = (startFrame, endFrame, scale) => ({
+    index: 1, startFrame, endFrame, imageUrl: svg("#000000"), sourceType: "video", animation: "fadeIn",
+    videoUrl: clipUrl, videoPlaybackRate: 1, videoMuted: true, continuousTake: true,
+    reframe: { scale, focalX: 0.5, focalY: 0.36 },
+  });
+  const takeProps = { ...DEFAULT_INPUT_PROPS, pipelineVersion: 2, aspect: "16:9", fps: 30, durationInFrames: 30,
+    scenes: [takeShot(0, 15, 1), { ...takeShot(15, 30, 1.26), transitionIn: null }] };
+  const takeFrame = async (frameNumber) => {
+    const still = await renderStill({ serveUrl, browserExecutable,
+      composition: { ...composition, durationInFrames: 30, props: takeProps }, inputProps: takeProps,
+      frame: frameNumber, imageFormat: "png", logLevel: "error" });
+    const { data } = await sharp(still.buffer).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    return [...data.subarray((90 * 320 + 160) * 3, (90 * 320 + 160) * 3 + 3)];
+  };
+  const [r1, g1] = await takeFrame(5);
+  const [r2, g2] = await takeFrame(22);
+  assert.ok(r1 > 170 && g1 < 90, `take shot 1 shows the clip start (red), got ${r1},${g1}`);
+  assert.ok(g2 > 170 && r2 < 90, `take shot 2 continues the clip (green), got ${r2},${g2}`);
+  console.log("PASS real v2 presenter take: reframed shots of one clip play continuously");
+  // 3D Story speaking clip: the sequence starts half a transition early, but
+  // the clip holds its first frame through that lead-in and plays from the
+  // window start, so its lips match the narration (red frames 0-14, green 15+).
+  const speakProps = { ...DEFAULT_INPUT_PROPS, pipelineVersion: 2, aspect: "16:9", fps: 30, durationInFrames: 60,
+    scenes: [
+      { ...v2Still(1, 0, 20, "#000000") },
+      { index: 2, startFrame: 20, endFrame: 60, imageUrl: svg("#000000"), sourceType: "video", animation: "fadeIn",
+        videoUrl: clipUrl, videoPlaybackRate: 1, videoMuted: true, videoLeadFrames: 5,
+        videoPlayFrames: 35, videoHoldFrames: 10,
+        transitionIn: { preset: "whip_slide", frames: 10 } },
+    ] };
+  const speakFrame = async (frameNumber) => {
+    const still = await renderStill({ serveUrl, browserExecutable,
+      composition: { ...composition, durationInFrames: 60, props: speakProps }, inputProps: speakProps,
+      frame: frameNumber, imageFormat: "png", logLevel: "error" });
+    const { data } = await sharp(still.buffer).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    return [...data.subarray((90 * 320 + 160) * 3, (90 * 320 + 160) * 3 + 3)];
+  };
+  const [sr, sg] = await speakFrame(34);
+  const [gr, gg] = await speakFrame(37);
+  assert.ok(sr > 170 && sg < 90, `speaking clip is 5 frames behind its sequence: frame 34 = clip frame 14 (red), got ${sr},${sg}`);
+  assert.ok(gg > 170 && gr < 90, `then plays in real time: frame 37 = clip frame 17 (green), got ${gr},${gg}`);
+  console.log("PASS real v2 story speaking clip: frozen through the transition lead-in, then in sync with the narration");
+  // Genre film grain: a flat red frame gains visible pixel noise; none without grain.
+  const grainVariance = async (grade) => {
+    const grainProps = { ...DEFAULT_INPUT_PROPS, pipelineVersion: 2, aspect: "16:9", fps: 30, durationInFrames: 10, grade,
+      scenes: [{ ...v2Still(1, 0, 10, "#cc2222") }] };
+    const still = await renderStill({ serveUrl, browserExecutable,
+      composition: { ...composition, durationInFrames: 10, props: grainProps }, inputProps: grainProps,
+      frame: 3, imageFormat: "png", logLevel: "error" });
+    const { data } = await sharp(still.buffer).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    const reds = [];
+    for (let i = 0; i < data.length; i += 3 * 97) reds.push(data[i]);
+    const mean = reds.reduce((a, b) => a + b, 0) / reds.length;
+    return reds.reduce((a, b) => a + (b - mean) ** 2, 0) / reds.length;
+  };
+  const neutral = { contrast: 1, saturation: 1, warmth: 0, brightness: 1 };
+  const flat = await grainVariance(neutral);
+  const grainy = await grainVariance({ ...neutral, grain: 0.5 });
+  assert.ok(flat < 2 && grainy > flat + 4, `grain adds noise (flat ${flat.toFixed(2)}, grain ${grainy.toFixed(2)})`);
+  console.log(`  grain variance: flat ${flat.toFixed(1)}, grain 0.5 → ${grainy.toFixed(1)}`);
+  console.log("PASS real v2 grain: genre film grain adds visible noise only when enabled");
   console.log(
     "PASS real Remotion render: directed still, dissolve, hard cut, final-frame hold and 3.2s MP4 runtime (no provider calls)",
   );

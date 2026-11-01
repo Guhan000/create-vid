@@ -22,6 +22,7 @@ export function validateQualityEnvironment(
     "VIDEO_AUDIO_MASTERING_ENABLED",
     "VIDEO_QA_MEDIA_INSPECTION_ENABLED",
     "VIDEO_QA_REQUIRE_COMPLETE",
+    "VIDEO_TRANSITION_SFX_ENABLED",
   ];
   for (const key of flags)
     if (env[key] !== undefined && !["true", "false"].includes(env[key]!))
@@ -50,6 +51,38 @@ export function validateQualityEnvironment(
     errors.push("VIDEO_PVIDEO2_PROFILE must be preview or final.");
   if (env.VIDEO_PVIDEO2_PROFILE === "preview")
     warnings.push("P-Video preview is not a production quality profile.");
+  if (
+    env.VIDEO_PIPELINE_V2 !== undefined &&
+    !["off", "allowlist", "on"].includes(env.VIDEO_PIPELINE_V2)
+  )
+    errors.push("VIDEO_PIPELINE_V2 must be off, allowlist or on.");
+  if (
+    env.VIDEO_PIPELINE_V2 === "allowlist" &&
+    !(env.VIDEO_PIPELINE_V2_USER_IDS ?? "").split(/[\s,]+/).some(Boolean)
+  )
+    warnings.push("VIDEO_PIPELINE_V2=allowlist with no VIDEO_PIPELINE_V2_USER_IDS keeps everyone on v1.");
+  if (
+    env.VIDEO_PRO_PROMPT_UPSAMPLER !== undefined &&
+    !["off", "turbo", "max"].includes(env.VIDEO_PRO_PROMPT_UPSAMPLER)
+  )
+    errors.push("VIDEO_PRO_PROMPT_UPSAMPLER must be off, turbo or max.");
+  if (
+    env.VIDEO_TRANSITION_SFX_ENABLED === "true" &&
+    !(env.TRANSITION_SFX_BASE_URL || env.R2_PUBLIC_BASE_URL)
+  )
+    errors.push("Transition SFX need TRANSITION_SFX_BASE_URL or R2_PUBLIC_BASE_URL.");
+  if (env.VIDEO_TRANSITION_SFX_ENABLED === "true")
+    warnings.push("Transition SFX: confirm every sfx/*.mp3 from scripts/generate-transition-sfx.mjs is uploaded; a missing file fails the render.");
+  if (env.VIDEO_FLUX2_REFERENCE_PARAM?.trim() && !/^[a-z_]+$/.test(env.VIDEO_FLUX2_REFERENCE_PARAM.trim()))
+    errors.push("VIDEO_FLUX2_REFERENCE_PARAM must be unset (input_images), off, or the FLUX 2 reference input name.");
+  for (const workload of ["VIDEO_SCRIPT", "SHOT_PLANNER"])
+    if (env[`OPENAI_${workload}_REASONING`] !== undefined &&
+        !["none", "low", "medium", "high"].includes(env[`OPENAI_${workload}_REASONING`]!))
+      errors.push(`OPENAI_${workload}_REASONING must be none, low, medium or high.`);
+  if (env.VIDEO_STORY_SPEAKING_MODEL?.trim() && !["avatar", "reference"].includes(env.VIDEO_STORY_SPEAKING_MODEL.trim()))
+    errors.push("VIDEO_STORY_SPEAKING_MODEL must be unset (avatar), avatar or reference.");
+  if (env.VIDEO_FLUX2_RESOLUTION !== undefined && !env.VIDEO_FLUX2_RESOLUTION.trim())
+    errors.push("VIDEO_FLUX2_RESOLUTION must be the exact schema value (for example \"2 MP\") or unset.");
   const limit = Number(env.VIDEO_QA_MAX_MEDIA_ASSETS ?? 12);
   if (!Number.isInteger(limit) || limit < 1 || limit > 40)
     errors.push("VIDEO_QA_MAX_MEDIA_ASSETS must be 1..40.");

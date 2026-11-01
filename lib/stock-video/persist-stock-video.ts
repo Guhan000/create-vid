@@ -1,4 +1,5 @@
 import { buildGenerationAssetKey } from "@/lib/r2/object-keys";
+import { withTransferWatchdog } from "@/lib/video-workflow/transfer-watchdog";
 import { uploadPublicVideoStream } from "@/lib/r2/upload-public-video";
 import { StreamingMp4Duration } from "@/lib/video-quality/mp4-duration";
 import {
@@ -6,7 +7,6 @@ import {
   providerHttpError,
   retriableStepError,
   stepErrorKind,
-  timeoutSignal,
 } from "@/lib/video-workflow/errors";
 import type { VideoGenerationAspectId } from "@/lib/types/database";
 import type { VideoScriptScene } from "@/lib/video-script/types";
@@ -23,7 +23,12 @@ import {
   type StockVideoSearchInput,
 } from "./types";
 
-const STOCK_DOWNLOAD_TIMEOUT_MS = 180_000;
+/**
+ * A transfer fails only if no bytes move for 90s (one 5MB R2 part on a ~0.5
+ * Mbps uplink), with a 7 min hard cap (the step limit is 10).
+ */
+const STOCK_DOWNLOAD_IDLE_MS = 90_000;
+const STOCK_DOWNLOAD_MAX_MS = 420_000;
 
 async function searchProvider(
   provider: "pexels" | "pixabay",
@@ -96,10 +101,19 @@ async function persistStockFile(params: {
   candidate: StockVideoCandidate;
   objectKey: string;
 }): Promise<{ videoUrl: string; measuredDurationSeconds: number | null }> {
+  return withTransferWatchdog(
+    { label: `${params.candidate.provider} stock video download`, idleMs: STOCK_DOWNLOAD_IDLE_MS, maxMs: STOCK_DOWNLOAD_MAX_MS },
+    (watchdog) => persistStockFileWithin(params, watchdog),
+  );
+}
+
+async function persistStockFileWithin(
+  params: { candidate: StockVideoCandidate; objectKey: string },
+  watchdog: { signal: AbortSignal; touch: () => void },
+): Promise<{ videoUrl: string; measuredDurationSeconds: number | null }> {
   const { candidate } = params;
-  const downloadRes = await fetch(candidate.downloadUrl, {
-    signal: timeoutSignal(STOCK_DOWNLOAD_TIMEOUT_MS),
-  });
+  const downloadRes = await fetch(candidate.downloadUrl, { signal: watchdog.signal });
+  watchdog.touch();
   if (!downloadRes.ok) {
     throw providerHttpError({
       provider: candidate.provider,
@@ -124,6 +138,7 @@ async function persistStockFile(params: {
     objectKey: params.objectKey,
     body: downloadRes.body,
     onChunk: (chunk) => {
+      watchdog.touch();
       receivedBytes += chunk.byteLength;
       if (receivedBytes > MAX_STOCK_VIDEO_BYTES) {
         throw retriableStepError(`${candidate.provider} stock video exceeded the download size limit.`);
@@ -159,6 +174,8 @@ export async function generateAndPersistStockSceneVideo(params: {
   targetDurationSeconds: number;
   excludeSourceIds: Set<string>;
   providerOrder: StockVideoProviderId[];
+  /** Pipeline v2: clip position inside the scene; parts after the first skip the edit minimum. */
+  partIndex?: number;
 }): Promise<PersistedStockVideo> {
   const queries = buildStockSearchQueries({
     scene: params.scene,
@@ -166,7 +183,7 @@ export async function generateAndPersistStockSceneVideo(params: {
     originalPrompt: params.originalPrompt,
   });
   const candidate = await findStockVideoForScene({
-    minimumDurationSeconds: params.scene.editDurationSeconds,
+    minimumDurationSeconds: params.partIndex ? undefined : params.scene.editDurationSeconds,
     queries,
     aspect: params.aspect,
     targetDurationSeconds: params.targetDurationSeconds,
@@ -189,6 +206,7 @@ export async function generateAndPersistStockSceneVideo(params: {
 
   return {
     sceneIndex: params.scene.index,
+    ...(params.partIndex ? { partIndex: params.partIndex } : {}),
     videoUrl,
     objectKey,
     predictionId: `stock:${candidate.provider}:${candidate.sourceId}`,

@@ -24,12 +24,17 @@ export function composeTalkingCharacterImagePrompt(params: {
   prompt: string;
   title: string | null;
   aspect: string;
+  /** Pipeline v2 single take: leave room for reframed closer shots. */
+  singleTake?: boolean;
 }): string {
   return [
     "Create a first frame for a viral talking-character short-form video scene.",
     "Subject: one original 3D stylized character, mascot, creature, object-character, or non-human presenter designed for expressive speech and clean lip-sync.",
     "Composition: medium close-up, face and mouth clearly visible, looking at camera, strong silhouette, mobile-first framing, safe margins for captions.",
     `Aspect ratio target: ${params.aspect}.`,
+    params.singleTake
+      ? "Framing for one continuous take: medium shot, face in the upper third, clear space around head and shoulders so the shot can be cropped closer without cutting the face."
+      : null,
     params.title ? `Video title/context: ${params.title}.` : null,
     `User concept and scene direction: ${params.prompt.trim()}.`,
     "Brainrot social format: surreal but readable, meme-ready, bright production lighting, high-detail textures, playful exaggerated expression, modern TikTok/Reels energy.",

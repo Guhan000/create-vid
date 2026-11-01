@@ -27,12 +27,67 @@ export type RenderScene = {
   /** Exclusive end frame. */
   endFrame: number;
   animation: SceneAnimation;
+  /**
+   * Pipeline v2: paired transition INTO this scene, centred on `startFrame`
+   * (half the overlap before it, half after). Absent = hard cut.
+   */
+  transitionIn?: RenderSceneTransition | null;
+  /** Pipeline v2: absolute frames of emphasised words that get a punch-in. */
+  emphasisFrames?: number[];
+  /** Pipeline v2: play the clip's own ambient sound at this volume (0–1). */
+  ambientVolume?: number;
+  /**
+   * Pipeline v2 presenter take: the clip's time equals composition time, so
+   * consecutive shots of one take stay continuous (lips, gestures, audio).
+   */
+  continuousTake?: boolean;
+  /** Pipeline v2 presenter shot: crop around a focal point (1 = full frame). */
+  reframe?: { scale: number; focalX: number; focalY: number };
+  /**
+   * v2 3D Story speaking clip: frames of transition lead-in before its window.
+   * The clip holds its first frame through them and starts playing exactly at
+   * the window, so its lips stay on the narration.
+   */
+  videoLeadFrames?: number;
+};
+
+export type RenderSceneTransition = {
+  preset: VisualTransitionPresetId;
+  /** Total overlap length in frames (even). */
+  frames: number;
+};
+
+export type RenderSoundEffect = {
+  url: string;
+  /** Absolute frame where the file starts playing. */
+  startFrame: number;
+  durationInFrames: number;
+  volume: number;
+};
+
+export type RenderHookOverlay = {
+  text: string;
+  /** Exclusive last frame of the card (it animates out before this). */
+  endFrame: number;
+};
+
+/** Pipeline v2 colour grade, applied to the picture layer (never captions). */
+export type RenderGrade = {
+  contrast: number;
+  saturation: number;
+  /** 0 = neutral, 1 = strong warm tint. */
+  warmth: number;
+  brightness: number;
+  /** 0 = none, 1 = heavy animated film grain over the picture. */
+  grain?: number;
 };
 
 export type RenderCaptionWord = {
   text: string;
   startFrame: number;
   endFrame: number;
+  /** Pipeline v2: keyword highlighted in any caption animation. */
+  emphasis?: boolean;
 };
 
 export type RenderCaptionChunk = {
@@ -74,6 +129,15 @@ export type MainVideoInputProps = {
     render: CaptionRender;
     chunks: RenderCaptionChunk[];
   };
+  /** 2 = quality pipeline. Absent on legacy renders, which must stay unchanged. */
+  pipelineVersion?: 2;
+  hook?: RenderHookOverlay | null;
+  soundEffects?: RenderSoundEffect[];
+  grade?: RenderGrade | null;
+  /** Music fade lengths used when no ducking envelope is present (v2). */
+  musicFade?: { inFrames: number; outFrames: number } | null;
+  /** v2: skip this many frames of leading silence in the narration audio. */
+  voiceTrimBeforeFrames?: number;
 };
 
 export const DEFAULT_INPUT_PROPS: MainVideoInputProps = {

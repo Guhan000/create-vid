@@ -78,6 +78,8 @@ export const FULL_AI_QUALITY_OPTIONS: {
   imageModelLabel: string;
   videoModelLabel: string;
   resolutionLabel: string;
+  /** Pipeline v2 (Pruna P-Video 2 Pro) copy. */
+  v2: { description: string; videoModelLabel: string; resolutionLabel: string };
 }[] = [
   {
     id: "high",
@@ -86,6 +88,7 @@ export const FULL_AI_QUALITY_OPTIONS: {
     imageModelLabel: "Flux 2 Pro",
     videoModelLabel: "Pruna P-Video",
     resolutionLabel: "720p",
+    v2: { description: "Sharp HD AI clips with natural scene sound.", videoModelLabel: "Pruna P-Video 2 Pro", resolutionLabel: "768p HD" },
   },
   {
     id: "ultra_high",
@@ -94,6 +97,7 @@ export const FULL_AI_QUALITY_OPTIONS: {
     imageModelLabel: "Flux 2 Max",
     videoModelLabel: "Pruna P-Video",
     resolutionLabel: "1080p",
+    v2: { description: "Premium frames, every clip upscaled to Full HD.", videoModelLabel: "Pruna P-Video 2 Pro + Upscale", resolutionLabel: "1080p" },
   },
 ];
 

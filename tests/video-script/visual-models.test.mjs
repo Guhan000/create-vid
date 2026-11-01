@@ -44,7 +44,7 @@ const { uploadPublicImage } = await loadScriptModule("lib/r2/upload-public-image
 const { Scene } = await loadScriptModule("remotion/Scene.tsx", [{ name: "render-context", setup(build) {
   build.onResolve({ filter: /^remotion$/ }, () => ({ path: "remotion", namespace: "mock" }));
   build.onLoad({ filter: /.*/, namespace: "mock" }, () => ({ contents: `
-    export const AbsoluteFill='div', Img='img', Loop='div', OffthreadVideo='video', Freeze='div';
+    export const AbsoluteFill='div', Img='img', Loop='div', OffthreadVideo='video', Freeze='div', Sequence='div';
     export const useCurrentFrame=()=>15, useVideoConfig=()=>({fps:30}), cancelRender=(error)=>{ throw error; };
     export const spring=()=>1, interpolate=()=>0.5;` }));
 } }]);
@@ -118,7 +118,8 @@ test("Flux 3 uses its own schema without unsupported legacy parameters", () => {
   assert.deepEqual(input.images, ["https://stored.example/anchor.webp"]);
   assert.equal(input.grounding, false); assert.equal(input.resolution, "2k");
   for (const key of ["seed", "num_inference_steps", "go_fast"]) assert.ok(!(key in input));
-  assert.throws(() => buildFluxInput({ modelId: "black-forest-labs/flux-2-pro", referenceImages: input.images }));
+  // FLUX 2 takes references as input_images unless explicitly turned off.
+  assert.throws(() => buildFluxInput({ modelId: "black-forest-labs/flux-2-pro", referenceImages: input.images, env: { VIDEO_FLUX2_REFERENCE_PARAM: "off" } }));
   assert.throws(() => buildFluxInput({ modelId: "black-forest-labs/flux-3-image", referenceImages: Array(11).fill(input.images[0]) }));
 });
 test("legacy still tiers remain unchanged when flags are off", async () => {
@@ -401,6 +402,32 @@ test("a re-run after a recorded rejection skips the known-rejected prompt", asyn
   assert.equal(requests.length, 1, "only the rewritten prompt is paid for");
   assert.equal(requests[0].input.prompt, "A calm rider beside a bicycle");
   assert.equal(result.prompt, "A calm rider beside a bicycle");
+});
+test("v2: a rewrite that is still flagged falls back to FLUX Schnell instead of failing the video", async () => {
+  // Local test 2026-11-01: an ordinary robot story was flagged twice (E005).
+  moderatedCreates = 2;
+  safeRewrites = ["A small friendly robot walks down a quiet empty street at dawn"];
+  const result = await generateAndPersistSceneImage({ ...imageParams, pipelineVersion: 2 });
+  assert.equal(requests.length, 3, "original, rewrite, then one Schnell fallback");
+  assert.match(requests[2].url, /flux-schnell/);
+  assert.equal(requests[2].input.prompt, "A small friendly robot walks down a quiet empty street at dawn");
+  assert.equal(result.modelId, "black-forest-labs/flux-schnell", "stored model matches the one that ran (cost logging)");
+  assert.equal(uploads.length, 1);
+});
+test("v2: when every fallback is flagged the provider's verdict is reported, never a loop", async () => {
+  moderatedCreates = 5;
+  safeRewrites = ["A calm robot on a street"];
+  await assert.rejects(generateAndPersistSceneImage({ ...imageParams, pipelineVersion: 2 }), /flagged as sensitive|content filter/);
+  assert.equal(requests.length, 3);
+  assert.equal(uploads.length, 0);
+});
+test("v2: a resumed step starts at the latest recorded fallback stage", async () => {
+  ledgerRows["image:scene-02:q0:safe"] = { external_id: "prediction-old", model_id: "black-forest-labs/flux-2-pro", data: null, created_at: new Date().toISOString() };
+  ledgerRows["image:scene-02:q0:safe-alt"] = { external_id: "prediction-old-2", model_id: "black-forest-labs/flux-schnell", data: null, created_at: new Date().toISOString() };
+  safeRewrites = ["A calm robot on a street"];
+  const result = await generateAndPersistSceneImage({ ...imageParams, pipelineVersion: 2 });
+  assert.equal(result.modelId, "black-forest-labs/flux-schnell");
+  assert.ok(requests.every((request) => /flux-schnell/.test(request.url)), "known-rejected stages are not paid again");
 });
 test("non-moderation provider errors are not rewritten", async () => {
   failProvider = true;

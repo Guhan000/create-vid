@@ -1,6 +1,6 @@
 import { avatarPresetFromObjectKey } from "@/lib/avatar/presets";
 import { buildSyntheticTranscriptFromScript } from "@/lib/captions/synthetic-transcript";
-import { transcribeFinalSceneVideos } from "@/lib/captions/final-video-transcript";
+import { transcribeFinalSceneVideos, transcribePresenterTake } from "@/lib/captions/final-video-transcript";
 import { persistVoiceMp3 } from "@/lib/elevenlabs/persist-voice-audio";
 import { transcribeAudioFromUrl } from "@/lib/elevenlabs/speech-to-text";
 import { NarrationTimingFitError, reconcileNarrationTiming } from "@/lib/video-script/reconcile-narration";
@@ -11,10 +11,9 @@ import {
   synthesizeExpressiveStoryToMp3,
   synthesizeSpeechToTargetDurationMp3,
 } from "@/lib/elevenlabs/synthesize";
-import {
-  getGameplayClipById,
-  resolveGameplayClipUrl,
-} from "@/lib/gameplay/catalog";
+import { getGameplayClipById } from "@/lib/gameplay/catalog";
+import { gameplaySceneVideo } from "@/lib/gameplay/scene-video";
+import { generateAndPersistPresenterTake } from "@/lib/scene-videos/persist-presenter-take";
 import { generateAndPersistBackgroundMusic } from "@/lib/music/persist-background-music";
 import { buildMainVideoInputProps } from "@/lib/remotion/build-input-props";
 import { prepareGenerationEdit } from "@/lib/video-generations/prepare-edit";
@@ -41,6 +40,8 @@ import {
   generateAndPersistTalkingCharacterVideo,
 } from "@/lib/scene-videos/persist-talking-character-video";
 import { generateAndPersistStockSceneVideo } from "@/lib/stock-video/persist-stock-video";
+import { prepareStoryPlan } from "@/lib/character-story/prepare";
+import { generateAndPersistStoryShot } from "@/lib/character-story/shot-video";
 import { generateVideoScriptForGeneration as generateVideoScriptPack } from "@/lib/video-generations/generate-script";
 import {
   markGenerationFailed,
@@ -354,6 +355,7 @@ async function runAction(request: VideoWorkflowExecutorRequest): Promise<unknown
                 prompt: request.payload.prompt,
                 title: request.payload.title ?? null,
                 aspect: request.payload.aspect,
+                singleTake: request.payload.singleTake,
               })
             : request.payload.prompt;
       return await generateAndPersistSceneImage({
@@ -365,6 +367,7 @@ async function runAction(request: VideoWorkflowExecutorRequest): Promise<unknown
         imageQuality: request.payload.imageQuality,
         imageModelId: request.payload.imageModelId,
         referenceImages: request.payload.referenceImages,
+        pipelineVersion: request.payload.pipelineVersion,
       });
     }
 
@@ -392,26 +395,36 @@ async function runAction(request: VideoWorkflowExecutorRequest): Promise<unknown
         excludeSourceIds: new Set(request.payload.excludeSourceIds),
       });
 
+    case "generate_presenter_take": {
+      const { avatarPresetId, imageUrl, ...take } = request.payload;
+      const preset = avatarPresetId ? avatarPresetFromObjectKey(avatarPresetId) : null;
+      if (avatarPresetId && !preset) throw new Error("Invalid avatar preset selected.");
+      const portrait = preset?.imageUrl ?? imageUrl;
+      if (!portrait) throw new Error("The presenter take is missing its portrait image.");
+      return await generateAndPersistPresenterTake({
+        ...take,
+        imageUrl: portrait,
+        presetPrompt: take.presetPrompt ?? preset?.videoPrompt ?? null,
+        sourceId: take.sourceId ?? preset?.id,
+        searchQuery: take.searchQuery ?? preset?.label,
+      });
+    }
+
+    case "transcribe_presenter_take":
+      return await transcribePresenterTake(request.payload.takeUrl, request.payload.languageCode);
+
+    case "prepare_story_plan":
+      return await prepareStoryPlan(request.payload);
+
+    case "generate_story_shot":
+      return await generateAndPersistStoryShot(request.payload);
+
     case "resolve_gameplay_video": {
       const clip = getGameplayClipById(request.payload.gameplayClipId);
       if (!clip) {
         throw new Error("Invalid gameplay clip selected.");
       }
-      return {
-        sceneIndex: 1,
-        videoUrl: resolveGameplayClipUrl(clip),
-        objectKey: clip.objectKey,
-        predictionId: clip.id,
-        modelId: "r2:gameplay",
-        contentType: "video/mp4",
-        durationSeconds: request.payload.durationSeconds,
-        resolution: "1080p",
-        sourceId: clip.id,
-        sourceUrl: resolveGameplayClipUrl(clip),
-        sourceDurationSeconds: clip.durationSeconds,
-        muted: true,
-        searchQuery: clip.gameId,
-      };
+      return gameplaySceneVideo(clip, request.payload.durationSeconds, request.payload.partIndex ?? 0);
     }
 
     case "persist_gameplay_video_start_rendering":
@@ -419,6 +432,7 @@ async function runAction(request: VideoWorkflowExecutorRequest): Promise<unknown
         request.payload.generationId,
         request.payload.script,
         request.payload.video,
+        request.payload.parts ?? [],
       );
 
     case "generate_avatar_video": {

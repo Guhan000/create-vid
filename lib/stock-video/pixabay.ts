@@ -4,6 +4,7 @@ import {
   MAX_STOCK_VIDEO_BYTES,
   type StockVideoCandidate,
   type StockVideoSearchInput,
+  stockOversizePenalty,
 } from "./types";
 
 const STOCK_SEARCH_TIMEOUT_MS = 15_000;
@@ -90,7 +91,7 @@ function fileScore(
           : -20;
   const oversizePenalty = longEdge > 2200 ? 18 : 0;
   const bytePenalty = file.size && file.size > 120 * 1024 * 1024 ? 16 : 0;
-  return orientationScore + resolutionScore - oversizePenalty - bytePenalty;
+  return orientationScore + resolutionScore - oversizePenalty - bytePenalty - stockOversizePenalty(longEdge);
 }
 
 function bestFileForVideo(

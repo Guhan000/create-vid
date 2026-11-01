@@ -88,3 +88,21 @@ export async function transcribeFinalSceneVideos(
   }
   return mapFinalClipTranscript(clips, input.fps, input.durationInFrames);
 }
+
+/**
+ * Pipeline v2 presenter take: one continuous clip whose time is the video's
+ * time, so its transcript needs no remapping. A take Scribe hears no speech in
+ * yields an empty transcript (shots then cut at even intervals).
+ */
+export async function transcribePresenterTake(
+  takeUrl: string,
+  languageCode?: string,
+): Promise<TranscriptionStepResult> {
+  if (!takeUrl) throw new Error("The presenter take is missing its final MP4.");
+  try {
+    return await transcribeAudioFromUrl({ audioUrl: takeUrl, languageCode, sourceKind: "video" });
+  } catch (error) {
+    if (!isNoSpeechError(error)) throw error;
+    return { text: "", languageCode: "und", modelId: "scribe_v2", words: [], audioDurationSecs: null };
+  }
+}

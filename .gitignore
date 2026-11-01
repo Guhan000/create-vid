@@ -53,3 +53,5 @@ next-env.d.ts
 /remotion/blog/out/
 .env
 .posthog
+# Owner-run script output (test clips, voice previews)
+/tmp/
