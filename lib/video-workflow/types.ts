@@ -434,6 +434,24 @@ export type VideoWorkflowExecutorRequest =
       };
     }
   | {
+      /** Capacity queue: the user's plan, for queue priority and per-user caps. */
+      action: "get_capacity_profile";
+      payload: { userId: string };
+    }
+  | {
+      /** Capacity queue: show where a running generation waits (dashboard). */
+      action: "set_queue_state";
+      payload: {
+        generationId: string;
+        state: import("@/lib/types/database").VideoGenerationQueueState;
+        queuedAt: string;
+      };
+    }
+  | {
+      action: "clear_queue_state";
+      payload: { generationId: string };
+    }
+  | {
       action: "mark_failed";
       payload: {
         generationId: string;

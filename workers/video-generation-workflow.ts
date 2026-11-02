@@ -56,9 +56,15 @@ import { presenterTakeSpeech } from "../lib/scene-videos/presenter-speech";
 import { genreDeliveryStyle } from "../lib/video-genres/catalog";
 import {
   capacityGateFor,
+  capacityProfileForPlan,
   parseCapacityMode,
+  renderUnits,
   type CapacityCoordinatorRequest,
+  type CapacityGate,
+  type CapacityMode,
+  type CapacityProfile,
 } from "../lib/video-workflow/capacity";
+import { QUEUE_MAX_WAIT_MINUTES, queueTimeoutError } from "../lib/video-workflow/queue";
 
 // The capacity coordinator Durable Object is hosted by this Worker.
 export { VideoCapacityCoordinator } from "./video-capacity-coordinator";
@@ -128,10 +134,12 @@ type Env = {
   NEXT_PUBLIC_APP_URL?: string;
   /** Capacity coordinator Durable Object (one "global" instance). */
   VIDEO_CAPACITY?: DurableObjectNamespace;
-  /** "off" (default) or "shadow": gate ElevenLabs steps, log only. */
+  /** "off" (default), "shadow" (measure only) or "on" (steps wait their turn). */
   VIDEO_CAPACITY_MODE?: string;
   VIDEO_CAPACITY_VOICE_UNITS?: string;
   VIDEO_CAPACITY_TRANSCRIPTION_SLOTS?: string;
+  VIDEO_CAPACITY_RENDER_UNITS?: string;
+  VIDEO_CAPACITY_MEDIA_PER_MINUTE?: string;
 };
 
 type StockProviderId = "pexels" | "pixabay";
@@ -327,7 +335,13 @@ function isPendingStepResult(value: unknown): boolean {
 }
 
 /** Per-run capacity context: present only for gated instances. */
-type CapacityContext = { generationId: string; userId: string };
+type CapacityContext = {
+  generationId: string;
+  userId: string;
+  mode: Exclude<CapacityMode, "off">;
+  /** Plan priority/caps, fetched once per run (shared by parallel steps). */
+  profile?: Promise<CapacityProfile>;
+};
 const capacityContexts = new WeakMap<WorkflowStep, CapacityContext>();
 /** Coordinator calls never fail the video: one quick retry, then fail open. */
 const CAPACITY_STEP_RETRY: WorkflowStepConfig = {
@@ -338,8 +352,9 @@ const CAPACITY_CALL_TIMEOUT_MS = 5_000;
 
 function enableCapacityGates(step: WorkflowStep, env: Env, payload: WorkflowPayload): void {
   if (payload.capacityGates !== true || !env.VIDEO_CAPACITY) return;
-  if (parseCapacityMode(env.VIDEO_CAPACITY_MODE) === "off") return;
-  capacityContexts.set(step, { generationId: payload.generationId, userId: payload.userId });
+  const mode = parseCapacityMode(env.VIDEO_CAPACITY_MODE);
+  if (mode === "off") return;
+  capacityContexts.set(step, { generationId: payload.generationId, userId: payload.userId, mode });
 }
 
 /** Ask the coordinator; any failure is logged and treated as "go ahead". */
@@ -363,11 +378,134 @@ async function callCapacityCoordinator(env: Env, body: CapacityCoordinatorReques
   }
 }
 
+/** One coordinator call as its own (cached, replay-safe) workflow step. */
+async function capacityStep(
+  step: WorkflowStep,
+  env: Env,
+  name: string,
+  body: CapacityCoordinatorRequest,
+): Promise<Record<string, unknown>> {
+  return JSON.parse(await step.do(name, CAPACITY_STEP_RETRY, async () =>
+    JSON.stringify(await callCapacityCoordinator(env, body)))) as Record<string, unknown>;
+}
+
+/** Queue bookkeeping through the executor; a failure is logged, never fatal. */
+async function bestEffortExecutorStep(
+  step: WorkflowStep,
+  env: Env,
+  name: string,
+  request: VideoWorkflowExecutorRequest,
+): Promise<unknown> {
+  const raw = await step.do(name, CAPACITY_STEP_RETRY, async () => {
+    try {
+      const result = await callExecutor(env, request);
+      return JSON.stringify(result.ok ? { data: result.data } : { failed: result.message });
+    } catch (error) {
+      return JSON.stringify({ failed: errorMessage(error) });
+    }
+  });
+  const parsed = JSON.parse(raw) as { data?: unknown; failed?: string };
+  if (parsed.failed) {
+    console.warn(JSON.stringify({ event: "video_capacity_bookkeeping_failed", step: name, action: request.action, message: parsed.failed }));
+  }
+  return parsed.data ?? null;
+}
+
+function capacityProfile(step: WorkflowStep, env: Env, context: CapacityContext): Promise<CapacityProfile> {
+  context.profile ??= (async () => {
+    const data = await bestEffortExecutorStep(step, env, "capacity-profile", {
+      action: "get_capacity_profile",
+      payload: { userId: context.userId },
+    });
+    const planId = data && typeof data === "object" ? (data as { planId?: unknown }).planId : null;
+    return capacityProfileForPlan(typeof planId === "string" ? planId : null);
+  })();
+  return context.profile;
+}
+
+/** Round shown waits so the dashboard row is rewritten only on real change. */
+function shownEta(etaSeconds: unknown): number | null {
+  return typeof etaSeconds === "number" && Number.isFinite(etaSeconds) ? Math.ceil(etaSeconds / 15) * 15 : null;
+}
+
 /**
- * Run an executor action as a workflow step. Gated instances (capacityGates
- * + VIDEO_CAPACITY_MODE=shadow) take a coordinator slot around ElevenLabs
- * actions first. Shadow mode never waits: it only records whether the gate
- * was full and how long the slot was held. Ungated actions run unchanged.
+ * Run `work` holding a capacity slot (gated instances only).
+ * - shadow: take a slot, never wait; the coordinator logs a full gate.
+ * - on: while the gate is full, show the place in line on the generation
+ *   row and sleep (sleeping instances cost nothing); past the 60-minute
+ *   limit, fail with queue_timeout (refunded like any failure).
+ * Held gates release the slot when `work` ends, even on failure; `media` is
+ * a start rate with nothing to release. Every coordinator problem fails open.
+ */
+async function withCapacitySlot<T>(
+  step: WorkflowStep,
+  env: Env,
+  name: string,
+  spec: { gate: CapacityGate; units: number },
+  work: () => Promise<T>,
+): Promise<T> {
+  const context = capacityContexts.get(step);
+  if (!context) return await work();
+  // Step names are unique per run, so this id is stable across replays/retries.
+  const leaseId = `${context.generationId}:${name}`;
+  const profile = context.mode === "on" ? await capacityProfile(step, env, context) : null;
+  let queuedAt: number | null = null;
+  let lastShown = "";
+  for (let round = 0; ; round += 1) {
+    const result = await capacityStep(step, env, round === 0 ? `${name}-slot` : `${name}-slot-${round}`, {
+      op: "acquire",
+      leaseId,
+      gate: spec.gate,
+      units: spec.units,
+      userId: context.userId,
+      mode: context.mode,
+      ...(profile ? { rank: profile.rank, voiceCalls: profile.voiceCalls } : {}),
+    });
+    // Granted, or the coordinator failed open (no verdict): go ahead.
+    if (result.granted !== false) break;
+    // The coordinator's clock (cached in the step) keeps replays deterministic.
+    const now = Number(result.now);
+    queuedAt ??= now;
+    const waitedMs = now - queuedAt;
+    if (waitedMs >= QUEUE_MAX_WAIT_MINUTES * 60_000) {
+      await capacityStep(step, env, `${name}-slot-leave`, { op: "leave", leaseId });
+      throw new Error(queueTimeoutError(spec.gate, waitedMs / 60_000));
+    }
+    const position = Math.max(1, Number(result.position) || 1);
+    const etaSeconds = shownEta(result.etaSeconds);
+    const shown = `${position}:${etaSeconds}`;
+    if (shown !== lastShown) {
+      await bestEffortExecutorStep(step, env, `${name}-queue-${round}`, {
+        action: "set_queue_state",
+        payload: {
+          generationId: context.generationId,
+          state: { gate: spec.gate, position, etaSeconds, updatedAt: new Date(now).toISOString() },
+          queuedAt: new Date(queuedAt).toISOString(),
+        },
+      });
+      lastShown = shown;
+    }
+    const retryAfter = Math.max(5, Math.min(60, Math.ceil(Number(result.retryAfterSeconds) || 15)));
+    await step.sleep(`${name}-slot-wait-${round}`, `${retryAfter} seconds`);
+  }
+  if (queuedAt !== null) {
+    await bestEffortExecutorStep(step, env, `${name}-queue-clear`, {
+      action: "clear_queue_state",
+      payload: { generationId: context.generationId },
+    });
+  }
+  if (spec.gate === "media") return await work();
+  try {
+    return await work();
+  } finally {
+    await capacityStep(step, env, `${name}-slot-release`, { op: "release", leaseId });
+  }
+}
+
+/**
+ * Run an executor action as a workflow step, inside a capacity slot when the
+ * instance is gated and the action uses a gated provider (ElevenLabs voice
+ * and speech-to-text, Replicate starts). Ungated actions run unchanged.
  */
 async function executorStep<T>(
   step: WorkflowStep,
@@ -376,21 +514,9 @@ async function executorStep<T>(
   request: VideoWorkflowExecutorRequest,
   config: WorkflowStepConfig = DEFAULT_RETRY,
 ): Promise<T> {
-  const context = capacityContexts.get(step);
-  const gate = context ? capacityGateFor(request) : null;
-  if (!context || !gate) return await runExecutorStep<T>(step, env, name, request, config);
-  // Step names are unique per run, so this id is stable across replays/retries.
-  const leaseId = `${context.generationId}:${name}`;
-  await step.do(`${name}-slot`, CAPACITY_STEP_RETRY, async () => JSON.stringify(
-    await callCapacityCoordinator(env, { op: "acquire", leaseId, gate: gate.gate, units: gate.units, userId: context.userId }),
-  ));
-  try {
-    return await runExecutorStep<T>(step, env, name, request, config);
-  } finally {
-    await step.do(`${name}-slot-release`, CAPACITY_STEP_RETRY, async () => JSON.stringify(
-      await callCapacityCoordinator(env, { op: "release", leaseId }),
-    ));
-  }
+  const gate = capacityContexts.has(step) ? capacityGateFor(request) : null;
+  if (!gate) return await runExecutorStep<T>(step, env, name, request, config);
+  return await withCapacitySlot(step, env, name, gate, () => runExecutorStep<T>(step, env, name, request, config));
 }
 
 /**
@@ -1240,36 +1366,40 @@ async function renderWithFreshAttempts(params: {
   inputProps: MainVideoInputProps;
 }): Promise<LambdaRenderResult> {
   const { step, env, generationId, inputProps } = params;
+  // Concurrent Lambda functions this render needs; held from trigger to finish.
+  const lambdaUnits = renderUnits(inputProps.durationInFrames);
   for (let attempt = 1; ; attempt += 1) {
     const suffix = attempt === 1 ? "" : `-attempt-${attempt}`;
-    const renderHandle = await executorStep<LambdaRenderHandle>(
-      step,
-      env,
-      `trigger-remotion-render${suffix}`,
-      {
-        action: "trigger_render",
-        payload: { inputProps, outName: `${generationId}.mp4`, generationId, attempt },
-      },
-      RENDER_RETRY,
-    );
-    await executorStep(
-      step,
-      env,
-      `persist-render-handle${suffix}`,
-      {
-        action: "persist_render_handle",
-        payload: { generationId, handle: renderHandle },
-      },
-      PERSIST_RETRY,
-    );
     try {
-      return await executorStep<LambdaRenderResult>(
-        step,
-        env,
-        `wait-for-remotion-render${suffix}`,
-        { action: "wait_render", payload: { handle: renderHandle } },
-        RENDER_RETRY,
-      );
+      return await withCapacitySlot(step, env, `remotion-render${suffix}`, { gate: "render", units: lambdaUnits }, async () => {
+        const renderHandle = await executorStep<LambdaRenderHandle>(
+          step,
+          env,
+          `trigger-remotion-render${suffix}`,
+          {
+            action: "trigger_render",
+            payload: { inputProps, outName: `${generationId}.mp4`, generationId, attempt },
+          },
+          RENDER_RETRY,
+        );
+        await executorStep(
+          step,
+          env,
+          `persist-render-handle${suffix}`,
+          {
+            action: "persist_render_handle",
+            payload: { generationId, handle: renderHandle },
+          },
+          PERSIST_RETRY,
+        );
+        return await executorStep<LambdaRenderResult>(
+          step,
+          env,
+          `wait-for-remotion-render${suffix}`,
+          { action: "wait_render", payload: { handle: renderHandle } },
+          RENDER_RETRY,
+        );
+      });
     } catch (error) {
       if (attempt >= MAX_RENDER_ATTEMPTS || !errorMessage(error).includes(RENDER_FAILED_PREFIX)) {
         throw error;

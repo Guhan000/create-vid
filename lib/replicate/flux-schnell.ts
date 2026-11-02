@@ -79,7 +79,8 @@ function getApiToken(): string {
   return token;
 }
 
-const POLL_INTERVAL_MS = 800;
+// Images finish in seconds; 2s stays responsive and keeps polling under Replicate's 3000 req/min at scale.
+const POLL_INTERVAL_MS = 2000;
 const MAX_TOTAL_WAIT_MS = 90_000;
 
 function transportError(

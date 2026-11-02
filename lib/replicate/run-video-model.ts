@@ -88,7 +88,8 @@ export async function runReplicateVideoModel(params: {
     token,
     label: params.label,
     maxWaitMs: params.maxWaitMs,
-    intervalMs: params.intervalMs ?? 1500,
+    // Video models take minutes; 3s keeps 100+ in-flight jobs under Replicate's 3000 req/min.
+    intervalMs: params.intervalMs ?? 3000,
     signal,
     isPrediction,
     job: params.job,

@@ -33,7 +33,8 @@ function getApiToken(): string {
   return token;
 }
 
-const POLL_INTERVAL_MS = 1200;
+// Clips take minutes; at scale, faster polling would hit Replicate's 3000 req/min API limit.
+const POLL_INTERVAL_MS = 3000;
 const DEFAULT_MAX_TOTAL_WAIT_MS = 180_000;
 
 export type PVideoRequest = {

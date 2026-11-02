@@ -484,29 +484,50 @@ Both modes sit behind `VIDEO_AI_MODES=off|allowlist|on` + `VIDEO_AI_MODES_USER_I
   - Full AI clips are sharp 768p (1080p on Ultra) with soft ambient sound.
   - `provider_cost_usd` matches the Replicate dashboard.
 
-## Capacity queue (ElevenLabs gates)
+## Capacity queue (provider gates)
 
-Phased plan: phase 1 previews from R2, phase 2 queue columns + timeout
-backstop, phase 3 coordinator in shadow mode (this), phase 4 enforcement.
+Phased plan: 1 previews from R2, 2 queue columns + timeout backstop,
+3 coordinator (shadow), 4 enforcement + plan priority, 5 Lambda/Replicate
+gates + slower Replicate polling, 6 dashboard UI, 7 load test + rollout.
 
 - **Coordinator:** `VideoCapacityCoordinator` Durable Object (one "global"
   instance) in the `creatvid-video-workflow` Worker, binding `VIDEO_CAPACITY`.
   Ledger logic: `lib/video-workflow/capacity.ts`.
-- **Gated steps:** `generate_voice` (v3/v4 = 2 units, Turbo timed speech = 1),
-  `reconcile_narration_timing` (2), AI-composed `generate_music` (2) share the
-  `voice` gate (`VIDEO_CAPACITY_VOICE_UNITS`, 10 = ElevenLabs Creator; Pro = 20).
-  `transcribe_voice` / `transcribe_presenter_take` /
-  `transcribe_final_scene_videos` use the `transcription` gate
-  (`VIDEO_CAPACITY_TRANSCRIPTION_SLOTS`, 15). Library music is not gated.
-- **Mode** (`VIDEO_CAPACITY_MODE` in `wrangler.video-workflow.jsonc`):
-  `shadow` takes and returns a slot around each gated step but never waits;
-  `off` skips the coordinator. Coordinator errors always fail open.
+- **Gates** (limits are Worker vars in `wrangler.video-workflow.jsonc`):
+
+  | Gate | Steps | Limit |
+  |---|---|---|
+  | `voice` | `generate_voice` (v3/v4 = 2 units, Turbo timed speech = 1), `reconcile_narration_timing` (2), AI-composed `generate_music` (2) | `VIDEO_CAPACITY_VOICE_UNITS` 10 = ElevenLabs Creator (Pro: 20) |
+  | `transcription` | `transcribe_voice`, `transcribe_presenter_take`, `transcribe_final_scene_videos` | `VIDEO_CAPACITY_TRANSCRIPTION_SLOTS` 15 |
+  | `render` | one Lambda render attempt, trigger through finish; units = frames / 120 + 1 | `VIDEO_CAPACITY_RENDER_UNITS` 800 (AWS 1000) |
+  | `media` | every Replicate start (images, clips, takes, shots; plan sheets = 3); a rate, not a held slot | `VIDEO_CAPACITY_MEDIA_PER_MINUTE` 300 (Replicate 600) |
+
+  Library music is not gated; the short STT checks inside AI Film / 3D Story
+  shots are not gated (they use the spare transcription headroom).
+- **Mode** (`VIDEO_CAPACITY_MODE`): `shadow` takes and returns slots but never
+  waits (logs `video_capacity_would_wait`); `on` makes a step wait its turn;
+  `off` skips the coordinator. Coordinator or bookkeeping errors always fail
+  open: the video carries on.
+- **Order when waiting (`on`):** plan rank (Ultra Meter 1 5, Ultra Pro 4,
+  Pro 3, Creator 2, Starter/Standard 1, no plan 0), +1 per 5 minutes waited,
+  then arrival. Strict: a smaller request never jumps one waiting for room.
+  A user over their own cap (voice calls at once: Starter 1, Creator 2,
+  Pro 3, Ultra 5, at most pool - 1) waits without blocking others. A waiter
+  that stops asking for 5 minutes leaves the line.
+- **While waiting:** the generation row gets `queue_state` (gate, position,
+  etaSeconds) + `queued_at`; the step sleeps 10-60s between asks. After 60
+  minutes in line it fails with `queue_timeout` (refunded). The credit
+  scheduler backstop catches waits whose workflow died (70 minutes).
 - **Only new videos:** `/start` stamps `capacityGates: true`; instances created
-  before the deploy never run the new slot steps.
-- **Watching shadow mode:** Worker logs `video_capacity_would_wait` (a gate was
-  full), `video_capacity_acquire`, `video_capacity_release` (with `heldMs`) and
-  `video_capacity_fail_open`. Totals and average hold times:
+  before the deploy never run the slot steps.
+- **Watching:** Worker logs `video_capacity_queued`, `video_capacity_acquire`,
+  `video_capacity_release` (`heldMs`), `video_capacity_fail_open`. Totals,
+  waiting counts, average hold and wait times:
   `curl -H "Authorization: Bearer $VIDEO_WORKFLOW_TRIGGER_SECRET" "$VIDEO_WORKFLOW_URL/capacity"`.
-- **Deploy:** `npx wrangler deploy --dry-run --config wrangler.video-workflow.jsonc`,
-  then `npm run video-workflow:deploy` (adds the Durable Object migration
-  `v1-video-capacity`). No executor, Next app or database change.
+- **Replicate polling:** 3s for video models and takes, 2s for images (was
+  0.8-1.5s), so 100+ jobs in flight stay under Replicate's 3000 req/min.
+- **Deploy order:** executor (`npm run video-executor:deploy`, adds the
+  `get_capacity_profile` / `set_queue_state` / `clear_queue_state` actions),
+  then `npx wrangler deploy --dry-run --config wrangler.video-workflow.jsonc`
+  and `npm run video-workflow:deploy`. Run prod in `shadow` first; switch to
+  `on` after checking `/capacity`.

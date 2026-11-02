@@ -46,13 +46,16 @@ import { prepareAiFilmPlan } from "@/lib/ai-film/prepare";
 import { generateAndPersistAiFilmShot } from "@/lib/ai-film/shot";
 import { generateAndStoreAiClip, persistAiClip } from "@/lib/ai-clip/generate";
 import { generateVideoScriptForGeneration as generateVideoScriptPack } from "@/lib/video-generations/generate-script";
+import { readCapacityProfile } from "@/lib/video-workflow/capacity-profile";
 import {
+  clearQueueState,
   markGenerationFailed,
   persistAvatarVideoAndStartRendering,
   persistGameplayVideoAndStartRendering,
   persistImagesAndStartRendering,
   persistImagesAndStartVideoing,
   persistMusicResult,
+  persistQueueState,
   persistRenderHandle,
   persistScriptResult,
   persistTranscriptResult,
@@ -520,6 +523,17 @@ async function runAction(request: VideoWorkflowExecutorRequest): Promise<unknown
         request.payload.renderResult,
         request.payload.durationSecs,
       );
+      return { ok: true };
+
+    case "get_capacity_profile":
+      return await readCapacityProfile(request.payload.userId);
+
+    case "set_queue_state":
+      await persistQueueState(request.payload.generationId, request.payload.state, request.payload.queuedAt);
+      return { ok: true };
+
+    case "clear_queue_state":
+      await clearQueueState(request.payload.generationId);
       return { ok: true };
 
     case "mark_failed":

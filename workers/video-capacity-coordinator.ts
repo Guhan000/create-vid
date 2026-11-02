@@ -10,10 +10,13 @@
  */
 import {
   acquireCapacity,
+  CAPACITY_GATES,
   capacityLimitsFromEnv,
   capacitySnapshot,
+  leaveCapacity,
   releaseCapacity,
   restoreCapacityLedger,
+  userCallCap,
   type CapacityCoordinatorRequest,
   type CapacityLedgerState,
 } from "../lib/video-workflow/capacity";
@@ -21,6 +24,8 @@ import {
 type CoordinatorEnv = {
   VIDEO_CAPACITY_VOICE_UNITS?: string;
   VIDEO_CAPACITY_TRANSCRIPTION_SLOTS?: string;
+  VIDEO_CAPACITY_RENDER_UNITS?: string;
+  VIDEO_CAPACITY_MEDIA_PER_MINUTE?: string;
 };
 
 const STORAGE_KEY = "ledger";
@@ -51,18 +56,32 @@ export class VideoCapacityCoordinator {
       return Response.json({ ok: true, now, gates: capacitySnapshot(this.ledger, limits, now) });
     }
     if (body.op === "acquire") {
-      if (!body.leaseId || !limits[body.gate]) {
+      if (!body.leaseId || !CAPACITY_GATES.includes(body.gate)) {
         return Response.json({ ok: false, error: "Invalid acquire." }, { status: 400 });
       }
+      const mode = body.mode === "on" ? "on" : "shadow";
+      const userCap = userCallCap(
+        { planId: null, rank: body.rank ?? 0, voiceCalls: body.voiceCalls ?? 1 }, body.gate, limits);
       const result = acquireCapacity(this.ledger, {
         leaseId: body.leaseId, gate: body.gate, units: body.units, userId: body.userId, now, limits,
+        mode, rank: body.rank ?? 0, userCap,
       });
       await this.state.storage.put(STORAGE_KEY, this.ledger);
-      console.log(JSON.stringify({
-        event: result.wouldWait ? "video_capacity_would_wait" : "video_capacity_acquire",
-        gate: body.gate, units: body.units, inflightUnits: result.inflightUnits, limit: result.limit,
-        etaSeconds: result.etaSeconds,
-      }));
+      const event = result.granted
+        ? (result.wouldWait ? "video_capacity_would_wait" : "video_capacity_acquire")
+        : "video_capacity_queued";
+      // A waiting step asks again every 10-60s; log only when it joins the line and when it is granted.
+      if (result.granted || result.joined) {
+        console.log(JSON.stringify({
+          event, mode, gate: body.gate, units: body.units, rank: body.rank ?? 0, inflightUnits: result.inflightUnits,
+          limit: result.limit, position: result.position, etaSeconds: result.etaSeconds,
+        }));
+      }
+      return Response.json({ ok: true, ...result });
+    }
+    if (body.op === "leave") {
+      const result = leaveCapacity(this.ledger, { leaseId: body.leaseId });
+      await this.state.storage.put(STORAGE_KEY, this.ledger);
       return Response.json({ ok: true, ...result });
     }
     if (body.op === "release") {
