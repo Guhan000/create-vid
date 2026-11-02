@@ -12,7 +12,7 @@ const MONO = "JetBrains Mono, monospace";
 
 // The "strongest pick" from each group of the channel ideas post, with its table row.
 const NICHES = [
-  { name: "Mythology", format: "Full AI", tests: [["Depth", "Deep"], ["Audience", "Global"], ["Cost", "Full AI"], ["Risk", "Low"]] },
+  { name: "Mythology", format: "AI Scenes", tests: [["Depth", "Deep"], ["Audience", "Global"], ["Cost", "AI Scenes"], ["Risk", "Low"]] },
   { name: "Geography and maps", format: "Moving image", tests: [["Depth", "Deep"], ["Audience", "Global"], ["Cost", "Moving image"], ["Risk", "Low"]] },
   { name: "Word origins", format: "Moving image", tests: [["Depth", "Deep"], ["Audience", "Global"], ["Cost", "Moving image"], ["Risk", "Low"]] },
   { name: "Business case studies", format: "Stock", tests: [["Depth", "Deep"], ["Audience", "Leans US & UK"], ["Cost", "Stock"], ["Risk", "Low to medium"]] },

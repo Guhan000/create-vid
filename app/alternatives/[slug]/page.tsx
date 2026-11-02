@@ -34,7 +34,7 @@ const CREATVID_PICK: Competitor & { internal: string } = {
   name: "CreatVid",
   url: SITE_URL,
   internal: "/faceless-videos",
-  what: "Four short-video formats, each with its own create flow: faceless (stock, animated AI images or full AI video), UGC, 3D character and gameplay stories.",
+  what: "Four short-video formats, each with its own create flow: faceless (stock, moving AI images or Animated AI Scenes), UGC, 3D character and gameplay stories.",
   startingPrice: {
     label: usdPerMonth(CREATVID.starter.monthlyPrice),
     note: `${CREATVID.starter.name}: ${CREATVID.starter.credits.toLocaleString("en-US")} credits, about ${CREATVID.starterVideos30} 30-second faceless videos`,

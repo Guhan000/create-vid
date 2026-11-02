@@ -44,8 +44,8 @@ const EXAMPLES: Record<
     src: dashboardAssetUrl("sample-video/moving-image.mp4"),
   },
   "faceless-full-ai": {
-    label: "Faceless · Full AI",
-    title: "Full AI example",
+    label: "Faceless · Animated AI Scenes",
+    title: "Animated AI Scenes example",
     description:
       "Generated scene clips with richer motion and a more cinematic visual pass.",
     src: dashboardAssetUrl("sample-video/full-ai.mp4"),

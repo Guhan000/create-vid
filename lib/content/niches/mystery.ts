@@ -123,7 +123,7 @@ export const MYSTERY: NicheEntry = {
       {
         label: "Format",
         value: "Moving image",
-        why: `Illustrated scenes with slow pushes and pans, for ${n(COST_60.movingLow)} credits a minute: the right look for cases from the 1800s and early 1900s. Use Full AI Video (${n(COST_60.fullAiHigh)} credits) for the one scene that sells the story, like a ship drifting in fog. Stock works for real places that still exist: lighthouses, deserts, forests, radio telescopes.`,
+        why: `Illustrated scenes with slow pushes and pans, for ${n(COST_60.movingLow)} credits a minute: the right look for cases from the 1800s and early 1900s. Use Animated AI Scenes (${n(COST_60.fullAiHigh)} credits) for the one scene that sells the story, like a ship drifting in fog. Stock works for real places that still exist: lighthouses, deserts, forests, radio telescopes.`,
       },
       {
         label: "Visual style",

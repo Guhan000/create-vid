@@ -114,7 +114,7 @@ export const BIBLE_STORIES: NicheEntry = {
     items: [
       {
         label: "Format",
-        value: "Full AI Video",
+        value: "Animated AI Scenes",
         why: `There is no stock footage of Babylon or the Red Sea, and generated scenes can show both. For a single verse with a short reflection, Moving image is enough and costs ${n(COST_60.movingLow)} credits for 60 seconds instead of ${n(COST_60.fullAiHigh)}.`,
       },
       {
@@ -234,8 +234,8 @@ export const BIBLE_STORIES: NicheEntry = {
       a: "Give it the chapter, not just the story name: \"Daniel 6, KJV\" instead of \"Daniel and the lions\". List the details that must be in it. Then read the script with the chapter open and cut any line you can't find there. It takes two minutes and catches most problems.",
     },
     {
-      q: "Full AI video or moving images for Bible stories?",
-      a: `Full AI when the scene is the story: a sea opening, a furnace, a storm. Moving image for a single verse, a parable with a reflection or a kids' story told over illustrations. A 60-second Moving image video uses ${n(COST_60.movingLow)} credits, a Full AI one ${n(COST_60.fullAiHigh)}.`,
+      q: "Animated AI Scenes or moving images for Bible stories?",
+      a: `Animated AI Scenes when the scene is the story: a sea opening, a furnace, a storm. Moving image for a single verse, a parable with a reflection or a kids' story told over illustrations. A 60-second Moving image video uses ${n(COST_60.movingLow)} credits, an Animated AI Scenes one ${n(COST_60.fullAiHigh)}.`,
     },
   ],
   related: { blog: "christian-youtube-channel-ideas", tool: "words-to-minutes-calculator", mode: "/faceless-videos" },

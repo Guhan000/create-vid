@@ -113,7 +113,7 @@ export async function requestFacelessVideoGeneration(input: {
   const fullAiQuality =
     input.videoType === "full_ai" ? input.fullAiQuality ?? "high" : null;
   if (fullAiQuality !== null && !FULL_AI_QUALITY_IDS.has(fullAiQuality)) {
-    return { ok: false, error: "Invalid Full AI quality." };
+    return { ok: false, error: "Invalid Animated AI Scenes quality." };
   }
   const explicitVoiceId =
     input.elevenLabsVoiceId === undefined

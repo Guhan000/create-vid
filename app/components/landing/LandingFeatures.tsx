@@ -167,8 +167,8 @@ export function LandingFeatures(): React.ReactElement {
               </div>
             </div>
             <div className="flex justify-center gap-3 md:shrink-0">
-              <ModePhone sample={SAMPLES.facelessAi2} tag="Full AI" className="w-[140px] sm:w-[150px]" />
-              <ModePhone sample={SAMPLES.facelessAi} tag="Full AI" className="mt-8 w-[140px] sm:w-[150px]" />
+              <ModePhone sample={SAMPLES.facelessAi2} tag="AI Scenes" className="w-[140px] sm:w-[150px]" />
+              <ModePhone sample={SAMPLES.facelessAi} tag="AI Scenes" className="mt-8 w-[140px] sm:w-[150px]" />
             </div>
           </div>
         </Reveal>

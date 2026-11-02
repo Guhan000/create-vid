@@ -321,7 +321,7 @@ export function estimateVideoCredits(input: CreditEstimateInput): CreditEstimate
       const quality = input.fullAiQuality ?? "high";
       addVisualLine(
         lines,
-        "Full AI video model",
+        "Animated AI Scenes model",
         v2
           ? quality === "high"
             ? "FLUX 2 Pro frames plus Pruna P-Video 2 Pro 768p clips with scene sound."

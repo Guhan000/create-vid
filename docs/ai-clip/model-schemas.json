@@ -1,0 +1,1902 @@
+{
+  "fetchedAt": "2026-11-02T06:46:36.836Z",
+  "models": [
+    {
+      "id": "google/veo-3.1",
+      "url": "https://replicate.com/google/veo-3.1",
+      "description": "New and improved version of Veo 3, with higher-fidelity video, context-aware audio, reference image and last frame support",
+      "runCount": 667114,
+      "versionId": "9c6ca0c25d89ac6102278405a0673fd929b7793856870d2718e3a84a5aa4ad4d",
+      "versionCreatedAt": "2026-03-25T21:28:35.236503Z",
+      "required": [
+        "prompt"
+      ],
+      "properties": {
+        "prompt": {
+          "type": "string",
+          "order": 0,
+          "description": "Text prompt for video generation"
+        },
+        "aspect_ratio": {
+          "type": "string",
+          "enum": [
+            "16:9",
+            "9:16"
+          ],
+          "default": "16:9",
+          "order": 1,
+          "description": "Video aspect ratio"
+        },
+        "duration": {
+          "type": "integer",
+          "enum": [
+            4,
+            6,
+            8
+          ],
+          "default": 8,
+          "order": 2,
+          "description": "Video duration in seconds"
+        },
+        "image": {
+          "type": "string",
+          "format": "uri",
+          "order": 3,
+          "description": "Input image to start generating from. Ideal images are 16:9 or 9:16 and 1280x720 or 720x1280, depending on the aspect ratio you choose."
+        },
+        "last_frame": {
+          "type": "string",
+          "format": "uri",
+          "order": 4,
+          "description": "Ending image for interpolation. When provided with an input image, creates a transition between the two images."
+        },
+        "reference_images": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uri"
+          },
+          "default": [],
+          "order": 5,
+          "description": "1 to 3 reference images for subject-consistent generation (reference-to-video, or R2V). Reference images only work with 16:9 aspect ratio and 8-second duration. Last frame is ignored if reference images are provided."
+        },
+        "negative_prompt": {
+          "type": "string",
+          "order": 6,
+          "description": "Description of what to exclude from the generated video"
+        },
+        "resolution": {
+          "type": "string",
+          "enum": [
+            "720p",
+            "1080p"
+          ],
+          "default": "1080p",
+          "order": 7,
+          "description": "Resolution of the generated video"
+        },
+        "generate_audio": {
+          "type": "boolean",
+          "default": true,
+          "order": 8,
+          "description": "Generate audio with the video"
+        },
+        "seed": {
+          "type": "integer",
+          "order": 9,
+          "description": "Random seed. Omit for random generations"
+        }
+      }
+    },
+    {
+      "id": "google/veo-3.1-fast",
+      "url": "https://replicate.com/google/veo-3.1-fast",
+      "description": "New and improved version of Veo 3 Fast, with higher-fidelity video, context-aware audio and last frame support",
+      "runCount": 869838,
+      "versionId": "ba987aceebef53bebfede32973f842fe3aa2301bf2585878181e7a7677052e36",
+      "versionCreatedAt": "2026-03-25T21:29:12.550073Z",
+      "required": [
+        "prompt"
+      ],
+      "properties": {
+        "prompt": {
+          "type": "string",
+          "order": 0,
+          "description": "Text prompt for video generation"
+        },
+        "aspect_ratio": {
+          "type": "string",
+          "enum": [
+            "16:9",
+            "9:16"
+          ],
+          "default": "16:9",
+          "order": 1,
+          "description": "Video aspect ratio"
+        },
+        "duration": {
+          "type": "integer",
+          "enum": [
+            4,
+            6,
+            8
+          ],
+          "default": 8,
+          "order": 2,
+          "description": "Video duration in seconds"
+        },
+        "image": {
+          "type": "string",
+          "format": "uri",
+          "order": 3,
+          "description": "Input image to start generating from. Ideal images are 16:9 or 9:16 and 1280x720 or 720x1280, depending on the aspect ratio you choose."
+        },
+        "last_frame": {
+          "type": "string",
+          "format": "uri",
+          "order": 4,
+          "description": "Ending image for interpolation. When provided with an input image, creates a transition between the two images."
+        },
+        "negative_prompt": {
+          "type": "string",
+          "order": 5,
+          "description": "Description of what to exclude from the generated video"
+        },
+        "resolution": {
+          "type": "string",
+          "enum": [
+            "720p",
+            "1080p"
+          ],
+          "default": "1080p",
+          "order": 6,
+          "description": "Resolution of the generated video"
+        },
+        "generate_audio": {
+          "type": "boolean",
+          "default": true,
+          "order": 7,
+          "description": "Generate audio with the video"
+        },
+        "seed": {
+          "type": "integer",
+          "order": 8,
+          "description": "Random seed. Omit for random generations"
+        }
+      }
+    },
+    {
+      "id": "google/veo-3.1-lite",
+      "url": "https://replicate.com/google/veo-3.1-lite",
+      "description": "Google's cost-efficient video generation model with native audio, optimized for high-volume applications",
+      "runCount": 128518,
+      "versionId": "fe0ac882f170a9ee79aa4940abe83fa09f68b1e074cde15c7693a1e2728a9558",
+      "versionCreatedAt": "2026-04-02T01:25:07.129831Z",
+      "required": [
+        "prompt"
+      ],
+      "properties": {
+        "prompt": {
+          "type": "string",
+          "order": 0,
+          "description": "Text prompt for video generation"
+        },
+        "image": {
+          "type": "string",
+          "format": "uri",
+          "order": 1,
+          "description": "Input image to animate into a video. Ideal images are 16:9 or 9:16 and 1280x720 or 720x1280, depending on the aspect ratio."
+        },
+        "last_frame": {
+          "type": "string",
+          "format": "uri",
+          "order": 2,
+          "description": "Ending image for interpolation. When provided with an input image, creates a smooth transition between the two images."
+        },
+        "aspect_ratio": {
+          "type": "string",
+          "enum": [
+            "16:9",
+            "9:16"
+          ],
+          "default": "16:9",
+          "order": 3,
+          "description": "Video aspect ratio"
+        },
+        "duration": {
+          "type": "integer",
+          "enum": [
+            4,
+            6,
+            8
+          ],
+          "default": 8,
+          "order": 4,
+          "description": "Video duration in seconds. Must be 8 when using 1080p resolution."
+        },
+        "resolution": {
+          "type": "string",
+          "enum": [
+            "720p",
+            "1080p"
+          ],
+          "default": "720p",
+          "order": 5,
+          "description": "Resolution of the generated video. 4k is not supported for Veo 3.1 Lite."
+        },
+        "seed": {
+          "type": "integer",
+          "order": 6,
+          "description": "Random seed for generation. Doesn't guarantee determinism but slightly improves it."
+        }
+      }
+    },
+    {
+      "id": "bytedance/seedance-2.0",
+      "url": "https://replicate.com/bytedance/seedance-2.0",
+      "description": "ByteDance's multimodal video generation model with native audio, multimodal reference inputs, and intelligent duration control.",
+      "runCount": 1674773,
+      "versionId": "9d81317f58059c832bd001ac5906824c1b2b09f8c30330a5072e201cc8bcf7ec",
+      "versionCreatedAt": "2026-10-23T15:01:28.581113Z",
+      "required": [
+        "prompt"
+      ],
+      "properties": {
+        "prompt": {
+          "type": "string",
+          "order": 0,
+          "description": "Text prompt for video generation. Maximum 4000 characters. BytePlus recommends keeping prompts under 600 English words for best results."
+        },
+        "image": {
+          "type": "string",
+          "format": "uri",
+          "default": null,
+          "order": 1,
+          "description": "Input image for image-to-video generation (first frame). Cannot be combined with reference images."
+        },
+        "last_frame_image": {
+          "type": "string",
+          "format": "uri",
+          "default": null,
+          "order": 2,
+          "description": "Input image for last frame generation. Only works if a first frame image is also provided. Cannot be combined with reference images."
+        },
+        "reference_images": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uri"
+          },
+          "default": [],
+          "order": 3,
+          "description": "Reference images (up to 9) for character consistency, style guidance, and scene composition. Cannot be used together with first/last frame images. You can reference them in your prompt as [Image1], [Image2], etc."
+        },
+        "reference_videos": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uri"
+          },
+          "default": [],
+          "order": 4,
+          "description": "Reference videos (up to 3, total duration max 15s) for motion transfer, style reference, and editing. Reference them in your prompt as [Video1], [Video2], etc."
+        },
+        "reference_audios": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uri"
+          },
+          "default": [],
+          "order": 5,
+          "description": "Reference audio files (up to 3, total duration max 15s) for audio-driven generation and lip-sync. Requires at least one reference image or video. Reference them in your prompt as [Audio1], [Audio2], etc."
+        },
+        "duration": {
+          "type": "integer",
+          "default": 5,
+          "minimum": -1,
+          "maximum": 15,
+          "order": 6,
+          "description": "Video duration in seconds. Set to -1 for intelligent duration (model picks the best length)."
+        },
+        "resolution": {
+          "type": "string",
+          "enum": [
+            "480p",
+            "720p",
+            "1080p",
+            "4k"
+          ],
+          "default": "720p",
+          "order": 7,
+          "description": "Video resolution. 4K outputs 10-bit H.265/HEVC at high bitrate."
+        },
+        "aspect_ratio": {
+          "type": "string",
+          "enum": [
+            "16:9",
+            "4:3",
+            "1:1",
+            "3:4",
+            "9:16",
+            "21:9",
+            "9:21",
+            "adaptive"
+          ],
+          "default": "16:9",
+          "order": 8,
+          "description": "Video aspect ratio. Set to 'adaptive' to let the model choose the best ratio based on inputs."
+        },
+        "generate_audio": {
+          "type": "boolean",
+          "default": true,
+          "order": 9,
+          "description": "Generate synchronized audio with the video, including dialogue (use double quotes in prompt), sound effects, and background music."
+        },
+        "seed": {
+          "type": "integer",
+          "default": null,
+          "order": 10,
+          "description": "Random seed. Set for reproducible generation."
+        }
+      }
+    },
+    {
+      "id": "bytedance/seedance-2.0-fast",
+      "url": "https://replicate.com/bytedance/seedance-2.0-fast",
+      "description": "A faster variant of Seedance 2.0 for quicker video generation with multimodal inputs and native audio.",
+      "runCount": 816449,
+      "versionId": "8a876cb913d631d9a4d47b3f777df7326d5571f37c49ed020fdcf4103240b158",
+      "versionCreatedAt": "2026-04-22T10:27:33.515373Z",
+      "required": [
+        "prompt"
+      ],
+      "properties": {
+        "prompt": {
+          "type": "string",
+          "order": 0,
+          "description": "Text prompt for video generation"
+        },
+        "image": {
+          "type": "string",
+          "format": "uri",
+          "order": 1,
+          "description": "Input image for image-to-video generation (first frame). Cannot be combined with reference images."
+        },
+        "last_frame_image": {
+          "type": "string",
+          "format": "uri",
+          "order": 2,
+          "description": "Input image for last frame generation. Only works if a first frame image is also provided. Cannot be combined with reference images."
+        },
+        "reference_images": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uri"
+          },
+          "default": [],
+          "order": 3,
+          "description": "Reference images (up to 9) for character consistency, style guidance, and scene composition. Cannot be used together with first/last frame images. You can reference them in your prompt as [Image1], [Image2], etc."
+        },
+        "reference_videos": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uri"
+          },
+          "default": [],
+          "order": 4,
+          "description": "Reference videos (up to 3, total duration max 15s) for motion transfer, style reference, and editing. Reference them in your prompt as [Video1], [Video2], etc."
+        },
+        "reference_audios": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uri"
+          },
+          "default": [],
+          "order": 5,
+          "description": "Reference audio files (up to 3, total duration max 15s) for audio-driven generation and lip-sync. Requires at least one reference image or video. Reference them in your prompt as [Audio1], [Audio2], etc."
+        },
+        "duration": {
+          "type": "integer",
+          "default": 5,
+          "minimum": -1,
+          "maximum": 15,
+          "order": 6,
+          "description": "Video duration in seconds. Set to -1 for intelligent duration (model picks the best length)."
+        },
+        "resolution": {
+          "type": "string",
+          "enum": [
+            "480p",
+            "720p"
+          ],
+          "default": "720p",
+          "order": 7,
+          "description": "Video resolution."
+        },
+        "aspect_ratio": {
+          "type": "string",
+          "enum": [
+            "16:9",
+            "4:3",
+            "1:1",
+            "3:4",
+            "9:16",
+            "21:9",
+            "9:21",
+            "adaptive"
+          ],
+          "default": "16:9",
+          "order": 8,
+          "description": "Video aspect ratio. Set to 'adaptive' to let the model choose the best ratio based on inputs."
+        },
+        "generate_audio": {
+          "type": "boolean",
+          "default": true,
+          "order": 9,
+          "description": "Generate synchronized audio with the video, including dialogue (use double quotes in prompt), sound effects, and background music."
+        },
+        "seed": {
+          "type": "integer",
+          "order": 10,
+          "description": "Random seed. Set for reproducible generation."
+        }
+      }
+    },
+    {
+      "id": "kwaivgi/kling-v4.0",
+      "url": "https://replicate.com/kwaivgi/kling-v4.0",
+      "description": "Kling 4.0: generate 3 to 30 second videos at up to 1080p from text, keyframes, reference images, or reference videos, and edit existing videos",
+      "runCount": 5298,
+      "versionId": "a35865309ecd984e603e640b17001d5731d8ddeda8b1c16fb69fd1de7d8699d8",
+      "versionCreatedAt": "2026-10-26T19:21:21.267487Z",
+      "required": [
+        "prompt"
+      ],
+      "properties": {
+        "prompt": {
+          "type": "string",
+          "order": 0,
+          "description": "Text prompt describing the video. Refer to images as @image_1, @image_2, ... and videos as @video_1, @video_2, ... (see start_image and reference_images for numbering). Up to 26,000 English characters or 11,000 non-English characters."
+        },
+        "start_image": {
+          "type": "string",
+          "format": "uri",
+          "default": null,
+          "order": 1,
+          "description": "First frame of the video. Supports .jpg/.jpeg/.png, max 30MB, min 300px, aspect ratio between 2:5 and 5:2."
+        },
+        "middle_images": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uri"
+          },
+          "default": [],
+          "order": 2,
+          "description": "Keyframes between the first and last frame, in order. Same format requirements as start_image."
+        },
+        "end_image": {
+          "type": "string",
+          "format": "uri",
+          "default": null,
+          "order": 3,
+          "description": "Last frame of the video. Same format requirements as start_image."
+        },
+        "reference_images": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uri"
+          },
+          "default": [],
+          "order": 4,
+          "description": "Reference images for characters, objects, scenes or style. Images are numbered in this order: start_image, middle_images, end_image, reference_images. Up to 10 images in total across all image inputs."
+        },
+        "reference_videos": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uri"
+          },
+          "default": [],
+          "order": 5,
+          "description": "Reference videos to take motion, camera work or style from (.mp4/.mov, 3-30 seconds each, 700-4553px per side, max 300MB). Numbered after base_video."
+        },
+        "base_video": {
+          "type": "string",
+          "format": "uri",
+          "default": null,
+          "order": 6,
+          "description": "Video to edit (.mp4/.mov, 3-30 seconds, 700-4553px per side, max 300MB). Referred to as @video_1. When set, the output keeps the length and aspect ratio of this video."
+        },
+        "resolution": {
+          "type": "string",
+          "enum": [
+            "720p",
+            "1080p"
+          ],
+          "default": "1080p",
+          "order": 7,
+          "description": "Output resolution."
+        },
+        "aspect_ratio": {
+          "type": "string",
+          "enum": [
+            "16:9",
+            "9:16",
+            "1:1",
+            "21:9"
+          ],
+          "default": "16:9",
+          "order": 8,
+          "description": "Aspect ratio of the output video. Ignored when start_image, middle_images, end_image or base_video is set, since the aspect ratio then comes from the input."
+        },
+        "duration": {
+          "type": "integer",
+          "default": 5,
+          "minimum": 3,
+          "maximum": 30,
+          "order": 9,
+          "description": "Video duration in seconds. Ignored when base_video is set."
+        }
+      }
+    },
+    {
+      "id": "kwaivgi/kling-v3-video",
+      "url": "https://replicate.com/kwaivgi/kling-v3-video",
+      "description": "Kling Video 3.0: Generate cinematic videos up to 15 seconds with multi-shot control, native audio, and improved consistency",
+      "runCount": 641395,
+      "versionId": "53c71d6674222d4cd8aa5ec1c03e42720dfa8c1a67a45a182c5ffa5ccc2bc023",
+      "versionCreatedAt": "2026-10-23T14:31:02.887022Z",
+      "required": [
+        "prompt"
+      ],
+      "properties": {
+        "prompt": {
+          "type": "string",
+          "order": 0,
+          "description": "Text prompt for video generation. Max 2500 characters."
+        },
+        "negative_prompt": {
+          "type": "string",
+          "default": "",
+          "order": 1,
+          "description": "Things you do not want to see in the video. Max 2500 characters."
+        },
+        "start_image": {
+          "type": "string",
+          "format": "uri",
+          "default": null,
+          "order": 2,
+          "description": "First frame image. Supports .jpg/.jpeg/.png, max 10MB, min 300px, aspect ratio 1:2.5 to 2.5:1."
+        },
+        "end_image": {
+          "type": "string",
+          "format": "uri",
+          "default": null,
+          "order": 3,
+          "description": "Last frame image. Requires start_image. Supports .jpg/.jpeg/.png, max 10MB, min 300px."
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "standard",
+            "pro",
+            "4k"
+          ],
+          "default": "pro",
+          "order": 4,
+          "description": "'standard' generates 720p, 'pro' generates 1080p, '4k' generates 4K."
+        },
+        "aspect_ratio": {
+          "type": "string",
+          "enum": [
+            "16:9",
+            "9:16",
+            "1:1"
+          ],
+          "default": "16:9",
+          "order": 5,
+          "description": "Aspect ratio. Ignored when start_image is provided."
+        },
+        "duration": {
+          "type": "integer",
+          "default": 5,
+          "minimum": 3,
+          "maximum": 15,
+          "order": 6,
+          "description": "Video duration in seconds."
+        },
+        "generate_audio": {
+          "type": "boolean",
+          "default": false,
+          "order": 7,
+          "description": "Generate native audio for the video."
+        },
+        "multi_prompt": {
+          "type": "string",
+          "default": null,
+          "order": 8,
+          "description": "JSON array of shot definitions for multi-shot mode. Each shot: {\"prompt\": \"...\", \"duration\": N}. Max 6 shots, min 1s per shot, total must equal duration."
+        }
+      }
+    },
+    {
+      "id": "kwaivgi/kling-v3-omni-video",
+      "url": "https://replicate.com/kwaivgi/kling-v3-omni-video",
+      "description": "Kling Video 3.0 Omni: Unified multimodal video generation with reference images, video editing, native audio, and multi-shot control",
+      "runCount": 888283,
+      "versionId": "428c6c2caa9c35ffc0985e4196cfd59d518a3bf67c14443f49fda1f6792df305",
+      "versionCreatedAt": "2026-10-23T14:44:06.554502Z",
+      "required": [
+        "prompt"
+      ],
+      "properties": {
+        "prompt": {
+          "type": "string",
+          "order": 0,
+          "description": "Text prompt for video generation. Supports <<<image_1>>>, <<<video_1>>> template references. Max 2500 characters."
+        },
+        "start_image": {
+          "type": "string",
+          "format": "uri",
+          "default": null,
+          "order": 1,
+          "description": "First frame image. Supports .jpg/.jpeg/.png, max 10MB, min 300px, aspect ratio 1:2.5 to 2.5:1."
+        },
+        "end_image": {
+          "type": "string",
+          "format": "uri",
+          "default": null,
+          "order": 2,
+          "description": "Last frame image. Requires start_image. Supports .jpg/.jpeg/.png, max 10MB, min 300px."
+        },
+        "reference_images": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uri"
+          },
+          "default": null,
+          "order": 3,
+          "description": "Reference images for elements, scenes, or styles. Supports .jpg/.jpeg/.png. Max 7 without video, 4 with video."
+        },
+        "reference_video": {
+          "type": "string",
+          "format": "uri",
+          "default": null,
+          "order": 4,
+          "description": "Reference video (.mp4/.mov). Duration 3-10s, resolution 720-2160px per side, max 200MB."
+        },
+        "video_reference_type": {
+          "type": "string",
+          "enum": [
+            "feature",
+            "base"
+          ],
+          "default": "feature",
+          "order": 5,
+          "description": "How to use reference video: 'feature' for style/camera reference, 'base' for video editing."
+        },
+        "keep_original_sound": {
+          "type": "boolean",
+          "default": true,
+          "order": 6,
+          "description": "Keep original sound from reference video."
+        },
+        "generate_audio": {
+          "type": "boolean",
+          "default": false,
+          "order": 7,
+          "description": "Generate native audio. Mutually exclusive with reference video."
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "standard",
+            "pro",
+            "4k"
+          ],
+          "default": "pro",
+          "order": 8,
+          "description": "'standard' generates 720p, 'pro' generates 1080p, '4k' generates 4K. 4K does not support reference_video."
+        },
+        "aspect_ratio": {
+          "type": "string",
+          "enum": [
+            "16:9",
+            "9:16",
+            "1:1"
+          ],
+          "default": "16:9",
+          "order": 9,
+          "description": "Aspect ratio. Required when not using start frame or video editing."
+        },
+        "duration": {
+          "type": "integer",
+          "default": 5,
+          "minimum": 3,
+          "maximum": 15,
+          "order": 10,
+          "description": "Video duration in seconds (3-15). Ignored for video editing (base)."
+        },
+        "multi_prompt": {
+          "type": "string",
+          "default": null,
+          "order": 11,
+          "description": "JSON array of shot definitions for multi-shot mode. Each shot: {\"prompt\": \"...\", \"duration\": N}. Max 6 shots, min duration 1s per shot, total must equal duration. Example: [{\"prompt\":\"A cat jumps\",\"duration\":3},{\"prompt\":\"It lands\",\"duration\":2}]"
+        }
+      }
+    },
+    {
+      "id": "openai/sora-2",
+      "url": "https://replicate.com/openai/sora-2",
+      "description": "OpenAI's Flagship video generation with synced audio",
+      "runCount": 356197,
+      "versionId": "763a9321f615f4867b1d7a2d53666200da21f71da358b12c9b25e0127edae014",
+      "versionCreatedAt": "2026-01-21T20:05:32.999506Z",
+      "required": [
+        "prompt"
+      ],
+      "properties": {
+        "openai_api_key": {
+          "type": "string",
+          "format": "password",
+          "order": 0,
+          "description": "Optional: Your OpenAI API key. If you use your own OpenAI API key, you will be charged directly by OpenAI."
+        },
+        "prompt": {
+          "type": "string",
+          "order": 1,
+          "description": "A text description of the video to generate"
+        },
+        "input_reference": {
+          "type": "string",
+          "format": "uri",
+          "order": 2,
+          "description": "An optional image to use as the first frame of the video. The image must be the same aspect ratio as the video."
+        },
+        "seconds": {
+          "type": "integer",
+          "enum": [
+            4,
+            8,
+            12
+          ],
+          "default": 4,
+          "order": 3,
+          "description": "Duration of the video in seconds"
+        },
+        "aspect_ratio": {
+          "type": "string",
+          "enum": [
+            "portrait",
+            "landscape"
+          ],
+          "default": "portrait",
+          "order": 4,
+          "description": "Aspect ratio of the video. Portrait is 720x1280, landscape is 1280x720"
+        }
+      }
+    },
+    {
+      "id": "openai/sora-2-pro",
+      "url": "https://replicate.com/openai/sora-2-pro",
+      "description": "OpenAI's Most advanced synced-audio video generation",
+      "runCount": 119601,
+      "versionId": "ccf1a58e3ec72e86d01ab19ef240009409f26a9a0470cc246a1728e54b0a6b8f",
+      "versionCreatedAt": "2026-01-21T20:07:11.598730Z",
+      "required": [
+        "prompt"
+      ],
+      "properties": {
+        "openai_api_key": {
+          "type": "string",
+          "format": "password",
+          "order": 0,
+          "description": "Optional: Your OpenAI API key. If you use your own OpenAI API key, you will be charged directly by OpenAI."
+        },
+        "prompt": {
+          "type": "string",
+          "order": 1,
+          "description": "A text description of the video to generate"
+        },
+        "input_reference": {
+          "type": "string",
+          "format": "uri",
+          "order": 2,
+          "description": "An optional image to use as the first frame of the video. The image must be the same aspect ratio as the video."
+        },
+        "seconds": {
+          "type": "integer",
+          "enum": [
+            4,
+            8,
+            12
+          ],
+          "default": 4,
+          "order": 3,
+          "description": "Duration of the video in seconds"
+        },
+        "aspect_ratio": {
+          "type": "string",
+          "enum": [
+            "portrait",
+            "landscape"
+          ],
+          "default": "portrait",
+          "order": 4,
+          "description": "Aspect ratio of the video"
+        },
+        "resolution": {
+          "type": "string",
+          "enum": [
+            "standard",
+            "high"
+          ],
+          "default": "standard",
+          "order": 5,
+          "description": "Resolution quality. Standard is 720p (1280x720 landscape, 720x1280 portrait). High is 1024p (1792x1024 landscape, 1024x1792 portrait)."
+        }
+      }
+    },
+    {
+      "id": "minimax/hailuo-2.3",
+      "url": "https://replicate.com/minimax/hailuo-2.3",
+      "description": "A high-fidelity video generation model optimized for realistic human motion, cinematic VFX, expressive characters, and strong prompt and style adherence across both text-to-video and image-to-video workflows",
+      "runCount": 142757,
+      "versionId": "23a02633b5a44780345a59d4d43f8bd510efa239c56f08f29639ff24fa6615e1",
+      "versionCreatedAt": "2025-11-07T13:28:10.177976Z",
+      "required": [
+        "prompt"
+      ],
+      "properties": {
+        "duration": {
+          "type": "integer",
+          "enum": [
+            6,
+            10
+          ],
+          "default": 6,
+          "order": 2,
+          "description": "Duration of the video in seconds. 10 seconds is only available for 768p resolution."
+        },
+        "resolution": {
+          "type": "string",
+          "enum": [
+            "768p",
+            "1080p"
+          ],
+          "default": "768p",
+          "order": 3,
+          "description": "Pick between 768p or 1080p resolution. 1080p supports only 6-second duration."
+        },
+        "prompt": {
+          "type": "string",
+          "description": "Text prompt for generation"
+        },
+        "prompt_optimizer": {
+          "type": "boolean",
+          "default": true,
+          "description": "Use prompt optimizer"
+        },
+        "first_frame_image": {
+          "type": "string",
+          "format": "uri",
+          "description": "First frame image for video generation. The output video will have the same aspect ratio as this image."
+        }
+      }
+    },
+    {
+      "id": "minimax/hailuo-2.3-fast",
+      "url": "https://replicate.com/minimax/hailuo-2.3-fast",
+      "description": "A lower-latency image-to-video version of Hailuo 2.3 that preserves core motion quality, visual consistency, and stylization performance while enabling faster iteration cycles.",
+      "runCount": 323779,
+      "versionId": "c92f075dfd04541f1c1913a9689f778ecf76bfec3dd9fdfe19903a86e07f2cdc",
+      "versionCreatedAt": "2025-11-07T13:27:06.206606Z",
+      "required": [
+        "prompt",
+        "first_frame_image"
+      ],
+      "properties": {
+        "duration": {
+          "type": "integer",
+          "enum": [
+            6,
+            10
+          ],
+          "default": 6,
+          "order": 2,
+          "description": "Duration of the video in seconds. 10 seconds is only available for 768p resolution."
+        },
+        "resolution": {
+          "type": "string",
+          "enum": [
+            "768p",
+            "1080p"
+          ],
+          "default": "768p",
+          "order": 3,
+          "description": "Pick between 768p or 1080p resolution. 1080p supports only 6-second duration."
+        },
+        "prompt": {
+          "type": "string",
+          "description": "Text prompt for generation"
+        },
+        "prompt_optimizer": {
+          "type": "boolean",
+          "default": true,
+          "description": "Use prompt optimizer"
+        },
+        "first_frame_image": {
+          "type": "string",
+          "format": "uri",
+          "description": "First frame image for video generation. The output video will have the same aspect ratio as this image."
+        }
+      }
+    },
+    {
+      "id": "wan-video/wan-2.7-t2v",
+      "url": "https://replicate.com/wan-video/wan-2.7-t2v",
+      "description": "Generate videos with audio from text prompts using Alibaba's Wan 2.7 model. 1080p, up to 15 seconds, with audio synchronization.",
+      "runCount": 24056,
+      "versionId": "6c53841e185bd0cdd909e437f64040ab8a055bc30c527cd1588b55f347541c7a",
+      "versionCreatedAt": "2026-04-02T20:46:18.675893Z",
+      "required": [
+        "prompt"
+      ],
+      "properties": {
+        "prompt": {
+          "type": "string",
+          "order": 0,
+          "description": "Text prompt for video generation"
+        },
+        "negative_prompt": {
+          "type": "string",
+          "default": "",
+          "order": 1,
+          "description": "Negative prompt — describes content that should not appear in the video"
+        },
+        "audio": {
+          "type": "string",
+          "format": "uri",
+          "order": 2,
+          "description": "Audio file (wav/mp3, 3-30s, ≤15MB) for voice/music synchronization. If not provided, the model auto-generates matching audio."
+        },
+        "resolution": {
+          "type": "string",
+          "enum": [
+            "720p",
+            "1080p"
+          ],
+          "default": "1080p",
+          "order": 3,
+          "description": "Output video resolution"
+        },
+        "aspect_ratio": {
+          "type": "string",
+          "enum": [
+            "16:9",
+            "9:16",
+            "1:1",
+            "4:3",
+            "3:4"
+          ],
+          "default": "16:9",
+          "order": 4,
+          "description": "Aspect ratio of the generated video"
+        },
+        "duration": {
+          "type": "integer",
+          "default": 5,
+          "minimum": 2,
+          "maximum": 15,
+          "order": 5,
+          "description": "Duration of the generated video in seconds"
+        },
+        "enable_prompt_expansion": {
+          "type": "boolean",
+          "default": true,
+          "order": 6,
+          "description": "Automatically expand and optimize the prompt for better results. Improves quality for short prompts but increases latency."
+        },
+        "seed": {
+          "type": "integer",
+          "order": 7,
+          "description": "Random seed for reproducible generation. Range: 0-2147483647"
+        }
+      }
+    },
+    {
+      "id": "wan-video/wan-2.7-i2v",
+      "url": "https://replicate.com/wan-video/wan-2.7-i2v",
+      "description": "Generate videos from images, with support for first-and-last-frame control, clip continuation, and audio synchronization using Alibaba's Wan 2.7 model",
+      "runCount": 96326,
+      "versionId": "b2d9c361e32024e17b7080c0bd351775be2a8cf732e04a4feb11c8653a40b1c1",
+      "versionCreatedAt": "2026-04-17T19:34:49.714558Z",
+      "required": [],
+      "properties": {
+        "first_frame": {
+          "type": "string",
+          "format": "uri",
+          "order": 0,
+          "description": "First frame image to animate into video (jpg/png/bmp/webp, ≤20MB)"
+        },
+        "last_frame": {
+          "type": "string",
+          "format": "uri",
+          "order": 1,
+          "description": "Last frame image for first-and-last-frame video generation (jpg/png/bmp/webp, ≤20MB). Requires first_frame."
+        },
+        "first_clip": {
+          "type": "string",
+          "format": "uri",
+          "order": 2,
+          "description": "Video clip to continue from (mp4/mov, 2-10s, ≤100MB). Cannot be combined with first_frame."
+        },
+        "audio": {
+          "type": "string",
+          "format": "uri",
+          "order": 3,
+          "description": "Audio file (wav/mp3, 3-30s, ≤15MB) for voice/music synchronization. If not provided, the model auto-generates matching audio."
+        },
+        "prompt": {
+          "type": "string",
+          "default": "",
+          "order": 4,
+          "description": "Text prompt for video generation"
+        },
+        "negative_prompt": {
+          "type": "string",
+          "default": "",
+          "order": 5,
+          "description": "Negative prompt — describes content that should not appear in the video"
+        },
+        "resolution": {
+          "type": "string",
+          "enum": [
+            "720p",
+            "1080p"
+          ],
+          "default": "1080p",
+          "order": 6,
+          "description": "Output video resolution"
+        },
+        "duration": {
+          "type": "integer",
+          "default": 5,
+          "minimum": 2,
+          "maximum": 15,
+          "order": 7,
+          "description": "Duration of the generated video in seconds"
+        },
+        "enable_prompt_expansion": {
+          "type": "boolean",
+          "default": true,
+          "order": 8,
+          "description": "Automatically expand and optimize the prompt for better results. Improves quality for short prompts but increases latency."
+        },
+        "seed": {
+          "type": "integer",
+          "order": 9,
+          "description": "Random seed for reproducible generation. Range: 0-2147483647"
+        }
+      }
+    },
+    {
+      "id": "wan-video/wan-2.5-i2v",
+      "url": "https://replicate.com/wan-video/wan-2.5-i2v",
+      "description": "Alibaba Wan 2.5 Image to video generation with background audio",
+      "runCount": 232936,
+      "versionId": "1b29bbbbfdbc25bba2294de3acd2b58b82e5b623f183880cdb37d76133d80f00",
+      "versionCreatedAt": "2025-12-04T16:50:21.577585Z",
+      "required": [
+        "image",
+        "prompt"
+      ],
+      "properties": {
+        "image": {
+          "type": "string",
+          "format": "uri",
+          "order": 0,
+          "description": "Input image for video generation"
+        },
+        "prompt": {
+          "type": "string",
+          "order": 1,
+          "description": "Text prompt for video generation"
+        },
+        "negative_prompt": {
+          "type": "string",
+          "default": "",
+          "order": 2,
+          "description": "Negative prompt to avoid certain elements"
+        },
+        "audio": {
+          "type": "string",
+          "format": "uri",
+          "order": 3,
+          "description": "Audio file (wav/mp3, 3-30s, ≤15MB) for voice/music synchronization"
+        },
+        "resolution": {
+          "type": "string",
+          "enum": [
+            "480p",
+            "720p",
+            "1080p"
+          ],
+          "default": "720p",
+          "order": 4,
+          "description": "Video resolution"
+        },
+        "duration": {
+          "type": "integer",
+          "enum": [
+            5,
+            10
+          ],
+          "default": 5,
+          "order": 5,
+          "description": "Duration of the generated video in seconds"
+        },
+        "enable_prompt_expansion": {
+          "type": "boolean",
+          "default": true,
+          "order": 6,
+          "description": "If set to true, the prompt optimizer will be enabled"
+        },
+        "seed": {
+          "type": "integer",
+          "order": 7,
+          "description": "Random seed for reproducible generation"
+        }
+      }
+    },
+    {
+      "id": "alibaba/wan-3",
+      "url": "https://replicate.com/alibaba/wan-3",
+      "description": "Wan 3.0 generates video from a text prompt or a starting image, with cinematic motion and support for 480p, 720p, and 1080p output up to 30 seconds.",
+      "runCount": 64325,
+      "versionId": "78e877ac6841ba1fe938f4886243cdac82b2e40e4c29c2cfc977d671aeb0d15b",
+      "versionCreatedAt": "2026-09-15T14:16:39.272727Z",
+      "required": [
+        "prompt"
+      ],
+      "properties": {
+        "prompt": {
+          "type": "string",
+          "order": 0,
+          "description": "Text prompt for video generation"
+        },
+        "image": {
+          "type": "string",
+          "format": "uri",
+          "default": null,
+          "order": 1,
+          "description": "Optional first-frame image to animate into a video (jpg/png/bmp/webp, ≤10MB). When provided, the video is generated from this image guided by the prompt."
+        },
+        "negative_prompt": {
+          "type": "string",
+          "default": "",
+          "order": 2,
+          "description": "Negative prompt — describes content that should not appear in the video"
+        },
+        "resolution": {
+          "type": "string",
+          "enum": [
+            "480p",
+            "720p",
+            "1080p"
+          ],
+          "default": "1080p",
+          "order": 3,
+          "description": "Output video resolution"
+        },
+        "aspect_ratio": {
+          "type": "string",
+          "enum": [
+            "adaptive",
+            "16:9",
+            "9:16",
+            "1:1",
+            "4:3",
+            "3:4"
+          ],
+          "default": "adaptive",
+          "order": 4,
+          "description": "Aspect ratio of the generated video. 'adaptive' lets the model choose the best ratio for the prompt. Ignored when an image is provided (the input image's aspect ratio is used)."
+        },
+        "duration": {
+          "type": "integer",
+          "default": 5,
+          "minimum": 2,
+          "maximum": 30,
+          "order": 5,
+          "description": "Duration of the generated video in seconds"
+        },
+        "enable_prompt_expansion": {
+          "type": "boolean",
+          "default": true,
+          "order": 6,
+          "description": "Automatically expand and optimize the prompt for better results. Improves quality for short prompts but increases latency."
+        },
+        "seed": {
+          "type": "integer",
+          "default": null,
+          "order": 7,
+          "description": "Random seed for reproducible generation. Range: 0-2147483647"
+        }
+      }
+    },
+    {
+      "id": "alibaba/happyhorse-1.1",
+      "url": "https://replicate.com/alibaba/happyhorse-1.1",
+      "description": "Alibaba's Happy Horse 1.1 generates videos from text, animates a single image, or builds a video from multiple reference images. Supports 720p and 1080p, 3-15 second durations, and five aspect ratios.",
+      "runCount": 30615,
+      "versionId": "57e8eee02a055de60a4dee9ba0d36ac7c8ea4a5714575e8d58dcfae3c150f7b3",
+      "versionCreatedAt": "2026-06-22T16:38:54.437107Z",
+      "required": [],
+      "properties": {
+        "prompt": {
+          "type": "string",
+          "default": "",
+          "order": 0,
+          "description": "Text prompt for video generation. Optional when a single image is provided (image-to-video). Required for text-to-video and reference-to-video. When providing multiple reference images, refer to them in the prompt as [Image 1], [Image 2], etc."
+        },
+        "images": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uri"
+          },
+          "default": [],
+          "order": 1,
+          "description": "Input images. Provide no images for text-to-video, one image to animate it as the first frame (image-to-video), or multiple images (up to 9) for reference-to-video. Accepts jpg/png/bmp/webp, <=10MB each, aspect ratio between 1:2.5 and 2.5:1, each side >=300px."
+        },
+        "resolution": {
+          "type": "string",
+          "enum": [
+            "720p",
+            "1080p"
+          ],
+          "default": "1080p",
+          "order": 2,
+          "description": "Output video resolution"
+        },
+        "aspect_ratio": {
+          "type": "string",
+          "enum": [
+            "16:9",
+            "9:16",
+            "1:1",
+            "4:3",
+            "3:4"
+          ],
+          "default": "16:9",
+          "order": 3,
+          "description": "Aspect ratio of the generated video. Only applies to text-to-video and reference-to-video. When a single image is provided (image-to-video), the image's aspect ratio is used."
+        },
+        "duration": {
+          "type": "integer",
+          "enum": [
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15
+          ],
+          "default": 5,
+          "order": 4,
+          "description": "Duration of the generated video in seconds"
+        },
+        "seed": {
+          "type": "integer",
+          "default": null,
+          "order": 5,
+          "description": "Random seed for reproducible generation. Range: 0-2147483647"
+        }
+      }
+    },
+    {
+      "id": "xai/grok-imagine-video-1.5",
+      "url": "https://replicate.com/xai/grok-imagine-video-1.5",
+      "description": "Image-to-video with synchronized audio using xAI's Grok Imagine Video 1.5 preview model",
+      "runCount": 360502,
+      "versionId": "2378f08d20dc10fc2be0ae2b62d88c7b7c686d57ccaaf7350237e45ce4e1ad26",
+      "versionCreatedAt": "2026-06-18T13:08:40.557971Z",
+      "required": [
+        "prompt",
+        "image"
+      ],
+      "properties": {
+        "prompt": {
+          "type": "string",
+          "order": 0,
+          "description": "Text prompt describing the motion or scene for the generated video."
+        },
+        "image": {
+          "type": "string",
+          "format": "uri",
+          "order": 1,
+          "description": "Input image to animate (image-to-video). Supports jpg, jpeg, png, webp. The output aspect ratio defaults to the image's native aspect ratio."
+        },
+        "duration": {
+          "type": "integer",
+          "default": 5,
+          "minimum": 1,
+          "maximum": 15,
+          "order": 2,
+          "description": "Duration of the video in seconds."
+        },
+        "aspect_ratio": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "16:9",
+            "4:3",
+            "1:1",
+            "9:16",
+            "3:4",
+            "3:2",
+            "2:3"
+          ],
+          "default": "auto",
+          "order": 3,
+          "description": "Aspect ratio of the output video. Defaults to the input image's native aspect ratio when 'auto' is selected."
+        },
+        "resolution": {
+          "type": "string",
+          "enum": [
+            "720p",
+            "480p"
+          ],
+          "default": "720p",
+          "order": 4,
+          "description": "Resolution of the video."
+        }
+      }
+    },
+    {
+      "id": "runwayml/gen-4.5",
+      "url": "https://replicate.com/runwayml/gen-4.5",
+      "description": "State-of-the-art video motion quality, prompt adherence and visual fidelity",
+      "runCount": 494257,
+      "versionId": "2e10d5ae08888b39ed31c828003f4a5ddc89a7cdec3bc7a9926661e0d22cb034",
+      "versionCreatedAt": "2026-02-18T01:00:02.056189Z",
+      "required": [
+        "prompt"
+      ],
+      "properties": {
+        "prompt": {
+          "type": "string",
+          "order": 0,
+          "description": "Text prompt for video generation"
+        },
+        "image": {
+          "type": "string",
+          "format": "uri",
+          "order": 1,
+          "description": "Optional initial image for video generation (first frame). If not provided, video will be generated from text only."
+        },
+        "aspect_ratio": {
+          "type": "string",
+          "enum": [
+            "16:9",
+            "9:16",
+            "4:3",
+            "3:4",
+            "1:1",
+            "21:9"
+          ],
+          "default": "16:9",
+          "order": 2,
+          "description": "Video aspect ratio"
+        },
+        "duration": {
+          "type": "integer",
+          "enum": [
+            5,
+            10
+          ],
+          "default": 5,
+          "order": 3,
+          "description": "Duration of the output video in seconds"
+        },
+        "seed": {
+          "type": "integer",
+          "order": 4,
+          "description": "Random seed. Set for reproducible generation"
+        }
+      }
+    },
+    {
+      "id": "vidu/q3-pro",
+      "url": "https://replicate.com/vidu/q3-pro",
+      "description": "High-fidelity video generation with text-to-video, image-to-video, and start-end-to-video modes. Up to 16 seconds at 1080p with synchronized audio.",
+      "runCount": 6558,
+      "versionId": "1a8e2767ffcf46d64a4d97727f187ccc2cadc59db844db7167327e01a2a79390",
+      "versionCreatedAt": "2026-04-12T17:16:05.955984Z",
+      "required": [
+        "prompt"
+      ],
+      "properties": {
+        "prompt": {
+          "type": "string",
+          "order": 0,
+          "description": "Text prompt for video generation. Maximum 5000 characters."
+        },
+        "start_image": {
+          "type": "string",
+          "format": "uri",
+          "order": 1,
+          "description": "Start frame image for the video. When provided without an end_image, the model runs in image-to-video mode. Supported formats: png, jpeg, jpg, webp."
+        },
+        "end_image": {
+          "type": "string",
+          "format": "uri",
+          "order": 2,
+          "description": "End frame image for the video. Must be used together with start_image for start-end-to-video mode. The aspect ratios of start and end images must be similar (ratio between 0.8 and 1.25). Supported formats: png, jpeg, jpg, webp."
+        },
+        "duration": {
+          "type": "integer",
+          "default": 5,
+          "minimum": 1,
+          "maximum": 16,
+          "order": 3,
+          "description": "Duration of the video in seconds."
+        },
+        "aspect_ratio": {
+          "type": "string",
+          "enum": [
+            "16:9",
+            "9:16",
+            "3:4",
+            "4:3",
+            "1:1"
+          ],
+          "default": "16:9",
+          "order": 4,
+          "description": "Aspect ratio of the output video. Only used in text-to-video mode (ignored when images are provided)."
+        },
+        "resolution": {
+          "type": "string",
+          "enum": [
+            "540p",
+            "720p",
+            "1080p"
+          ],
+          "default": "720p",
+          "order": 5,
+          "description": "Resolution of the output video."
+        },
+        "audio": {
+          "type": "boolean",
+          "default": true,
+          "order": 6,
+          "description": "Whether to generate audio synchronized with the video (dialogue and sound effects)."
+        },
+        "seed": {
+          "type": "integer",
+          "order": 7,
+          "description": "Random seed. Set for reproducible generation."
+        }
+      }
+    },
+    {
+      "id": "luma/ray-3.2",
+      "url": "https://replicate.com/luma/ray-3.2",
+      "description": "Luma's reasoning video model. Generates cinematic 5s or 10s video from text or images, with native HDR and EXR export for professional production pipelines.",
+      "runCount": 4783,
+      "versionId": "6e0a55010a0a28e18fca6fca8774b6791dde643648f6ac3e98209f5a96ca3c6c",
+      "versionCreatedAt": "2026-06-10T14:01:24.450177Z",
+      "required": [
+        "prompt"
+      ],
+      "properties": {
+        "prompt": {
+          "type": "string",
+          "order": 0,
+          "description": "Text prompt describing the video. Be specific about subject, motion, camera movement, lighting, and pacing."
+        },
+        "aspect_ratio": {
+          "type": "string",
+          "enum": [
+            "9:16",
+            "3:4",
+            "1:1",
+            "4:3",
+            "16:9",
+            "21:9"
+          ],
+          "default": "16:9",
+          "order": 1,
+          "description": "Aspect ratio of the generated video. Ignored when start_image or end_image is set — the model derives the ratio from the anchor frame(s)."
+        },
+        "resolution": {
+          "type": "string",
+          "enum": [
+            "540p",
+            "720p",
+            "1080p"
+          ],
+          "default": "720p",
+          "order": 2,
+          "description": "Output resolution. 540p is not available when hdr is true."
+        },
+        "duration": {
+          "type": "integer",
+          "enum": [
+            5,
+            10
+          ],
+          "default": 5,
+          "order": 3,
+          "description": "Video duration in seconds. 10s is not supported with hdr, start_image, end_image, or loop."
+        },
+        "hdr": {
+          "type": "boolean",
+          "default": false,
+          "order": 4,
+          "description": "Generate HDR-encoded MP4. Requires 720p or 1080p, 5s duration, and no loop."
+        },
+        "exr_export": {
+          "type": "boolean",
+          "default": false,
+          "order": 5,
+          "description": "Export an EXR file alongside the MP4 for professional colour-grading workflows. Requires hdr=true."
+        },
+        "loop": {
+          "type": "boolean",
+          "default": false,
+          "order": 6,
+          "description": "Generate a seamlessly looping video. Not supported with 10s duration, hdr, or end_image."
+        },
+        "start_image": {
+          "type": "string",
+          "format": "uri",
+          "default": null,
+          "order": 7,
+          "description": "Optional first frame of the video. Only valid with 5s duration."
+        },
+        "end_image": {
+          "type": "string",
+          "format": "uri",
+          "default": null,
+          "order": 8,
+          "description": "Optional last frame of the video. Only valid with 5s duration; not supported with loop."
+        }
+      }
+    },
+    {
+      "id": "pixverse/pixverse-v6",
+      "url": "https://replicate.com/pixverse/pixverse-v6",
+      "description": "PixVerse's flagship video generation model. Generate cinematic videos with synchronized audio, multi-shot sequences, and precise camera control.",
+      "runCount": 137614,
+      "versionId": "1f6e2dbe1aec42acbb902f4c51785a57d4e0c0bb5e9fb3b430cedddd4a2cbc11",
+      "versionCreatedAt": "2026-04-22T16:17:04.686658Z",
+      "required": [
+        "prompt"
+      ],
+      "properties": {
+        "prompt": {
+          "type": "string",
+          "order": 0,
+          "description": "Text prompt for video generation"
+        },
+        "image": {
+          "type": "string",
+          "format": "uri",
+          "order": 1,
+          "description": "Image to use for the first frame of the video"
+        },
+        "last_frame_image": {
+          "type": "string",
+          "format": "uri",
+          "order": 2,
+          "description": "Use to generate a video that transitions from the first image to the last image. Must be used with image."
+        },
+        "quality": {
+          "type": "string",
+          "enum": [
+            "360p",
+            "540p",
+            "720p",
+            "1080p"
+          ],
+          "default": "540p",
+          "order": 3,
+          "description": "Resolution of the video. Higher resolutions cost more. See pricing for details."
+        },
+        "aspect_ratio": {
+          "type": "string",
+          "enum": [
+            "16:9",
+            "9:16",
+            "1:1"
+          ],
+          "default": "16:9",
+          "order": 4,
+          "description": "Aspect ratio of the video. Only used for text-to-video. Ignored when image or last_frame_image is provided."
+        },
+        "duration": {
+          "type": "integer",
+          "enum": [
+            5,
+            8,
+            10,
+            15
+          ],
+          "default": 5,
+          "order": 5,
+          "description": "Duration of the video in seconds. Billing is per second."
+        },
+        "negative_prompt": {
+          "type": "string",
+          "default": "",
+          "order": 6,
+          "description": "Negative prompt to avoid certain elements in the video"
+        },
+        "seed": {
+          "type": "integer",
+          "order": 7,
+          "description": "Random seed. Set for reproducible generation"
+        },
+        "generate_audio_switch": {
+          "type": "boolean",
+          "default": false,
+          "order": 8,
+          "description": "Enable AI-generated audio including BGM, SFX, and character dialogues"
+        },
+        "generate_multi_clip_switch": {
+          "type": "boolean",
+          "default": false,
+          "order": 9,
+          "description": "Enable multi-shot generation for cinematic sequences with scene transitions. Only available for text-to-video and image-to-video (not transitions)."
+        }
+      }
+    },
+    {
+      "id": "prunaai/p-video-2-pro",
+      "url": "https://replicate.com/prunaai/p-video-2-pro",
+      "description": "Pruna's highest-quality video model. Generate video from text or images with speed and quality modes, first- and last-frame control, and durations up to 15 seconds.",
+      "runCount": 654503,
+      "versionId": "049a34850148c774973507d98f0be2fced95721c35c5358b9754523891d4e87e",
+      "versionCreatedAt": "2026-10-20T15:27:03.271032Z",
+      "required": [
+        "prompt"
+      ],
+      "properties": {
+        "prompt": {
+          "type": "string",
+          "order": 0,
+          "description": "Text prompt for video generation."
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "quality",
+            "speed",
+            "cost"
+          ],
+          "default": "speed",
+          "order": 1,
+          "description": "Generation mode: quality, speed, or cost."
+        },
+        "prompt_upsampler": {
+          "type": "string",
+          "enum": [
+            "off",
+            "turbo",
+            "max"
+          ],
+          "default": "turbo",
+          "order": 2,
+          "description": "Expand your prompt before video generation."
+        },
+        "image": {
+          "type": "string",
+          "format": "uri",
+          "order": 3,
+          "description": "First-frame reference image."
+        },
+        "last_frame_image": {
+          "type": "string",
+          "format": "uri",
+          "order": 4,
+          "description": "Last-frame reference image."
+        },
+        "duration": {
+          "type": "integer",
+          "default": 5,
+          "minimum": 5,
+          "maximum": 15,
+          "order": 5,
+          "description": "Video duration in seconds."
+        },
+        "resolution": {
+          "type": "string",
+          "enum": [
+            "480p",
+            "768p",
+            "1080p",
+            "2k",
+            "4k"
+          ],
+          "default": "768p",
+          "order": 6,
+          "description": "Video resolution. 1080p, 2k and 4k generate at 768p and upscale it (24 fps kept)."
+        },
+        "aspect_ratio": {
+          "type": "string",
+          "enum": [
+            "16:9",
+            "9:16",
+            "4:3",
+            "3:4",
+            "3:2",
+            "2:3",
+            "1:1"
+          ],
+          "default": "16:9",
+          "order": 7,
+          "description": "Aspect ratio; reference images determine the canvas when provided."
+        },
+        "seed": {
+          "type": "integer",
+          "order": 8,
+          "description": "Random seed for reproducible generation."
+        },
+        "enable_safety_filter": {
+          "type": "boolean",
+          "default": false,
+          "order": 9,
+          "description": "Check the inputs against the content policy. When off, only the always-on categories (sexual content involving minors, self-harm intent or instructions) are still blocked."
+        }
+      }
+    },
+    {
+      "id": "prunaai/p-video-2-pro-reference",
+      "url": "https://replicate.com/prunaai/p-video-2-pro-reference",
+      "description": "Pruna's reference-to-video model, built on MiniMax H3. Generate 5–15 second video from a prompt plus up to 9 images, 3 videos, and 3 audio clips, with speed and cost modes.",
+      "runCount": 99131,
+      "versionId": "19588a460b201bdae1f15f923afd1400589ab2a16255dcd47eeba71dbc345da2",
+      "versionCreatedAt": "2026-10-29T15:47:51.401011Z",
+      "required": [
+        "prompt"
+      ],
+      "properties": {
+        "prompt": {
+          "type": "string",
+          "order": 0,
+          "description": "Text prompt for video generation."
+        },
+        "image": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uri"
+          },
+          "order": 1,
+          "description": "Reference images to condition the generation on."
+        },
+        "video": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uri"
+          },
+          "order": 2,
+          "description": "Reference videos to condition the generation on."
+        },
+        "audio": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uri"
+          },
+          "order": 3,
+          "description": "Reference audio files to condition the generation on. Set keep_audio to use a single file as the video's audio."
+        },
+        "keep_audio": {
+          "type": "boolean",
+          "default": false,
+          "order": 4,
+          "description": "Keep the uploaded audio as the video's audio instead of only using it as a reference. Needs exactly one audio file. The video is generated to match it. If the audio is shorter than duration, the video plays it first and the model generates the rest. If it is longer, it is cut to duration. If it is within 1 s of duration, the video's length follows the audio's."
+        },
+        "duration": {
+          "type": "integer",
+          "default": 5,
+          "minimum": 5,
+          "maximum": 15,
+          "order": 5,
+          "description": "Video duration in seconds. With keep_audio, an audio file within 1 s of it sets the length instead."
+        },
+        "resolution": {
+          "type": "string",
+          "enum": [
+            "768p",
+            "480p",
+            "1080p",
+            "2k",
+            "4k"
+          ],
+          "default": "768p",
+          "order": 6,
+          "description": "Video resolution. 1080p, 2k and 4k generate at 768p and upscale it (24 fps kept)."
+        },
+        "aspect_ratio": {
+          "type": "string",
+          "enum": [
+            "adaptive",
+            "16:9",
+            "9:16",
+            "4:3",
+            "3:4",
+            "3:2",
+            "2:3",
+            "1:1"
+          ],
+          "default": "16:9",
+          "order": 7,
+          "description": "Aspect ratio of the generated video. adaptive uses the most common one among the reference images and videos."
+        },
+        "seed": {
+          "type": "integer",
+          "order": 8,
+          "description": "Random seed for reproducible generation."
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "speed",
+            "cost"
+          ],
+          "default": "speed",
+          "order": 9,
+          "description": "speed runs on 4x B200; cost runs the same model on one B200 (slower, cheaper)."
+        },
+        "first_frame_image": {
+          "type": "string",
+          "format": "uri",
+          "order": 10,
+          "description": "Optional image the video should open on. Combines with the other references. Needs prompt upsampling, so prompt_upsampler=off runs turbo when a start or end frame is given."
+        },
+        "last_frame_image": {
+          "type": "string",
+          "format": "uri",
+          "order": 11,
+          "description": "Optional image the video should end on. Combines with the other references."
+        },
+        "prompt_upsampler": {
+          "type": "string",
+          "enum": [
+            "turbo",
+            "max",
+            "off"
+          ],
+          "default": "turbo",
+          "order": 12,
+          "description": "Rewrite the prompt into a detailed H3 brief that looks at the references first: turbo (our upsampler), max (MiniMax; falls back to turbo), or off. With adaptive aspect ratio, turbo also picks the ratio."
+        },
+        "enable_safety_filter": {
+          "type": "boolean",
+          "default": false,
+          "order": 13,
+          "description": "Check the inputs against the content policy. When off, only the always-on categories (sexual content involving minors, self-harm intent or instructions) are still blocked."
+        }
+      }
+    }
+  ]
+}

@@ -39,13 +39,13 @@ function productFacts(): string[] {
   const plans = PUBLIC_BILLING_PLANS.map((p) => `${planName(p)} ${usd(p.monthlyPrice)}/month (${usd(p.annualMonthlyPrice)}/month billed yearly), ${n(p.credits)} credits a month`);
   return [
     "- What it is: a web app that turns a topic or script into a finished short video: script, AI voiceover, visuals, word-by-word captions and music.",
-    "- Formats: faceless (stock footage, animated AI images or full AI video), UGC (a lip-synced AI presenter), 3D character (a talking animal, object or mascot) and gameplay (a narrated story over Minecraft or Subway Surfers footage).",
+    "- Formats: faceless (stock footage, moving AI images or Animated AI Scenes), UGC (a lip-synced AI presenter), 3D character (a talking animal, object or mascot) and gameplay (a narrated story over Minecraft or Subway Surfers footage).",
     `- Output: ${CREATVID.lengths}; ${CREATVID.aspects}; 1080p; no watermark; commercial use on paid plans.`,
     `- Voiceover languages: ${CREATVID.voiceLanguages}.`,
     `- Auto-posting: scheduled publishing to ${CREATVID.publishTo.join(" and ")}. Other apps: download the MP4.`,
     "- YouTube uploads made by CreatVid set YouTube's altered or synthetic content disclosure automatically.",
     `- Plans: ${plans.join("; ")}. Yearly plans add all 12 months of credits at once. No free plan.`,
-    `- Credits per 60-second 9:16 video with voice, music and captions: faceless stock ${n(COST_60.stock)}, faceless full AI ${n(COST_60.fullAiHigh)}–${n(COST_60.fullAiUltra)}, gameplay ${n(COST_60.gameplay)}, UGC ${n(COST_60.avatarHigh)}–${n(COST_60.avatarUltra)}, 3D character ${n(COST_60.characterHigh)}–${n(COST_60.characterUltra)}. A 30-second faceless stock video is ${n(COST_30.stock)} credits.`,
+    `- Credits per 60-second 9:16 video with voice, music and captions: faceless stock ${n(COST_60.stock)}, faceless Animated AI Scenes ${n(COST_60.fullAiHigh)}–${n(COST_60.fullAiUltra)}, gameplay ${n(COST_60.gameplay)}, UGC ${n(COST_60.avatarHigh)}–${n(COST_60.avatarUltra)}, 3D character ${n(COST_60.characterHigh)}–${n(COST_60.characterUltra)}. A 30-second faceless stock video is ${n(COST_30.stock)} credits.`,
     "- Support: support@creatvid.com",
   ];
 }

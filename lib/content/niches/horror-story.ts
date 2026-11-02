@@ -117,7 +117,7 @@ export const HORROR_STORY: NicheEntry = {
     items: [
       {
         label: "Format",
-        value: "Full AI Video",
+        value: "Animated AI Scenes",
         why: "Generated scenes can show what stock footage can't: impossible hallways, a figure in a doorway, a room that shouldn't exist. Use Gameplay instead for Reddit-style story-time.",
       },
       {
@@ -222,7 +222,7 @@ export const HORROR_STORY: NicheEntry = {
   faqs: [
     {
       q: "Can AI make horror videos that don't look cheap?",
-      a: "Yes, if you keep it dark and restrained. Use Full AI Video with the Cinematic or Vintage Film style, describe lighting in your idea (\"one flickering bulb\", \"fog\") and avoid asking for monsters in full view. Implied threats look better and scarier than detailed creatures.",
+      a: "Yes, if you keep it dark and restrained. Use Animated AI Scenes with the Cinematic or Vintage Film style, describe lighting in your idea (\"one flickering bulb\", \"fog\") and avoid asking for monsters in full view. Implied threats look better and scarier than detailed creatures.",
     },
     {
       q: "Can horror Shorts be monetized?",

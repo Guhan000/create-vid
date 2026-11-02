@@ -16,8 +16,8 @@ function sample(file: string, label: string): Sample {
 }
 
 export const SAMPLES = {
-  facelessAi: sample("full-ai-1", "Faceless full AI sample"),
-  facelessAi2: sample("full-ai-3", "Faceless full AI sample"),
+  facelessAi: sample("full-ai-1", "Faceless Animated AI Scenes sample"),
+  facelessAi2: sample("full-ai-3", "Faceless Animated AI Scenes sample"),
   stock: sample("stock-sample", "Faceless stock sample"),
   avatar: sample("avatar", "UGC video sample: an AI creator talking to camera"),
   gameplay: sample("gameplay-sample", "Gameplay sample"),

@@ -29,7 +29,7 @@ type FanPhone = {
 const FAN: readonly FanPhone[] = [
   { sample: SAMPLES.talking, mode: "3D character", short: "3D", rot: -14, y: 15, z: 1, w: "w-[25%] sm:w-[21%] xl:w-[172px]" },
   { sample: SAMPLES.stock, mode: "Faceless · Stock", short: "Stock", rot: -7, y: 4, z: 2, w: "w-[28%] sm:w-[22.5%] xl:w-[190px]" },
-  { sample: SAMPLES.facelessAi, mode: "Faceless · Full AI", short: "Faceless", rot: 0, y: 0, z: 3, w: "w-[33%] sm:w-[26%] xl:w-[222px]", center: true },
+  { sample: SAMPLES.facelessAi, mode: "Faceless · AI Scenes", short: "Faceless", rot: 0, y: 0, z: 3, w: "w-[33%] sm:w-[26%] xl:w-[222px]", center: true },
   { sample: SAMPLES.avatar, mode: "UGC", short: "UGC", rot: 7, y: 4, z: 2, w: "w-[28%] sm:w-[22.5%] xl:w-[190px]" },
   { sample: SAMPLES.gameplay, mode: "Gameplay", short: "Gameplay", rot: 14, y: 15, z: 1, w: "w-[25%] sm:w-[21%] xl:w-[172px]" },
 ];

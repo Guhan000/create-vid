@@ -119,7 +119,7 @@ export const HISTORY: NicheEntry = {
     items: [
       {
         label: "Format",
-        value: "Full AI Video",
+        value: "Animated AI Scenes",
         why: `Film only goes back to the late 1800s, so stock can't show a 1600s harbor or a medieval street. Generated scenes can. For timelines and list videos, Moving image is enough and costs ${n(COST_60.movingLow)} credits for 60 seconds instead of ${n(COST_60.fullAiHigh)}.`,
       },
       {
@@ -235,8 +235,8 @@ export const HISTORY: NicheEntry = {
       a: "Yes, history is a common niche in the YouTube Partner Program. The two risks are graphic content (wars, executions, disasters), which limits ads, and channels that read encyclopedia entries over generic images, which can fall under YouTube's inauthentic content policy. Tell each story your own way and imply violence instead of showing it.",
     },
     {
-      q: "Full AI video or moving images for history?",
-      a: `Full AI when the scene carries the story: a ship going down, a crowd, a street in 1518. Moving image for timelines, lists and explainers, where stills with slow camera moves are enough. A 60-second Moving image video uses ${n(COST_60.movingLow)} credits, a Full AI one ${n(COST_60.fullAiHigh)}.`,
+      q: "Animated AI Scenes or moving images for history?",
+      a: `Animated AI Scenes when the scene carries the story: a ship going down, a crowd, a street in 1518. Moving image for timelines, lists and explainers, where stills with slow camera moves are enough. A 60-second Moving image video uses ${n(COST_60.movingLow)} credits, an Animated AI Scenes one ${n(COST_60.fullAiHigh)}.`,
     },
     {
       q: "Which eras work best for Shorts?",

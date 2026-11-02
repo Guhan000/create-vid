@@ -22,7 +22,7 @@ export type ChannelFormat = {
 export const CHANNEL_FORMATS: ChannelFormat[] = [
   { id: "stock", name: "Stock footage", what: "licensed real-world clips matched to each scene", createPath: "/dashboard/create/faceless", cost60: COST_60.stock },
   { id: "moving", name: "Moving image", what: "one AI image per scene in a single style, animated with slow drifts and zooms", createPath: "/dashboard/create/faceless", cost60: COST_60.movingLow },
-  { id: "full_ai", name: "Full AI video", what: "every scene generated as a moving AI clip", createPath: "/dashboard/create/faceless", cost60: COST_60.fullAiHigh },
+  { id: "full_ai", name: "Animated AI Scenes", what: "every scene generated as a moving AI clip", createPath: "/dashboard/create/faceless", cost60: COST_60.fullAiHigh },
   { id: "gameplay", name: "Gameplay story", what: "narration and big captions over licensed Minecraft, Subway Surfer or GTA 5 gameplay", createPath: "/dashboard/create/gameplay", cost60: COST_60.gameplay },
 ];
 

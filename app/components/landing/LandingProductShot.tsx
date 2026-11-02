@@ -86,7 +86,7 @@ export function LandingProductShot(): React.ReactElement {
                 </div>
                 <div className="relative rounded-lg border border-cv-gold-muted bg-cv-accent-wash p-2.5 sm:p-3">
                   <Sparkles className="absolute right-2.5 top-2.5 h-3 w-3 text-cv-accent" aria-hidden />
-                  <div className="text-caption font-semibold text-cv-text-primary">Full AI</div>
+                  <div className="text-caption font-semibold text-cv-text-primary">AI Scenes</div>
                   <div className="mt-1 font-mono text-caption text-cv-accent">~60 cr</div>
                 </div>
               </div>
@@ -150,7 +150,7 @@ export function LandingProductShot(): React.ReactElement {
               >
                 <span className="pointer-events-none absolute left-2.5 top-2.5 z-1 inline-flex items-center gap-1.5 whitespace-nowrap rounded-xs border border-white/15 bg-black/55 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white sm:text-caption">
                   <span className="animate-cv-pulse size-1.5 rounded-full bg-cv-accent" />
-                  Faceless · Full AI
+                  Faceless · AI Scenes
                 </span>
                 {/* playback bar - decorative */}
                 <span className="pointer-events-none absolute inset-x-3 bottom-3 z-1 h-[3px] overflow-hidden rounded-full bg-white/20" aria-hidden>
@@ -168,7 +168,7 @@ export function LandingProductShot(): React.ReactElement {
                 </div>
                 <div className="flex justify-between">
                   <span className="text-cv-text-secondary">Style</span>
-                  <span className="font-mono text-cv-text-primary">Full AI · Cinematic</span>
+                  <span className="font-mono text-cv-text-primary">AI Scenes · Cinematic</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-cv-text-secondary">Voice</span>

@@ -55,7 +55,7 @@ export const VISUAL_TRANSITION_PRESETS: VisualTransitionPreset[] = [
   {
     id: "cross_zoom",
     label: "Cross Zoom",
-    description: "High-energy zoom blend for dynamic full-AI and character cuts.",
+    description: "High-energy zoom blend for dynamic AI-scene and character cuts.",
     durationFrames: 12,
   },
   {

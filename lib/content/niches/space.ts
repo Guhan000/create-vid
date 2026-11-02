@@ -37,7 +37,7 @@ export const SPACE: NicheEntry = {
     lead: "Type a space fact and get a narrated Short: a script that turns huge numbers into something you can picture, a scene for every line, a documentary voice and captions that hold the number. You bring a fact you've checked. CreatVid does the production.",
     points: [
       "Scripts that say what's measured and what's still a theory",
-      `Moving image from ${n(COST_30.movingLow)} credits, Full AI for the big scenes`,
+      `Moving image from ${n(COST_30.movingLow)} credits, Animated AI Scenes for the big scenes`,
       "Calm narrator, airy music, captions that stay readable over stars",
     ],
   },
@@ -121,7 +121,7 @@ export const SPACE: NicheEntry = {
       {
         label: "Format",
         value: "Moving image",
-        why: `Planets, moons and diagrams look clean as slow-moving illustrations, for ${n(COST_60.movingLow)} credits a minute. Use Full AI Video (${n(COST_60.fullAiHigh)} credits) when the video is a place you stand in, like a Martian sunset or a storm on Jupiter. Stock suits the few things a camera has really filmed: rocket launches, the night sky and Earth from orbit.`,
+        why: `Planets, moons and diagrams look clean as slow-moving illustrations, for ${n(COST_60.movingLow)} credits a minute. Use Animated AI Scenes (${n(COST_60.fullAiHigh)} credits) when the video is a place you stand in, like a Martian sunset or a storm on Jupiter. Stock suits the few things a camera has really filmed: rocket launches, the night sky and Earth from orbit.`,
       },
       {
         label: "Visual style",
@@ -157,7 +157,7 @@ export const SPACE: NicheEntry = {
       {
         name: "Stand on it",
         what: "What you would see, feel and hear on another world.",
-        look: "Full AI, Cinematic, the viewer's eye level on the surface.",
+        look: "Animated AI Scenes, Cinematic, the viewer's eye level on the surface.",
         hook: "On Titan it rains, but the rain is liquid methane.",
       },
       {
@@ -228,8 +228,8 @@ export const SPACE: NicheEntry = {
       a: "Mostly, yes. NASA's own images and video are generally not copyrighted, so they can be used for education and commentary, as long as you don't use NASA's logos or imply NASA endorses your channel. Some images on NASA sites belong to partners and carry their own credit, and ESA images usually need an attribution line. Check the credit under each image.",
     },
     {
-      q: "Full AI, moving image or stock for space videos?",
-      a: `Moving image for most facts: illustrated planets and diagrams for ${n(COST_60.movingLow)} credits a minute. Full AI (${n(COST_60.fullAiHigh)} credits) when the viewer should feel they're standing somewhere. Stock for real things cameras have filmed, like launches, the night sky and Earth from orbit. Many channels mix Moving image for daily facts with one Full AI video a week.`,
+      q: "Animated AI Scenes, moving image or stock for space videos?",
+      a: `Moving image for most facts: illustrated planets and diagrams for ${n(COST_60.movingLow)} credits a minute. Animated AI Scenes (${n(COST_60.fullAiHigh)} credits) when the viewer should feel they're standing somewhere. Stock for real things cameras have filmed, like launches, the night sky and Earth from orbit. Many channels mix Moving image for daily facts with one Animated AI Scenes video a week.`,
     },
     {
       q: "Where should I check space facts?",

@@ -1358,9 +1358,9 @@ export function FacelessVideoForm({
 
             {!isGameplay && videoType === "full_ai" ? (
               <FormSection
-                title="Full AI quality"
+                title="Animated AI Scenes quality"
               >
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Full AI quality">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Animated AI Scenes quality">
                   {FULL_AI_QUALITY_OPTIONS.map((option) => (
                     <OptionCard
                       key={option.id}
@@ -1536,7 +1536,7 @@ export function FacelessVideoForm({
                 {isGameplay
                   ? "Gameplay"
                   : videoType === "full_ai"
-                    ? "Full AI"
+                    ? "Animated AI Scenes"
                     : videoType === "stock"
                       ? "Stock"
                       : "Moving image"}{" "}

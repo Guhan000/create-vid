@@ -151,19 +151,19 @@ Template is live (`lib/content/niches.ts`, one file per niche in `lib/content/ni
 
 | # | Slug | Primary keyword | Variants | Best mode / settings (verify in product) | Pair with blog | Status |
 |---|---|---|---|---|---|---|
-| N1 | horror-story | ai horror story video generator | scary story video generator, creepypasta video maker | Full AI · Cinematic/Vintage Film · George · Typewriter · Pulse In The Dark | B9 | live (1 sample) |
+| N1 | horror-story | ai horror story video generator | scary story video generator, creepypasta video maker | Animated AI Scenes · Cinematic/Vintage Film · George · Typewriter · Pulse In The Dark | B9 | live (1 sample) |
 | N2 | motivation | motivational video generator | motivational shorts maker | Stock · Casey Deep US · Center punch · Cinematic Rise | B10 | live (1 sample) |
-| N3 | history | ai history video generator | history shorts maker | Full AI · Vintage Film/Cinematic · George · Subtitle box · Soft Documentary | B11 | live (1 sample) |
+| N3 | history | ai history video generator | history shorts maker | Animated AI Scenes · Vintage Film/Cinematic · George · Subtitle box · Soft Documentary | B11 | live (1 sample) |
 | N4 | true-crime | true crime video generator | true crime shorts | Moving image/Stock · Vintage Film/Minimalist · Alex · Subtitle box · Slow Tension | B12 | live (1 sample) |
 | N5 | fun-facts | facts video generator | did you know video maker | Moving image · Digital Art · Riley · Karaoke highlight · Hook Loop | B13 | live (1 sample) |
 | N6 | quotes | quote video generator | stoic quotes video, quote shorts | Stock, minimalist captions | B10 (link) | needs-assets |
-| N7 | bible-stories | ai bible video generator | bible story video generator, christian video maker | Full AI · Cinematic/Digital Art · George · Subtitle box · Quiet Impact | B14 | live (1 sample) |
-| N8 | mythology | mythology video generator | greek mythology shorts | Full AI, digital-art style | B11 (link) | needs-assets |
+| N7 | bible-stories | ai bible video generator | bible story video generator, christian video maker | Animated AI Scenes · Cinematic/Digital Art · George · Subtitle box · Quiet Impact | B14 | live (1 sample) |
+| N8 | mythology | mythology video generator | greek mythology shorts | Animated AI Scenes, digital-art style | B11 (link) | needs-assets |
 | N9 | personal-finance | finance video generator | money tips shorts | Stock, clean captions; disclaimer section | B5 (link) | needs-assets |
 | N10 | space | space facts video generator | universe facts shorts, astronomy video maker | Moving image · Digital Art/Cinematic · Alex · Minimal pill · Glass Atmosphere | B13 | live (1 sample) |
 | N11 | kids-stories | bedtime story video generator | kids story video maker | Moving image · Claymotion/Digital Art · Lily · Karaoke highlight · Soft Horizon · 16:9 | B15, T9 | live (1 sample) |
 | N12 | mystery | unsolved mysteries video generator | mystery shorts | Moving image · Vintage Film/Cinematic · George · Subtitle box · Pulse In The Dark | B9, B12 (links) | live (1 sample) |
-| N13 | biography | biography video generator | celebrity story video | Stock/Full AI | B11 (link) | needs-assets |
+| N13 | biography | biography video generator | celebrity story video | Stock/Animated AI Scenes | B11 (link) | needs-assets |
 | N14 | top-10 | top 10 video maker | list video generator | Stock/moving, numbered captions | B16 | needs-assets |
 | N15 | ai-news | ai news video generator | tech news shorts | Stock/UGC | B17 | needs-assets |
 | N16 | affirmations | affirmation video generator | positive affirmations shorts | Stock, calm voice, minimalist | B10 (link) | needs-assets |
@@ -196,11 +196,11 @@ The template is live (S-3, `lib/content/audiences.ts` with `kind: "audience"`). 
 | A5 | marketing-agencies | ai video tool for agencies | All modes + scheduling | blocked |
 | A6 | fitness-trainers | fitness video maker | Avatar, stock | blocked |
 | A7 | podcasters | podcast to shorts | UGC/3D character | blocked |
-| A8 | teachers | educational video maker ai | Full AI, 3D character | blocked |
+| A8 | teachers | educational video maker ai | Animated AI Scenes, 3D character | blocked |
 | A9 | restaurants | restaurant video maker | Stock faceless | blocked |
-| A10 | churches | church video maker | Full AI (bible), stock | blocked |
+| A10 | churches | church video maker | Animated AI Scenes (bible), stock | blocked |
 | A11 | saas-startups | saas video marketing ai | Avatar, faceless | blocked |
-| A12 | authors | booktok video maker | Full AI, 3D character | blocked |
+| A12 | authors | booktok video maker | Animated AI Scenes, 3D character | blocked |
 
 ### Blog posts: `/blog/<slug>`
 
@@ -489,3 +489,4 @@ If a day's niche page lacks samples, swap in the next `todo` blog post. Never pu
 | 2026-10-30 | `/tools/would-you-rather-generator` | Tool | would you rather generator |
 | 2026-10-30 | `/blog/would-you-rather-questions` | Blog | would you rather questions |
 | 2026-10-30 | `/videos/would-you-rather` | Niche (live, 1 sample) | would you rather video maker |
+| 2026-11-02 | Faceless mode copy (dashboard, landing, `/faceless-videos`, niche pages, 4 blog posts, `/llms.txt`) | Copy rename | Faceless "Full AI Video" is now "Animated AI Scenes" ("AI Scenes" on compact tags). Ids, URLs and `updatedAt` unchanged (not a material content change) |

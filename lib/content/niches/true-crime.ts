@@ -125,7 +125,7 @@ export const TRUE_CRIME: NicheEntry = {
       {
         label: "Format",
         value: "Moving image or Stock",
-        why: `Moving image covers places, objects and documents in one consistent look for ${n(COST_60.movingLow)} credits a minute. Stock suits modern cases set in real places: highways, courthouses, city streets. Avoid Full AI for crime scenes: realistic generated footage of a real crime is exactly what misleads viewers.`,
+        why: `Moving image covers places, objects and documents in one consistent look for ${n(COST_60.movingLow)} credits a minute. Stock suits modern cases set in real places: highways, courthouses, city streets. Avoid Animated AI Scenes for crime scenes: realistic generated footage of a real crime is exactly what misleads viewers.`,
       },
       {
         label: "Visual style",

@@ -168,7 +168,7 @@ export const CREATVID_VS_REVID: VsPage = {
     {
       title: "Which is better for making Shorts?",
       body: [
-        "CreatVid, if Shorts are all you make. It has four formats, each with its own create flow: faceless videos pick from stock footage, animated AI images or full AI video; gameplay videos put a narrated story over Minecraft or Subway Surfers footage; UGC and 3D character videos have their own presenters. Each form starts with settings that suit the format, and the credit cost shows before you render.",
+        "CreatVid, if Shorts are all you make. It has four formats, each with its own create flow: faceless videos pick from stock footage, moving AI images or Animated AI Scenes; gameplay videos put a narrated story over Minecraft or Subway Surfers footage; UGC and 3D character videos have their own presenters. Each form starts with settings that suit the format, and the credit cost shows before you render.",
         "Revid covers far more kinds of video, from music videos to movie trailers, and makes longer ones. That breadth is useful if you need it, and a longer menu if you don't. Neither tool can promise views: the hook, the story and a steady schedule matter more than the generator.",
       ],
     },
