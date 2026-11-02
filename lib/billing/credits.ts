@@ -22,6 +22,8 @@ export type BillingInterval = "monthly" | "yearly";
 export const CREDIT_RATE_VERSION = "2026-09-27";
 /** Pipeline v2 rates (Pruna Pro models, library music option). Saved on each charge. */
 export const CREDIT_RATE_VERSION_V2 = "2026-11-01-v2";
+/** AI Film / AI Clip rates (no voiceover; native model audio). Saved on each charge. */
+export const CREDIT_RATE_VERSION_AI = "2026-11-02-ai";
 export const MIN_GENERATION_CREDITS: Record<VideoGenerationDuration, number> = {
   30: 100, 60: 180, 90: 260,
 };
@@ -87,6 +89,14 @@ export type CreditEstimateInput = CreditEstimateOptions & (
       hasCaptions: boolean;
       /** v2: Story is priced like the single take (same tier totals). */
       characterFormat?: "talking" | "story";
+    }
+  | {
+      /** No voiceover or music: the film's dialogue and sound come from the video model. */
+      family: "ai_film";
+      durationSeconds: VideoGenerationDuration;
+      aspect: VideoGenerationAspectId;
+      aiFilmQuality: "high" | "ultra_high";
+      hasCaptions: boolean;
     });
 
 export const BILLING_PLANS: {
@@ -220,6 +230,17 @@ const VISUAL_CREDITS_V2 = {
   },
 } as const;
 
+/**
+ * AI Film totals before captions (2026-11-02). 30s High ≈ $1.2 provider cost
+ * (P-Video 2 Pro / Pro Reference 768p at $0.025/s, $0.005 per reference image,
+ * FLUX keyframes, one dialogue re-roll allowance); Ultra adds FLUX 2 Max
+ * frames and the 1080p upscale. Same totals as Animated AI Scenes v2.
+ */
+const AI_FILM_TOTALS: Record<"high" | "ultra_high", Record<VideoGenerationDuration, number>> = {
+  high: { 30: 550, 60: 1100, 90: 1650 },
+  ultra_high: { 30: 950, 60: 1900, 90: 2850 },
+};
+
 export function getBillingPlan(planId: string | null | undefined) {
   return BILLING_PLANS.find((plan) => plan.id === planId) ?? null;
 }
@@ -294,6 +315,27 @@ function pushCommonLines(
   }
 }
 
+/** AI Film: shot planning + render + the film visual line (+ captions when on). */
+function estimateAiFilmCredits(input: Extract<CreditEstimateInput, { family: "ai_film" }>): CreditEstimate {
+  const common = COMMON_CREDITS[input.durationSeconds];
+  const lines: CreditLine[] = [
+    { key: "script", label: "Shot planning", detail: "Story, shots, dialogue lines and voice direction.", credits: common.script },
+    { key: "render", label: "Render, storage, queue", detail: `${input.durationSeconds}s ${input.aspect} final cut, R2 storage, and job infra.`, credits: common.render },
+  ];
+  addVisualLine(
+    lines,
+    "AI film model",
+    input.aiFilmQuality === "high"
+      ? "FLUX 2 Pro keyframes plus Pruna P-Video 2 Pro shots at 768p with their own dialogue and sound."
+      : "FLUX 2 Max keyframes plus Pruna P-Video 2 Pro shots upscaled to 1080p with their own dialogue and sound.",
+    AI_FILM_TOTALS[input.aiFilmQuality][input.durationSeconds] - common.script - common.render,
+  );
+  if (input.hasCaptions) {
+    lines.push({ key: "captions", label: "Captions", detail: "Speech-to-text on the film's own dialogue plus caption overlay.", credits: common.captions });
+  }
+  return { total: lines.reduce((sum, line) => sum + line.credits, 0), lines, rateVersion: CREDIT_RATE_VERSION_AI };
+}
+
 function addVisualLine(lines: CreditLine[], label: string, detail: string, credits: number): void {
   if (credits <= 0) return;
   lines.push({ key: "visual_ai", label, detail, credits });
@@ -302,6 +344,7 @@ function addVisualLine(lines: CreditLine[], label: string, detail: string, credi
 export function estimateVideoCredits(input: CreditEstimateInput): CreditEstimate {
   const lines: CreditLine[] = [];
   const v2 = input.pipelineVersion === 2;
+  if (input.family === "ai_film") return estimateAiFilmCredits(input);
   pushCommonLines(lines, input);
 
   if (input.family === "faceless") {

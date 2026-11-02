@@ -343,6 +343,12 @@ export async function retryVideoGeneration(
   if (source.status !== "failed") {
     return { ok: false, error: "Only failed generations can be retried." };
   }
+  // AI Film / AI Clip rows carry their own settings and never take the
+  // narrated retry path below (it would rebuild them as a faceless video).
+  // Their own retry ships with each mode's create flow (phases 5 and 6).
+  if (source.generator_family === "ai_film" || source.generator_family === "ai_clip") {
+    return { ok: false, error: "Retry isn't available for this video type yet. Create it again from its page." };
+  }
   if (
     source.generator_family !== "faceless" &&
     source.generator_family !== "avatar" &&

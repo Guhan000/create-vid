@@ -1,4 +1,5 @@
 import { recordGenerationProviderCost } from "@/lib/video-generations/provider-cost";
+import { narratedDuration } from "@/lib/video-generations/duration";
 import type { TranscriptionStepResult } from "@/lib/captions/types";
 import type { VoiceoverStepResult } from "@/lib/elevenlabs/voice-step-result";
 import type {
@@ -127,7 +128,7 @@ export async function persistTranscriptResult(
   const persistedTranscript = transcriptFromStepResult(transcript);
   const timeline = generation.generator_family === "faceless" ? buildAudioTimeline({
     scenes: generation.scenes ?? [], transcript: persistedTranscript,
-    plan: generation.production_plan, durationSeconds: generation.duration_seconds, locale: generation.narration_locale,
+    plan: generation.production_plan, durationSeconds: narratedDuration(generation.duration_seconds), locale: generation.narration_locale,
   }) : null;
   const { error } = await supabase
     .from("video_generations")

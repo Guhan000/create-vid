@@ -70,6 +70,8 @@
   --cv-mode-avatar:            linear-gradient(165deg, #2e1c4a 0%, #160c26 62%, #0d0716 100%);
   --cv-mode-talking-character: linear-gradient(165deg, #123a33 0%, #0a201b 62%, #06140f 100%);
   --cv-mode-gameplay:          linear-gradient(165deg, #3d2712 0%, #20130a 62%, #140b05 100%);
+  --cv-mode-ai-film:           linear-gradient(165deg, #45161c 0%, #230b0f 62%, #150709 100%);
+  --cv-mode-ai-clip:           linear-gradient(165deg, #3f1640 0%, #200b21 62%, #140714 100%);
 
   /* Avatar identity palette — profile pictures without a photo ONLY.
      Vivid on purpose so people are recognisable at a glance. */
@@ -246,6 +248,8 @@
 @utility bg-cv-mode-avatar { background-image: var(--cv-mode-avatar); }
 @utility bg-cv-mode-talking-character { background-image: var(--cv-mode-talking-character); }
 @utility bg-cv-mode-gameplay { background-image: var(--cv-mode-gameplay); }
+@utility bg-cv-mode-ai-film { background-image: var(--cv-mode-ai-film); }
+@utility bg-cv-mode-ai-clip { background-image: var(--cv-mode-ai-clip); }
 @utility bg-cv-backdrop { background-color: var(--cv-backdrop); }
 @utility bg-cv-avatar-1 { background-image: var(--cv-avatar-1); }
 @utility bg-cv-avatar-2 { background-image: var(--cv-avatar-2); }
