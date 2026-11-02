@@ -330,9 +330,10 @@ export function ReferenceSlots({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {value.map((image, index) => (
-          <div key={image.objectKey} className="flex flex-col gap-2 rounded-lg border border-cv-border bg-cv-bg-card p-2">
+          <div key={image.objectKey} className="flex gap-2 rounded-lg border border-cv-border bg-cv-bg-card p-2 max-sm:items-start sm:flex-col">
+            <div className="max-sm:w-24 max-sm:shrink-0">
             <SlotMedia
               src={image.url}
               alt={image.name || `${label} ${index + 1}`}
@@ -341,8 +342,9 @@ export function ReferenceSlots({
               onRemove={() => onChange(value.filter((_, i) => i !== index))}
               removeLabel={`Remove ${label.toLowerCase()} ${index + 1}`}
             />
+            </div>
             {withDetails ? (
-              <>
+              <div className="flex min-w-0 flex-1 flex-col gap-2">
                 <div role="group" aria-label={`${label} ${index + 1} type`} className="flex gap-1">
                   {AI_REFERENCE_ROLES.map((role) => (
                     <button
@@ -370,12 +372,13 @@ export function ReferenceSlots({
                   aria-label={`${label} ${index + 1} name (optional)`}
                   className={FIELD_CLASS}
                 />
-              </>
+              </div>
             ) : null}
           </div>
         ))}
         {pending.map((item) => (
-          <div key={item.key} className="flex flex-col gap-2 rounded-lg border border-cv-border bg-cv-bg-card p-2">
+          <div key={item.key} className="flex gap-2 rounded-lg border border-cv-border bg-cv-bg-card p-2 max-sm:items-center sm:flex-col">
+            <div className="max-sm:w-24 max-sm:shrink-0">
             <SlotMedia
               src={item.previewUrl}
               alt="Uploading image"
@@ -385,6 +388,7 @@ export function ReferenceSlots({
               onRemove={() => discard(item.key)}
               removeLabel={item.error ? "Discard failed upload" : "Cancel upload"}
             />
+            </div>
             {item.error ? <ErrorText>{item.error}</ErrorText> : <p className="text-caption text-cv-text-tertiary">Uploading…</p>}
           </div>
         ))}

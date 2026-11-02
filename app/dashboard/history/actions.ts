@@ -1,6 +1,8 @@
 "use server";
 
 import { startServerTimer } from "@/lib/perf/server-timing";
+import { createAiFilmGeneration } from "@/lib/ai-film/create";
+import { normalizeAiFilmSettings } from "@/lib/ai-film/settings";
 import { createClient } from "@/lib/supabase/server";
 import { markGenerationFailed } from "@/lib/video-generations/persist";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -345,9 +347,26 @@ export async function retryVideoGeneration(
   }
   // AI Film / AI Clip rows carry their own settings and never take the
   // narrated retry path below (it would rebuild them as a faceless video).
-  // Their own retry ships with each mode's create flow (phases 5 and 6).
-  if (source.generator_family === "ai_film" || source.generator_family === "ai_clip") {
-    return { ok: false, error: "Retry isn't available for this video type yet. Create it again from its page." };
+  if (source.generator_family === "ai_film") {
+    const { data: film } = await supabase.from("video_generations")
+      .select("ai_film_settings, caption_style_id, caption_settings, video_style").eq("id", id).eq("user_id", user.id).single();
+    const settings = normalizeAiFilmSettings(film?.ai_film_settings);
+    return createAiFilmGeneration(user.id, {
+      prompt: source.prompt,
+      durationSeconds: source.duration_seconds,
+      aspect: source.aspect,
+      quality: settings.quality,
+      sound: settings.sound,
+      voiceStyle: settings.voiceStyle,
+      references: settings.references,
+      videoStyle: film?.video_style ?? null,
+      captionStyleId: film?.caption_style_id ?? null,
+      captionSettings: film?.caption_settings ?? null,
+      seriesFromId: settings.seriesFromId,
+    });
+  }
+  if (source.generator_family === "ai_clip") {
+    return { ok: false, error: "Retry isn't available for AI Clip yet. Create it again from its page." };
   }
   if (
     source.generator_family !== "faceless" &&

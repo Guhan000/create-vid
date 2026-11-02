@@ -1,31 +1,52 @@
 import { Spinner } from "@/app/components/ui/Spinner";
-import type { VideoGenerationStatus, VideoGenerationStep } from "@/lib/types/database";
+import type { VideoGenerationFamilyId, VideoGenerationStatus, VideoGenerationStep } from "@/lib/types/database";
 import { cn } from "@/lib/utils";
 import { Check, X } from "lucide-react";
 
+type Stage = { key: string; label: string; steps: readonly VideoGenerationStep[] };
+
 /** User-facing stages. Internal steps collapse into these five. */
-const stages = [
+const narratedStages = [
   { key: "script", label: "Script", steps: ["scripting"] },
   { key: "voice", label: "Voice", steps: ["voicing", "transcribing", "music"] },
   { key: "visuals", label: "Visuals", steps: ["imaging", "videoing"] },
   { key: "render", label: "Render", steps: ["rendering"] },
   { key: "ready", label: "Ready", steps: [] },
-] as const satisfies readonly { key: string; label: string; steps: readonly VideoGenerationStep[] }[];
+] as const satisfies readonly Stage[];
+
+/** AI Film has no script or voice: plan → keyframes → shots → final cut. */
+const aiFilmStages = [
+  { key: "plan", label: "Plan", steps: ["scripting"] },
+  { key: "frames", label: "Frames", steps: ["imaging"] },
+  { key: "shots", label: "Shots", steps: ["videoing"] },
+  { key: "render", label: "Final cut", steps: ["rendering"] },
+  { key: "ready", label: "Ready", steps: [] },
+] as const satisfies readonly Stage[];
+
+function stagesFor(family?: VideoGenerationFamilyId | null): readonly Stage[] {
+  return family === "ai_film" ? aiFilmStages : narratedStages;
+}
 
 export function stageIndexFor(
   status: VideoGenerationStatus,
   currentStep: VideoGenerationStep | null,
+  family?: VideoGenerationFamilyId | null,
 ): number {
+  const stages = stagesFor(family);
   if (status === "completed") return stages.length - 1;
   if (!currentStep) return 0;
   const index = stages.findIndex((s) => (s.steps as readonly string[]).includes(currentStep));
   return index === -1 ? 0 : index;
 }
 
-export function stageLabelFor(status: VideoGenerationStatus, currentStep: VideoGenerationStep | null): string {
+export function stageLabelFor(
+  status: VideoGenerationStatus,
+  currentStep: VideoGenerationStep | null,
+  family?: VideoGenerationFamilyId | null,
+): string {
   if (status === "completed") return "Ready";
   if (status === "failed") return "Failed";
-  return stages[stageIndexFor(status, currentStep)].label;
+  return stagesFor(family)[stageIndexFor(status, currentStep, family)].label;
 }
 
 /**
@@ -37,15 +58,19 @@ export function PipelineSteps({
   status,
   currentStep,
   detail,
+  family,
   className,
 }: {
   status: VideoGenerationStatus;
   currentStep: VideoGenerationStep | null;
+  /** Picks the stage names (AI Film: Plan → Frames → Shots → Final cut). */
+  family?: VideoGenerationFamilyId | null;
   /** Extra text for the current step, e.g. "7/12". */
   detail?: string;
   className?: string;
 }): React.ReactElement {
-  const current = stageIndexFor(status, currentStep);
+  const stages = stagesFor(family);
+  const current = stageIndexFor(status, currentStep, family);
 
   return (
     <ol
