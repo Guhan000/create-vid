@@ -48,7 +48,7 @@
     "remotion:lambda:deploy-function": "remotion lambda functions deploy --timeout=600 --memory=3008 --disk=8192",
     "remotion:lambda:deploy-site": "remotion lambda sites create remotion/index.tsx --site-name creat-vid",
     "test:billing": "node tests/billing/lifecycle.test.mjs && node --experimental-strip-types tests/billing/economics.test.mjs && node --experimental-strip-types tests/billing/dodo.test.mjs && node --experimental-strip-types tests/billing/scheduler.test.mjs && node tests/billing/provider-flow.test.mjs && node tests/billing/ui.test.mjs",
-    "test:ai-modes": "node tests/ai-modes/foundation.test.mjs",
+    "test:ai-modes": "node tests/ai-modes/foundation.test.mjs && node tests/ai-modes/references.test.mjs",
     "test:social": "node tests/social/scheduling-contract.test.mjs",
     "billing:margin": "node --experimental-strip-types scripts/billing-margin.mjs",
     "credits-scheduler:dev": "wrangler dev --config wrangler.credit-scheduler.jsonc --test-scheduled",
