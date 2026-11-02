@@ -314,8 +314,9 @@ export {
   MUSIC_LIBRARY,
   MUSIC_MOODS,
   MUSIC_NONE_ID,
-  buildMusicPreviewPath,
   getMusicTrackById,
+  musicPreviewUrl,
+  MUSIC_PREVIEW_SECONDS,
 } from "@/lib/music/catalog";
 export {
   DEFAULT_MUSIC_SETTINGS,

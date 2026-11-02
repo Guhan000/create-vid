@@ -418,6 +418,25 @@ Both modes sit behind `VIDEO_AI_MODES=off|allowlist|on` + `VIDEO_AI_MODES_USER_I
    - Optional previews: `node scripts/generate-pruna-voice-previews.mjs https://<portrait>`
      (~$2), then upload the MP3s to `voice-previews/pruna/`. The picker
      works without them; it says previews aren't available yet.
+   - **ElevenLabs voice list + previews** (capacity phase 1): the picker reads
+     `voice-previews/elevenlabs/catalog.json` and plays one English MP3 per
+     voice from R2; it never calls ElevenLabs TTS. Run
+     `node --env-file=.env.prod scripts/generate-elevenlabs-voice-previews.mjs`
+     (the production account's key; one request at a time, a few cents), then
+     run the printed upload commands: MP3s first, catalog last. Re-run after
+     adding or removing voices in ElevenLabs. Until the catalog exists the
+     picker uses the live voice list, and voices without an R2 clip fall back
+     to ElevenLabs' hosted sample.
+   - **Music previews** (capacity phase 1): the picker plays the library MP3
+     straight from R2 (`musicPreviewUrl`, host `NEXT_PUBLIC_MUSIC_LIBRARY_BASE_URL`
+     or media.creatvid.com); there is no preview route and music is never
+     composed on demand. A missing file shows "No preview is available for this
+     track yet." Check with
+     `node --env-file=.env.prod scripts/prewarm-music-previews.mjs` (report
+     only, free: lists missing and short files); add `--upload` to compose the
+     missing tracks, or `--replace-short` to also replace files shorter than
+     80% of their catalog length (the old 10s previews). "Library track"
+     background music loops this same file under the whole video.
 
 6. **Style thumbnails** (Phase 6): `REPLICATE_API_TOKEN=... node scripts/generate-style-thumbnails.mjs`
    (~$0.30), then upload the WebPs to `video-style/`. Until then the new style

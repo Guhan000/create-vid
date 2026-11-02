@@ -1,4 +1,4 @@
-import { listElevenLabsVoices } from "@/lib/elevenlabs/voices";
+import { listPickerVoices } from "@/lib/elevenlabs/voice-catalog";
 import { generationNarrationModel, type NarrationFamily } from "@/lib/elevenlabs/model-routing";
 import { isAvailableNarrationLocale } from "@/lib/video-script/locale";
 import { startServerTimer } from "@/lib/perf/server-timing";
@@ -30,7 +30,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
       return NextResponse.json({ error: "Unsupported narration language." }, { status: 400 });
     }
     const modelId = language ? generationNarrationModel(family, language) : undefined;
-    const voices = await timer.step("elevenlabs_voices", () => listElevenLabsVoices({
+    const voices = await timer.step("elevenlabs_voices", () => listPickerVoices({
       search: readQuery(req, "search"),
       category: readQuery(req, "category"),
       voiceType: readQuery(req, "voiceType"),

@@ -7,7 +7,7 @@
     "test:video-qa": "node tests/video-script/phase8.test.mjs",
     "eval:video-audio": "node scripts/evaluate-audio-quality.mjs",
     "test:audio-mastering": "node tests/video-script/audio-mastering.test.mjs",
-    "test:video-audio": "node tests/video-script/audio-production.test.mjs && node tests/video-script/narration-reconciliation.test.mjs",
+    "test:video-audio": "node tests/video-script/audio-production.test.mjs && node tests/video-script/narration-reconciliation.test.mjs && node tests/voice/voice-catalog.test.mjs",
     "test:multilingual": "node tests/video-script/multilingual-modes.test.mjs",
     "test:dashboard-hydration": "node tests/dashboard/relative-time-hydration.test.mjs",
     "music:prewarm-previews": "node scripts/prewarm-music-previews.mjs",
