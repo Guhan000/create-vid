@@ -35,7 +35,8 @@ export function HomeProjects({ initialItems, initialNow }: { initialItems: Video
                     </p>
                   </div>
                 </div>
-                <PipelineSteps status={item.status} currentStep={item.currentStep} family={item.generatorFamily} />
+                <PipelineSteps status={item.status} currentStep={item.currentStep} family={item.generatorFamily}
+                  queue={item.queue} now={relativeNow} />
               </Card>
             ))}
           </div>

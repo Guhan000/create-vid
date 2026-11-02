@@ -13,6 +13,7 @@ import { Toolbar } from "@/app/components/ui/layout/Page";
 import { SegmentedControl } from "@/app/components/ui/SegmentedControl";
 import { modeMeta } from "@/app/dashboard/components/shared/modes";
 import { stageLabelFor } from "@/app/dashboard/components/shared/PipelineSteps";
+import { queueBadgeLabel } from "@/app/dashboard/components/shared/queue-status";
 import { VideoTile, VideoTileGrid } from "@/app/dashboard/components/shared/VideoTile";
 import type { VideoGenerationFamilyId } from "@/lib/types/database";
 import { Clapperboard, Download, Film, MoreHorizontal, Play, Plus, RotateCcw, Search, Send } from "lucide-react";
@@ -196,7 +197,9 @@ export function ProjectsView({ initialItems, initialNow }: { initialItems: Video
                 meta={`${modeMeta[item.generatorFamily]?.label ?? "Video"} · ${formatRelative(item.completedAt ?? item.createdAt, relativeNow)}`}
                 note={item.status === "failed" ? item.errorMessage ?? "Generation failed." : null}
                 status={item.status}
-                statusLabel={item.status === "running" ? stageLabelFor(item.status, item.currentStep, item.generatorFamily) : undefined}
+                statusLabel={item.status === "running"
+                  ? (item.queue ? queueBadgeLabel(item.queue) : stageLabelFor(item.status, item.currentStep, item.generatorFamily))
+                  : undefined}
                 family={item.generatorFamily}
                 thumbnailUrl={item.thumbnailUrl}
                 videoUrl={item.videoUrl}

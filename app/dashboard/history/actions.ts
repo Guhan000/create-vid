@@ -41,6 +41,7 @@ import { normalizeCaptionSettings,
 } from "@/lib/captions/styles";
 import { getGameplayClipById } from "@/lib/gameplay/catalog";
 import type { VideoHistoryItem } from "./types";
+import { queueInfoFromRow } from "@/app/dashboard/components/shared/queue-status";
 
 /** Fields we need to render the history card. Keep in sync with VideoHistoryItem. */
 const HISTORY_SELECT = [
@@ -49,6 +50,8 @@ const HISTORY_SELECT = [
   "prompt",
   "status",
   "current_step",
+  "queue_state",
+  "queued_at",
   "error_message",
   "scenes",
   "video_url",
@@ -87,6 +90,8 @@ type HistoryRow = {
   prompt: string;
   status: VideoGenerationStatus;
   current_step: VideoGenerationStep | null;
+  queue_state: unknown;
+  queued_at: string | null;
   error_message: string | null;
   scenes: VideoGenerationScene[] | null;
   video_url: string | null;
@@ -151,6 +156,7 @@ function rowToItem(row: HistoryRow): VideoHistoryItem {
     prompt: row.prompt,
     status: row.status,
     currentStep: row.current_step,
+    queue: row.status === "running" ? queueInfoFromRow(row.queue_state, row.queued_at) : null,
     errorMessage: row.error_message,
     thumbnailUrl: pickThumbnail(row.scenes),
     videoUrl: row.video_url,
