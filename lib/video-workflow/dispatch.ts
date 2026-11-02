@@ -1,5 +1,9 @@
 import { inngest } from "@/inngest";
 import type { VideoGenerationWorkflowPayload } from "@/lib/video-workflow/types";
+import type { AiFilmWorkflowPayload } from "@/lib/video-workflow/ai-payloads";
+
+/** Payloads both orchestrators accept (AI Clip joins in phase 6). */
+type DispatchablePayload = VideoGenerationWorkflowPayload | AiFilmWorkflowPayload;
 
 type DispatchProvider = "cloudflare" | "inngest";
 
@@ -25,7 +29,7 @@ function workflowSecret(): string {
 }
 
 async function dispatchToInngest(
-  payload: VideoGenerationWorkflowPayload,
+  payload: DispatchablePayload,
 ): Promise<VideoWorkflowDispatchResult> {
   await inngest.send({
     name: "app/video.generation.requested",
@@ -35,7 +39,7 @@ async function dispatchToInngest(
 }
 
 async function dispatchToCloudflare(
-  payload: VideoGenerationWorkflowPayload,
+  payload: DispatchablePayload,
 ): Promise<VideoWorkflowDispatchResult> {
   const response = await fetch(`${workflowBaseUrl()}/start`, {
     method: "POST",
@@ -61,7 +65,7 @@ async function dispatchToCloudflare(
 }
 
 export async function dispatchVideoGenerationWorkflow(
-  payload: VideoGenerationWorkflowPayload,
+  payload: DispatchablePayload,
 ): Promise<VideoWorkflowDispatchResult> {
   if (process.env.VIDEO_ORCHESTRATOR !== "cloudflare") {
     return await dispatchToInngest(payload);

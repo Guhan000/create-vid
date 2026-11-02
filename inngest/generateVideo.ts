@@ -102,6 +102,16 @@ import { storyCastLine, storySheetUrls, storyShotFor } from "@/lib/character-sto
 import { prepareStoryPlan, type PersistedStoryPlan } from "@/lib/character-story/prepare";
 import { generateAndPersistStoryShot } from "@/lib/character-story/shot-video";
 import type { VideoGenerationWorkflowPayload } from "@/lib/video-workflow/types";
+import { isAiWorkflowPayload, type AiFilmWorkflowPayload, type AiWorkflowPayload } from "@/lib/video-workflow/ai-payloads";
+import { prepareAiFilmPlan } from "@/lib/ai-film/prepare";
+import { generateAndPersistAiFilmShot } from "@/lib/ai-film/shot";
+import {
+  aiFilmImageModel,
+  aiFilmKeyframePrompt,
+  aiFilmKeyframeReferences,
+  aiFilmScriptPack,
+  EMPTY_TRANSCRIPT,
+} from "@/lib/ai-film/plan-helpers";
 import {
   markGenerationFailed,
   persistAvatarVideoAndStartRendering,
@@ -116,7 +126,7 @@ import {
   persistVideoAndComplete,
   persistVoiceResult,
 } from "@/lib/video-generations/persist";
-import { NonRetriableError } from "inngest";
+import { NonRetriableError, type GetStepTools } from "inngest";
 import { inngest } from "./client";
 
 /** `moving_ai` -> stills; `full_ai` -> generated clips; `stock` -> provider clips; `avatar` / `talking_character` -> presenter clips. */
@@ -258,7 +268,7 @@ async function inReplicateBatches<T, R>(items: T[], run: (item: T) => Promise<R>
 
 export type VideoGenerationRequestedEvent = {
   name: "app/video.generation.requested";
-  data: VideoGenerationWorkflowPayload;
+  data: VideoGenerationWorkflowPayload | AiWorkflowPayload;
 };
 
 /** Typed step errors decide first: permanent → NonRetriable, retriable → null. */
@@ -377,6 +387,120 @@ function toNonRetriableRenderError(error: unknown): NonRetriableError | null {
   return null;
 }
 
+/**
+ * AI Film on the Inngest fallback: the same steps as the Cloudflare workflow
+ * (plan → keyframes → audio-checked shots → stitched render), calling the
+ * shared lib functions directly.
+ */
+async function runAiFilmWithInngest(payload: AiFilmWorkflowPayload, step: GetStepTools<typeof inngest>) {
+  const { generationId, userId, aspect } = payload;
+  const settings = payload.aiFilm;
+  const guard = async <T>(run: () => Promise<T>, toPermanent: (error: unknown) => NonRetriableError | null): Promise<T> => {
+    try {
+      return await run();
+    } catch (error) {
+      const permanent = toPermanent(error);
+      if (permanent) throw permanent;
+      throw error;
+    }
+  };
+  const plan = await step.run("prepare-ai-film-plan", () => prepareAiFilmPlan({ generationId }));
+  const script = aiFilmScriptPack(plan);
+  const shotFor = (index: number) => {
+    const shot = plan.shots.find((item) => item.index === index);
+    if (!shot) throw new NonRetriableError(`AI Film shot ${index} is missing from the plan.`);
+    return shot;
+  };
+  const images: SceneImageResult[] = await inReplicateBatches(script.scenes, (scene) => {
+    const shot = shotFor(scene.index);
+    return step.run(`generate-ai-film-keyframe-shot-${String(shot.index).padStart(2, "0")}`,
+      (): Promise<SceneImageResult> => guard(() => generateAndPersistSceneImage({
+        userId,
+        generationId,
+        sceneIndex: shot.index,
+        prompt: composeStyledImagePrompt(aiFilmKeyframePrompt(shot, plan, settings), payload.videoStyle),
+        aspectRatio: aspect,
+        imageModelId: aiFilmImageModel(settings.quality),
+        referenceImages: aiFilmKeyframeReferences(shot, plan, settings),
+        pipelineVersion: 2,
+      }), toNonRetriableImageError));
+  });
+  await step.run("persist-ai-film-keyframes-and-mark-videoing", () =>
+    persistImagesAndStartVideoing(generationId, script, images));
+
+  const videos: SceneVideoResult[] = [];
+  for (const [i, shot] of plan.shots.entries()) {
+    const keyframe = images.find((image) => image.sceneIndex === shot.index);
+    if (!keyframe?.imageUrl) throw new NonRetriableError(`Missing keyframe for AI Film shot ${shot.index}.`);
+    const suffix = String(shot.index).padStart(2, "0");
+    videos.push(await step.run(`develop-ai-film-shot-${suffix}`, (): Promise<SceneVideoResult> =>
+      guard(() => generateAndPersistAiFilmShot({ userId, generationId, shotIndex: shot.index, keyframeUrl: keyframe.imageUrl }),
+        toNonRetriableImageError)));
+    if (i < plan.shots.length - 1) await step.sleep(`pace-ai-film-shot-after-${suffix}`, "12s");
+  }
+  const scenes = await step.run("persist-ai-film-scenes-and-mark-rendering", () =>
+    persistImagesAndStartRendering(generationId, script, images, videos));
+
+  const renderInput: BuildInputPropsInput = {
+    aspect,
+    title: plan.title,
+    voiceAudioUrl: "",
+    scenes,
+    targetDurationSeconds: payload.durationSeconds,
+    transcript: EMPTY_TRANSCRIPT,
+    musicTrackId: null,
+    musicAudioUrl: null,
+    musicSettings: null,
+    captionStyleId: payload.captionStyleId,
+    captionSettings: payload.captionSettings,
+    pipelineVersion: 2,
+    fps: 24,
+    hookText: null,
+    emphasisPhrases: [],
+    transitionSound: false,
+    grade: null,
+    transitionPreset: "off",
+    preferSceneVideo: true,
+    sceneTimingMode: "scene_duration",
+    sceneSound: true,
+    aiFilm: true,
+  };
+  if (payload.captionStyleId && payload.captionStyleId !== "off") {
+    const preliminary = await step.run("build-preliminary-ai-film-input", async () => buildMainVideoInputProps(renderInput));
+    const spoken = await step.run("transcribe-ai-film-dialogue", () => transcribeFinalSceneVideos(preliminary));
+    await step.run("persist-ai-film-caption-transcript", () => persistFinalCaptionTranscript(generationId, spoken));
+    renderInput.transcript = spoken;
+  }
+  const inputProps = await step.run("build-ai-film-remotion-input", async () => buildMainVideoInputProps(renderInput));
+
+  let renderResult: LambdaRenderResult | null = null;
+  for (let attempt = 1; !renderResult; attempt += 1) {
+    const suffix = attempt === 1 ? "" : `-attempt-${attempt}`;
+    const renderHandle = await step.run(`trigger-ai-film-render${suffix}`, (): Promise<LambdaRenderHandle> =>
+      guard(() => triggerRemotionRender({
+        inputProps, outName: `${generationId}.mp4`, job: { generationId, jobKey: `render:attempt-${attempt}` },
+      }), toNonRetriableRenderError));
+    await step.run(`persist-ai-film-render-handle${suffix}`, () => persistRenderHandle(generationId, renderHandle));
+    const waited = await step.run(`wait-for-ai-film-render${suffix}`,
+      async (): Promise<{ result: LambdaRenderResult | null; renderFailed: string | null }> => {
+        try {
+          return { result: await waitForRemotionRender(renderHandle), renderFailed: null };
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          if (isRenderFailedMessage(message)) return { result: null, renderFailed: message };
+          throw error;
+        }
+      });
+    if (waited.result) renderResult = waited.result;
+    else if (attempt >= MAX_RENDER_ATTEMPTS) throw new NonRetriableError(waited.renderFailed ?? "Lambda render failed.");
+    else await step.sleep(`pause-before-ai-film-render-attempt-${attempt + 1}`, "45s");
+  }
+  const finalRender = renderResult;
+  await step.run("persist-ai-film-and-complete", () =>
+    persistVideoAndComplete(generationId, finalRender, inputProps.durationInFrames / (inputProps.fps || VIDEO_FPS)));
+  return { ok: true as const, generationId, videoUrl: finalRender.outputUrl };
+}
+
 export default inngest.createFunction(
   {
     id: "generate-video",
@@ -416,6 +540,12 @@ export default inngest.createFunction(
     },
   },
   async ({ event, step }) => {
+    // AI Film / AI Clip never enter the narrated pipeline below.
+    if (isAiWorkflowPayload(event.data)) {
+      const ai = event.data as AiWorkflowPayload;
+      if (ai.generationMode !== "ai_film") throw new NonRetriableError("AI Clip generation isn't available yet.");
+      return await runAiFilmWithInngest(ai, step);
+    }
     const {
       generationId,
       userId,

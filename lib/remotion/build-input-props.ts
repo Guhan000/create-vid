@@ -115,6 +115,12 @@ export type BuildInputPropsInput = {
   characterStory?: boolean;
   /** v2: mix generated clips' ambient sound under the narration (default on). */
   sceneSound?: boolean;
+  /**
+   * AI Film: no narration; every shot plays its own dialogue and sound for
+   * exactly its planned whole seconds (the clips' ~0.3s extra tail is cut), so
+   * the film is exactly the target length.
+   */
+  aiFilm?: boolean;
 };
 
 const HOOK_SECONDS = 2.2;
@@ -208,14 +214,17 @@ function alignScenesEqually(
 function alignScenesToSceneDurations(
   scenes: VideoGenerationScene[],
   totalSeconds: number,
+  /** AI Film: windows follow the planned shot lengths, not the returned clips. */
+  plannedLengths = false,
 ): AlignedScene[] {
   const sorted = [...scenes].sort((a, b) => a.index - b.index);
   const fallbackSegment = totalSeconds / Math.max(1, sorted.length);
   const rawDurations = sorted.map((scene) => {
-    const duration =
-      scene.video?.sourceDurationSeconds ??
-      scene.video?.durationSeconds ??
-      fallbackSegment;
+    const duration = plannedLengths
+      ? scene.video?.durationSeconds ?? fallbackSegment
+      : scene.video?.sourceDurationSeconds ??
+        scene.video?.durationSeconds ??
+        fallbackSegment;
     return Number.isFinite(duration) && duration > 0 ? duration : fallbackSegment;
   });
   const rawTotal =
@@ -250,6 +259,7 @@ function alignScenesToSceneDurations(
  * hold; presenter modes (audio inside the clips) run for their clips' length.
  */
 function naturalRenderSeconds(input: BuildInputPropsInput): number {
+  if (input.aiFilm) return input.targetDurationSeconds;
   if (input.sceneTimingMode === "equal" || input.sceneTimingMode === "scene_duration") {
     const seconds = input.scenes.flatMap((scene) => scene.video
       ? [scene.video, ...(scene.videoParts ?? [])].map((clip) => clip.sourceDurationSeconds ?? clip.durationSeconds)
@@ -466,7 +476,7 @@ export function buildMainVideoInputProps(
   })) : sceneTimingMode === "equal"
       ? alignScenesEqually(input.scenes, totalSec)
       : sceneTimingMode === "scene_duration"
-        ? alignScenesToSceneDurations(input.scenes, totalSec)
+        ? alignScenesToSceneDurations(input.scenes, totalSec, Boolean(input.aiFilm))
       : alignScenesToTranscript(input.scenes, {
           ...input.transcript,
           audioDurationSecs: transcriptDurationSeconds(input.transcript) || totalSec,

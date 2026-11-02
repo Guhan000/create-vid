@@ -221,6 +221,16 @@ export type VideoWorkflowExecutorRequest =
       payload: Parameters<typeof import("@/lib/character-story/shot-video").generateAndPersistStoryShot>[0];
     }
   | {
+      /** AI Film: plan the film once (+ the recurring-subject sheet for reference-free films). */
+      action: "prepare_ai_film";
+      payload: { generationId: string };
+    }
+  | {
+      /** AI Film: one shot with its own dialogue and sound (Pro / Pro Reference), audio-checked. */
+      action: "generate_ai_film_video";
+      payload: Parameters<typeof import("@/lib/ai-film/shot").generateAndPersistAiFilmShot>[0];
+    }
+  | {
       action: "persist_images_start_videoing";
       payload: {
         generationId: string;
@@ -373,6 +383,8 @@ export type VideoWorkflowExecutorRequest =
         presenterTake?: boolean;
         sceneSound?: boolean;
         characterStory?: boolean;
+        /** AI Film: clips' own audio, planned shot lengths, exact target length. */
+        aiFilm?: boolean;
       };
     }
   | {

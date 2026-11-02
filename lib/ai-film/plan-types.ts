@@ -35,5 +35,21 @@ export type AiFilmPlan = {
   synopsis: string;
   /** One fixed voice description per speaking character, repeated in every shot. */
   voiceCards: Record<string, string>;
+  /**
+   * With no reference images: the subject that recurs across shots (its look),
+   * drawn once as a sheet that conditions every keyframe. Null when none.
+   */
+  recurringSubject: string | null;
+  sheet: AiFilmSheet | null;
   shots: AiFilmShot[];
+  /** "model" = planned by the LLM; "fallback" = deterministic plan. */
+  source: "model" | "fallback";
+};
+
+export type AiFilmSheet = {
+  imageUrl: string;
+  objectKey: string;
+  predictionId: string;
+  modelId: string;
+  contentType: string;
 };

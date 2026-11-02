@@ -38,6 +38,8 @@ export function buildPVideo2ProInput(params: {
   aspect: VideoGenerationAspectId;
   seed?: number;
   env?: Record<string, string | undefined>;
+  /** Per-call override (AI Film "Expressive" dialogue turns it off); default from env. */
+  promptUpsampler?: PromptUpsampler;
 }): Record<string, unknown> {
   const duration = Math.round(params.durationSeconds);
   if (!Number.isFinite(duration) || duration < PRO_MIN_CLIP_SECONDS || duration > PRO_MAX_CLIP_SECONDS) {
@@ -52,7 +54,7 @@ export function buildPVideo2ProInput(params: {
     resolution: "768p",
     mode: "cost",
     aspect_ratio: params.aspect,
-    prompt_upsampler: promptUpsampler(params.env),
+    prompt_upsampler: params.promptUpsampler ?? promptUpsampler(params.env),
     ...(typeof params.seed === "number" ? { seed: params.seed } : {}),
     enable_safety_filter: true,
   };
@@ -131,6 +133,8 @@ export function buildPVideo2ProReferenceInput(params: {
    * soundtrack (keep_audio) so the character lip-syncs to it. At most 15s.
    */
   soundtrackUrl?: string | null;
+  /** Per-call override (AI Film "Expressive" dialogue turns it off); default from env. */
+  promptUpsampler?: PromptUpsampler;
 }): Record<string, unknown> {
   const duration = Math.round(params.durationSeconds);
   if (!Number.isFinite(duration) || duration < PRO_MIN_CLIP_SECONDS || duration > PRO_MAX_CLIP_SECONDS) {
@@ -151,7 +155,7 @@ export function buildPVideo2ProReferenceInput(params: {
     resolution: "768p",
     mode: "cost",
     aspect_ratio: params.aspect,
-    prompt_upsampler: promptUpsampler(params.env),
+    prompt_upsampler: params.promptUpsampler ?? promptUpsampler(params.env),
     ...(typeof params.seed === "number" ? { seed: params.seed } : {}),
     ...(params.soundtrackUrl ? { audio: [params.soundtrackUrl], keep_audio: true } : {}),
     enable_safety_filter: true,
