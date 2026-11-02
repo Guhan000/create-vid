@@ -6,18 +6,16 @@
  * written without spaces (Chinese, Japanese, Thai…) are compared by
  * character.
  *
- * The list is a curated set the owner checks with
- * `scripts/test-ai-film-languages.mjs` before promoting a language: native
- * dialogue quality per language is not published for p-video-2-pro.
+ * Offered languages are the same list as the narrated modes (the owner
+ * confirmed native Tamil dialogue on p-video-2-pro, 2026-11-02). Spot-check
+ * a language with `scripts/test-ai-film-languages.mjs`.
  */
-import { narrationProfile } from "@/lib/video-script/locale";
+import { NARRATION_LANGUAGE_CANDIDATES, narrationProfile } from "@/lib/video-script/locale";
 
 export const AI_FILM_DEFAULT_LANGUAGE = "en-US";
 
-/** Base languages AI Film offers (ISO 639-1). */
-export const AI_FILM_LANGUAGES = [
-  "en", "hi", "ta", "te", "es", "fr", "de", "it", "pt", "ja", "ko", "zh", "ar",
-] as const;
+/** Base languages AI Film offers: the same list as Faceless narration. */
+export const AI_FILM_LANGUAGES: readonly string[] = NARRATION_LANGUAGE_CANDIDATES;
 const ALLOWED = new Set<string>(AI_FILM_LANGUAGES);
 
 /** Scripts without spaces between words: matched by character, not word. */
@@ -62,6 +60,17 @@ export function normalizeAiFilmLanguage(locale: unknown): string {
 
 export function isEnglish(locale: string | null | undefined): boolean {
   return aiFilmLanguageCode(locale) === "en";
+}
+
+/** The language's own name ("ta-IN" → "தமிழ்"), or null when it equals the English name. */
+export function aiFilmLanguageNativeName(locale: string | null | undefined): string | null {
+  const code = aiFilmLanguageCode(locale);
+  try {
+    const native = new Intl.DisplayNames([code], { type: "language" }).of(code);
+    return native && native.toLowerCase() !== aiFilmLanguageName(locale).toLowerCase() ? native : null;
+  } catch {
+    return null;
+  }
 }
 
 /** English display name ("ta-IN" → "Tamil"). */

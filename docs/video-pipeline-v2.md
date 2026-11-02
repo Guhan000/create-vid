@@ -345,13 +345,13 @@ Both modes sit behind `VIDEO_AI_MODES=off|allowlist|on` + `VIDEO_AI_MODES_USER_I
    - **Cast frames:** `plan.series.images` holds up to 2 previous keyframes, speaking shots first. Every keyframe without user references is conditioned on the sheet plus these frames, for identity only (not pose, background or composition).
    - **Limits:** voices come from the voice description, not a voice sample, so they are close but not bit-identical. Reference images remain the strongest way to lock a look.
 9. **Dialogue language** (`lib/ai-film/language.ts`; `ai_film_settings.language`, BCP-47, default `en-US`; no migration):
-   - **Offered:** en, hi, ta, te, es, fr, de, it, pt, ja, ko, zh, ar, in the form's "Dialogue language" picker. Episodes keep the series' language.
-   - **Planner:** lines are written in that language and its native script. All visual text stays English, and voice cards add "speaks <Language> with a native accent".
+   - **Offered:** the same 80+ languages as Faceless narration (`NARRATION_LANGUAGE_CANDIDATES`), in the form's "Dialogue language" picker. The owner confirmed native Tamil dialogue on Replicate (2026-11-02). Episodes keep the series' language.
+   - **Planner:** a "DIALOGUE LANGUAGE: Tamil (தமிழ்), locale ta-IN" block tells it to write every line in natural spoken Tamil in its own script, with no transliteration and no English mixed in. Quoted lines from the brief are translated, and all other fields stay English. Voice cards add "speaks <Language> with a native accent".
    - **Line length:** budget = 1.6 words/s × (that language's narration rate ÷ English's) × (s − 1.5). English is unchanged (Tamil 7s → 5 words).
-   - **Shot prompt:** `says in <Language>, <delivery>: "<line>"`.
+   - **Shot prompt:** `says in <Language>, <delivery>: "<line>"`, plus `Spoken language: Tamil (தமிழ்). <Name> says this exact Tamil line word for word with native pronunciation…`.
    - **Speech check:** non-English shots are transcribed with that language code. Lines are compared by segmenter words, keeping vowel signs, or by character for Chinese/Japanese.
    - **Captions:** use the language (`narrationLocale` / `languageCode`). English films keep auto-detected transcripts exactly as before.
-   - **Not verified by the provider:** p-video-2-pro has no published dialogue language list. Run `node --env-file=.env.local scripts/test-ai-film-languages.mjs` (≈$0.18 per language) and hide languages that fail.
+   - **Spot checks:** p-video-2-pro publishes no dialogue language list. `node --env-file=.env.local scripts/test-ai-film-languages.mjs --langs ta,ja,ar` (≈$0.18 per language) checks individual languages.
 
 **AI Clip** (`lib/ai-clip/*`):
 - **Lineup** (`models.ts`, inputs verified against the Replicate schemas in `docs/ai-clip/model-schemas.json`), USD/s:
@@ -372,7 +372,7 @@ Both modes sit behind `VIDEO_AI_MODES=off|allowlist|on` + `VIDEO_AI_MODES_USER_I
 - **Provider cost:** now counts any priced model, not only Pruna.
 
 **Projects (all modes):**
-- **Download:** goes through `GET /api/videos/<id>/download`. The route checks ownership via RLS, rebuilds the R2 URL from `video_object_key`, and streams the file with `Content-Disposition: attachment`. Browsers ignore `<a download>` on the cross-origin media domain, so the old link only opened the player.
+- **Download:** links straight to `video_url`, as before. Rendered videos are the Remotion Lambda output: on S3, with `downloadBehavior: download`, so the browser saves them; note `video_object_key` is the S3 key, not an R2 key. Untrimmed AI Clips are stored on R2 and are uploaded with `Content-Disposition: attachment` for the same reason, since browsers ignore `<a download>` cross-origin. Clips stored before 2026-11-02 open in the player instead.
 - **Missing poster:** a finished video with no image (e.g. an AI Clip without a start frame) shows its own first frame as the tile poster. It loads once the tile is near the viewport.
 
 **Retry and next:** the Projects menu offers Try again on failed AI rows, Make next episode on finished films, and Make another clip on finished clips. History `retryVideoGeneration` re-runs the same create functions, so every image is re-verified.

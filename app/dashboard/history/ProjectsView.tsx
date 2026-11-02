@@ -15,7 +15,6 @@ import { modeMeta } from "@/app/dashboard/components/shared/modes";
 import { stageLabelFor } from "@/app/dashboard/components/shared/PipelineSteps";
 import { VideoTile, VideoTileGrid } from "@/app/dashboard/components/shared/VideoTile";
 import type { VideoGenerationFamilyId } from "@/lib/types/database";
-import { downloadFilename, videoDownloadPath } from "@/lib/video-generations/download";
 import { Clapperboard, Download, Film, MoreHorizontal, Play, Plus, RotateCcw, Search, Send } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -28,7 +27,8 @@ type SortOrder = "newest" | "oldest";
 const HIGHLIGHT_MS = 6_000;
 
 function downloadNameFor(item: VideoHistoryItem): string {
-  return downloadFilename(item.title, item.id);
+  const base = (item.title ?? "creatvid").replace(/[^a-z0-9-_]/gi, "-").toLowerCase() || "creatvid";
+  return `${base}-${item.id.slice(0, 8)}.mp4`;
 }
 
 /**
@@ -230,11 +230,11 @@ export function ProjectsView({ initialItems, initialNow }: { initialItems: Video
                           <DropdownMenuItem
                             icon={<Download />}
                             onSelect={() => {
-                              // Same-origin route with an attachment header: a real download,
-                              // not the player (browsers ignore `download` cross-origin).
                               const a = document.createElement("a");
-                              a.href = videoDownloadPath(item.id);
+                              a.href = item.videoUrl!;
                               a.download = downloadNameFor(item);
+                              a.target = "_blank";
+                              a.rel = "noreferrer";
                               a.click();
                             }}
                           >
@@ -309,8 +309,10 @@ function PlaybackDialog({
               Schedule post
             </ButtonLink>
             <a
-              href={videoDownloadPath(item.id)}
+              href={item.videoUrl}
               download={downloadNameFor(item)}
+              target="_blank"
+              rel="noreferrer"
               className={buttonClasses({ variant: "primary" })}
             >
               <Download />

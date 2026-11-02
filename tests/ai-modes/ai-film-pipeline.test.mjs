@@ -502,7 +502,9 @@ test("language: curated list, normalization, English budget unchanged, other lan
   assert.equal(language.normalizeAiFilmLanguage("ta-in"), "ta-IN");
   assert.equal(language.normalizeAiFilmLanguage("de"), "de");
   assert.equal(language.normalizeAiFilmLanguage("xx-YY"), "en-US");
-  assert.equal(language.normalizeAiFilmLanguage("he-IL"), "en-US", "not offered for AI Film yet");
+  assert.equal(language.normalizeAiFilmLanguage("he-IL"), "he-IL", "same list as Faceless narration");
+  assert.equal(language.normalizeAiFilmLanguage("ml"), "ml");
+  assert.ok(language.AI_FILM_LANGUAGES.length >= 80, "every narration language is offered");
   assert.equal(language.isAiFilmLanguage("ja-JP"), true);
   assert.equal(language.isAiFilmLanguage(42), false);
   for (const seconds of [5, 7, 10, 15]) assert.equal(language.dialogueBudget(seconds, "en-US"), timing.dialogueWordBudget(seconds));
@@ -551,14 +553,17 @@ test("planner: lines in the film's language are fitted per language and voice ca
   globalThis.__openai = { content: JSON.stringify(raw), throws: null, calls: [] };
   await planner.planAiFilm(input({ settings: { sound: "dialogue", references: [], language: "ta-IN" } }));
   const [system, user] = globalThis.__openai.calls[0].messages.map((m) => m.content);
+  assert.match(system, /DIALOGUE LANGUAGE: Tamil \(தமிழ்\), locale ta-IN/);
+  assert.match(system, /translated into Tamil/);
   assert.match(system, /Every line is spoken in Tamil/);
   assert.match(system, /native script/);
   assert.match(system, /a 7s shot: at most 5 words/);
   assert.match(system, /only line is in Tamil/);
   assert.equal(JSON.parse(user).dialogueLanguage, "Tamil");
+  assert.equal(JSON.parse(user).dialogueLanguageNative, "தமிழ்");
   globalThis.__openai = { content: JSON.stringify(raw), throws: null, calls: [] };
   await planner.planAiFilm(input());
-  assert.doesNotMatch(globalThis.__openai.calls[0].messages[0].content, /spoken in|native script/);
+  assert.doesNotMatch(globalThis.__openai.calls[0].messages[0].content, /spoken in|native script|DIALOGUE LANGUAGE/);
   assert.equal(JSON.parse(globalThis.__openai.calls[0].messages[1].content).dialogueLanguage, undefined);
 });
 
@@ -566,14 +571,53 @@ test("shot prompt + audio check: other languages name the language and are check
   const plan = { voiceCards: { "ref-1": "deep raspy male voice" } };
   const tamil = shots.buildAiFilmShotPrompt({ shot: dialogueShot, plan, settings: { ...filmSettings, language: "ta-IN" }, styleLabel: null, hasReferences: true });
   assert.match(tamil, /Bones \(voice: deep raspy male voice\) says in Tamil, quiet, proud: "/);
+  assert.match(tamil, /Spoken language: Tamil \(தமிழ்\)\. Bones says this exact Tamil line word for word with native pronunciation/);
   const english = shots.buildAiFilmShotPrompt({ shot: dialogueShot, plan, settings: { ...filmSettings, language: "en-US" }, styleLabel: null, hasReferences: true });
   assert.match(english, /says, quiet, proud: "Nobody believed me/);
+  assert.doesNotMatch(english, /Spoken language/, "English prompt unchanged");
   const tamilShot = { ...dialogueShot, dialogue: { ...dialogueShot.dialogue, line: "யாரும் நம்பவில்லை" } };
   assert.equal(shots.judgeShotAudio(tamilShot, { text: "யாரும் நம்பவில்லை.", words: [] }, "ta-IN").ok, true);
   assert.equal(shots.judgeShotAudio(tamilShot, { text: "Nobody believed me.", words: [] }, "ta-IN").ok, false);
   assert.equal(helpers.aiFilmCaptionLocale("en-US"), undefined, "English captions: unchanged auto-detect");
   assert.equal(helpers.aiFilmCaptionLocale(undefined), undefined);
   assert.equal(helpers.aiFilmCaptionLocale("ta-IN"), "ta-IN");
+});
+
+test("three hard languages end to end (offline): Tamil, Japanese, Arabic", async () => {
+  const cases3 = [
+    { locale: "ta-IN", name: "Tamil", native: "தமிழ்", line: "யாரும் நம்பவில்லை, ஆனால் எல்லா வரைபடங்களையும் நான் பத்திரமாக வைத்திருந்தேன், இன்றும் கூட." },
+    { locale: "ja-JP", name: "Japanese", native: "日本語", line: "誰も信じてくれなかったけど、地図は全部取ってある。今夜、最後の扉が開くんだ。" },
+    { locale: "ar-SA", name: "Arabic", native: "العربية", line: "لم يصدقني أحد، لكنني احتفظت بكل خريطة، والليلة سيفتح الباب الأخير أخيراً." },
+  ];
+  for (const { locale, name, native, line } of cases3) {
+    assert.equal(language.normalizeAiFilmLanguage(locale), locale);
+    assert.equal(language.aiFilmLanguageName(locale), name);
+    assert.equal(language.aiFilmLanguageNativeName(locale), native);
+    // Planner: long line fitted to the shot, voice card names the language, prompt carries the language block.
+    const raw = { title: "T", synopsis: "S", recurringSubject: "", voiceCards: [{ speaker: "Bones", voice: "deep raspy male voice" }], shots: spanishShots(line) };
+    const plan = planner.reconcileAiFilmPlan(raw, input({ settings: { sound: "dialogue", references: [], language: locale } }));
+    const fitted = plan.shots[0].dialogue.line;
+    const budget = language.dialogueBudget(7, locale);
+    assert.ok(budget >= 3, `${name} budget ${budget}`);
+    assert.ok(language.countDialogueUnits(fitted.replace("…", ""), locale) <= budget, `${name}: ${fitted}`);
+    assert.ok(fitted.length > 0 && line.startsWith(fitted.replace(/…$/, "").trim()), `${name} keeps the start of the line`);
+    assert.match(plan.voiceCards.Bones, new RegExp(`speaks ${name} with a native accent`));
+    globalThis.__openai = { content: JSON.stringify(raw), throws: null, calls: [] };
+    await planner.planAiFilm(input({ settings: { sound: "dialogue", references: [], language: locale } }));
+    assert.match(globalThis.__openai.calls[0].messages[0].content, new RegExp(`DIALOGUE LANGUAGE: ${name} \\(${native}\\), locale ${locale}`));
+    // Shot prompt names the language twice (says in …, Spoken language: …).
+    const prompt = shots.buildAiFilmShotPrompt({ shot: { ...dialogueShot, dialogue: { ...dialogueShot.dialogue, line: fitted } }, plan: { voiceCards: plan.voiceCards },
+      settings: { ...filmSettings, language: locale }, styleLabel: null, hasReferences: false });
+    assert.match(prompt, new RegExp(`says in ${name}, `));
+    assert.match(prompt, new RegExp(`Spoken language: ${name} \\(${native}\\)`));
+    assert.ok(prompt.includes(`"${fitted}"`), "the exact line in its own script");
+    // Speech check: the same line heard back passes; English heard instead fails (one re-roll).
+    const spoken = { ...dialogueShot, dialogue: { ...dialogueShot.dialogue, line: fitted } };
+    assert.equal(shots.judgeShotAudio(spoken, { text: fitted.replace("…", ""), words: [] }, locale).ok, true, `${name} heard correctly`);
+    assert.equal(shots.judgeShotAudio(spoken, { text: "Nobody believed me but I kept every map.", words: [] }, locale).ok, false, `${name}: English is rejected`);
+    // Captions run in the language.
+    assert.equal(helpers.aiFilmCaptionLocale(locale), locale);
+  }
 });
 
 // ---------- next episode: same cast ----------

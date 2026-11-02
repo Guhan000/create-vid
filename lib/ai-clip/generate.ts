@@ -88,6 +88,9 @@ export async function generateAndStoreAiClip(params: { userId: string; generatio
     const videoUrl = await uploadPublicVideoStream({
       objectKey,
       body: response.body,
+      // Untrimmed clips are the final video: Download saves the file instead of
+      // opening the player (rendered videos get this from the Lambda output).
+      contentDisposition: `attachment; filename="ai-clip-${params.generationId.slice(0, 8)}.mp4"`,
       onChunk: (chunk) => {
         touch();
         sizeBytes += chunk.byteLength;

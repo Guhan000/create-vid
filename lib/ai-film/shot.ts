@@ -26,7 +26,7 @@ import type { VideoGenerationAspectId } from "@/lib/types/database";
 import { getVideoStyleLabel } from "@/lib/video-styles/catalog";
 import type { AiFilmPlan, AiFilmShot } from "./plan-types";
 import { normalizeAiFilmSettings, type AiFilmSettings } from "./settings";
-import { aiFilmLanguageName, isEnglish } from "./language";
+import { aiFilmLanguageName, aiFilmLanguageNativeName, isEnglish } from "./language";
 import { containsSpeech, DIALOGUE_MATCH_THRESHOLD, lineMatchPercent, plansGroupVocals } from "./verify";
 
 /** Executor time kept for the clip transfer once the prediction finishes. */
@@ -55,9 +55,13 @@ export function buildAiFilmShotPrompt(params: {
     const name = speakerName(shot.dialogue.speaker, settings);
     const voice = params.plan.voiceCards[shot.dialogue.speaker];
     // English keeps the Phase 0 wording; other languages name the language spoken.
-    const spokenIn = isEnglish(settings.language) ? "" : ` in ${aiFilmLanguageName(settings.language)}`;
+    const english = isEnglish(settings.language);
+    const languageName = aiFilmLanguageName(settings.language);
+    const nativeName = aiFilmLanguageNativeName(settings.language);
+    const spokenIn = english ? "" : ` in ${languageName}`;
     parts.push(
       `${name}${voice ? ` (voice: ${voice})` : ""} says${spokenIn}, ${shot.dialogue.delivery}: "${shot.dialogue.line}"`,
+      ...(english ? [] : [`Spoken language: ${languageName}${nativeName ? ` (${nativeName})` : ""}. ${name} says this exact ${languageName} line word for word with native pronunciation and natural rhythm: not translated, not in English.`]),
       `The mouth moves in exact sync with the spoken words; only ${name} speaks, and says nothing else.`,
       `Sound: ${shot.sound}`,
     );

@@ -111,7 +111,7 @@ test("create: invalid requests never charge", async () => {
     [{}, request({ videoStyle: "not-a-style" }), /visual style/],
     [{}, request({ seriesFromId: PARENT }), /can't be continued/],
     [{}, request({ language: "tlh" }), /supported dialogue language/],
-    [{}, request({ language: "he-IL" }), /supported dialogue language/],
+    [{}, request({ language: "zz-ZZ" }), /supported dialogue language/],
   ];
   for (const [state, input, message] of bad) {
     reset(state);

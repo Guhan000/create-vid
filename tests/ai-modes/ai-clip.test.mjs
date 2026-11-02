@@ -186,7 +186,7 @@ const genMocks = {
         return { from() { return q; } }; }`,
       "@/lib/replicate/run-video-model": `export async function runReplicateVideoModel(p) { globalThis.__gen.run = p;
         return { videoUrl: "https://replicate.test/out.mp4", predictionId: "pred-1", modelId: p.modelId, input: p.input }; }`,
-      "@/lib/r2/upload-public-video": `export async function uploadPublicVideoStream(p) { const reader = p.body.getReader();
+      "@/lib/r2/upload-public-video": `export async function uploadPublicVideoStream(p) { globalThis.__gen.upload = { objectKey: p.objectKey, contentDisposition: p.contentDisposition }; const reader = p.body.getReader();
         for (;;) { const { done, value } = await reader.read(); if (done) break; p.onChunk?.(value); }
         return "https://r2.test/" + p.objectKey; }`,
       "@/lib/video-generations/provider-cost": `export async function recordGenerationProviderCost(id) { globalThis.__gen.costed = id; }`,
@@ -211,6 +211,8 @@ test("generate: builds the model's input, resumable job key, streams to R2 count
     assert.equal(run.job.jobKey, "ai-clip:kwaivgi/kling-v4.0:1080p:d3");
     assert.deepEqual(run.input, { prompt: "Knight whispers", duration: 3, resolution: "1080p", start_image: "https://cdn/s.png" });
     assert.equal(clip.sizeBytes, 1234);
+    assert.equal(globalThis.__gen.upload.contentDisposition, `attachment; filename="ai-clip-g1.mp4"`,
+      "Download saves the file (the media domain is cross-origin, so <a download> alone opens the player)");
     assert.equal(clip.needsTrim, true);
     assert.equal(clip.generatedSeconds, 3);
     assert.match(clip.objectKey, new RegExp(`^generations/${USER}/g1/clip-pred-1\\.mp4$`));
@@ -390,64 +392,6 @@ test("UI: the form defaults to Seedance 2.0, 5s, 720p, 360 credits; a Kling 2s p
     durationSeconds: 8, resolution: "720p", aspect: "9:16", startFrame: null, endFrame: null, references: [{ objectKey: "r", url: "https://cdn/r.png" }] } }));
   assert.match(wan, /Wan 3 doesn(&#x27;|')t take reference images/);
   assert.match(wan, /Remove what Wan 3 can/);
-});
-
-// ---------- Projects: download + poster ----------
-const download = await loadScriptModule("lib/video-generations/download.ts");
-globalThis.__dl = {};
-const downloadRoute = await loadScriptModule("app/api/videos/[id]/download/route.ts", [{
-  name: "download-mocks",
-  setup(b) {
-    b.onResolve({ filter: /^(@\/lib\/supabase\/server|next\/server)$/ }, (a) => ({ path: a.path, namespace: "mock" }));
-    b.onLoad({ filter: /.*/, namespace: "mock" }, (a) => ({ loader: "js", contents: a.path === "next/server" ? "export {};" : `
-      export async function createClient() {
-        const q = { select() { return q; }, eq(column, value) { globalThis.__dl.filters.push([column, value]); return q; },
-          maybeSingle: async () => ({ data: globalThis.__dl.row ?? null, error: null }) };
-        return { auth: { getUser: async () => ({ data: { user: globalThis.__dl.user ?? null } }) }, from() { return q; } };
-      }` }));
-  },
-}]);
-const VIDEO_ID = "6f9619ff-8b86-4d11-b42d-00c04fc964ff";
-const callDownload = async (state, id = VIDEO_ID) => {
-  globalThis.__dl = { filters: [], fetched: [], ...state };
-  const realFetch = globalThis.fetch;
-  globalThis.fetch = async (url) => {
-    globalThis.__dl.fetched.push(String(url));
-    return globalThis.__dl.upstream ?? new Response(new Uint8Array([1, 2, 3]), { headers: { "content-length": "3", "content-type": "video/mp4" } });
-  };
-  const previousBase = process.env.R2_PUBLIC_BASE_URL;
-  process.env.R2_PUBLIC_BASE_URL = "https://media.creatvid.test/";
-  try {
-    return await downloadRoute.GET(new Request("https://app.test/x"), { params: Promise.resolve({ id }) });
-  } finally {
-    globalThis.fetch = realFetch;
-    if (previousBase === undefined) delete process.env.R2_PUBLIC_BASE_URL; else process.env.R2_PUBLIC_BASE_URL = previousBase;
-  }
-};
-
-test("download: a same-origin route streams the owner's video as an attachment (browsers ignore cross-origin download links)", async () => {
-  assert.equal(download.videoDownloadPath(VIDEO_ID), `/api/videos/${VIDEO_ID}/download`);
-  assert.equal(download.downloadFilename("Ten Skeletons: Part 2!", VIDEO_ID), "ten-skeletons-part-2-6f9619ff.mp4");
-  assert.equal(download.downloadFilename("யாரும்", VIDEO_ID), "creatvid-6f9619ff.mp4", "non-ASCII titles get a safe name");
-  const row = { id: VIDEO_ID, title: "Cat Surfer", status: "completed", video_url: "https://media.creatvid.test/old.mp4", video_object_key: "generations/u/g/final.mp4" };
-  const ok = await callDownload({ user: { id: "user-1" }, row });
-  assert.equal(ok.status, 200);
-  assert.equal(ok.headers.get("content-disposition"), `attachment; filename="cat-surfer-6f9619ff.mp4"`);
-  assert.equal(ok.headers.get("content-type"), "video/mp4");
-  assert.equal(ok.headers.get("content-length"), "3");
-  assert.deepEqual(globalThis.__dl.fetched, ["https://media.creatvid.test/generations/u/g/final.mp4"], "URL rebuilt from the object key");
-  assert.ok(globalThis.__dl.filters.some(([column, value]) => column === "user_id" && value === "user-1"), "only the owner's row");
-  assert.deepEqual([...new Uint8Array(await ok.arrayBuffer())], [1, 2, 3]);
-
-  assert.equal((await callDownload({ user: null, row })).status, 401);
-  assert.equal((await callDownload({ user: { id: "user-1" }, row: null })).status, 404, "someone else's video is not found");
-  assert.equal((await callDownload({ user: { id: "user-1" }, row: { ...row, status: "running" } })).status, 404);
-  assert.equal((await callDownload({ user: { id: "user-1" }, row }, "../etc")).status, 404);
-  const foreign = await callDownload({ user: { id: "user-1" }, row: { ...row, video_object_key: null, video_url: "https://evil.test/x.mp4" } });
-  assert.equal(foreign.status, 404, "never fetches a URL outside the media domain");
-  assert.deepEqual(globalThis.__dl.fetched, []);
-  const missing = await callDownload({ user: { id: "user-1" }, row, upstream: new Response("no", { status: 404 }) });
-  assert.equal(missing.status, 404);
 });
 
 let failed = 0;
