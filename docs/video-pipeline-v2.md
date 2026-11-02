@@ -483,3 +483,30 @@ Both modes sit behind `VIDEO_AI_MODES=off|allowlist|on` + `VIDEO_AI_MODES_USER_I
     CreatVid voices speak each supported language.
   - Full AI clips are sharp 768p (1080p on Ultra) with soft ambient sound.
   - `provider_cost_usd` matches the Replicate dashboard.
+
+## Capacity queue (ElevenLabs gates)
+
+Phased plan: phase 1 previews from R2, phase 2 queue columns + timeout
+backstop, phase 3 coordinator in shadow mode (this), phase 4 enforcement.
+
+- **Coordinator:** `VideoCapacityCoordinator` Durable Object (one "global"
+  instance) in the `creatvid-video-workflow` Worker, binding `VIDEO_CAPACITY`.
+  Ledger logic: `lib/video-workflow/capacity.ts`.
+- **Gated steps:** `generate_voice` (v3/v4 = 2 units, Turbo timed speech = 1),
+  `reconcile_narration_timing` (2), AI-composed `generate_music` (2) share the
+  `voice` gate (`VIDEO_CAPACITY_VOICE_UNITS`, 10 = ElevenLabs Creator; Pro = 20).
+  `transcribe_voice` / `transcribe_presenter_take` /
+  `transcribe_final_scene_videos` use the `transcription` gate
+  (`VIDEO_CAPACITY_TRANSCRIPTION_SLOTS`, 15). Library music is not gated.
+- **Mode** (`VIDEO_CAPACITY_MODE` in `wrangler.video-workflow.jsonc`):
+  `shadow` takes and returns a slot around each gated step but never waits;
+  `off` skips the coordinator. Coordinator errors always fail open.
+- **Only new videos:** `/start` stamps `capacityGates: true`; instances created
+  before the deploy never run the new slot steps.
+- **Watching shadow mode:** Worker logs `video_capacity_would_wait` (a gate was
+  full), `video_capacity_acquire`, `video_capacity_release` (with `heldMs`) and
+  `video_capacity_fail_open`. Totals and average hold times:
+  `curl -H "Authorization: Bearer $VIDEO_WORKFLOW_TRIGGER_SECRET" "$VIDEO_WORKFLOW_URL/capacity"`.
+- **Deploy:** `npx wrangler deploy --dry-run --config wrangler.video-workflow.jsonc`,
+  then `npm run video-workflow:deploy` (adds the Durable Object migration
+  `v1-video-capacity`). No executor, Next app or database change.

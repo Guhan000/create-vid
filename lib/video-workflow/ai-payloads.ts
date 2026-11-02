@@ -15,6 +15,8 @@ import type { VideoGenerationAspectId, VideoGenerationDuration } from "@/lib/typ
 export type AiFilmWorkflowPayload = {
   generationId: string;
   userId: string;
+  /** See VideoGenerationWorkflowPayload.capacityGates. */
+  capacityGates?: boolean;
   generationMode: "ai_film";
   prompt: string;
   durationSeconds: VideoGenerationDuration;
@@ -32,6 +34,8 @@ export type AiFilmWorkflowPayload = {
 export type AiClipWorkflowPayload = {
   generationId: string;
   userId: string;
+  /** See VideoGenerationWorkflowPayload.capacityGates. */
+  capacityGates?: boolean;
   generationMode: "ai_clip";
   /** Sent to the model word for word. */
   prompt: string;

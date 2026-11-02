@@ -54,6 +54,14 @@ import {
 import { getGameplayClipById, getGameplayGameById } from "../lib/gameplay/catalog";
 import { presenterTakeSpeech } from "../lib/scene-videos/presenter-speech";
 import { genreDeliveryStyle } from "../lib/video-genres/catalog";
+import {
+  capacityGateFor,
+  parseCapacityMode,
+  type CapacityCoordinatorRequest,
+} from "../lib/video-workflow/capacity";
+
+// The capacity coordinator Durable Object is hosted by this Worker.
+export { VideoCapacityCoordinator } from "./video-capacity-coordinator";
 
 /** Pipeline v2 UGC/3D: one Pro-avatar take for the whole narration. */
 function isPresenterTakeV2(payload: VideoGenerationWorkflowPayload): boolean {
@@ -118,6 +126,12 @@ type Env = {
   VIDEO_WORKFLOW_EXECUTOR_MODE?: string;
   VIDEO_WORKFLOW_EXECUTOR_URL?: string;
   NEXT_PUBLIC_APP_URL?: string;
+  /** Capacity coordinator Durable Object (one "global" instance). */
+  VIDEO_CAPACITY?: DurableObjectNamespace;
+  /** "off" (default) or "shadow": gate ElevenLabs steps, log only. */
+  VIDEO_CAPACITY_MODE?: string;
+  VIDEO_CAPACITY_VOICE_UNITS?: string;
+  VIDEO_CAPACITY_TRANSCRIPTION_SLOTS?: string;
 };
 
 type StockProviderId = "pexels" | "pixabay";
@@ -312,11 +326,48 @@ function isPendingStepResult(value: unknown): boolean {
     (value as { __workflowPending?: unknown }).__workflowPending === true);
 }
 
+/** Per-run capacity context: present only for gated instances. */
+type CapacityContext = { generationId: string; userId: string };
+const capacityContexts = new WeakMap<WorkflowStep, CapacityContext>();
+/** Coordinator calls never fail the video: one quick retry, then fail open. */
+const CAPACITY_STEP_RETRY: WorkflowStepConfig = {
+  retries: { limit: 1, delay: "2 seconds", backoff: "constant" },
+  timeout: "30 seconds",
+};
+const CAPACITY_CALL_TIMEOUT_MS = 5_000;
+
+function enableCapacityGates(step: WorkflowStep, env: Env, payload: WorkflowPayload): void {
+  if (payload.capacityGates !== true || !env.VIDEO_CAPACITY) return;
+  if (parseCapacityMode(env.VIDEO_CAPACITY_MODE) === "off") return;
+  capacityContexts.set(step, { generationId: payload.generationId, userId: payload.userId });
+}
+
+/** Ask the coordinator; any failure is logged and treated as "go ahead". */
+async function callCapacityCoordinator(env: Env, body: CapacityCoordinatorRequest): Promise<Record<string, unknown>> {
+  try {
+    const namespace = env.VIDEO_CAPACITY;
+    if (!namespace) return { ok: false, failOpen: true };
+    const stub = namespace.get(namespace.idFromName("global"));
+    const response = await stub.fetch("https://video-capacity/op", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(CAPACITY_CALL_TIMEOUT_MS),
+    });
+    const result = (await response.json()) as Record<string, unknown>;
+    if (!response.ok || result.ok !== true) throw new Error(String(result.error ?? response.status));
+    return result;
+  } catch (error) {
+    console.warn(JSON.stringify({ event: "video_capacity_fail_open", op: body.op, message: errorMessage(error) }));
+    return { ok: false, failOpen: true };
+  }
+}
+
 /**
- * Run an executor action as a workflow step. When the executor reports that
- * a recorded provider job (Replicate prediction, Lambda render) is still
- * running, sleep and resume it in a new step instead of holding one request
- * open past the step timeout or paying for a duplicate job on retry.
+ * Run an executor action as a workflow step. Gated instances (capacityGates
+ * + VIDEO_CAPACITY_MODE=shadow) take a coordinator slot around ElevenLabs
+ * actions first. Shadow mode never waits: it only records whether the gate
+ * was full and how long the slot was held. Ungated actions run unchanged.
  */
 async function executorStep<T>(
   step: WorkflowStep,
@@ -324,6 +375,36 @@ async function executorStep<T>(
   name: string,
   request: VideoWorkflowExecutorRequest,
   config: WorkflowStepConfig = DEFAULT_RETRY,
+): Promise<T> {
+  const context = capacityContexts.get(step);
+  const gate = context ? capacityGateFor(request) : null;
+  if (!context || !gate) return await runExecutorStep<T>(step, env, name, request, config);
+  // Step names are unique per run, so this id is stable across replays/retries.
+  const leaseId = `${context.generationId}:${name}`;
+  await step.do(`${name}-slot`, CAPACITY_STEP_RETRY, async () => JSON.stringify(
+    await callCapacityCoordinator(env, { op: "acquire", leaseId, gate: gate.gate, units: gate.units, userId: context.userId }),
+  ));
+  try {
+    return await runExecutorStep<T>(step, env, name, request, config);
+  } finally {
+    await step.do(`${name}-slot-release`, CAPACITY_STEP_RETRY, async () => JSON.stringify(
+      await callCapacityCoordinator(env, { op: "release", leaseId }),
+    ));
+  }
+}
+
+/**
+ * The executor call itself. When the executor reports that a recorded
+ * provider job (Replicate prediction, Lambda render) is still running, sleep
+ * and resume it in a new step instead of holding one request open past the
+ * step timeout or paying for a duplicate job on retry.
+ */
+async function runExecutorStep<T>(
+  step: WorkflowStep,
+  env: Env,
+  name: string,
+  request: VideoWorkflowExecutorRequest,
+  config: WorkflowStepConfig,
 ): Promise<T> {
   for (let round = 0; ; round += 1) {
     const data = await executorStepOnce<unknown>(
@@ -1452,6 +1533,7 @@ export class VideoGenerationWorkflow extends WorkflowEntrypoint<
     // AI Film / AI Clip never enter the narrated pipeline below.
     // Readonly<Union> doesn't narrow; widen to the plain union first (same values).
     const input: WorkflowPayload = event.payload;
+    enableCapacityGates(step, this.env, input);
     if (isAiWorkflowPayload(input)) return await runAiWorkflow(step, this.env, input);
     const payload = input;
     try {
@@ -1856,6 +1938,11 @@ export default {
       });
     }
 
+    if (url.pathname === "/capacity") {
+      const snapshot = await callCapacityCoordinator(env, { op: "snapshot" });
+      return json({ mode: parseCapacityMode(env.VIDEO_CAPACITY_MODE), ...snapshot });
+    }
+
     if (url.pathname === "/start" || url.pathname === "/") {
       try {
         const payload = await readPayload(request);
@@ -1864,7 +1951,8 @@ export default {
         try {
           instance = await env.VIDEO_GENERATION_WORKFLOW.create({
             id: instanceId,
-            params: payload,
+            // New instances opt in to capacity gates (inactive while VIDEO_CAPACITY_MODE=off).
+            params: { ...payload, capacityGates: true },
           });
         } catch (error) {
           const message = errorMessage(error).toLowerCase();

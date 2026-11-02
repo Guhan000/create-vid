@@ -49,6 +49,11 @@ export type VideoWorkflowImageModelId =
 
 export type VideoGenerationWorkflowPayload = {
   generationId: string;
+  /**
+   * Set by the workflow Worker's /start for instances created after the
+   * capacity gates shipped; instances already running never gain new steps.
+   */
+  capacityGates?: boolean;
   narrationLocale?: string;
   voiceDeliveryStyle?: VoiceDeliveryStyle;
   userId: string;

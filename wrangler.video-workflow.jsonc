@@ -14,8 +14,32 @@
   },
   "vars": {
     "VIDEO_WORKFLOW_EXECUTOR_URL": "https://creatvid.com/api/internal/video-workflow/step",
-    "NEXT_PUBLIC_APP_URL": "https://creatvid.com"
+    "NEXT_PUBLIC_APP_URL": "https://creatvid.com",
+    // Capacity gates (lib/video-workflow/capacity.ts). "shadow" takes a
+    // coordinator slot around ElevenLabs steps but never waits: it logs
+    // video_capacity_would_wait when a gate is full and measures hold times
+    // (GET /capacity). "off" skips the coordinator. Fails open either way.
+    "VIDEO_CAPACITY_MODE": "shadow",
+    // ElevenLabs Creator: 5 v3/v4 or 10 Turbo/Flash => 10 units (v3=2, Turbo=1).
+    // Pro doubles both: set 20.
+    "VIDEO_CAPACITY_VOICE_UNITS": "10",
+    // Speech-to-text pool is 20 on Creator; keep headroom for ungated checks.
+    "VIDEO_CAPACITY_TRANSCRIPTION_SLOTS": "15"
   },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "VIDEO_CAPACITY",
+        "class_name": "VideoCapacityCoordinator"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1-video-capacity",
+      "new_sqlite_classes": ["VideoCapacityCoordinator"]
+    }
+  ],
   // Steps run in the dedicated executor Worker. Remove this binding (and
   // redeploy) to fall back to VIDEO_WORKFLOW_EXECUTOR_URL on the Next app.
   "services": [
