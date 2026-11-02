@@ -26,6 +26,7 @@ import type { VideoGenerationAspectId } from "@/lib/types/database";
 import { getVideoStyleLabel } from "@/lib/video-styles/catalog";
 import type { AiFilmPlan, AiFilmShot } from "./plan-types";
 import { normalizeAiFilmSettings, type AiFilmSettings } from "./settings";
+import { aiFilmLanguageName, isEnglish } from "./language";
 import { containsSpeech, DIALOGUE_MATCH_THRESHOLD, lineMatchPercent, plansGroupVocals } from "./verify";
 
 /** Executor time kept for the clip transfer once the prediction finishes. */
@@ -53,8 +54,10 @@ export function buildAiFilmShotPrompt(params: {
   if (shot.dialogue) {
     const name = speakerName(shot.dialogue.speaker, settings);
     const voice = params.plan.voiceCards[shot.dialogue.speaker];
+    // English keeps the Phase 0 wording; other languages name the language spoken.
+    const spokenIn = isEnglish(settings.language) ? "" : ` in ${aiFilmLanguageName(settings.language)}`;
     parts.push(
-      `${name}${voice ? ` (voice: ${voice})` : ""} says, ${shot.dialogue.delivery}: "${shot.dialogue.line}"`,
+      `${name}${voice ? ` (voice: ${voice})` : ""} says${spokenIn}, ${shot.dialogue.delivery}: "${shot.dialogue.line}"`,
       `The mouth moves in exact sync with the spoken words; only ${name} speaks, and says nothing else.`,
       `Sound: ${shot.sound}`,
     );
@@ -124,9 +127,9 @@ export type ShotAudioVerdict = {
 };
 
 /** Judge one clip's audio against its plan (pure; tested). */
-export function judgeShotAudio(shot: AiFilmShot, heard: Pick<TranscriptionStepResult, "text" | "words">): ShotAudioVerdict {
+export function judgeShotAudio(shot: AiFilmShot, heard: Pick<TranscriptionStepResult, "text" | "words">, language?: string | null): ShotAudioVerdict {
   if (shot.dialogue) {
-    const lineMatch = lineMatchPercent(shot.dialogue.line, heard.text);
+    const lineMatch = lineMatchPercent(shot.dialogue.line, heard.text, language);
     return { lineMatch, strayVoice: false, ok: lineMatch >= DIALOGUE_MATCH_THRESHOLD };
   }
   const strayVoice = !plansGroupVocals(shot.sound, shot.motionPrompt) && containsSpeech(heard);
@@ -139,9 +142,12 @@ export function betterAttempt(first: ShotAudioVerdict, second: ShotAudioVerdict)
   return first.ok || !second.ok ? 0 : 1;
 }
 
-async function hear(videoUrl: string): Promise<Pick<TranscriptionStepResult, "text" | "words">> {
+async function hear(videoUrl: string, language: string): Promise<Pick<TranscriptionStepResult, "text" | "words">> {
   try {
-    return await transcribeAudioFromUrl({ audioUrl: videoUrl, sourceKind: "video" });
+    // English auto-detects (as tested in Phase 0); other languages are named so
+    // the transcript comes back in the same script as the planned line.
+    return await transcribeAudioFromUrl({ audioUrl: videoUrl, sourceKind: "video",
+      ...(isEnglish(language) ? {} : { languageCode: language }) });
   } catch (error) {
     if (isNoSpeechError(error)) return { text: "", words: [] };
     throw error;
@@ -191,7 +197,7 @@ export async function generateAndPersistAiFilmShot(params: {
       fileStem: `film-shot-${shotId}${roll ? `-r${roll}` : ""}`, jobStem: `film-shot-${shotId}:r${roll}`,
       generated, resolution,
     });
-    const verdict = judgeShotAudio(shot, await hear(stored.videoUrl));
+    const verdict = judgeShotAudio(shot, await hear(stored.videoUrl, settings.language), settings.language);
     return { request, generated, stored, verdict };
   };
 

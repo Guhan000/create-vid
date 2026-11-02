@@ -9,8 +9,8 @@ import { composeStyledImagePrompt, generateAndPersistSceneImage } from "@/lib/sc
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getVideoStyleLabel } from "@/lib/video-styles/catalog";
 import { narratedDuration } from "@/lib/video-generations/duration";
-import { planAiFilm } from "./plan";
-import type { AiFilmPlan } from "./plan-types";
+import { planAiFilm, type AiFilmPreviousEpisode } from "./plan";
+import type { AiFilmPlan, AiFilmSheet } from "./plan-types";
 import { normalizeAiFilmSettings } from "./settings";
 
 export async function prepareAiFilmPlan(params: { generationId: string }): Promise<AiFilmPlan> {
@@ -25,27 +25,17 @@ export async function prepareAiFilmPlan(params: { generationId: string }): Promi
 
   let plan = data.ai_film_plan;
   if (!plan?.shots?.length) {
-    // "Make next episode": continue the user's own completed film.
-    let previous: { title: string; synopsis: string } | null = null;
-    if (settings.seriesFromId) {
-      const { data: parent } = await db.from("video_generations")
-        .select("title, ai_film_plan, prompt")
-        .eq("id", settings.seriesFromId).eq("user_id", data.user_id).eq("generator_family", "ai_film").maybeSingle();
-      if (parent) {
-        previous = {
-          title: parent.ai_film_plan?.title ?? parent.title ?? "the previous episode",
-          synopsis: parent.ai_film_plan?.synopsis ?? parent.prompt.slice(0, 600),
-        };
-      }
-    }
-    const fresh = await planAiFilm({
+    // "Make next episode": continue the user's own completed film with the same cast.
+    const series = settings.seriesFromId ? await loadSeriesCast(db, settings.seriesFromId, data.user_id) : null;
+    let fresh = await planAiFilm({
       prompt: data.prompt,
       durationSeconds: narratedDuration(data.duration_seconds),
       aspect: data.aspect,
       settings,
       styleLabel,
-      previous,
+      previous: series?.previous ?? null,
     });
+    if (series && settings.seriesFromId) fresh = withSeriesContinuity(fresh, series, settings.seriesFromId, settings.references.length > 0);
     const { error: writeError } = await db.from("video_generations")
       .update({ ai_film_plan: fresh, title: fresh.title, current_step: "imaging" })
       .eq("id", params.generationId).is("ai_film_plan", null);
@@ -87,4 +77,53 @@ export async function prepareAiFilmPlan(params: { generationId: string }): Promi
     }
   }
   return plan;
+}
+
+type SeriesSource = {
+  previous: AiFilmPreviousEpisode;
+  sheet: AiFilmSheet | null;
+  recurringSubject: string | null;
+  /** Previous keyframes that show the cast (dialogue shots first). */
+  castImages: string[];
+};
+
+/** The previous episode's cast: voices, look descriptions, sheet and frames. */
+async function loadSeriesCast(db: ReturnType<typeof createAdminClient>, parentId: string, userId: string): Promise<SeriesSource | null> {
+  const { data: parent } = await db.from("video_generations")
+    .select("title, ai_film_plan, prompt, scenes")
+    .eq("id", parentId).eq("user_id", userId).eq("generator_family", "ai_film").maybeSingle();
+  if (!parent) return null;
+  const parentPlan = parent.ai_film_plan;
+  // Shots where someone speaks show the cast clearly (face to camera); then the rest.
+  const ordered = [...(parentPlan?.shots ?? [])].sort((a, b) => Number(Boolean(b.dialogue)) - Number(Boolean(a.dialogue)) || a.index - b.index);
+  const imageFor = new Map((parent.scenes ?? []).map((scene) => [scene.index, scene.image?.url ?? null]));
+  const castImages = [...new Set(ordered.map((shot) => imageFor.get(shot.index))
+    .filter((url): url is string => typeof url === "string" && url.startsWith("https://")))].slice(0, 2);
+  return {
+    previous: {
+      title: parentPlan?.title ?? parent.title ?? "the previous episode",
+      synopsis: parentPlan?.synopsis ?? parent.prompt.slice(0, 600),
+      voiceCards: parentPlan?.voiceCards ?? {},
+      recurringSubject: parentPlan?.recurringSubject ?? null,
+      castShots: ordered.slice(0, 4).map((shot) => shot.keyframePrompt.slice(0, 400)),
+    },
+    sheet: parentPlan?.sheet?.imageUrl ? parentPlan.sheet : null,
+    recurringSubject: parentPlan?.recurringSubject?.trim() || null,
+    castImages,
+  };
+}
+
+/**
+ * Next episode: reuse the previous subject sheet (same subject, no new
+ * drawing) and record the previous frames that condition every keyframe.
+ */
+export function withSeriesContinuity(plan: AiFilmPlan, series: Pick<SeriesSource, "sheet" | "recurringSubject" | "castImages">,
+  fromId: string, hasReferences: boolean): AiFilmPlan {
+  const sameSubject = !hasReferences && series.sheet && series.recurringSubject
+    && plan.recurringSubject?.trim() === series.recurringSubject;
+  return {
+    ...plan,
+    sheet: sameSubject ? series.sheet : plan.sheet,
+    series: { fromId, images: series.castImages },
+  };
 }

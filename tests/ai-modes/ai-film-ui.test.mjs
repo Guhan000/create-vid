@@ -60,11 +60,22 @@ test("create: charges 550 for 30s High and stores a v2 ai_film row with no voice
   assert.equal(g.transition_preset, "off");
   assert.equal(g.duration_seconds, 30);
   assert.equal(g.caption_style_id, "off");
-  assert.deepEqual(g.ai_film_settings, { version: 1, quality: "high", sound: "dialogue", voiceStyle: "natural", references: [], seriesFromId: null });
+  assert.deepEqual(g.ai_film_settings, { version: 1, quality: "high", sound: "dialogue", voiceStyle: "natural", references: [], seriesFromId: null, language: "en-US" });
   assert.equal(dispatched.generationMode, "ai_film");
   assert.equal(dispatched.generationId, charge.generationId);
   assert.deepEqual(dispatched.aiFilm, g.ai_film_settings);
   assert.equal(g.duration_mode, "fixed");
+});
+
+test("create: the dialogue language is stored in the settings and sent to the workflow; omitted = English", async () => {
+  reset();
+  assert.equal((await createAiFilmGeneration(USER, request({ language: "ta-IN" }))).ok, true);
+  assert.equal(globalThis.__create.charge.generation.ai_film_settings.language, "ta-IN");
+  assert.equal(globalThis.__create.dispatched.aiFilm.language, "ta-IN");
+  assert.equal(globalThis.__create.charge.amount, 550, "language never changes the price");
+  reset();
+  assert.equal((await createAiFilmGeneration(USER, request({ language: null }))).ok, true);
+  assert.equal(globalThis.__create.charge.generation.ai_film_settings.language, "en-US");
 });
 
 test("create: an Auto length film stores duration_mode 'auto' at the confirmed length; unknown modes stay fixed", async () => {
@@ -99,6 +110,8 @@ test("create: invalid requests never charge", async () => {
     [{ imagesFail: true }, request({ references: [ref(1)] }), /missing or expired/],
     [{}, request({ videoStyle: "not-a-style" }), /visual style/],
     [{}, request({ seriesFromId: PARENT }), /can't be continued/],
+    [{}, request({ language: "tlh" }), /supported dialogue language/],
+    [{}, request({ language: "he-IL" }), /supported dialogue language/],
   ];
   for (const [state, input, message] of bad) {
     reset(state);
@@ -150,7 +163,7 @@ const prefillMocks = {
 const { loadAiFilmPrefill } = await loadScriptModule("lib/ai-film/prefill.ts", [prefillMocks]);
 const sourceRow = (status) => ({ id: PARENT, status, title: "T", prompt: "The original story", duration_seconds: 60, aspect: "16:9",
   video_style: "3d-animated", caption_style_id: "spotlight", caption_settings: null,
-  ai_film_settings: { quality: "ultra_high", sound: "ambient", voiceStyle: "natural", references: [ref(1, { url: "https://cdn/x.png" })] },
+  ai_film_settings: { quality: "ultra_high", sound: "ambient", voiceStyle: "natural", language: "hi-IN", references: [ref(1, { url: "https://cdn/x.png" })] },
   ai_film_plan: { title: "Graveyard Shift" } });
 
 test("prefill: episode needs a completed film and starts with an empty prompt; retry keeps everything", async () => {
@@ -161,6 +174,9 @@ test("prefill: episode needs a completed film and starts with an empty prompt; r
   assert.equal(episode.sourceTitle, "Graveyard Shift");
   assert.deepEqual([episode.durationSeconds, episode.aspect, episode.quality, episode.sound, episode.videoStyle], [60, "16:9", "ultra_high", "ambient", "3d-animated"]);
   assert.equal(episode.references.length, 1);
+  assert.equal(episode.language, "hi-IN", "an episode keeps the series' language");
+  globalThis.__prefill = { ...sourceRow("completed"), ai_film_settings: { quality: "high" } };
+  assert.equal((await loadAiFilmPrefill(USER, PARENT, undefined)).language, "en-US", "films from before language support are English");
   globalThis.__prefill = sourceRow("failed");
   assert.equal(await loadAiFilmPrefill(USER, PARENT, "episode"), null);
   const retry = await loadAiFilmPrefill(USER, PARENT, "retry");
@@ -243,12 +259,14 @@ test("form markup: sections, defaults, ideas, 550-credit estimate, and Generate 
   assert.match(html, /sample-video\/ai-film\.mp4/);
   assert.doesNotMatch(html, /~\d+ shots|About \d+, ~|P-Video 2 Pro/, "no shot counts or storyboard in the length picker");
   assert.doesNotMatch(html, /Next episode of/);
+  assert.match(html, /Dialogue language/);
+  assert.match(html, /English \(US\)/, "English by default");
 });
 
 test("form markup: next-episode banner, prefilled references and settings, and the matching estimate", () => {
   const prefill = { mode: "episode", sourceId: PARENT, sourceTitle: "Graveyard Shift", prompt: "", durationSeconds: 60, aspect: "9:16",
     quality: "ultra_high", sound: "dialogue", voiceStyle: "expressive", videoStyle: "3d-animated", captionStyleId: "spotlight",
-    captionSettings: null, references: [{ id: "ref-1", role: "character", name: "Bones", objectKey: "k1", url: "https://cdn/1.png" }] };
+    captionSettings: null, language: "ta-IN", references: [{ id: "ref-1", role: "character", name: "Bones", objectKey: "k1", url: "https://cdn/1.png" }] };
   const html = withFlag(true, React.createElement(AiFilmForm, { prefill }));
   assert.match(html, /Next episode of/);
   assert.match(html, /Graveyard Shift/);
@@ -257,6 +275,7 @@ test("form markup: next-episode banner, prefilled references and settings, and t
   assert.doesNotMatch(html, /Skeleton explainer/, "no idea chips when continuing a story");
   assert.match(html, /value="Bones"/);
   assert.match(html, /Livelier, more emotional voices/);
+  assert.match(html, /Tamil \(India\)/, "an episode keeps the series' language");
   assert.match(html, /60s · 9:16/, "a prefilled film keeps its length instead of Auto");
   assert.match(html, /1935 credits/);
   const retry = withFlag(true, React.createElement(AiFilmForm, { prefill: { ...prefill, mode: "retry", prompt: "Ten skeletons scream" } }));

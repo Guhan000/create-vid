@@ -25,6 +25,7 @@ import { normalizeVideoStyleId } from "@/lib/video-styles/catalog";
 import { aiModesEnabledFor } from "@/lib/video-workflow/ai-modes";
 import { dispatchVideoGenerationWorkflow } from "@/lib/video-workflow/dispatch";
 import { AI_MAX_REFERENCES } from "@/lib/ai-media/images";
+import { isAiFilmLanguage } from "./language";
 import { normalizeAiFilmSettings } from "./settings";
 
 export type AiFilmRequest = {
@@ -43,6 +44,8 @@ export type AiFilmRequest = {
   seriesFromId?: string | null;
   /** "auto" = the length was picked from the brief (Auto length) and confirmed by the user. */
   durationMode?: "fixed" | "auto";
+  /** Dialogue language (BCP-47); English when omitted. */
+  language?: string | null;
 };
 
 export type AiFilmCreateResult = { ok: true; generationId: string } | { ok: false; error: string };
@@ -63,11 +66,14 @@ export async function createAiFilmGeneration(userId: string, input: AiFilmReques
   const durationMode = input.durationMode === "auto" ? "auto" : "fixed";
   const aspect = input.aspect as VideoGenerationAspectId;
 
+  if (input.language != null && input.language !== "" && !isAiFilmLanguage(input.language)) {
+    return { ok: false, error: "Choose a supported dialogue language." };
+  }
   const requested = Array.isArray(input.references) ? input.references : [];
   if (requested.length > AI_MAX_REFERENCES) return { ok: false, error: `Use up to ${AI_MAX_REFERENCES} reference images.` };
   const normalized = normalizeAiFilmSettings({
     quality: input.quality, sound: input.sound, voiceStyle: input.voiceStyle,
-    references: requested, seriesFromId: input.seriesFromId ?? null,
+    references: requested, seriesFromId: input.seriesFromId ?? null, language: input.language ?? null,
   });
   if (normalized.references.length !== requested.length) {
     return { ok: false, error: "One of your images couldn't be verified. Remove it and upload it again." };

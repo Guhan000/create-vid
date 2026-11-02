@@ -11,6 +11,7 @@ import {
 } from "@/app/dashboard/components/create/AutoDuration";
 import { CaptionPickerV2, captionSettingsSummaryV2 } from "@/app/dashboard/components/create/CaptionPickerV2";
 import { dashboardAssetUrl } from "@/app/dashboard/components/create/dashboard-assets";
+import { NarrationLanguagePickerContent, NarrationLanguageRow, type LanguagePickerCopy } from "@/app/dashboard/components/create/NarrationLanguage";
 import { ReferenceSlots, type ReferenceImage } from "@/app/dashboard/components/create/ReferenceSlots";
 import { openSamplePreview, SamplePreviewDrawer, SampleRail } from "@/app/dashboard/components/create/SamplePreview";
 import {
@@ -26,12 +27,13 @@ import {
 import { useCreditBalance } from "@/app/dashboard/components/create/useCreditBalance";
 import { ASPECT_RATIOS, CAPTION_OPTIONS, VIDEO_STYLES, type AspectRatioId } from "@/app/dashboard/components/faceless/constants";
 import { PickerModal } from "@/app/dashboard/components/faceless/PickerModal";
+import { AI_FILM_DEFAULT_LANGUAGE, AI_FILM_LANGUAGES } from "@/lib/ai-film/language";
 import type { AiFilmPrefill } from "@/lib/ai-film/prefill";
 import { captureEvent } from "@/lib/analytics/track";
 import { estimateVideoCredits } from "@/lib/billing/credits";
 import { DEFAULT_CAPTION_SETTINGS_V2, type CaptionSettings } from "@/lib/captions/styles";
 import { MAX_VIDEO_PROMPT_LENGTH } from "@/lib/video-script/limits";
-import { Captions, Clapperboard, RotateCcw, Sparkles, X } from "lucide-react";
+import { Captions, Clapperboard, Languages, RotateCcw, Sparkles, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useId, useMemo, useState, useTransition } from "react";
 
@@ -64,6 +66,14 @@ const QUALITY: { id: "high" | "ultra_high"; label: string; meta: string; descrip
   { id: "ultra_high", label: "Ultra", meta: "1080p", description: "Richer first frames and every shot upscaled to full HD." },
 ];
 
+const LANGUAGE_PICKER_COPY: LanguagePickerCopy = {
+  testedTitle: "Popular",
+  testedHint: "Spoken by the video model · English is the most reliable",
+  moreTitle: "More languages",
+  moreHint: "Pronunciation and lip sync can vary",
+  footer: "Characters speak their lines in this language, and captions follow it.",
+};
+
 function isZeroCreditError(message: string): boolean {
   return message.includes("you have 0");
 }
@@ -79,6 +89,8 @@ export function AiFilmForm({ prefill }: { prefill: AiFilmPrefill | null }): Reac
   const [uploading, setUploading] = useState(false);
   const [sound, setSound] = useState<"dialogue" | "ambient">(prefill?.sound ?? "dialogue");
   const [voiceStyle, setVoiceStyle] = useState<"natural" | "expressive">(prefill?.voiceStyle ?? "natural");
+  // An episode keeps the series' language.
+  const [language, setLanguage] = useState<string>(prefill?.language ?? AI_FILM_DEFAULT_LANGUAGE);
   const [styleId, setStyleId] = useState<string | null>(prefill?.videoStyle ?? null);
   // Auto length (the brief decides) leads, like the other create forms; a
   // prefilled film (next episode / try again) keeps its length.
@@ -90,7 +102,7 @@ export function AiFilmForm({ prefill }: { prefill: AiFilmPrefill | null }): Reac
   const [quality, setQuality] = useState<"high" | "ultra_high">(prefill?.quality ?? "high");
   const [captionId, setCaptionId] = useState<string>(prefill?.captionStyleId ?? "off");
   const [captionSettings, setCaptionSettings] = useState<CaptionSettings>(prefill?.captionSettings ?? DEFAULT_CAPTION_SETTINGS_V2);
-  const [picker, setPicker] = useState<"caption" | null>(null);
+  const [picker, setPicker] = useState<"caption" | "language" | null>(null);
   const [message, setMessage] = useState<{ text: string; tone: "muted" | "error" } | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -153,6 +165,7 @@ export function AiFilmForm({ prefill }: { prefill: AiFilmPrefill | null }): Reac
         quality,
         sound,
         voiceStyle,
+        language,
         references: references.map(({ objectKey, url, role, name }) => ({ objectKey, url, role, name })),
         videoStyle: styleId,
         captionStyleId: captionId,
@@ -168,6 +181,7 @@ export function AiFilmForm({ prefill }: { prefill: AiFilmPrefill | null }): Reac
           quality,
           sound,
           voice_style: voiceStyle,
+          language,
           references: references.length,
           next_episode: prefill?.mode === "episode",
           captions_enabled: captionsOn,
@@ -297,6 +311,16 @@ export function AiFilmForm({ prefill }: { prefill: AiFilmPrefill | null }): Reac
                         ? "Clear, steady voices and clean cuts between shots."
                         : "Livelier, more emotional voices. Some shots may add background music."}
                     </p>
+                  </div>
+                ) : null}
+                {sound === "dialogue" ? (
+                  <div className="mt-4">
+                    <NarrationLanguageRow
+                      value={language}
+                      onClick={() => setPicker("language")}
+                      label="Dialogue language"
+                      detail="Spoken lines and captions"
+                    />
                   </div>
                 ) : null}
               </FormSection>
@@ -439,7 +463,24 @@ export function AiFilmForm({ prefill }: { prefill: AiFilmPrefill | null }): Reac
           settings={captionSettings}
           onSettingsChange={setCaptionSettings}
           aspect={aspect}
-          locale="en-US"
+          locale={language}
+          onDone={() => setPicker(null)}
+        />
+      </PickerModal>
+
+      <PickerModal
+        open={picker === "language"}
+        onClose={() => setPicker(null)}
+        size="wide"
+        icon={Languages}
+        title="Dialogue language"
+        description="The language your characters speak. Visual direction stays in English behind the scenes."
+      >
+        <NarrationLanguagePickerContent
+          value={language}
+          onChange={setLanguage}
+          languages={AI_FILM_LANGUAGES}
+          copy={LANGUAGE_PICKER_COPY}
           onDone={() => setPicker(null)}
         />
       </PickerModal>

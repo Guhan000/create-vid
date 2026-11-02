@@ -3,6 +3,7 @@ import { storySceneSpans, storyClipJobs } from "../lib/character-story/timing";
 import { storyCastLine, storySheetUrls, storyShotFor } from "../lib/character-story/plan-helpers";
 import type { PersistedStoryPlan } from "../lib/character-story/prepare";
 import {
+  aiFilmCaptionLocale,
   aiFilmImageModel,
   aiFilmKeyframePrompt,
   aiFilmKeyframeReferences,
@@ -1307,6 +1308,7 @@ async function runAiFilm(params: {
     payload: { generationId, script, images, videos },
   }, PERSIST_RETRY);
 
+  const captionLocale = aiFilmCaptionLocale(settings.language);
   const renderInput: Extract<VideoWorkflowExecutorRequest, { action: "build_remotion_input" }>["payload"] = {
     aspect,
     title: plan.title,
@@ -1331,6 +1333,8 @@ async function runAiFilm(params: {
     sceneTimingMode: "scene_duration",
     sceneSound: true,
     aiFilm: true,
+    // Captions in the dialogue language (English films: unchanged).
+    ...(captionLocale ? { narrationLocale: captionLocale } : {}),
   };
   if (payload.captionStyleId && payload.captionStyleId !== "off") {
     // Captions follow what the characters actually say in the final clips.
@@ -1338,7 +1342,7 @@ async function runAiFilm(params: {
       { action: "build_remotion_input", payload: renderInput }, PERSIST_RETRY);
     const spoken = await executorStep<TranscriptionStepResult>(step, env, "transcribe-ai-film-dialogue", {
       action: "transcribe_final_scene_videos",
-      payload: { inputProps: preliminary },
+      payload: { inputProps: preliminary, ...(captionLocale ? { languageCode: captionLocale } : {}) },
     }, DEFAULT_RETRY);
     await executorStep(step, env, "persist-ai-film-caption-transcript", {
       action: "persist_final_caption_transcript",

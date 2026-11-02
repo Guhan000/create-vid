@@ -3,24 +3,24 @@
  * line; sound-only shots must not contain stray speech, unless the shot plans
  * group vocals (screams, cheers, chanting), which are expected there.
  */
+import { spokenUnits } from "./language";
 
 /** Below this share of planned words heard in order, a dialogue shot is re-rolled once. */
 export const DIALOGUE_MATCH_THRESHOLD = 60;
 
+/** English words as compared since Phase 0 (other languages: `spokenUnits`). */
 export function spokenWords(text: string): string[] {
-  return String(text ?? "")
-    .toLowerCase()
-    .normalize("NFKD")
-    .replace(/[’']/g, "")
-    .replace(/[^\p{L}\p{N}\s]/gu, " ")
-    .split(/\s+/)
-    .filter(Boolean);
+  return spokenUnits(text, "en");
 }
 
-/** Percent of the planned words heard in order (longest common subsequence), 0-100. */
-export function lineMatchPercent(planned: string, heard: string): number {
-  const a = spokenWords(planned);
-  const b = spokenWords(heard);
+/**
+ * Percent of the planned words heard in order (longest common subsequence),
+ * 0-100. `locale` is the film's dialogue language: other scripts compare
+ * segmenter words, or characters where words aren't spaced.
+ */
+export function lineMatchPercent(planned: string, heard: string, locale?: string | null): number {
+  const a = spokenUnits(planned, locale ?? "en");
+  const b = spokenUnits(heard, locale ?? "en");
   if (!a.length) return 100;
   const row = new Array<number>(b.length + 1).fill(0);
   for (let i = 1; i <= a.length; i += 1) {

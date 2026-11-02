@@ -14,6 +14,7 @@ import {
   type AiImageRef,
   type AiReferenceRole,
 } from "@/lib/ai-media/images";
+import { AI_FILM_DEFAULT_LANGUAGE, normalizeAiFilmLanguage } from "./language";
 
 export type AiFilmQuality = "high" | "ultra_high";
 /** "dialogue": characters speak planned lines; "ambient": effects and ambience only. */
@@ -42,6 +43,11 @@ export type AiFilmSettings = {
   references: AiFilmReference[];
   /** "Make next episode": the user's own completed AI Film this one continues. */
   seriesFromId: string | null;
+  /**
+   * Language the characters speak (BCP-47, e.g. "ta-IN"). Rows from before
+   * language support have none and normalize to English.
+   */
+  language: string;
 };
 
 export const AI_FILM_QUALITIES: readonly AiFilmQuality[] = ["high", "ultra_high"];
@@ -52,6 +58,7 @@ export const DEFAULT_AI_FILM_SETTINGS: AiFilmSettings = {
   voiceStyle: "natural",
   references: [],
   seriesFromId: null,
+  language: AI_FILM_DEFAULT_LANGUAGE,
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -92,5 +99,6 @@ export function normalizeAiFilmSettings(input: unknown): AiFilmSettings {
     voiceStyle: raw.voiceStyle === "expressive" ? "expressive" : "natural",
     references,
     seriesFromId,
+    language: normalizeAiFilmLanguage(raw.language),
   };
 }

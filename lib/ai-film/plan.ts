@@ -11,6 +11,7 @@ import { createObservedOpenAI } from "@/lib/analytics/ai-observability";
 import { textModel, textRequestOptions, workloadReasoning } from "@/lib/video-script/model-config";
 import type { AiFilmReference, AiFilmSettings } from "./settings";
 import type { AiFilmDialogue, AiFilmPlan, AiFilmShot } from "./plan-types";
+import { aiFilmLanguageName, dialogueBudget, dialogueUnitsPerSecond, fitLineForLanguage, isEnglish } from "./language";
 import { defaultShotCount, dialogueWordBudget, evenShotDurations, fitShotDurations, shotCountRange } from "./timing";
 
 const MAX_TEXT = 900;
@@ -21,15 +22,28 @@ const CAMERA_MOVES = [
   "wide establishing shot with a gentle drift", "handheld follow shot", "crane up with a reveal", "steady close-up with a subtle push",
 ] as const;
 
+/** "Make next episode": what the new episode inherits from the previous one. */
+export type AiFilmPreviousEpisode = {
+  title: string;
+  synopsis: string;
+  /** Speaker name → voice description; returning speakers reuse them verbatim. */
+  voiceCards?: Record<string, string>;
+  /** The previous subject sheet's description (reference-free films). */
+  recurringSubject?: string | null;
+  /** Keyframe prompts of previous shots that show the cast (for their looks). */
+  castShots?: string[];
+};
+
 export type AiFilmPlanInput = {
   prompt: string;
   durationSeconds: 30 | 60 | 90;
   aspect: "9:16" | "16:9" | "1:1";
-  settings: Pick<AiFilmSettings, "sound" | "references">;
+  /** `language`: the dialogue language (BCP-47); English when absent. */
+  settings: Pick<AiFilmSettings, "sound" | "references"> & { language?: string };
   /** Visual style label (e.g. "3D Animated"), or null to follow the brief / references. */
   styleLabel: string | null;
   /** "Make next episode": the film this one continues. */
-  previous?: { title: string; synopsis: string } | null;
+  previous?: AiFilmPreviousEpisode | null;
 };
 
 // ---------- counts: "10 skeletons", "ten skeletons", "a dozen cats" ----------
@@ -96,6 +110,45 @@ export function fitLine(line: string, budget: number): string {
   return cut.replace(/[,;:\s]+$/, "") + (/[.!?]$/.test(cut) ? "" : "…");
 }
 
+/** Fit a line to its shot in the film's language (English: unchanged Phase 0 rule). */
+export function fitDialogueLine(line: string, shotSeconds: number, language?: string | null): string {
+  if (!language || isEnglish(language)) return fitLine(line, dialogueWordBudget(shotSeconds));
+  return fitLineForLanguage(line.slice(0, MAX_LINE), dialogueBudget(shotSeconds, language), language);
+}
+
+/** Every voice card names the spoken language, so each shot is voiced in it. */
+export function voiceCardsForLanguage(cards: Record<string, string>, language?: string | null): Record<string, string> {
+  if (!language || isEnglish(language)) return cards;
+  const name = aiFilmLanguageName(language);
+  return Object.fromEntries(Object.entries(cards).map(([speaker, card]) => [speaker,
+    new RegExp(`\\b${name}\\b`, "i").test(card) ? card : `${card.replace(/[.\s]+$/, "")}; speaks ${name} with a native accent`]));
+}
+
+/**
+ * Next episode: returning speakers keep their exact names and voice cards
+ * from the previous episode, and a reference-free series keeps its recurring
+ * subject (so the previous sheet is reused, not redrawn). Pure; idempotent.
+ */
+export function inheritSeriesCast(plan: AiFilmPlan, input: Pick<AiFilmPlanInput, "previous" | "settings">): AiFilmPlan {
+  const previous = input.previous;
+  if (!previous) return plan;
+  const previousCards = previous.voiceCards ?? {};
+  const canonical = new Map(Object.keys(previousCards).map((name) => [name.trim().toLowerCase(), name]));
+  const rename = (speaker: string) => canonical.get(speaker.trim().toLowerCase()) ?? speaker;
+  const voiceCards: Record<string, string> = {};
+  for (const [speaker, card] of Object.entries(plan.voiceCards)) {
+    const name = rename(speaker);
+    voiceCards[name] = previousCards[name] ?? card;
+  }
+  const shots = plan.shots.map((shot) => shot.dialogue && rename(shot.dialogue.speaker) !== shot.dialogue.speaker
+    ? { ...shot, dialogue: { ...shot.dialogue, speaker: rename(shot.dialogue.speaker) } }
+    : shot);
+  const recurringSubject = input.settings.references.length
+    ? null
+    : previous.recurringSubject?.trim() || plan.recurringSubject;
+  return { ...plan, voiceCards, shots, recurringSubject };
+}
+
 function referenceLabel(reference: AiFilmReference): string {
   return reference.name || `the ${reference.role} in reference ${reference.id.replace("ref-", "")}`;
 }
@@ -127,7 +180,7 @@ export function fallbackAiFilmPlan(input: AiFilmPlanInput): AiFilmPlan {
       sound: "Natural sound effects and ambience that match the action. No background music.",
     };
   });
-  return {
+  return inheritSeriesCast({
     version: 1,
     title: input.previous ? `${input.previous.title} (next episode)`.slice(0, 80) : shortTitle(input.prompt),
     synopsis: brief,
@@ -136,7 +189,7 @@ export function fallbackAiFilmPlan(input: AiFilmPlanInput): AiFilmPlan {
     sheet: null,
     shots,
     source: "fallback",
-  };
+  }, input);
 }
 
 const PLAN_SCHEMA = {
@@ -200,7 +253,7 @@ export function reconcileAiFilmPlan(model: unknown, input: AiFilmPlanInput): AiF
     const base = fallback.shots[Math.min(i, fallback.shots.length - 1)];
     const durationSeconds = durations[i];
     const speaker = text(shot.speaker, "", 60);
-    const line = dialogueOn && speaker ? fitLine(text(shot.line, "", MAX_LINE), dialogueWordBudget(durationSeconds)) : "";
+    const line = dialogueOn && speaker ? fitDialogueLine(text(shot.line, "", MAX_LINE), durationSeconds, input.settings.language) : "";
     const dialogue: AiFilmDialogue | null = line
       ? { speaker, line, delivery: text(shot.delivery, "natural, in character", 120) }
       : null;
@@ -222,7 +275,7 @@ export function reconcileAiFilmPlan(model: unknown, input: AiFilmPlanInput): AiF
   // Only keep voice cards for people who actually speak.
   const speakers = new Set(shots.flatMap((shot) => (shot.dialogue ? [shot.dialogue.speaker] : [])));
   const recurring = text(raw.recurringSubject, "", 400);
-  return {
+  const plan = inheritSeriesCast({
     version: 1,
     title: text(raw.title, fallback.title, 80),
     synopsis: text(raw.synopsis, fallback.synopsis, 600),
@@ -232,7 +285,8 @@ export function reconcileAiFilmPlan(model: unknown, input: AiFilmPlanInput): AiF
     sheet: null,
     shots,
     source: "model",
-  };
+  }, input);
+  return { ...plan, voiceCards: voiceCardsForLanguage(plan.voiceCards, input.settings.language) };
 }
 
 /** Plan the film with the shot-planner model; returns the deterministic plan on any problem. */
@@ -243,6 +297,12 @@ export async function planAiFilm(input: AiFilmPlanInput): Promise<AiFilmPlan> {
     const counts = countPhrases(input.prompt);
     const dialogueOn = input.settings.sound === "dialogue";
     const { min, max } = shotCountRange(input.durationSeconds);
+    const language = input.settings.language;
+    const english = !language || isEnglish(language);
+    const languageName = aiFilmLanguageName(language);
+    const rate = Math.round(dialogueUnitsPerSecond(language) * 100) / 100;
+    const previous = input.previous ?? null;
+    const returningSpeakers = Object.keys(previous?.voiceCards ?? {});
     const response = await client.chat.completions.create({
       ...textRequestOptions(model, 7000, workloadReasoning("shot_planner")), store: false,
       response_format: { type: "json_schema", json_schema: { name: "ai_film_plan_v1", strict: true, schema: PLAN_SCHEMA } },
@@ -256,14 +316,26 @@ export async function planAiFilm(input: AiFilmPlanInput): Promise<AiFilmPlan> {
           "motionPrompt: what happens during the shot: the action, acting and gestures. Use strong, specific verbs. One main action per shot.",
           "camera: one clear camera move per shot; vary them between shots.",
           dialogueOn
-            ? "Dialogue: the story is told mostly through characters speaking on screen. A shot has at most ONE spoken line (speaker + line); a conversation becomes consecutive shots. Keep lines short and natural: no more than 1.6 words per second of the shot minus 1.5 seconds (a 7s shot: at most 8 words). delivery: the emotion and manner (e.g. \"whispered, tense\", \"shouting, triumphant\"). The speaker must be visible and facing the camera or the listener. Shots without a line leave speaker, line and delivery empty."
+            ? english
+              ? "Dialogue: the story is told mostly through characters speaking on screen. A shot has at most ONE spoken line (speaker + line); a conversation becomes consecutive shots. Keep lines short and natural: no more than 1.6 words per second of the shot minus 1.5 seconds (a 7s shot: at most 8 words). delivery: the emotion and manner (e.g. \"whispered, tense\", \"shouting, triumphant\"). The speaker must be visible and facing the camera or the listener. Shots without a line leave speaker, line and delivery empty."
+              : `Dialogue: the story is told mostly through characters speaking on screen. A shot has at most ONE spoken line (speaker + line); a conversation becomes consecutive shots. Every line is spoken in ${languageName}: write it in natural, everyday ${languageName} in its native script (never transliterated into Latin letters, never English unless the brief quotes English words). Keep lines short: no more than ${rate} words per second of the shot minus 1.5 seconds (a 7s shot: at most ${dialogueBudget(7, language)} words). delivery: the emotion and manner, in English (e.g. "whispered, tense"). The speaker must be visible and facing the camera or the listener. Shots without a line leave speaker, line and delivery empty.`
             : "No dialogue in this film: leave speaker, line and delivery empty in every shot. Characters act without speaking.",
           "sound: the shot's sound effects and ambience. Group vocal sounds (screams, cheers, laughter, chanting) belong here, not in line. Never add background music.",
-          dialogueOn ? "voiceCards: one entry per speaker: a fixed voice description (gender, age, timbre, accent, pace) reused in every shot so the voice stays the same." : "voiceCards: empty.",
+          dialogueOn
+            ? `voiceCards: one entry per speaker: a fixed voice description (gender, age, timbre, accent, pace${english ? "" : `, and that they speak ${languageName} with a native accent`}) reused in every shot so the voice stays the same.`
+            : "voiceCards: empty.",
+          english ? "" : `Write keyframePrompt, motionPrompt, camera, sound and voiceCards in English (the image and video models follow English best); only line is in ${languageName}.`,
           input.settings.references.length
             ? "refIds: the reference ids that appear in each shot. The references define exactly how those characters, objects and places look; describe them consistently and use their names."
             : "recurringSubject: if one character or object recurs across shots, describe its exact look (body, colors, clothing, props) in one sentence so it can be drawn once and kept identical; otherwise an empty string. refIds: empty.",
-          input.previous ? "This film is the next episode: continue from the previous episode's story with the same characters, world and tone, and tell a new, complete story." : "",
+          previous
+            ? [
+                "This film is the next episode of a series: continue from previousEpisode with the SAME cast, world and tone, and tell a new, complete story.",
+                "Returning characters must look exactly as before: describe them in keyframePrompt with the same look details as previousEpisode.castShots (body, face, colors, clothing, props). Never redesign, rename or replace them, and only add a new character if the brief asks for one.",
+                returningSpeakers.length ? `Returning speakers keep these exact speaker names: ${returningSpeakers.join(", ")}.` : "",
+                previous.recurringSubject && !input.settings.references.length ? "recurringSubject: exactly previousEpisode.recurringSubject." : "",
+              ].filter(Boolean).join(" ")
+            : "",
           `Visual style: ${input.styleLabel ?? "match the brief and the references"}. Aspect ratio ${input.aspect}.`,
           "title: a short, catchy title (max 8 words). synopsis: two sentences.",
         ].filter(Boolean).join("\n") },
@@ -271,7 +343,16 @@ export async function planAiFilm(input: AiFilmPlanInput): Promise<AiFilmPlan> {
           brief: input.prompt,
           mustKeepExactly: counts,
           references: input.settings.references.map((ref) => ({ id: ref.id, role: ref.role, name: ref.name || null })),
-          previousEpisode: input.previous ?? null,
+          previousEpisode: previous
+            ? {
+                title: previous.title,
+                synopsis: previous.synopsis,
+                speakers: returningSpeakers,
+                recurringSubject: previous.recurringSubject ?? null,
+                castShots: (previous.castShots ?? []).slice(0, 4),
+              }
+            : null,
+          ...(english ? {} : { dialogueLanguage: languageName }),
           durationSeconds: input.durationSeconds,
         }) },
       ],

@@ -112,6 +112,7 @@ import { generateAndStoreAiClip, persistAiClip, type AiClipVideoResult } from "@
 import { prepareAiFilmPlan } from "@/lib/ai-film/prepare";
 import { generateAndPersistAiFilmShot } from "@/lib/ai-film/shot";
 import {
+  aiFilmCaptionLocale,
   aiFilmImageModel,
   aiFilmKeyframePrompt,
   aiFilmKeyframeReferences,
@@ -447,6 +448,7 @@ async function runAiFilmWithInngest(payload: AiFilmWorkflowPayload, step: GetSte
   const scenes = await step.run("persist-ai-film-scenes-and-mark-rendering", () =>
     persistImagesAndStartRendering(generationId, script, images, videos));
 
+  const captionLocale = aiFilmCaptionLocale(settings.language);
   const renderInput: BuildInputPropsInput = {
     aspect,
     title: plan.title,
@@ -470,10 +472,12 @@ async function runAiFilmWithInngest(payload: AiFilmWorkflowPayload, step: GetSte
     sceneTimingMode: "scene_duration",
     sceneSound: true,
     aiFilm: true,
+    // Captions in the dialogue language (English films: unchanged).
+    ...(captionLocale ? { narrationLocale: captionLocale } : {}),
   };
   if (payload.captionStyleId && payload.captionStyleId !== "off") {
     const preliminary = await step.run("build-preliminary-ai-film-input", async () => buildMainVideoInputProps(renderInput));
-    const spoken = await step.run("transcribe-ai-film-dialogue", () => transcribeFinalSceneVideos(preliminary));
+    const spoken = await step.run("transcribe-ai-film-dialogue", () => transcribeFinalSceneVideos(preliminary, captionLocale));
     await step.run("persist-ai-film-caption-transcript", () => persistFinalCaptionTranscript(generationId, spoken));
     renderInput.transcript = spoken;
   }

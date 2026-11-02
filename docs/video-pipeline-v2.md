@@ -338,7 +338,20 @@ Both modes sit behind `VIDEO_AI_MODES=off|allowlist|on` + `VIDEO_AI_MODES_USER_I
 5. **Credits:** 30s 550 (High) / 950 (Ultra); 60s ×2; 90s ×3; captions are extra. Rate card `2026-11-02-ai`. Margin is about 63% baseline at the lowest credit value.
 6. **Length:** the form leads with **Auto** like the other create forms (`estimateAutoDuration`, mode `ai_film`). The user confirms the picked length and its cost before anything is charged; the row stores `duration_mode = 'auto'`. The film is cut to exactly that length.
 7. **Form layout:** same as the other create forms. The right rail (and the Preview drawer below xl) plays a sample: `sample-video/ai-film.mp4` and `sample-video/ai-clip.mp4` in the dashboard asset bucket (`NEXT_PUBLIC_DASHBOARD_ASSET_BASE_URL`, default `https://media.creatvid.com/assets`). Until those are uploaded, the player shows "Sample video unavailable".
-8. **Next episode:** `?from=<completed film>` reuses the references, look and format with a new prompt. The planner gets the previous title and synopsis; the row stores `seriesFromId`. `&as=retry` refills every setting.
+8. **Next episode:** `?from=<completed film>` reuses the references, look, format and dialogue language with a new prompt; the row stores `seriesFromId`. `&as=retry` refills every setting. The new episode keeps the same cast (`prepare_ai_film` → `loadSeriesCast`):
+   - **Planner input:** the previous title and synopsis, the speakers' names, the recurring subject, and the keyframe prompts of the shots that show the cast.
+   - **Voices:** a returning speaker's name is normalised to the series spelling and their **voice card is reused word for word**.
+   - **Look, no references:** the recurring subject is kept, so the **previous sheet is reused** (no new drawing).
+   - **Cast frames:** `plan.series.images` holds up to 2 previous keyframes, speaking shots first. Every keyframe without user references is conditioned on the sheet plus these frames, for identity only (not pose, background or composition).
+   - **Limits:** voices come from the voice description, not a voice sample, so they are close but not bit-identical. Reference images remain the strongest way to lock a look.
+9. **Dialogue language** (`lib/ai-film/language.ts`; `ai_film_settings.language`, BCP-47, default `en-US`; no migration):
+   - **Offered:** en, hi, ta, te, es, fr, de, it, pt, ja, ko, zh, ar, in the form's "Dialogue language" picker. Episodes keep the series' language.
+   - **Planner:** lines are written in that language and its native script. All visual text stays English, and voice cards add "speaks <Language> with a native accent".
+   - **Line length:** budget = 1.6 words/s × (that language's narration rate ÷ English's) × (s − 1.5). English is unchanged (Tamil 7s → 5 words).
+   - **Shot prompt:** `says in <Language>, <delivery>: "<line>"`.
+   - **Speech check:** non-English shots are transcribed with that language code. Lines are compared by segmenter words, keeping vowel signs, or by character for Chinese/Japanese.
+   - **Captions:** use the language (`narrationLocale` / `languageCode`). English films keep auto-detected transcripts exactly as before.
+   - **Not verified by the provider:** p-video-2-pro has no published dialogue language list. Run `node --env-file=.env.local scripts/test-ai-film-languages.mjs` (≈$0.18 per language) and hide languages that fail.
 
 **AI Clip** (`lib/ai-clip/*`):
 - **Lineup** (`models.ts`, inputs verified against the Replicate schemas in `docs/ai-clip/model-schemas.json`), USD/s:
@@ -357,6 +370,10 @@ Both modes sit behind `VIDEO_AI_MODES=off|allowlist|on` + `VIDEO_AI_MODES_USER_I
 - **Credits:** `max(50, ceil5(usd/s × generated s × 400))`, +10 for the trim. Images never change the price.
 - **Pipeline:** `generate_ai_clip_video` runs the model (resumable job key `ai-clip:<model>:<res>:d<s>`) and streams the clip into R2 with a byte count. `persist_ai_clip` then either completes the row directly (no render) or moves it to rendering for the trim.
 - **Provider cost:** now counts any priced model, not only Pruna.
+
+**Projects (all modes):**
+- **Download:** goes through `GET /api/videos/<id>/download`. The route checks ownership via RLS, rebuilds the R2 URL from `video_object_key`, and streams the file with `Content-Disposition: attachment`. Browsers ignore `<a download>` on the cross-origin media domain, so the old link only opened the player.
+- **Missing poster:** a finished video with no image (e.g. an AI Clip without a start frame) shows its own first frame as the tile poster. It loads once the tile is near the viewport.
 
 **Retry and next:** the Projects menu offers Try again on failed AI rows, Make next episode on finished films, and Make another clip on finished clips. History `retryVideoGeneration` re-runs the same create functions, so every image is re-verified.
 

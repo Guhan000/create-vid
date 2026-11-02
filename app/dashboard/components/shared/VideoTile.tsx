@@ -4,7 +4,7 @@ import { Badge, type BadgeTone } from "@/app/components/ui/Badge";
 import type { VideoGenerationFamilyId, VideoGenerationStatus } from "@/lib/types/database";
 import { cn } from "@/lib/utils";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { modeMeta } from "./modes";
 
 const statusBadge: Record<VideoGenerationStatus, { tone: BadgeTone; label: string }> = {
@@ -24,7 +24,9 @@ export function formatDuration(seconds: number | null | undefined): string | nul
 /**
  * Project thumbnail: media (radius lg) with status top-left and mono duration
  * bottom-right, title + meta below. Hover plays the video muted when one exists.
- * Falls back to the mode gradient when there's no thumbnail or it fails to load.
+ * With no thumbnail image (e.g. an AI Clip made without a start frame), a
+ * finished video shows its own frame as the poster, loaded once the tile is
+ * near the viewport. Otherwise falls back to the mode gradient.
  */
 export function VideoTile({
   href,
@@ -67,13 +69,32 @@ export function VideoTile({
 }): React.ReactElement {
   const [imageFailed, setImageFailed] = useState(false);
   const [hovering, setHovering] = useState(false);
+  const [posterFailed, setPosterFailed] = useState(false);
+  const [nearViewport, setNearViewport] = useState(false);
+  const mediaRef = useRef<HTMLDivElement | null>(null);
   const badge = statusBadge[status];
   const duration = formatDuration(durationSecs);
   const showImage = Boolean(thumbnailUrl) && !imageFailed;
   const canPreview = Boolean(videoUrl) && status === "completed";
+  const needsVideoPoster = !showImage && canPreview && !posterFailed;
+
+  useEffect(() => {
+    if (!needsVideoPoster || nearViewport) return;
+    const node = mediaRef.current;
+    if (!node) return;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        setNearViewport(true);
+        observer.disconnect();
+      }
+    }, { rootMargin: "200px" });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [needsVideoPoster, nearViewport]);
 
   const media = (
     <div
+      ref={mediaRef}
       className={cn(
         "relative w-full max-w-full overflow-hidden rounded-lg border border-cv-border transition-shadow duration-slow ease-cv",
         highlight && "ring-2 ring-cv-accent/70 ring-offset-2 ring-offset-cv-bg-deep",
@@ -93,6 +114,19 @@ export function VideoTile({
           decoding="async"
           onError={() => setImageFailed(true)}
           className="absolute inset-0 size-full object-cover"
+        />
+      ) : null}
+      {needsVideoPoster && nearViewport ? (
+        // A paused first frame as the poster; `#t` makes browsers paint a frame, not black.
+        <video
+          src={videoUrl?.includes("#") ? videoUrl : `${videoUrl}#t=0.1`}
+          muted
+          playsInline
+          preload="metadata"
+          aria-hidden
+          tabIndex={-1}
+          onError={() => setPosterFailed(true)}
+          className="pointer-events-none absolute inset-0 size-full object-cover"
         />
       ) : null}
       {canPreview && hovering ? (

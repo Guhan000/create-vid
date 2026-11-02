@@ -364,6 +364,7 @@ export async function retryVideoGeneration(
       captionStyleId: film?.caption_style_id ?? null,
       captionSettings: film?.caption_settings ?? null,
       seriesFromId: settings.seriesFromId,
+      language: settings.language,
     });
   }
   if (source.generator_family === "ai_clip") {

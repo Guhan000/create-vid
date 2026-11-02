@@ -25,6 +25,8 @@ export type AiFilmPrefill = {
   videoStyle: string | null;
   captionStyleId: string;
   captionSettings: CaptionSettings | null;
+  /** Dialogue language: an episode keeps the series' language. */
+  language: string;
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -52,5 +54,6 @@ export async function loadAiFilmPrefill(userId: string, sourceId: string | undef
     videoStyle: data.video_style,
     captionStyleId: data.caption_style_id ?? "off",
     captionSettings: data.caption_settings ? normalizeCaptionSettings(data.caption_settings) : null,
+    language: settings.language,
   };
 }

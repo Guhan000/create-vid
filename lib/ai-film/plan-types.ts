@@ -41,6 +41,12 @@ export type AiFilmPlan = {
    */
   recurringSubject: string | null;
   sheet: AiFilmSheet | null;
+  /**
+   * "Make next episode": the cast carried over from the previous episode
+   * (voice cards and the subject sheet are reused as-is; these frames show
+   * the returning characters). Absent on one-off films and older plans.
+   */
+  series?: AiFilmSeriesCast | null;
   shots: AiFilmShot[];
   /** "model" = planned by the LLM; "fallback" = deterministic plan. */
   source: "model" | "fallback";
@@ -52,4 +58,11 @@ export type AiFilmSheet = {
   predictionId: string;
   modelId: string;
   contentType: string;
+};
+
+export type AiFilmSeriesCast = {
+  /** The previous episode (the user's own completed AI Film). */
+  fromId: string;
+  /** Up to two previous-episode keyframes showing the returning characters. */
+  images: string[];
 };

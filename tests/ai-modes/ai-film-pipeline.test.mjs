@@ -457,6 +457,7 @@ const prepMocks = {
       "@/lib/supabase/admin": `export function createAdminClient() {
         const q = { select() { return q; }, eq() { return q; }, is() { return q; },
           single: async () => ({ data: globalThis.__prep.row(), error: null }),
+          maybeSingle: async () => ({ data: globalThis.__prep.parent ?? null, error: null }),
           update(values) { globalThis.__prep.updates.push(values);
             if (values.ai_film_plan && !globalThis.__prep.stored) globalThis.__prep.stored = values.ai_film_plan;
             return q; },
@@ -466,7 +467,7 @@ const prepMocks = {
         export async function generateAndPersistSceneImage() { globalThis.__prep.sheetCalls += 1;
           if (globalThis.__prep.sheetFails) throw new Error("Image flagged by moderation");
           return { imageUrl: "https://sheet.png", objectKey: "s", predictionId: "p", modelId: "black-forest-labs/flux-2-max", contentType: "image/png" }; }`,
-      "./plan": `export async function planAiFilm() { return { version: 1, title: "T", synopsis: "S", voiceCards: {},
+      "./plan": `export async function planAiFilm(input) { globalThis.__prep.planInput = input; return { version: 1, title: "T", synopsis: "S", voiceCards: {},
         recurringSubject: "a red robot", sheet: null, source: "model",
         shots: [{ index: 1, durationSeconds: 15, refIds: [], keyframePrompt: "k", motionPrompt: "m", camera: "c", dialogue: null, sound: "s" },
                 { index: 2, durationSeconds: 15, refIds: [], keyframePrompt: "k", motionPrompt: "m", camera: "c", dialogue: null, sound: "s" }] }; }`,
@@ -491,6 +492,160 @@ test("prepare: plans once, draws the subject sheet, and continues without it if 
   assert.equal(globalThis.__prep.sheetCalls, 1);
   assert.equal(without.sheet, null, "film continues with no sheet");
   assert.equal(without.shots.length, 2);
+});
+
+// ---------- dialogue language ----------
+const language = await loadScriptModule("lib/ai-film/language.ts");
+
+test("language: curated list, normalization, English budget unchanged, other languages scaled", () => {
+  assert.equal(language.normalizeAiFilmLanguage(undefined), "en-US");
+  assert.equal(language.normalizeAiFilmLanguage("ta-in"), "ta-IN");
+  assert.equal(language.normalizeAiFilmLanguage("de"), "de");
+  assert.equal(language.normalizeAiFilmLanguage("xx-YY"), "en-US");
+  assert.equal(language.normalizeAiFilmLanguage("he-IL"), "en-US", "not offered for AI Film yet");
+  assert.equal(language.isAiFilmLanguage("ja-JP"), true);
+  assert.equal(language.isAiFilmLanguage(42), false);
+  for (const seconds of [5, 7, 10, 15]) assert.equal(language.dialogueBudget(seconds, "en-US"), timing.dialogueWordBudget(seconds));
+  assert.equal(language.dialogueBudget(7, "ta-IN"), 5, "Tamil words are long: fewer per shot");
+  assert.ok(language.dialogueBudget(7, "es-ES") >= 8);
+  assert.equal(language.aiFilmLanguageName("ta-IN"), "Tamil");
+});
+
+test("language: lines fit by words in any script (sentence end preferred); short lines untouched", () => {
+  const tamil = "யாரும் நம்பவில்லை. ஆனால் நான் எல்லா வரைபடங்களையும் வைத்திருந்தேன் இன்று வரை";
+  assert.equal(language.fitLineForLanguage(tamil, 3, "ta-IN"), "யாரும் நம்பவில்லை.");
+  assert.equal(language.fitLineForLanguage("யாரும் நம்பவில்லை", 5, "ta-IN"), "யாரும் நம்பவில்லை");
+  const japanese = language.fitLineForLanguage("誰も信じなかったけど、地図は全部取ってある。本当に全部だよ", 4, "ja-JP");
+  assert.ok(japanese.startsWith("誰も"), japanese);
+  assert.ok(language.countDialogueUnits(japanese.replace("…", ""), "ja-JP") <= 4, japanese);
+  assert.equal(language.fitLineForLanguage("Hola", 0, "es-ES"), "");
+  assert.equal(planner.fitDialogueLine("One two three four five six seven eight nine ten", 7), "One two three four five six seven eight…", "English: Phase 0 rule");
+});
+
+test("language: the line check keeps vowel signs, compares Chinese/Japanese by character, English unchanged", () => {
+  assert.deepEqual(verify.spokenWords("Don't stop, Café!"), ["dont", "stop", "cafe"]);
+  assert.equal(verify.lineMatchPercent("Nobody believed me", "nobody believed me"), 100);
+  assert.equal(verify.lineMatchPercent("நான் வருவேன்", "நான் வருவேன்", "ta-IN"), 100);
+  assert.equal(verify.lineMatchPercent("நான் வருவேன்", "நான் வரமாட்டேன்", "ta-IN"), 50, "a different verb is a different word");
+  assert.equal(verify.lineMatchPercent("地図は全部", "地図は全部取ってある", "ja-JP"), 100);
+  assert.equal(verify.lineMatchPercent("没人相信我", "我相信", "zh-CN"), 40);
+  assert.ok(verify.lineMatchPercent("Nadie me creyó", "Nobody believed me", "es-ES") < 60, "English heard for a Spanish line fails the check");
+});
+
+const spanishShots = (line) => [
+  { durationSeconds: 7, refIds: [], keyframePrompt: "Bones faces the camera", motionPrompt: "Bones talks", camera: "push-in", speaker: "Bones", line, delivery: "proud", sound: "wind" },
+  ...[7, 8, 8].map((durationSeconds) => ({ durationSeconds, refIds: [], keyframePrompt: "k", motionPrompt: "m", camera: "c", speaker: "", line: "", delivery: "", sound: "s" })),
+];
+
+test("planner: lines in the film's language are fitted per language and voice cards name it; English unchanged", async () => {
+  const raw = { title: "T", synopsis: "S", recurringSubject: "", voiceCards: [{ speaker: "Bones", voice: "deep raspy male voice." }],
+    shots: spanishShots("Nadie me creyó, pero guardé cada mapa y cada carta y cada libro de la biblioteca.") };
+  const spanish = planner.reconcileAiFilmPlan(raw, input({ settings: { sound: "dialogue", references: [], language: "es-ES" } }));
+  const line = spanish.shots[0].dialogue.line;
+  assert.ok(language.countDialogueUnits(line.replace("…", ""), "es-ES") <= language.dialogueBudget(7, "es-ES"), line);
+  assert.match(spanish.voiceCards.Bones, /^deep raspy male voice; speaks Spanish with a native accent$/);
+  const english = planner.reconcileAiFilmPlan(raw, input());
+  assert.equal(english.voiceCards.Bones, "deep raspy male voice.", "English voice cards untouched");
+  assert.ok(english.shots[0].dialogue.line.split(" ").length <= 8);
+
+  globalThis.__openai = { content: JSON.stringify(raw), throws: null, calls: [] };
+  await planner.planAiFilm(input({ settings: { sound: "dialogue", references: [], language: "ta-IN" } }));
+  const [system, user] = globalThis.__openai.calls[0].messages.map((m) => m.content);
+  assert.match(system, /Every line is spoken in Tamil/);
+  assert.match(system, /native script/);
+  assert.match(system, /a 7s shot: at most 5 words/);
+  assert.match(system, /only line is in Tamil/);
+  assert.equal(JSON.parse(user).dialogueLanguage, "Tamil");
+  globalThis.__openai = { content: JSON.stringify(raw), throws: null, calls: [] };
+  await planner.planAiFilm(input());
+  assert.doesNotMatch(globalThis.__openai.calls[0].messages[0].content, /spoken in|native script/);
+  assert.equal(JSON.parse(globalThis.__openai.calls[0].messages[1].content).dialogueLanguage, undefined);
+});
+
+test("shot prompt + audio check: other languages name the language and are checked in it; English wording unchanged", () => {
+  const plan = { voiceCards: { "ref-1": "deep raspy male voice" } };
+  const tamil = shots.buildAiFilmShotPrompt({ shot: dialogueShot, plan, settings: { ...filmSettings, language: "ta-IN" }, styleLabel: null, hasReferences: true });
+  assert.match(tamil, /Bones \(voice: deep raspy male voice\) says in Tamil, quiet, proud: "/);
+  const english = shots.buildAiFilmShotPrompt({ shot: dialogueShot, plan, settings: { ...filmSettings, language: "en-US" }, styleLabel: null, hasReferences: true });
+  assert.match(english, /says, quiet, proud: "Nobody believed me/);
+  const tamilShot = { ...dialogueShot, dialogue: { ...dialogueShot.dialogue, line: "யாரும் நம்பவில்லை" } };
+  assert.equal(shots.judgeShotAudio(tamilShot, { text: "யாரும் நம்பவில்லை.", words: [] }, "ta-IN").ok, true);
+  assert.equal(shots.judgeShotAudio(tamilShot, { text: "Nobody believed me.", words: [] }, "ta-IN").ok, false);
+  assert.equal(helpers.aiFilmCaptionLocale("en-US"), undefined, "English captions: unchanged auto-detect");
+  assert.equal(helpers.aiFilmCaptionLocale(undefined), undefined);
+  assert.equal(helpers.aiFilmCaptionLocale("ta-IN"), "ta-IN");
+});
+
+// ---------- next episode: same cast ----------
+const PREVIOUS = { title: "Graveyard Shift", synopsis: "Bones finds a map.", voiceCards: { Bones: "deep raspy male voice" },
+  recurringSubject: "a lanky skeleton with a red bandana and a brass pocket watch", castShots: ["Close-up of Bones, a lanky skeleton with a red bandana"] };
+
+test("next episode: returning speakers keep their names and voice cards; the recurring subject carries over", async () => {
+  const raw = { title: "T2", synopsis: "S2", recurringSubject: "a short skeleton in a top hat",
+    voiceCards: [{ speaker: "bones", voice: "high squeaky voice" }, { speaker: "Mira", voice: "bright young woman" }],
+    shots: [
+      { durationSeconds: 7, refIds: [], keyframePrompt: "k", motionPrompt: "m", camera: "c", speaker: "bones", line: "We meet again.", delivery: "dry", sound: "s" },
+      { durationSeconds: 7, refIds: [], keyframePrompt: "k", motionPrompt: "m", camera: "c", speaker: "Mira", line: "Who are you?", delivery: "scared", sound: "s" },
+      ...[8, 8].map((durationSeconds) => ({ durationSeconds, refIds: [], keyframePrompt: "k", motionPrompt: "m", camera: "c", speaker: "", line: "", delivery: "", sound: "s" })),
+    ] };
+  const plan = planner.reconcileAiFilmPlan(raw, input({ previous: PREVIOUS }));
+  assert.equal(plan.shots[0].dialogue.speaker, "Bones", "renamed to the series spelling");
+  assert.deepEqual(plan.voiceCards, { Bones: "deep raspy male voice", Mira: "bright young woman" }, "returning voice reused; new character keeps its own");
+  assert.equal(plan.recurringSubject, PREVIOUS.recurringSubject, "same subject, so the previous sheet is reused");
+  assert.equal(planner.fallbackAiFilmPlan(input({ previous: PREVIOUS })).recurringSubject, PREVIOUS.recurringSubject);
+  const withRefs = planner.reconcileAiFilmPlan(raw, input({ previous: PREVIOUS, settings: { sound: "dialogue", references: [REF(1)] } }));
+  assert.equal(withRefs.recurringSubject, null, "references carry identity instead");
+  assert.equal(planner.inheritSeriesCast(plan, input({ previous: PREVIOUS })).voiceCards.Bones, "deep raspy male voice", "idempotent");
+
+  globalThis.__openai = { content: JSON.stringify(raw), throws: null, calls: [] };
+  await planner.planAiFilm(input({ previous: PREVIOUS }));
+  const [system, user] = globalThis.__openai.calls[0].messages.map((m) => m.content);
+  assert.match(system, /SAME cast/);
+  assert.match(system, /keep these exact speaker names: Bones/);
+  assert.match(system, /recurringSubject: exactly previousEpisode\.recurringSubject/);
+  const sent = JSON.parse(user).previousEpisode;
+  assert.deepEqual(sent.speakers, ["Bones"]);
+  assert.equal(sent.castShots[0], PREVIOUS.castShots[0]);
+});
+
+test("next episode: keyframes are conditioned on the sheet and the previous episode's cast frames", () => {
+  const shot = { index: 1, durationSeconds: 7, refIds: [], keyframePrompt: "Bones waves", motionPrompt: "m", camera: "c", dialogue: null, sound: "s" };
+  const plan = { voiceCards: {}, recurringSubject: "a lanky skeleton", sheet: { imageUrl: "https://sheet.png" },
+    series: { fromId: "p", images: ["https://ep1-a.png", "https://ep1-b.png", "https://ep1-c.png"] }, shots: [shot] };
+  assert.deepEqual(helpers.aiFilmKeyframeReferences(shot, plan, SETTINGS), ["https://sheet.png", "https://ep1-a.png", "https://ep1-b.png"]);
+  const prompt = helpers.aiFilmKeyframePrompt(shot, plan, SETTINGS);
+  assert.match(prompt, /Reference image 1 shows the recurring subject \(a lanky skeleton\)/);
+  assert.match(prompt, /Reference images 2-3 are frames from the previous episode/);
+  assert.match(prompt, /look exactly as in the reference images/);
+  assert.match(prompt, /don't add characters/);
+  const noSheet = { ...plan, sheet: null, recurringSubject: null, series: { fromId: "p", images: ["https://ep1-a.png"] } };
+  assert.deepEqual(helpers.aiFilmKeyframeReferences(shot, noSheet, SETTINGS), ["https://ep1-a.png"]);
+  assert.match(helpers.aiFilmKeyframePrompt(shot, noSheet, SETTINGS), /Reference image 1 is a frame from the previous episode/);
+  const oneOff = { ...plan, series: undefined };
+  assert.deepEqual(helpers.aiFilmKeyframeReferences(shot, oneOff, SETTINGS), ["https://sheet.png"], "one-off films unchanged");
+  assert.match(helpers.aiFilmKeyframePrompt(shot, oneOff, SETTINGS), /The reference image shows the recurring subject/);
+  const refShot = { ...shot, refIds: ["ref-1"] };
+  assert.deepEqual(helpers.aiFilmKeyframeReferences(refShot, plan, filmSettings), ["https://cdn.test/1.png"], "user references win");
+});
+
+test("prepare: a next episode reuses the previous sheet, voice cards and cast frames (no new sheet)", async () => {
+  const parentId = "11111111-1111-4111-8111-111111111111";
+  globalThis.__prep = { updates: [], sheetCalls: 0,
+    row: () => ({ ...prepRow(), ai_film_settings: { references: [], seriesFromId: parentId } }),
+    parent: { title: "Ep 1", prompt: "p", scenes: [{ index: 1, image: { url: "https://ep1-1.png" } }, { index: 2, image: { url: "https://ep1-2.png" } }],
+      ai_film_plan: { title: "Ep 1", synopsis: "S1", voiceCards: { Robo: "tinny voice" }, recurringSubject: "a red robot",
+        sheet: { imageUrl: "https://ep1-sheet.png", objectKey: "k", predictionId: "p", modelId: "m", contentType: "image/png" },
+        shots: [{ index: 1, keyframePrompt: "Wide street", dialogue: null }, { index: 2, keyframePrompt: "Robo close-up", dialogue: { speaker: "Robo", line: "hi", delivery: "" } }] } } };
+  const plan = await prep.prepareAiFilmPlan({ generationId: "g2" });
+  assert.equal(globalThis.__prep.sheetCalls, 0, "the previous sheet is reused, not redrawn");
+  assert.equal(plan.sheet.imageUrl, "https://ep1-sheet.png");
+  assert.deepEqual(plan.series, { fromId: parentId, images: ["https://ep1-2.png", "https://ep1-1.png"] }, "speaking shots first");
+  const previous = globalThis.__prep.planInput.previous;
+  assert.deepEqual(previous.voiceCards, { Robo: "tinny voice" });
+  assert.equal(previous.recurringSubject, "a red robot");
+  assert.deepEqual(previous.castShots, ["Robo close-up", "Wide street"]);
+  assert.equal(prep.withSeriesContinuity({ recurringSubject: "something else", sheet: null }, { sheet: { imageUrl: "x" }, recurringSubject: "a red robot", castImages: [] }, parentId, false).sheet, null,
+    "a different subject gets its own sheet");
 });
 
 let failed = 0;
