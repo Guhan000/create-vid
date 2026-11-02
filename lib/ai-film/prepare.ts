@@ -58,24 +58,33 @@ export async function prepareAiFilmPlan(params: { generationId: string }): Promi
   }
 
   if (plan.recurringSubject && !plan.sheet?.imageUrl && !settings.references.length) {
-    const sheet = await generateAndPersistSceneImage({
-      userId: data.user_id,
-      generationId: params.generationId,
-      sceneIndex: 1,
-      prompt: composeStyledImagePrompt(characterSheetPrompt(plan.recurringSubject, styleLabel ? `${styleLabel} style` : ""), data.video_style),
-      // Two side-by-side views read best in a wide frame, whatever the film's aspect.
-      aspectRatio: "16:9",
-      imageModelId: "black-forest-labs/flux-2-max",
-      assetRole: "continuity_anchor",
-      jobLabel: "ai-film-sheet",
-    });
-    plan = {
-      ...plan,
-      sheet: { imageUrl: sheet.imageUrl, objectKey: sheet.objectKey, predictionId: sheet.predictionId,
-        modelId: sheet.modelId, contentType: sheet.contentType },
-    };
-    const { error: sheetError } = await db.from("video_generations").update({ ai_film_plan: plan }).eq("id", params.generationId);
-    if (sheetError) throw new Error("Could not save the AI Film subject sheet.");
+    // The sheet only improves consistency: if it can't be drawn (e.g. the
+    // image model flags it), the film continues without it instead of failing.
+    try {
+      const sheet = await generateAndPersistSceneImage({
+        userId: data.user_id,
+        generationId: params.generationId,
+        sceneIndex: 1,
+        prompt: composeStyledImagePrompt(characterSheetPrompt(plan.recurringSubject, styleLabel ? `${styleLabel} style` : ""), data.video_style),
+        // Two side-by-side views read best in a wide frame, whatever the film's aspect.
+        aspectRatio: "16:9",
+        imageModelId: "black-forest-labs/flux-2-max",
+        assetRole: "continuity_anchor",
+        jobLabel: "ai-film-sheet",
+      });
+      plan = {
+        ...plan,
+        sheet: { imageUrl: sheet.imageUrl, objectKey: sheet.objectKey, predictionId: sheet.predictionId,
+          modelId: sheet.modelId, contentType: sheet.contentType },
+      };
+      const { error: sheetError } = await db.from("video_generations").update({ ai_film_plan: plan }).eq("id", params.generationId);
+      if (sheetError) throw new Error("Could not save the AI Film subject sheet.");
+    } catch (error) {
+      console.warn("AI Film subject sheet skipped; keyframes continue without it", {
+        generationId: params.generationId,
+        message: error instanceof Error ? error.message : String(error),
+      });
+    }
   }
   return plan;
 }

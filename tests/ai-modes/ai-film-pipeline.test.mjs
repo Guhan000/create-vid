@@ -448,6 +448,51 @@ test("workflow: narrated payloads still take the original pipeline (first step =
   assert.ok(!actions.some((a) => a.action.includes("ai_film")));
 });
 
+// ---------- prepare: the optional subject sheet never fails the film ----------
+globalThis.__prep = {};
+const prepMocks = {
+  name: "prep-mocks",
+  setup(b) {
+    const mocks = {
+      "@/lib/supabase/admin": `export function createAdminClient() {
+        const q = { select() { return q; }, eq() { return q; }, is() { return q; },
+          single: async () => ({ data: globalThis.__prep.row(), error: null }),
+          update(values) { globalThis.__prep.updates.push(values);
+            if (values.ai_film_plan && !globalThis.__prep.stored) globalThis.__prep.stored = values.ai_film_plan;
+            return q; },
+          then(resolve) { resolve({ error: null }); } };
+        return { from() { return q; } }; }`,
+      "@/lib/scene-images/persist-scene-image": `export const composeStyledImagePrompt = (p) => p;
+        export async function generateAndPersistSceneImage() { globalThis.__prep.sheetCalls += 1;
+          if (globalThis.__prep.sheetFails) throw new Error("Image flagged by moderation");
+          return { imageUrl: "https://sheet.png", objectKey: "s", predictionId: "p", modelId: "black-forest-labs/flux-2-max", contentType: "image/png" }; }`,
+      "./plan": `export async function planAiFilm() { return { version: 1, title: "T", synopsis: "S", voiceCards: {},
+        recurringSubject: "a red robot", sheet: null, source: "model",
+        shots: [{ index: 1, durationSeconds: 15, refIds: [], keyframePrompt: "k", motionPrompt: "m", camera: "c", dialogue: null, sound: "s" },
+                { index: 2, durationSeconds: 15, refIds: [], keyframePrompt: "k", motionPrompt: "m", camera: "c", dialogue: null, sound: "s" }] }; }`,
+    };
+    b.onResolve({ filter: /^(@\/lib\/supabase\/admin|@\/lib\/scene-images\/persist-scene-image|\.\/plan)$/ }, (a) =>
+      a.path === "./plan" && !a.importer.endsWith("prepare.ts") ? undefined : ({ path: a.path, namespace: "mock" }));
+    b.onLoad({ filter: /.*/, namespace: "mock" }, (a) => ({ contents: mocks[a.path], loader: "js" }));
+  },
+};
+const prep = await loadScriptModule("lib/ai-film/prepare.ts", [prepMocks]);
+const prepRow = () => ({ user_id: "u", prompt: "A red robot explores", duration_seconds: 30, aspect: "9:16", video_style: null,
+  generator_family: "ai_film", ai_film_settings: { references: [] }, ai_film_plan: globalThis.__prep.stored ?? null });
+
+test("prepare: plans once, draws the subject sheet, and continues without it if the sheet fails", async () => {
+  globalThis.__prep = { updates: [], sheetCalls: 0, row: prepRow };
+  const plan = await prep.prepareAiFilmPlan({ generationId: "g" });
+  assert.equal(plan.sheet.imageUrl, "https://sheet.png");
+  assert.equal(globalThis.__prep.updates[0].current_step, "imaging");
+  assert.equal(globalThis.__prep.updates[0].title, "T");
+  globalThis.__prep = { updates: [], sheetCalls: 0, sheetFails: true, row: prepRow };
+  const without = await prep.prepareAiFilmPlan({ generationId: "g" });
+  assert.equal(globalThis.__prep.sheetCalls, 1);
+  assert.equal(without.sheet, null, "film continues with no sheet");
+  assert.equal(without.shots.length, 2);
+});
+
 let failed = 0;
 for (const { name, run: runCase } of cases) {
   try {

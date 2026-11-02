@@ -3,7 +3,8 @@
 Quality pipeline, built in phases. Done: Phase 1 (foundation + Remotion polish),
 Phase 2 (natural duration), Phase 3 (UGC/3D single take), Phase 4 (Full AI on
 Pro), Phase 5 (continuity), Phase 6 (genres, styles, scripts) and Phase 8
-(credits, music choice, copy). Phase 7 (AI Clip) is out of scope for now. Everything is behind a per-row `pipeline_version`; v1 output is unchanged.
+(credits, music choice, copy). The no-voiceover AI Film and AI Clip modes
+(2026-11-02) have their own section below. Everything is behind a per-row `pipeline_version`; v1 output is unchanged.
 
 ## Phase 1: what changed (v2 rows only)
 - **Paired transitions** (`lib/remotion/presentations.ts`): outgoing and incoming
@@ -298,6 +299,79 @@ spoken-word mode and colour, and text colour under "More".
 **Deploy:** captions are part of the Remotion composition, so redeploy the
 Remotion site (dev and prod). There is no migration (`caption_settings` is jsonb).
 
+## AI Film + AI Clip (no voiceover, 2026-11-02)
+Two new create modes, next to Faceless. All sound comes from the video model itself: no ElevenLabs narration, no music track. Faceless "Full AI Video" is now shown as **Animated AI Scenes** (display only; `video_type 'full_ai'` is unchanged).
+
+Rows use `generator_family` `'ai_film'` / `'ai_clip'`, always `pipeline_version = 2`. Migration: `20261102120000_ai_film_and_clip.sql`:
+- adds the two families;
+- allows 1-15s `duration_seconds` for `ai_clip` only;
+- adds the `ai_film_settings`, `ai_film_plan` and `ai_clip_settings` jsonb columns.
+
+Both modes sit behind `VIDEO_AI_MODES=off|allowlist|on` + `VIDEO_AI_MODES_USER_IDS`. The Next app reads it: tabs, home cards, pages, actions and the upload route. The Workers never read it.
+
+**Images** (`POST /api/references`):
+- **Who:** signed-in, same-origin and flag-gated only.
+- **Checks:** JPG/PNG/WebP detected from the bytes, still images only, ≤10 MB, 300-4096 px per side, aspect 2:5-5:2.
+- **Rate limit:** 12/min and 150/day per user (the `consume_tool_rate_limits` RPC).
+- **Storage:** `references/{userId}/{uuid}.{ext}` in R2.
+- **Before charging:** create actions re-verify every key: it must be the caller's own and exist in R2 (`lib/references/validate.ts`), and URLs are rebuilt server-side.
+
+**AI Film** (`lib/ai-film/*`; both orchestrators branch before any narrated step):
+1. **Plan:** `prepare_ai_film`, with one planner call and a deterministic fallback. It writes:
+   - whole-second shots of 5-15s that sum exactly to 30/60/90;
+   - every count from the brief kept verbatim ("10 skeletons" → ten in every shot that shows them);
+   - at most one spoken line per shot, with a delivery cue and ≤ 1.6 × (s − 1.5) words;
+   - group screams and cheers in the shot's sound, not as dialogue;
+   - a fixed voice card per speaker.
+
+   A reference-free film with a recurring subject gets one FLUX 2 Max sheet. If the sheet fails, the film continues without it.
+2. **Keyframes:** one per shot (`generate_scene_image`; FLUX 2 Pro for High, Max for Ultra), conditioned on that shot's references or the sheet.
+3. **Shots:** `generate_ai_film_video`, run one at a time and paced 12s apart.
+   - **Model:** a shot with references uses Pro Reference; a shot without uses Pro. 768p cost mode; Ultra upscales to 1080p.
+   - **Prompt rewriting:** "Natural" voice style keeps it on (turbo). "Expressive" turns it off on dialogue shots only (livelier, may add music).
+   - **Audio check:** a dialogue shot under 60% of its line heard is re-rolled once (new seed, new job key) and the better take is kept. A stray voice in a sound-only shot is re-rolled once, then played at ambient level.
+4. **Render:** the render input gets `aiFilm: true`:
+   - windows equal the planned seconds (the ~0.3s clip tails are cut), so the film is exactly the target length;
+   - clips play unmuted at 1×, with hard cuts, no hook, no music;
+   - optional captions come from the final clips (`transcribe_final_scene_videos`).
+   No Remotion component changed, so no Lambda redeploy.
+5. **Credits:** 30s 550 (High) / 950 (Ultra); 60s ×2; 90s ×3; captions are extra. Rate card `2026-11-02-ai`. Margin is about 63% baseline at the lowest credit value.
+6. **Next episode:** `?from=<completed film>` reuses the references, look and format with a new prompt. The planner gets the previous title and synopsis; the row stores `seriesFromId`. `&as=retry` refills every setting.
+
+**AI Clip** (`lib/ai-clip/*`):
+- **Lineup** (`models.ts`, inputs verified against the Replicate schemas in `docs/ai-clip/model-schemas.json`), USD/s:
+
+  | Model | Length | Resolutions | Images |
+  |---|---|---|---|
+  | Seedance 2.0 | 4-15s | 480/720/1080p: .08/.18/.45 | start+end, **or** ≤3 refs (`[ImageN]`) |
+  | Seedance 2.0 Fast | 4-15s | 480/720p: .07/.15 | same |
+  | Kling 4.0 | 3-15s | 720/1080p: .157/.235 | start+end+≤3 refs (`@image_N`, numbered after the frames) |
+  | Wan 3 | 2-15s | 480/720/1080p: .025/.05/.10 | start |
+  | Grok Imagine | 1-15s | 480/720p: .05 | start |
+  | P-Video 2 | 1-15s | 720/1080p: .025/.05 | start+end |
+
+- **Prompt:** sent word for word. The only addition is one reference-pointer line when references are attached and the prompt doesn't already use the model's syntax. Every model makes its own sound; none has an audio off switch.
+- **Length:** 1-15s for every model. Below a model's minimum, the clip is generated at the minimum and a quick render trims it (`exactSeconds`, 30fps, 1×).
+- **Credits:** `max(50, ceil5(usd/s × generated s × 400))`, +10 for the trim. Images never change the price.
+- **Pipeline:** `generate_ai_clip_video` runs the model (resumable job key `ai-clip:<model>:<res>:d<s>`) and streams the clip into R2 with a byte count. `persist_ai_clip` then either completes the row directly (no render) or moves it to rendering for the trim.
+- **Provider cost:** now counts any priced model, not only Pruna.
+
+**Retry and next:** the Projects menu offers Try again on failed AI rows, Make next episode on finished films, and Make another clip on finished clips. History `retryVideoGeneration` re-runs the same create functions, so every image is re-verified.
+
+**Known limits / watch items:**
+- `provider_cost_usd` doesn't count re-rolled AI Film takes or the subject sheet (it undercounts slightly).
+- 1-2s clips may be shorter than some platforms accept for auto-post. Watch the first scheduled posts.
+- Unused uploaded images stay in R2 (no cleanup rule yet). Next episodes reuse their URLs.
+- The planner fallback (if the LLM fails) makes a no-dialogue film from the brief.
+
+**Owner steps for AI Film + AI Clip (in order):**
+1. **Dev migration** (done 2026-11-02): run the verification SQL at the bottom of `20261102120000_ai_film_and_clip.sql`.
+2. **Dev env** (Next app only): `VIDEO_AI_MODES=allowlist`, `VIDEO_AI_MODES_USER_IDS=<your user id>`. Restart.
+3. **Workers:** run `npm run video-executor:check` (dry-run bundle). Deploy the **executor Worker first, then the workflow Worker** (both run new actions). No Remotion deploy.
+4. **Test on dev** (see Verify → AI modes).
+5. **Prod:** run the same migration in the prod SQL editor **before** merging. Merge to `main` (Cloudflare build). In the Cloudflare dashboard, set `VIDEO_AI_MODES=allowlist` + your id, deploy the executor then the workflow Worker, verify one film and one clip, then set `on`.
+6. **Rollback:** set `VIDEO_AI_MODES=off`. The tabs, pages, actions and uploads close; in-flight jobs finish; nothing else changes.
+
 ## Owner steps (in order)
 1. **Migrations** (SQL editor, dev first, then prod before merging):
    `supabase/migrations/20261101120000_pipeline_v2_foundation.sql`, then
@@ -334,6 +408,24 @@ Remotion site (dev and prod). There is no migration (`caption_settings` is jsonb
    copy listed under Phase 8.
 
 ## Verify
+- AI modes (allowlisted account), with `npm run test:ai-modes` passing first:
+  - **AI Film, no references, 30s, Dialogue + Natural:**
+    - exactly 30.0s;
+    - each planned line audible and in sync, with one voice per character;
+    - "10 skeletons…" shows ten;
+    - 550 credits charged, and `provider_cost_usd` set.
+  - **AI Film, with 2 references (character + place), 60s Ultra with captions:**
+    - the characters match their references;
+    - 1080p;
+    - captions follow the spoken lines.
+  - **Make next episode** on that film: the story continues; the references and look are reused.
+  - **Sound effects only** film: no voices (group screams still play).
+  - **AI Clip:**
+    - Seedance 2.0 at 5s 720p: 360 credits, sound present.
+    - Kling at 2s with a start frame: made at 3s, trimmed to exactly 2s, 295 credits, aspect follows the image.
+    - Wan 3 at 1080p: sharp, cheap.
+    - Grok at 1s.
+  - **Failures:** a deliberately flagged prompt fails the row and refunds the credits.
 - `npm run test:pipeline-v2` (unit), `npm run test:video-render` (real Chromium:
   24fps paired whip-slide and hook card), plus the existing suites.
 - `npm run test:pipeline-v2` also runs `tests/video-script/natural-duration.test.mjs`.

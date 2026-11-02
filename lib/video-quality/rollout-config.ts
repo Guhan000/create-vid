@@ -61,6 +61,14 @@ export function validateQualityEnvironment(
     !(env.VIDEO_PIPELINE_V2_USER_IDS ?? "").split(/[\s,]+/).some(Boolean)
   )
     warnings.push("VIDEO_PIPELINE_V2=allowlist with no VIDEO_PIPELINE_V2_USER_IDS keeps everyone on v1.");
+  // AI Film / AI Clip rollout (lib/video-workflow/ai-modes.ts): any other value means off.
+  if (env.VIDEO_AI_MODES !== undefined && !["off", "allowlist", "on"].includes(env.VIDEO_AI_MODES.trim().toLowerCase()))
+    errors.push("VIDEO_AI_MODES must be off, allowlist or on.");
+  if (
+    env.VIDEO_AI_MODES?.trim().toLowerCase() === "allowlist" &&
+    !(env.VIDEO_AI_MODES_USER_IDS ?? "").split(/[\s,]+/).some(Boolean)
+  )
+    warnings.push("VIDEO_AI_MODES=allowlist with no VIDEO_AI_MODES_USER_IDS hides AI Film and AI Clip from everyone.");
   if (
     env.VIDEO_PRO_PROMPT_UPSAMPLER !== undefined &&
     !["off", "turbo", "max"].includes(env.VIDEO_PRO_PROMPT_UPSAMPLER)
