@@ -129,6 +129,8 @@ export async function generateFluxImageUrl(params: {
   job?: WorkflowJobKey;
   /** Executor time to keep for download/upload once the prediction finishes. */
   resumeReserveMs?: number;
+  /** FLUX 2 only: provider safety strictness, 1 (strict) to 5 (permissive). */
+  safetyTolerance?: number;
 }): Promise<{ imageUrl: string; predictionId: string; modelId: FluxImageModelId }> {
   const token = getApiToken();
   const outputFormat: FluxOutputFormat = params.outputFormat ?? "webp";
@@ -164,6 +166,7 @@ export async function generateFluxImageUrl(params: {
         outputFormat,
         seed: params.seed,
         referenceImages: params.referenceImages,
+        safetyTolerance: params.safetyTolerance,
       });
       let createRes = await post(input);
       if (createRes.status === 422 && params.modelId.startsWith("black-forest-labs/flux-2-")) {
@@ -245,6 +248,8 @@ export function buildFluxInput(params: {
   outputFormat: FluxOutputFormat;
   seed?: number;
   referenceImages?: string[];
+  /** FLUX 2 only: provider safety strictness, 1 (strict) to 5 (permissive); omitted = model default. */
+  safetyTolerance?: number;
   env?: Record<string, string | undefined>;
 }): Record<string, unknown> {
   if ((params.referenceImages?.length ?? 0) > 10) throw new Error("Flux supports at most ten reference images.");
@@ -274,7 +279,11 @@ export function buildFluxInput(params: {
     const resolution = (params.env ?? process.env).VIDEO_FLUX2_RESOLUTION?.trim();
     const references = flux2ReferenceParam && params.referenceImages?.length
       ? { [flux2ReferenceParam]: params.referenceImages } : {};
-    return resolution ? { ...base, ...references, resolution, output_quality: 95 } : { ...base, ...references };
+    const tolerance = typeof params.safetyTolerance === "number" && params.modelId.startsWith("black-forest-labs/flux-2-")
+      ? { safety_tolerance: Math.min(5, Math.max(1, Math.round(params.safetyTolerance))) } : {};
+    return resolution
+      ? { ...base, ...references, ...tolerance, resolution, output_quality: 95 }
+      : { ...base, ...references, ...tolerance };
   }
 
   return {

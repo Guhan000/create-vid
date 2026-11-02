@@ -5,8 +5,7 @@ import { FrameSlot, ReferenceSlots, type ReferenceImage, type UploadedImage } fr
 import { AspectLabel, FormSection, GenerateBar, SegmentedControl } from "@/app/dashboard/components/create/ui";
 import { useCreditBalance } from "@/app/dashboard/components/create/useCreditBalance";
 import { ASPECT_RATIOS, type AspectRatioId } from "@/app/dashboard/components/faceless/constants";
-import { PickerModal } from "@/app/dashboard/components/faceless/PickerModal";
-import { ClipSummaryCard } from "./ClipSummaryCard";
+import { openSamplePreview, SamplePreviewDrawer, SampleRail } from "@/app/dashboard/components/create/SamplePreview";
 import { ModelPicker } from "./ModelPicker";
 import { estimateAiClipCredits } from "@/lib/ai-clip/credits";
 import {
@@ -23,7 +22,7 @@ import type { AiClipResolution } from "@/lib/ai-clip/settings";
 import { captureEvent } from "@/lib/analytics/track";
 import { AlertTriangle, Film, RotateCcw, Sparkles, X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useId, useMemo, useState, useTransition } from "react";
+import { useId, useState, useTransition } from "react";
 
 const NO_CREDITS_BILLING_PATH = "/dashboard/billing?notice=no-credits";
 const IDEAS: { label: string; prompt: string }[] = [
@@ -64,7 +63,6 @@ export function AiClipForm({ prefill }: { prefill: AiClipPrefill | null }): Reac
     (prefill?.references ?? []).map((ref) => ({ objectKey: ref.objectKey, url: ref.url, width: 0, height: 0, role: "character" as const, name: "" })));
   const [busy, setBusy] = useState({ start: false, end: false, refs: false });
   const [message, setMessage] = useState<{ text: string; tone: "muted" | "error" } | null>(null);
-  const [summaryOpen, setSummaryOpen] = useState(false);
   const [pending, startTransition] = useTransition();
 
   const uploading = busy.start || busy.end || busy.refs;
@@ -73,9 +71,10 @@ export function AiClipForm({ prefill }: { prefill: AiClipPrefill | null }): Reac
   const trimmed = generatedSeconds > seconds;
   const aspectFromImage = Boolean(startFrame) && model.aspectFollowsStartImage;
   const imageProblem = aiClipImageProblem(model, { start: Boolean(startFrame), end: Boolean(endFrame), references: references.length });
-  const estimate = useMemo(() => estimateAiClipCredits({
+  // Cheap and pure; the React Compiler memoizes it.
+  const estimate = estimateAiClipCredits({
     modelId: model.id, modelLabel: model.label, resolution: effectiveResolution, billedSeconds: generatedSeconds, pickedSeconds: seconds,
-  }), [model, effectiveResolution, generatedSeconds, seconds]);
+  });
   const supportsImages = model.images.start || model.images.references > 0;
   const hasImages = Boolean(startFrame || endFrame || references.length);
 
@@ -153,20 +152,6 @@ export function AiClipForm({ prefill }: { prefill: AiClipPrefill | null }): Reac
     });
   }
 
-  const imagesLabel = [startFrame ? "start" : null, endFrame ? "end" : null,
-    references.length ? `${references.length} ref${references.length > 1 ? "s" : ""}` : null].filter(Boolean).join(" · ") || "None";
-  const summary = (
-    <ClipSummaryCard
-      model={model}
-      seconds={seconds}
-      generatedSeconds={generatedSeconds}
-      resolution={effectiveResolution}
-      aspect={aspect}
-      aspectFromImage={aspectFromImage}
-      images={imagesLabel}
-      credits={estimate.total}
-    />
-  );
   const framesBlockedByRefs = model.images.referencesExclusive && references.length > 0;
   const refsBlockedByFrames = model.images.referencesExclusive && Boolean(startFrame || endFrame);
 
@@ -364,28 +349,15 @@ export function AiClipForm({ prefill }: { prefill: AiClipPrefill | null }): Reac
               label="Generate clip"
               shortLabel="Generate"
               pendingLabel="Starting…"
-              onPreview={() => setSummaryOpen(true)}
+              onPreview={openSamplePreview}
             />
           </div>
 
-          <aside className="hidden min-h-0 xl:block">
-            <div className="cv-scrollbar-dashboard sticky top-0 max-h-[calc(100dvh-8.5rem)] space-y-3 overflow-y-auto pb-6 pr-0.5">
-              <div className="flex items-baseline justify-between text-caption font-medium text-cv-text-tertiary">
-                <span>Your clip</span>
-                <span className="inline-flex items-center gap-1 text-cv-text-secondary">
-                  <Film className="size-3.5" aria-hidden />
-                  AI Clip
-                </span>
-              </div>
-              {summary}
-            </div>
-          </aside>
+          <SampleRail aspect={aspect} exampleKey="ai-clip" label="AI Clip" />
         </div>
       </div>
 
-      <PickerModal open={summaryOpen} onClose={() => setSummaryOpen(false)} icon={Film} title="Your clip" description="What will be made, and prompt tips.">
-        <div className="pb-2">{summary}</div>
-      </PickerModal>
+      <SamplePreviewDrawer aspect={aspect} exampleKey="ai-clip" />
     </>
   );
 }

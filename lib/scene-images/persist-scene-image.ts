@@ -186,14 +186,20 @@ export async function generateAndPersistSceneImage(params: {
   // v2: a creator should never lose a video to a false-positive safety flag
   // on an ordinary prompt. After the neutral rewrite is also flagged, retry
   // without the character reference (input images are moderated strictly),
-  // then once on FLUX Schnell (Replicate's own, separate safety checker).
+  // then on FLUX 2 Max at its most permissive safety setting (keeps the look
+  // close to the other scenes), and only then on FLUX Schnell (Replicate's own,
+  // separate safety checker) as the last resort before failing the video.
   // Each stage has its own job key; a recorded later stage means the earlier
   // ones were already rejected, so a resumed step starts there.
-  const fallbackStages = params.pipelineVersion === 2 && !params.assetRole
+  type FallbackStage = { key: string; model: FluxImageModelId; dropReferences: boolean; safetyTolerance?: number };
+  const fallbackStages: FallbackStage[] = params.pipelineVersion === 2 && !params.assetRole
     ? [
         ...(references?.length ? [{ key: `${jobKey}:safe-noref`, model: modelId, dropReferences: true }] : []),
         ...(modelId !== "black-forest-labs/flux-schnell"
-          ? [{ key: `${jobKey}:safe-alt`, model: "black-forest-labs/flux-schnell" as FluxImageModelId, dropReferences: true }]
+          ? [
+              { key: `${jobKey}:safe-max`, model: "black-forest-labs/flux-2-max" as FluxImageModelId, dropReferences: true, safetyTolerance: 5 },
+              { key: `${jobKey}:safe-alt`, model: "black-forest-labs/flux-schnell" as FluxImageModelId, dropReferences: true },
+            ]
           : []),
       ]
     : [];
@@ -210,6 +216,7 @@ export async function generateAndPersistSceneImage(params: {
           modelId: stage.model,
           prompt: safePrompt,
           ...(stage.dropReferences ? {} : { referenceImages: references }),
+          ...(stage.safetyTolerance ? { safetyTolerance: stage.safetyTolerance } : {}),
           aspectRatio: params.aspectRatio,
           outputFormat,
         });

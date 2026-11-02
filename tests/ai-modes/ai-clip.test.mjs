@@ -380,7 +380,10 @@ test("UI: the form defaults to Seedance 2.0, 5s, 720p, 360 credits; a Kling 2s p
     durationSeconds: 2, resolution: "1080p", aspect: "16:9", startFrame: { objectKey: "s", url: "https://cdn/s.png" }, endFrame: null, references: [] } }));
   assert.match(kling, /Another clip from the same setup/);
   assert.match(kling, /made at 3s and trimmed to 2s/);
-  assert.match(kling, /2s \(made at 3s, trimmed\)/);
+  // The right rail is a sample video, as on the other create forms.
+  assert.match(html, />Sample</);
+  assert.match(html, /sample-video\/ai-clip\.mp4/);
+  assert.doesNotMatch(html, /Prompt tips/);
   assert.match(kling, /295 credits/);
   assert.match(kling, /Follows your start frame/);
   const wan = withFlag(true, React.createElement(ui.exports.AiClipForm, { prefill: { mode: "retry", sourceId: "x", prompt: "Bones dances", modelId: "alibaba/wan-3",

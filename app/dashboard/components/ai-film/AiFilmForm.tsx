@@ -1,9 +1,18 @@
 "use client";
 
 import { requestAiFilmGeneration } from "@/app/dashboard/create/ai-film/actions";
+import { estimateAutoDuration } from "@/app/dashboard/create/shared/estimate-duration";
+import {
+  AutoDurationConfirm,
+  durationChoiceLabel,
+  durationChoiceOptions,
+  type DurationChoiceId,
+  type DurationTierId,
+} from "@/app/dashboard/components/create/AutoDuration";
 import { CaptionPickerV2, captionSettingsSummaryV2 } from "@/app/dashboard/components/create/CaptionPickerV2";
 import { dashboardAssetUrl } from "@/app/dashboard/components/create/dashboard-assets";
 import { ReferenceSlots, type ReferenceImage } from "@/app/dashboard/components/create/ReferenceSlots";
+import { openSamplePreview, SamplePreviewDrawer, SampleRail } from "@/app/dashboard/components/create/SamplePreview";
 import {
   AspectLabel,
   FormSection,
@@ -17,22 +26,17 @@ import {
 import { useCreditBalance } from "@/app/dashboard/components/create/useCreditBalance";
 import { ASPECT_RATIOS, CAPTION_OPTIONS, VIDEO_STYLES, type AspectRatioId } from "@/app/dashboard/components/faceless/constants";
 import { PickerModal } from "@/app/dashboard/components/faceless/PickerModal";
-import { FilmPlanCard } from "./FilmPlanCard";
 import type { AiFilmPrefill } from "@/lib/ai-film/prefill";
-import { evenShotDurations } from "@/lib/ai-film/timing";
 import { captureEvent } from "@/lib/analytics/track";
 import { estimateVideoCredits } from "@/lib/billing/credits";
 import { DEFAULT_CAPTION_SETTINGS_V2, type CaptionSettings } from "@/lib/captions/styles";
 import { MAX_VIDEO_PROMPT_LENGTH } from "@/lib/video-script/limits";
-import { getVideoStyleLabel } from "@/lib/video-styles/catalog";
 import { Captions, Clapperboard, RotateCcw, Sparkles, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useId, useMemo, useState, useTransition } from "react";
 
 const NO_CREDITS_BILLING_PATH = "/dashboard/billing?notice=no-credits";
 const MIN_PROMPT = 8;
-const DURATIONS = [30, 60, 90] as const;
-type FilmDuration = (typeof DURATIONS)[number];
 const styleThumbSrc = (id: string): string => dashboardAssetUrl(`video-style/${id}.webp`);
 
 /** One-click starting points; every one is a format people post as a series. */
@@ -76,12 +80,17 @@ export function AiFilmForm({ prefill }: { prefill: AiFilmPrefill | null }): Reac
   const [sound, setSound] = useState<"dialogue" | "ambient">(prefill?.sound ?? "dialogue");
   const [voiceStyle, setVoiceStyle] = useState<"natural" | "expressive">(prefill?.voiceStyle ?? "natural");
   const [styleId, setStyleId] = useState<string | null>(prefill?.videoStyle ?? null);
-  const [duration, setDuration] = useState<FilmDuration>(prefill?.durationSeconds ?? 30);
+  // Auto length (the brief decides) leads, like the other create forms; a
+  // prefilled film (next episode / try again) keeps its length.
+  const [duration, setDuration] = useState<DurationTierId>(prefill?.durationSeconds ?? 30);
+  const [durationChoice, setDurationChoice] = useState<DurationChoiceId>(() => prefill?.durationSeconds ?? "auto");
+  const [autoDurationConfirm, setAutoDurationConfirm] = useState<DurationTierId | null>(null);
+  const [estimatingDuration, setEstimatingDuration] = useState(false);
   const [aspect, setAspect] = useState<AspectRatioId>(prefill?.aspect ?? "9:16");
   const [quality, setQuality] = useState<"high" | "ultra_high">(prefill?.quality ?? "high");
   const [captionId, setCaptionId] = useState<string>(prefill?.captionStyleId ?? "off");
   const [captionSettings, setCaptionSettings] = useState<CaptionSettings>(prefill?.captionSettings ?? DEFAULT_CAPTION_SETTINGS_V2);
-  const [picker, setPicker] = useState<"caption" | "summary" | null>(null);
+  const [picker, setPicker] = useState<"caption" | null>(null);
   const [message, setMessage] = useState<{ text: string; tone: "muted" | "error" } | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -92,9 +101,6 @@ export function AiFilmForm({ prefill }: { prefill: AiFilmPrefill | null }): Reac
     () => estimateVideoCredits({ family: "ai_film", durationSeconds: duration, aspect, aiFilmQuality: quality, hasCaptions: captionsOn }),
     [duration, aspect, quality, captionsOn],
   );
-  const styleLabel = styleId ? getVideoStyleLabel(styleId) ?? "Custom" : references.length ? "Match references" : "From your prompt";
-  const qualityOption = QUALITY.find((option) => option.id === quality) ?? QUALITY[0];
-  const captionsLabel = captionsOn ? caption.label : "Off";
 
   const blocker = trimmed.length < MIN_PROMPT
     ? "Describe your film to continue."
@@ -105,16 +111,44 @@ export function AiFilmForm({ prefill }: { prefill: AiFilmPrefill | null }): Reac
   const hintTone = message?.tone ?? "muted";
 
   function generate(): void {
-    if (blocker || pending) return;
+    if (blocker || pending || estimatingDuration) return;
     if (creditBalance !== null && creditBalance <= 0) {
       router.push(NO_CREDITS_BILLING_PATH);
       return;
     }
+    if (durationChoice === "auto") {
+      void requestAutoDuration();
+      return;
+    }
+    submit(duration, "fixed");
+  }
+
+  async function requestAutoDuration(): Promise<void> {
+    setEstimatingDuration(true);
+    setMessage({ text: "Picking the best length for your film…", tone: "muted" });
+    try {
+      const result = await estimateAutoDuration({ prompt: trimmed, mode: "ai_film" });
+      if (!result.ok) {
+        setMessage({ text: result.error, tone: "error" });
+        return;
+      }
+      setMessage(null);
+      setDuration(result.durationSeconds);
+      setAutoDurationConfirm(result.durationSeconds);
+    } catch {
+      setMessage({ text: "Couldn't pick a length right now. Choose 30, 60 or 90 seconds.", tone: "error" });
+    } finally {
+      setEstimatingDuration(false);
+    }
+  }
+
+  function submit(seconds: DurationTierId, durationMode: "fixed" | "auto"): void {
     setMessage({ text: "Starting your film…", tone: "muted" });
     startTransition(async () => {
       const result = await requestAiFilmGeneration({
         prompt: trimmed,
-        durationSeconds: duration,
+        durationSeconds: seconds,
+        durationMode,
         aspect,
         quality,
         sound,
@@ -128,7 +162,8 @@ export function AiFilmForm({ prefill }: { prefill: AiFilmPrefill | null }): Reac
       if (result.ok) {
         captureEvent("video_generation_requested", {
           generation_mode: "ai_film",
-          duration_seconds: duration,
+          duration_seconds: seconds,
+          duration_mode: durationMode,
           aspect_ratio: aspect,
           quality,
           sound,
@@ -148,20 +183,6 @@ export function AiFilmForm({ prefill }: { prefill: AiFilmPrefill | null }): Reac
       setMessage({ text: result.error, tone: "error" });
     });
   }
-
-  const summary = (
-    <FilmPlanCard
-      durationSeconds={duration}
-      aspect={aspect}
-      references={references}
-      sound={sound}
-      voiceStyle={voiceStyle}
-      styleLabel={styleLabel}
-      qualityLabel={`${qualityOption.label} · ${qualityOption.meta}`}
-      captionsLabel={captionsLabel}
-      credits={estimate.total}
-    />
-  );
 
   return (
     <>
@@ -318,13 +339,12 @@ export function AiFilmForm({ prefill }: { prefill: AiFilmPrefill | null }): Reac
                     <span className="block text-label font-medium text-cv-text-primary">Length</span>
                     <SegmentedControl
                       ariaLabel="Film length"
-                      options={DURATIONS.map((seconds) => ({
-                        id: seconds,
-                        label: `${seconds}s`,
-                        sublabel: `~${evenShotDurations(seconds).length} shots`,
-                      }))}
-                      value={duration}
-                      onChange={setDuration}
+                      options={durationChoiceOptions(true)}
+                      value={durationChoice}
+                      onChange={(next: DurationChoiceId) => {
+                        setDurationChoice(next);
+                        if (next !== "auto") setDuration(next);
+                      }}
                     />
                   </div>
                   <div className="min-w-0 space-y-2">
@@ -371,33 +391,39 @@ export function AiFilmForm({ prefill }: { prefill: AiFilmPrefill | null }): Reac
             <GenerateBar
               estimateCredits={estimate.total}
               balance={creditBalance}
-              meta={`${duration}s · ${aspect}`}
+              meta={`${durationChoiceLabel(durationChoice, false)} · ${aspect}`}
               hint={hint}
               hintTone={hintTone}
-              pending={pending}
+              pending={pending || estimatingDuration}
               disabled={Boolean(blocker)}
               onGenerate={generate}
               label="Generate film"
               shortLabel="Generate"
-              pendingLabel="Starting…"
-              onPreview={() => setPicker("summary")}
+              pendingLabel={estimatingDuration ? "Picking length…" : "Starting…"}
+              onPreview={openSamplePreview}
             />
           </div>
 
-          <aside className="hidden min-h-0 xl:block">
-            <div className="cv-scrollbar-dashboard sticky top-0 max-h-[calc(100dvh-8.5rem)] space-y-3 overflow-y-auto pb-6 pr-0.5">
-              <div className="flex items-baseline justify-between text-caption font-medium text-cv-text-tertiary">
-                <span>Your film</span>
-                <span className="inline-flex items-center gap-1 text-cv-text-secondary">
-                  <Clapperboard className="size-3.5" aria-hidden />
-                  AI Film
-                </span>
-              </div>
-              {summary}
-            </div>
-          </aside>
+          <SampleRail aspect={aspect} exampleKey="ai-film" label="AI Film" />
         </div>
       </div>
+
+      <AutoDurationConfirm
+        durationSeconds={autoDurationConfirm}
+        credits={estimate.total}
+        exact
+        itemLabel="film"
+        onClose={() => {
+          // Back to manual: keep the picked length selected so it's one tap to change.
+          if (autoDurationConfirm) setDurationChoice(autoDurationConfirm);
+          setAutoDurationConfirm(null);
+        }}
+        onConfirm={() => {
+          const tier = autoDurationConfirm;
+          setAutoDurationConfirm(null);
+          if (tier) submit(tier, "auto");
+        }}
+      />
 
       <PickerModal
         open={picker === "caption"}
@@ -418,15 +444,7 @@ export function AiFilmForm({ prefill }: { prefill: AiFilmPrefill | null }): Reac
         />
       </PickerModal>
 
-      <PickerModal
-        open={picker === "summary"}
-        onClose={() => setPicker(null)}
-        icon={Clapperboard}
-        title="Your film"
-        description="What will be made, and how."
-      >
-        <div className="pb-2">{summary}</div>
-      </PickerModal>
+      <SamplePreviewDrawer aspect={aspect} exampleKey="ai-film" />
     </>
   );
 }

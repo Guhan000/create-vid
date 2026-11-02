@@ -48,7 +48,11 @@ export const PRUNA_REFERENCE_AUDIO_FALLBACK_RULES: readonly ValidationFallbackRu
   { field: "audio", replace: (current: unknown) => (Array.isArray(current) ? current[0] : undefined) },
 ];
 
-/** FLUX 2 Pro/Max: the megapixel string is opt-in; drop it if rejected. */
+/**
+ * FLUX 2 Pro/Max: the megapixel string is opt-in, and `safety_tolerance` is
+ * only sent by the flagged-image fallback; drop either if the schema rejects it.
+ */
 export const FLUX2_FALLBACK_RULES: readonly ValidationFallbackRule[] = [
   { field: "resolution" },
+  { field: "safety_tolerance" },
 ];

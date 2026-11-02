@@ -64,6 +64,18 @@ test("create: charges 550 for 30s High and stores a v2 ai_film row with no voice
   assert.equal(dispatched.generationMode, "ai_film");
   assert.equal(dispatched.generationId, charge.generationId);
   assert.deepEqual(dispatched.aiFilm, g.ai_film_settings);
+  assert.equal(g.duration_mode, "fixed");
+});
+
+test("create: an Auto length film stores duration_mode 'auto' at the confirmed length; unknown modes stay fixed", async () => {
+  reset();
+  assert.equal((await createAiFilmGeneration(USER, request({ durationSeconds: 60, durationMode: "auto" }))).ok, true);
+  assert.equal(globalThis.__create.charge.generation.duration_mode, "auto");
+  assert.equal(globalThis.__create.charge.generation.duration_seconds, 60);
+  assert.equal(globalThis.__create.charge.amount, 1100);
+  reset();
+  assert.equal((await createAiFilmGeneration(USER, request({ durationMode: "whatever" }))).ok, true);
+  assert.equal(globalThis.__create.charge.generation.duration_mode, "fixed");
 });
 
 test("create: references are verified and stored with server-built URLs, roles and names", async () => {
@@ -218,13 +230,18 @@ test("form markup: sections, defaults, ideas, 550-credit estimate, and Generate 
   const html = withFlag(true, React.createElement(AiFilmForm, { prefill: null }));
   for (const section of ["Your film", "References", "Sound", "Look", "Format", "Quality", "Captions"]) assert.match(html, new RegExp(`>${section}<`));
   for (const idea of ["Skeleton explainer", "Stickman chase", "Fruit drama", "Skeleton horde"]) assert.match(html, new RegExp(idea));
-  assert.match(html, /Dialogue \+ sound · Natural/, "dialogue + natural voices by default");
+  assert.match(html, /Clear, steady voices/, "dialogue + natural voices by default");
   assert.match(html, /550 credits/);
   assert.match(html, /Describe your film to continue/);
   assert.match(html, /Generate film/);
   assert.match(html, /Only upload images you own/);
-  assert.match(html, /About 4, ~7\.5s each/);
-  assert.match(html, /P-Video 2 Pro</);
+  // Same layout as the other create forms: Auto length first, a sample video on the right, no storyboard.
+  assert.match(html, />Auto</);
+  assert.match(html, /Auto length · 9:16/, "a new film starts on Auto length");
+  assert.match(html, />Sample</);
+  assert.match(html, /aria-label="AI Film example"/);
+  assert.match(html, /sample-video\/ai-film\.mp4/);
+  assert.doesNotMatch(html, /~\d+ shots|About \d+, ~|P-Video 2 Pro/, "no shot counts or storyboard in the length picker");
   assert.doesNotMatch(html, /Next episode of/);
 });
 
@@ -239,9 +256,9 @@ test("form markup: next-episode banner, prefilled references and settings, and t
   assert.match(html, />What happens next</);
   assert.doesNotMatch(html, /Skeleton explainer/, "no idea chips when continuing a story");
   assert.match(html, /value="Bones"/);
-  assert.match(html, /P-Video 2 Pro Reference/);
-  assert.match(html, /Dialogue \+ sound · Expressive/);
-  assert.match(html, /1,935 credits/);
+  assert.match(html, /Livelier, more emotional voices/);
+  assert.match(html, /60s · 9:16/, "a prefilled film keeps its length instead of Auto");
+  assert.match(html, /1935 credits/);
   const retry = withFlag(true, React.createElement(AiFilmForm, { prefill: { ...prefill, mode: "retry", prompt: "Ten skeletons scream" } }));
   assert.match(retry, /Trying again/);
   assert.match(retry, />Ten skeletons scream</);

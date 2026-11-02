@@ -325,7 +325,7 @@ Both modes sit behind `VIDEO_AI_MODES=off|allowlist|on` + `VIDEO_AI_MODES_USER_I
    - a fixed voice card per speaker.
 
    A reference-free film with a recurring subject gets one FLUX 2 Max sheet. If the sheet fails, the film continues without it.
-2. **Keyframes:** one per shot (`generate_scene_image`; FLUX 2 Pro for High, Max for Ultra), conditioned on that shot's references or the sheet.
+2. **Keyframes:** one per shot (`generate_scene_image`; FLUX 2 Pro for High, Max for Ultra), conditioned on that shot's references or the sheet. A flagged keyframe follows the shared v2 fallback: neutral rewrite → same model without references → FLUX 2 Max at `safety_tolerance: 5` → FLUX Schnell (last resort).
 3. **Shots:** `generate_ai_film_video`, run one at a time and paced 12s apart.
    - **Model:** a shot with references uses Pro Reference; a shot without uses Pro. 768p cost mode; Ultra upscales to 1080p.
    - **Prompt rewriting:** "Natural" voice style keeps it on (turbo). "Expressive" turns it off on dialogue shots only (livelier, may add music).
@@ -336,7 +336,9 @@ Both modes sit behind `VIDEO_AI_MODES=off|allowlist|on` + `VIDEO_AI_MODES_USER_I
    - optional captions come from the final clips (`transcribe_final_scene_videos`).
    No Remotion component changed, so no Lambda redeploy.
 5. **Credits:** 30s 550 (High) / 950 (Ultra); 60s ×2; 90s ×3; captions are extra. Rate card `2026-11-02-ai`. Margin is about 63% baseline at the lowest credit value.
-6. **Next episode:** `?from=<completed film>` reuses the references, look and format with a new prompt. The planner gets the previous title and synopsis; the row stores `seriesFromId`. `&as=retry` refills every setting.
+6. **Length:** the form leads with **Auto** like the other create forms (`estimateAutoDuration`, mode `ai_film`). The user confirms the picked length and its cost before anything is charged; the row stores `duration_mode = 'auto'`. The film is cut to exactly that length.
+7. **Form layout:** same as the other create forms. The right rail (and the Preview drawer below xl) plays a sample: `sample-video/ai-film.mp4` and `sample-video/ai-clip.mp4` in the dashboard asset bucket (`NEXT_PUBLIC_DASHBOARD_ASSET_BASE_URL`, default `https://media.creatvid.com/assets`). Until those are uploaded, the player shows "Sample video unavailable".
+8. **Next episode:** `?from=<completed film>` reuses the references, look and format with a new prompt. The planner gets the previous title and synopsis; the row stores `seriesFromId`. `&as=retry` refills every setting.
 
 **AI Clip** (`lib/ai-clip/*`):
 - **Lineup** (`models.ts`, inputs verified against the Replicate schemas in `docs/ai-clip/model-schemas.json`), USD/s:

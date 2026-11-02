@@ -41,6 +41,8 @@ export type AiFilmRequest = {
   captionSettings: Partial<CaptionSettings> | null;
   /** "Make next episode": the user's own completed AI Film. */
   seriesFromId?: string | null;
+  /** "auto" = the length was picked from the brief (Auto length) and confirmed by the user. */
+  durationMode?: "fixed" | "auto";
 };
 
 export type AiFilmCreateResult = { ok: true; generationId: string } | { ok: false; error: string };
@@ -58,6 +60,7 @@ export async function createAiFilmGeneration(userId: string, input: AiFilmReques
   if (!DURATIONS.has(input.durationSeconds)) return { ok: false, error: "Choose a 30, 60 or 90 second film." };
   if (!ASPECTS.has(input.aspect)) return { ok: false, error: "Choose a valid aspect ratio." };
   const durationSeconds = input.durationSeconds as VideoGenerationDuration;
+  const durationMode = input.durationMode === "auto" ? "auto" : "fixed";
   const aspect = input.aspect as VideoGenerationAspectId;
 
   const requested = Array.isArray(input.references) ? input.references : [];
@@ -120,7 +123,7 @@ export async function createAiFilmGeneration(userId: string, input: AiFilmReques
       hook_overlay: false,
       scene_sound: true,
       pipeline_version: 2,
-      duration_mode: "fixed",
+      duration_mode: durationMode,
       ai_film_settings: settings,
     },
   });
