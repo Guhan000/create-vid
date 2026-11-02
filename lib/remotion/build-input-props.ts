@@ -121,6 +121,11 @@ export type BuildInputPropsInput = {
    * the film is exactly the target length.
    */
   aiFilm?: boolean;
+  /**
+   * With `aiFilm`: an exact output length other than 30/60/90 (AI Clip trims
+   * a clip generated at the model's minimum down to the picked 1-15s).
+   */
+  exactSeconds?: number;
 };
 
 const HOOK_SECONDS = 2.2;
@@ -259,7 +264,10 @@ function alignScenesToSceneDurations(
  * hold; presenter modes (audio inside the clips) run for their clips' length.
  */
 function naturalRenderSeconds(input: BuildInputPropsInput): number {
-  if (input.aiFilm) return input.targetDurationSeconds;
+  if (input.aiFilm) {
+    return input.exactSeconds && Number.isFinite(input.exactSeconds) && input.exactSeconds > 0
+      ? input.exactSeconds : input.targetDurationSeconds;
+  }
   if (input.sceneTimingMode === "equal" || input.sceneTimingMode === "scene_duration") {
     const seconds = input.scenes.flatMap((scene) => scene.video
       ? [scene.video, ...(scene.videoParts ?? [])].map((clip) => clip.sourceDurationSeconds ?? clip.durationSeconds)

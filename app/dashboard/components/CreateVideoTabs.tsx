@@ -8,6 +8,7 @@ import { usePathname } from "next/navigation";
 const videoModes = [
   { href: "/dashboard/create/faceless", label: "Faceless" },
   { href: "/dashboard/create/ai-film", label: "AI Film", aiMode: true },
+  { href: "/dashboard/create/ai-clip", label: "AI Clip", aiMode: true },
   { href: "/dashboard/create/gameplay", label: "Gameplay" },
   { href: "/dashboard/create/ugc", label: "UGC" },
   { href: "/dashboard/create/3d-character", label: "3D Character" },
@@ -22,6 +23,10 @@ const MODE_SUBTITLES: { match: (path: string) => boolean; text: string }[] = [
   {
     match: (p) => p.startsWith("/dashboard/create/ai-film"),
     text: "A short film with its own dialogue and sound - no voiceover",
+  },
+  {
+    match: (p) => p.startsWith("/dashboard/create/ai-clip"),
+    text: "One clip from the top AI video models, with its own sound",
   },
   {
     match: (p) => p.startsWith("/dashboard/create/gameplay"),

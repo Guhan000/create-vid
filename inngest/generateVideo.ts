@@ -102,7 +102,13 @@ import { storyCastLine, storySheetUrls, storyShotFor } from "@/lib/character-sto
 import { prepareStoryPlan, type PersistedStoryPlan } from "@/lib/character-story/prepare";
 import { generateAndPersistStoryShot } from "@/lib/character-story/shot-video";
 import type { VideoGenerationWorkflowPayload } from "@/lib/video-workflow/types";
-import { isAiWorkflowPayload, type AiFilmWorkflowPayload, type AiWorkflowPayload } from "@/lib/video-workflow/ai-payloads";
+import {
+  isAiWorkflowPayload,
+  type AiClipWorkflowPayload,
+  type AiFilmWorkflowPayload,
+  type AiWorkflowPayload,
+} from "@/lib/video-workflow/ai-payloads";
+import { generateAndStoreAiClip, persistAiClip, type AiClipVideoResult } from "@/lib/ai-clip/generate";
 import { prepareAiFilmPlan } from "@/lib/ai-film/prepare";
 import { generateAndPersistAiFilmShot } from "@/lib/ai-film/shot";
 import {
@@ -501,6 +507,62 @@ async function runAiFilmWithInngest(payload: AiFilmWorkflowPayload, step: GetSte
   return { ok: true as const, generationId, videoUrl: finalRender.outputUrl };
 }
 
+/** AI Clip on the Inngest fallback: same steps as the Cloudflare workflow. */
+async function runAiClipWithInngest(payload: AiClipWorkflowPayload, step: GetStepTools<typeof inngest>) {
+  const { generationId, userId } = payload;
+  const clip = await step.run("generate-ai-clip", async (): Promise<AiClipVideoResult> => {
+    try {
+      return await generateAndStoreAiClip({ userId, generationId });
+    } catch (error) {
+      const permanent = toNonRetriableImageError(error);
+      if (permanent) throw permanent;
+      throw error;
+    }
+  });
+  const scenes = await step.run("persist-ai-clip", () => persistAiClip({ generationId, clip }));
+  if (!clip.needsTrim) return { ok: true as const, generationId, videoUrl: clip.videoUrl };
+
+  const inputProps = await step.run("build-ai-clip-trim-input", async () => buildMainVideoInputProps({
+    aspect: payload.aspect,
+    title: null,
+    voiceAudioUrl: "",
+    scenes,
+    targetDurationSeconds: 30,
+    exactSeconds: payload.aiClip.durationSeconds,
+    transcript: EMPTY_TRANSCRIPT,
+    musicTrackId: null,
+    musicAudioUrl: null,
+    musicSettings: null,
+    captionStyleId: "off",
+    captionSettings: null,
+    pipelineVersion: 2,
+    fps: 30,
+    hookText: null,
+    emphasisPhrases: [],
+    transitionSound: false,
+    grade: null,
+    transitionPreset: "off",
+    preferSceneVideo: true,
+    sceneTimingMode: "scene_duration",
+    sceneSound: true,
+    aiFilm: true,
+  }));
+  const renderHandle = await step.run("trigger-ai-clip-render", async (): Promise<LambdaRenderHandle> => {
+    try {
+      return await triggerRemotionRender({ inputProps, outName: `${generationId}.mp4`, job: { generationId, jobKey: "render:attempt-1" } });
+    } catch (error) {
+      const permanent = toNonRetriableRenderError(error);
+      if (permanent) throw permanent;
+      throw error;
+    }
+  });
+  await step.run("persist-ai-clip-render-handle", () => persistRenderHandle(generationId, renderHandle));
+  const rendered = await step.run("wait-for-ai-clip-render", () => waitForRemotionRender(renderHandle));
+  await step.run("persist-ai-clip-and-complete", () =>
+    persistVideoAndComplete(generationId, rendered, inputProps.durationInFrames / (inputProps.fps || VIDEO_FPS)));
+  return { ok: true as const, generationId, videoUrl: rendered.outputUrl };
+}
+
 export default inngest.createFunction(
   {
     id: "generate-video",
@@ -543,7 +605,7 @@ export default inngest.createFunction(
     // AI Film / AI Clip never enter the narrated pipeline below.
     if (isAiWorkflowPayload(event.data)) {
       const ai = event.data as AiWorkflowPayload;
-      if (ai.generationMode !== "ai_film") throw new NonRetriableError("AI Clip generation isn't available yet.");
+      if (ai.generationMode === "ai_clip") return await runAiClipWithInngest(ai, step);
       return await runAiFilmWithInngest(ai, step);
     }
     const {

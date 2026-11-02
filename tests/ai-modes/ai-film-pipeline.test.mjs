@@ -439,13 +439,6 @@ test("workflow: a failed shot marks the generation failed (credits refund) and s
   assert.ok(!actions.some((a) => a.action === "trigger_render"));
 });
 
-test("workflow: AI Clip payloads are refused until phase 6 (marked failed, never narrated)", async () => {
-  const { workflow, step, actions } = fakeWorkflow(happy);
-  await assert.rejects(workflow.run({ payload: { generationId: "c1", userId: "u", generationMode: "ai_clip", prompt: "p",
-    aspect: "9:16", pipelineVersion: 2, aiClip: {} } }, step), /AI Clip/);
-  assert.deepEqual(actions.map((a) => a.action), ["mark_failed"]);
-});
-
 test("workflow: narrated payloads still take the original pipeline (first step = script)", async () => {
   const { workflow, step, actions } = fakeWorkflow((request) => request.action === "generate_script" ? new Error("stop here") : happy(request));
   await assert.rejects(workflow.run({ payload: { generationId: "n1", userId: "u", generationMode: "stock", prompt: "money tips",

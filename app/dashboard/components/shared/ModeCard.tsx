@@ -3,7 +3,7 @@
 import { dashboardAssetUrl } from "@/app/dashboard/components/create/dashboard-assets";
 import { useAiModesEnabled } from "@/app/dashboard/components/create/useAiModes";
 import { cn } from "@/lib/utils";
-import { ArrowRight, Clapperboard } from "lucide-react";
+import { ArrowRight, Clapperboard, Film } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { usePlayWhenVisible } from "./usePlayWhenVisible";
@@ -19,6 +19,8 @@ type Mode = {
   badge?: string;
   /** Only for users in the AI modes rollout. */
   aiMode?: boolean;
+  /** Shown large when there's no sample clip. */
+  icon?: "film" | "clip";
 };
 
 export const createModes: Mode[] = [
@@ -36,6 +38,16 @@ export const createModes: Mode[] = [
     gradientClass: "bg-cv-mode-ai-film",
     badge: "New",
     aiMode: true,
+    icon: "film",
+  },
+  {
+    href: "/dashboard/create/ai-clip",
+    label: "AI Clip",
+    description: "One clip from Seedance, Kling, Wan, Grok or P-Video. Any length up to 15s.",
+    gradientClass: "bg-cv-mode-ai-clip",
+    badge: "New",
+    aiMode: true,
+    icon: "clip",
   },
   {
     href: "/dashboard/create/ugc",
@@ -95,7 +107,13 @@ export function ModeCard({ mode }: { mode: Mode }): React.ReactElement {
         />
       ) : null}
       {!mode.sampleVideo ? (
-        <Clapperboard
+        mode.icon === "clip" ? (
+          <Film
+            aria-hidden
+            strokeWidth={1.25}
+            className="absolute left-1/2 top-[38%] size-14 -translate-x-1/2 -translate-y-1/2 text-cv-text-primary/25 transition-transform duration-base ease-cv group-hover:scale-105"
+          />
+        ) : <Clapperboard
           aria-hidden
           strokeWidth={1.25}
           className="absolute left-1/2 top-[38%] size-14 -translate-x-1/2 -translate-y-1/2 text-cv-text-primary/25 transition-transform duration-base ease-cv group-hover:scale-105"
@@ -126,7 +144,8 @@ export function ModeGrid(): React.ReactElement {
   const aiModes = useAiModesEnabled();
   const modes = createModes.filter((mode) => !mode.aiMode || aiModes);
   return (
-    <div className={cn("grid grid-cols-2 gap-3 sm:gap-4", modes.length > 4 ? "md:grid-cols-3 xl:grid-cols-5" : "md:grid-cols-4")}>
+    <div className={cn("grid grid-cols-2 gap-3 sm:gap-4",
+      modes.length >= 6 ? "md:grid-cols-3 xl:grid-cols-6" : modes.length === 5 ? "md:grid-cols-3 xl:grid-cols-5" : "md:grid-cols-4")}>
       {modes.map((mode) => (
         <ModeCard key={mode.href} mode={mode} />
       ))}

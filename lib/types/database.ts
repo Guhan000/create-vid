@@ -192,7 +192,8 @@ export type VideoGenerationSceneVideo = {
   modelId: string;
   contentType: VideoContentType;
   durationSeconds: number;
-  resolution: "720p" | "768p" | "1080p";
+  /** "480p": AI Clip models offer it (Seedance, Wan, Grok). */
+  resolution: "720p" | "768p" | "1080p" | "480p";
   /** Pipeline v2: generated ambient sound (not speech), mixed low under narration. */
   ambientAudio?: boolean;
   upscaled?: boolean;

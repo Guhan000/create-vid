@@ -204,7 +204,7 @@ export function ProjectsView({ initialItems, initialNow }: { initialItems: Video
                 highlight={item.id === highlightId}
                 onOpen={canPlay ? () => setPlaying(item) : undefined}
                 actions={
-                  item.generatorFamily === "ai_film" && item.status === "failed" ? (
+                  (item.generatorFamily === "ai_film" || item.generatorFamily === "ai_clip") && item.status === "failed" ? (
                     <DropdownMenu
                       trigger={
                         <IconButton size="sm" aria-label={`Actions for ${title}`}>
@@ -212,7 +212,7 @@ export function ProjectsView({ initialItems, initialNow }: { initialItems: Video
                         </IconButton>
                       }
                     >
-                      <DropdownMenuLinkItem href={`/dashboard/create/ai-film?from=${item.id}&as=retry`} icon={<RotateCcw />}>
+                      <DropdownMenuLinkItem href={`/dashboard/create/${item.generatorFamily === "ai_clip" ? "ai-clip" : "ai-film"}?from=${item.id}&as=retry`} icon={<RotateCcw />}>
                         Try again
                       </DropdownMenuLinkItem>
                     </DropdownMenu>
@@ -246,6 +246,11 @@ export function ProjectsView({ initialItems, initialNow }: { initialItems: Video
                           {item.generatorFamily === "ai_film" ? (
                             <DropdownMenuLinkItem href={`/dashboard/create/ai-film?from=${item.id}`} icon={<Clapperboard />}>
                               Make next episode
+                            </DropdownMenuLinkItem>
+                          ) : null}
+                          {item.generatorFamily === "ai_clip" ? (
+                            <DropdownMenuLinkItem href={`/dashboard/create/ai-clip?from=${item.id}`} icon={<Plus />}>
+                              Make another clip
                             </DropdownMenuLinkItem>
                           ) : null}
                     </DropdownMenu>

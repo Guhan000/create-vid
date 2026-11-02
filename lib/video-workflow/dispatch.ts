@@ -1,9 +1,9 @@
 import { inngest } from "@/inngest";
 import type { VideoGenerationWorkflowPayload } from "@/lib/video-workflow/types";
-import type { AiFilmWorkflowPayload } from "@/lib/video-workflow/ai-payloads";
+import type { AiWorkflowPayload } from "@/lib/video-workflow/ai-payloads";
 
-/** Payloads both orchestrators accept (AI Clip joins in phase 6). */
-type DispatchablePayload = VideoGenerationWorkflowPayload | AiFilmWorkflowPayload;
+/** Payloads both orchestrators accept: narrated, AI Film and AI Clip. */
+type DispatchablePayload = VideoGenerationWorkflowPayload | AiWorkflowPayload;
 
 type DispatchProvider = "cloudflare" | "inngest";
 

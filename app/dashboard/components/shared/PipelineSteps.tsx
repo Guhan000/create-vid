@@ -23,8 +23,16 @@ const aiFilmStages = [
   { key: "ready", label: "Ready", steps: [] },
 ] as const satisfies readonly Stage[];
 
+/** AI Clip: one model run, plus a short trim render only for very short picks. */
+const aiClipStages = [
+  { key: "queue", label: "Queued", steps: ["scripting"] },
+  { key: "clip", label: "Generating", steps: ["imaging", "videoing"] },
+  { key: "render", label: "Finishing", steps: ["rendering"] },
+  { key: "ready", label: "Ready", steps: [] },
+] as const satisfies readonly Stage[];
+
 function stagesFor(family?: VideoGenerationFamilyId | null): readonly Stage[] {
-  return family === "ai_film" ? aiFilmStages : narratedStages;
+  return family === "ai_film" ? aiFilmStages : family === "ai_clip" ? aiClipStages : narratedStages;
 }
 
 export function stageIndexFor(
@@ -75,7 +83,7 @@ export function PipelineSteps({
   return (
     <ol
       aria-label="Generation progress"
-      className={cn("grid grid-cols-3 gap-x-2 gap-y-4 sm:grid-cols-5", className)}
+      className={cn("grid gap-x-2 gap-y-4", stages.length === 4 ? "grid-cols-4" : "grid-cols-3 sm:grid-cols-5", className)}
     >
       {stages.map((stage, index) => {
         const done = status === "completed" ? true : index < current;

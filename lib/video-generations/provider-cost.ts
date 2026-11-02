@@ -1,4 +1,5 @@
 import { captureServerEvent } from "@/lib/analytics/server-capture";
+import { VIDEO_PRICE_PER_SECOND } from "@/lib/billing/provider-prices";
 import { computeProviderCost, type ProviderCostInput, type ProviderCostReport } from "@/lib/billing/provider-costs";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { VideoGenerationRow } from "@/lib/types/database";
@@ -35,8 +36,10 @@ export function providerCostInputFromRow(row: CostRow, jobs: JobRow[]): Provider
   const scenes = row.scenes ?? [];
   const videoClips = scenes.flatMap((scene) =>
     [scene.video, ...(scene.videoParts ?? [])].flatMap((video) => {
-      // Stock and gameplay footage are free; only generated clips are billed.
-      if (!video || video.provider || !video.modelId?.startsWith("prunaai/")) return [];
+      // Stock and gameplay footage are free; only generated clips are billed
+      // (Pruna clips, and any other priced model such as the AI Clip lineup).
+      if (!video || video.provider || !video.modelId) return [];
+      if (!video.modelId.startsWith("prunaai/") && !(video.modelId in VIDEO_PRICE_PER_SECOND)) return [];
       return [{
         modelId: video.modelId,
         resolution: video.providerMode === "speed" ? `${video.resolution}-speed` : video.resolution,

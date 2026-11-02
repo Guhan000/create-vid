@@ -231,6 +231,16 @@ export type VideoWorkflowExecutorRequest =
       payload: Parameters<typeof import("@/lib/ai-film/shot").generateAndPersistAiFilmShot>[0];
     }
   | {
+      /** AI Clip: one model run streamed into R2. */
+      action: "generate_ai_clip_video";
+      payload: { userId: string; generationId: string };
+    }
+  | {
+      /** AI Clip: store the clip as the row's scene; completes it unless a trim render follows. */
+      action: "persist_ai_clip";
+      payload: Parameters<typeof import("@/lib/ai-clip/generate").persistAiClip>[0];
+    }
+  | {
       action: "persist_images_start_videoing";
       payload: {
         generationId: string;
@@ -385,6 +395,8 @@ export type VideoWorkflowExecutorRequest =
         characterStory?: boolean;
         /** AI Film: clips' own audio, planned shot lengths, exact target length. */
         aiFilm?: boolean;
+        /** AI Clip trim: exact output seconds (with aiFilm). */
+        exactSeconds?: number;
       };
     }
   | {

@@ -199,7 +199,7 @@ test("tabs and home card: AI Film appears after Faceless only with the flag", ()
   const grid = withFlag(true, React.createElement(ModeGrid));
   assert.match(grid, /AI Film/);
   assert.match(grid, />New</);
-  assert.match(grid, /xl:grid-cols-5/);
+  assert.match(grid, /xl:grid-cols-6/, "AI Film + AI Clip make six cards");
 });
 
 test("stage labels: AI Film shows Plan → Frames → Shots → Final cut; narrated stays the same", () => {

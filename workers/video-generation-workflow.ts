@@ -12,9 +12,11 @@ import {
 import type { AiFilmPlan } from "../lib/ai-film/plan-types";
 import {
   isAiWorkflowPayload,
+  type AiClipWorkflowPayload,
   type AiFilmWorkflowPayload,
   type AiWorkflowPayload,
 } from "../lib/video-workflow/ai-payloads";
+import type { AiClipVideoResult } from "../lib/ai-clip/generate";
 import {
   WorkflowEntrypoint,
   type WorkflowEvent,
@@ -186,8 +188,12 @@ function workflowInstanceId(generationId: string): string {
 function isWorkflowPayload(value: unknown): value is WorkflowPayload {
   if (!value || typeof value !== "object") return false;
   const payload = value as Partial<VideoGenerationWorkflowPayload>;
-  // AI Film needs its settings; AI Clip is accepted once its runner ships (phase 6).
-  if (payload.generationMode === ("ai_clip" as string)) return false;
+  // The AI families need their settings; AI Clip has no 30/60/90 target.
+  if (payload.generationMode === ("ai_clip" as string)) {
+    const clip = value as Partial<AiClipWorkflowPayload>;
+    return typeof clip.generationId === "string" && typeof clip.userId === "string" &&
+      typeof clip.prompt === "string" && typeof clip.aiClip === "object" && clip.aiClip !== null;
+  }
   if (payload.generationMode === ("ai_film" as string) &&
     !(typeof (value as Partial<AiFilmWorkflowPayload>).aiFilm === "object" && (value as Partial<AiFilmWorkflowPayload>).aiFilm)) {
     return false;
@@ -1354,10 +1360,68 @@ async function runAiFilm(params: {
   return { ok: true, generationId, videoUrl: renderResult.outputUrl };
 }
 
+/**
+ * AI Clip: one model run streamed to R2. A clip at or above the model's
+ * minimum is the final video; a shorter pick is trimmed by a quick render.
+ */
+async function runAiClip(params: {
+  step: WorkflowStep;
+  env: Env;
+  payload: AiClipWorkflowPayload;
+}): Promise<{ ok: true; generationId: string; videoUrl: string }> {
+  const { step, env, payload } = params;
+  const { generationId, userId } = payload;
+  const clip = await executorStep<AiClipVideoResult>(step, env, "generate-ai-clip", {
+    action: "generate_ai_clip_video",
+    payload: { userId, generationId },
+  });
+  const scenes = await executorStep<VideoGenerationScene[]>(step, env, "persist-ai-clip", {
+    action: "persist_ai_clip",
+    payload: { generationId, clip },
+  }, PERSIST_RETRY);
+  if (!clip.needsTrim) return { ok: true, generationId, videoUrl: clip.videoUrl };
+
+  const inputProps = await executorStep<MainVideoInputProps>(step, env, "build-ai-clip-trim-input", {
+    action: "build_remotion_input",
+    payload: {
+      aspect: payload.aspect,
+      title: null,
+      voiceAudioUrl: "",
+      scenes,
+      // Ignored with exactSeconds; the output is exactly the picked length.
+      targetDurationSeconds: 30,
+      exactSeconds: payload.aiClip.durationSeconds,
+      transcript: EMPTY_TRANSCRIPT,
+      musicTrackId: null,
+      musicAudioUrl: null,
+      musicSettings: null,
+      captionStyleId: "off",
+      captionSettings: null,
+      pipelineVersion: 2,
+      fps: 30,
+      hookText: null,
+      emphasisPhrases: [],
+      transitionSound: false,
+      grade: null,
+      transitionPreset: "off",
+      preferSceneVideo: true,
+      sceneTimingMode: "scene_duration",
+      sceneSound: true,
+      aiFilm: true,
+    },
+  }, PERSIST_RETRY);
+  const renderResult = await renderWithFreshAttempts({ step, env, generationId, inputProps });
+  await executorStep(step, env, "persist-ai-clip-and-complete", {
+    action: "persist_complete",
+    payload: { generationId, renderResult, durationSecs: inputProps.durationInFrames / (inputProps.fps || VIDEO_FPS) },
+  }, PERSIST_RETRY);
+  return { ok: true, generationId, videoUrl: renderResult.outputUrl };
+}
+
 /** AI families: run their own pipeline and mark the row failed (refunding credits) on error. */
 async function runAiWorkflow(step: WorkflowStep, env: Env, payload: AiWorkflowPayload) {
   try {
-    if (payload.generationMode !== "ai_film") throw new Error("AI Clip generation isn't available yet.");
+    if (payload.generationMode === "ai_clip") return await runAiClip({ step, env, payload });
     return await runAiFilm({ step, env, payload });
   } catch (error) {
     try {

@@ -44,6 +44,7 @@ import { prepareStoryPlan } from "@/lib/character-story/prepare";
 import { generateAndPersistStoryShot } from "@/lib/character-story/shot-video";
 import { prepareAiFilmPlan } from "@/lib/ai-film/prepare";
 import { generateAndPersistAiFilmShot } from "@/lib/ai-film/shot";
+import { generateAndStoreAiClip, persistAiClip } from "@/lib/ai-clip/generate";
 import { generateVideoScriptForGeneration as generateVideoScriptPack } from "@/lib/video-generations/generate-script";
 import {
   markGenerationFailed,
@@ -426,6 +427,12 @@ async function runAction(request: VideoWorkflowExecutorRequest): Promise<unknown
 
     case "generate_ai_film_video":
       return await generateAndPersistAiFilmShot(request.payload);
+
+    case "generate_ai_clip_video":
+      return await generateAndStoreAiClip(request.payload);
+
+    case "persist_ai_clip":
+      return await persistAiClip(request.payload);
 
     case "resolve_gameplay_video": {
       const clip = getGameplayClipById(request.payload.gameplayClipId);

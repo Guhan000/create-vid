@@ -2,6 +2,7 @@
 
 import { startServerTimer } from "@/lib/perf/server-timing";
 import { createAiFilmGeneration } from "@/lib/ai-film/create";
+import { createAiClipGeneration } from "@/lib/ai-clip/create";
 import { normalizeAiFilmSettings } from "@/lib/ai-film/settings";
 import { createClient } from "@/lib/supabase/server";
 import { markGenerationFailed } from "@/lib/video-generations/persist";
@@ -366,7 +367,20 @@ export async function retryVideoGeneration(
     });
   }
   if (source.generator_family === "ai_clip") {
-    return { ok: false, error: "Retry isn't available for AI Clip yet. Create it again from its page." };
+    const { data: clip } = await supabase.from("video_generations")
+      .select("ai_clip_settings").eq("id", id).eq("user_id", user.id).single();
+    const settings = clip?.ai_clip_settings;
+    if (!settings) return { ok: false, error: "This clip is missing its settings. Create it again from its page." };
+    return createAiClipGeneration(user.id, {
+      prompt: source.prompt,
+      modelId: settings.modelId,
+      durationSeconds: settings.durationSeconds,
+      resolution: settings.resolution,
+      aspect: source.aspect,
+      startFrame: settings.startFrame,
+      endFrame: settings.endFrame,
+      references: settings.references,
+    });
   }
   if (
     source.generator_family !== "faceless" &&
