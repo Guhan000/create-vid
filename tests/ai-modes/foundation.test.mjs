@@ -24,7 +24,11 @@ await db.exec(`
 `);
 const files = (await readdir("supabase/migrations")).filter((f) => f.endsWith(".sql")).sort();
 assert.ok(files.includes(MIGRATION), "migration file present");
-assert.equal(files.at(-1), MIGRATION, "AI modes migration runs last");
+// Nothing after the AI modes migration may redefine the family/duration checks it owns.
+for (const later of files.slice(files.indexOf(MIGRATION) + 1)) {
+  const sql = await readFile(`supabase/migrations/${later}`, "utf8");
+  assert.doesNotMatch(sql, /generator_family|duration_seconds/, `${later} must not override the AI modes checks`);
+}
 for (const file of files) await db.exec(await readFile(`supabase/migrations/${file}`, "utf8"));
 
 const user = randomUUID();

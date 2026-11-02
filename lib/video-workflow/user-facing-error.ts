@@ -3,11 +3,19 @@
  * into a message a creator can act on. The raw text is logged server-side;
  * the short code lets support match a card to those logs.
  */
+import { QUEUE_TIMEOUT_CODE, QUEUE_TIMEOUT_REASON } from "./queue";
+
 type FailureRule = { code: string; test: RegExp; message: string };
 
 const REFUNDED = "Your credits have been refunded.";
 
 const RULES: FailureRule[] = [
+  {
+    // Before provider_timeout: a queue wait is not a provider failure.
+    code: QUEUE_TIMEOUT_CODE,
+    test: new RegExp(`\\b${QUEUE_TIMEOUT_CODE}\\b`),
+    message: QUEUE_TIMEOUT_REASON,
+  },
   {
     code: "content_filtered",
     test: /content filter|\bnsfw\b|flagged as sensitive|\bE005\b|declined this script request|safety (?:filter|checker|system)/i,

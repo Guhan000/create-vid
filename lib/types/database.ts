@@ -34,6 +34,20 @@ export type VideoGenerationFamilyId =
   /** One 1-15s clip from a chosen Replicate model. */
   | "ai_clip";
 export type VideoGenerationStatus = "running" | "completed" | "failed";
+
+/**
+ * Capacity queue: where a running generation is waiting for a provider slot
+ * (see lib/video-workflow/queue.ts). Null while it works.
+ */
+export type VideoGenerationQueueState = {
+  gate: import("@/lib/video-workflow/queue").VideoQueueGate;
+  /** 1 = next in line. */
+  position: number;
+  /** Rough wait from recent slot hold times; null until measured. */
+  etaSeconds: number | null;
+  /** When this state was written (ISO). */
+  updatedAt: string;
+};
 export type VideoGenerationStep =
   | "scripting"
   | "voicing"
@@ -275,6 +289,9 @@ export type VideoGenerationRow = {
   status: VideoGenerationStatus;
   current_step: VideoGenerationStep | null;
   error_message: string | null;
+  /** Set together while waiting at a capacity gate; the database clears both when status leaves "running". */
+  queue_state: VideoGenerationQueueState | null;
+  queued_at: string | null;
 
   prompt: string;
   script_mode: boolean;
