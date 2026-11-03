@@ -4,6 +4,7 @@ import { ToastProvider } from "@/app/components/ui/Toast";
 import { TooltipProvider } from "@/app/components/ui/Tooltip";
 import { CreditBalanceProvider } from "@/app/dashboard/components/create/useCreditBalance";
 import { PipelineVersionProvider } from "@/app/dashboard/components/create/usePipelineVersion";
+import { AiModesProvider } from "@/app/dashboard/components/create/useAiModes";
 import { cn } from "@/lib/utils";
 import * as RadixDialog from "@radix-ui/react-dialog";
 import { usePathname } from "next/navigation";
@@ -47,6 +48,7 @@ export function DashboardShell({
   credits,
   isSubscribed,
   pipelineVersion = 1,
+  aiModesEnabled = false,
   children,
 }: {
   userEmail: string;
@@ -54,6 +56,8 @@ export function DashboardShell({
   credits: number;
   isSubscribed: boolean;
   pipelineVersion?: 1 | 2;
+  /** AI Film / AI Clip rollout (VIDEO_AI_MODES) for this user. */
+  aiModesEnabled?: boolean;
   children: React.ReactNode;
 }): React.ReactElement {
   const pathname = usePathname();
@@ -148,6 +152,7 @@ export function DashboardShell({
   return (
     <CreditBalanceProvider balance={creditBalance} refresh={() => refreshCredits(true)}>
       <PipelineVersionProvider version={pipelineVersion}>
+      <AiModesProvider enabled={aiModesEnabled}>
       <TooltipProvider>
         <ToastProvider>
           <div className="flex h-dvh max-h-dvh min-h-0 overflow-hidden bg-cv-bg-deep text-cv-text-primary">
@@ -216,6 +221,7 @@ export function DashboardShell({
           </div>
         </ToastProvider>
       </TooltipProvider>
+      </AiModesProvider>
       </PipelineVersionProvider>
     </CreditBalanceProvider>
   );

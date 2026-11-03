@@ -1,4 +1,5 @@
-import { ElevenLabsClient } from "@elevenlabs/elevenlabs-js";
+import type { ElevenLabsClient } from "@elevenlabs/elevenlabs-js";
+import { createElevenLabsClient } from "./client";
 
 export type ElevenLabsVoiceOption = {
   voiceId: string;
@@ -37,12 +38,12 @@ export type ElevenLabsVoiceFilters = {
   useCase?: string;
 };
 
-function getClient(): ElevenLabsClient {
+async function getClient(): Promise<ElevenLabsClient> {
   const apiKey = process.env.ELEVENLABS_API_KEY?.trim();
   if (!apiKey) {
     throw new Error("Missing ELEVENLABS_API_KEY for voices.");
   }
-  return new ElevenLabsClient({ apiKey, timeoutInSeconds: 15, maxRetries: 1 });
+  return await createElevenLabsClient({ apiKey, timeoutInSeconds: 15, maxRetries: 1 });
 }
 
 function normalizeLabelValue(value: string | undefined): string {
@@ -75,7 +76,7 @@ let cacheAccount: string | undefined;
 export async function listElevenLabsVoices(
   filters: ElevenLabsVoiceFilters,
 ): Promise<ElevenLabsVoiceOption[]> {
-  const client = getClient();
+  const client = await getClient();
   // Metadata only; bounded, short-lived, and invalidated when the account key changes.
   if (cacheAccount !== process.env.ELEVENLABS_API_KEY) {
     voiceCache.clear();
@@ -164,12 +165,42 @@ export async function listElevenLabsVoices(
         isOwner: Boolean(voice.isOwner),
         verifiedLanguages: voice.verifiedLanguages ?? [],
         compatibleModelIds: voice.highQualityBaseModelIds ?? [],
-        recommended: (process.env.ELEVENLABS_RECOMMENDED_VOICE_IDS ?? "")
-          .split(",")
-          .map((id) => id.trim())
-          .includes(voice.voiceId),
       } satisfies ElevenLabsVoiceOption;
     })
+    .filter((voice) => Boolean(voice.voiceId));
+
+  const result = filterAndRankVoices(normalized, filters);
+  if (voiceCache.size >= 32) voiceCache.delete(voiceCache.keys().next().value!);
+  voiceCache.set(cacheKey, {
+    expires: Date.now() + 60_000,
+    voices: structuredClone(result),
+  });
+  return result;
+}
+
+/**
+ * Label/model/language filters and ranking over normalized voices. Shared by
+ * the live ElevenLabs listing and the R2 voice catalog snapshot, so both
+ * order the picker the same way. `recommended` is read from the environment
+ * here, never trusted from stored data.
+ */
+export function filterAndRankVoices(
+  voices: readonly ElevenLabsVoiceOption[],
+  filters: ElevenLabsVoiceFilters,
+): ElevenLabsVoiceOption[] {
+  const recommendedIds = new Set(
+    (process.env.ELEVENLABS_RECOMMENDED_VOICE_IDS ?? "")
+      .split(",")
+      .map((id) => id.trim())
+      .filter(Boolean),
+  );
+  const filtered = voices
+    .map((voice) => ({
+      ...voice,
+      verifiedLanguages: voice.verifiedLanguages ?? [],
+      compatibleModelIds: voice.compatibleModelIds ?? [],
+      recommended: recommendedIds.has(voice.voiceId),
+    }))
     .filter((voice) => Boolean(voice.voiceId))
     .filter((voice) =>
       matchesLabelFilter(voice.labels, "gender", filters.gender),
@@ -220,7 +251,7 @@ export async function listElevenLabsVoices(
     });
 
   const preferredLanguage = filters.preferredLanguage ?? filters.language;
-  const nativeScore = (voice: (typeof normalized)[number]) =>
+  const nativeScore = (voice: (typeof filtered)[number]) =>
     voice.verifiedLanguages.some(
       (v) =>
         (filters.locale &&
@@ -233,7 +264,7 @@ export async function listElevenLabsVoices(
       || (preferredLanguage && matchesLabelFilter(voice.labels, "language", preferredLanguage))
       ? 1
       : 0;
-  const result = normalized.sort(
+  return filtered.sort(
     (a, b) =>
       nativeScore(b) - nativeScore(a) ||
       Number(Boolean(filters.preferredModelId && b.compatibleModelIds.includes(filters.preferredModelId))) -
@@ -241,12 +272,6 @@ export async function listElevenLabsVoices(
       Number(b.recommended) - Number(a.recommended) ||
       a.name.localeCompare(b.name),
   );
-  if (voiceCache.size >= 32) voiceCache.delete(voiceCache.keys().next().value!);
-  voiceCache.set(cacheKey, {
-    expires: Date.now() + 60_000,
-    voices: structuredClone(result),
-  });
-  return result;
 }
 
 export async function isElevenLabsVoiceIdAvailable(
@@ -256,7 +281,7 @@ export async function isElevenLabsVoiceIdAvailable(
   if (!id) {
     return false;
   }
-  const client = getClient();
+  const client = await getClient();
   const response = await client.voices.search({
     pageSize: 1,
     voiceIds: [id],

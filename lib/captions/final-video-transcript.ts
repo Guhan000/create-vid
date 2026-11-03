@@ -55,7 +55,7 @@ export function mapFinalClipTranscript(
   };
 }
 
-function isNoSpeechError(error: unknown): boolean {
+export function isNoSpeechError(error: unknown): boolean {
   const message = error instanceof Error ? error.message : String(error);
   return /no (?:speech|audio|voice)|silent|empty audio/i.test(message);
 }

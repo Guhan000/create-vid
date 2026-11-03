@@ -3,12 +3,12 @@
  * Separate from customer credits (lib/billing/credits.ts) and from the
  * planning scenarios (lib/billing/unit-economics.ts).
  *
- * Sources (checked 2026-10-31): Pruna API docs (docs.api.pruna.ai, per second
+ * Sources (checked 2026-10-31; AI Clip models 2026-11-02 from Replicate model pages): Pruna API docs (docs.api.pruna.ai, per second
  * of returned video, whole seconds), Replicate FLUX pricing, ElevenLabs API
  * pricing. Update this table when a provider changes prices; the `rateVersion`
  * is stored with every measurement.
  */
-export const PROVIDER_PRICE_VERSION = "2026-10-31";
+export const PROVIDER_PRICE_VERSION = "2026-11-02";
 
 /** USD per second of returned video, keyed by model then resolution. */
 export const VIDEO_PRICE_PER_SECOND: Record<string, Record<string, number>> = {
@@ -21,6 +21,13 @@ export const VIDEO_PRICE_PER_SECOND: Record<string, Record<string, number>> = {
   "prunaai/p-video-2-pro-reference": { "480p": 0.015, "768p": 0.025, "1080p": 0.045, "768p-speed": 0.035, "1080p-speed": 0.055 },
   "prunaai/p-video-2-pro-avatar": { "480p": 0.02, "768p": 0.04, "1080p": 0.06, "2k": 0.08 },
   "prunaai/p-video-upscale": { "720p": 0.01, "1080p": 0.02, "2k": 0.04 },
+  // AI Clip lineup (owner-confirmed Replicate prices, 2026-11-02). Text/image
+  // input ("no video input" tier); images never change the per-second price.
+  "bytedance/seedance-2.0": { "480p": 0.08, "720p": 0.18, "1080p": 0.45 },
+  "bytedance/seedance-2.0-fast": { "480p": 0.07, "720p": 0.15 },
+  "kwaivgi/kling-v4.0": { "720p": 0.157, "1080p": 0.235 },
+  "alibaba/wan-3": { "480p": 0.025, "720p": 0.05, "1080p": 0.1 },
+  "xai/grok-imagine-video": { "480p": 0.05, "720p": 0.05 },
 };
 
 /** p-video-2-pro-reference, cost mode: USD per reference image (first/last frames count). */

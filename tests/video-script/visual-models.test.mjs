@@ -403,23 +403,41 @@ test("a re-run after a recorded rejection skips the known-rejected prompt", asyn
   assert.equal(requests[0].input.prompt, "A calm rider beside a bicycle");
   assert.equal(result.prompt, "A calm rider beside a bicycle");
 });
-test("v2: a rewrite that is still flagged falls back to FLUX Schnell instead of failing the video", async () => {
+test("v2: a rewrite that is still flagged falls back to FLUX 2 Max (permissive) instead of failing the video", async () => {
   // Local test 2026-11-01: an ordinary robot story was flagged twice (E005).
   moderatedCreates = 2;
   safeRewrites = ["A small friendly robot walks down a quiet empty street at dawn"];
   const result = await generateAndPersistSceneImage({ ...imageParams, pipelineVersion: 2 });
-  assert.equal(requests.length, 3, "original, rewrite, then one Schnell fallback");
-  assert.match(requests[2].url, /flux-schnell/);
+  assert.equal(requests.length, 3, "original, rewrite, then one FLUX 2 Max fallback");
+  assert.match(requests[2].url, /flux-2-max/);
+  assert.equal(requests[2].input.safety_tolerance, 5, "the fallback uses the most permissive setting");
   assert.equal(requests[2].input.prompt, "A small friendly robot walks down a quiet empty street at dawn");
-  assert.equal(result.modelId, "black-forest-labs/flux-schnell", "stored model matches the one that ran (cost logging)");
+  assert.ok(!("safety_tolerance" in requests[0].input) && !("safety_tolerance" in requests[1].input), "first attempts keep the model default");
+  assert.equal(result.modelId, "black-forest-labs/flux-2-max", "stored model matches the one that ran (cost logging)");
   assert.equal(uploads.length, 1);
 });
+test("v2: Schnell runs only after the permissive Max fallback is also flagged", async () => {
+  moderatedCreates = 3;
+  safeRewrites = ["A small friendly robot walks down a quiet empty street at dawn"];
+  const result = await generateAndPersistSceneImage({ ...imageParams, pipelineVersion: 2 });
+  assert.deepEqual(requests.map((request) => request.url.split("/").at(-2)), ["flux-2-pro", "flux-2-pro", "flux-2-max", "flux-schnell"]);
+  assert.ok(!("safety_tolerance" in requests[3].input), "Schnell gets no FLUX 2-only fields");
+  assert.equal(result.modelId, "black-forest-labs/flux-schnell");
+});
 test("v2: when every fallback is flagged the provider's verdict is reported, never a loop", async () => {
-  moderatedCreates = 5;
+  moderatedCreates = 6;
   safeRewrites = ["A calm robot on a street"];
   await assert.rejects(generateAndPersistSceneImage({ ...imageParams, pipelineVersion: 2 }), /flagged as sensitive|content filter/);
-  assert.equal(requests.length, 3);
+  assert.equal(requests.length, 4);
   assert.equal(uploads.length, 0);
+});
+test("FLUX 2 safety_tolerance is clamped, FLUX 2-only, and dropped if the schema rejects it", async () => {
+  assert.equal(buildFluxInput({ modelId: "black-forest-labs/flux-2-max", prompt: "p", aspectRatio: "9:16", outputFormat: "webp", safetyTolerance: 9 }).safety_tolerance, 5);
+  assert.ok(!("safety_tolerance" in buildFluxInput({ modelId: "black-forest-labs/flux-schnell", prompt: "p", aspectRatio: "9:16", outputFormat: "webp", safetyTolerance: 5 })));
+  assert.ok(!("safety_tolerance" in buildFluxInput({ modelId: "black-forest-labs/flux-2-pro", prompt: "p", aspectRatio: "9:16", outputFormat: "webp" })));
+  const { relaxedInputFor422, FLUX2_FALLBACK_RULES } = await loadScriptModule("lib/replicate/validation-fallback.ts");
+  const relaxed = relaxedInputFor422(422, '{"detail":"input.safety_tolerance: Must be less than or equal to 4"}', { prompt: "p", safety_tolerance: 5 }, FLUX2_FALLBACK_RULES);
+  assert.deepEqual(relaxed, { prompt: "p" });
 });
 test("v2: a resumed step starts at the latest recorded fallback stage", async () => {
   ledgerRows["image:scene-02:q0:safe"] = { external_id: "prediction-old", model_id: "black-forest-labs/flux-2-pro", data: null, created_at: new Date().toISOString() };

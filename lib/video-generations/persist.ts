@@ -1,4 +1,5 @@
 import { recordGenerationProviderCost } from "@/lib/video-generations/provider-cost";
+import { narratedDuration } from "@/lib/video-generations/duration";
 import type { TranscriptionStepResult } from "@/lib/captions/types";
 import type { VoiceoverStepResult } from "@/lib/elevenlabs/voice-step-result";
 import type {
@@ -10,6 +11,7 @@ import type { SceneImageResult } from "@/lib/scene-images/persist-scene-image";
 import type { SceneVideoResult } from "@/lib/scene-videos/persist-scene-video";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type {
+  VideoGenerationQueueState,
   VideoGenerationScene,
   VideoGenerationTranscript,
 } from "@/lib/types/database";
@@ -127,7 +129,7 @@ export async function persistTranscriptResult(
   const persistedTranscript = transcriptFromStepResult(transcript);
   const timeline = generation.generator_family === "faceless" ? buildAudioTimeline({
     scenes: generation.scenes ?? [], transcript: persistedTranscript,
-    plan: generation.production_plan, durationSeconds: generation.duration_seconds, locale: generation.narration_locale,
+    plan: generation.production_plan, durationSeconds: narratedDuration(generation.duration_seconds), locale: generation.narration_locale,
   }) : null;
   const { error } = await supabase
     .from("video_generations")
@@ -457,4 +459,39 @@ export async function markGenerationFailed(
   // Failed jobs still cost money: record what the persisted assets cost so
   // margins include failures (a lower bound; never throws).
   await recordGenerationProviderCost(generationId, "failed");
+}
+
+/**
+ * Capacity queue: record that a running generation is waiting at a gate.
+ * `queuedAt` is when this wait started (kept across position updates; the
+ * 60-minute limit counts from it). Callers throttle writes to changes.
+ * Only running rows are touched, so a finished generation is never revived.
+ */
+export async function persistQueueState(
+  generationId: string,
+  state: VideoGenerationQueueState,
+  queuedAt: string,
+): Promise<void> {
+  const supabase = createAdminClient();
+  const { error } = await supabase
+    .from("video_generations")
+    .update({ queue_state: state, queued_at: queuedAt })
+    .eq("id", generationId)
+    .eq("status", "running");
+  if (error) {
+    throw new Error(`Failed to persist queue state for ${generationId}: ${error.message}`);
+  }
+}
+
+/** Capacity queue: the generation got its slot (or left the queue); clear the wait. */
+export async function clearQueueState(generationId: string): Promise<void> {
+  const supabase = createAdminClient();
+  const { error } = await supabase
+    .from("video_generations")
+    .update({ queue_state: null, queued_at: null })
+    .eq("id", generationId)
+    .not("queued_at", "is", null);
+  if (error) {
+    throw new Error(`Failed to clear queue state for ${generationId}: ${error.message}`);
+  }
 }

@@ -33,7 +33,9 @@ export function estimateServiceCost(input: CreditEstimateInput, sceneCount: numb
   const proImage = 0.03 + (assumptions.imageMegapixels - 1) * 0.015;
   const maxImage = 0.07 + (assumptions.imageMegapixels - 1) * 0.03;
   let visuals = 0;
-  if (input.pipelineVersion === 2) {
+  if (input.family === "ai_film") {
+    visuals = aiFilmVisuals(input, sceneCount, proImage, maxImage);
+  } else if (input.pipelineVersion === 2) {
     visuals = v2Visuals(input, sceneCount, assumptions, proImage, maxImage);
   } else if (input.family === "faceless") {
     if (input.videoType === "moving") {
@@ -53,11 +55,13 @@ export function estimateServiceCost(input: CreditEstimateInput, sceneCount: numb
   // v1 3D synthesizes speech per scene and again for manual voice; v2 is one take.
   const voiceMultiplier = input.family === "talking_character" && input.pipelineVersion !== 2 ? 2 : 1;
   // $0.10/1K chars budgets for expressive v3, even when Turbo is cheaper.
-  const voice = input.hasVoiceover ? minutes * assumptions.narrationCharactersPerMinute / 1000 * 0.10 * voiceMultiplier : 0;
+  // AI Film has no narration or music: its sound comes from the video model.
+  const narrated = input.family !== "ai_film";
+  const voice = narrated && input.hasVoiceover ? minutes * assumptions.narrationCharactersPerMinute / 1000 * 0.10 * voiceMultiplier : 0;
   // The pipeline transcribes narration even when captions are disabled.
-  const transcription = input.hasVoiceover ? minutes * 0.22 / 60 : 0;
+  const transcription = (narrated && input.hasVoiceover) || (!narrated && input.hasCaptions) ? minutes * 0.22 / 60 : 0;
   // A v2 library track is played as-is: no composition cost.
-  const music = input.hasMusic && !(input.pipelineVersion === 2 && input.musicSource === "library") ? minutes * 0.15 : 0;
+  const music = narrated && input.hasMusic && !(input.pipelineVersion === 2 && input.musicSource === "library") ? minutes * 0.15 : 0;
   const script = minutes * assumptions.scriptAndDirectionPerMinute;
   const infrastructure = minutes * assumptions.renderStorageQueuePerMinute;
   const renderLicense = 0.01; // Monthly minimum is a separate fixed-overhead floor.
@@ -106,6 +110,23 @@ function v2Visuals(
       + (input.family === "talking_character" ? maxImage : 0);
   }
   return 0;
+}
+
+/**
+ * AI Film: one keyframe per shot, whole-second Pro clips (~0.3s longer than
+ * planned), up to 3 references + the first frame per shot, and a 20% dialogue
+ * re-roll allowance. Ultra = FLUX 2 Max frames + 1080p upscale.
+ */
+function aiFilmVisuals(
+  input: Extract<CreditEstimateInput, { family: "ai_film" }>,
+  shotCount: number,
+  proImage: number,
+  maxImage: number,
+): number {
+  const ultra = input.aiFilmQuality === "ultra_high";
+  const clipSeconds = input.durationSeconds + shotCount * 0.3;
+  const clips = clipSeconds * (ultra ? V2_RATES.proClip.ultra_high : V2_RATES.proClip.high) * 1.2;
+  return shotCount * (ultra ? maxImage : proImage) + clips + shotCount * 4 * V2_RATES.referenceImage;
 }
 
 export function estimateContribution(input: {

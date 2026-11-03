@@ -13,6 +13,8 @@ import { MusicDirectionFields } from "@/app/dashboard/components/faceless/MusicD
 import { availableVoiceChoice } from "@/lib/elevenlabs/voice-catalog-choice";
 import type { VoiceDeliveryStyle } from "@/lib/elevenlabs/delivery-style";
 import { CaptionPickerContent } from "@/app/dashboard/components/create/CaptionPickerContent";
+import { CaptionPickerV2, captionSettingsSummaryV2 } from "@/app/dashboard/components/create/CaptionPickerV2";
+import { DEFAULT_CAPTION_SETTINGS_V2 } from "@/lib/captions/styles";
 import { PickerModal } from "@/app/dashboard/components/faceless/PickerModal";
 import { estimateVideoCredits } from "@/lib/billing/credits";
 import { MAX_VIDEO_PROMPT_LENGTH } from "@/lib/video-script/limits";
@@ -27,8 +29,9 @@ import {
   MUSIC_LIBRARY,
   MUSIC_MOODS,
   MUSIC_NONE_ID,
-  buildMusicPreviewPath,
   getMusicTrackById,
+  musicPreviewUrl,
+  MUSIC_PREVIEW_SECONDS,
   type AspectRatioId,
   type CaptionSettings,
   type DurationSecondsId,
@@ -105,7 +108,9 @@ import {
 type PickerKind = "voice" | "music" | "caption" | "language" | "motion" | "pruna-voice";
 type FormMode = "avatar" | "talking-character";
 type VoiceSource = "manual" | "video";
-type AvatarVoiceOption = { id: string; label: string; voiceId: string; tag: string; description: string };
+const MUSIC_PREVIEW_UNAVAILABLE = "No preview is available for this track yet.";
+
+type AvatarVoiceOption = { id: string; label: string; voiceId: string; tag: string; description: string; previewUrl: string | null };
 
 const INTENSITY_LABEL: Record<MusicIntensity, string> = {
   low: "Soft",
@@ -217,11 +222,12 @@ export function AvatarVideoForm({
   const [musicId, setMusicId] = useState<string | null>(null);
   const [musicSettings, setMusicSettings] =
     useState<MusicSettings>(DEFAULT_MUSIC_SETTINGS);
+  const isPipelineV2 = usePipelineVersion() === 2;
+  // UGC/3D keep captions off by default; v2 turns them on with the new defaults.
   const [captionId, setCaptionId] = useState<string>("off");
   const [captionSettings, setCaptionSettings] =
-    useState<CaptionSettings>(DEFAULT_CAPTION_SETTINGS);
+    useState<CaptionSettings>(() => (isPipelineV2 ? DEFAULT_CAPTION_SETTINGS_V2 : DEFAULT_CAPTION_SETTINGS));
   const [picker, setPicker] = useState<PickerKind | null>(null);
-  const isPipelineV2 = usePipelineVersion() === 2;
   // v2: one take for the whole video. "pruna" = the presenter model speaks the
   // script itself (lip sync generated with the speech); else ElevenLabs audio.
   const [voiceEngine, setVoiceEngine] = useState<"pruna" | "elevenlabs">("pruna");
@@ -246,11 +252,8 @@ export function AvatarVideoForm({
 
   const [voiceSearch, setVoiceSearch] = useState("");
   const [activeVoiceId, setActiveVoiceId] = useState<string | null>(null);
-  const [voicePreviewLoadingId, setVoicePreviewLoadingId] = useState<string | null>(null);
   const [voicePreviewError, setVoicePreviewError] = useState<string | null>(null);
   const voicePreviewAudioRef = useRef<HTMLAudioElement | null>(null);
-  const voicePreviewAbortRef = useRef<AbortController | null>(null);
-  const voicePreviewCacheRef = useRef<Map<string, string>>(new Map());
 
   const [musicSearch, setMusicSearch] = useState("");
   const [musicMoodFilter, setMusicMoodFilter] = useState<"all" | MusicMood>("all");
@@ -258,7 +261,6 @@ export function AvatarVideoForm({
   const [musicPreviewLoadingId, setMusicPreviewLoadingId] = useState<string | null>(null);
   const [musicPreviewError, setMusicPreviewError] = useState<string | null>(null);
   const musicPreviewAudioRef = useRef<HTMLAudioElement | null>(null);
-  const musicPreviewCacheRef = useRef<Map<string, string>>(new Map());
 
   useEffect(() => {
     if (isTalkingCharacter) {
@@ -306,10 +308,10 @@ export function AvatarVideoForm({
         const query = new URLSearchParams({ language, family: isTalkingCharacter ? "talking_character" : "avatar" });
         const response = await fetch(`/api/faceless/voices?${query}`, { credentials: "include", signal: controller.signal });
         if (!response.ok) throw new Error("Could not load voices for this language.");
-        const data = await response.json() as { voices?: Array<{ voiceId: string; name: string; description: string | null; labels: Record<string, string> }> };
+        const data = await response.json() as { voices?: Array<{ voiceId: string; name: string; description: string | null; labels: Record<string, string>; previewUrl?: string | null }> };
         const voices = (data.voices ?? []).map((voice) => ({ id: voice.voiceId, voiceId: voice.voiceId,
           label: voice.name, tag: [voice.labels.gender, voice.labels.accent].filter(Boolean).join(" · ") || "Narrator",
-          description: voice.description ?? "ElevenLabs voice" }));
+          description: voice.description ?? "ElevenLabs voice", previewUrl: voice.previewUrl?.trim() || null }));
         if (controller.signal.aborted) return;
         setVoiceOptions(voices);
         setSelectedVoiceId((current) => availableVoiceChoice(voices, current) ?? "");
@@ -326,16 +328,9 @@ export function AvatarVideoForm({
   }, [narrationLocale, isTalkingCharacter, voiceRefreshKey]);
 
   useEffect(() => {
-    const voiceCache = voicePreviewCacheRef.current;
-    const musicCache = musicPreviewCacheRef.current;
     const voiceAudio = voicePreviewAudioRef.current;
     const musicAudio = musicPreviewAudioRef.current;
     return () => {
-      voicePreviewAbortRef.current?.abort();
-      for (const url of voiceCache.values()) URL.revokeObjectURL(url);
-      for (const url of musicCache.values()) URL.revokeObjectURL(url);
-      voiceCache.clear();
-      musicCache.clear();
       voiceAudio?.pause();
       musicAudio?.pause();
     };
@@ -365,16 +360,25 @@ export function AvatarVideoForm({
     if (!audio) return;
     const onPause = () => setActiveMusicId(null);
     const onEnded = () => setActiveMusicId(null);
+    // Previews are a short taste of the track; rewind so the next Play restarts it.
+    const onTimeUpdate = () => {
+      if (audio.currentTime >= MUSIC_PREVIEW_SECONDS) {
+        audio.pause();
+        audio.currentTime = 0;
+      }
+    };
     const onError = () => {
       setActiveMusicId(null);
-      setMusicPreviewError("Music preview is unavailable. Try another track.");
+      setMusicPreviewError(MUSIC_PREVIEW_UNAVAILABLE);
     };
     audio.addEventListener("pause", onPause);
     audio.addEventListener("ended", onEnded);
+    audio.addEventListener("timeupdate", onTimeUpdate);
     audio.addEventListener("error", onError);
     return () => {
       audio.removeEventListener("pause", onPause);
       audio.removeEventListener("ended", onEnded);
+      audio.removeEventListener("timeupdate", onTimeUpdate);
       audio.removeEventListener("error", onError);
     };
   }, []);
@@ -443,7 +447,9 @@ export function AvatarVideoForm({
   const captionMeta =
     captionId === "off"
       ? "Captions disabled"
-      : `${captionSettings.placement[0].toUpperCase()}${captionSettings.placement.slice(1)} · ${captionSettings.size} size`;
+      : isPipelineV2
+        ? captionSettingsSummaryV2(captionSettings)
+        : `${captionSettings.placement[0].toUpperCase()}${captionSettings.placement.slice(1)} · ${captionSettings.size} size`;
   const availableMusicMoods = MUSIC_MOODS;
   const prunaLanguage = prunaLanguageForLocale(narrationLocale);
   const isStory = isTalkingCharacter && isPipelineV2 && characterFormat === "story";
@@ -555,9 +561,7 @@ export function AvatarVideoForm({
 
   function onNarrationLocaleChange(locale: string): void {
     if (locale === narrationLocale) return;
-    voicePreviewAbortRef.current?.abort();
     voicePreviewAudioRef.current?.pause();
-    setVoicePreviewLoadingId(null);
     setActiveVoiceId(null);
     setVoicePreviewError(null);
     setVoiceSearch("");
@@ -567,15 +571,18 @@ export function AvatarVideoForm({
   }
 
   function onVoiceDeliveryChange(style: VoiceDeliveryStyle): void {
-    voicePreviewAbortRef.current?.abort();
     voicePreviewAudioRef.current?.pause();
-    setVoicePreviewLoadingId(null);
     setActiveVoiceId(null);
     setVoicePreviewError(null);
     setVoiceDeliveryStyle(style);
   }
 
-  async function toggleVoicePreview(voice: AvatarVoiceOption): Promise<void> {
+  /**
+   * Previews are pre-generated English clips served from R2 (or ElevenLabs'
+   * hosted sample): playing one never calls the TTS API, so browsing voices
+   * cannot use the generation pipeline's ElevenLabs concurrency.
+   */
+  function toggleVoicePreview(voice: AvatarVoiceOption): void {
     setVoicePreviewError(null);
     musicPreviewAudioRef.current?.pause();
     const audio = voicePreviewAudioRef.current;
@@ -586,60 +593,19 @@ export function AvatarVideoForm({
       return;
     }
 
-    const cacheKey = `${narrationLocale}:${voiceDeliveryStyle}:${voice.voiceId}`;
-    const cached = voicePreviewCacheRef.current.get(cacheKey);
-    if (cached) {
+    if (!voice.previewUrl) {
       audio.pause();
-      audio.src = cached;
-      setActiveVoiceId(voice.voiceId);
-      await audio.play().catch(() => {
-        setActiveVoiceId(null);
-        setVoicePreviewError("Tap Play again - your browser needs a direct tap.");
-      });
+      setActiveVoiceId(null);
+      setVoicePreviewError("No preview is available for this voice yet.");
       return;
     }
-
-    if (voicePreviewLoadingId) return;
-    setVoicePreviewLoadingId(voice.voiceId);
-    const controller = new AbortController();
-    voicePreviewAbortRef.current = controller;
-    try {
-      const res = await fetch("/api/faceless/voice-preview", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        signal: controller.signal,
-        body: JSON.stringify({ elevenLabsVoiceId: voice.voiceId, locale: narrationLocale,
-          family: isTalkingCharacter ? "talking_character" : "avatar", voiceDeliveryStyle }),
-      });
-      if (!res.ok) {
-        const err = (await res.json().catch(() => null)) as { error?: string } | null;
-        throw new Error(err?.error || "Could not load voice preview.");
-      }
-      const blob = await res.blob();
-      if (controller.signal.aborted) return;
-      if (blob.size === 0) throw new Error("Voice preview is empty.");
-      const url = URL.createObjectURL(blob);
-      voicePreviewCacheRef.current.set(cacheKey, url);
-      audio.pause();
-      audio.src = url;
-      setActiveVoiceId(voice.voiceId);
-      await audio.play().catch(() => {
-        setActiveVoiceId(null);
-        setVoicePreviewError("Tap Play again - your browser needs a direct tap.");
-      });
-    } catch (error) {
-      if (controller.signal.aborted) return;
+    audio.pause();
+    audio.src = voice.previewUrl;
+    setActiveVoiceId(voice.voiceId);
+    void audio.play().catch(() => {
       setActiveVoiceId(null);
-      setVoicePreviewError(
-        error instanceof Error ? error.message : "Could not load voice preview.",
-      );
-    } finally {
-      if (voicePreviewAbortRef.current === controller) {
-        voicePreviewAbortRef.current = null;
-        setVoicePreviewLoadingId(null);
-      }
-    }
+      setVoicePreviewError("Tap Play again - your browser needs a direct tap.");
+    });
   }
 
   function stopMusicPreview(): void {
@@ -652,6 +618,11 @@ export function AvatarVideoForm({
     setActiveMusicId(null);
   }
 
+  /**
+   * Plays the library MP3 straight from R2 (like voice previews): no API
+   * route, no blob download through our server, never an ElevenLabs call.
+   * Loading/decode failures surface through the audio element's error event.
+   */
   async function toggleMusicPreview(track: MusicTrack | null): Promise<void> {
     setMusicPreviewError(null);
     const audio = musicPreviewAudioRef.current;
@@ -668,45 +639,19 @@ export function AvatarVideoForm({
     voicePreviewAudioRef.current?.pause();
     audio.pause();
     audio.volume = Math.max(0, Math.min(1, musicSettings.volume));
+    const src = musicPreviewUrl(track);
+    if (audio.src !== src) audio.src = src;
 
-    const cached = musicPreviewCacheRef.current.get(track.id);
-    if (cached) {
-      audio.src = cached;
-      setActiveMusicId(track.id);
-      await audio.play().catch(() => {
-        setActiveMusicId(null);
-        setMusicPreviewError("Could not start music preview.");
-      });
-      return;
-    }
-
-    if (musicPreviewLoadingId) return;
     setMusicPreviewLoadingId(track.id);
+    setActiveMusicId(track.id);
     try {
-      const res = await fetch(buildMusicPreviewPath(track.id), {
-        method: "GET",
-        credentials: "include",
-        cache: "no-store",
-      });
-      if (!res.ok) {
-        const err = (await res.json().catch(() => null)) as { error?: string } | null;
-        throw new Error(err?.error || "Could not load music preview.");
-      }
-      const blob = await res.blob();
-      if (blob.size === 0) throw new Error("Music preview is empty.");
-      const url = URL.createObjectURL(blob);
-      musicPreviewCacheRef.current.set(track.id, url);
-      audio.src = url;
-      audio.load();
-      setActiveMusicId(track.id);
-      await audio.play().catch(() => {
-        setActiveMusicId(null);
-        setMusicPreviewError("Could not start music preview.");
-      });
+      await audio.play();
     } catch (error) {
       setActiveMusicId(null);
       setMusicPreviewError(
-        error instanceof Error ? error.message : "Could not load music preview.",
+        error instanceof DOMException && error.name === "NotAllowedError"
+          ? "Tap Play again - your browser needs a direct tap."
+          : MUSIC_PREVIEW_UNAVAILABLE,
       );
     } finally {
       setMusicPreviewLoadingId(null);
@@ -1212,7 +1157,6 @@ export function AvatarVideoForm({
               {filteredVoices.map((voice) => {
                 const selected = selectedVoiceId === voice.voiceId;
                 const isPlaying = activeVoiceId === voice.voiceId;
-                const isLoading = voicePreviewLoadingId === voice.voiceId;
                 return (
                   <li
                     key={voice.id}
@@ -1242,11 +1186,11 @@ export function AvatarVideoForm({
                     <div className="flex shrink-0 flex-col items-center justify-center gap-1">
                       <PreviewButton
                         isPlaying={isPlaying}
-                        loading={isLoading}
-                        disabled={Boolean(voicePreviewLoadingId && !isLoading)}
+                        loading={false}
+                        disabled={false}
                         ariaLabel={`${isPlaying ? "Pause" : "Play"} preview: ${voice.label}`}
                         onClick={() => {
-                          void toggleVoicePreview(voice);
+                          toggleVoicePreview(voice);
                         }}
                       />
                       {selected ? (
@@ -1506,15 +1450,27 @@ export function AvatarVideoForm({
         title="Captions"
         description="Choose a caption style, placement, size, and readable color pair."
       >
-        <CaptionPickerContent
-          styleId={captionId}
-          onStyleChange={setCaptionId}
-          settings={captionSettings}
-          onSettingsChange={setCaptionSettings}
-          aspect={aspect}
-          locale={narrationLocale}
-          onDone={() => setPicker(null)}
-        />
+        {isPipelineV2 ? (
+          <CaptionPickerV2
+            styleId={captionId}
+            onStyleChange={setCaptionId}
+            settings={captionSettings}
+            onSettingsChange={setCaptionSettings}
+            aspect={aspect}
+            locale={narrationLocale}
+            onDone={() => setPicker(null)}
+          />
+        ) : (
+          <CaptionPickerContent
+            styleId={captionId}
+            onStyleChange={setCaptionId}
+            settings={captionSettings}
+            onSettingsChange={setCaptionSettings}
+            aspect={aspect}
+            locale={narrationLocale}
+            onDone={() => setPicker(null)}
+          />
+        )}
       </PickerModal>
 
       <PickerModal

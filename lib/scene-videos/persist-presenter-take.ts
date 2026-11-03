@@ -77,7 +77,7 @@ export async function generateAndPersistPresenterTake(params: {
       seed: stableSeed(params.generationId),
     }),
     maxWaitMs: PRESENTER_TAKE_MAX_WAIT_MS,
-    intervalMs: 2000,
+    intervalMs: 3000,
     job,
     resumeReserveMs: PRESENTER_RESUME_RESERVE_MS,
   });

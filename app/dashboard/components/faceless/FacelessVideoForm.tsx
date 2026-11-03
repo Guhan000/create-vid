@@ -9,7 +9,6 @@ import {
   DEFAULT_MUSIC_SETTINGS,
   DEFAULT_VISUAL_TRANSFORM_PRESET,
   FULL_AI_QUALITY_OPTIONS,
-  buildMusicPreviewPath,
   DURATION_OPTIONS,
   getMusicTrackById,
   IMAGE_QUALITY_OPTIONS,
@@ -18,6 +17,8 @@ import {
   MUSIC_LIBRARY,
   MUSIC_MOODS,
   MUSIC_NONE_ID,
+  musicPreviewUrl,
+  MUSIC_PREVIEW_SECONDS,
   type AspectRatioId,
   type CaptionSettings,
   type DurationSecondsId,
@@ -55,6 +56,8 @@ import type { VoiceDeliveryStyle } from "@/lib/elevenlabs/delivery-style";
 import { MusicDirectionFields } from "./MusicDirectionFields";
 import { availableVoiceChoice } from "@/lib/elevenlabs/voice-catalog-choice";
 import { CaptionPickerContent } from "@/app/dashboard/components/create/CaptionPickerContent";
+import { CaptionPickerV2, captionSettingsSummaryV2 } from "@/app/dashboard/components/create/CaptionPickerV2";
+import { DEFAULT_CAPTION_SETTINGS_V2, DEFAULT_CAPTION_STYLE_V2 } from "@/lib/captions/styles";
 import { PickerModal } from "./PickerModal";
 import { VideoPreviewPanel } from "./VideoPreviewPanel";
 import {
@@ -137,6 +140,7 @@ type FacelessVoiceOption = {
   verifiedLanguages?: { language: string; modelId: string; locale?: string; previewUrl?: string }[];
   recommended?: boolean;
 };
+const MUSIC_PREVIEW_UNAVAILABLE = "No preview is available for this track yet.";
 const RECENT_VOICES_STORAGE_KEY = "cv.recentVoiceIds.v1";
 const MAX_RECENT_VOICES = 5;
 const NO_CREDITS_BILLING_PATH = "/dashboard/billing?notice=no-credits";
@@ -323,7 +327,6 @@ export function FacelessVideoForm({
   const [transitionPreset, setTransitionPreset] =
     useState<TransitionSelectionId>(() => (isPipelineV2 ? "auto" : "whip_slide"));
   const [transitionSound, setTransitionSound] = useState(true);
-  const [hookOverlay, setHookOverlay] = useState(true);
   const [sceneSound, setSceneSound] = useState(true);
   const [genre, setGenre] = useState<VideoGenreChoice>("auto");
   const suggestedStyles = new Set(getVideoGenre(genre)?.suggestedStyles ?? []);
@@ -350,11 +353,12 @@ export function FacelessVideoForm({
   const [musicSettings, setMusicSettings] = useState<MusicSettings>(
     DEFAULT_MUSIC_SETTINGS,
   );
-  const [captionId, setCaptionId] = useState<string>(
-    CAPTION_OPTIONS.find((c) => c.id === "tiktok")?.id ?? CAPTION_OPTIONS[0].id,
-  );
+  // v2: the Spotlight style, small text and the spoken word in colour.
+  const [captionId, setCaptionId] = useState<string>(() => isPipelineV2
+    ? DEFAULT_CAPTION_STYLE_V2
+    : CAPTION_OPTIONS.find((c) => c.id === "tiktok")?.id ?? CAPTION_OPTIONS[0].id);
   const [captionSettings, setCaptionSettings] = useState<CaptionSettings>(
-    DEFAULT_CAPTION_SETTINGS,
+    () => (isPipelineV2 ? DEFAULT_CAPTION_SETTINGS_V2 : DEFAULT_CAPTION_SETTINGS),
   );
   const [picker, setPicker] = useState<PickerKind | null>(null);
   /** Picker to reopen when the language picker was opened from inside another one. */
@@ -365,7 +369,6 @@ export function FacelessVideoForm({
   const router = useRouter();
   const [generateMessage, setGenerateMessage] = useState<string | null>(null);
   const [isGeneratePending, startGenerateTransition] = useTransition();
-  const [voicePreviewLoadingId, setVoicePreviewLoadingId] = useState<string | null>(null);
   const [activeVoiceId, setActiveVoiceId] = useState<string | null>(null);
   const [voicePreviewError, setVoicePreviewError] = useState<string | null>(null);
   const [voiceSearch, setVoiceSearch] = useState("");
@@ -387,13 +390,7 @@ export function FacelessVideoForm({
   const [musicPreviewError, setMusicPreviewError] = useState<string | null>(null);
   const voicePreviewAudioRef = useRef<HTMLAudioElement | null>(null);
   const musicPreviewAudioRef = useRef<HTMLAudioElement | null>(null);
-  /** Generated preview bytes are language-specific; never reuse an English sample for another locale. */
-  const voicePreviewCacheRef = useRef<Map<string, string>>(new Map());
-  /** Cached preview blob URLs keyed by music track id. */
-  const musicPreviewCacheRef = useRef<Map<string, string>>(new Map());
   const voiceFetchAbortRef = useRef<AbortController | null>(null);
-  const voicePreviewAbortRef = useRef<AbortController | null>(null);
-  const previewLocaleRef = useRef(narrationLocale);
   const selectedVoiceIdRef = useRef(selectedVoiceId);
 
   useEffect(() => {
@@ -455,22 +452,11 @@ export function FacelessVideoForm({
   }, [previewOpen]);
 
   useEffect(() => {
-    const voicePreviewCache = voicePreviewCacheRef.current;
-    const musicPreviewCache = musicPreviewCacheRef.current;
     const previewAudio = voicePreviewAudioRef.current;
     const musicPreviewAudio = musicPreviewAudioRef.current;
 
     return () => {
       voiceFetchAbortRef.current?.abort();
-      voicePreviewAbortRef.current?.abort();
-      for (const url of voicePreviewCache.values()) {
-        URL.revokeObjectURL(url);
-      }
-      for (const url of musicPreviewCache.values()) {
-        URL.revokeObjectURL(url);
-      }
-      voicePreviewCache.clear();
-      musicPreviewCache.clear();
       previewAudio?.pause();
       musicPreviewAudio?.pause();
     };
@@ -519,20 +505,27 @@ export function FacelessVideoForm({
     const onPlay = () => setMusicPreviewError(null);
     const onPause = () => setActiveMusicId(null);
     const onEnded = () => setActiveMusicId(null);
+    // Previews are a short taste of the track; rewind so the next Play restarts it.
+    const onTimeUpdate = () => {
+      if (audio.currentTime >= MUSIC_PREVIEW_SECONDS) {
+        audio.pause();
+        audio.currentTime = 0;
+      }
+    };
     const onError = () => {
       setActiveMusicId(null);
-      setMusicPreviewError(
-        "Music preview is unavailable. Check that the track file exists and is a playable MP3.",
-      );
+      setMusicPreviewError(MUSIC_PREVIEW_UNAVAILABLE);
     };
     audio.addEventListener("play", onPlay);
     audio.addEventListener("pause", onPause);
     audio.addEventListener("ended", onEnded);
+    audio.addEventListener("timeupdate", onTimeUpdate);
     audio.addEventListener("error", onError);
     return () => {
       audio.removeEventListener("play", onPlay);
       audio.removeEventListener("pause", onPause);
       audio.removeEventListener("ended", onEnded);
+      audio.removeEventListener("timeupdate", onTimeUpdate);
       audio.removeEventListener("error", onError);
     };
   }, []);
@@ -596,11 +589,8 @@ export function FacelessVideoForm({
 
   function onNarrationLocaleChange(locale: string): void {
     if (locale === narrationLocale) return;
-    previewLocaleRef.current = locale;
-    voicePreviewAbortRef.current?.abort();
     voicePreviewAudioRef.current?.pause();
     setActiveVoiceId(null);
-    setVoicePreviewLoadingId(null);
     setVoicePreviewError(null);
     setVoiceCatalogError(null);
     setVoiceSearch("");
@@ -629,9 +619,7 @@ export function FacelessVideoForm({
   }
 
   function onVoiceDeliveryChange(style: VoiceDeliveryStyle): void {
-    voicePreviewAbortRef.current?.abort();
     voicePreviewAudioRef.current?.pause();
-    setVoicePreviewLoadingId(null);
     setActiveVoiceId(null);
     setVoicePreviewError(null);
     setVoiceDeliveryStyle(style);
@@ -648,9 +636,9 @@ export function FacelessVideoForm({
   }
 
   /**
-   * Fetches the catalog MP3 through the same-origin preview route, then plays a
-   * local blob URL. This mirrors the voice preview path and avoids browser
-   * audio-tag issues with authenticated API routes, redirects, and R2 headers.
+   * Plays the library MP3 straight from R2 (like voice previews): no API
+   * route, no blob download through our server, never an ElevenLabs call.
+   * Loading/decode failures surface through the audio element's error event.
    */
   async function toggleMusicPreview(track: MusicTrack | null): Promise<void> {
     setMusicPreviewError(null);
@@ -672,103 +660,33 @@ export function FacelessVideoForm({
     voicePreviewAudioRef.current?.pause();
     audio.pause();
     audio.volume = Math.max(0, Math.min(1, musicSettings.volume));
-
-    const cachedUrl = musicPreviewCacheRef.current.get(track.id);
-    if (cachedUrl) {
-      audio.src = cachedUrl;
-      setActiveMusicId(track.id);
-      await audio.play().catch((err: unknown) => {
-        setActiveMusicId(null);
-        const reason = err instanceof DOMException ? err.name : "PlaybackError";
-        setMusicPreviewError(`Could not start music preview (${reason}).`);
-      });
-      return;
-    }
-
-    if (musicPreviewLoadingId) {
-      return;
+    const src = musicPreviewUrl(track);
+    if (audio.src !== src) {
+      audio.src = src;
     }
 
     setMusicPreviewLoadingId(track.id);
+    setActiveMusicId(track.id);
     try {
-      const res = await fetch(buildMusicPreviewPath(track.id), {
-        method: "GET",
-        credentials: "include",
-        cache: "no-store",
-      });
-
-      if (!res.ok) {
-        const err = (await res.json().catch(() => null)) as { error?: string } | null;
-        setMusicPreviewError(
-          typeof err?.error === "string" ? err.error : "Could not load music preview.",
-        );
-        return;
-      }
-
-      const blob = await res.blob();
-      if (blob.size === 0) {
-        setMusicPreviewError("Music preview is empty.");
-        return;
-      }
-
-      const url = URL.createObjectURL(blob);
-      const existing = musicPreviewCacheRef.current.get(track.id);
-      if (existing) {
-        URL.revokeObjectURL(existing);
-      }
-      musicPreviewCacheRef.current.set(track.id, url);
-      const readyToPlay = new Promise<void>((resolve, reject) => {
-        const cleanup = () => {
-          audio.removeEventListener("canplay", onCanPlay);
-          audio.removeEventListener("error", onError);
-        };
-        const onCanPlay = () => {
-          cleanup();
-          resolve();
-        };
-        const onError = () => {
-          cleanup();
-          reject(new Error("Browser could not decode the music preview."));
-        };
-        audio.addEventListener("canplay", onCanPlay, { once: true });
-        audio.addEventListener("error", onError, { once: true });
-      });
-      audio.src = url;
-      audio.load();
-      await readyToPlay;
-
-      setActiveMusicId(track.id);
-      await audio.play().catch((err: unknown) => {
-        setActiveMusicId(null);
-        const reason = err instanceof DOMException ? err.name : "PlaybackError";
-        setMusicPreviewError(`Could not start music preview (${reason}).`);
-      });
+      await audio.play();
     } catch (err) {
       setActiveMusicId(null);
       setMusicPreviewError(
-        err instanceof Error ? err.message : "Could not load music preview.",
+        err instanceof DOMException && err.name === "NotAllowedError"
+          ? "Tap Play again - your browser needs a direct tap to start audio."
+          : MUSIC_PREVIEW_UNAVAILABLE,
       );
     } finally {
       setMusicPreviewLoadingId(null);
     }
   }
 
-  function playCachedPreview(elevenLabsVoiceId: string, locale: string): void {
-    const audio = voicePreviewAudioRef.current;
-    const url = voicePreviewCacheRef.current.get(`${locale}:${voiceDeliveryStyle}:${elevenLabsVoiceId}`);
-    if (!audio || !url) {
-      return;
-    }
-    audio.pause();
-    audio.src = url;
-    setActiveVoiceId(elevenLabsVoiceId);
-    void audio.play().catch(() => {
-      setActiveVoiceId(null);
-      setVoicePreviewError("Tap Play again - your browser needs a direct tap to start audio.");
-    });
-  }
-
-  async function toggleVoicePreview(v: FacelessVoiceOption): Promise<void> {
+  /**
+   * Previews are pre-generated English clips served from R2 (or ElevenLabs'
+   * hosted sample): playing one never calls the TTS API, so browsing voices
+   * cannot use the generation pipeline's ElevenLabs concurrency.
+   */
+  function toggleVoicePreview(v: FacelessVoiceOption): void {
     setVoicePreviewError(null);
     stopMusicPreview();
     const audio = voicePreviewAudioRef.current;
@@ -781,75 +699,20 @@ export function FacelessVideoForm({
       return;
     }
 
-    // Provider-native clips may be recorded in another language; synthesize the selected locale.
-    if (narrationLocale === "en-US" && voiceDeliveryStyle === "auto" && v.previewUrl?.trim()) {
+    const url = v.previewUrl?.trim();
+    if (!url) {
       audio.pause();
-      audio.src = v.previewUrl;
-      setActiveVoiceId(v.voiceId);
-      void audio.play().catch(() => {
-        setActiveVoiceId(null);
-        setVoicePreviewError("Preview loaded. Tap Play once more to hear it.");
-      });
+      setActiveVoiceId(null);
+      setVoicePreviewError("No preview is available for this voice yet.");
       return;
     }
-
-    const requestedLocale = narrationLocale;
-    const cacheKey = `${requestedLocale}:${voiceDeliveryStyle}:${v.voiceId}`;
-    if (voicePreviewCacheRef.current.has(cacheKey)) {
-      playCachedPreview(v.voiceId, requestedLocale);
-      return;
-    }
-
-    if (voicePreviewLoadingId) {
-      return;
-    }
-
-    setVoicePreviewLoadingId(v.voiceId);
-    const controller = new AbortController();
-    voicePreviewAbortRef.current = controller;
-    try {
-      const res = await fetch("/api/faceless/voice-preview", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        signal: controller.signal,
-        body: JSON.stringify({ elevenLabsVoiceId: v.voiceId, locale: requestedLocale,
-          family: isGameplay ? "gameplay" : "faceless", voiceDeliveryStyle }),
-      });
-      if (controller.signal.aborted || previewLocaleRef.current !== requestedLocale) return;
-      if (!res.ok) {
-        const err = (await res.json().catch(() => null)) as { error?: string } | null;
-        setVoicePreviewError(
-          typeof err?.error === "string" ? err.error : "Preview failed. Try again.",
-        );
-        return;
-      }
-      const blob = await res.blob();
-      if (controller.signal.aborted || previewLocaleRef.current !== requestedLocale) return;
-      if (blob.size === 0) {
-        setVoicePreviewError("Empty preview from server.");
-        return;
-      }
-      const url = URL.createObjectURL(blob);
-      const existing = voicePreviewCacheRef.current.get(cacheKey);
-      if (existing) {
-        URL.revokeObjectURL(existing);
-      }
-      voicePreviewCacheRef.current.set(cacheKey, url);
-      audio.src = url;
-      setActiveVoiceId(v.voiceId);
-      void audio.play().catch(() => {
-        setActiveVoiceId(null);
-        setVoicePreviewError("Preview loaded. Tap Play once more to hear it.");
-      });
-    } catch {
-      if (!controller.signal.aborted) setVoicePreviewError("Could not load preview.");
-    } finally {
-      if (voicePreviewAbortRef.current === controller) {
-        voicePreviewAbortRef.current = null;
-        setVoicePreviewLoadingId(null);
-      }
-    }
+    audio.pause();
+    audio.src = url;
+    setActiveVoiceId(v.voiceId);
+    void audio.play().catch(() => {
+      setActiveVoiceId(null);
+      setVoicePreviewError("Tap Play again - your browser needs a direct tap to start audio.");
+    });
   }
   const voice = voiceOptions.find((v) => v.voiceId === selectedVoiceId) ?? null;
   const availableCategories = useMemo(
@@ -1005,7 +868,9 @@ export function FacelessVideoForm({
   const captionMeta =
     captionId === "off"
       ? "Captions disabled"
-      : `${captionSettings.placement[0].toUpperCase()}${captionSettings.placement.slice(1)} · ${captionSettings.size} size`;
+      : isPipelineV2
+        ? captionSettingsSummaryV2(captionSettings)
+        : `${captionSettings.placement[0].toUpperCase()}${captionSettings.placement.slice(1)} · ${captionSettings.size} size`;
   const selectedTransition =
     TRANSITION_PRESETS.find((preset) => preset.id === transitionPreset) ??
     TRANSITION_PRESETS[0];
@@ -1161,7 +1026,7 @@ export function FacelessVideoForm({
               musicSettings,
               captionStyleId: captionId,
               captionSettings,
-              ...(isPipelineV2 ? { transitionPreset, transitionSound, hookOverlay, durationMode } : {}),
+              ...(isPipelineV2 ? { transitionPreset, transitionSound, durationMode } : {}),
             })
           : await requestFacelessVideoGeneration({
               prompt: brief,
@@ -1184,7 +1049,7 @@ export function FacelessVideoForm({
                 : videoType === "moving" || videoType === "full_ai"
                   ? (transitionPreset as TransitionPresetId)
                   : null,
-              ...(isPipelineV2 ? { transitionSound, hookOverlay, durationMode, sceneSound, genre } : {}),
+              ...(isPipelineV2 ? { transitionSound, durationMode, sceneSound, genre } : {}),
               transformPreset: videoType === "moving" ? transformPreset : null,
             });
         if (result.ok) {
@@ -1354,9 +1219,9 @@ export function FacelessVideoForm({
 
             {!isGameplay && videoType === "full_ai" ? (
               <FormSection
-                title="Full AI quality"
+                title="Animated AI Scenes quality"
               >
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Full AI quality">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Animated AI Scenes quality">
                   {FULL_AI_QUALITY_OPTIONS.map((option) => (
                     <OptionCard
                       key={option.id}
@@ -1532,7 +1397,7 @@ export function FacelessVideoForm({
                 {isGameplay
                   ? "Gameplay"
                   : videoType === "full_ai"
-                    ? "Full AI"
+                    ? "Animated AI Scenes"
                     : videoType === "stock"
                       ? "Stock"
                       : "Moving image"}{" "}
@@ -1703,7 +1568,6 @@ export function FacelessVideoForm({
                 <ul className="space-y-2">
                   {recentVoices.map((v) => {
                     const selected = selectedVoiceId === v.voiceId;
-                    const loading = voicePreviewLoadingId === v.voiceId;
                     const isPlaying = activeVoiceId === v.voiceId;
                     return (
                       <li key={`recent-${v.voiceId}`} className={voiceRowClass(selected)}>
@@ -1726,13 +1590,11 @@ export function FacelessVideoForm({
                         </button>
                         <VoicePreviewButton
                           isPlaying={isPlaying}
-                          loading={loading}
-                          disabled={Boolean(
-                            voicePreviewLoadingId && voicePreviewLoadingId !== v.voiceId,
-                          )}
+                          loading={false}
+                          disabled={false}
                           ariaLabel={`${isPlaying ? "Pause" : "Play"} preview: ${v.name}`}
                           onClick={() => {
-                            void toggleVoicePreview(v);
+                            toggleVoicePreview(v);
                           }}
                         />
                       </li>
@@ -1760,7 +1622,6 @@ export function FacelessVideoForm({
               ) : null}
               {filteredVoiceOptions.map((v) => {
                 const selected = selectedVoiceId === v.voiceId;
-                const loading = voicePreviewLoadingId === v.voiceId;
                 const isPlaying = activeVoiceId === v.voiceId;
                 const gender = v.labels.gender ?? "Unknown";
                 const accent = v.labels.accent ?? "";
@@ -1790,18 +1651,16 @@ export function FacelessVideoForm({
                         {v.description ?? "No description from ElevenLabs."}
                       </span>
                       <span className="mt-1 text-caption text-cv-text-tertiary">
-                        {v.category ?? "uncategorized"} · {narrationLocale} generated preview
+                        {v.category ?? "uncategorized"} · English preview
                       </span>
                     </button>
                     <VoicePreviewButton
                       isPlaying={isPlaying}
-                      loading={loading}
-                      disabled={Boolean(
-                        voicePreviewLoadingId && voicePreviewLoadingId !== v.voiceId,
-                      )}
+                      loading={false}
+                      disabled={false}
                       ariaLabel={`${isPlaying ? "Pause" : "Play"} preview: ${v.name}`}
                       onClick={() => {
-                        void toggleVoicePreview(v);
+                        toggleVoicePreview(v);
                       }}
                       selectedBadge={selected}
                     />
@@ -2083,15 +1942,27 @@ export function FacelessVideoForm({
         title="Captions"
         description="Choose a caption style, placement, size, and readable color pair."
       >
-        <CaptionPickerContent
-          styleId={captionId}
-          onStyleChange={setCaptionId}
-          settings={captionSettings}
-          onSettingsChange={setCaptionSettings}
-          aspect={isGameplay ? "9:16" : aspect}
-          locale={narrationLocale}
-          onDone={() => setPicker(null)}
-        />
+        {isPipelineV2 ? (
+          <CaptionPickerV2
+            styleId={captionId}
+            onStyleChange={setCaptionId}
+            settings={captionSettings}
+            onSettingsChange={setCaptionSettings}
+            aspect={isGameplay ? "9:16" : aspect}
+            locale={narrationLocale}
+            onDone={() => setPicker(null)}
+          />
+        ) : (
+          <CaptionPickerContent
+            styleId={captionId}
+            onStyleChange={setCaptionId}
+            settings={captionSettings}
+            onSettingsChange={setCaptionSettings}
+            aspect={isGameplay ? "9:16" : aspect}
+            locale={narrationLocale}
+            onDone={() => setPicker(null)}
+          />
+        )}
       </PickerModal>
 
       <PickerModal
@@ -2181,12 +2052,6 @@ export function FacelessVideoForm({
                 description="Soft whoosh on each scene change"
                 checked={transitionSound}
                 onChange={setTransitionSound}
-              />
-              <ToggleRow
-                label="Opening hook title"
-                description="Show the title for the first two seconds"
-                checked={hookOverlay}
-                onChange={setHookOverlay}
               />
               {videoType === "full_ai" && !isGameplay ? (
                 <ToggleRow

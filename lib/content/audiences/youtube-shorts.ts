@@ -62,8 +62,8 @@ export const YOUTUBE_SHORTS: AudienceEntry = {
   ],
   samples: [
     { video: contentAssetUrl("niche/fun-facts/sample-1-web.mp4"), poster: contentAssetUrl("niche/fun-facts/sample-1.webp"), label: "Facts Short · Moving image" },
-    { video: contentAssetUrl("niche/history/sample-1-web.mp4"), poster: contentAssetUrl("niche/history/sample-1.webp"), label: "History Short · Full AI" },
-    { video: contentAssetUrl("niche/horror-story/sample-1-web.mp4"), poster: contentAssetUrl("niche/horror-story/sample-1.webp"), label: "Horror Short · Full AI" },
+    { video: contentAssetUrl("niche/history/sample-1-web.mp4"), poster: contentAssetUrl("niche/history/sample-1.webp"), label: "History Short · AI Scenes" },
+    { video: contentAssetUrl("niche/horror-story/sample-1-web.mp4"), poster: contentAssetUrl("niche/horror-story/sample-1.webp"), label: "Horror Short · AI Scenes" },
   ],
   settings: {
     title: "The settings that suit Shorts",

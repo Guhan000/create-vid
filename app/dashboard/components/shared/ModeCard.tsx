@@ -1,8 +1,9 @@
 "use client";
 
 import { dashboardAssetUrl } from "@/app/dashboard/components/create/dashboard-assets";
+import { useAiModesEnabled } from "@/app/dashboard/components/create/useAiModes";
 import { cn } from "@/lib/utils";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Clapperboard, Film } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { usePlayWhenVisible } from "./usePlayWhenVisible";
@@ -12,7 +13,14 @@ type Mode = {
   label: string;
   description: string;
   gradientClass: string;
-  sampleVideo: string;
+  /** Muted looping sample; modes without one show their gradient and icon. */
+  sampleVideo?: string;
+  /** Small badge, e.g. "New". */
+  badge?: string;
+  /** Only for users in the AI modes rollout. */
+  aiMode?: boolean;
+  /** Shown large when there's no sample clip. */
+  icon?: "film" | "clip";
 };
 
 export const createModes: Mode[] = [
@@ -22,6 +30,24 @@ export const createModes: Mode[] = [
     description: "Narrated shorts from a topic: voice, visuals, captions, music.",
     gradientClass: "bg-cv-mode-faceless",
     sampleVideo: dashboardAssetUrl("landing-sample/full-ai-3.mp4"),
+  },
+  {
+    href: "/dashboard/create/ai-film",
+    label: "AI Film",
+    description: "A short film where characters speak with their own voices. No voiceover.",
+    gradientClass: "bg-cv-mode-ai-film",
+    badge: "New",
+    aiMode: true,
+    icon: "film",
+  },
+  {
+    href: "/dashboard/create/ai-clip",
+    label: "AI Clip",
+    description: "One clip from Seedance, Kling, Wan, Grok or P-Video. Any length up to 15s.",
+    gradientClass: "bg-cv-mode-ai-clip",
+    badge: "New",
+    aiMode: true,
+    icon: "clip",
   },
   {
     href: "/dashboard/create/ugc",
@@ -53,7 +79,8 @@ export const createModes: Mode[] = [
 export function ModeCard({ mode }: { mode: Mode }): React.ReactElement {
   const [failed, setFailed] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
-  usePlayWhenVisible(videoRef, !failed);
+  const hasVideo = Boolean(mode.sampleVideo) && !failed;
+  usePlayWhenVisible(videoRef, hasVideo);
 
   return (
     <Link
@@ -65,7 +92,7 @@ export function ModeCard({ mode }: { mode: Mode }): React.ReactElement {
         mode.gradientClass,
       )}
     >
-      {!failed ? (
+      {hasVideo ? (
         <video
           ref={videoRef}
           src={mode.sampleVideo}
@@ -78,6 +105,24 @@ export function ModeCard({ mode }: { mode: Mode }): React.ReactElement {
           onError={() => setFailed(true)}
           className="absolute inset-0 size-full object-cover motion-reduce:hidden"
         />
+      ) : null}
+      {!mode.sampleVideo ? (
+        mode.icon === "clip" ? (
+          <Film
+            aria-hidden
+            strokeWidth={1.25}
+            className="absolute left-1/2 top-[38%] size-14 -translate-x-1/2 -translate-y-1/2 text-cv-text-primary/25 transition-transform duration-base ease-cv group-hover:scale-105"
+          />
+        ) : <Clapperboard
+          aria-hidden
+          strokeWidth={1.25}
+          className="absolute left-1/2 top-[38%] size-14 -translate-x-1/2 -translate-y-1/2 text-cv-text-primary/25 transition-transform duration-base ease-cv group-hover:scale-105"
+        />
+      ) : null}
+      {mode.badge ? (
+        <span className="absolute left-3 top-3 rounded-xs bg-cv-accent px-1.5 py-0.5 font-mono text-caption font-semibold uppercase tracking-wide text-cv-accent-ink">
+          {mode.badge}
+        </span>
       ) : null}
       {/* Legibility scrim under the text, only as tall as the text block needs. */}
       <span aria-hidden className="absolute inset-x-0 bottom-0 h-3/5 bg-linear-to-t from-cv-bg-deep/90 to-transparent" />
@@ -96,9 +141,12 @@ export function ModeCard({ mode }: { mode: Mode }): React.ReactElement {
 }
 
 export function ModeGrid(): React.ReactElement {
+  const aiModes = useAiModesEnabled();
+  const modes = createModes.filter((mode) => !mode.aiMode || aiModes);
   return (
-    <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
-      {createModes.map((mode) => (
+    <div className={cn("grid grid-cols-2 gap-3 sm:gap-4",
+      modes.length >= 6 ? "md:grid-cols-3 xl:grid-cols-6" : modes.length === 5 ? "md:grid-cols-3 xl:grid-cols-5" : "md:grid-cols-4")}>
+      {modes.map((mode) => (
         <ModeCard key={mode.href} mode={mode} />
       ))}
     </div>

@@ -100,16 +100,53 @@ export async function loadCaptionFont(locale: string, text: string): Promise<str
   return fontModule ? loadFontForText(fontModule, "700", text) : null;
 }
 
+/** Display fonts of the v2 caption styles, keyed by the first family in the stack. */
+async function displayFontModule(family: string): Promise<GoogleFontModule | null> {
+  switch (family) {
+    case "Inter": return import("@remotion/google-fonts/Inter");
+    case "Montserrat": return import("@remotion/google-fonts/Montserrat");
+    case "Poppins": return import("@remotion/google-fonts/Poppins");
+    case "Outfit": return import("@remotion/google-fonts/Outfit");
+    case "Anton": return import("@remotion/google-fonts/Anton");
+    case "Bebas Neue": return import("@remotion/google-fonts/BebasNeue");
+    case "Archivo Black": return import("@remotion/google-fonts/ArchivoBlack");
+    case "Bangers": return import("@remotion/google-fonts/Bangers");
+    default: return null;
+  }
+}
+
+/** The closest weight the font actually ships (single-weight display fonts are 400). */
+export function nearestFontWeight(available: string[], wanted: number): string | null {
+  const weights = available.map(Number).filter(Number.isFinite);
+  if (!weights.length) return null;
+  return String(weights.reduce((best, weight) => (Math.abs(weight - wanted) < Math.abs(best - wanted) ? weight : best)));
+}
+
 /**
- * Most caption styles name Inter first. Without loading it, Lambda's headless
- * Chrome silently renders a fallback font that differs from the preview.
+ * Load the style's Latin font. Without it, Lambda's headless Chrome silently
+ * renders a fallback font that differs from the preview. Legacy styles use
+ * Inter (unchanged behaviour); v2 styles add a few display fonts.
  */
 export async function loadLatinCaptionFont(
   fontFamily: string,
   fontWeight: number,
   text: string,
 ): Promise<void> {
-  if (!/\bInter\b/.test(fontFamily)) return;
-  const weight = String(Math.min(900, Math.max(100, Math.round(fontWeight / 100) * 100)));
-  await loadFontForText(await import("@remotion/google-fonts/Inter"), weight, text);
+  const family = fontFamily.split(",")[0]?.trim().replace(/^["']|["']$/g, "") ?? "";
+  if (family === "Inter" || /^Inter\b/.test(family) || (!family && /\bInter\b/.test(fontFamily))) {
+    const weight = String(Math.min(900, Math.max(100, Math.round(fontWeight / 100) * 100)));
+    await loadFontForText(await import("@remotion/google-fonts/Inter"), weight, text);
+    return;
+  }
+  const fontModule = await displayFontModule(family);
+  if (!fontModule) {
+    // Stacks that merely mention Inter later still load it (legacy behaviour).
+    if (/\bInter\b/.test(fontFamily)) {
+      const weight = String(Math.min(900, Math.max(100, Math.round(fontWeight / 100) * 100)));
+      await loadFontForText(await import("@remotion/google-fonts/Inter"), weight, text);
+    }
+    return;
+  }
+  const weight = nearestFontWeight(Object.keys(fontModule.getInfo().fonts.normal ?? {}), fontWeight);
+  if (weight) await loadFontForText(fontModule, weight, text);
 }

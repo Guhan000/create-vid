@@ -4,6 +4,7 @@ import { getCreditAccount, getBillingAccess } from "@/lib/billing/server";
 import { startServerTimer } from "@/lib/perf/server-timing";
 import { getRequestAuth } from "@/lib/supabase/server";
 import { resolvePipelineVersion } from "@/lib/video-workflow/pipeline-version";
+import { aiModesEnabledFor } from "@/lib/video-workflow/ai-modes";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -39,6 +40,7 @@ export default async function DashboardLayout({
       credits={credits}
       isSubscribed={Boolean(account?.plan_id)}
       pipelineVersion={user ? resolvePipelineVersion(user.id) : 1}
+      aiModesEnabled={aiModesEnabledFor(user?.id)}
     >
       <BillingAccessBoundary access={access}>{children}</BillingAccessBoundary>
     </DashboardShell>

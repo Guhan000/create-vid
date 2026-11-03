@@ -1,4 +1,5 @@
-import { ElevenLabsClient } from "@elevenlabs/elevenlabs-js";
+import type { ElevenLabsClient } from "@elevenlabs/elevenlabs-js";
+import { createElevenLabsClient } from "./client";
 import type { TranscriptionStepResult, TranscriptWord } from "@/lib/captions/types";
 import { retriableStepError } from "@/lib/video-workflow/errors";
 
@@ -8,12 +9,12 @@ import { retriableStepError } from "@/lib/video-workflow/errors";
  */
 export const ELEVEN_STT_MODEL = "scribe_v2";
 
-function getClient(): ElevenLabsClient {
+async function getClient(): Promise<ElevenLabsClient> {
   const apiKey = process.env.ELEVENLABS_API_KEY?.trim();
   if (!apiKey) {
     throw new Error("Missing ELEVENLABS_API_KEY for speech-to-text.");
   }
-  return new ElevenLabsClient({ apiKey, timeoutInSeconds: 150, maxRetries: 1 });
+  return await createElevenLabsClient({ apiKey, timeoutInSeconds: 150, maxRetries: 1 });
 }
 
 function toTranscriptWord(
@@ -51,7 +52,7 @@ export async function transcribeAudioFromUrl(params: {
   /** Narration must contain speech; presenter clips may legitimately be silent. */
   requireSpokenWords?: boolean;
 }): Promise<TranscriptionStepResult> {
-  const client = getClient();
+  const client = await getClient();
 
   const response = await client.speechToText.convert({
     modelId: ELEVEN_STT_MODEL,

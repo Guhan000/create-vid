@@ -26,6 +26,8 @@ export type VideoHistoryItem = {
   prompt: string;
   status: VideoGenerationStatus;
   currentStep: VideoGenerationStep | null;
+  /** Set while a running video waits in the capacity queue. */
+  queue: import("@/app/dashboard/components/shared/queue-status").VideoQueueInfo | null;
   errorMessage: string | null;
   thumbnailUrl: string | null;
   videoUrl: string | null;

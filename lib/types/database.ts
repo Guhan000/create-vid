@@ -28,8 +28,26 @@ export type VideoGenerationFamilyId =
   | "fake_text"
   | "reddit_text"
   | "avatar"
-  | "talking_character";
+  | "talking_character"
+  /** No voiceover: a stitched film with the video model's own dialogue and sound. */
+  | "ai_film"
+  /** One 1-15s clip from a chosen Replicate model. */
+  | "ai_clip";
 export type VideoGenerationStatus = "running" | "completed" | "failed";
+
+/**
+ * Capacity queue: where a running generation is waiting for a provider slot
+ * (see lib/video-workflow/queue.ts). Null while it works.
+ */
+export type VideoGenerationQueueState = {
+  gate: import("@/lib/video-workflow/queue").VideoQueueGate;
+  /** 1 = next in line. */
+  position: number;
+  /** Rough wait from recent slot hold times; null until measured. */
+  etaSeconds: number | null;
+  /** When this state was written (ISO). */
+  updatedAt: string;
+};
 export type VideoGenerationStep =
   | "scripting"
   | "voicing"
@@ -70,6 +88,10 @@ export type VideoGenerationTransformPresetId =
   | "punch_zoom"
   | "handheld_sway";
 export type VideoGenerationDuration = 30 | 60 | 90;
+/** Stored duration: 30/60/90 for every family; AI Clip rows also allow 1-15s. */
+export type VideoGenerationStoredDuration =
+  | VideoGenerationDuration
+  | import("@/lib/ai-clip/settings").AiClipDurationSeconds;
 /** How the target duration was chosen: by the user, or estimated from the brief. */
 export type VideoGenerationDurationMode = "fixed" | "auto";
 /** 1 = legacy pipeline, 2 = quality pipeline. Fixed per row at insert. */
@@ -184,7 +206,8 @@ export type VideoGenerationSceneVideo = {
   modelId: string;
   contentType: VideoContentType;
   durationSeconds: number;
-  resolution: "720p" | "768p" | "1080p";
+  /** "480p": AI Clip models offer it (Seedance, Wan, Grok). */
+  resolution: "720p" | "768p" | "1080p" | "480p";
   /** Pipeline v2: generated ambient sound (not speech), mixed low under narration. */
   ambientAudio?: boolean;
   upscaled?: boolean;
@@ -266,10 +289,13 @@ export type VideoGenerationRow = {
   status: VideoGenerationStatus;
   current_step: VideoGenerationStep | null;
   error_message: string | null;
+  /** Set together while waiting at a capacity gate; the database clears both when status leaves "running". */
+  queue_state: VideoGenerationQueueState | null;
+  queued_at: string | null;
 
   prompt: string;
   script_mode: boolean;
-  duration_seconds: VideoGenerationDuration;
+  duration_seconds: VideoGenerationStoredDuration;
   aspect: VideoGenerationAspectId;
   generator_family: VideoGenerationFamilyId;
   video_type: VideoGenerationVideoTypeId | null;
@@ -298,6 +324,12 @@ export type VideoGenerationRow = {
   character_format: import("@/lib/character-story/settings").CharacterFormat | null;
   story_settings: import("@/lib/character-story/settings").StorySettings | null;
   story_plan: import("@/lib/character-story/prepare").PersistedStoryPlan | null;
+  /** AI Film inputs (family "ai_film"); null for every other family. */
+  ai_film_settings: import("@/lib/ai-film/settings").AiFilmSettings | null;
+  /** AI Film shot plan, written by the pipeline. */
+  ai_film_plan: import("@/lib/ai-film/plan-types").AiFilmPlan | null;
+  /** AI Clip inputs (family "ai_clip"); null for every other family. */
+  ai_clip_settings: import("@/lib/ai-clip/settings").AiClipSettings | null;
   transition_sound: boolean;
   hook_overlay: boolean;
 
@@ -385,6 +417,8 @@ export type VideoGenerationInsert = Pick<
       | "genre"
       | "character_format"
       | "story_settings"
+      | "ai_film_settings"
+      | "ai_clip_settings"
       | "transition_sound"
       | "hook_overlay"
       | "credit_cost"

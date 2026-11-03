@@ -3,7 +3,8 @@
 Quality pipeline, built in phases. Done: Phase 1 (foundation + Remotion polish),
 Phase 2 (natural duration), Phase 3 (UGC/3D single take), Phase 4 (Full AI on
 Pro), Phase 5 (continuity), Phase 6 (genres, styles, scripts) and Phase 8
-(credits, music choice, copy). Phase 7 (AI Clip) is out of scope for now. Everything is behind a per-row `pipeline_version`; v1 output is unchanged.
+(credits, music choice, copy). The no-voiceover AI Film and AI Clip modes
+(2026-11-02) have their own section below. Everything is behind a per-row `pipeline_version`; v1 output is unchanged.
 
 ## Phase 1: what changed (v2 rows only)
 - **Paired transitions** (`lib/remotion/presentations.ts`): outgoing and incoming
@@ -243,6 +244,153 @@ about 30s of Pro Reference plus references, TTS/STT), so margin stays around 65%
 
 **Retry from history** keeps the Story format and inputs; the shot plan is made fresh.
 
+## Captions v2 (phase 2 branch, v2 rows only)
+Every v2 video type (Faceless, Gameplay, UGC, 3D) uses the new caption look.
+v1 rows and the v1 picker are unchanged: the v1 render test stays byte-identical.
+
+**Look and position:**
+- Bottom placement sits at 83% (v1: 76%).
+- Styles keep their own colours, boxes and layers; v2 no longer flattens them.
+
+**Spoken-word highlight** (`caption_settings.highlightMode`; picker labels Off / Text / Box):
+- `off`: no highlight. Every word stays in the text colour, key-word emphasis included.
+- `color` ("Text"), the default: the word eases into the highlight colour and scales up slightly.
+- `background` ("Box"): a box fades in behind the word.
+- Picker rows:
+  - Text: "Spoken word color" (`highlightColor`).
+  - Box: "Box color" (`boxColor`) plus "Spoken word color" for the word inside
+    the box (`auto` = readable contrast).
+  - Always: "All words color" (`textColor`, `auto` = the style's own). There is
+    no hidden "More".
+- Settings saved before `boxColor` existed used the highlight swatch for the box.
+
+**Opening title card retired (2026-11-02):** `hookText` is always null, and new
+rows store `hook_overlay = false`. The form toggle is removed. The
+`HookOverlay` component stays in the composition but is never fed.
+- `highlightColor` is `auto` (the style's accent) or a hex.
+- Settings saved without a mode render as `background` with the old box
+  colour, so earlier v2 rows keep their look.
+
+**Motion** (`remotion/CaptionV2.tsx`):
+- Entrances per style: pop, bounce, slide, blur, fade, or a word-by-word reveal.
+- A short fade-and-lift exit, so chunks hand over smoothly.
+- The highlight eases in over 3 frames and back out after the word ends.
+- Long words scale less, so they never touch their neighbours.
+
+**Layers:** stacked 3D shadow, glow, gradient fill, word boxes and chunk bubbles.
+
+**9 new styles** (`v2Only`, hidden from the v1 picker): Spotlight (the v2
+default), Glow pop, Retro 3D, Gradient, Bubble, Word reveal, Cinematic, Bold
+box and Comic.
+- Their Google Fonts (Montserrat, Poppins, Outfit, Anton, Bebas Neue, Archivo
+  Black, Bangers) load in both the render and the picker preview.
+
+**Defaults for new v2 videos:**
+- Faceless and Gameplay: Spotlight, Small size, colour highlight.
+- UGC and 3D: captions still Off by default; the same settings apply when turned on.
+
+**v1 safety:** a v1 request that names a v2-only style is stored as `tiktok`
+(`captionStyleForPipeline`, also applied on retry).
+
+**Picker** (`CaptionPickerV2`): one screen with a live preview (the real
+caption component on a simulated clock), the style grid, Position, Size, the
+spoken-word mode and colour, and text colour under "More".
+
+**Deploy:** captions are part of the Remotion composition, so redeploy the
+Remotion site (dev and prod). There is no migration (`caption_settings` is jsonb).
+
+## AI Film + AI Clip (no voiceover, 2026-11-02)
+Two new create modes, next to Faceless. All sound comes from the video model itself: no ElevenLabs narration, no music track. Faceless "Full AI Video" is now shown as **Animated AI Scenes** (display only; `video_type 'full_ai'` is unchanged).
+
+Rows use `generator_family` `'ai_film'` / `'ai_clip'`, always `pipeline_version = 2`. Migration: `20261102120000_ai_film_and_clip.sql`:
+- adds the two families;
+- allows 1-15s `duration_seconds` for `ai_clip` only;
+- adds the `ai_film_settings`, `ai_film_plan` and `ai_clip_settings` jsonb columns.
+
+Both modes sit behind `VIDEO_AI_MODES=off|allowlist|on` + `VIDEO_AI_MODES_USER_IDS`. The Next app reads it: tabs, home cards, pages, actions and the upload route. The Workers never read it.
+
+**Images** (`POST /api/references`):
+- **Who:** signed-in, same-origin and flag-gated only.
+- **Checks:** JPG/PNG/WebP detected from the bytes, still images only, ≤10 MB, 300-4096 px per side, aspect 2:5-5:2.
+- **Rate limit:** 12/min and 150/day per user (the `consume_tool_rate_limits` RPC).
+- **Storage:** `references/{userId}/{uuid}.{ext}` in R2.
+- **Before charging:** create actions re-verify every key: it must be the caller's own and exist in R2 (`lib/references/validate.ts`), and URLs are rebuilt server-side.
+
+**AI Film** (`lib/ai-film/*`; both orchestrators branch before any narrated step):
+1. **Plan:** `prepare_ai_film`, with one planner call and a deterministic fallback. It writes:
+   - whole-second shots of 5-15s that sum exactly to 30/60/90;
+   - every count from the brief kept verbatim ("10 skeletons" → ten in every shot that shows them);
+   - at most one spoken line per shot, with a delivery cue and ≤ 1.6 × (s − 1.5) words;
+   - group screams and cheers in the shot's sound, not as dialogue;
+   - a fixed voice card per speaker.
+
+   A reference-free film with a recurring subject gets one FLUX 2 Max sheet. If the sheet fails, the film continues without it.
+2. **Keyframes:** one per shot (`generate_scene_image`; FLUX 2 Pro for High, Max for Ultra), conditioned on that shot's references or the sheet. A flagged keyframe follows the shared v2 fallback: neutral rewrite → same model without references → FLUX 2 Max at `safety_tolerance: 5` → FLUX Schnell (last resort).
+3. **Shots:** `generate_ai_film_video`, run one at a time and paced 12s apart.
+   - **Model:** a shot with references uses Pro Reference; a shot without uses Pro. 768p cost mode; Ultra upscales to 1080p.
+   - **Prompt rewriting:** "Natural" voice style keeps it on (turbo). "Expressive" turns it off on dialogue shots only (livelier, may add music).
+   - **Audio check:** a dialogue shot under 60% of its line heard is re-rolled once (new seed, new job key) and the better take is kept. A stray voice in a sound-only shot is re-rolled once, then played at ambient level.
+4. **Render:** the render input gets `aiFilm: true`:
+   - windows equal the planned seconds (the ~0.3s clip tails are cut), so the film is exactly the target length;
+   - clips play unmuted at 1×, with hard cuts, no hook, no music;
+   - optional captions come from the final clips (`transcribe_final_scene_videos`).
+   No Remotion component changed, so no Lambda redeploy.
+5. **Credits:** 30s 550 (High) / 950 (Ultra); 60s ×2; 90s ×3; captions are extra. Rate card `2026-11-02-ai`. Margin is about 63% baseline at the lowest credit value.
+6. **Length:** the form leads with **Auto** like the other create forms (`estimateAutoDuration`, mode `ai_film`). The user confirms the picked length and its cost before anything is charged; the row stores `duration_mode = 'auto'`. The film is cut to exactly that length.
+7. **Form layout:** same as the other create forms. The right rail (and the Preview drawer below xl) plays a sample: `sample-video/ai-film.mp4` and `sample-video/ai-clip.mp4` in the dashboard asset bucket (`NEXT_PUBLIC_DASHBOARD_ASSET_BASE_URL`, default `https://media.creatvid.com/assets`). Until those are uploaded, the player shows "Sample video unavailable".
+8. **Next episode:** `?from=<completed film>` reuses the references, look, format and dialogue language with a new prompt; the row stores `seriesFromId`. `&as=retry` refills every setting. The new episode keeps the same cast (`prepare_ai_film` → `loadSeriesCast`):
+   - **Planner input:** the previous title and synopsis, the speakers' names, the recurring subject, and the keyframe prompts of the shots that show the cast.
+   - **Voices:** a returning speaker's name is normalised to the series spelling and their **voice card is reused word for word**.
+   - **Look, no references:** the recurring subject is kept, so the **previous sheet is reused** (no new drawing).
+   - **Cast frames:** `plan.series.images` holds up to 2 previous keyframes, speaking shots first. Every keyframe without user references is conditioned on the sheet plus these frames, for identity only (not pose, background or composition).
+   - **Limits:** voices come from the voice description, not a voice sample, so they are close but not bit-identical. Reference images remain the strongest way to lock a look.
+9. **Dialogue language** (`lib/ai-film/language.ts`; `ai_film_settings.language`, BCP-47, default `en-US`; no migration):
+   - **Offered:** the same 80+ languages as Faceless narration (`NARRATION_LANGUAGE_CANDIDATES`), in the form's "Dialogue language" picker. The owner confirmed native Tamil dialogue on Replicate (2026-11-02). Episodes keep the series' language.
+   - **Planner:** a "DIALOGUE LANGUAGE: Tamil (தமிழ்), locale ta-IN" block tells it to write every line in natural spoken Tamil in its own script, with no transliteration and no English mixed in. Quoted lines from the brief are translated, and all other fields stay English. Voice cards add "speaks <Language> with a native accent".
+   - **Line length:** budget = 1.6 words/s × (that language's narration rate ÷ English's) × (s − 1.5). English is unchanged (Tamil 7s → 5 words).
+   - **Shot prompt:** `says in <Language>, <delivery>: "<line>"`, plus `Spoken language: Tamil (தமிழ்). <Name> says this exact Tamil line word for word with native pronunciation…`.
+   - **Speech check:** non-English shots are transcribed with that language code. Lines are compared by segmenter words, keeping vowel signs, or by character for Chinese/Japanese.
+   - **Captions:** use the language (`narrationLocale` / `languageCode`). English films keep auto-detected transcripts exactly as before.
+   - **Spot checks:** p-video-2-pro publishes no dialogue language list. `node --env-file=.env.local scripts/test-ai-film-languages.mjs --langs ta,ja,ar` (≈$0.18 per language) checks individual languages.
+
+**AI Clip** (`lib/ai-clip/*`):
+- **Lineup** (`models.ts`, inputs verified against the Replicate schemas in `docs/ai-clip/model-schemas.json`), USD/s:
+
+  | Model | Length | Resolutions | Images |
+  |---|---|---|---|
+  | Seedance 2.0 | 4-15s | 480/720/1080p: .08/.18/.45 | start+end, **or** ≤3 refs (`[ImageN]`) |
+  | Seedance 2.0 Fast | 4-15s | 480/720p: .07/.15 | same |
+  | Kling 4.0 | 3-15s | 720/1080p: .157/.235 | start+end+≤3 refs (`@image_N`, numbered after the frames) |
+  | Wan 3 | 2-15s | 480/720/1080p: .025/.05/.10 | start |
+  | Grok Imagine | 1-15s | 480/720p: .05 | start |
+  | P-Video 2 | 1-15s | 720/1080p: .025/.05 | start+end |
+
+- **Prompt:** sent word for word. The only addition is one reference-pointer line when references are attached and the prompt doesn't already use the model's syntax. Every model makes its own sound; none has an audio off switch.
+- **Length:** 1-15s for every model. Below a model's minimum, the clip is generated at the minimum and a quick render trims it (`exactSeconds`, 30fps, 1×).
+- **Credits:** `max(50, ceil5(usd/s × generated s × 400))`, +10 for the trim. Images never change the price.
+- **Pipeline:** `generate_ai_clip_video` runs the model (resumable job key `ai-clip:<model>:<res>:d<s>`) and streams the clip into R2 with a byte count. `persist_ai_clip` then either completes the row directly (no render) or moves it to rendering for the trim.
+- **Provider cost:** now counts any priced model, not only Pruna.
+
+**Projects (all modes):**
+- **Download:** links straight to `video_url`, as before. Rendered videos are the Remotion Lambda output: on S3, with `downloadBehavior: download`, so the browser saves them; note `video_object_key` is the S3 key, not an R2 key. Untrimmed AI Clips are stored on R2 and are uploaded with `Content-Disposition: attachment` for the same reason, since browsers ignore `<a download>` cross-origin. Clips stored before 2026-11-02 open in the player instead.
+- **Missing poster:** a finished video with no image (e.g. an AI Clip without a start frame) shows its own first frame as the tile poster. It loads once the tile is near the viewport.
+
+**Retry and next:** the Projects menu offers Try again on failed AI rows, Make next episode on finished films, and Make another clip on finished clips. History `retryVideoGeneration` re-runs the same create functions, so every image is re-verified.
+
+**Known limits / watch items:**
+- `provider_cost_usd` doesn't count re-rolled AI Film takes or the subject sheet (it undercounts slightly).
+- 1-2s clips may be shorter than some platforms accept for auto-post. Watch the first scheduled posts.
+- Unused uploaded images stay in R2 (no cleanup rule yet). Next episodes reuse their URLs.
+- The planner fallback (if the LLM fails) makes a no-dialogue film from the brief.
+
+**Owner steps for AI Film + AI Clip (in order):**
+1. **Dev migration** (done 2026-11-02): run the verification SQL at the bottom of `20261102120000_ai_film_and_clip.sql`.
+2. **Dev env** (Next app only): `VIDEO_AI_MODES=allowlist`, `VIDEO_AI_MODES_USER_IDS=<your user id>`. Restart.
+3. **Workers:** run `npm run video-executor:check` (dry-run bundle). Deploy the **executor Worker first, then the workflow Worker** (both run new actions). No Remotion deploy.
+4. **Test on dev** (see Verify → AI modes).
+5. **Prod:** run the same migration in the prod SQL editor **before** merging. Merge to `main` (Cloudflare build). In the Cloudflare dashboard, set `VIDEO_AI_MODES=allowlist` + your id, deploy the executor then the workflow Worker, verify one film and one clip, then set `on`.
+6. **Rollback:** set `VIDEO_AI_MODES=off`. The tabs, pages, actions and uploads close; in-flight jobs finish; nothing else changes.
+
 ## Owner steps (in order)
 1. **Migrations** (SQL editor, dev first, then prod before merging):
    `supabase/migrations/20261101120000_pipeline_v2_foundation.sql`, then
@@ -270,6 +418,25 @@ about 30s of Pro Reference plus references, TTS/STT), so margin stays around 65%
    - Optional previews: `node scripts/generate-pruna-voice-previews.mjs https://<portrait>`
      (~$2), then upload the MP3s to `voice-previews/pruna/`. The picker
      works without them; it says previews aren't available yet.
+   - **ElevenLabs voice list + previews** (capacity phase 1): the picker reads
+     `voice-previews/elevenlabs/catalog.json` and plays one English MP3 per
+     voice from R2; it never calls ElevenLabs TTS. Run
+     `node --env-file=.env.prod scripts/generate-elevenlabs-voice-previews.mjs`
+     (the production account's key; one request at a time, a few cents), then
+     run the printed upload commands: MP3s first, catalog last. Re-run after
+     adding or removing voices in ElevenLabs. Until the catalog exists the
+     picker uses the live voice list, and voices without an R2 clip fall back
+     to ElevenLabs' hosted sample.
+   - **Music previews** (capacity phase 1): the picker plays the library MP3
+     straight from R2 (`musicPreviewUrl`, host `NEXT_PUBLIC_MUSIC_LIBRARY_BASE_URL`
+     or media.creatvid.com); there is no preview route and music is never
+     composed on demand. A missing file shows "No preview is available for this
+     track yet." Check with
+     `node --env-file=.env.prod scripts/prewarm-music-previews.mjs` (report
+     only, free: lists missing and short files); add `--upload` to compose the
+     missing tracks, or `--replace-short` to also replace files shorter than
+     80% of their catalog length (the old 10s previews). "Library track"
+     background music loops this same file under the whole video.
 
 6. **Style thumbnails** (Phase 6): `REPLICATE_API_TOKEN=... node scripts/generate-style-thumbnails.mjs`
    (~$0.30), then upload the WebPs to `video-style/`. Until then the new style
@@ -279,6 +446,24 @@ about 30s of Pro Reference plus references, TTS/STT), so margin stays around 65%
    copy listed under Phase 8.
 
 ## Verify
+- AI modes (allowlisted account), with `npm run test:ai-modes` passing first:
+  - **AI Film, no references, 30s, Dialogue + Natural:**
+    - exactly 30.0s;
+    - each planned line audible and in sync, with one voice per character;
+    - "10 skeletons…" shows ten;
+    - 550 credits charged, and `provider_cost_usd` set.
+  - **AI Film, with 2 references (character + place), 60s Ultra with captions:**
+    - the characters match their references;
+    - 1080p;
+    - captions follow the spoken lines.
+  - **Make next episode** on that film: the story continues; the references and look are reused.
+  - **Sound effects only** film: no voices (group screams still play).
+  - **AI Clip:**
+    - Seedance 2.0 at 5s 720p: 360 credits, sound present.
+    - Kling at 2s with a start frame: made at 3s, trimmed to exactly 2s, 295 credits, aspect follows the image.
+    - Wan 3 at 1080p: sharp, cheap.
+    - Grok at 1s.
+  - **Failures:** a deliberately flagged prompt fails the row and refunds the credits.
 - `npm run test:pipeline-v2` (unit), `npm run test:video-render` (real Chromium:
   24fps paired whip-slide and hook card), plus the existing suites.
 - `npm run test:pipeline-v2` also runs `tests/video-script/natural-duration.test.mjs`.
@@ -298,3 +483,51 @@ about 30s of Pro Reference plus references, TTS/STT), so margin stays around 65%
     CreatVid voices speak each supported language.
   - Full AI clips are sharp 768p (1080p on Ultra) with soft ambient sound.
   - `provider_cost_usd` matches the Replicate dashboard.
+
+## Capacity queue (provider gates)
+
+Phased plan: 1 previews from R2, 2 queue columns + timeout backstop,
+3 coordinator (shadow), 4 enforcement + plan priority, 5 Lambda/Replicate
+gates + slower Replicate polling, 6 dashboard UI, 7 load test + rollout.
+
+- **Coordinator:** `VideoCapacityCoordinator` Durable Object (one "global"
+  instance) in the `creatvid-video-workflow` Worker, binding `VIDEO_CAPACITY`.
+  Ledger logic: `lib/video-workflow/capacity.ts`.
+- **Gates** (limits are Worker vars in `wrangler.video-workflow.jsonc`):
+
+  | Gate | Steps | Limit |
+  |---|---|---|
+  | `voice` | `generate_voice` (v3/v4 = 2 units, Turbo timed speech = 1), `reconcile_narration_timing` (2), AI-composed `generate_music` (2) | `VIDEO_CAPACITY_VOICE_UNITS` 10 = ElevenLabs Creator (Pro: 20) |
+  | `transcription` | `transcribe_voice`, `transcribe_presenter_take`, `transcribe_final_scene_videos` | `VIDEO_CAPACITY_TRANSCRIPTION_SLOTS` 15 |
+  | `render` | one Lambda render attempt, trigger through finish; units = frames / 120 + 1 | `VIDEO_CAPACITY_RENDER_UNITS` 800 (AWS 1000) |
+  | `media` | every Replicate start (images, clips, takes, shots; plan sheets = 3); a rate, not a held slot | `VIDEO_CAPACITY_MEDIA_PER_MINUTE` 300 (Replicate 600) |
+
+  Library music is not gated; the short STT checks inside AI Film / 3D Story
+  shots are not gated (they use the spare transcription headroom).
+- **Mode** (`VIDEO_CAPACITY_MODE`): `shadow` takes and returns slots but never
+  waits (logs `video_capacity_would_wait`); `on` makes a step wait its turn;
+  `off` skips the coordinator. Coordinator or bookkeeping errors always fail
+  open: the video carries on.
+- **Order when waiting (`on`):** plan rank (Ultra Meter 1 5, Ultra Pro 4,
+  Pro 3, Creator 2, Starter/Standard 1, no plan 0), +1 per 5 minutes waited,
+  then arrival. Strict: a smaller request never jumps one waiting for room.
+  A user over their own cap (voice calls at once: Starter 1, Creator 2,
+  Pro 3, Ultra 5, at most pool - 1) waits without blocking others. A waiter
+  that stops asking for 5 minutes leaves the line.
+- **While waiting:** the generation row gets `queue_state` (gate, position,
+  etaSeconds) + `queued_at`; the step sleeps 10-60s between asks. After 60
+  minutes in line it fails with `queue_timeout` (refunded). The credit
+  scheduler backstop catches waits whose workflow died (70 minutes).
+- **Only new videos:** `/start` stamps `capacityGates: true`; instances created
+  before the deploy never run the slot steps.
+- **Watching:** Worker logs `video_capacity_queued`, `video_capacity_acquire`,
+  `video_capacity_release` (`heldMs`), `video_capacity_fail_open`. Totals,
+  waiting counts, average hold and wait times:
+  `curl -H "Authorization: Bearer $VIDEO_WORKFLOW_TRIGGER_SECRET" "$VIDEO_WORKFLOW_URL/capacity"`.
+- **Replicate polling:** 3s for video models and takes, 2s for images (was
+  0.8-1.5s), so 100+ jobs in flight stay under Replicate's 3000 req/min.
+- **Deploy order:** executor (`npm run video-executor:deploy`, adds the
+  `get_capacity_profile` / `set_queue_state` / `clear_queue_state` actions),
+  then `npx wrangler deploy --dry-run --config wrangler.video-workflow.jsonc`
+  and `npm run video-workflow:deploy`. Run prod in `shadow` first; switch to
+  `on` after checking `/capacity`.

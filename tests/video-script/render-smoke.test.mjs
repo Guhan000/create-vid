@@ -442,6 +442,61 @@ try {
   assert.ok(sr > 170 && sg < 90, `speaking clip is 5 frames behind its sequence: frame 34 = clip frame 14 (red), got ${sr},${sg}`);
   assert.ok(gg > 170 && gr < 90, `then plays in real time: frame 37 = clip frame 17 (green), got ${gr},${gg}`);
   console.log("PASS real v2 story speaking clip: frozen through the transition lead-in, then in sync with the narration");
+  // v2 captions: Spotlight with a magenta colour highlight at the new 83%
+  // bottom position; the highlight moves word to word, the chunk fades out.
+  const captionStyles = await loadScriptModule("lib/captions/styles.ts");
+  const capRender = captionStyles.applyCaptionSettingsV2(captionStyles.getCaptionStyleById("spotlight").render,
+    { ...captionStyles.DEFAULT_CAPTION_SETTINGS_V2, highlightColor: "#FF00FF" });
+  const capProps = { ...DEFAULT_INPUT_PROPS, pipelineVersion: 2, aspect: "9:16", fps: 30, durationInFrames: 30,
+    scenes: [{ ...v2Still(1, 0, 30, "#1f2937") }],
+    captions: { styleId: "spotlight", size: "small", render: capRender,
+      chunks: [{ text: "HELLO WORLD", startFrame: 0, endFrame: 30, words: [
+        { text: "HELLO", startFrame: 0, endFrame: 15 }, { text: "WORLD", startFrame: 15, endFrame: 30 }] }] } };
+  const magenta = async (frameNumber) => {
+    const still = await renderStill({ serveUrl, browserExecutable,
+      composition: { ...composition, width: 1080, height: 1920, durationInFrames: 30, props: capProps }, inputProps: capProps,
+      frame: frameNumber, imageFormat: "png", logLevel: "error" });
+    const { data, info } = await sharp(still.buffer).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    let count = 0, sumX = 0, sumY = 0;
+    for (let y = 0; y < info.height; y += 2) for (let x = 0; x < info.width; x += 2) {
+      const i = (y * info.width + x) * 3;
+      if (data[i] > 200 && data[i + 1] < 90 && data[i + 2] > 200) { count++; sumX += x; sumY += y; }
+    }
+    return { count, x: count ? sumX / count : 0, y: count ? sumY / count / info.height : 0 };
+  };
+  const first = await magenta(9);
+  const second = await magenta(23);
+  const leaving = await magenta(29);
+  assert.ok(first.count > 50 && second.count > 50, `the spoken word is drawn in the highlight colour (${first.count}, ${second.count})`);
+  assert.ok(Math.abs(first.y - 0.83) < 0.05 && Math.abs(second.y - 0.83) < 0.05, `bottom captions sit at ~83% (${first.y.toFixed(3)}, ${second.y.toFixed(3)})`);
+  assert.ok(second.x > first.x + 40, `the highlight moves to the next word (x ${first.x.toFixed(0)} → ${second.x.toFixed(0)})`);
+  assert.ok(leaving.count < second.count * 0.7, `the chunk fades out at its end (${second.count} → ${leaving.count})`);
+  console.log("PASS real v2 captions: colour highlight at 83%, moves word to word, smooth exit");
+  // Highlight Off: no word is ever tinted, not even a key-emphasis word.
+  const offRender = captionStyles.applyCaptionSettingsV2(captionStyles.getCaptionStyleById("spotlight").render,
+    { ...captionStyles.DEFAULT_CAPTION_SETTINGS_V2, highlightMode: "off", highlightColor: "#FF00FF" });
+  capProps.captions = { ...capProps.captions, render: offRender,
+    chunks: [{ ...capProps.captions.chunks[0], words: capProps.captions.chunks[0].words.map((word, i) => ({ ...word, emphasis: i === 1 })) }] };
+  const plain = await magenta(23);
+  assert.equal(plain.count, 0, `highlight off leaves every word in the text colour (${plain.count} magenta px)`);
+  console.log("PASS real v2 captions: highlight Off keeps every word plain, key words included");
+  // Box mode: the chosen box colour (green) behind the spoken word, whose
+  // letters use the chosen spoken-word colour (magenta).
+  const boxRender = captionStyles.applyCaptionSettingsV2(captionStyles.getCaptionStyleById("spotlight").render,
+    { ...captionStyles.DEFAULT_CAPTION_SETTINGS_V2, highlightMode: "background", boxColor: "#00FF00", highlightColor: "#FF00FF" });
+  capProps.captions = { ...capProps.captions, render: boxRender };
+  const boxStill = await renderStill({ serveUrl, browserExecutable,
+    composition: { ...composition, width: 1080, height: 1920, durationInFrames: 30, props: capProps }, inputProps: capProps,
+    frame: 23, imageFormat: "png", logLevel: "error" });
+  const boxPixels = await sharp(boxStill.buffer).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  let green = 0, pink = 0;
+  for (let i = 0; i < boxPixels.data.length; i += 6) {
+    const [r, g, b] = [boxPixels.data[i], boxPixels.data[i + 1], boxPixels.data[i + 2]];
+    if (g > 200 && r < 90 && b < 90) green++;
+    if (r > 200 && g < 90 && b > 200) pink++;
+  }
+  assert.ok(green > 500 && pink > 50, `box colour and spoken-word colour both drawn (green ${green}, magenta ${pink})`);
+  console.log("PASS real v2 captions: Box mode draws the chosen box colour and spoken-word colour");
   // Genre film grain: a flat red frame gains visible pixel noise; none without grain.
   const grainVariance = async (grade) => {
     const grainProps = { ...DEFAULT_INPUT_PROPS, pipelineVersion: 2, aspect: "16:9", fps: 30, durationInFrames: 10, grade,

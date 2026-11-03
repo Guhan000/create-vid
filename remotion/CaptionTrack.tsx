@@ -11,6 +11,7 @@ import { useEffect, useState } from "react";
 import { captionIsRtl, captionLanguage } from "../lib/captions/locale";
 import { loadCaptionFont, loadLatinCaptionFont } from "./caption-font";
 import { CaptionChunkView } from "./Caption";
+import { CaptionChunkV2View } from "./CaptionV2";
 
 /**
  * Finds the chunk containing the current frame and renders it. Drawing one
@@ -24,7 +25,9 @@ export const CaptionTrack: React.FC<{
   size?: CaptionSize;
 }> = ({ chunks, render, locale, size = "standard" }) => {
   const frame = useCurrentFrame();
-  const { width, height } = useVideoConfig();
+  const { width, height, fps } = useVideoConfig();
+  const v2 = render.version === 2;
+  const [fontsReady, setFontsReady] = useState(false);
   const aspect = width > height ? "16:9" : width === height ? "1:1" : "9:16";
   const layout = captionLayout(aspect, size);
   const [fontFamily, setFontFamily] = useState<string | null>(null);
@@ -41,7 +44,10 @@ export const CaptionTrack: React.FC<{
       locale ? loadCaptionFont(locale, text).catch(() => null) : Promise.resolve(null),
       loadLatinCaptionFont(render.fontFamily, render.fontWeight, text).catch(() => undefined),
     ]).then(([scriptFont]) => {
-      if (active) setFontFamily(scriptFont);
+      if (active) {
+        setFontFamily(scriptFont);
+        setFontsReady(true);
+      }
       continueRender(fontHandle);
     });
     return () => {
@@ -60,6 +66,18 @@ export const CaptionTrack: React.FC<{
   if (!active) {
     return null;
   }
+  // v2 measures word widths with the display font, so wait until it is loaded
+  // (the frame is held by delayRender until then).
+  if (v2 && !fontsReady) return null;
+  const chunkRender = fontFamily
+    ? {
+        ...render,
+        fontFamily,
+        fontWeight: 700,
+        letterSpacing: 0,
+        textTransform: "none" as const,
+      }
+    : render;
 
   return (
     <AbsoluteFill
@@ -84,24 +102,26 @@ export const CaptionTrack: React.FC<{
           boxSizing: "border-box",
         }}
       >
-        <CaptionChunkView
-          chunk={active}
-          frame={frame}
-          baseFontSize={layout.fontSizePx}
-          laneWidthPx={layout.laneWidthPx}
-          render={
-            fontFamily
-              ? {
-                  ...render,
-                  fontFamily,
-                  fontWeight: 700,
-                  letterSpacing: 0,
-                  textTransform: "none",
-                }
-              : render
-          }
-          locale={locale}
-        />
+        {v2 ? (
+          <CaptionChunkV2View
+            chunk={active}
+            frame={frame}
+            fps={fps}
+            baseFontSize={layout.fontSizePx}
+            laneWidthPx={layout.laneWidthPx}
+            render={chunkRender}
+            locale={locale}
+          />
+        ) : (
+          <CaptionChunkView
+            chunk={active}
+            frame={frame}
+            baseFontSize={layout.fontSizePx}
+            laneWidthPx={layout.laneWidthPx}
+            render={chunkRender}
+            locale={locale}
+          />
+        )}
       </div>
     </AbsoluteFill>
   );

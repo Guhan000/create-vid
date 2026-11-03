@@ -118,7 +118,7 @@ Nothing lighter than tertiary carries information. `text-disabled` is for disabl
 Semantic colors appear as text + tinted fill inside a Badge, Alert, or field message. Never as large fills.
 
 ### Category colors (allowed exceptions)
-- **Mode gradients** (Faceless blue, Avatar violet, Talking Character teal, Gameplay amber): only on 9:16 mode cards and
+- **Mode gradients** (Faceless blue, Avatar violet, Talking Character teal, Gameplay amber, AI Film crimson, AI Clip plum): only on 9:16 mode cards and
   mode thumbnails. Move them into tokens (`--cv-mode-*`); no hex literals in components.
 - **Channel colors** (YouTube, Instagram, TikTok): only a 8px dot or a platform glyph. Never fills or text.
 - **Avatar identity palette** (`--cv-avatar-1…5`: indigo, rose, teal, amber, violet): only as the background of a

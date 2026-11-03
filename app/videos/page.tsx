@@ -46,7 +46,7 @@ const FORMATS: { label: string; href: string; body: string; sample: Sample }[] =
 
 /** Which format fits which channel. Costs: one 60-second video with voice, music and captions. */
 const FIT: { label: string; bestFor: string; onScreen: string; cost: string }[] = [
-  { label: "Faceless", bestFor: "Explainers, history, money, stories", onScreen: "Narration over stock clips, animated AI images or AI video", cost: `${n(COST_60.stock)}-${n(COST_60.fullAiUltra)}` },
+  { label: "Faceless", bestFor: "Explainers, history, money, stories", onScreen: "Narration over stock clips, moving AI images or Animated AI Scenes", cost: `${n(COST_60.stock)}-${n(COST_60.fullAiUltra)}` },
   { label: "Gameplay", bestFor: "Reddit-style stories, confessions, facts", onScreen: "Narration and captions over licensed gameplay", cost: n(COST_60.gameplay) },
   { label: "UGC", bestFor: "UGC ads, product explainers, updates", onScreen: "A realistic AI creator speaking to camera", cost: `${n(COST_60.avatarHigh)}-${n(COST_60.avatarUltra)}` },
   { label: "3D character", bestFor: "Comedy, mascots, kids' education", onScreen: "A 3D animal, object or character speaking", cost: `${n(COST_60.characterHigh)}-${n(COST_60.characterUltra)}` },

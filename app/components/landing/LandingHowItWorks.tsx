@@ -43,7 +43,7 @@ function StyleVignette(): React.ReactElement {
         {[
           { name: "Stock", active: false },
           { name: "Moving", active: true },
-          { name: "Full AI", active: false },
+          { name: "AI Scenes", active: false },
         ].map((s) => (
           <div
             key={s.name}
@@ -140,7 +140,7 @@ const steps = [
   {
     n: "2",
     title: "Pick visuals, voice & format",
-    body: "Choose stock, moving image, or full AI video. Set the voice, captions, aspect ratio and length.",
+    body: "Choose stock, moving image or Animated AI Scenes. Set the voice, captions, aspect ratio and length.",
     grad: "var(--cv-mode-avatar)",
     Vignette: StyleVignette,
     delay: 0.12,

@@ -14,6 +14,8 @@ export const modeMeta: Record<
     href: "/dashboard/create/3d-character",
   },
   gameplay: { label: "Gameplay", gradientClass: "bg-cv-mode-gameplay", href: "/dashboard/create/gameplay" },
+  ai_film: { label: "AI Film", gradientClass: "bg-cv-mode-ai-film", href: "/dashboard/create/ai-film" },
+  ai_clip: { label: "AI Clip", gradientClass: "bg-cv-mode-ai-clip", href: "/dashboard/create/ai-clip" },
   fake_text: { label: "Fake text", gradientClass: "bg-cv-mode-talking-character", href: "/dashboard/create/3d-character" },
   reddit_text: { label: "Reddit story", gradientClass: "bg-cv-mode-gameplay", href: "/dashboard/create/gameplay" },
 };

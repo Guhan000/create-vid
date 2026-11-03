@@ -1,11 +1,14 @@
 "use client";
 
+import { useAiModesEnabled } from "@/app/dashboard/components/create/useAiModes";
 import { cn } from "@/lib/utils";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const videoModes = [
   { href: "/dashboard/create/faceless", label: "Faceless" },
+  { href: "/dashboard/create/ai-film", label: "AI Film", aiMode: true },
+  { href: "/dashboard/create/ai-clip", label: "AI Clip", aiMode: true },
   { href: "/dashboard/create/gameplay", label: "Gameplay" },
   { href: "/dashboard/create/ugc", label: "UGC" },
   { href: "/dashboard/create/3d-character", label: "3D Character" },
@@ -16,6 +19,14 @@ const MODE_SUBTITLES: { match: (path: string) => boolean; text: string }[] = [
   {
     match: (p) => p.startsWith("/dashboard/create/faceless"),
     text: "Narrated shorts from a topic - no camera, no editing",
+  },
+  {
+    match: (p) => p.startsWith("/dashboard/create/ai-film"),
+    text: "A short film with its own dialogue and sound - no voiceover",
+  },
+  {
+    match: (p) => p.startsWith("/dashboard/create/ai-clip"),
+    text: "One clip from the top AI video models, with its own sound",
   },
   {
     match: (p) => p.startsWith("/dashboard/create/gameplay"),
@@ -37,6 +48,8 @@ const MODE_SUBTITLES: { match: (path: string) => boolean; text: string }[] = [
 
 export function CreateVideoTabs(): React.ReactElement {
   const pathname = usePathname();
+  const aiModes = useAiModesEnabled();
+  const modes = videoModes.filter((mode) => !("aiMode" in mode) || aiModes);
   const subtitle = MODE_SUBTITLES.find((s) => s.match(pathname))?.text;
 
   return (
@@ -49,7 +62,7 @@ export function CreateVideoTabs(): React.ReactElement {
           aria-label="Video mode"
           className="cv-scroll-fade-x -mb-px flex min-w-0 items-stretch gap-4 sm:gap-6"
         >
-          {videoModes.map((mode) => {
+          {modes.map((mode) => {
             const active =
               pathname === mode.href || pathname.startsWith(`${mode.href}/`);
             return (

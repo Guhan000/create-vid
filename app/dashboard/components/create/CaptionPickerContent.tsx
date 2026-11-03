@@ -6,7 +6,7 @@ import { fitUnbrokenWordSize } from "@/lib/captions/fit-word-size";
 import {
   applyCaptionSettings,
   CAPTION_SIZES,
-  CAPTION_STYLES,
+  LEGACY_CAPTION_STYLES as CAPTION_STYLES,
   captionLayout,
   getCaptionStyleById,
   type CaptionAnimation,

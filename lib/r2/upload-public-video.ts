@@ -49,6 +49,12 @@ export async function uploadPublicVideoStream(params: {
   body: ReadableStream<Uint8Array>;
   onChunk?: (chunk: Uint8Array) => void;
   beforeComplete?: () => void;
+  /**
+   * Stored HTTP Content-Disposition, e.g. `attachment; filename="clip.mp4"`:
+   * a finished video the user downloads straight from the media domain
+   * (browsers ignore `<a download>` cross-origin). Players ignore it.
+   */
+  contentDisposition?: string;
 }): Promise<string> {
   const { bucket, publicBase } = videoUploadConfig();
   const client = getR2S3Client();
@@ -81,6 +87,7 @@ export async function uploadPublicVideoStream(params: {
       Key: params.objectKey,
       ContentType: "video/mp4",
       CacheControl: "public, max-age=31536000, immutable",
+      ...(params.contentDisposition ? { ContentDisposition: params.contentDisposition } : {}),
     }));
     if (!created.UploadId) throw new Error("R2 did not create a video multipart upload.");
     uploadId = created.UploadId;

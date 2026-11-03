@@ -4,6 +4,7 @@ import { reconcileCaptionWords } from "@/lib/captions/reconcile";
 import { captionLanguage } from "@/lib/captions/locale";
 import {
   applyCaptionSettings,
+  applyCaptionSettingsV2,
   captionLayout,
   CAPTION_OFF_ID,
   getCaptionStyleById,
@@ -114,6 +115,17 @@ export type BuildInputPropsInput = {
   characterStory?: boolean;
   /** v2: mix generated clips' ambient sound under the narration (default on). */
   sceneSound?: boolean;
+  /**
+   * AI Film: no narration; every shot plays its own dialogue and sound for
+   * exactly its planned whole seconds (the clips' ~0.3s extra tail is cut), so
+   * the film is exactly the target length.
+   */
+  aiFilm?: boolean;
+  /**
+   * With `aiFilm`: an exact output length other than 30/60/90 (AI Clip trims
+   * a clip generated at the model's minimum down to the picked 1-15s).
+   */
+  exactSeconds?: number;
 };
 
 const HOOK_SECONDS = 2.2;
@@ -207,14 +219,17 @@ function alignScenesEqually(
 function alignScenesToSceneDurations(
   scenes: VideoGenerationScene[],
   totalSeconds: number,
+  /** AI Film: windows follow the planned shot lengths, not the returned clips. */
+  plannedLengths = false,
 ): AlignedScene[] {
   const sorted = [...scenes].sort((a, b) => a.index - b.index);
   const fallbackSegment = totalSeconds / Math.max(1, sorted.length);
   const rawDurations = sorted.map((scene) => {
-    const duration =
-      scene.video?.sourceDurationSeconds ??
-      scene.video?.durationSeconds ??
-      fallbackSegment;
+    const duration = plannedLengths
+      ? scene.video?.durationSeconds ?? fallbackSegment
+      : scene.video?.sourceDurationSeconds ??
+        scene.video?.durationSeconds ??
+        fallbackSegment;
     return Number.isFinite(duration) && duration > 0 ? duration : fallbackSegment;
   });
   const rawTotal =
@@ -249,6 +264,10 @@ function alignScenesToSceneDurations(
  * hold; presenter modes (audio inside the clips) run for their clips' length.
  */
 function naturalRenderSeconds(input: BuildInputPropsInput): number {
+  if (input.aiFilm) {
+    return input.exactSeconds && Number.isFinite(input.exactSeconds) && input.exactSeconds > 0
+      ? input.exactSeconds : input.targetDurationSeconds;
+  }
   if (input.sceneTimingMode === "equal" || input.sceneTimingMode === "scene_duration") {
     const seconds = input.scenes.flatMap((scene) => scene.video
       ? [scene.video, ...(scene.videoParts ?? [])].map((clip) => clip.sourceDurationSeconds ?? clip.durationSeconds)
@@ -465,7 +484,7 @@ export function buildMainVideoInputProps(
   })) : sceneTimingMode === "equal"
       ? alignScenesEqually(input.scenes, totalSec)
       : sceneTimingMode === "scene_duration"
-        ? alignScenesToSceneDurations(input.scenes, totalSec)
+        ? alignScenesToSceneDurations(input.scenes, totalSec, Boolean(input.aiFilm))
       : alignScenesToTranscript(input.scenes, {
           ...input.transcript,
           audioDurationSecs: transcriptDurationSeconds(input.transcript) || totalSec,
@@ -572,7 +591,10 @@ export function buildMainVideoInputProps(
     input.musicSettings,
   );
   const normalizedCaptionSettings = normalizeCaptionSettings(input.captionSettings);
-  const renderCaptionStyle = applyCaptionSettings(resolvedStyle.render, normalizedCaptionSettings);
+  // v2 captions: per-style looks, colour/background word highlight, motion.
+  const renderCaptionStyle = v2
+    ? applyCaptionSettingsV2(resolvedStyle.render, normalizedCaptionSettings)
+    : applyCaptionSettings(resolvedStyle.render, normalizedCaptionSettings);
   const captionMetrics = captionLayout(input.aspect, normalizedCaptionSettings.size);
 
   if (backgroundMusic && process.env.VIDEO_MUSIC_DUCKING_ENABLED === "true") {

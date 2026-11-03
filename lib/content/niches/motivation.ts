@@ -119,11 +119,11 @@ export const MOTIVATION: NicheEntry = {
       {
         label: "Format",
         value: "Stock",
-        why: "Real footage of real effort (early runs, late study sessions, someone getting back up) is what this niche is built on. Use Full AI Video with the Cinematic style when the idea is abstract or the stock search comes back thin.",
+        why: "Real footage of real effort (early runs, late study sessions, someone getting back up) is what this niche is built on. Use Animated AI Scenes with the Cinematic style when the idea is abstract or the stock search comes back thin.",
       },
       {
         label: "Visual style",
-        value: "Cinematic (for Full AI)",
+        value: "Cinematic (for Animated AI Scenes)",
         why: "Low-key light, composed frames and a sense of weight. Realistic works for everyday scenes. Avoid playful styles like Claymotion or Pixel Art: they undercut the tone.",
       },
       {
@@ -167,7 +167,7 @@ export const MOTIVATION: NicheEntry = {
       {
         name: "Second-person letters",
         what: "The script talks to the viewer directly, like a note from someone who gets it.",
-        look: "Full AI, Cinematic, slow scenes. Lily or Morgan voice, Minimal pill captions.",
+        look: "Animated AI Scenes, Cinematic, slow scenes. Lily or Morgan voice, Minimal pill captions.",
         hook: "To the person who's been pretending they're fine all week: this one's for you.",
       },
       {
@@ -185,7 +185,7 @@ export const MOTIVATION: NicheEntry = {
       {
         name: "Comeback stories",
         what: "A setback-to-recovery arc. Use fictional or composite characters unless the real story is well documented.",
-        look: "Full AI, Cinematic, a character across scenes. Cinematic Rise score.",
+        look: "Animated AI Scenes, Cinematic, a character across scenes. Cinematic Rise score.",
         hook: "She failed the bar exam twice. The third time she changed one thing.",
       },
     ],
@@ -227,7 +227,7 @@ export const MOTIVATION: NicheEntry = {
     },
     {
       q: "Stock footage or AI scenes for motivation?",
-      a: "Stock for most scripts. Real people training, studying and working are what the genre runs on, and stock footage of real effort reads as more honest than generated scenes. Switch to Full AI with the Cinematic style when the idea is abstract or you want a recurring character for a comeback story.",
+      a: "Stock for most scripts. Real people training, studying and working are what the genre runs on, and stock footage of real effort reads as more honest than generated scenes. Switch to Animated AI Scenes with the Cinematic style when the idea is abstract or you want a recurring character for a comeback story.",
     },
     {
       q: "Which voice works best for motivational videos?",
@@ -239,7 +239,7 @@ export const MOTIVATION: NicheEntry = {
     },
     {
       q: "What does a motivation Short cost to make in CreatVid?",
-      a: `With Stock footage, a 60-second motivation Short uses about ${n(COST_60.stock)} credits, so the $${STARTER_PLAN.monthlyPrice} plan covers about ${perMonth(COST_60.stock)} a month, and 30-second reframes cost less. Full AI with the Cinematic style starts at ${n(COST_60.fullAiHigh)} credits for 60 seconds, so save it for abstract ideas or a recurring character.`,
+      a: `With Stock footage, a 60-second motivation Short uses about ${n(COST_60.stock)} credits, so the $${STARTER_PLAN.monthlyPrice} plan covers about ${perMonth(COST_60.stock)} a month, and 30-second reframes cost less. Animated AI Scenes with the Cinematic style starts at ${n(COST_60.fullAiHigh)} credits for 60 seconds, so save it for abstract ideas or a recurring character.`,
     },
   ],
   related: { blog: "motivational-video-ideas", tool: "youtube-shorts-script-generator", mode: "/faceless-videos" },

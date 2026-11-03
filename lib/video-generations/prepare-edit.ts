@@ -2,6 +2,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { buildEditDecisionList, scriptForEdits } from "@/lib/remotion/edit-decisions";
 import type { VideoScriptPack } from "@/lib/video-script/types";
 import { NATURAL_TOLERANCE_SECONDS } from "@/lib/video-workflow/natural-timing";
+import { narratedDuration } from "@/lib/video-generations/duration";
 
 /** Durable, shared barrier after transcription and before either engine creates assets. */
 export async function prepareGenerationEdit(generationId: string, script: VideoScriptPack): Promise<VideoScriptPack> {
@@ -17,7 +18,7 @@ export async function prepareGenerationEdit(generationId: string, script: VideoS
   let edits: ReturnType<typeof buildEditDecisionList>;
   try {
     // v2 narration may land anywhere in target ± 7s (plus trailing audio).
-    edits = buildEditDecisionList(script, data.transcript, data.duration_seconds,
+    edits = buildEditDecisionList(script, data.transcript, narratedDuration(data.duration_seconds),
       data.pipeline_version === 2 ? NATURAL_TOLERANCE_SECONDS + 1 : undefined);
   } catch (error) {
     // Shot editing is an enhancement on top of a fully paid-for narration. If

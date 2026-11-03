@@ -23,7 +23,6 @@ const LEGACY_TRANSITION_DEFAULT: Partial<Record<TransitionGenerationMode, Visual
 };
 
 /** Modes that get the opening hook card by default in v2. */
-const HOOK_MODES = new Set<TransitionGenerationMode>(["moving_ai", "full_ai", "stock", "gameplay"]);
 
 export type CreationRenderOptions = {
   pipelineVersion: VideoPipelineVersion;
@@ -76,7 +75,8 @@ export function resolveCreationRenderOptions(params: {
       durationMode: pipelineVersion === 2 ? durationMode : "fixed",
       transitionPreset,
       transitionSound: params.transitionSound ?? true,
-      hookOverlay: (params.hookOverlay ?? true) && HOOK_MODES.has(params.mode),
+      // The opening hook title card was retired (2026-11-02): never stored on.
+      hookOverlay: false,
     },
   };
 }
@@ -128,9 +128,8 @@ export function buildRenderProfile(
     pipelineVersion,
     transitionPreset,
     fps: renderFpsForMode(source.generationMode, pipelineVersion),
-    hookText: source.hookOverlay !== false && HOOK_MODES.has(source.generationMode)
-      ? script?.title ?? null
-      : null,
+    // Retired opening title card: no v2 render draws it, including in-flight rows.
+    hookText: null,
     emphasisPhrases,
     transitionSound: source.transitionSound !== false,
     grade: genre && (source.generationMode === "moving_ai" || source.generationMode === "full_ai") ? genre.grade : null,

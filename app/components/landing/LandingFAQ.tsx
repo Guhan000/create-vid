@@ -9,7 +9,7 @@ const faqs = [
   },
   {
     q: "How do credits work?",
-    a: "Every video costs credits based on the visual mode you pick - stock footage is the cheapest, moving images sit in the middle, and full AI video costs the most. Voice, captions, background music and duration also add to the total.",
+    a: "Every video costs credits based on the visual mode you pick - stock footage is the cheapest, moving images sit in the middle, and Animated AI Scenes cost the most. Voice, captions, background music and duration also add to the total.",
   },
   {
     q: "How long is the Video Generation duration?",

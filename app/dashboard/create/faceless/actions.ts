@@ -21,6 +21,7 @@ import {
   isValidCaptionStyleId,
   normalizeCaptionSettings,
   type CaptionSettings,
+  captionStyleForPipeline,
 } from "@/lib/captions/styles";
 import { validateGenerationVoice } from "@/lib/elevenlabs/voice-selection";
 import { isVoiceDeliveryStyle, type VoiceDeliveryStyle } from "@/lib/elevenlabs/delivery-style";
@@ -112,7 +113,7 @@ export async function requestFacelessVideoGeneration(input: {
   const fullAiQuality =
     input.videoType === "full_ai" ? input.fullAiQuality ?? "high" : null;
   if (fullAiQuality !== null && !FULL_AI_QUALITY_IDS.has(fullAiQuality)) {
-    return { ok: false, error: "Invalid Full AI quality." };
+    return { ok: false, error: "Invalid Animated AI Scenes quality." };
   }
   const explicitVoiceId =
     input.elevenLabsVoiceId === undefined
@@ -189,6 +190,8 @@ export async function requestFacelessVideoGeneration(input: {
   });
   if (!renderOptions.ok) return renderOptions;
   const { pipelineVersion, durationMode, transitionPreset, transitionSound, hookOverlay } = renderOptions.options;
+  // v2-only caption styles need the v2 renderer.
+  const storedCaptionStyleId = captionStyleForPipeline(captionStyleId, pipelineVersion);
   if (input.genre && !isVideoGenreChoice(input.genre)) return { ok: false, error: "Choose a valid genre." };
   // Genres shape v2 Moving / Full AI scripts; everything else stays "auto".
   const genre = pipelineVersion === 2 && (input.videoType === "moving" || input.videoType === "full_ai")
@@ -240,7 +243,7 @@ export async function requestFacelessVideoGeneration(input: {
       voice_id: elevenLabsVoiceId,
       music_track_id: musicTrackId,
       music_settings: musicSettings,
-      caption_style_id: captionStyleId,
+      caption_style_id: storedCaptionStyleId,
       caption_settings: captionSettings,
       transition_preset: transitionPreset,
       transform_preset: transformPreset,
@@ -272,7 +275,7 @@ export async function requestFacelessVideoGeneration(input: {
       elevenLabsVoiceId,
       musicTrackId,
       musicSettings,
-      captionStyleId,
+      captionStyleId: storedCaptionStyleId,
       captionSettings,
       transitionPreset,
       transformPreset,

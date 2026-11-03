@@ -20,6 +20,7 @@ import {
   isValidCaptionStyleId,
   normalizeCaptionSettings,
   type CaptionSettings,
+  captionStyleForPipeline,
 } from "@/lib/captions/styles";
 import { validateGenerationVoice } from "@/lib/elevenlabs/voice-selection";
 import { isVoiceDeliveryStyle, type VoiceDeliveryStyle } from "@/lib/elevenlabs/delivery-style";
@@ -162,6 +163,8 @@ export async function requestAvatarVideoGeneration(input: {
   });
   if (!renderOptions.ok) return renderOptions;
   const { pipelineVersion, durationMode, transitionPreset, transitionSound, hookOverlay } = renderOptions.options;
+  // v2-only caption styles need the v2 renderer.
+  const storedCaptionStyleId = captionStyleForPipeline(captionStyleId, pipelineVersion);
   if (usesPrunaVoice && pipelineVersion !== 2) {
     return { ok: false, error: "CreatVid voices are not available on your account yet. Pick an ElevenLabs voice." };
   }
@@ -205,7 +208,7 @@ export async function requestAvatarVideoGeneration(input: {
       voice_id: elevenLabsVoiceId,
       music_track_id: musicTrackId,
       music_settings: musicSettings,
-      caption_style_id: captionStyleId,
+      caption_style_id: storedCaptionStyleId,
       caption_settings: captionSettings,
       transition_preset: transitionPreset,
       pipeline_version: pipelineVersion,
@@ -239,7 +242,7 @@ export async function requestAvatarVideoGeneration(input: {
       elevenLabsVoiceId: elevenLabsVoiceId ?? null,
       musicTrackId,
       musicSettings,
-      captionStyleId,
+      captionStyleId: storedCaptionStyleId,
       captionSettings,
       transitionPreset,
       ...(voiceEngine ? { voiceEngine, prunaVoice, prunaVoiceLanguage } : {}),

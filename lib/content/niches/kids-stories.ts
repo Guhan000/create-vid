@@ -122,7 +122,7 @@ export const KIDS_STORIES: NicheEntry = {
       {
         label: "Format",
         value: "Moving image",
-        why: `Illustrated scenes with slow camera moves, for ${n(COST_60.movingLow)} credits a minute. Still pictures that move gently are easier for small children to follow, and they avoid the warped faces and extra limbs that AI motion can produce, which is exactly what got AI kids' channels in trouble in 2026. Save Full AI Video (${n(COST_60.fullAiHigh)} credits) for one magical scene, and check it frame by frame.`,
+        why: `Illustrated scenes with slow camera moves, for ${n(COST_60.movingLow)} credits a minute. Still pictures that move gently are easier for small children to follow, and they avoid the warped faces and extra limbs that AI motion can produce, which is exactly what got AI kids' channels in trouble in 2026. Save Animated AI Scenes (${n(COST_60.fullAiHigh)} credits) for one magical scene, and check it frame by frame.`,
       },
       {
         label: "Visual style",

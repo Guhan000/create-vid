@@ -1,0 +1,68 @@
+/**
+ * AI Film shot plan, written by the pipeline (Phase 4) into
+ * `video_generations.ai_film_plan`. Shot lengths are whole seconds (5-15,
+ * Pruna Pro limits) that sum exactly to the film's target duration.
+ */
+
+export type AiFilmDialogue = {
+  /** Who speaks: a reference id ("ref-1") or a planned character name. */
+  speaker: string;
+  /** The exact words, spoken by the video model itself. */
+  line: string;
+  /** Delivery cue appended to the prompt ("whispered, tense"). */
+  delivery: string;
+};
+
+export type AiFilmShot = {
+  index: number;
+  durationSeconds: number;
+  /** Reference ids shown in this shot (subset of the film's references). */
+  refIds: string[];
+  /** Still-image prompt for the shot's first frame; keeps every count verbatim. */
+  keyframePrompt: string;
+  /** Motion + action for the video model; keeps every count verbatim. */
+  motionPrompt: string;
+  camera: string;
+  /** At most one spoken line per shot (group screams/cheers live in `sound`). */
+  dialogue: AiFilmDialogue | null;
+  /** Ambience, effects and group vocals for this shot. */
+  sound: string;
+};
+
+export type AiFilmPlan = {
+  version: 1;
+  title: string;
+  synopsis: string;
+  /** One fixed voice description per speaking character, repeated in every shot. */
+  voiceCards: Record<string, string>;
+  /**
+   * With no reference images: the subject that recurs across shots (its look),
+   * drawn once as a sheet that conditions every keyframe. Null when none.
+   */
+  recurringSubject: string | null;
+  sheet: AiFilmSheet | null;
+  /**
+   * "Make next episode": the cast carried over from the previous episode
+   * (voice cards and the subject sheet are reused as-is; these frames show
+   * the returning characters). Absent on one-off films and older plans.
+   */
+  series?: AiFilmSeriesCast | null;
+  shots: AiFilmShot[];
+  /** "model" = planned by the LLM; "fallback" = deterministic plan. */
+  source: "model" | "fallback";
+};
+
+export type AiFilmSheet = {
+  imageUrl: string;
+  objectKey: string;
+  predictionId: string;
+  modelId: string;
+  contentType: string;
+};
+
+export type AiFilmSeriesCast = {
+  /** The previous episode (the user's own completed AI Film). */
+  fromId: string;
+  /** Up to two previous-episode keyframes showing the returning characters. */
+  images: string[];
+};

@@ -1,6 +1,9 @@
 "use server";
 
 import { startServerTimer } from "@/lib/perf/server-timing";
+import { createAiFilmGeneration } from "@/lib/ai-film/create";
+import { createAiClipGeneration } from "@/lib/ai-clip/create";
+import { normalizeAiFilmSettings } from "@/lib/ai-film/settings";
 import { createClient } from "@/lib/supabase/server";
 import { markGenerationFailed } from "@/lib/video-generations/persist";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -33,9 +36,12 @@ import { dispatchVideoGenerationWorkflow } from "@/lib/video-workflow/dispatch";
 import { resolveCreationRenderOptions } from "@/lib/video-workflow/render-options";
 import { normalizeVideoStyleId } from "@/lib/video-styles/catalog";
 import { DEFAULT_STOCK_SETTINGS } from "@/lib/stock-video/types";
-import { normalizeCaptionSettings } from "@/lib/captions/styles";
+import { normalizeCaptionSettings,
+  captionStyleForPipeline,
+} from "@/lib/captions/styles";
 import { getGameplayClipById } from "@/lib/gameplay/catalog";
 import type { VideoHistoryItem } from "./types";
+import { queueInfoFromRow } from "@/app/dashboard/components/shared/queue-status";
 
 /** Fields we need to render the history card. Keep in sync with VideoHistoryItem. */
 const HISTORY_SELECT = [
@@ -44,6 +50,8 @@ const HISTORY_SELECT = [
   "prompt",
   "status",
   "current_step",
+  "queue_state",
+  "queued_at",
   "error_message",
   "scenes",
   "video_url",
@@ -82,6 +90,8 @@ type HistoryRow = {
   prompt: string;
   status: VideoGenerationStatus;
   current_step: VideoGenerationStep | null;
+  queue_state: unknown;
+  queued_at: string | null;
   error_message: string | null;
   scenes: VideoGenerationScene[] | null;
   video_url: string | null;
@@ -146,6 +156,7 @@ function rowToItem(row: HistoryRow): VideoHistoryItem {
     prompt: row.prompt,
     status: row.status,
     currentStep: row.current_step,
+    queue: row.status === "running" ? queueInfoFromRow(row.queue_state, row.queued_at) : null,
     errorMessage: row.error_message,
     thumbnailUrl: pickThumbnail(row.scenes),
     videoUrl: row.video_url,
@@ -341,6 +352,43 @@ export async function retryVideoGeneration(
   if (source.status !== "failed") {
     return { ok: false, error: "Only failed generations can be retried." };
   }
+  // AI Film / AI Clip rows carry their own settings and never take the
+  // narrated retry path below (it would rebuild them as a faceless video).
+  if (source.generator_family === "ai_film") {
+    const { data: film } = await supabase.from("video_generations")
+      .select("ai_film_settings, caption_style_id, caption_settings, video_style").eq("id", id).eq("user_id", user.id).single();
+    const settings = normalizeAiFilmSettings(film?.ai_film_settings);
+    return createAiFilmGeneration(user.id, {
+      prompt: source.prompt,
+      durationSeconds: source.duration_seconds,
+      aspect: source.aspect,
+      quality: settings.quality,
+      sound: settings.sound,
+      voiceStyle: settings.voiceStyle,
+      references: settings.references,
+      videoStyle: film?.video_style ?? null,
+      captionStyleId: film?.caption_style_id ?? null,
+      captionSettings: film?.caption_settings ?? null,
+      seriesFromId: settings.seriesFromId,
+      language: settings.language,
+    });
+  }
+  if (source.generator_family === "ai_clip") {
+    const { data: clip } = await supabase.from("video_generations")
+      .select("ai_clip_settings").eq("id", id).eq("user_id", user.id).single();
+    const settings = clip?.ai_clip_settings;
+    if (!settings) return { ok: false, error: "This clip is missing its settings. Create it again from its page." };
+    return createAiClipGeneration(user.id, {
+      prompt: source.prompt,
+      modelId: settings.modelId,
+      durationSeconds: settings.durationSeconds,
+      resolution: settings.resolution,
+      aspect: source.aspect,
+      startFrame: settings.startFrame,
+      endFrame: settings.endFrame,
+      references: settings.references,
+    });
+  }
   if (
     source.generator_family !== "faceless" &&
     source.generator_family !== "avatar" &&
@@ -519,7 +567,7 @@ export async function retryVideoGeneration(
       voice_id: source.voice_id,
       music_track_id: source.music_track_id,
       music_settings: source.music_settings,
-      caption_style_id: source.caption_style_id,
+      caption_style_id: source.caption_style_id ? captionStyleForPipeline(source.caption_style_id, pipelineVersion) : null,
       caption_settings: source.caption_settings,
       transition_preset: transitionPreset,
       transform_preset: source.transform_preset,
@@ -570,7 +618,7 @@ export async function retryVideoGeneration(
       elevenLabsVoiceId: source.voice_id,
       musicTrackId: source.music_track_id,
       musicSettings: source.music_settings,
-      captionStyleId: source.caption_style_id,
+      captionStyleId: source.caption_style_id ? captionStyleForPipeline(source.caption_style_id, pipelineVersion) : null,
       captionSettings: normalizeCaptionSettings(source.caption_settings),
       transitionPreset,
       transformPreset: source.transform_preset,

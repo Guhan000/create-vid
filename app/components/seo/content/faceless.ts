@@ -14,7 +14,7 @@ export const FACELESS_PAGE: ModePageContent = {
   meta: {
     title: "AI Faceless Video Generator for Shorts & TikTok | CreatVid",
     description:
-      "Type a topic, get a faceless video: script, AI voiceover, visuals, word-by-word captions and music. Stock footage, animated AI images or full AI video.",
+      "Type a topic, get a faceless video: script, AI voiceover, visuals, word-by-word captions and music. Stock footage, moving AI images or Animated AI Scenes.",
     keywords: [
       "AI faceless video generator",
       "faceless video maker",
@@ -59,7 +59,7 @@ export const FACELESS_PAGE: ModePageContent = {
         options: [
           { id: "stock", label: "Stock", hint: "Licensed clips" },
           { id: "moving", label: "Moving image", hint: "Animated AI stills" },
-          { id: "full_ai", label: "Full AI", hint: "AI-generated scenes" },
+          { id: "full_ai", label: "AI Scenes", hint: "Generated video scenes" },
         ],
       },
     ],
@@ -86,7 +86,7 @@ export const FACELESS_PAGE: ModePageContent = {
       {
         id: "moving",
         label: "Moving image",
-        body: "An AI image for every scene, animated with slow drifts and zooms. Holds one visual style across the whole video, for far less than full AI video.",
+        body: "An AI image for every scene, animated with slow drifts and zooms. Holds one visual style across the whole video, for far less than Animated AI Scenes.",
         media: { kind: "image", src: STYLE_IMAGES.find((st) => st.id === "cinematic")?.src ?? "" },
         specs: [
           { label: "Cost", value: `${n(COST_60.movingLow)}-${n(COST_60.movingHigh)} credits` },
@@ -96,7 +96,7 @@ export const FACELESS_PAGE: ModePageContent = {
       },
       {
         id: "full_ai",
-        label: "Full AI video",
+        label: "Animated AI Scenes",
         body: "Every scene generated as a moving AI clip in your chosen style. Shows what no stock library has, like a 1518 street or a hallway that shouldn't exist. Slowest, and worth a closer check: AI video can get hands, text and small details wrong.",
         media: { kind: "sample", sample: SAMPLES.facelessAi },
         specs: [
@@ -130,10 +130,10 @@ export const FACELESS_PAGE: ModePageContent = {
   steps: {
     title: "How to make a faceless video with AI",
     lead: "Three steps in CreatVid. For the full process, by hand or with AI, read the faceless Shorts guide below.",
-    mock: { brief: "Why compound interest beats saving harder", picks: ["Full AI", "Cinematic", "Avery", "60s"] },
+    mock: { brief: "Why compound interest beats saving harder", picks: ["AI Scenes", "Cinematic", "Avery", "60s"] },
     items: [
       { title: "Write a one-line brief", body: "A topic, an angle, or a full script. Add tone and audience if you like." },
-      { title: "Pick the look and voice", body: "Choose stock, moving image or full AI, a visual style, a voice and a length." },
+      { title: "Pick the look and voice", body: "Choose stock, moving image or Animated AI Scenes, a visual style, a voice and a length." },
       { title: "Generate and post", body: "Get a captioned video, then download it or schedule it to YouTube." },
     ],
   },
@@ -222,8 +222,8 @@ export const FACELESS_PAGE: ModePageContent = {
       a: "A video where nobody appears on camera. A narrator, captions and visuals carry it: stock footage, AI images or AI video. Common formats are explainers, stories, history and list videos.",
     },
     {
-      q: "Stock, moving image or full AI: which should I pick?",
-      a: `Stock for topics a camera can film (money, news, food, places) and for daily posting on a budget: about ${n(COST_60.stock)} credits for 60 seconds. Moving image when you want one illustrated style across the channel, like history or science, at ${n(COST_60.movingLow)} to ${n(COST_60.movingHigh)} credits. Full AI for stories that need scenes no library has, at ${n(COST_60.fullAiHigh)} credits or more.`,
+      q: "Stock, moving image or Animated AI Scenes: which should I pick?",
+      a: `Stock for topics a camera can film (money, news, food, places) and for daily posting on a budget: about ${n(COST_60.stock)} credits for 60 seconds. Moving image when you want one illustrated style across the channel, like history or science, at ${n(COST_60.movingLow)} to ${n(COST_60.movingHigh)} credits. Animated AI Scenes for stories that need scenes no library has, at ${n(COST_60.fullAiHigh)} credits or more.`,
     },
     {
       q: "Can I monetize faceless videos on YouTube?",
@@ -239,7 +239,7 @@ export const FACELESS_PAGE: ModePageContent = {
     },
     {
       q: "How much does it cost?",
-      a: `Plans start at $${STARTER_PLAN.monthlyPrice}/month with ${n(STARTER_PLAN.credits)} credits, which covers about ${perMonth(COST_60.stock)} one-minute stock videos or ${perMonth(COST_60.fullAiHigh)} one-minute full AI videos. Most renders take a few minutes; full AI video takes the longest.`,
+      a: `Plans start at $${STARTER_PLAN.monthlyPrice}/month with ${n(STARTER_PLAN.credits)} credits, which covers about ${perMonth(COST_60.stock)} one-minute stock videos or ${perMonth(COST_60.fullAiHigh)} one-minute Animated AI Scenes videos. Most renders take a few minutes; Animated AI Scenes take the longest.`,
     },
     {
       q: "Can I make faceless videos in other languages?",

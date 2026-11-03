@@ -49,6 +49,11 @@ export type VideoWorkflowImageModelId =
 
 export type VideoGenerationWorkflowPayload = {
   generationId: string;
+  /**
+   * Set by the workflow Worker's /start for instances created after the
+   * capacity gates shipped; instances already running never gain new steps.
+   */
+  capacityGates?: boolean;
   narrationLocale?: string;
   voiceDeliveryStyle?: VoiceDeliveryStyle;
   userId: string;
@@ -221,6 +226,26 @@ export type VideoWorkflowExecutorRequest =
       payload: Parameters<typeof import("@/lib/character-story/shot-video").generateAndPersistStoryShot>[0];
     }
   | {
+      /** AI Film: plan the film once (+ the recurring-subject sheet for reference-free films). */
+      action: "prepare_ai_film";
+      payload: { generationId: string };
+    }
+  | {
+      /** AI Film: one shot with its own dialogue and sound (Pro / Pro Reference), audio-checked. */
+      action: "generate_ai_film_video";
+      payload: Parameters<typeof import("@/lib/ai-film/shot").generateAndPersistAiFilmShot>[0];
+    }
+  | {
+      /** AI Clip: one model run streamed into R2. */
+      action: "generate_ai_clip_video";
+      payload: { userId: string; generationId: string };
+    }
+  | {
+      /** AI Clip: store the clip as the row's scene; completes it unless a trim render follows. */
+      action: "persist_ai_clip";
+      payload: Parameters<typeof import("@/lib/ai-clip/generate").persistAiClip>[0];
+    }
+  | {
       action: "persist_images_start_videoing";
       payload: {
         generationId: string;
@@ -373,6 +398,10 @@ export type VideoWorkflowExecutorRequest =
         presenterTake?: boolean;
         sceneSound?: boolean;
         characterStory?: boolean;
+        /** AI Film: clips' own audio, planned shot lengths, exact target length. */
+        aiFilm?: boolean;
+        /** AI Clip trim: exact output seconds (with aiFilm). */
+        exactSeconds?: number;
       };
     }
   | {
@@ -403,6 +432,24 @@ export type VideoWorkflowExecutorRequest =
         renderResult: LambdaRenderResult;
         durationSecs: number;
       };
+    }
+  | {
+      /** Capacity queue: the user's plan, for queue priority and per-user caps. */
+      action: "get_capacity_profile";
+      payload: { userId: string };
+    }
+  | {
+      /** Capacity queue: show where a running generation waits (dashboard). */
+      action: "set_queue_state";
+      payload: {
+        generationId: string;
+        state: import("@/lib/types/database").VideoGenerationQueueState;
+        queuedAt: string;
+      };
+    }
+  | {
+      action: "clear_queue_state";
+      payload: { generationId: string };
     }
   | {
       action: "mark_failed";

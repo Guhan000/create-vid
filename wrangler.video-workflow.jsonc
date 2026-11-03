@@ -14,8 +14,39 @@
   },
   "vars": {
     "VIDEO_WORKFLOW_EXECUTOR_URL": "https://creatvid.com/api/internal/video-workflow/step",
-    "NEXT_PUBLIC_APP_URL": "https://creatvid.com"
+    "NEXT_PUBLIC_APP_URL": "https://creatvid.com",
+    // Capacity gates (lib/video-workflow/capacity.ts), new videos only.
+    // "shadow": take a slot but never wait; logs video_capacity_would_wait and
+    //   measures hold times (GET /capacity). Use this for the first days in prod.
+    // "on": a full gate makes the step wait its turn (plan priority, then
+    //   arrival; 60-min limit, refunded). "off": coordinator unused.
+    // Every coordinator problem fails open (the video carries on).
+    "VIDEO_CAPACITY_MODE": "shadow",
+    // ElevenLabs Creator: 5 v3/v4 or 10 Turbo/Flash => 10 units (v3=2, Turbo=1).
+    // Pro doubles both: set 20.
+    "VIDEO_CAPACITY_VOICE_UNITS": "10",
+    // Speech-to-text pool is 20 on Creator; keep headroom for ungated checks.
+    "VIDEO_CAPACITY_TRANSCRIPTION_SLOTS": "15",
+    // Remotion Lambda: AWS concurrency is 1000 in us-east-1; keep 20% spare.
+    // A render needs about durationInFrames / 120 + 1 functions.
+    "VIDEO_CAPACITY_RENDER_UNITS": "800",
+    // Replicate prediction starts per minute (Replicate allows 600).
+    "VIDEO_CAPACITY_MEDIA_PER_MINUTE": "300"
   },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "VIDEO_CAPACITY",
+        "class_name": "VideoCapacityCoordinator"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1-video-capacity",
+      "new_sqlite_classes": ["VideoCapacityCoordinator"]
+    }
+  ],
   // Steps run in the dedicated executor Worker. Remove this binding (and
   // redeploy) to fall back to VIDEO_WORKFLOW_EXECUTOR_URL on the Next app.
   "services": [

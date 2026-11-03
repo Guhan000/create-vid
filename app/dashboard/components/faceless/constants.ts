@@ -12,7 +12,7 @@ export const VIDEO_TYPES: {
   },
   {
     id: "full_ai",
-    label: "Full AI Video",
+    label: "Animated AI Scenes",
     description: "Generate rich AI-made scenes with dynamic visuals and motion.",
   },
   {
@@ -84,7 +84,7 @@ export const FULL_AI_QUALITY_OPTIONS: {
   {
     id: "high",
     label: "High",
-    description: "Balanced Full AI clips.",
+    description: "Balanced animated AI scenes.",
     imageModelLabel: "Flux 2 Pro",
     videoModelLabel: "Pruna P-Video",
     resolutionLabel: "720p",
@@ -314,8 +314,9 @@ export {
   MUSIC_LIBRARY,
   MUSIC_MOODS,
   MUSIC_NONE_ID,
-  buildMusicPreviewPath,
   getMusicTrackById,
+  musicPreviewUrl,
+  MUSIC_PREVIEW_SECONDS,
 } from "@/lib/music/catalog";
 export {
   DEFAULT_MUSIC_SETTINGS,
@@ -366,7 +367,7 @@ export function estimateCredits(params: {
   lines.push({
     label:
       params.videoType === "full_ai"
-        ? "Full AI pipeline"
+        ? "Animated AI Scenes"
         : params.videoType === "moving"
           ? "Moving image"
           : "Stock assembly",

@@ -129,7 +129,7 @@ export const WOULD_YOU_RATHER: NicheEntry = {
       {
         label: "Format",
         value: "Moving image",
-        why: `Illustrated scenes with slow motion, for ${n(COST_60.movingLow)} credits a minute. Most options are impossible or silly, so they have to be drawn, not filmed. Use Stock, at the same price, for food and travel rounds, where real photos read faster. Full AI Video (${n(COST_60.fullAiHigh)} credits) is worth it only for a round where the motion is the joke.`,
+        why: `Illustrated scenes with slow motion, for ${n(COST_60.movingLow)} credits a minute. Most options are impossible or silly, so they have to be drawn, not filmed. Use Stock, at the same price, for food and travel rounds, where real photos read faster. Animated AI Scenes (${n(COST_60.fullAiHigh)} credits) is worth it only for a round where the motion is the joke.`,
       },
       {
         label: "Visual style",

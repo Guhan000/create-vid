@@ -1,4 +1,4 @@
-import { ElevenLabsClient } from "@elevenlabs/elevenlabs-js";
+import { createElevenLabsClient } from "./client";
 import { assertMasteringReady } from "@/lib/audio-mastering/client";
 import { providerHttpError } from "@/lib/video-workflow/errors";
 import { readableStreamToBuffer } from "./stream-to-buffer";
@@ -65,7 +65,7 @@ export async function composeBackgroundMusicToMp3(params: {
   }
   if (params.compositionPlan)
     throw new Error("Chunk composition plans require music_v2_5.");
-  const client = new ElevenLabsClient({ apiKey, timeoutInSeconds: 180, maxRetries: 1 });
+  const client = await createElevenLabsClient({ apiKey, timeoutInSeconds: 180, maxRetries: 1 });
   const stream = await client.music.compose({
     prompt: params.prompt,
     musicLengthMs: durationMs,

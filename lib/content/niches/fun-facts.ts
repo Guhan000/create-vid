@@ -36,7 +36,7 @@ export const FUN_FACTS: NicheEntry = {
   hero: {
     title: "Facts Video Generator",
     accent: "Facts",
-    lead: "Type a fact that sounds made up but isn't, and get a narrated Short: a hook that states it, a script that shows why it's true, a visual for every line and captions that land on the number. Built to post often without the cost of full AI video.",
+    lead: "Type a fact that sounds made up but isn't, and get a narrated Short: a hook that states it, a script that shows why it's true, a visual for every line and captions that land on the number. Built to post often without the cost of Animated AI Scenes.",
     points: [
       "Hook, proof and payoff in under a minute",
       `Moving image or Stock from ${n(COST_30.movingLow)} credits a video`,
@@ -123,7 +123,7 @@ export const FUN_FACTS: NicheEntry = {
       {
         label: "Format",
         value: "Moving image",
-        why: `One consistent illustrated style for ${n(COST_60.movingLow)} credits a minute, the same as stock. Use Stock for facts about real places and objects a camera has filmed. Save Full AI (${n(COST_60.fullAiHigh)} credits) for the occasional fact that needs a scene nothing else can show.`,
+        why: `One consistent illustrated style for ${n(COST_60.movingLow)} credits a minute, the same as stock. Use Stock for facts about real places and objects a camera has filmed. Save Animated AI Scenes (${n(COST_60.fullAiHigh)} credits) for the occasional fact that needs a scene nothing else can show.`,
       },
       {
         label: "Visual style",

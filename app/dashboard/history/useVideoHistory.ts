@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { listMyVideoHistory } from "./actions";
 import type { VideoHistoryItem } from "./types";
+import { QUEUED_POLL_INTERVAL_MS } from "@/app/dashboard/components/shared/queue-status";
 
-/** How often to re-poll while at least one row is `running`. */
+/** How often to re-poll while at least one row is `running` (and working). */
 const POLL_INTERVAL_MS = 4_000;
 
 /**
@@ -41,13 +42,17 @@ export function useVideoHistory(initialItems: VideoHistoryItem[], initialNow: nu
     }
   }, []);
 
-  const hasRunning = items.some((it) => it.status === "running");
+  const running = items.filter((it) => it.status === "running");
+  const hasRunning = running.length > 0;
+  // Every running video is waiting in the capacity queue: poll gently.
+  const allQueued = hasRunning && running.every((it) => it.queue !== null);
+  const interval = allQueued ? QUEUED_POLL_INTERVAL_MS : POLL_INTERVAL_MS;
 
   useEffect(() => {
     if (!hasRunning) return;
-    const id = setInterval(() => void refresh(), POLL_INTERVAL_MS);
+    const id = setInterval(() => void refresh(), interval);
     return () => clearInterval(id);
-  }, [hasRunning, refresh]);
+  }, [hasRunning, interval, refresh]);
 
   return { items, setItems, refresh, relativeNow };
 }

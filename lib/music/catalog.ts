@@ -411,17 +411,46 @@ export function isValidMusicSelection(id: string | null | undefined): boolean {
   return MUSIC_BY_ID.has(id);
 }
 
+const DEFAULT_MUSIC_PREVIEW_BASE_URL = "https://media.creatvid.com";
+
+/**
+ * Cache version for every library track URL. R2 serves these files as
+ * `immutable` for a year, so the CDN and browsers never refetch a replaced
+ * file at the same URL. Bump this after replacing tracks in R2
+ * (scripts/prewarm-music-previews.mjs) so previews and renders get the new
+ * audio at once. v2 = the full-length tracks of 2026-11-02 (were 10s clips).
+ */
+export const MUSIC_LIBRARY_VERSION = "2";
+
+/** Picker previews stop here; videos still use the full-length track. */
+export const MUSIC_PREVIEW_SECONDS = 10;
+
+function encodeAssetPath(assetKey: string): string {
+  return assetKey
+    .split("/")
+    .filter(Boolean)
+    .map((segment) => encodeURIComponent(segment))
+    .join("/");
+}
+
+/**
+ * Public R2 URL the picker's <audio> plays for a library track, the same file
+ * "library" background music uses. Played directly (like voice previews): no
+ * API route, no server buffering, and never an ElevenLabs call. Override the
+ * host with NEXT_PUBLIC_MUSIC_LIBRARY_BASE_URL when it differs from the
+ * server's MUSIC_LIBRARY_BASE_URL.
+ */
+export function musicPreviewUrl(track: Pick<MusicTrack, "assetKey">): string {
+  const base = (process.env.NEXT_PUBLIC_MUSIC_LIBRARY_BASE_URL?.trim() || DEFAULT_MUSIC_PREVIEW_BASE_URL)
+    .replace(/\/+$/, "");
+  return `${base}/${encodeAssetPath(track.assetKey)}?v=${MUSIC_LIBRARY_VERSION}`;
+}
+
 /**
  * Resolve a track's playable HTTPS URL using `MUSIC_LIBRARY_BASE_URL` (preferred)
  * or `R2_PUBLIC_BASE_URL` as fallback. Returns null when neither env is set.
- *
- * Pure helper - safe to call on the server. The browser does not need this:
- * the picker UI hits {@link buildMusicPreviewPath} which routes through a
- * server-rendered URL.
+ * Server-side (pipeline and scripts); the picker uses {@link musicPreviewUrl}.
  */
-export function buildMusicPreviewPath(trackId: string): string {
-  return `/api/faceless/music-preview/${encodeURIComponent(trackId)}`;
-}
 
 export function resolveMusicAssetUrl(assetKey: string): string | null {
   const base =
@@ -432,10 +461,5 @@ export function resolveMusicAssetUrl(assetKey: string): string | null {
     return null;
   }
   const cleanBase = base.replace(/\/$/, "");
-  const path = assetKey
-    .split("/")
-    .filter(Boolean)
-    .map((segment) => encodeURIComponent(segment))
-    .join("/");
-  return `${cleanBase}/${path}`;
+  return `${cleanBase}/${encodeAssetPath(assetKey)}?v=${MUSIC_LIBRARY_VERSION}`;
 }

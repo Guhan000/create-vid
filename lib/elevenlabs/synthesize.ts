@@ -1,4 +1,4 @@
-import { ElevenLabsClient } from "@elevenlabs/elevenlabs-js";
+import { createElevenLabsClient } from "./client";
 import { assertMasteringReady } from "@/lib/audio-mastering/client";
 import {
   directStoryPerformance,
@@ -117,7 +117,7 @@ export async function synthesizeSpeechToMp3(params: {
   }
 
   // Bounded so a stalled TTS request fails inside the workflow step window.
-  const client = new ElevenLabsClient({ apiKey, timeoutInSeconds: 150, maxRetries: 1 });
+  const client = await createElevenLabsClient({ apiKey, timeoutInSeconds: 150, maxRetries: 1 });
   await assertMasteringReady();
   const stream = await client.textToSpeech.convert(params.elevenLabsVoiceId, {
     text: params.text,

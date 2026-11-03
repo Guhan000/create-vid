@@ -3,6 +3,22 @@ import { storySceneSpans, storyClipJobs } from "../lib/character-story/timing";
 import { storyCastLine, storySheetUrls, storyShotFor } from "../lib/character-story/plan-helpers";
 import type { PersistedStoryPlan } from "../lib/character-story/prepare";
 import {
+  aiFilmCaptionLocale,
+  aiFilmImageModel,
+  aiFilmKeyframePrompt,
+  aiFilmKeyframeReferences,
+  aiFilmScriptPack,
+  EMPTY_TRANSCRIPT,
+} from "../lib/ai-film/plan-helpers";
+import type { AiFilmPlan } from "../lib/ai-film/plan-types";
+import {
+  isAiWorkflowPayload,
+  type AiClipWorkflowPayload,
+  type AiFilmWorkflowPayload,
+  type AiWorkflowPayload,
+} from "../lib/video-workflow/ai-payloads";
+import type { AiClipVideoResult } from "../lib/ai-clip/generate";
+import {
   WorkflowEntrypoint,
   type WorkflowEvent,
   type WorkflowStep,
@@ -38,6 +54,20 @@ import {
 import { getGameplayClipById, getGameplayGameById } from "../lib/gameplay/catalog";
 import { presenterTakeSpeech } from "../lib/scene-videos/presenter-speech";
 import { genreDeliveryStyle } from "../lib/video-genres/catalog";
+import {
+  capacityGateFor,
+  capacityProfileForPlan,
+  parseCapacityMode,
+  renderUnits,
+  type CapacityCoordinatorRequest,
+  type CapacityGate,
+  type CapacityMode,
+  type CapacityProfile,
+} from "../lib/video-workflow/capacity";
+import { QUEUE_MAX_WAIT_MINUTES, queueTimeoutError } from "../lib/video-workflow/queue";
+
+// The capacity coordinator Durable Object is hosted by this Worker.
+export { VideoCapacityCoordinator } from "./video-capacity-coordinator";
 
 /** Pipeline v2 UGC/3D: one Pro-avatar take for the whole narration. */
 function isPresenterTakeV2(payload: VideoGenerationWorkflowPayload): boolean {
@@ -90,7 +120,7 @@ const RENDER_RETRY_PAUSE = "45 seconds";
 const RENDER_FAILED_PREFIX = "Lambda render failed:";
 
 type Env = {
-  VIDEO_GENERATION_WORKFLOW: Workflow<VideoGenerationWorkflowPayload>;
+  VIDEO_GENERATION_WORKFLOW: Workflow<WorkflowPayload>;
   VIDEO_WORKFLOW_TRIGGER_SECRET?: string;
   /** Service binding to the creatvid-video-executor Worker (preferred). */
   VIDEO_EXECUTOR?: Fetcher;
@@ -102,9 +132,19 @@ type Env = {
   VIDEO_WORKFLOW_EXECUTOR_MODE?: string;
   VIDEO_WORKFLOW_EXECUTOR_URL?: string;
   NEXT_PUBLIC_APP_URL?: string;
+  /** Capacity coordinator Durable Object (one "global" instance). */
+  VIDEO_CAPACITY?: DurableObjectNamespace;
+  /** "off" (default), "shadow" (measure only) or "on" (steps wait their turn). */
+  VIDEO_CAPACITY_MODE?: string;
+  VIDEO_CAPACITY_VOICE_UNITS?: string;
+  VIDEO_CAPACITY_TRANSCRIPTION_SLOTS?: string;
+  VIDEO_CAPACITY_RENDER_UNITS?: string;
+  VIDEO_CAPACITY_MEDIA_PER_MINUTE?: string;
 };
 
 type StockProviderId = "pexels" | "pixabay";
+/** Narrated payloads plus the no-voiceover AI families (branch early in run()). */
+type WorkflowPayload = VideoGenerationWorkflowPayload | AiWorkflowPayload;
 type ExecutorResponseEnvelope = {
   ok?: boolean;
   data?: unknown;
@@ -168,9 +208,19 @@ function workflowInstanceId(generationId: string): string {
   return `video-${generationId}`;
 }
 
-function isWorkflowPayload(value: unknown): value is VideoGenerationWorkflowPayload {
+function isWorkflowPayload(value: unknown): value is WorkflowPayload {
   if (!value || typeof value !== "object") return false;
   const payload = value as Partial<VideoGenerationWorkflowPayload>;
+  // The AI families need their settings; AI Clip has no 30/60/90 target.
+  if (payload.generationMode === ("ai_clip" as string)) {
+    const clip = value as Partial<AiClipWorkflowPayload>;
+    return typeof clip.generationId === "string" && typeof clip.userId === "string" &&
+      typeof clip.prompt === "string" && typeof clip.aiClip === "object" && clip.aiClip !== null;
+  }
+  if (payload.generationMode === ("ai_film" as string) &&
+    !(typeof (value as Partial<AiFilmWorkflowPayload>).aiFilm === "object" && (value as Partial<AiFilmWorkflowPayload>).aiFilm)) {
+    return false;
+  }
   return (
     typeof payload.generationId === "string" &&
     typeof payload.userId === "string" &&
@@ -182,7 +232,7 @@ function isWorkflowPayload(value: unknown): value is VideoGenerationWorkflowPayl
   );
 }
 
-async function readPayload(request: Request): Promise<VideoGenerationWorkflowPayload> {
+async function readPayload(request: Request): Promise<WorkflowPayload> {
   if (request.method !== "POST") {
     throw new Error("Use POST to start a video workflow.");
   }
@@ -284,11 +334,178 @@ function isPendingStepResult(value: unknown): boolean {
     (value as { __workflowPending?: unknown }).__workflowPending === true);
 }
 
+/** Per-run capacity context: present only for gated instances. */
+type CapacityContext = {
+  generationId: string;
+  userId: string;
+  mode: Exclude<CapacityMode, "off">;
+  /** Plan priority/caps, fetched once per run (shared by parallel steps). */
+  profile?: Promise<CapacityProfile>;
+};
+const capacityContexts = new WeakMap<WorkflowStep, CapacityContext>();
+/** Coordinator calls never fail the video: one quick retry, then fail open. */
+const CAPACITY_STEP_RETRY: WorkflowStepConfig = {
+  retries: { limit: 1, delay: "2 seconds", backoff: "constant" },
+  timeout: "30 seconds",
+};
+const CAPACITY_CALL_TIMEOUT_MS = 5_000;
+
+function enableCapacityGates(step: WorkflowStep, env: Env, payload: WorkflowPayload): void {
+  if (payload.capacityGates !== true || !env.VIDEO_CAPACITY) return;
+  const mode = parseCapacityMode(env.VIDEO_CAPACITY_MODE);
+  if (mode === "off") return;
+  capacityContexts.set(step, { generationId: payload.generationId, userId: payload.userId, mode });
+}
+
+/** Ask the coordinator; any failure is logged and treated as "go ahead". */
+async function callCapacityCoordinator(env: Env, body: CapacityCoordinatorRequest): Promise<Record<string, unknown>> {
+  try {
+    const namespace = env.VIDEO_CAPACITY;
+    if (!namespace) return { ok: false, failOpen: true };
+    const stub = namespace.get(namespace.idFromName("global"));
+    const response = await stub.fetch("https://video-capacity/op", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(CAPACITY_CALL_TIMEOUT_MS),
+    });
+    const result = (await response.json()) as Record<string, unknown>;
+    if (!response.ok || result.ok !== true) throw new Error(String(result.error ?? response.status));
+    return result;
+  } catch (error) {
+    console.warn(JSON.stringify({ event: "video_capacity_fail_open", op: body.op, message: errorMessage(error) }));
+    return { ok: false, failOpen: true };
+  }
+}
+
+/** One coordinator call as its own (cached, replay-safe) workflow step. */
+async function capacityStep(
+  step: WorkflowStep,
+  env: Env,
+  name: string,
+  body: CapacityCoordinatorRequest,
+): Promise<Record<string, unknown>> {
+  return JSON.parse(await step.do(name, CAPACITY_STEP_RETRY, async () =>
+    JSON.stringify(await callCapacityCoordinator(env, body)))) as Record<string, unknown>;
+}
+
+/** Queue bookkeeping through the executor; a failure is logged, never fatal. */
+async function bestEffortExecutorStep(
+  step: WorkflowStep,
+  env: Env,
+  name: string,
+  request: VideoWorkflowExecutorRequest,
+): Promise<unknown> {
+  const raw = await step.do(name, CAPACITY_STEP_RETRY, async () => {
+    try {
+      const result = await callExecutor(env, request);
+      return JSON.stringify(result.ok ? { data: result.data } : { failed: result.message });
+    } catch (error) {
+      return JSON.stringify({ failed: errorMessage(error) });
+    }
+  });
+  const parsed = JSON.parse(raw) as { data?: unknown; failed?: string };
+  if (parsed.failed) {
+    console.warn(JSON.stringify({ event: "video_capacity_bookkeeping_failed", step: name, action: request.action, message: parsed.failed }));
+  }
+  return parsed.data ?? null;
+}
+
+function capacityProfile(step: WorkflowStep, env: Env, context: CapacityContext): Promise<CapacityProfile> {
+  context.profile ??= (async () => {
+    const data = await bestEffortExecutorStep(step, env, "capacity-profile", {
+      action: "get_capacity_profile",
+      payload: { userId: context.userId },
+    });
+    const planId = data && typeof data === "object" ? (data as { planId?: unknown }).planId : null;
+    return capacityProfileForPlan(typeof planId === "string" ? planId : null);
+  })();
+  return context.profile;
+}
+
+/** Round shown waits so the dashboard row is rewritten only on real change. */
+function shownEta(etaSeconds: unknown): number | null {
+  return typeof etaSeconds === "number" && Number.isFinite(etaSeconds) ? Math.ceil(etaSeconds / 15) * 15 : null;
+}
+
 /**
- * Run an executor action as a workflow step. When the executor reports that
- * a recorded provider job (Replicate prediction, Lambda render) is still
- * running, sleep and resume it in a new step instead of holding one request
- * open past the step timeout or paying for a duplicate job on retry.
+ * Run `work` holding a capacity slot (gated instances only).
+ * - shadow: take a slot, never wait; the coordinator logs a full gate.
+ * - on: while the gate is full, show the place in line on the generation
+ *   row and sleep (sleeping instances cost nothing); past the 60-minute
+ *   limit, fail with queue_timeout (refunded like any failure).
+ * Held gates release the slot when `work` ends, even on failure; `media` is
+ * a start rate with nothing to release. Every coordinator problem fails open.
+ */
+async function withCapacitySlot<T>(
+  step: WorkflowStep,
+  env: Env,
+  name: string,
+  spec: { gate: CapacityGate; units: number },
+  work: () => Promise<T>,
+): Promise<T> {
+  const context = capacityContexts.get(step);
+  if (!context) return await work();
+  // Step names are unique per run, so this id is stable across replays/retries.
+  const leaseId = `${context.generationId}:${name}`;
+  const profile = context.mode === "on" ? await capacityProfile(step, env, context) : null;
+  let queuedAt: number | null = null;
+  let lastShown = "";
+  for (let round = 0; ; round += 1) {
+    const result = await capacityStep(step, env, round === 0 ? `${name}-slot` : `${name}-slot-${round}`, {
+      op: "acquire",
+      leaseId,
+      gate: spec.gate,
+      units: spec.units,
+      userId: context.userId,
+      mode: context.mode,
+      ...(profile ? { rank: profile.rank, voiceCalls: profile.voiceCalls } : {}),
+    });
+    // Granted, or the coordinator failed open (no verdict): go ahead.
+    if (result.granted !== false) break;
+    // The coordinator's clock (cached in the step) keeps replays deterministic.
+    const now = Number(result.now);
+    queuedAt ??= now;
+    const waitedMs = now - queuedAt;
+    if (waitedMs >= QUEUE_MAX_WAIT_MINUTES * 60_000) {
+      await capacityStep(step, env, `${name}-slot-leave`, { op: "leave", leaseId });
+      throw new Error(queueTimeoutError(spec.gate, waitedMs / 60_000));
+    }
+    const position = Math.max(1, Number(result.position) || 1);
+    const etaSeconds = shownEta(result.etaSeconds);
+    const shown = `${position}:${etaSeconds}`;
+    if (shown !== lastShown) {
+      await bestEffortExecutorStep(step, env, `${name}-queue-${round}`, {
+        action: "set_queue_state",
+        payload: {
+          generationId: context.generationId,
+          state: { gate: spec.gate, position, etaSeconds, updatedAt: new Date(now).toISOString() },
+          queuedAt: new Date(queuedAt).toISOString(),
+        },
+      });
+      lastShown = shown;
+    }
+    const retryAfter = Math.max(5, Math.min(60, Math.ceil(Number(result.retryAfterSeconds) || 15)));
+    await step.sleep(`${name}-slot-wait-${round}`, `${retryAfter} seconds`);
+  }
+  if (queuedAt !== null) {
+    await bestEffortExecutorStep(step, env, `${name}-queue-clear`, {
+      action: "clear_queue_state",
+      payload: { generationId: context.generationId },
+    });
+  }
+  if (spec.gate === "media") return await work();
+  try {
+    return await work();
+  } finally {
+    await capacityStep(step, env, `${name}-slot-release`, { op: "release", leaseId });
+  }
+}
+
+/**
+ * Run an executor action as a workflow step, inside a capacity slot when the
+ * instance is gated and the action uses a gated provider (ElevenLabs voice
+ * and speech-to-text, Replicate starts). Ungated actions run unchanged.
  */
 async function executorStep<T>(
   step: WorkflowStep,
@@ -296,6 +513,24 @@ async function executorStep<T>(
   name: string,
   request: VideoWorkflowExecutorRequest,
   config: WorkflowStepConfig = DEFAULT_RETRY,
+): Promise<T> {
+  const gate = capacityContexts.has(step) ? capacityGateFor(request) : null;
+  if (!gate) return await runExecutorStep<T>(step, env, name, request, config);
+  return await withCapacitySlot(step, env, name, gate, () => runExecutorStep<T>(step, env, name, request, config));
+}
+
+/**
+ * The executor call itself. When the executor reports that a recorded
+ * provider job (Replicate prediction, Lambda render) is still running, sleep
+ * and resume it in a new step instead of holding one request open past the
+ * step timeout or paying for a duplicate job on retry.
+ */
+async function runExecutorStep<T>(
+  step: WorkflowStep,
+  env: Env,
+  name: string,
+  request: VideoWorkflowExecutorRequest,
+  config: WorkflowStepConfig,
 ): Promise<T> {
   for (let round = 0; ; round += 1) {
     const data = await executorStepOnce<unknown>(
@@ -1131,36 +1366,40 @@ async function renderWithFreshAttempts(params: {
   inputProps: MainVideoInputProps;
 }): Promise<LambdaRenderResult> {
   const { step, env, generationId, inputProps } = params;
+  // Concurrent Lambda functions this render needs; held from trigger to finish.
+  const lambdaUnits = renderUnits(inputProps.durationInFrames);
   for (let attempt = 1; ; attempt += 1) {
     const suffix = attempt === 1 ? "" : `-attempt-${attempt}`;
-    const renderHandle = await executorStep<LambdaRenderHandle>(
-      step,
-      env,
-      `trigger-remotion-render${suffix}`,
-      {
-        action: "trigger_render",
-        payload: { inputProps, outName: `${generationId}.mp4`, generationId, attempt },
-      },
-      RENDER_RETRY,
-    );
-    await executorStep(
-      step,
-      env,
-      `persist-render-handle${suffix}`,
-      {
-        action: "persist_render_handle",
-        payload: { generationId, handle: renderHandle },
-      },
-      PERSIST_RETRY,
-    );
     try {
-      return await executorStep<LambdaRenderResult>(
-        step,
-        env,
-        `wait-for-remotion-render${suffix}`,
-        { action: "wait_render", payload: { handle: renderHandle } },
-        RENDER_RETRY,
-      );
+      return await withCapacitySlot(step, env, `remotion-render${suffix}`, { gate: "render", units: lambdaUnits }, async () => {
+        const renderHandle = await executorStep<LambdaRenderHandle>(
+          step,
+          env,
+          `trigger-remotion-render${suffix}`,
+          {
+            action: "trigger_render",
+            payload: { inputProps, outName: `${generationId}.mp4`, generationId, attempt },
+          },
+          RENDER_RETRY,
+        );
+        await executorStep(
+          step,
+          env,
+          `persist-render-handle${suffix}`,
+          {
+            action: "persist_render_handle",
+            payload: { generationId, handle: renderHandle },
+          },
+          PERSIST_RETRY,
+        );
+        return await executorStep<LambdaRenderResult>(
+          step,
+          env,
+          `wait-for-remotion-render${suffix}`,
+          { action: "wait_render", payload: { handle: renderHandle } },
+          RENDER_RETRY,
+        );
+      });
     } catch (error) {
       if (attempt >= MAX_RENDER_ATTEMPTS || !errorMessage(error).includes(RENDER_FAILED_PREFIX)) {
         throw error;
@@ -1214,15 +1453,219 @@ function assertRunnablePayload(payload: VideoGenerationWorkflowPayload): void {
   }
 }
 
+/**
+ * AI Film: plan → keyframes → shots (own dialogue and sound, audio-checked)
+ * → stitched render at exactly the planned length. No voice, no music.
+ */
+async function runAiFilm(params: {
+  step: WorkflowStep;
+  env: Env;
+  payload: AiFilmWorkflowPayload;
+}): Promise<{ ok: true; generationId: string; videoUrl: string }> {
+  const { step, env, payload } = params;
+  const { generationId, userId, aspect } = payload;
+  const settings = payload.aiFilm;
+  const plan = await executorStep<AiFilmPlan>(step, env, "prepare-ai-film-plan", {
+    action: "prepare_ai_film",
+    payload: { generationId },
+  }, SCRIPT_RETRY);
+  const script = aiFilmScriptPack(plan);
+  const shotFor = (index: number) => {
+    const shot = plan.shots.find((item) => item.index === index);
+    if (!shot) throw new Error(`AI Film shot ${index} is missing from the plan.`);
+    return shot;
+  };
+
+  const images = await inReplicateBatches(script.scenes, (scene) => {
+    const shot = shotFor(scene.index);
+    return executorStep<SceneImageResult>(step, env,
+      `generate-ai-film-keyframe-shot-${String(shot.index).padStart(2, "0")}`, {
+        action: "generate_scene_image",
+        payload: {
+          userId,
+          generationId,
+          sceneIndex: shot.index,
+          prompt: aiFilmKeyframePrompt(shot, plan, settings),
+          promptMode: "styled",
+          videoStyle: payload.videoStyle,
+          aspect,
+          imageModelId: aiFilmImageModel(settings.quality),
+          referenceImages: aiFilmKeyframeReferences(shot, plan, settings),
+          pipelineVersion: 2,
+        },
+      });
+  });
+  await executorStep(step, env, "persist-ai-film-keyframes-and-mark-videoing", {
+    action: "persist_images_start_videoing",
+    payload: { generationId, script, images },
+  }, PERSIST_RETRY);
+
+  // One shot at a time, paced like 3D Story, to stay under Replicate's create rate.
+  const videos: SceneVideoResult[] = [];
+  for (const [i, shot] of plan.shots.entries()) {
+    const keyframe = images.find((image) => image.sceneIndex === shot.index);
+    if (!keyframe?.imageUrl) throw new Error(`Missing keyframe for AI Film shot ${shot.index}.`);
+    const suffix = String(shot.index).padStart(2, "0");
+    videos.push(await executorStep<SceneVideoResult>(step, env, `develop-ai-film-shot-${suffix}`, {
+      action: "generate_ai_film_video",
+      payload: { userId, generationId, shotIndex: shot.index, keyframeUrl: keyframe.imageUrl },
+    }));
+    if (i < plan.shots.length - 1) {
+      await step.sleep(`pace-ai-film-shot-after-${suffix}`, REPLICATE_P_VIDEO_CREATE_PACE);
+    }
+  }
+  const scenes = await executorStep<VideoGenerationScene[]>(step, env, "persist-ai-film-scenes-and-mark-rendering", {
+    action: "persist_images_start_rendering",
+    payload: { generationId, script, images, videos },
+  }, PERSIST_RETRY);
+
+  const captionLocale = aiFilmCaptionLocale(settings.language);
+  const renderInput: Extract<VideoWorkflowExecutorRequest, { action: "build_remotion_input" }>["payload"] = {
+    aspect,
+    title: plan.title,
+    voiceAudioUrl: "",
+    scenes,
+    targetDurationSeconds: payload.durationSeconds,
+    transcript: EMPTY_TRANSCRIPT,
+    musicTrackId: null,
+    musicAudioUrl: null,
+    musicSettings: null,
+    captionStyleId: payload.captionStyleId,
+    captionSettings: payload.captionSettings,
+    pipelineVersion: 2,
+    fps: 24,
+    hookText: null,
+    emphasisPhrases: [],
+    transitionSound: false,
+    grade: null,
+    // Shots carry their own audio: hard cuts, like a film edit.
+    transitionPreset: "off",
+    preferSceneVideo: true,
+    sceneTimingMode: "scene_duration",
+    sceneSound: true,
+    aiFilm: true,
+    // Captions in the dialogue language (English films: unchanged).
+    ...(captionLocale ? { narrationLocale: captionLocale } : {}),
+  };
+  if (payload.captionStyleId && payload.captionStyleId !== "off") {
+    // Captions follow what the characters actually say in the final clips.
+    const preliminary = await executorStep<MainVideoInputProps>(step, env, "build-preliminary-ai-film-input",
+      { action: "build_remotion_input", payload: renderInput }, PERSIST_RETRY);
+    const spoken = await executorStep<TranscriptionStepResult>(step, env, "transcribe-ai-film-dialogue", {
+      action: "transcribe_final_scene_videos",
+      payload: { inputProps: preliminary, ...(captionLocale ? { languageCode: captionLocale } : {}) },
+    }, DEFAULT_RETRY);
+    await executorStep(step, env, "persist-ai-film-caption-transcript", {
+      action: "persist_final_caption_transcript",
+      payload: { generationId, transcript: spoken },
+    }, PERSIST_RETRY);
+    renderInput.transcript = normalizeTranscript(spoken);
+  }
+  const inputProps = await executorStep<MainVideoInputProps>(step, env, "build-ai-film-remotion-input",
+    { action: "build_remotion_input", payload: renderInput }, PERSIST_RETRY);
+  const renderResult = await renderWithFreshAttempts({ step, env, generationId, inputProps });
+  await executorStep(step, env, "persist-ai-film-and-complete", {
+    action: "persist_complete",
+    payload: {
+      generationId,
+      renderResult,
+      durationSecs: inputProps.durationInFrames / (inputProps.fps || VIDEO_FPS),
+    },
+  }, PERSIST_RETRY);
+  return { ok: true, generationId, videoUrl: renderResult.outputUrl };
+}
+
+/**
+ * AI Clip: one model run streamed to R2. A clip at or above the model's
+ * minimum is the final video; a shorter pick is trimmed by a quick render.
+ */
+async function runAiClip(params: {
+  step: WorkflowStep;
+  env: Env;
+  payload: AiClipWorkflowPayload;
+}): Promise<{ ok: true; generationId: string; videoUrl: string }> {
+  const { step, env, payload } = params;
+  const { generationId, userId } = payload;
+  const clip = await executorStep<AiClipVideoResult>(step, env, "generate-ai-clip", {
+    action: "generate_ai_clip_video",
+    payload: { userId, generationId },
+  });
+  const scenes = await executorStep<VideoGenerationScene[]>(step, env, "persist-ai-clip", {
+    action: "persist_ai_clip",
+    payload: { generationId, clip },
+  }, PERSIST_RETRY);
+  if (!clip.needsTrim) return { ok: true, generationId, videoUrl: clip.videoUrl };
+
+  const inputProps = await executorStep<MainVideoInputProps>(step, env, "build-ai-clip-trim-input", {
+    action: "build_remotion_input",
+    payload: {
+      aspect: payload.aspect,
+      title: null,
+      voiceAudioUrl: "",
+      scenes,
+      // Ignored with exactSeconds; the output is exactly the picked length.
+      targetDurationSeconds: 30,
+      exactSeconds: payload.aiClip.durationSeconds,
+      transcript: EMPTY_TRANSCRIPT,
+      musicTrackId: null,
+      musicAudioUrl: null,
+      musicSettings: null,
+      captionStyleId: "off",
+      captionSettings: null,
+      pipelineVersion: 2,
+      fps: 30,
+      hookText: null,
+      emphasisPhrases: [],
+      transitionSound: false,
+      grade: null,
+      transitionPreset: "off",
+      preferSceneVideo: true,
+      sceneTimingMode: "scene_duration",
+      sceneSound: true,
+      aiFilm: true,
+    },
+  }, PERSIST_RETRY);
+  const renderResult = await renderWithFreshAttempts({ step, env, generationId, inputProps });
+  await executorStep(step, env, "persist-ai-clip-and-complete", {
+    action: "persist_complete",
+    payload: { generationId, renderResult, durationSecs: inputProps.durationInFrames / (inputProps.fps || VIDEO_FPS) },
+  }, PERSIST_RETRY);
+  return { ok: true, generationId, videoUrl: renderResult.outputUrl };
+}
+
+/** AI families: run their own pipeline and mark the row failed (refunding credits) on error. */
+async function runAiWorkflow(step: WorkflowStep, env: Env, payload: AiWorkflowPayload) {
+  try {
+    if (payload.generationMode === "ai_clip") return await runAiClip({ step, env, payload });
+    return await runAiFilm({ step, env, payload });
+  } catch (error) {
+    try {
+      await markFailed({ step, env, generationId: payload.generationId, error });
+    } catch (markFailedError) {
+      console.error("Video workflow could not mark generation failed", {
+        generationId: payload.generationId,
+        originalError: errorMessage(error),
+        markFailedError: errorMessage(markFailedError),
+      });
+    }
+    throw error;
+  }
+}
+
 export class VideoGenerationWorkflow extends WorkflowEntrypoint<
   Env,
-  VideoGenerationWorkflowPayload
+  WorkflowPayload
 > {
   async run(
-    event: WorkflowEvent<VideoGenerationWorkflowPayload>,
+    event: WorkflowEvent<WorkflowPayload>,
     step: WorkflowStep,
   ) {
-    const payload = event.payload;
+    // AI Film / AI Clip never enter the narrated pipeline below.
+    // Readonly<Union> doesn't narrow; widen to the plain union first (same values).
+    const input: WorkflowPayload = event.payload;
+    enableCapacityGates(step, this.env, input);
+    if (isAiWorkflowPayload(input)) return await runAiWorkflow(step, this.env, input);
+    const payload = input;
     try {
       assertRunnablePayload(payload);
       const presenterTakeV2 = isPresenterTakeV2(payload);
@@ -1625,6 +2068,11 @@ export default {
       });
     }
 
+    if (url.pathname === "/capacity") {
+      const snapshot = await callCapacityCoordinator(env, { op: "snapshot" });
+      return json({ mode: parseCapacityMode(env.VIDEO_CAPACITY_MODE), ...snapshot });
+    }
+
     if (url.pathname === "/start" || url.pathname === "/") {
       try {
         const payload = await readPayload(request);
@@ -1633,7 +2081,8 @@ export default {
         try {
           instance = await env.VIDEO_GENERATION_WORKFLOW.create({
             id: instanceId,
-            params: payload,
+            // New instances opt in to capacity gates (inactive while VIDEO_CAPACITY_MODE=off).
+            params: { ...payload, capacityGates: true },
           });
         } catch (error) {
           const message = errorMessage(error).toLowerCase();

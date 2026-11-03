@@ -37,23 +37,45 @@ export function LanguageFlag({
 export function NarrationLanguageRow({
   value,
   onClick,
+  label = "Narration language",
+  detail = "Script, voice and captions",
 }: {
   value: string;
   onClick: () => void;
+  /** AI Film: "Dialogue language". */
+  label?: string;
+  detail?: string;
 }): React.ReactElement {
   const choice = choiceFor(value);
   return (
     <SettingRow
       icon={Languages}
       leading={<LanguageFlag locale={value} className="text-section" />}
-      label="Narration language"
+      label={label}
       value={choice.label}
-      detail={[choice.native, "Script, voice and captions"].filter(Boolean).join(" · ")}
-      actionLabel="Change narration language"
+      detail={[choice.native, detail].filter(Boolean).join(" · ")}
+      actionLabel={`Change ${label.toLowerCase()}`}
       onClick={onClick}
     />
   );
 }
+
+/** Group and footer copy for the picker; narration modes use the defaults. */
+export type LanguagePickerCopy = {
+  testedTitle: string;
+  testedHint: string;
+  moreTitle: string;
+  moreHint: string;
+  footer: string;
+};
+
+const NARRATION_PICKER_COPY: LanguagePickerCopy = {
+  testedTitle: "Tested",
+  testedHint: "Script pacing tuned for these locales",
+  moreTitle: "More languages",
+  moreHint: "Supported by the narration model · accents vary by voice",
+  footer: "Script, voice previews, and captions use this language. Preview a voice to check its accent.",
+};
 
 /** Compact current-language strip used at the top of the voice picker. */
 export function NarrationLanguageBar({
@@ -191,16 +213,24 @@ export function NarrationLanguagePickerContent({
   value,
   onChange,
   family = "faceless",
+  languages,
+  copy = NARRATION_PICKER_COPY,
   onDone,
 }: {
   value: string;
   onChange: (locale: string) => void;
   family?: VideoLocaleFamily;
+  /** Base language codes to offer instead of the family's narration list (AI Film). */
+  languages?: readonly string[];
+  copy?: LanguagePickerCopy;
   onDone: () => void;
 }): React.ReactElement {
   const [search, setSearch] = useState("");
   const needle = search.trim().toLowerCase();
-  const available = useMemo(() => availableLanguageCodes(family), [family]);
+  const available = useMemo(
+    () => (languages ? new Set<string>(languages) : availableLanguageCodes(family)),
+    [family, languages],
+  );
   const visible = LANGUAGE_CHOICES.filter(
     (choice) =>
       available.has(choice.language) &&
@@ -241,8 +271,8 @@ export function NarrationLanguagePickerContent({
 
       <div className="space-y-6">
         <LanguageGroup
-          title="Tested"
-          hint="Script pacing tuned for these locales"
+          title={copy.testedTitle}
+          hint={copy.testedHint}
           choices={tested}
           value={value}
           onSelect={(locale) => {
@@ -251,8 +281,8 @@ export function NarrationLanguagePickerContent({
           }}
         />
         <LanguageGroup
-          title="More languages"
-          hint="Supported by the narration model · accents vary by voice"
+          title={copy.moreTitle}
+          hint={copy.moreHint}
           choices={more}
           value={value}
           onSelect={(locale) => {
@@ -278,7 +308,7 @@ export function NarrationLanguagePickerContent({
           <LanguageFlag locale={value} className="shrink-0" />
           <p className="min-w-0 text-caption text-cv-text-secondary">
             <span className="block truncate font-semibold text-cv-text-primary">{current.label}</span>
-            <span className="hidden sm:block">Script, voice previews, and captions use this language. Preview a voice to check its accent.</span>
+            <span className="hidden sm:block">{copy.footer}</span>
           </p>
         </div>
         <button

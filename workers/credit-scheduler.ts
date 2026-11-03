@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import type { CreditSchedulerEnv } from "./credit-scheduler-env";
 import type { Database } from "../lib/types/database";
+import { QUEUE_MAX_WAIT_MINUTES, QUEUE_SWEEP_GRACE_MINUTES, QUEUE_TIMEOUT_MESSAGE } from "../lib/video-workflow/queue";
 
 const BATCH_SIZE = 500;
 const MAX_BATCHES = 20;
@@ -21,7 +22,9 @@ export async function refreshDueCredits(refreshBatch: (limit: number) => Promise
 }
 
 /** No legitimate step leaves a running row untouched this long: the longest
- * provider waits (45 min render, 15 min avatar) update the row around them. */
+ * provider waits (45 min render, 15 min avatar) update the row around them.
+ * Rows waiting in the capacity queue (queued_at set) are skipped here; the
+ * queue-timeout backstop below owns them. */
 export const STALLED_GENERATION_MINUTES = 120;
 const STALLED_GENERATION_MESSAGE =
   "This generation stopped responding and was cancelled. Your credits have been refunded. Please try again. (code: generation_stalled)";
@@ -41,6 +44,24 @@ export async function sweepStalledGenerations(
   return { failed: ids.length };
 }
 
+/** The workflow fails a wait itself at QUEUE_MAX_WAIT_MINUTES; this only
+ * catches waits whose workflow died, after a grace period. */
+export const QUEUE_TIMEOUT_SWEEP_MINUTES = QUEUE_MAX_WAIT_MINUTES + QUEUE_SWEEP_GRACE_MINUTES;
+
+/**
+ * Fail generations that have waited in the capacity queue past the limit.
+ * The status change fires the refund trigger and clears the queue columns.
+ */
+export async function sweepQueueTimeouts(
+  failTimedOut: (cutoffIso: string, message: string) => Promise<string[]>,
+  now = Date.now(),
+): Promise<{ failed: number }> {
+  const cutoff = new Date(now - QUEUE_TIMEOUT_SWEEP_MINUTES * 60_000).toISOString();
+  const ids = await failTimedOut(cutoff, QUEUE_TIMEOUT_MESSAGE);
+  if (!Array.isArray(ids)) throw new Error("Invalid queue timeout sweep result");
+  return { failed: ids.length };
+}
+
 export default {
   async scheduled(controller, env) {
     if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
@@ -56,6 +77,7 @@ export default {
         const { data, error } = await db.from("video_generations")
           .update({ status: "failed", current_step: null, error_message: message })
           .eq("status", "running")
+          .is("queued_at", null)
           .lt("updated_at", cutoffIso)
           .select("id")
           .abortSignal(AbortSignal.timeout(10_000));
@@ -66,6 +88,22 @@ export default {
     } catch {
       sweepFailed = true;
       console.error(JSON.stringify({ event: "stalled_generation_sweep_failed", scheduledTime: controller.scheduledTime }));
+    }
+    try {
+      const sweep = await sweepQueueTimeouts(async (cutoffIso, message) => {
+        const { data, error } = await db.from("video_generations")
+          .update({ status: "failed", current_step: null, error_message: message })
+          .eq("status", "running")
+          .lt("queued_at", cutoffIso)
+          .select("id")
+          .abortSignal(AbortSignal.timeout(10_000));
+        if (error) throw new Error("Queue timeout sweep request failed");
+        return (data ?? []).map((row) => row.id);
+      });
+      console.log(JSON.stringify({ event: "queue_timeout_sweep_completed", scheduledTime: controller.scheduledTime, ...sweep }));
+    } catch {
+      sweepFailed = true;
+      console.error(JSON.stringify({ event: "queue_timeout_sweep_failed", scheduledTime: controller.scheduledTime }));
     }
     try {
       const result = await refreshDueCredits(async limit => {

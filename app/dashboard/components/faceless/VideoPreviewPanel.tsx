@@ -25,7 +25,9 @@ export type PreviewExampleKey =
   | "faceless-stock"
   | "avatar"
   | "gameplay"
-  | "talking-character";
+  | "talking-character"
+  | "ai-film"
+  | "ai-clip";
 
 const EXAMPLES: Record<
   PreviewExampleKey,
@@ -44,8 +46,8 @@ const EXAMPLES: Record<
     src: dashboardAssetUrl("sample-video/moving-image.mp4"),
   },
   "faceless-full-ai": {
-    label: "Faceless · Full AI",
-    title: "Full AI example",
+    label: "Faceless · Animated AI Scenes",
+    title: "Animated AI Scenes example",
     description:
       "Generated scene clips with richer motion and a more cinematic visual pass.",
     src: dashboardAssetUrl("sample-video/full-ai.mp4"),
@@ -77,6 +79,22 @@ const EXAMPLES: Record<
     description:
       "A generated 3D character frame animated into a short-form talking clip.",
     src: dashboardAssetUrl("sample-video/talking-character.mp4"),
+  },
+  // Samples are uploaded to the dashboard asset bucket at these paths; until
+  // then the player shows its "unavailable" state.
+  "ai-film": {
+    label: "AI Film",
+    title: "AI Film example",
+    description:
+      "A short film whose characters speak in their own voices, with sound from the video model.",
+    src: dashboardAssetUrl("sample-video/ai-film.mp4"),
+  },
+  "ai-clip": {
+    label: "AI Clip",
+    title: "AI Clip example",
+    description:
+      "One clip from a top AI video model, with its own sound.",
+    src: dashboardAssetUrl("sample-video/ai-clip.mp4"),
   },
 };
 

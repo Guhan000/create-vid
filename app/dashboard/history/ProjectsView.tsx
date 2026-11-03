@@ -13,9 +13,10 @@ import { Toolbar } from "@/app/components/ui/layout/Page";
 import { SegmentedControl } from "@/app/components/ui/SegmentedControl";
 import { modeMeta } from "@/app/dashboard/components/shared/modes";
 import { stageLabelFor } from "@/app/dashboard/components/shared/PipelineSteps";
+import { queueBadgeLabel } from "@/app/dashboard/components/shared/queue-status";
 import { VideoTile, VideoTileGrid } from "@/app/dashboard/components/shared/VideoTile";
 import type { VideoGenerationFamilyId } from "@/lib/types/database";
-import { Download, Film, MoreHorizontal, Play, Plus, Search, Send } from "lucide-react";
+import { Clapperboard, Download, Film, MoreHorizontal, Play, Plus, RotateCcw, Search, Send } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import type { VideoHistoryItem } from "./types";
@@ -196,7 +197,9 @@ export function ProjectsView({ initialItems, initialNow }: { initialItems: Video
                 meta={`${modeMeta[item.generatorFamily]?.label ?? "Video"} · ${formatRelative(item.completedAt ?? item.createdAt, relativeNow)}`}
                 note={item.status === "failed" ? item.errorMessage ?? "Generation failed." : null}
                 status={item.status}
-                statusLabel={item.status === "running" ? stageLabelFor(item.status, item.currentStep) : undefined}
+                statusLabel={item.status === "running"
+                  ? (item.queue ? queueBadgeLabel(item.queue) : stageLabelFor(item.status, item.currentStep, item.generatorFamily))
+                  : undefined}
                 family={item.generatorFamily}
                 thumbnailUrl={item.thumbnailUrl}
                 videoUrl={item.videoUrl}
@@ -204,7 +207,19 @@ export function ProjectsView({ initialItems, initialNow }: { initialItems: Video
                 highlight={item.id === highlightId}
                 onOpen={canPlay ? () => setPlaying(item) : undefined}
                 actions={
-                  !canPlay ? null : (
+                  (item.generatorFamily === "ai_film" || item.generatorFamily === "ai_clip") && item.status === "failed" ? (
+                    <DropdownMenu
+                      trigger={
+                        <IconButton size="sm" aria-label={`Actions for ${title}`}>
+                          <MoreHorizontal />
+                        </IconButton>
+                      }
+                    >
+                      <DropdownMenuLinkItem href={`/dashboard/create/${item.generatorFamily === "ai_clip" ? "ai-clip" : "ai-film"}?from=${item.id}&as=retry`} icon={<RotateCcw />}>
+                        Try again
+                      </DropdownMenuLinkItem>
+                    </DropdownMenu>
+                  ) : !canPlay ? null : (
                     <DropdownMenu
                       trigger={
                         <IconButton size="sm" aria-label={`Actions for ${title}`}>
@@ -231,6 +246,16 @@ export function ProjectsView({ initialItems, initialNow }: { initialItems: Video
                           <DropdownMenuLinkItem href="/dashboard/schedule-post" icon={<Send />}>
                             Schedule post
                           </DropdownMenuLinkItem>
+                          {item.generatorFamily === "ai_film" ? (
+                            <DropdownMenuLinkItem href={`/dashboard/create/ai-film?from=${item.id}`} icon={<Clapperboard />}>
+                              Make next episode
+                            </DropdownMenuLinkItem>
+                          ) : null}
+                          {item.generatorFamily === "ai_clip" ? (
+                            <DropdownMenuLinkItem href={`/dashboard/create/ai-clip?from=${item.id}`} icon={<Plus />}>
+                              Make another clip
+                            </DropdownMenuLinkItem>
+                          ) : null}
                     </DropdownMenu>
                   )
                 }
@@ -278,6 +303,11 @@ function PlaybackDialog({
       footer={
         item?.videoUrl ? (
           <div className="flex gap-2 max-sm:[&>*]:flex-1">
+            {item.generatorFamily === "ai_film" ? (
+              <ButtonLink href={`/dashboard/create/ai-film?from=${item.id}`} variant="secondary" icon={<Clapperboard />}>
+                Next episode
+              </ButtonLink>
+            ) : null}
             <ButtonLink href="/dashboard/schedule-post" variant="secondary" icon={<Send />}>
               Schedule post
             </ButtonLink>

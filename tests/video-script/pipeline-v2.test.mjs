@@ -106,7 +106,9 @@ test("pipeline version rollout: off by default, allowlist by user id, on for all
 });
 test("creation options store auto on v2 and the legacy preset on v1", () => {
   const v2 = resolveCreationRenderOptions({ userId: "u", mode: "stock", pipelineVersion: 2 });
-  assert.deepEqual(v2, { ok: true, options: { pipelineVersion: 2, durationMode: "fixed", transitionPreset: "auto", transitionSound: true, hookOverlay: true } });
+  assert.deepEqual(v2, { ok: true, options: { pipelineVersion: 2, durationMode: "fixed", transitionPreset: "auto", transitionSound: true, hookOverlay: false } });
+  assert.equal(resolveCreationRenderOptions({ userId: "u", mode: "moving_ai", hookOverlay: true, pipelineVersion: 2 }).options.hookOverlay, false,
+    "the opening title card is retired: never stored on");
   const v1 = resolveCreationRenderOptions({ userId: "u", mode: "moving_ai", transitionPreset: "auto", pipelineVersion: 1 });
   assert.equal(v1.options.transitionPreset, "whip_slide");
   assert.equal(resolveCreationRenderOptions({ userId: "u", mode: "stock", transitionPreset: "film_burn", pipelineVersion: 1 }).options.transitionPreset, null);
@@ -114,12 +116,12 @@ test("creation options store auto on v2 and the legacy preset on v1", () => {
   assert.equal(resolveCreationRenderOptions({ userId: "u", mode: "full_ai", hookOverlay: false, transitionSound: false, pipelineVersion: 2 }).options.transitionSound, false);
   assert.deepEqual(resolveCreationRenderOptions({ userId: "u", mode: "full_ai", transitionPreset: "spin" }), { ok: false, error: "Invalid transition preset." });
 });
-test("render profile: v1 adds nothing but the legacy preset; v2 adds fps, hook and emphasis", () => {
+test("render profile: v1 adds nothing but the legacy preset; v2 adds fps and emphasis (no title card)", () => {
   const script = { title: "The Lost City", productionPlan: { beats: [{ emphasis: ["red wheel"] }, { emphasis: [" leaves "] }] } };
   assert.deepEqual(buildRenderProfile({ generationMode: "full_ai", transitionPreset: null }, script),
     { pipelineVersion: 1, transitionPreset: "dreamy_zoom" });
   const v2 = buildRenderProfile({ generationMode: "full_ai", pipelineVersion: 2, transitionPreset: "auto" }, script);
-  assert.deepEqual(v2, { pipelineVersion: 2, transitionPreset: "dreamy_zoom", fps: 24, hookText: "The Lost City",
+  assert.deepEqual(v2, { pipelineVersion: 2, transitionPreset: "dreamy_zoom", fps: 24, hookText: null,
     emphasisPhrases: ["red wheel", "leaves"], transitionSound: true, grade: null });
   assert.equal(buildRenderProfile({ generationMode: "avatar", pipelineVersion: 2 }, script).hookText, null);
   assert.equal(buildRenderProfile({ generationMode: "stock", pipelineVersion: 2, hookOverlay: false }, script).hookText, null);
