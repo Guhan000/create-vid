@@ -21,7 +21,7 @@
     // "on": a full gate makes the step wait its turn (plan priority, then
     //   arrival; 60-min limit, refunded). "off": coordinator unused.
     // Every coordinator problem fails open (the video carries on).
-    "VIDEO_CAPACITY_MODE": "shadow",
+    "VIDEO_CAPACITY_MODE": "on",
     // ElevenLabs Creator: 5 v3/v4 or 10 Turbo/Flash => 10 units (v3=2, Turbo=1).
     // Pro doubles both: set 20.
     "VIDEO_CAPACITY_VOICE_UNITS": "10",
