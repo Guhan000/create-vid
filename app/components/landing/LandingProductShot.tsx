@@ -63,6 +63,8 @@ export function LandingProductShot(): React.ReactElement {
                   <span className="sm:hidden">3D</span>
                   <span className="hidden sm:inline">3D Character</span>
                 </span>
+                <span className="whitespace-nowrap pb-3 text-cv-text-secondary">AI Film</span>
+                <span className="whitespace-nowrap pb-3 text-cv-text-secondary">AI Clip</span>
               </div>
               <div className="mb-2 text-label font-medium text-cv-text-primary">
                 Brief <span className="text-cv-text-tertiary">*</span>

@@ -7,7 +7,7 @@ import { CAPTION_LOOK_COUNT } from "@/lib/captions/styles";
 // Generator family "talking_character", shown to users as 3D character videos (renamed 2026-10-21).
 export const TALKING_CHARACTER_PAGE: ModePageContent = {
   path: "/3d-character-videos",
-  updatedAt: "2026-10-21",
+  updatedAt: "2026-11-03",
   dashboardHref: "/dashboard/create/3d-character",
   breadcrumb: "3D character videos",
   gradientClass: "bg-cv-mode-talking-character",
@@ -68,7 +68,7 @@ export const TALKING_CHARACTER_PAGE: ModePageContent = {
         display: "cards",
         defaultId: "high",
         options: [
-          { id: "high", label: "High", hint: "720p · fast" },
+          { id: "high", label: "High", hint: "768p HD · fast" },
           { id: "ultra_high", label: "Ultra High", hint: "1080p · sharpest" },
         ],
       },
@@ -183,6 +183,10 @@ export const TALKING_CHARACTER_PAGE: ModePageContent = {
       a: "Describe the character and what it says, choose how it's voiced, the quality and format, then press Generate. CreatVid generates a 3D-style image of the character from your description, animates it speaking with lip-sync, then adds captions and music.",
     },
     {
+      q: "What's the difference between Story and Talking to camera?",
+      a: "Story makes an animated short: a cast of up to three characters across several scenes with camera motion, where your main character speaks on camera with lip-sync. Talking to camera is one continuous take of your character speaking straight to the viewer, best for comedy bits, mascots and quick tips. Both cost the same for the same length and quality.",
+    },
+    {
       q: "What's the difference between 'voice from video' and 'manual voiceover'?",
       a: "Voice from video lets the video model generate the speech together with the clip for the most in-character delivery. Manual voiceover uses an ElevenLabs voice you pick and attaches it to the video for a consistent voice across a series.",
     },
@@ -196,7 +200,7 @@ export const TALKING_CHARACTER_PAGE: ModePageContent = {
     },
     {
       q: "How much does it cost?",
-      a: `Plans start at $${STARTER_PLAN.monthlyPrice}/month with ${n(STARTER_PLAN.credits)} credits. A 60-second character video uses about ${n(COST_60.characterHigh)} credits at High (720p) and ${n(COST_60.characterUltra)} at Ultra High (1080p), so about ${perMonth(COST_60.characterHigh)} a month at High. Most character bits land in 30 seconds, which costs roughly half.`,
+      a: `Plans start at $${STARTER_PLAN.monthlyPrice}/month with ${n(STARTER_PLAN.credits)} credits. A 60-second character video uses about ${n(COST_60.characterHigh)} credits at High (768p HD) and ${n(COST_60.characterUltra)} at Ultra High (1080p), so about ${perMonth(COST_60.characterHigh)} a month at High. Most character bits land in 30 seconds, which costs roughly half.`,
     },
     {
       q: "Can my character speak other languages?",

@@ -1,4 +1,4 @@
-import { AVATAR_PAGE, FACELESS_PAGE, GAMEPLAY_PAGE, TALKING_CHARACTER_PAGE } from "./components/seo/mode-pages";
+import { AI_CLIP_PAGE, AI_FILM_PAGE, AVATAR_PAGE, FACELESS_PAGE, GAMEPLAY_PAGE, TALKING_CHARACTER_PAGE } from "./components/seo/mode-pages";
 import { LIVE_AUDIENCES, audiencePath } from "@/lib/content/audiences";
 import { POSTS, postPath } from "@/lib/content/blog";
 import { liveComparePages } from "@/lib/content/compare";
@@ -24,7 +24,7 @@ function newest(dates: (string | undefined)[]): Date | undefined {
  * it. Pages without a tracked date (home, legal) leave it out.
  */
 export default function sitemap(): MetadataRoute.Sitemap {
-  const modePages = [FACELESS_PAGE, AVATAR_PAGE, TALKING_CHARACTER_PAGE, GAMEPLAY_PAGE];
+  const modePages = [FACELESS_PAGE, AVATAR_PAGE, TALKING_CHARACTER_PAGE, GAMEPLAY_PAGE, AI_FILM_PAGE, AI_CLIP_PAGE];
   return [
     { url: `${SITE_URL}/`, changeFrequency: "weekly", priority: 1 },
     ...modePages.map((m) => ({

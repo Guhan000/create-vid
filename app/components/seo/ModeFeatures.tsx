@@ -159,7 +159,7 @@ function CaptionsVisual(): React.ReactElement {
 function StylesVisual(): React.ReactElement {
   return (
     <div className="grid grid-cols-5 gap-2" aria-hidden>
-      {STYLE_IMAGES.map((s) => (
+      {STYLE_IMAGES.slice(0, 10).map((s) => (
         <div key={s.id} className="relative overflow-hidden rounded-sm border border-cv-border">
           {/* eslint-disable-next-line @next/next/no-img-element -- R2 style thumbnail */}
           <img src={s.src} alt="" width={96} height={96} loading="lazy" className="aspect-square w-full object-cover" />

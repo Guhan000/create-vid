@@ -25,6 +25,24 @@ export const SAMPLES = {
   talking2: sample("talking-character1", "3D talking character sample"),
 } as const;
 
+/**
+ * AI Film / AI Clip renders: the dashboard sample videos (assets/sample-video/)
+ * with first-frame posters in R2 under assets/landing-sample/. Kept out of
+ * SAMPLES so the landing CTA backdrop mix stays as it was.
+ */
+export const AI_SAMPLES = {
+  film: {
+    video: dashboardAssetUrl("sample-video/ai-film.mp4"),
+    poster: dashboardAssetUrl("landing-sample/ai-film.webp"),
+    label: "AI Film sample: a skeleton marching band parade with its own music and sound",
+  },
+  clip: {
+    video: dashboardAssetUrl("sample-video/ai-clip.mp4"),
+    poster: dashboardAssetUrl("landing-sample/ai-clip.webp"),
+    label: "AI Clip sample: a man reading a newspaper in a neon alley in the rain",
+  },
+} as const satisfies Record<string, Sample>;
+
 // Mirrors lib/video-styles/catalog.ts ids; same R2 thumbnails the dashboard
 // style picker shows (assets/video-style/<id>.webp).
 export const STYLE_IMAGES = [
@@ -38,4 +56,14 @@ export const STYLE_IMAGES = [
   { id: "vintage-film", name: "Vintage Film", hint: "Grain, warmth, 16mm" },
   { id: "minimalist", name: "Minimalist", hint: "Clean shapes, calm color" },
   { id: "pixel-art", name: "Pixel Art", hint: "Retro 8-bit worlds" },
+  { id: "3d-animated", name: "3D Animated", hint: "Feature-animation polish" },
+  { id: "watercolor", name: "Watercolor", hint: "Soft storybook washes" },
+  { id: "comic-book", name: "Comic Book", hint: "Ink lines, halftone punch" },
+  { id: "dark-fantasy", name: "Dark Fantasy", hint: "Fog, candlelight, myth" },
+  { id: "documentary", name: "Documentary", hint: "Real places, honest light" },
+  { id: "film-noir", name: "Film Noir", hint: "Black and white, hard shadows" },
+  { id: "paper-cutout", name: "Paper Cutout", hint: "Layered craft paper" },
+  { id: "oil-painting", name: "Oil Painting", hint: "Classical brushwork" },
+  { id: "pencil-sketch", name: "Pencil Sketch", hint: "Graphite and cross-hatching" },
+  { id: "retro-vhs", name: "Retro VHS", hint: "80s camcorder nostalgia" },
 ].map((s) => ({ ...s, src: dashboardAssetUrl(`video-style/${s.id}.webp`) }));

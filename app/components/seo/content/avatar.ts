@@ -7,7 +7,7 @@ import { CAPTION_LOOK_COUNT } from "@/lib/captions/styles";
 // Generator family "avatar", shown to users as UGC videos (renamed 2026-10-21).
 export const AVATAR_PAGE: ModePageContent = {
   path: "/ugc-videos",
-  updatedAt: "2026-10-21",
+  updatedAt: "2026-11-03",
   dashboardHref: "/dashboard/create/ugc",
   breadcrumb: "UGC videos",
   gradientClass: "bg-cv-mode-avatar",
@@ -15,7 +15,7 @@ export const AVATAR_PAGE: ModePageContent = {
   meta: {
     title: "AI UGC Video Generator for Ads & Explainers | CreatVid",
     description:
-      "Turn a script into a UGC-style video: an AI creator talks to camera, lip-synced, with captions. 720p or 1080p, in 9:16, 16:9 or 1:1. No filming, no creator fees.",
+      "Turn a script into a UGC-style video: an AI creator talks to camera, lip-synced in one continuous take, with captions. 768p HD or 1080p, in 9:16, 16:9 or 1:1. No filming, no creator fees.",
     keywords: [
       "AI UGC video generator",
       "UGC video generator",
@@ -58,7 +58,7 @@ export const AVATAR_PAGE: ModePageContent = {
         display: "cards",
         defaultId: "high",
         options: [
-          { id: "high", label: "High", hint: "720p · fast" },
+          { id: "high", label: "High", hint: "768p HD · fast" },
           { id: "ultra_high", label: "Ultra High", hint: "1080p · sharpest" },
         ],
       },
@@ -121,8 +121,8 @@ export const AVATAR_PAGE: ModePageContent = {
       { icon: "voice", title: "UGC voices", body: `ElevenLabs voices picked for a casual, creator-style read, from bright to authoritative, in ${LANGUAGES} languages.` },
       { icon: "script", title: "Script or prompt", body: "Paste an exact script for word-for-word delivery, or describe the video and let AI write it." },
       { icon: "captions", title: "Word-level captions", body: `Captions synced to every word the creator speaks, in ${CAPTION_LOOK_COUNT} looks.` },
-      { icon: "lipsync", title: "Natural lip-sync", body: "Mouth movement, blinks and small head motions matched to the voiceover." },
-      { icon: "quality", title: "Up to 1080p", body: "High (720p) for quick social clips, Ultra High (1080p) for sharper talking-head detail." },
+      { icon: "lipsync", title: "One continuous take", body: "The whole script in one take: lip-sync, blinks, gestures and natural camera changes, with no visible cuts between lines." },
+      { icon: "quality", title: "Up to 1080p", body: "High (768p HD) for social clips, Ultra High (1080p) for the sharpest lips, eyes and detail." },
       { icon: "format", title: "Every format", body: "9:16 for Reels and TikTok, 16:9 for YouTube and sites, 1:1 for feeds." },
       { icon: "schedule", title: "Schedule to YouTube", body: "Queue finished videos on the calendar and CreatVid uploads them to your YouTube channel. Download for every other platform." },
     ],
@@ -190,7 +190,7 @@ export const AVATAR_PAGE: ModePageContent = {
     },
     {
       q: "Which quality should I pick?",
-      a: `High (720p) for quick social clips, about ${n(COST_60.avatarHigh)} credits for 60 seconds. Ultra High (1080p) for sharper facial detail, about ${n(COST_60.avatarUltra)} credits. On a phone screen the difference is small; on 16:9 for YouTube or a website it shows.`,
+      a: `High (768p HD) for social clips, about ${n(COST_60.avatarHigh)} credits for 60 seconds. Ultra High (1080p) for sharper facial detail, about ${n(COST_60.avatarUltra)} credits. On a phone screen the difference is small; on 16:9 for YouTube or a website it shows.`,
     },
     {
       q: "How much does it cost?",

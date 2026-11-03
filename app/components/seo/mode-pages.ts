@@ -1,7 +1,7 @@
 import type { Sample } from "../landing/landing-samples";
 
 // Types for the public SEO "mode" pages (/faceless-videos, /ugc-videos,
-// /3d-character-videos, /gameplay-videos). Every page is the same
+// /3d-character-videos, /gameplay-videos, /ai-film, /ai-clip). Every page is the same
 // template (ModePage) filled from one entry in ./content/, so copy, keywords
 // and form options live with the mode they describe.
 
@@ -135,9 +135,13 @@ export const MODE_PAGE_LINKS = [
   { label: "UGC videos", href: "/ugc-videos" },
   { label: "3D character videos", href: "/3d-character-videos" },
   { label: "Gameplay videos", href: "/gameplay-videos" },
+  { label: "AI Film", href: "/ai-film" },
+  { label: "AI Clip", href: "/ai-clip" },
 ] as const;
 
 export { FACELESS_PAGE } from "./content/faceless";
 export { AVATAR_PAGE } from "./content/avatar";
 export { TALKING_CHARACTER_PAGE } from "./content/talking-character";
 export { GAMEPLAY_PAGE } from "./content/gameplay";
+export { AI_FILM_PAGE } from "./content/ai-film";
+export { AI_CLIP_PAGE } from "./content/ai-clip";

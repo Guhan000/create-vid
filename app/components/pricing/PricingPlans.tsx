@@ -39,6 +39,7 @@ export const MAX_YEARLY_SAVINGS_PERCENT = Math.round(
 
 /** A 30s faceless moving-image video with voiceover and captions: the 100-credit minimum. */
 const CREDITS_PER_FACELESS_VIDEO = estimateVideoCredits({
+  pipelineVersion: 2,
   family: "faceless",
   videoType: "moving",
   imageQuality: "low",
@@ -60,6 +61,7 @@ const AUTO_POST_PLATFORMS = [
 const PLAN_FEATURES = [
   `${NARRATION_LANGUAGE_COUNT_LABEL} language voiceover`,
   "Faceless, UGC, 3D character & gameplay",
+  "AI Film & AI Clip (Seedance, Kling, Wan, Grok)",
   "Stock footage & Animated AI Scenes",
   "Voices, captions & music",
   "1080p, no watermark",
