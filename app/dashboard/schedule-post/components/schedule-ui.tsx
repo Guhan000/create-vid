@@ -5,6 +5,7 @@ import { Badge, type BadgeTone } from "@/app/components/ui/Badge";
 import type { Json, ScheduledPostStatus, ScheduledPostTargetStatus, SocialPlatformId } from "@/lib/types/database";
 import { cn } from "@/lib/utils";
 import { Film, Instagram, Youtube } from "lucide-react";
+import { browserTimeZone, formatInZone } from "@/lib/time/zone";
 import { useSyncExternalStore } from "react";
 import type { SchedulableVideo, ScheduledPostItem } from "../actions";
 
@@ -59,9 +60,11 @@ export function platformIcon(platform: SocialPlatformId, className = "size-5"): 
   return <XIcon className={className} />;
 }
 
-export function formatDateTime(iso: string, timeZone?: string): string {
-  return new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short", timeZone }).format(new Date(iso));
+/** "Nov 4, 2026, 9:00 PM GMT+5:30" / "… EST" — always names the zone it is shown in. */
+export function formatDateTime(iso: string, timeZone: string): string {
+  return formatInZone(iso, timeZone);
 }
+/** Calendar chip time in the viewer's zone; the calendar header names that zone once. */
 export function formatTime(iso: string): string {
   return new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
 }
@@ -147,4 +150,12 @@ const noopSubscribe = () => () => {};
  */
 export function useHydrated(): boolean {
   return useSyncExternalStore(noopSubscribe, () => true, () => false);
+}
+
+/**
+ * The viewer's device timezone (e.g. "Asia/Kolkata", "America/New_York"), or null during SSR and
+ * hydration. Every schedule time is shown in this zone so the calendar, history and detail views agree.
+ */
+export function useViewerTimeZone(): string | null {
+  return useSyncExternalStore(noopSubscribe, browserTimeZone, () => null);
 }

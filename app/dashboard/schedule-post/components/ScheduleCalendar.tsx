@@ -6,11 +6,12 @@ import { SegmentedControl } from "@/app/components/ui/SegmentedControl";
 import { Tooltip } from "@/app/components/ui/Tooltip";
 import { cn } from "@/lib/utils";
 import { CalendarDays, ChevronLeft, ChevronRight, List } from "lucide-react";
+import { zoneLabel } from "@/lib/time/zone";
 import { useState } from "react";
 import type { SchedulableVideo, ScheduledPostItem } from "../actions";
 import {
   PLATFORM_LABEL, PlatformDot, PostStatusBadge, PostThumb, STATUS_LABEL, TARGET_STATUS_LABEL, VISIBLE_PLATFORMS,
-  calendarDays, dayKey, formatDayHeading, formatTime, statusDotClass, useHydrated, type PostsByDay,
+  calendarDays, dayKey, formatDayHeading, formatTime, statusDotClass, useHydrated, useViewerTimeZone, type PostsByDay,
 } from "./schedule-ui";
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -32,6 +33,7 @@ export function ScheduleCalendar({ month, postsByDay: allPostsByDay, videosById,
   const [view, setView] = useState<View>("month");
   const [openDay, setOpenDay] = useState<Date | null>(null);
   const hydrated = useHydrated();
+  const viewerZone = useViewerTimeZone();
   const postsByDay = hydrated ? allPostsByDay : EMPTY;
   const days = calendarDays(month);
   const todayKey = hydrated ? dayKey(new Date()) : "";
@@ -53,6 +55,10 @@ export function ScheduleCalendar({ month, postsByDay: allPostsByDay, videosById,
         <p className="mt-1 text-body text-cv-text-secondary">
           <span className="font-semibold text-cv-text-primary">{monthLabel}</span>
           <span className="text-cv-text-tertiary"> · {monthPostCount === 0 ? "Nothing scheduled" : `${monthPostCount} ${monthPostCount === 1 ? "post" : "posts"}`}</span>
+        </p>
+        {/* Chip times are in the viewer's device zone; say which one, once. Client-only like the chips. */}
+        <p className="mt-0.5 min-h-[1lh] text-caption text-cv-text-tertiary" title={viewerZone ?? undefined}>
+          {viewerZone ? `Times in ${zoneLabel(viewerZone)}` : null}
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">

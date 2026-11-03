@@ -9,7 +9,7 @@ import { useState } from "react";
 import type { SchedulableVideo, ScheduledPostItem } from "../actions";
 import {
   CANCELLABLE_STATUSES, PLATFORM_LABEL, PlatformDot, PostStatusBadge, PostThumb, TARGET_STATUS_LABEL, UPCOMING_STATUSES,
-  formatDateTime, targetStatusDotClass,
+  formatDateTime, targetStatusDotClass, useViewerTimeZone,
 } from "./schedule-ui";
 
 type Filter = "all" | "upcoming" | "published" | "attention";
@@ -37,6 +37,7 @@ export function PublishingHistory({ posts, videosById, pending, busyKey, onCance
   onOpenPost: (id: string) => void;
 }): React.ReactElement {
   const [filter, setFilter] = useState<Filter>("all");
+  const viewerZone = useViewerTimeZone();
   const count = (key: Filter) => posts.filter(FILTERS[key]).length;
   const time = (post: ScheduledPostItem) => new Date(post.scheduledAt).getTime();
   // Upcoming reads soonest-first; everything else reads newest-first like a log.
@@ -65,7 +66,7 @@ export function PublishingHistory({ posts, videosById, pending, busyKey, onCance
         <HistoryIcon aria-hidden className="size-5 text-cv-text-tertiary" />
         <p className="text-body text-cv-text-secondary">{EMPTY_COPY[filter]}</p>
       </div> : <ul className="space-y-3 pb-1">{visible.map((post) => <li key={post.id}>
-        <HistoryItem post={post} video={videosById.get(post.videoGenerationId)} pending={pending} busyKey={busyKey}
+        <HistoryItem post={post} video={videosById.get(post.videoGenerationId)} viewerZone={viewerZone} pending={pending} busyKey={busyKey}
           onCancel={onCancel} onRetry={onRetry} onOpen={() => onOpenPost(post.id)} />
       </li>)}</ul>}
     </div>
@@ -79,8 +80,8 @@ function Count({ n }: { n: number }): React.ReactElement {
   return <span className="font-mono tabular-nums text-cv-text-tertiary">{n}</span>;
 }
 
-function HistoryItem({ post, video, pending, busyKey, onCancel, onRetry, onOpen }: {
-  post: ScheduledPostItem; video: SchedulableVideo | undefined; pending: boolean; busyKey: string | null;
+function HistoryItem({ post, video, viewerZone, pending, busyKey, onCancel, onRetry, onOpen }: {
+  post: ScheduledPostItem; video: SchedulableVideo | undefined; viewerZone: string | null; pending: boolean; busyKey: string | null;
   onCancel: (id: string) => void; onRetry: (id: string) => void; onOpen: () => void;
 }): React.ReactElement {
   const cancelling = pending && busyKey === `cancel:${post.id}`;
@@ -97,7 +98,8 @@ function HistoryItem({ post, video, pending, busyKey, onCancel, onRetry, onOpen 
           <Tooltip content={<span className="block break-words">{post.title}</span>}>
             <span className={cn("block truncate font-semibold text-cv-text-primary", post.status === "cancelled" && "text-cv-text-secondary line-through")}>{post.title}</span>
           </Tooltip>
-          <span className="mt-0.5 block truncate text-caption text-cv-text-tertiary">{formatDateTime(post.scheduledAt, post.timezone)}</span>
+          {/* Shown in the viewer's zone, so it renders after hydration (the server cannot know that zone). */}
+          <span className="mt-0.5 block truncate text-caption text-cv-text-tertiary">{viewerZone ? formatDateTime(post.scheduledAt, viewerZone) : "\u00a0"}</span>
           <PostStatusBadge status={post.status} className="mt-1.5" />
         </span>
       </button>

@@ -5,6 +5,7 @@ import { ButtonLink, IconButton, buttonClasses } from "@/app/components/ui/Butto
 import { Tooltip } from "@/app/components/ui/Tooltip";
 import type { SocialPlatformId, TikTokPrivacyLevel } from "@/lib/types/database";
 import { captureEvent } from "@/lib/analytics/track";
+import { browserTimeZone, zoneLabel, zoneShortName } from "@/lib/time/zone";
 import { cn } from "@/lib/utils";
 import { Check as CheckIcon, Clock, Film, Loader2, Plus, Send, X } from "lucide-react";
 import { useMemo, useState, useTransition } from "react";
@@ -133,7 +134,7 @@ export function SchedulePostDashboard({ initialData, initialNotice = null }: { i
     startTransition(() => void (async () => {
       const result = await createScheduledPost({ videoGenerationId: selectedVideo.id,
         scheduledAt: new Date(scheduledAt).toISOString(),
-        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", targets });
+        timezone: browserTimeZone(), targets });
       if (!result.ok) { setMessage(result.error); return; }
       captureEvent("social_post_scheduled", {
         destination_count: selectedPlatforms.length,
@@ -337,7 +338,7 @@ type ConfirmRequest = { kind: "cancel"; postId: string } | { kind: "disconnect";
 function describePublishTime(value: string): string | null {
   const date = new Date(value);
   if (!value || Number.isNaN(date.getTime())) return null;
-  return `${date.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })} at ${date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
+  return `${date.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })} at ${date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} ${zoneShortName(browserTimeZone(), date)}`;
 }
 
 function StatTile({ label, value, hint, tone }: { label: string; value: number; hint: string; tone?: "danger" }): React.ReactElement {
@@ -427,7 +428,9 @@ function DetailsForm(props: DetailsProps): React.ReactElement {
           {[{ label: "30m", minutes: 30 }, { label: "2h", minutes: 120 }, { label: "Tomorrow", minutes: 1440 }].map((option) => <button key={option.label} type="button" onClick={() => props.onScheduledAt(quickScheduleValue(option.minutes))} className="cv-hit relative rounded-full border border-cv-border bg-cv-bg-deep/50 px-2.5 py-1 text-caption text-cv-text-secondary transition-colors pointer-coarse:px-3 pointer-coarse:py-1.5 duration-fast ease-cv hover:border-cv-border-strong hover:text-cv-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent">+{option.label}</button>)}
         </div>
         {publishPreview ? <p className="mt-3 flex items-start gap-1.5 text-caption text-cv-text-secondary"><Clock aria-hidden className="mt-0.5 size-3.5 shrink-0 text-cv-text-tertiary" /><span>Publishes {publishPreview}</span></p> : null}
-        <p className="mt-1 break-words text-caption text-cv-text-tertiary">Timezone: {Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"}</p>
+        <Tooltip content={<span className="block break-words">{`${browserTimeZone()} · from your device’s clock settings`}</span>}>
+          <p tabIndex={0} className="mt-1 w-fit break-words rounded-xs text-caption text-cv-text-tertiary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent">Timezone: {zoneLabel(browserTimeZone())}</p>
+        </Tooltip>
       </div>
     </aside>
     <div className="min-w-0 space-y-4">
