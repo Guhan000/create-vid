@@ -1,4 +1,5 @@
-import { ElevenLabsClient } from "@elevenlabs/elevenlabs-js";
+import type { ElevenLabsClient } from "@elevenlabs/elevenlabs-js";
+import { createElevenLabsClient } from "./client";
 
 export type ElevenLabsVoiceOption = {
   voiceId: string;
@@ -37,12 +38,12 @@ export type ElevenLabsVoiceFilters = {
   useCase?: string;
 };
 
-function getClient(): ElevenLabsClient {
+async function getClient(): Promise<ElevenLabsClient> {
   const apiKey = process.env.ELEVENLABS_API_KEY?.trim();
   if (!apiKey) {
     throw new Error("Missing ELEVENLABS_API_KEY for voices.");
   }
-  return new ElevenLabsClient({ apiKey, timeoutInSeconds: 15, maxRetries: 1 });
+  return await createElevenLabsClient({ apiKey, timeoutInSeconds: 15, maxRetries: 1 });
 }
 
 function normalizeLabelValue(value: string | undefined): string {
@@ -75,7 +76,7 @@ let cacheAccount: string | undefined;
 export async function listElevenLabsVoices(
   filters: ElevenLabsVoiceFilters,
 ): Promise<ElevenLabsVoiceOption[]> {
-  const client = getClient();
+  const client = await getClient();
   // Metadata only; bounded, short-lived, and invalidated when the account key changes.
   if (cacheAccount !== process.env.ELEVENLABS_API_KEY) {
     voiceCache.clear();
@@ -280,7 +281,7 @@ export async function isElevenLabsVoiceIdAvailable(
   if (!id) {
     return false;
   }
-  const client = getClient();
+  const client = await getClient();
   const response = await client.voices.search({
     pageSize: 1,
     voiceIds: [id],

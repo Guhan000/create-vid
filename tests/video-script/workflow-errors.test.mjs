@@ -375,7 +375,8 @@ await test("executor builds use node resolution so the AWS SDK never ships its D
   const { EXECUTOR_BUILD_ENV, bundleProblems } = await import("../../scripts/video-executor.mjs");
   assert.deepEqual(EXECUTOR_BUILD_ENV, { WRANGLER_BUILD_PLATFORM: "node", WRANGLER_BUILD_CONDITIONS: "workerd" });
   const wrapper = await readFile("scripts/video-executor.mjs", "utf8");
-  assert.match(wrapper, /command === "deploy"\) \{ check\(\); wrangler\(\["deploy"/, "deploy must run the bundle check first");
+  assert.match(wrapper, /command === "deploy"\) \{ await check\(\); await deploy\(extra\); \}/, "deploy must run the bundle check first");
+  assert.match(wrapper, /runWrangler\(\["deploy", "--config", CONFIG, \.\.\.extra\], \{ env: EXECUTOR_BUILD_ENV \}\)/, "deploy keeps the node build env");
 
   // The check rejects the exact files behind the production failure.
   const { mkdtemp, writeFile, rm } = await import("node:fs/promises");

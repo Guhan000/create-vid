@@ -1,8 +1,5 @@
-import {
-  getRenderProgress,
-  renderMediaOnLambda,
-  type RenderMediaOnLambdaOutput,
-} from "@remotion/lambda/client";
+// Type-only: the Lambda client is loaded on first render (see loadLambdaClient).
+import type { RenderMediaOnLambdaOutput } from "@remotion/lambda/client";
 import { MAIN_COMPOSITION_ID } from "@/lib/remotion/composition-config";
 import type { MainVideoInputProps } from "@/lib/remotion/types";
 import { masterRenderedVideo, masteringEnabled } from "@/lib/audio-mastering/client";
@@ -12,6 +9,15 @@ import { findWorkflowJob, recordWorkflowJob, type WorkflowJobKey } from "@/lib/v
 import { isStepPending, pauseIfStepDeadlineNear } from "@/lib/video-workflow/step-deadline";
 
 const DEFAULT_POLL_INTERVAL_MS = 2_000;
+/**
+ * Remotion's Lambda client (~2.8 MB) cost ~100 ms of the executor Worker's
+ * startup; with the ElevenLabs SDK it pushed startup past Cloudflare's CPU
+ * limit (deploy error 10021). Load it on first render instead.
+ */
+function loadLambdaClient() {
+  return import("@remotion/lambda/client");
+}
+
 const DEFAULT_MAX_WAIT_MS = 45 * 60 * 1000;
 
 /**
@@ -185,6 +191,7 @@ export async function triggerRemotionRender(params: {
   await reviewBeforeRender(params.outName, params.inputProps);
   const env = readLambdaEnv();
   ensureAwsCredsInEnv(env);
+  const { renderMediaOnLambda } = await loadLambdaClient();
 
   try {
     const out: RenderMediaOnLambdaOutput = await renderMediaOnLambda({
@@ -259,6 +266,7 @@ export async function waitForRemotionRender(
   const deadline = Date.now() + env.maxWaitMs;
   let consecutivePollErrors = 0;
 
+  const { getRenderProgress } = await loadLambdaClient();
   while (Date.now() < deadline) {
     // Inside the workflow executor, hand back "pending" well before the step
     // timeout and keep polling this same render from a fresh step.

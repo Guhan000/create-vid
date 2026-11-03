@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { runWrangler } from "./wrangler-safe.mjs";
 
 /**
  * Every build of the video executor Worker goes through this script.
@@ -16,6 +17,9 @@ import { pathToFileURL } from "node:url";
  *
  *   node scripts/video-executor.mjs check    # build + verify the bundle
  *   node scripts/video-executor.mjs deploy   # check, then deploy
+ *
+ * check/deploy run wrangler through scripts/wrangler-safe.mjs: live output,
+ * and a wrangler that finishes but never exits no longer hangs the command.
  *   node scripts/video-executor.mjs dev      # local wrangler dev
  *   node scripts/video-executor.mjs smoke    # run SDK primitives in local workerd
  */
@@ -68,10 +72,19 @@ export function bundleProblems(outdir) {
   return [...new Set(problems)];
 }
 
-function check() {
+/**
+ * Build the bundle (wrangler dry run) and check it. Wrangler's output shows
+ * live, and the run ends when wrangler reports the dry run finished, even if
+ * the process lingers (see scripts/wrangler-safe.mjs).
+ */
+async function check() {
   const outdir = mkdtempSync(join(tmpdir(), "video-executor-"));
   try {
-    wrangler(["deploy", "--dry-run", "--config", CONFIG, "--outdir", outdir], { capture: true });
+    const build = await runWrangler(["deploy", "--dry-run", "--config", CONFIG, "--outdir", outdir], { env: EXECUTOR_BUILD_ENV });
+    if (!build.ok) {
+      console.error("Executor bundle build failed (see wrangler output above).");
+      process.exit(build.code || 1);
+    }
     const problems = bundleProblems(outdir);
     const megabytes = (statSync(join(outdir, BUNDLE)).size / 1024 / 1024).toFixed(2);
     if (problems.length) {
@@ -82,6 +95,18 @@ function check() {
   } finally {
     rmSync(outdir, { recursive: true, force: true });
   }
+}
+
+/** Upload the checked bundle. Done when wrangler prints the new version id. */
+async function deploy(extra) {
+  console.log("Deploying the executor Worker...");
+  const result = await runWrangler(["deploy", "--config", CONFIG, ...extra], { env: EXECUTOR_BUILD_ENV });
+  if (!result.ok) {
+    console.error("Executor deploy failed (see wrangler output above).");
+    process.exit(result.code || 1);
+  }
+  console.log("Executor Worker deployed.");
+  process.exit(0);
 }
 
 async function smoke() {
@@ -111,8 +136,8 @@ async function smoke() {
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const command = process.argv[2];
   const extra = process.argv.slice(3);
-  if (command === "check") check();
-  else if (command === "deploy") { check(); wrangler(["deploy", "--config", CONFIG, ...extra]); }
+  if (command === "check") await check();
+  else if (command === "deploy") { await check(); await deploy(extra); }
   else if (command === "dev") wrangler(["dev", "--config", CONFIG, ...extra]);
   else if (command === "smoke") await smoke();
   else {

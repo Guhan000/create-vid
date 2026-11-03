@@ -240,6 +240,14 @@ Check any asset: `curl -s -o /dev/null -w '%{http_code}\n' https://media.creatvi
 
 ## Step 5: Deploy (in this order)
 
+On this machine wrangler can finish its work and then never exit.
+`video-executor:deploy`, `video-workflow:deploy` and `credits-scheduler:deploy`
+run it through `scripts/wrangler-safe.mjs`: output is live, and once wrangler
+prints `Current Version ID:` (or `--dry-run: exiting now.`) it gets 8 s to exit
+and is then stopped (`[wrangler-safe] wrangler finished but did not exit`).
+That message after the version id is normal. Run the one-time
+`npx wrangler telemetry disable` too.
+
 1. **Remotion site** (the composition changed: v2 polish, 3D Story, captions v2):
    ```bash
    npm run remotion:lambda:deploy-site    # with the prod AWS/Remotion credentials loaded, as for earlier deploys
