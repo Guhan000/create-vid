@@ -1,15 +1,21 @@
 #!/usr/bin/env node
 /**
- * Owner-run, one-time: a short spoken preview for each CreatVid (Pruna) voice.
- * Each preview is a 480p p-video-2-pro-avatar take (~3s, ~$0.06; ~$2 for all
- * 30) whose audio track is extracted to MP3 with ffmpeg. Files are written
- * locally; the script prints the upload commands for you to run.
+ * Owner-run: a short spoken preview for each CreatVid (Pruna) voice. Each
+ * preview is a 480p p-video-2-pro-avatar take (~3s, ~$0.06) whose audio
+ * track is extracted to MP3 with ffmpeg. By default it makes only the voices
+ * whose preview is missing on the CDN. Files are written locally; the script
+ * prints the upload commands for you to run.
  *
- *   REPLICATE_API_TOKEN=... node scripts/generate-pruna-voice-previews.mjs \
- *     https://<public-portrait.jpg> [outDir]
+ *   node --env-file=.env.prod scripts/generate-pruna-voice-previews.mjs          # missing voices only
+ *   node --env-file=.env.prod scripts/generate-pruna-voice-previews.mjs Orus     # just these voices
+ *   ... --all                                         # every voice (~$2)
+ *   ... --portrait https://<public-portrait.jpg>      # default: the Bea UGC preset
+ *   ... --out <dir>                                   # default: tmp/pruna-voice-previews
+ *   ... --dry-run                                     # list only, no paid calls
  *
- * Upload target: R2 bucket creat-vid1 under assets/voice-previews/pruna/<name>.mp3
- * (served via NEXT_PUBLIC_DASHBOARD_ASSET_BASE_URL).
+ * Only the audio is kept, so any clear front-facing portrait works.
+ * Upload target: bucket creat-vid1, key assets/voice-previews/pruna/<name>.mp3.
+ * Needs ffmpeg on PATH (or VIDEO_QA_FFMPEG_PATH).
  */
 import dns from "node:dns";
 import net from "node:net";
@@ -23,17 +29,58 @@ import { loadScriptModule } from "./load-script-module.mjs";
 net.setDefaultAutoSelectFamily(false);
 dns.setDefaultResultOrder("ipv4first");
 
+const ASSET_BASE = "https://media.creatvid.com/assets";
+const BUCKET_PREFIX = "creat-vid1/assets/voice-previews/pruna";
+const DEFAULT_PORTRAIT = "https://media.creatvid.com/avatars/Bea.webp";
+
 const run = promisify(execFile);
+const args = process.argv.slice(2);
+const flag = (name) => {
+  const at = args.indexOf(`--${name}`);
+  return at === -1 ? undefined : args[at + 1];
+};
 const token = process.env.REPLICATE_API_TOKEN?.trim();
-const portrait = process.argv[2];
-if (!token || !portrait?.startsWith("https://")) {
-  console.error("Usage: REPLICATE_API_TOKEN=... node scripts/generate-pruna-voice-previews.mjs https://<portrait> [outDir]");
+// Backward compatible: a bare https URL as the first argument is the portrait.
+const portrait = flag("portrait") ?? (args[0]?.startsWith("https://") ? args[0] : DEFAULT_PORTRAIT);
+if (!token || !portrait.startsWith("https://")) {
+  console.error("Usage: node --env-file=.env.prod scripts/generate-pruna-voice-previews.mjs [VoiceName ...] [--all] [--portrait https://...] [--out dir]");
   process.exit(1);
 }
-const outDir = resolve(process.argv[3] ?? "tmp/pruna-voice-previews");
+const outDir = resolve(flag("out") ?? "tmp/pruna-voice-previews");
 const ffmpeg = process.env.VIDEO_QA_FFMPEG_PATH || "ffmpeg";
 const { PRUNA_VOICES, prunaVoiceId } = await loadScriptModule("lib/voice/pruna-voices.ts");
 await mkdir(outDir, { recursive: true });
+
+const flagValues = new Set([flag("portrait"), flag("out")].filter(Boolean));
+const named = args.filter((arg) => !arg.startsWith("--") && !arg.startsWith("https://") && !flagValues.has(arg))
+  .map((name) => name.toLowerCase());
+for (const name of named) {
+  if (!PRUNA_VOICES.some((voice) => voice.name.toLowerCase() === name)) {
+    console.error(`Unknown voice: ${name}`);
+    process.exit(1);
+  }
+}
+
+async function onCdn(name) {
+  const response = await fetch(`${ASSET_BASE}/voice-previews/pruna/${name}.mp3?check=${Date.now()}`, { method: "HEAD" });
+  return response.ok;
+}
+
+const voices = [];
+for (const voice of PRUNA_VOICES) {
+  const name = voice.name.toLowerCase();
+  if (named.length) {
+    if (named.includes(name)) voices.push(voice);
+  } else if (args.includes("--all") || !(await onCdn(name))) {
+    voices.push(voice);
+  }
+}
+if (!voices.length) {
+  console.log("Every CreatVid voice already has a preview on the CDN. Name a voice or pass --all to redo.");
+  process.exit(0);
+}
+console.log(`Generating ${voices.length}: ${voices.map((v) => v.name).join(", ")} (~$${(voices.length * 0.06).toFixed(2)})`);
+if (args.includes("--dry-run")) process.exit(0);
 
 async function predict(input) {
   const created = await fetch("https://api.replicate.com/v1/models/prunaai/p-video-2-pro-avatar/predictions", {
@@ -46,26 +93,38 @@ async function predict(input) {
     await new Promise((done) => setTimeout(done, 2000));
     prediction = await fetch(prediction.urls.get, { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json());
   }
-  if (prediction.status !== "succeeded") throw new Error(prediction.error ?? `prediction ${prediction.status}`);
+  if (prediction.status !== "succeeded") throw new Error(prediction.error ?? prediction.detail ?? `prediction ${prediction.status}`);
   return Array.isArray(prediction.output) ? prediction.output[0] : prediction.output;
 }
 
-for (const voice of PRUNA_VOICES) {
+const written = [];
+for (const voice of voices) {
   const name = voice.name.toLowerCase();
-  const videoUrl = await predict({
-    image: portrait,
-    voice_script: `Hi, I'm ${voice.name}. This is how I sound in your CreatVid videos.`,
-    voice: prunaVoiceId(voice),
-    voice_language: "English (US)",
-    voice_prompt: "Speak naturally, warm and clear.",
-    resolution: "480p",
-    prompt_upsampling: false,
-  });
-  const mp4 = join(outDir, `${name}.mp4`);
-  await writeFile(mp4, Buffer.from(await fetch(videoUrl).then((r) => r.arrayBuffer())));
-  await run(ffmpeg, ["-y", "-loglevel", "error", "-i", mp4, "-vn", "-ac", "1", "-b:a", "96k", join(outDir, `${name}.mp3`)]);
-  console.log(`wrote ${join(outDir, `${name}.mp3`)}`);
+  try {
+    const videoUrl = await predict({
+      image: portrait,
+      voice_script: `Hi, I'm ${voice.name}. This is how I sound in your CreatVid videos.`,
+      voice: prunaVoiceId(voice),
+      voice_language: "English (US)",
+      voice_prompt: "Speak naturally, warm and clear.",
+      resolution: "480p",
+      prompt_upsampling: false,
+    });
+    const mp4 = join(outDir, `${name}.mp4`);
+    await writeFile(mp4, Buffer.from(await fetch(videoUrl).then((r) => r.arrayBuffer())));
+    const mp3 = join(outDir, `${name}.mp3`);
+    await run(ffmpeg, ["-y", "-loglevel", "error", "-i", mp4, "-vn", "-ac", "1", "-b:a", "96k", mp3]);
+    written.push(mp3);
+    console.log(`wrote ${mp3}`);
+  } catch (error) {
+    console.warn(`skipped ${voice.name}: ${error instanceof Error ? error.message : error} (re-run to retry)`);
+  }
 }
-console.log("\nUpload (run yourself), e.g.:");
-// Bucket creat-vid1 serves https://media.creatvid.com; dashboard assets live under assets/.
-console.log(`for f in ${outDir}/*.mp3; do npx wrangler r2 object put "creat-vid1/assets/voice-previews/pruna/$(basename "$f")" --file "$f" --content-type audio/mpeg --cache-control "public, max-age=31536000, immutable" --remote; done`);
+
+if (written.length) {
+  console.log("\nListen, then upload (run yourself):");
+  const env = "WRANGLER_SEND_METRICS=false NODE_OPTIONS=--dns-result-order=ipv4first";
+  console.log(`for f in ${written.join(" ")}; do echo "-> $(basename "$f")"; ${env} timeout 60 npx wrangler r2 object put "${BUCKET_PREFIX}/$(basename "$f")" --file "$f" --content-type audio/mpeg --remote < /dev/null; done`);
+  console.log("\nVerify (each line should start with 200):");
+  console.log(`for f in ${written.join(" ")}; do echo "$(curl -s -o /dev/null -w '%{http_code}' "${ASSET_BASE}/voice-previews/pruna/$(basename "$f")?v=$(date +%s)") $(basename "$f")"; done`);
+}
