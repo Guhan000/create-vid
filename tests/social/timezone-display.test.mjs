@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
-  browserTimeZone, canonicalTimeZone, formatInZone, isValidTimeZone, sameWallClock, zoneLabel, zoneOffsetLabel, zoneShortName,
+  allTimeZoneOptions, browserTimeZone, canonicalTimeZone, formatInZone, formatPublishMoment, isValidTimeZone, sameWallClock,
+  suggestedTimeZoneOptions, utcToZonedWallTime, zoneLabel, zoneOffsetLabel, zoneOffsetMinutes, zoneShortName, zonedWallTimeToUtc,
 } from "../../lib/time/zone.ts";
 
 const read = (path) => readFile(new URL(`../../${path}`, import.meta.url), "utf8");
@@ -54,6 +55,77 @@ test("schedule UI shows times in the viewer zone, not the stored or server zone"
   assert.match(history, /useViewerTimeZone\(\)/);
   assert.match(dialog, /useViewerTimeZone\(\)/);
   assert.match(calendar, /useViewerTimeZone\(\)/);
-  assert.match(composer, /timezone: browserTimeZone\(\)/);
   assert.doesNotMatch(composer, /resolvedOptions\(\)\.timeZone/);
+});
+
+const utc = (value, zone) => {
+  const result = zonedWallTimeToUtc(value, zone);
+  return result && [result.date.toISOString(), result.kind];
+};
+
+test("a wall time in the chosen zone becomes the right UTC instant", () => {
+  assert.deepEqual(utc("2026-11-04T09:00", "America/New_York"), ["2026-11-04T14:00:00.000Z", "exact"]);
+  assert.deepEqual(utc("2026-11-04T21:00", "Asia/Calcutta"), ["2026-11-04T15:30:00.000Z", "exact"]);
+  assert.deepEqual(utc("2026-07-04T09:00", "America/Los_Angeles"), ["2026-07-04T16:00:00.000Z", "exact"]);
+  assert.deepEqual(utc("2026-11-04T09:00", "UTC"), ["2026-11-04T09:00:00.000Z", "exact"]);
+  assert.deepEqual(utc("2026-11-04T09:00:00", "UTC"), ["2026-11-04T09:00:00.000Z", "exact"]);
+  assert.deepEqual(utc("2026-12-31T23:30", "Pacific/Kiritimati"), ["2026-12-31T09:30:00.000Z", "exact"]);
+  for (const bad of ["", "garbage", "2026-02-30T09:00", "2026-11-04T25:00", "2026-11-04"]) assert.equal(zonedWallTimeToUtc(bad, "UTC"), null);
+});
+
+test("DST gaps publish at the next real minute and overlaps at the first occurrence", () => {
+  // US spring forward: 2:00 -> 3:00 on Mar 8 2026. 2:30 does not exist; publishes 3:30 EDT.
+  assert.deepEqual(utc("2026-03-08T02:30", "America/New_York"), ["2026-03-08T07:30:00.000Z", "skipped"]);
+  // US fall back: 1:00-2:00 repeats on Nov 1 2026. First 1:30 is EDT (05:30Z).
+  assert.deepEqual(utc("2026-11-01T01:30", "America/New_York"), ["2026-11-01T05:30:00.000Z", "repeated"]);
+  // Southern hemisphere and Europe.
+  assert.deepEqual(utc("2026-10-04T02:30", "Australia/Sydney"), ["2026-10-03T16:30:00.000Z", "skipped"]);
+  assert.deepEqual(utc("2026-10-25T01:30", "Europe/London"), ["2026-10-25T00:30:00.000Z", "repeated"]);
+  // Either side of the change is ordinary.
+  assert.deepEqual(utc("2026-03-08T03:30", "America/New_York"), ["2026-03-08T07:30:00.000Z", "exact"]);
+  assert.deepEqual(utc("2026-11-01T02:30", "America/New_York"), ["2026-11-01T07:30:00.000Z", "exact"]);
+});
+
+test("instants round-trip back to the picker value and read naturally", () => {
+  const instant = new Date("2026-11-04T14:00:00Z");
+  assert.equal(utcToZonedWallTime(instant, "America/New_York"), "2026-11-04T09:00");
+  assert.equal(utcToZonedWallTime(instant, "Asia/Kolkata"), "2026-11-04T19:30");
+  assert.equal(zoneOffsetMinutes("Asia/Kolkata", instant), 330);
+  assert.equal(zoneOffsetMinutes("America/New_York", instant), -300);
+  assert.equal(formatPublishMoment(instant, "America/New_York"), "Wed, Nov 4 at 9:00 AM EST");
+  assert.equal(formatPublishMoment(instant, "Asia/Calcutta"), "Wed, Nov 4 at 7:30 PM GMT+5:30");
+  for (const zone of ["America/New_York", "Asia/Kolkata", "Australia/Sydney", "Europe/London"]) {
+    const value = utcToZonedWallTime(instant, zone);
+    assert.equal(zonedWallTimeToUtc(value, zone).date.toISOString(), instant.toISOString());
+  }
+});
+
+test("picker offers the device zone first, then suggestions, then every real zone by offset", () => {
+  const at = new Date("2026-11-04T14:00:00Z");
+  const suggested = suggestedTimeZoneOptions("Asia/Calcutta", "Pacific/Niue", at);
+  assert.equal(suggested[0].value, "Asia/Kolkata");
+  assert.equal(suggested[0].label, "Kolkata — India Standard Time (GMT+5:30)");
+  assert.equal(suggested[1].value, "Pacific/Niue");
+  assert.ok(suggested.some((option) => option.value === "America/New_York"));
+  assert.equal(new Set(suggested.map((option) => option.value)).size, suggested.length);
+  const all = allTimeZoneOptions(at);
+  assert.ok(all.length > 300);
+  assert.equal(new Set(all.map((option) => option.value)).size, all.length);
+  assert.ok(all.every((option) => option.value === "UTC" || !option.value.startsWith("Etc/")));
+  assert.ok(all.some((option) => option.value === "Asia/Kolkata") && !all.some((option) => option.value === "Asia/Calcutta"));
+  for (let index = 1; index < all.length; index += 1) assert.ok(all[index - 1].offsetMinutes <= all[index].offsetMinutes);
+  for (const option of all) assert.equal(option.offsetMinutes, zoneOffsetMinutes(option.value, at), option.value);
+});
+
+test("composer schedules in the chosen zone and the server normalises the label", async () => {
+  const [composer, actions] = await Promise.all([
+    read("app/dashboard/schedule-post/SchedulePostDashboard.tsx"),
+    read("app/dashboard/schedule-post/actions.ts"),
+  ]);
+  assert.match(composer, /zonedWallTimeToUtc\(scheduledAt, zone\)/);
+  assert.match(composer, /scheduledAt: publishAt\.date\.toISOString\(\)/);
+  assert.match(composer, /timezone: zone, targets/);
+  assert.doesNotMatch(composer, /new Date\(scheduledAt\)/);
+  assert.match(composer, /<TimeZoneSelect /);
+  assert.match(actions, /p_timezone: canonicalTimeZone\(input\.timezone\)/);
 });

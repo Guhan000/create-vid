@@ -9,6 +9,7 @@ import { revokeYouTubeConnection } from "@/lib/social/youtube";
 import { revokeXConnection } from "@/lib/social/x";
 import { startServerTimer } from "@/lib/perf/server-timing";
 import { createClient } from "@/lib/supabase/server";
+import { canonicalTimeZone } from "@/lib/time/zone";
 import type {
   FacebookTargetSettings, InstagramTargetSettings, Json, ScheduledPostStatus, ScheduledPostTargetStatus,
   SocialAccountRow, SocialAccountStatus, SocialPlatformId, TikTokTargetSettings,
@@ -315,7 +316,8 @@ export async function createScheduledPost(input: {
   }));
   const { data: postId, error } = await supabase.rpc("create_scheduled_post_with_targets", {
     p_video_generation_id: input.videoGenerationId, p_title: displayTitle, p_description: description,
-    p_scheduled_at: scheduledAt.toISOString(), p_timezone: input.timezone || "UTC",
+    // The UTC instant is the source of truth; the zone is a display label, normalised to a real IANA name.
+    p_scheduled_at: scheduledAt.toISOString(), p_timezone: canonicalTimeZone(input.timezone),
     p_youtube_privacy_status: privacy, p_targets: targets,
   });
   if (error || !postId) return { ok: false, error: error?.message || "Could not create schedule." };
