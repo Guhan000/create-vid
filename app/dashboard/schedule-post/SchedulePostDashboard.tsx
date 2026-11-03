@@ -6,8 +6,8 @@ import { Tooltip } from "@/app/components/ui/Tooltip";
 import type { SocialPlatformId, TikTokPrivacyLevel } from "@/lib/types/database";
 import { captureEvent } from "@/lib/analytics/track";
 import {
-  allTimeZoneOptions, browserTimeZone, formatPublishMoment, sameWallClock, suggestedTimeZoneOptions, utcToZonedWallTime,
-  zonedWallTimeToUtc, type TimeZoneOption,
+  allTimeZoneOptions, browserTimeZone, formatPublishMoment, readSavedScheduleZone, sameWallClock, saveScheduleZone,
+  suggestedTimeZoneOptions, utcToZonedWallTime, zoneLabel, zonedWallTimeToUtc, type TimeZoneOption,
 } from "@/lib/time/zone";
 import { cn } from "@/lib/utils";
 import { Check as CheckIcon, Clock, Film, Loader2, Plus, Send, X } from "lucide-react";
@@ -83,8 +83,8 @@ export function SchedulePostDashboard({ initialData, initialNotice = null }: { i
     const defaults: Partial<Record<SocialPlatformId, string>> = {};
     for (const platform of VISIBLE_PLATFORMS) defaults[platform] = accountsFor(platform)[0]?.id;
     setVideoId(video?.id ?? ""); setYoutubeTitle(video?.title ?? ""); setFacebookTitle(video?.title ?? ""); setAccountIds(defaults);
-    // The chosen zone sticks for this page visit (handy when batch-scheduling for one audience).
-    const zone = scheduleZone || browserTimeZone();
+    // This visit's choice, else the zone this browser last scheduled in, else the device zone.
+    const zone = scheduleZone || readSavedScheduleZone() || browserTimeZone();
     setSelectedPlatforms([]); setScheduleZone(zone); setScheduledAt(quickScheduleValue(30, zone));
     setYoutubeDescription(""); setInstagramCaption(""); setFacebookDescription(""); setThreadsText(""); setXText(""); setTikTokCaption(""); setTikTokPrivacy("");
     setAllowComment(false); setAllowDuet(false); setAllowStitch(false); setCommercial(false);
@@ -149,6 +149,7 @@ export function SchedulePostDashboard({ initialData, initialNotice = null }: { i
         includes_tiktok: selectedPlatforms.includes("tiktok"),
         custom_timezone: zone !== browserTimeZone(),
       });
+      saveScheduleZone(zone); // remembered per browser; the device zone clears it
       setModalOpen(false); await refresh();
     })());
   }
@@ -475,6 +476,7 @@ const FIELD = "w-full rounded-md border border-cv-border bg-cv-bg-deep px-3 text
 
 function DetailsForm(props: DetailsProps): React.ReactElement {
   const publishPreview = describePublishTime(props.scheduledAt, props.scheduleZone);
+  const deviceZone = browserTimeZone();
   return <div className="grid gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
     <aside className="self-start rounded-lg border border-cv-border bg-cv-bg-card p-3 lg:sticky lg:top-0">
       {/* Below lg the details form stacks under this card: video + title as one compact row. */}
@@ -494,6 +496,12 @@ function DetailsForm(props: DetailsProps): React.ReactElement {
         </div>
         {/* Changing the zone keeps the typed clock time ("9:00 AM in New York") and moves the moment. */}
         <label className="mt-3 block text-label font-medium text-cv-text-primary">Timezone{props.scheduleZone ? <TimeZoneSelect value={props.scheduleZone} onChange={props.onScheduleZone} /> : null}</label>
+        {props.scheduleZone && props.scheduleZone !== deviceZone ? <p className="mt-1.5 text-caption text-cv-text-tertiary">
+          Not your device timezone.{" "}
+          <button type="button" onClick={() => props.onScheduleZone(deviceZone)} className="cv-hit relative rounded-xs text-cv-accent underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent">
+            {`Use ${zoneLabel(deviceZone)}`}
+          </button>
+        </p> : null}
         {publishPreview ? <p className="mt-3 flex items-start gap-1.5 text-caption">
           <Clock aria-hidden className="mt-0.5 size-3.5 shrink-0 text-cv-text-tertiary" />
           <span className="min-w-0">

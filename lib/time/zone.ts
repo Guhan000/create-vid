@@ -263,3 +263,34 @@ export function allTimeZoneOptions(date: Date = new Date()): TimeZoneOption[] {
   allOptionsCache = { hour, value };
   return value;
 }
+
+// ---------------------------------------------------------------------------------------------
+// Remembered scheduling zone (per browser, no account sync). Only a non-device zone is stored;
+// choosing the device zone clears it, so the default follows the device again (e.g. after a move).
+
+export const SAVED_SCHEDULE_ZONE_KEY = "creatvid:schedule-timezone";
+
+type ZoneStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
+
+function defaultStorage(): ZoneStorage | null {
+  try { return typeof window === "undefined" ? null : window.localStorage; } catch { return null; } // blocked storage throws
+}
+
+/** The zone this browser last scheduled in, when it was not the device zone; otherwise null. */
+export function readSavedScheduleZone(storage: ZoneStorage | null = defaultStorage(), deviceZone: string = browserTimeZone()): string | null {
+  try {
+    const saved = storage?.getItem(SAVED_SCHEDULE_ZONE_KEY);
+    if (!saved || !isValidTimeZone(saved)) return null;
+    const zone = canonicalTimeZone(saved);
+    return zone === canonicalTimeZone(deviceZone) ? null : zone;
+  } catch { return null; }
+}
+
+/** Remember a non-device zone for next time; the device zone clears the memory. */
+export function saveScheduleZone(zone: string, storage: ZoneStorage | null = defaultStorage(), deviceZone: string = browserTimeZone()): void {
+  try {
+    const canonical = canonicalTimeZone(zone);
+    if (canonical === canonicalTimeZone(deviceZone)) storage?.removeItem(SAVED_SCHEDULE_ZONE_KEY);
+    else storage?.setItem(SAVED_SCHEDULE_ZONE_KEY, canonical);
+  } catch { /* storage full or blocked: remembering is best-effort */ }
+}

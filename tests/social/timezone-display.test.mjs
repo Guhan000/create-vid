@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
-  allTimeZoneOptions, browserTimeZone, canonicalTimeZone, formatInZone, formatPublishMoment, isValidTimeZone, sameWallClock,
+  SAVED_SCHEDULE_ZONE_KEY, allTimeZoneOptions, browserTimeZone, canonicalTimeZone, readSavedScheduleZone, saveScheduleZone, formatInZone, formatPublishMoment, isValidTimeZone, sameWallClock,
   suggestedTimeZoneOptions, utcToZonedWallTime, zoneLabel, zoneOffsetLabel, zoneOffsetMinutes, zoneShortName, zonedWallTimeToUtc,
 } from "../../lib/time/zone.ts";
 
@@ -128,4 +128,42 @@ test("composer schedules in the chosen zone and the server normalises the label"
   assert.doesNotMatch(composer, /new Date\(scheduledAt\)/);
   assert.match(composer, /<TimeZoneSelect /);
   assert.match(actions, /p_timezone: canonicalTimeZone\(input\.timezone\)/);
+});
+
+function memoryStorage(initial = {}) {
+  const data = new Map(Object.entries(initial));
+  return {
+    data,
+    getItem: (key) => (data.has(key) ? data.get(key) : null),
+    setItem: (key, value) => { data.set(key, String(value)); },
+    removeItem: (key) => { data.delete(key); },
+  };
+}
+
+test("the last non-device scheduling zone is remembered per browser", () => {
+  const storage = memoryStorage();
+  assert.equal(readSavedScheduleZone(storage, "Asia/Kolkata"), null);
+  saveScheduleZone("America/New_York", storage, "Asia/Kolkata");
+  assert.equal(storage.data.get(SAVED_SCHEDULE_ZONE_KEY), "America/New_York");
+  assert.equal(readSavedScheduleZone(storage, "Asia/Kolkata"), "America/New_York");
+  // Picking the device zone (in any alias) forgets the choice, so the default follows the device again.
+  saveScheduleZone("Asia/Calcutta", storage, "Asia/Kolkata");
+  assert.equal(storage.data.has(SAVED_SCHEDULE_ZONE_KEY), false);
+  // A saved zone that has become the device zone, or junk, is ignored.
+  assert.equal(readSavedScheduleZone(memoryStorage({ [SAVED_SCHEDULE_ZONE_KEY]: "America/New_York" }), "America/New_York"), null);
+  assert.equal(readSavedScheduleZone(memoryStorage({ [SAVED_SCHEDULE_ZONE_KEY]: "Not/AZone" }), "UTC"), null);
+  assert.equal(readSavedScheduleZone(memoryStorage({ [SAVED_SCHEDULE_ZONE_KEY]: "Asia/Calcutta" }), "UTC"), "Asia/Kolkata");
+  // Missing or throwing storage (private mode, blocked cookies) never breaks scheduling.
+  const throwing = { getItem() { throw new Error("blocked"); }, setItem() { throw new Error("full"); }, removeItem() { throw new Error("blocked"); } };
+  assert.equal(readSavedScheduleZone(throwing, "UTC"), null);
+  assert.doesNotThrow(() => saveScheduleZone("America/New_York", throwing, "UTC"));
+  assert.equal(readSavedScheduleZone(null, "UTC"), null);
+  assert.doesNotThrow(() => saveScheduleZone("America/New_York", null, "UTC"));
+});
+
+test("composer opens in the remembered zone and saves it only after a successful schedule", async () => {
+  const composer = await read("app/dashboard/schedule-post/SchedulePostDashboard.tsx");
+  assert.match(composer, /scheduleZone \|\| readSavedScheduleZone\(\) \|\| browserTimeZone\(\)/);
+  assert.match(composer, /if \(!result\.ok\)[^\n]*\n[\s\S]*?saveScheduleZone\(zone\)[\s\S]*?setModalOpen\(false\)/);
+  assert.match(composer, /onScheduleZone\(deviceZone\)/);
 });
