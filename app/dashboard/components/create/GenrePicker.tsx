@@ -1,13 +1,17 @@
 "use client";
 
-import { Sparkles } from "lucide-react";
+import { dashboardAssetUrl } from "@/app/dashboard/components/create/dashboard-assets";
+import { MediaThumb, OptionCard } from "@/app/dashboard/components/create/ui";
 import { VIDEO_GENRES, type VideoGenreChoice } from "@/lib/video-genres/catalog";
-import { cn } from "@/lib/utils";
+
+const AUTO_DESCRIPTION = "Detected from your brief.";
 
 /**
- * Genre presets (pipeline v2, Moving / Full AI). Auto lets the brief decide.
- * A genre shapes the script structure, voice delivery, transitions and color
- * grade; it never costs credits.
+ * Genre presets (pipeline v2, Moving / Full AI) as a visual grid, like the
+ * style gallery: each genre shows the look it suggests, Auto first. A genre
+ * shapes the script structure, voice delivery, transitions and colour grade;
+ * it never costs credits. The chosen genre's one-line description sits under
+ * the grid.
  */
 export function GenrePicker({
   value,
@@ -17,37 +21,43 @@ export function GenrePicker({
   onChange: (next: VideoGenreChoice) => void;
 }): React.ReactElement {
   const selected = VIDEO_GENRES.find((genre) => genre.id === value);
-  const chip = (active: boolean) => cn(
-    "inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3.5 text-label font-medium transition-[border-color,background-color,color] duration-fast ease-cv",
-    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cv-bg-surface",
-    active
-      ? "border-cv-accent/70 bg-cv-accent/10 text-cv-text-primary"
-      : "border-cv-border bg-cv-bg-card text-cv-text-secondary hover:border-cv-border-strong hover:text-cv-text-primary",
-  );
+
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Genre">
-        <button type="button" role="radio" aria-checked={value === "auto"} onClick={() => onChange("auto")} className={chip(value === "auto")}>
-          <Sparkles className="size-3.5 text-cv-accent" aria-hidden />
-          Auto
-        </button>
+      <div
+        className="grid gap-2 max-sm:auto-cols-[40%] max-sm:grid-flow-col max-sm:cv-scroll-fade-x max-sm:snap-x max-sm:snap-mandatory max-sm:pb-1 sm:grid-cols-4 lg:grid-cols-6"
+        role="radiogroup"
+        aria-label="Genre"
+      >
+        <OptionCard
+          selected={value === "auto"}
+          onSelect={() => onChange("auto")}
+          labelPlacement="overlay"
+          className="snap-start"
+          media={<span aria-hidden className="block aspect-[4/3] bg-cv-mode-faceless" />}
+          title="Auto"
+        />
         {VIDEO_GENRES.map((genre) => (
-          <button
+          <OptionCard
             key={genre.id}
-            type="button"
-            role="radio"
-            aria-checked={value === genre.id}
-            onClick={() => onChange(genre.id)}
-            className={chip(value === genre.id)}
-          >
-            {genre.label}
-          </button>
+            selected={value === genre.id}
+            onSelect={() => onChange(genre.id)}
+            labelPlacement="overlay"
+            className="snap-start"
+            media={
+              <MediaThumb
+                image={genre.suggestedStyles[0] ? dashboardAssetUrl(`video-style/${genre.suggestedStyles[0]}.webp`) : null}
+                alt=""
+                aspectClass="aspect-[4/3]"
+              />
+            }
+            title={genre.label}
+          />
         ))}
       </div>
-      <p className="text-caption text-cv-text-tertiary">
-        {selected
-          ? `${selected.description} Shapes the hook, story structure, voice delivery, transitions and color.`
-          : "We detect the genre from your brief and shape the hook, structure, voice and look to match."}
+      <p aria-live="polite" className="text-caption text-cv-text-tertiary">
+        <span className="font-medium text-cv-text-secondary">{selected?.label ?? "Auto"}:</span>{" "}
+        {selected ? selected.description : AUTO_DESCRIPTION} Shapes the hook, pacing, voice and look.
       </p>
     </div>
   );

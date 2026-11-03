@@ -51,15 +51,16 @@ export function AutoDurationConfirm({
     <PickerModal
       open={durationSeconds !== null}
       onClose={onClose}
+      variant="dialog"
       icon={Timer}
       title="Auto length"
       description={exact
-        ? "We picked the length that tells your idea best. The finished film is cut to exactly this length."
-        : "We picked the length that tells your idea best. The finished video follows the narration, so it can land a few seconds either side."}
+        ? "The length that tells your idea best. The film is cut to exactly this."
+        : "The length that tells your idea best. It can land a few seconds either side."}
     >
       <div className="flex flex-col gap-5">
         <div className="grid grid-cols-2 gap-3">
-          <div className="rounded-lg border border-cv-border bg-cv-bg-card px-4 py-3">
+          <div className="rounded-lg bg-cv-bg-card/60 px-4 py-3">
             <p className="text-caption font-medium text-cv-text-tertiary">Length</p>
             <p className="mt-0.5 text-title font-semibold tabular-nums text-cv-text-primary">
               {approx}{durationSeconds ?? 0}s
@@ -68,7 +69,7 @@ export function AutoDurationConfirm({
               {exact ? "Exact length" : durationSeconds ? `${durationSeconds - 7}–${durationSeconds + 7}s` : null}
             </p>
           </div>
-          <div className="rounded-lg border border-cv-border bg-cv-bg-card px-4 py-3">
+          <div className="rounded-lg bg-cv-bg-card/60 px-4 py-3">
             <p className="text-caption font-medium text-cv-text-tertiary">Cost</p>
             <p className="mt-0.5 text-title font-semibold tabular-nums text-cv-text-primary">
               {credits.toLocaleString()}

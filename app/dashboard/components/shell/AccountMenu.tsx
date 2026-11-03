@@ -18,15 +18,20 @@ export function AccountMenu({
   avatarUrl = null,
   isSubscribed,
   compact,
+  side,
+  align,
 }: {
   userEmail: string;
   avatarUrl?: string | null;
   isSubscribed: boolean;
-  /** Avatar-only trigger (top bar). */
+  /** Avatar-only trigger (collapsed rail, phone header). */
   compact: boolean;
+  /** Where the menu opens; defaults suit the sidebar footer row. */
+  side?: "top" | "right" | "bottom";
+  align?: "start" | "end";
 }): React.ReactElement {
   const router = useRouter();
-  const planLabel = isSubscribed ? "Paid plan" : "No active plan";
+  const planLabel = isSubscribed ? "Paid plan" : "Free plan";
 
   async function onLogout(): Promise<void> {
     await createClient().auth.signOut();
@@ -36,19 +41,19 @@ export function AccountMenu({
 
   return (
     <DropdownMenu
-      side={compact ? "bottom" : "top"}
-      align={compact ? "end" : "start"}
+      side={side ?? (compact ? "right" : "top")}
+      align={align ?? (compact ? "end" : "start")}
       className="w-[240px]"
       trigger={
         <button
           type="button"
-          aria-label={compact ? `Account menu for ${userEmail}` : undefined}
+          aria-label={`Account menu for ${userEmail}`}
           className={cn(
             "group flex min-w-0 cursor-pointer items-center rounded-md text-left transition-[background-color,box-shadow] duration-fast ease-cv",
             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
             compact
-              ? "size-9 justify-center rounded-full hover:ring-2 hover:ring-cv-accent/60 data-[state=open]:ring-2 data-[state=open]:ring-cv-accent"
-              : "w-full gap-3 p-2 hover:bg-cv-bg-elevated data-[state=open]:bg-cv-bg-elevated",
+              ? "size-9 justify-center rounded-full hover:ring-2 hover:ring-cv-border-strong data-[state=open]:ring-2 data-[state=open]:ring-cv-gold-muted"
+              : "w-full gap-3 px-2 py-2 hover:bg-cv-bg-elevated data-[state=open]:bg-cv-bg-elevated",
           )}
         >
           <Avatar name={userEmail} src={avatarUrl} size={compact ? "lg" : "md"} className={compact ? "size-9" : undefined} />
@@ -60,7 +65,7 @@ export function AccountMenu({
                 </span>
                 <span className="block truncate text-caption text-cv-text-tertiary">{planLabel}</span>
               </span>
-              <ChevronsUpDown className="size-4 shrink-0 text-cv-text-tertiary" aria-hidden />
+              <ChevronsUpDown className="size-4 shrink-0 text-cv-text-tertiary transition-colors duration-fast group-hover:text-cv-text-secondary" aria-hidden />
             </>
           )}
         </button>

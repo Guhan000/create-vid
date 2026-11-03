@@ -221,10 +221,18 @@ export function VideoPreviewPanel({
   aspect: AspectRatioId;
   durationSeconds: DurationSecondsId;
   exampleKey?: PreviewExampleKey;
-  /** "compact" fits the sticky right rail; "full" fills the preview drawer. */
-  variant?: "full" | "compact";
+  /** "rail": the sticky example column (portrait, as tall as the screen allows);
+   * "compact": a small inline card; "full": fills the preview drawer. */
+  variant?: "full" | "compact" | "rail";
 }): React.ReactElement {
   const example = EXAMPLES[exampleKey];
+  if (variant === "rail") {
+    return (
+      <section className="relative mx-auto aspect-[9/16] w-[min(100%,calc((100dvh-8rem)*9/16))] overflow-hidden rounded-md bg-cv-bg-card">
+        <SampleVideoPlayer key={example.src} src={example.src} title={example.title} />
+      </section>
+    );
+  }
   const compact = variant === "compact";
 
   return (

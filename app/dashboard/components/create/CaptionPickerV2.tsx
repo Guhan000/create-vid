@@ -25,8 +25,9 @@ import type { RenderCaptionChunk } from "@/lib/remotion/types";
 import { cn } from "@/lib/utils";
 import { CaptionChunkV2View } from "@/remotion/CaptionV2";
 import { loadCaptionFont, loadLatinCaptionFont } from "@/remotion/caption-font";
-import { Ban, Check, Pipette, Sparkles } from "lucide-react";
+import { Ban, Check, Pipette } from "lucide-react";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { PICKER_FOOTER_CLASS } from "@/app/dashboard/components/faceless/PickerModal";
 
 const FPS = 30;
 /** Frames per sample word in the live preview (~0.43s, a natural speaking pace). */
@@ -222,11 +223,9 @@ function StyleTile({ style, settings, locale, selected, onSelect }: {
       aria-pressed={selected}
       onClick={onSelect}
       className={cn(
-        "group flex min-w-0 flex-col gap-1.5 rounded-lg border p-1.5 text-left transition-[border-color,background-color,box-shadow] duration-fast ease-cv",
+        "group flex min-w-0 flex-col gap-1.5 rounded-md p-1.5 text-left transition-colors duration-fast ease-cv",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cv-bg-elevated",
-        selected
-          ? "border-cv-accent/70 bg-cv-accent/6 shadow-[0_0_0_1px_var(--cv-gold-muted)]"
-          : "border-cv-border bg-cv-bg-card hover:border-cv-border-strong hover:bg-cv-bg-elevated",
+        selected ? "cv-key" : "bg-cv-bg-card/50 hover:bg-cv-bg-card",
       )}
     >
       <span
@@ -258,10 +257,10 @@ function StyleTile({ style, settings, locale, selected, onSelect }: {
           </span>
         ) : null}
         {style.v2Only ? (
-          <span className="absolute left-1.5 top-1.5 rounded-xs bg-cv-bg-deep/80 px-1.5 py-0.5 text-caption font-medium text-cv-accent">New</span>
+          <span className="absolute left-1.5 top-1.5 rounded-xs bg-cv-bg-deep/80 px-1.5 py-0.5 text-caption font-medium text-cv-text-primary">New</span>
         ) : null}
       </span>
-      <span className="truncate px-1 pb-0.5 text-label font-semibold text-cv-text-primary">{style.label}</span>
+      <span className={cn("truncate px-1 pb-0.5 text-label font-semibold", selected ? "text-cv-text-primary" : "text-cv-text-primary")}>{style.label}</span>
     </button>
   );
 }
@@ -270,7 +269,7 @@ const SWATCH_CLASS =
   "relative flex size-9 shrink-0 items-center justify-center rounded-full border transition-[border-color,box-shadow] duration-fast ease-cv focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cv-bg-elevated";
 
 function swatchState(selected: boolean): string {
-  return selected ? "border-cv-accent shadow-[0_0_0_3px_var(--cv-gold-muted)]" : "border-cv-border-strong hover:border-cv-text-tertiary";
+  return selected ? "border-cv-bg-elevated shadow-[0_0_0_2px_var(--cv-accent)]" : "border-cv-border-strong hover:border-cv-text-tertiary";
 }
 
 /** Auto (the style's own colour), presets, and a custom picker. */
@@ -292,7 +291,6 @@ function ColorRow({ label, colors, value, onPick }: {
         title="Style default"
         className={cn(SWATCH_CLASS, swatchState(current === "auto"), "w-auto gap-1 bg-cv-bg-deep px-3 text-caption font-medium text-cv-text-secondary")}
       >
-        <Sparkles className="size-3.5 text-cv-accent" aria-hidden />
         Auto
       </button>
       {colors.map((color) => {
@@ -344,8 +342,6 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
   );
 }
 
-const FOOTER_CLASS =
-  "sticky -bottom-4 -mx-4 -mb-4 mt-6 flex items-center justify-between gap-4 border-t border-cv-border bg-cv-bg-elevated px-4 py-3 sm:-bottom-5 sm:-mx-6 sm:-mb-5 sm:px-6 sm:py-4";
 
 /**
  * Pipeline v2 caption picker: one screen. Live preview on top, the style grid,
@@ -393,7 +389,7 @@ export function CaptionPickerV2({ styleId, onStyleChange, settings, onSettingsCh
           </div>
 
           {captionsOff ? null : (
-            <div className="space-y-4 rounded-lg border border-cv-border bg-cv-bg-deep/40 p-3 sm:p-4">
+            <div className="space-y-5 border-t border-cv-border pt-5">
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="Position">
                   <SegmentedControl ariaLabel="Caption position" options={PLACEMENTS} value={settings.placement}
@@ -411,7 +407,7 @@ export function CaptionPickerV2({ styleId, onStyleChange, settings, onSettingsCh
                     ? { highlightMode: mode, boxColor: "auto" } : { highlightMode: mode })} />
               </Field>
               {highlightMode === "background" ? (
-                <Field label="Box color" hint="Color of the box behind the word being spoken.">
+                <Field label="Box color">
                   <ColorRow label="Box color" colors={BOX_COLORS} value={settings.boxColor ?? "auto"}
                     onPick={(boxColor) => set({ boxColor })} />
                 </Field>
@@ -419,15 +415,13 @@ export function CaptionPickerV2({ styleId, onStyleChange, settings, onSettingsCh
               {highlightMode === "off" ? null : (
                 <Field
                   label="Spoken word color"
-                  hint={highlightMode === "background"
-                    ? "Color of the word inside the box. Auto keeps it readable."
-                    : "Color of the word being spoken."}
+
                 >
                   <ColorRow label="Spoken word color" colors={HIGHLIGHT_COLORS} value={settings.highlightColor ?? "auto"}
                     onPick={(highlightColor) => set({ highlightColor })} />
                 </Field>
               )}
-              <Field label="All words color" hint="Color of every caption word. Auto keeps the style's own color.">
+              <Field label="All words color">
                 <ColorRow label="All words color" colors={TEXT_COLORS} value={settings.textColor}
                   onPick={(textColor) => set({ textColor })} />
               </Field>
@@ -436,7 +430,7 @@ export function CaptionPickerV2({ styleId, onStyleChange, settings, onSettingsCh
         </div>
       </div>
 
-      <div className={FOOTER_CLASS}>
+      <div className={PICKER_FOOTER_CLASS}>
         <p className="min-w-0 truncate text-caption text-cv-text-secondary">
           <span className="font-medium text-cv-text-primary">{selectedStyle.label}</span>
           {captionsOff ? null : <> · {captionSettingsSummaryV2(settings)}</>}

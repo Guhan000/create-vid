@@ -37,10 +37,13 @@ function normalizeCredits(value: number): number {
 }
 
 /**
- * Dashboard frame: sidebar (240 / 64 collapsed from lg, 64 rail on tablets,
- * drawer + bottom tab bar on phones) + 56px top bar + content region. The content region sets `--cv-gutter`, which
- * PageContainer uses to bleed its scroll area to the edges while keeping the
- * same left edge as the top bar.
+ * Dashboard frame. From md up there is no top bar: the sidebar (240 / 64
+ * collapsed from lg, 64 rail on tablets) carries brand, New video, nav,
+ * credits and the account menu, and the page sits on a recessed "stage"
+ * (bg-deep, rounded, inset 8px) inside the surface-colored frame. Phones get
+ * a slim header, a drawer and the bottom tab bar. The stage sets
+ * `--cv-gutter`, which PageContainer uses to bleed its scroll area to the
+ * stage edges while keeping one left edge.
  */
 export function DashboardShell({
   userEmail,
@@ -155,12 +158,12 @@ export function DashboardShell({
       <AiModesProvider enabled={aiModesEnabled}>
       <TooltipProvider>
         <ToastProvider>
-          <div className="flex h-dvh max-h-dvh min-h-0 overflow-hidden bg-cv-bg-deep text-cv-text-primary">
+          <div className="flex h-dvh max-h-dvh min-h-0 overflow-hidden bg-cv-bg-surface text-cv-text-primary">
             {/* Desktop sidebar */}
             <aside
               id="dashboard-sidebar"
               className={cn(
-                "hidden h-dvh shrink-0 border-r border-cv-border bg-cv-bg-surface transition-[width] duration-base ease-cv lg:block",
+                "hidden h-dvh shrink-0 transition-[width] duration-base ease-cv lg:block",
                 collapsed ? "w-16" : "w-60",
               )}
             >
@@ -169,15 +172,25 @@ export function DashboardShell({
                 collapsed={collapsed}
                 onToggleCollapsed={toggleCollapsed}
                 isSubscribed={isSubscribed}
+                credits={creditBalance}
+                userEmail={userEmail}
+                userAvatarUrl={userAvatarUrl}
               />
             </aside>
 
             {/* Tablet rail: always collapsed, no toggle (768–1023) */}
             <aside
               aria-label="Sidebar"
-              className="hidden h-dvh w-16 shrink-0 border-r border-cv-border bg-cv-bg-surface md:block lg:hidden"
+              className="hidden h-dvh w-16 shrink-0 md:block lg:hidden"
             >
-              <SidebarContent pathname={pathname} collapsed isSubscribed={isSubscribed} />
+              <SidebarContent
+                pathname={pathname}
+                collapsed
+                isSubscribed={isSubscribed}
+                credits={creditBalance}
+                userEmail={userEmail}
+                userAvatarUrl={userAvatarUrl}
+              />
             </aside>
 
             {/* Phone drawer */}
@@ -195,14 +208,16 @@ export function DashboardShell({
                     collapsed={false}
                     onNavigate={() => setMobileNavOpen(false)}
                     isSubscribed={isSubscribed}
+                    credits={creditBalance}
+                    userEmail={userEmail}
+                    userAvatarUrl={userAvatarUrl}
                   />
                 </RadixDialog.Content>
               </RadixDialog.Portal>
             </RadixDialog.Root>
 
-            <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col md:py-2 md:pr-2">
               <Topbar
-                pathname={pathname}
                 credits={creditBalance}
                 userEmail={userEmail}
                 userAvatarUrl={userAvatarUrl}
@@ -212,7 +227,7 @@ export function DashboardShell({
               />
               <main
                 id="main"
-                className="flex min-h-0 flex-1 flex-col overflow-hidden px-[var(--cv-gutter)] pt-[var(--cv-gutter-top)] [--cv-gutter-top:1rem] [--cv-gutter:1rem] sm:[--cv-gutter:1.5rem] lg:[--cv-gutter-top:1.5rem] lg:[--cv-gutter:2rem]"
+                className="flex min-h-0 flex-1 flex-col overflow-hidden bg-cv-bg-deep px-[var(--cv-gutter)] pt-[var(--cv-gutter-top)] [--cv-gutter-top:1rem] [--cv-gutter:1rem] sm:[--cv-gutter:1.5rem] md:rounded-xl md:border md:border-cv-border md:[--cv-gutter-top:1.25rem] lg:[--cv-gutter-top:1.5rem] lg:[--cv-gutter:1.5rem]"
               >
                 {children}
               </main>

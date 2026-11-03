@@ -2,7 +2,7 @@
 
 import { cn } from "@/lib/utils";
 import { X } from "lucide-react";
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useId, useRef } from "react";
 
 const DISMISS_DISTANCE_PX = 96;
 const DISMISS_VELOCITY_PX_PER_MS = 0.6;
@@ -60,12 +60,35 @@ function useSheetDrag(
   };
 }
 
+/**
+ * Sticky picker footer (summary left, primary action right). Negative
+ * offsets cancel the scroll body's padding so the bar sits flush with the
+ * dialog edge. The single source for every picker's footer.
+ */
+export const PICKER_FOOTER_CLASS =
+  "sticky -bottom-4 -mx-4 -mb-4 mt-6 flex items-center justify-between gap-4 border-t border-cv-border bg-cv-bg-elevated px-4 py-3 sm:-bottom-5 sm:-mx-6 sm:-mb-5 sm:px-6 sm:py-4";
+
+export function PickerFooter({
+  children,
+  className,
+}: {
+  children: React.ReactNode;
+  className?: string;
+}): React.ReactElement {
+  return <div className={cn(PICKER_FOOTER_CLASS, className)}>{children}</div>;
+}
+
 type PickerModalProps = {
   open: boolean;
   title: string;
   description?: string;
   size?: "default" | "wide";
-  /** Header glyph that gives each picker its own identity (voice, music, captions…). */
+  /**
+   * "sheet" (default): full-height panel from the right (bottom sheet on
+   * phones) for pickers. "dialog": centered, for short confirmations.
+   */
+  variant?: "sheet" | "dialog";
+  /** Accepted for compatibility; picker headers no longer show an icon. */
   icon?: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
   onClose: () => void;
   children: React.ReactNode;
@@ -76,11 +99,13 @@ export function PickerModal({
   title,
   description,
   size = "default",
-  icon: Icon,
+  variant = "sheet",
   onClose,
   children,
 }: PickerModalProps): React.ReactElement | null {
   const panelRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const returnFocusRef = useRef<HTMLElement | null>(null);
   const dragHandlers = useSheetDrag(panelRef, onClose);
 
   const onKeyDown = useCallback(
@@ -103,16 +128,31 @@ export function PickerModal({
 
   useEffect(() => {
     if (!open) return;
+    // Remember what opened the picker so focus goes back there on close.
+    returnFocusRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const t = window.setTimeout(() => {
       panelRef.current?.querySelector<HTMLElement>("button[data-autofocus]")?.focus();
     }, 50);
-    return () => window.clearTimeout(t);
+    return () => {
+      window.clearTimeout(t);
+      const target = returnFocusRef.current;
+      returnFocusRef.current = null;
+      if (target?.isConnected) window.setTimeout(() => target.focus(), 0);
+    };
   }, [open]);
 
   if (!open) return null;
 
+  const sheet = variant === "sheet";
+
   return (
-    <div className="fixed inset-0 z-modal flex items-end justify-center p-0 sm:items-center sm:p-4 lg:p-6">
+    <div
+      className={cn(
+        "fixed inset-0 z-modal flex items-end justify-center p-0",
+        sheet ? "sm:items-stretch sm:justify-end" : "sm:items-center sm:p-4 lg:p-6",
+      )}
+    >
       <button
         type="button"
         className="cv-animate-overlay-in absolute inset-0 bg-cv-backdrop backdrop-blur-[4px]"
@@ -123,14 +163,19 @@ export function PickerModal({
         ref={panelRef}
         role="dialog"
         aria-modal="true"
-        aria-labelledby="picker-modal-title"
+        aria-labelledby={titleId}
         className={cn(
-          "cv-animate-sheet-in relative mx-0 flex w-full max-w-full flex-col overflow-hidden rounded-t-xl border border-cv-border-strong bg-cv-bg-elevated shadow-modal",
-          "max-h-[min(78dvh,600px)] pb-[max(0.75rem,env(safe-area-inset-bottom))]",
-          size === "wide"
-            ? "sm:mx-auto sm:max-h-[88dvh] sm:max-w-[860px] sm:rounded-xl sm:pb-0"
-            : "sm:mx-auto sm:max-h-[min(82dvh,640px)] sm:max-w-lg sm:rounded-xl sm:pb-0",
-          "lg:max-h-[min(88dvh,760px)]",
+          "relative mx-0 flex w-full max-w-full flex-col overflow-hidden rounded-t-xl border border-cv-border-strong bg-cv-bg-elevated shadow-modal",
+          "max-h-[92dvh] pb-[max(0.75rem,env(safe-area-inset-bottom))]",
+          sheet
+            ? cn(
+                "cv-animate-side-sheet-in sm:h-dvh sm:max-h-none sm:rounded-none sm:rounded-l-xl sm:border-y-0 sm:border-r-0 sm:pb-0",
+                size === "wide" ? "sm:w-[min(48rem,100vw)]" : "sm:w-[min(36rem,100vw)]",
+              )
+            : cn(
+                "cv-animate-sheet-in sm:mx-auto sm:max-h-[min(82dvh,640px)] sm:max-w-lg sm:rounded-xl sm:pb-0",
+                size === "wide" && "sm:max-h-[88dvh] sm:max-w-[860px]",
+              ),
         )}
       >
         <div
@@ -144,20 +189,15 @@ export function PickerModal({
           className="flex shrink-0 items-start justify-between gap-4 border-b border-cv-border px-4 py-4 max-sm:touch-none sm:px-6 sm:py-5"
           {...dragHandlers}
         >
-          {Icon ? (
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-md border border-cv-border bg-cv-bg-deep text-cv-text-secondary">
-              <Icon className="h-4 w-4" aria-hidden />
-            </span>
-          ) : null}
           <div className="min-w-0 flex-1 self-center">
             <h2
-              id="picker-modal-title"
+              id={titleId}
               className="font-sans text-section font-semibold tracking-[-0.01em] text-cv-text-primary"
             >
               {title}
             </h2>
             {description ? (
-              <p className="mt-1 text-body text-cv-text-secondary">
+              <p className="mt-0.5 text-body text-cv-text-tertiary">
                 {description}
               </p>
             ) : null}

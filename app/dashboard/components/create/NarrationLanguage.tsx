@@ -11,6 +11,7 @@ import {
 import { cn } from "@/lib/utils";
 import { Check, Globe, Languages, Search, X } from "lucide-react";
 import { useMemo, useState } from "react";
+import { PICKER_FOOTER_CLASS } from "@/app/dashboard/components/faceless/PickerModal";
 
 /**
  * Narration language UI for every create form: a setting row that opens the
@@ -88,7 +89,7 @@ export function NarrationLanguageBar({
   const choice = choiceFor(value);
   return (
     <div className="flex items-center gap-3">
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-md border border-cv-border bg-cv-bg-deep">
+      <span className="flex size-9 shrink-0 items-center justify-center">
         <LanguageFlag locale={value} />
       </span>
       <span className="min-w-0 flex-1">
@@ -116,9 +117,6 @@ export function NarrationLanguageBar({
 const SEARCH_CLASS =
   "flex h-10 items-center gap-2.5 rounded-md border border-cv-border bg-cv-bg-deep px-3 transition-[border-color,box-shadow] duration-fast hover:border-cv-border-strong focus-within:border-cv-border-strong focus-within:ring-3 focus-within:ring-cv-accent/35";
 
-/** Same sticky footer recipe as the voice and music pickers. */
-const FOOTER_CLASS =
-  "sticky -bottom-4 -mx-4 -mb-4 mt-4 flex items-center justify-between gap-4 border-t border-cv-border bg-cv-bg-elevated px-4 py-3 sm:-bottom-5 sm:-mx-6 sm:-mb-5 sm:px-6 sm:py-4";
 
 function LanguageTile({
   choice,
@@ -135,37 +133,28 @@ function LanguageTile({
       aria-pressed={selected}
       onClick={onSelect}
       className={cn(
-        "group flex min-h-14 w-full min-w-0 items-center gap-3 rounded-lg border px-3 py-2 text-left transition-[border-color,background-color,box-shadow] duration-fast ease-cv",
+        "group flex min-h-14 w-full min-w-0 items-center gap-3 rounded-md px-3 py-2 text-left transition-colors duration-fast ease-cv",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cv-bg-elevated",
-        selected
-          ? "border-cv-accent/70 bg-cv-accent/6 shadow-[0_0_0_1px_var(--cv-gold-muted)]"
-          : "border-cv-border bg-cv-bg-card hover:border-cv-border-strong hover:bg-cv-bg-elevated",
+        selected ? "cv-key" : "bg-cv-bg-card/50 hover:bg-cv-bg-card",
       )}
     >
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-md border border-cv-border bg-cv-bg-deep">
+      <span className="flex size-8 shrink-0 items-center justify-center">
         <LanguageFlag locale={choice.locale} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-label font-semibold text-cv-text-primary">
+        <span className={cn("block truncate text-label font-semibold", selected ? "text-cv-text-primary" : "text-cv-text-primary")}>
           {choice.label}
         </span>
-        <span className="flex min-w-0 items-center gap-1.5 text-caption text-cv-text-tertiary">
+        <span className={cn("flex min-w-0 items-center gap-1.5 text-caption", selected ? "text-cv-text-secondary" : "text-cv-text-tertiary")}>
           {choice.native ? (
-            <span lang={choice.locale} className="truncate group-hover:text-cv-text-secondary">
+            <span lang={choice.locale} className={cn("truncate", !selected && "group-hover:text-cv-text-secondary")}>
               {choice.native}
             </span>
           ) : null}
           <span className="shrink-0 font-mono tabular-nums">{choice.locale}</span>
         </span>
       </span>
-      {selected ? (
-        <span
-          aria-hidden
-          className="flex size-5 shrink-0 items-center justify-center rounded-full bg-cv-accent text-cv-accent-ink"
-        >
-          <Check className="size-3" strokeWidth={3} />
-        </span>
-      ) : null}
+      {selected ? <Check aria-hidden className="size-4 shrink-0 text-cv-accent-hover" strokeWidth={2.5} /> : null}
     </button>
   );
 }
@@ -193,7 +182,7 @@ function LanguageGroup({
             {choices.length}
           </span>
         </h3>
-        <span className="text-caption text-cv-text-tertiary">{hint}</span>
+        <span className="sr-only">{hint}</span>
       </div>
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {choices.map((choice) => (
@@ -292,9 +281,7 @@ export function NarrationLanguagePickerContent({
         />
         {visible.length === 0 ? (
           <div className="flex flex-col items-center gap-3 py-10 text-center">
-            <span className="flex size-10 items-center justify-center rounded-md border border-cv-border bg-cv-bg-deep text-cv-text-tertiary">
-              <Globe className="h-5 w-5" aria-hidden />
-            </span>
+            <Globe className="h-5 w-5 text-cv-text-tertiary" aria-hidden />
             <div>
               <p className="text-title font-semibold text-cv-text-primary">No languages match “{search.trim()}”</p>
               <p className="mt-1 text-body text-cv-text-secondary">Try the English name, the native name, or a code like “ta”.</p>
@@ -303,12 +290,11 @@ export function NarrationLanguagePickerContent({
         ) : null}
       </div>
 
-      <div className={FOOTER_CLASS}>
+      <div className={PICKER_FOOTER_CLASS}>
         <div className="flex min-w-0 items-center gap-3">
           <LanguageFlag locale={value} className="shrink-0" />
           <p className="min-w-0 text-caption text-cv-text-secondary">
             <span className="block truncate font-semibold text-cv-text-primary">{current.label}</span>
-            <span className="hidden sm:block">{copy.footer}</span>
           </p>
         </div>
         <button

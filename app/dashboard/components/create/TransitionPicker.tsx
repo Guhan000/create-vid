@@ -1,6 +1,5 @@
 "use client";
 
-import { Sparkles } from "lucide-react";
 import {
   AUTO_TRANSITION_BY_MODE,
   AUTO_TRANSITION_ID,
@@ -57,15 +56,13 @@ export function TransitionPresetGrid({
                 alt={`${autoPreset.label} transition example`}
                 kind="video"
               />
-              <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded-xs bg-cv-bg-deep/85 px-1.5 py-0.5 text-caption font-medium text-cv-accent">
-                <Sparkles className="size-3" aria-hidden />
+              <span className="absolute left-1.5 top-1.5 rounded-xs bg-cv-bg-deep/85 px-1.5 py-0.5 text-caption font-medium text-cv-text-primary">
                 Auto
               </span>
             </span>
           }
           title="Auto"
-          description={`Best fit for this video (${autoPreset.label})`}
-          meta="Recommended"
+          description={`Best fit: ${autoPreset.label}`}
         />
       ) : null}
       {presets.map((preset) => (
@@ -88,7 +85,7 @@ export function TransitionPresetGrid({
         onSelect={() => onChange(off.id)}
         media={<MediaThumb alt="Clean cuts" kind="video" />}
         title={off.label}
-        description="Clean cuts between scenes"
+        description="Clean cuts"
       />
     </div>
   );
@@ -112,7 +109,7 @@ export function ToggleRow({
       role="switch"
       aria-checked={checked}
       onClick={() => onChange(!checked)}
-      className="flex w-full items-center justify-between gap-4 rounded-lg border border-cv-border bg-cv-bg-card px-3.5 py-3 text-left transition-colors duration-fast ease-cv hover:border-cv-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cv-bg-surface"
+      className="flex w-full items-center justify-between gap-4 rounded-md bg-cv-bg-card/50 px-4 py-3 text-left transition-colors duration-fast ease-cv hover:bg-cv-bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cv-bg-surface"
     >
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className="text-label font-semibold text-cv-text-primary">{label}</span>

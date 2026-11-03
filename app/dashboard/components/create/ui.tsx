@@ -2,14 +2,17 @@
 
 import { buttonClasses } from "@/app/components/ui/Button";
 import { cn } from "@/lib/utils";
-import { ArrowRight, Check, ChevronRight, Eye, ImageIcon, Loader2, Play } from "lucide-react";
+import { ArrowRight, Check, ChevronRight, Eye, ImageIcon, Loader2, Pause, Play } from "lucide-react";
 import { usePlayWhenVisible } from "@/app/dashboard/components/shared/usePlayWhenVisible";
 import { useRef, useState } from "react";
 
 /**
  * Shared building blocks for the create-video forms (faceless, gameplay,
- * avatar, talking character). Design rules:
- * - Each section is one surface panel; options inside step up to bg-card.
+ * avatar, talking character, AI film, AI clip). Design rules:
+ * - Sections are separated by type, space and a hairline, never boxed.
+ *   Only things you can choose get a surface.
+ * - Selection is the "key light" (cv-key): gold rising from below over a
+ *   dark base, white text. Unselected options are quiet.
  * - Gold appears only on primary actions, selection states, and focus.
  * - Numeric values render with tabular figures.
  */
@@ -39,16 +42,16 @@ export function FormSection({
   return (
     <section
       className={cn(
-        "mb-4 rounded-lg border border-cv-border bg-cv-bg-surface p-4 last:mb-0 sm:p-5",
+        "border-t border-cv-border py-6 first:border-t-0 first:pt-0 last:pb-2",
         className,
       )}
     >
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2 className="font-sans text-title font-semibold tracking-normal text-cv-text-primary">
+        <h2 className="text-balance font-sans text-section font-semibold tracking-[-0.01em] text-cv-text-primary">
           {title}
           {required ? (
-            <span className="ml-1 text-cv-text-tertiary" aria-hidden>
-              *
+            <span className="ml-2 align-middle text-caption font-normal tracking-normal text-cv-text-tertiary">
+              Required
             </span>
           ) : null}
         </h2>
@@ -59,7 +62,7 @@ export function FormSection({
         ) : null}
       </div>
       {description ? (
-        <p id={descriptionId} className="-mt-2 mb-4 text-body text-cv-text-secondary">
+        <p id={descriptionId} className="-mt-2 mb-4 max-w-prose-cv text-pretty text-body text-cv-text-secondary">
           {description}
         </p>
       ) : null}
@@ -81,12 +84,15 @@ export function SegmentedControl<T extends string | number>({
   value,
   onChange,
   ariaLabel,
+  size = "md",
   className,
 }: {
   options: readonly SegmentedOption<T>[];
   value: T;
   onChange: (next: T) => void;
   ariaLabel: string;
+  /** `sm` is the compact toolbar size used inside the Composer. */
+  size?: "sm" | "md";
   className?: string;
 }): React.ReactElement {
   return (
@@ -94,7 +100,12 @@ export function SegmentedControl<T extends string | number>({
       role="group"
       aria-label={ariaLabel}
       className={cn(
-        "@container flex w-full gap-0.5 rounded-md border border-cv-border bg-cv-bg-deep p-[3px]",
+        "flex gap-0.5 rounded-md border border-cv-border bg-cv-bg-surface p-1",
+        // Only the full-width size is a container (AspectLabel widens with it);
+        // the toolbar size must shrink-wrap its content.
+        size === "md"
+          ? "@container w-full"
+          : "w-auto max-w-full overflow-x-auto cv-scrollbar-none",
         className,
       )}
     >
@@ -110,11 +121,12 @@ export function SegmentedControl<T extends string | number>({
               if (!selected) onChange(option.id);
             }}
             className={cn(
-              "cv-hit relative flex min-h-8 flex-1 items-baseline justify-center gap-1.5 rounded-sm px-2 py-1.5 text-label font-medium transition-colors duration-fast ease-cv pointer-coarse:min-h-10",
+              "cv-hit relative flex flex-1 items-baseline justify-center gap-1.5 rounded-xs text-label font-medium transition-colors duration-fast ease-cv",
+              size === "md" ? "min-h-8 px-2 py-1.5 pointer-coarse:min-h-10" : "min-h-7 px-2.5 py-1 pointer-coarse:min-h-9",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
               selected
-                ? "bg-cv-bg-elevated text-cv-text-primary shadow-[inset_0_0_0_1px_var(--cv-border-strong)]"
-                : "text-cv-text-secondary hover:text-cv-text-primary",
+                ? "cv-key font-semibold text-cv-text-primary"
+                : "text-cv-text-secondary hover:bg-cv-bg-elevated hover:text-cv-text-primary",
               option.disabled && "cursor-default opacity-45",
             )}
           >
@@ -233,11 +245,28 @@ export function MediaThumb({
   );
 }
 
+/** Gold check badge pinned to the top-right of a selected choice. */
+export function SelectedCheck({ className }: { className?: string }): React.ReactElement {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "flex size-5 items-center justify-center rounded-full bg-cv-accent text-cv-accent-ink shadow-key",
+        className,
+      )}
+    >
+      <Check className="size-3" strokeWidth={3} />
+    </span>
+  );
+}
+
 /**
- * Selectable card. Two layouts from the same props:
- * - with `media`: thumbnail on top (video type, visual style, motion presets)
- * - without: a radio row with an indicator (quality tiers, voice source)
- * Selected = accent border + wash + check; never a side stripe.
+ * Selectable choice. Three layouts from the same props:
+ * - with `media` (default): thumbnail, text below; no box at rest, the
+ *   graphite key + check when chosen
+ * - with `media` and `labelPlacement="overlay"`: image-led tile, label on a
+ *   scrim inside the image (style galleries)
+ * - without media: a radio row with an indicator (quality tiers, voice source)
  */
 export function OptionCard({
   selected,
@@ -247,6 +276,7 @@ export function OptionCard({
   description,
   meta,
   rowOnMobile = false,
+  labelPlacement = "below",
   className,
 }: {
   selected: boolean;
@@ -258,25 +288,60 @@ export function OptionCard({
   meta?: string;
   /** With `media`: thumbnail left, text right below sm (keeps stacked lists short on phones). */
   rowOnMobile?: boolean;
+  /** With `media`: put the title on a scrim inside the image. */
+  labelPlacement?: "below" | "overlay";
   className?: string;
 }): React.ReactElement {
-  const frame = cn(
-    "group relative flex min-w-0 rounded-lg border text-left transition-[border-color,background-color,box-shadow,scale] duration-fast ease-cv pointer-coarse:active:scale-[0.98]",
-    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cv-bg-surface",
-    selected
-      ? "border-cv-accent/70 bg-cv-accent/6 shadow-[0_0_0_1px_var(--cv-gold-muted)]"
-      : "border-cv-border bg-cv-bg-card hover:border-cv-border-strong hover:bg-cv-bg-elevated active:bg-cv-bg-elevated",
-  );
+  const focusRing =
+    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cv-bg-surface";
   const metaChip = meta ? (
     <span
       className={cn(
         "shrink-0 rounded-xs border px-1.5 py-0.5 font-mono text-caption font-medium tabular-nums",
-        selected ? "border-cv-gold-muted text-cv-accent" : "border-cv-border text-cv-text-tertiary",
+        selected ? "border-cv-gold-muted text-cv-text-primary" : "border-cv-border text-cv-text-tertiary",
       )}
     >
       {meta}
     </span>
   ) : null;
+
+  if (media && labelPlacement === "overlay") {
+    return (
+      <button
+        type="button"
+        onClick={onSelect}
+        aria-pressed={selected}
+        className={cn(
+          "group relative block min-w-0 overflow-hidden rounded-md text-left transition-[box-shadow,scale] duration-fast ease-cv pointer-coarse:active:scale-[0.98]",
+          focusRing,
+          className,
+        )}
+      >
+        <span className="block transition-transform duration-base ease-cv group-hover:scale-[1.03] motion-reduce:group-hover:scale-100">
+          {media}
+        </span>
+        <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-linear-to-t from-cv-bg-deep/90 via-cv-bg-deep/40 to-transparent" />
+        {meta ? (
+          <span className="absolute left-2 top-2 rounded-xs bg-cv-bg-deep/85 px-1.5 py-0.5 text-caption font-medium text-cv-text-primary">
+            {meta}
+          </span>
+        ) : null}
+        {selected ? <SelectedCheck className="absolute right-2 top-2" /> : null}
+        <span className="absolute inset-x-0 bottom-0 truncate px-2.5 pb-2 text-label font-semibold text-cv-text-primary">
+          {title}
+        </span>
+        <span
+          aria-hidden
+          className={cn(
+            "pointer-events-none absolute inset-0 rounded-md transition-[box-shadow] duration-fast ease-cv",
+            selected
+              ? "shadow-[inset_0_0_0_2px_var(--cv-accent)]"
+              : "shadow-[inset_0_0_0_1px_var(--cv-border)] group-hover:shadow-[inset_0_0_0_1px_var(--cv-border-strong)]",
+          )}
+        />
+      </button>
+    );
+  }
 
   if (media) {
     return (
@@ -284,26 +349,29 @@ export function OptionCard({
         type="button"
         onClick={onSelect}
         aria-pressed={selected}
-        className={cn(frame, "flex-col gap-2 p-1.5", rowOnMobile && "max-sm:flex-row max-sm:items-center max-sm:gap-3", className)}
+        className={cn(
+          "group relative flex min-w-0 flex-col gap-2 rounded-md p-1.5 text-left transition-[background-color,scale] duration-fast ease-cv pointer-coarse:active:scale-[0.98]",
+          focusRing,
+          selected
+            ? "cv-key"
+            : "hover:bg-cv-bg-elevated/60",
+          rowOnMobile && "max-sm:flex-row max-sm:items-center max-sm:gap-3",
+          rowOnMobile && !selected && "max-sm:bg-cv-bg-card/50",
+          className,
+        )}
       >
-        <span className={cn("relative block", rowOnMobile && "max-sm:w-28 max-sm:shrink-0")}>
+        <span className={cn("relative block overflow-hidden rounded-sm", rowOnMobile && "max-sm:w-28 max-sm:shrink-0")}>
           {media}
-          {selected ? (
-            <span
-              aria-hidden
-              className="absolute right-1.5 top-1.5 flex size-5 items-center justify-center rounded-full bg-cv-accent text-cv-accent-ink shadow-sm"
-            >
-              <Check className="size-3" strokeWidth={3} />
-            </span>
-          ) : null}
+          <span aria-hidden className="pointer-events-none absolute inset-0 rounded-sm shadow-[inset_0_0_0_1px_var(--cv-border)]" />
+          {selected ? <SelectedCheck className="absolute right-1.5 top-1.5" /> : null}
         </span>
-        <span className={cn("flex min-w-0 flex-col gap-0.5 px-1.5 pb-1.5", rowOnMobile && "max-sm:flex-1 max-sm:px-0 max-sm:pb-0 max-sm:pr-1.5")}>
+        <span className={cn("flex min-w-0 flex-col gap-0.5 px-1 pb-1", rowOnMobile && "max-sm:flex-1 max-sm:px-0 max-sm:pb-0 max-sm:pr-1.5")}>
           <span className="flex items-center justify-between gap-2">
-            <span className="truncate text-label font-semibold text-cv-text-primary">{title}</span>
+            <span className={cn("truncate text-label font-semibold", selected ? "text-cv-text-primary" : "text-cv-text-primary")}>{title}</span>
             {metaChip}
           </span>
           {description ? (
-            <span className="text-caption text-cv-text-tertiary group-hover:text-cv-text-secondary">
+            <span className={cn("text-pretty text-caption", selected ? "text-cv-text-secondary" : "text-cv-text-tertiary group-hover:text-cv-text-secondary")}>
               {description}
             </span>
           ) : null}
@@ -313,23 +381,35 @@ export function OptionCard({
   }
 
   return (
-    <button type="button" onClick={onSelect} aria-pressed={selected} className={cn(frame, "items-start gap-3 p-3.5", className)}>
+    <button
+      type="button"
+      onClick={onSelect}
+      aria-pressed={selected}
+      className={cn(
+        "group relative flex min-w-0 items-start gap-3 rounded-md p-4 text-left transition-[background-color,scale] duration-fast ease-cv pointer-coarse:active:scale-[0.98]",
+        focusRing,
+        selected
+          ? "cv-key"
+          : "bg-cv-bg-card/50 hover:bg-cv-bg-elevated",
+        className,
+      )}
+    >
       <span
         aria-hidden
         className={cn(
           "mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border transition-colors duration-fast",
-          selected ? "border-cv-accent bg-cv-accent" : "border-cv-border-strong bg-cv-bg-deep",
+          selected ? "border-cv-accent bg-cv-bg-deep" : "border-cv-border-strong bg-cv-bg-deep",
         )}
       >
-        {selected ? <span className="size-1.5 rounded-full bg-cv-accent-ink" /> : null}
+        {selected ? <span className="size-1.5 rounded-full bg-cv-accent" /> : null}
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="flex items-center justify-between gap-2">
-          <span className="truncate text-body font-semibold text-cv-text-primary">{title}</span>
+          <span className={cn("truncate text-body font-semibold", selected ? "text-cv-text-primary" : "text-cv-text-primary")}>{title}</span>
           {metaChip}
         </span>
         {description ? (
-          <span className={cn("text-caption", selected ? "text-cv-text-secondary" : "text-cv-text-tertiary")}>
+          <span className={cn("text-pretty text-caption", selected ? "text-cv-text-secondary" : "text-cv-text-tertiary")}>
             {description}
           </span>
         ) : null}
@@ -340,10 +420,10 @@ export function OptionCard({
 
 /**
  * Audio / captions / motion tile: the whole tile opens its picker. Lay several
- * out in a 2-column grid (SettingGrid).
+ * out with SettingGrid. No decorative icon: the label names the setting, and
+ * `leading` is only for a real preview (language flag, caption lettering).
  */
 export function SettingRow({
-  icon: Icon,
   leading,
   label,
   value,
@@ -351,8 +431,9 @@ export function SettingRow({
   actionLabel,
   onClick,
 }: {
-  icon: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
-  /** Replaces the icon inside the well, e.g. a language flag. */
+  /** Kept for call-site compatibility; tiles no longer render an icon. */
+  icon?: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
+  /** A real preview of the current value, e.g. a language flag. */
   leading?: React.ReactNode;
   label: string;
   value: string;
@@ -367,11 +448,13 @@ export function SettingRow({
       type="button"
       onClick={onClick}
       aria-label={`${changeLabel}: ${value}`}
-      className="group flex w-full min-w-0 items-center gap-3 rounded-lg border border-cv-border bg-cv-bg-card p-3.5 text-left transition-[color,background-color,border-color,scale] duration-fast ease-cv hover:border-cv-border-strong hover:bg-cv-bg-elevated active:bg-cv-bg-elevated pointer-coarse:active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cv-bg-surface"
+      className="group flex w-full min-w-0 items-center gap-3 rounded-md border border-cv-border bg-cv-bg-card px-4 py-3 text-left transition-[background-color,border-color,scale] duration-fast ease-cv hover:border-cv-border-strong hover:bg-cv-bg-elevated active:bg-cv-bg-elevated pointer-coarse:active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cv-bg-surface"
     >
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-md border border-cv-border bg-cv-bg-deep text-cv-text-secondary transition-colors duration-fast group-hover:text-cv-accent">
-        {leading ?? <Icon className="h-4 w-4" aria-hidden />}
-      </span>
+      {leading ? (
+        <span className="flex size-8 shrink-0 items-center justify-center text-title" aria-hidden>
+          {leading}
+        </span>
+      ) : null}
       <span className="min-w-0 flex-1">
         <span className="block text-caption text-cv-text-tertiary">{label}</span>
         <span className="block truncate text-body font-semibold text-cv-text-primary">{value}</span>
@@ -379,11 +462,91 @@ export function SettingRow({
           <span className="block truncate text-caption text-cv-text-secondary">{detail}</span>
         ) : null}
       </span>
-      <span className="flex shrink-0 items-center gap-0.5 text-label font-medium text-cv-text-tertiary transition-colors duration-fast group-hover:text-cv-text-primary">
-        <span className="hidden sm:inline">Change</span>
-        <ChevronRight className="size-4 transition-transform duration-fast ease-cv group-hover:translate-x-0.5" aria-hidden />
-      </span>
+      <ChevronRight
+        className="size-4 shrink-0 text-cv-text-tertiary transition-[color,translate] duration-fast ease-cv group-hover:translate-x-0.5 group-hover:text-cv-text-primary"
+        aria-hidden
+      />
     </button>
+  );
+}
+
+/**
+ * Media card for Voice / Music / Captions / Motion: a 16:10 preview of the
+ * current choice on top (waveform, track art, caption lettering, moving
+ * transition), then label, value and one detail line. The whole card opens
+ * the picker; an optional play button over the preview plays a sample.
+ */
+export function SettingCard({
+  label,
+  value,
+  detail,
+  preview,
+  actionLabel,
+  onClick,
+  onPlay,
+  playing = false,
+  playLabel,
+}: {
+  label: string;
+  value: string;
+  detail?: string;
+  preview: React.ReactNode;
+  actionLabel?: string;
+  onClick: () => void;
+  onPlay?: () => void;
+  playing?: boolean;
+  playLabel?: string;
+}): React.ReactElement {
+  const changeLabel = actionLabel ?? `Change ${label.toLowerCase()}`;
+  return (
+    <div className="group relative min-w-0">
+      <button
+        type="button"
+        onClick={onClick}
+        aria-label={`${changeLabel}: ${value}`}
+        className="flex w-full min-w-0 flex-col gap-2 rounded-md p-1.5 text-left transition-colors duration-fast ease-cv hover:bg-cv-bg-elevated/60 pointer-coarse:active:bg-cv-bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent"
+      >
+        <span className="relative block aspect-[16/10] w-full overflow-hidden rounded-sm bg-cv-bg-elevated">
+          {preview}
+          <span aria-hidden className="pointer-events-none absolute inset-0 rounded-sm shadow-[inset_0_0_0_1px_var(--cv-border)] transition-[box-shadow] duration-fast group-hover:shadow-[inset_0_0_0_1px_var(--cv-border-strong)]" />
+        </span>
+        <span className="flex min-w-0 flex-col gap-0.5 px-1 pb-1">
+          <span className="flex items-center justify-between gap-2 text-caption text-cv-text-tertiary">
+            {label}
+            <ChevronRight className="size-3.5 shrink-0 transition-[color,translate] duration-fast ease-cv group-hover:translate-x-0.5 group-hover:text-cv-text-primary" aria-hidden />
+          </span>
+          <span className="truncate text-label font-semibold text-cv-text-primary">{value}</span>
+          {detail ? <span className="truncate text-caption text-cv-text-tertiary">{detail}</span> : null}
+        </span>
+      </button>
+      {onPlay ? (
+        <span className="pointer-events-none absolute inset-x-1.5 top-1.5 flex aspect-[16/10] items-center justify-center">
+          <button
+            type="button"
+            onClick={onPlay}
+            aria-label={playLabel ?? `${playing ? "Pause" : "Play"} ${label.toLowerCase()} sample`}
+            className={cn(
+              "pointer-events-auto inline-flex size-10 items-center justify-center rounded-full shadow-key transition-[background-color,scale] duration-fast ease-cv hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cv-bg-deep",
+              playing ? "bg-cv-accent text-cv-accent-ink" : "bg-cv-text-primary text-cv-bg-deep",
+            )}
+          >
+            {playing ? <Pause className="size-4" aria-hidden /> : <Play className="size-4 translate-x-px" fill="currentColor" aria-hidden />}
+          </button>
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+/** Static waveform glyph for voice previews (gold while playing). */
+export function WaveGlyph({ active = false, className }: { active?: boolean; className?: string }): React.ReactElement {
+  const bars = [4, 9, 14, 7, 16, 11, 6, 12, 15, 8, 5, 10, 13, 7, 4, 9, 12, 6];
+  return (
+    <svg viewBox={`0 0 ${bars.length * 5} 18`} className={cn("h-5", active ? "text-cv-accent" : "text-cv-text-tertiary", className)} aria-hidden>
+      {bars.map((h, i) => (
+        <rect key={i} x={i * 5} y={9 - h / 2} width="2.5" height={h} rx="1.25" fill="currentColor" />
+      ))}
+    </svg>
   );
 }
 
@@ -432,20 +595,23 @@ export function GenerateBar({
   const showBalance = typeof balance === "number" && Number.isFinite(balance);
   const afterBalance = showBalance ? Math.max(0, balance - estimateCredits) : 0;
   return (
-    <div className="sticky bottom-0 z-sticky -mx-1 mt-6 border-t border-cv-border bg-cv-bg-surface px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] short:mt-4 short:py-2 short:pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:rounded-t-lg sm:border-x sm:px-5">
-      <div className="flex items-center gap-3 sm:gap-4">
-        <div className="min-w-0">
+    <div className="sticky bottom-0 z-sticky -mx-1 mt-6 border-t border-cv-border bg-cv-bg-surface px-1 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] short:mt-4 short:py-2 short:pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+      <div className="flex items-center gap-2 sm:gap-4">
+        {/* Cost: two stacked lines on phones, one line from sm up. */}
+        <div className="min-w-0 shrink-0 max-sm:max-w-[42%]">
           <p className="text-caption text-cv-text-tertiary max-sm:sr-only short:sr-only">Estimated cost</p>
-          <p className="truncate font-mono text-label font-medium tabular-nums text-cv-text-secondary">
-            <span className="font-semibold text-cv-accent">
+          <p className="font-mono tabular-nums">
+            <span className="block truncate text-label font-semibold text-cv-accent sm:inline">
               {estimateCredits} credits
             </span>
             {showBalance ? (
-              <span className="block truncate text-cv-text-tertiary sm:ml-2 sm:inline">
+              <span className="block truncate text-caption text-cv-text-tertiary sm:ml-2 sm:inline sm:text-label">
+                <span className="sr-only">Balance </span>
                 {balance.toLocaleString()} → {afterBalance.toLocaleString()}
+                <span className="sr-only"> after this video</span>
               </span>
             ) : meta ? (
-              <span className="hidden text-cv-text-tertiary sm:inline">
+              <span className="hidden text-label text-cv-text-tertiary sm:inline">
                 {" · "}
                 {meta}
               </span>
@@ -463,7 +629,7 @@ export function GenerateBar({
             {hint}
           </p>
         ) : (
-          <span className="ml-auto" aria-hidden />
+          <span className="ml-auto max-sm:hidden" aria-hidden />
         )}
         {onPreview ? (
           <button
@@ -471,7 +637,11 @@ export function GenerateBar({
             onClick={onPreview}
             aria-label="Preview sample"
             title="Preview sample"
-            className={buttonClasses({ variant: "secondary", size: "lg", className: "touch-manipulation px-3.5 short:h-10 xl:hidden" })}
+            className={buttonClasses({
+              variant: "secondary",
+              size: "lg",
+              className: "touch-manipulation short:h-10 max-sm:ml-auto max-sm:w-12 max-sm:shrink-0 max-sm:px-0 sm:px-4 xl:hidden",
+            })}
           >
             <Eye className="h-4 w-4" aria-hidden />
             <span className="hidden sm:inline">Preview</span>
@@ -481,29 +651,31 @@ export function GenerateBar({
           type="button"
           disabled={disabled || pending}
           onClick={onGenerate}
-          className={buttonClasses({ variant: "primary", size: "lg", className: "touch-manipulation px-5 short:h-10 sm:px-6" })}
+          className={buttonClasses({
+            variant: "primary",
+            size: "lg",
+            className: cn(
+              "touch-manipulation px-6 short:h-10 max-sm:min-w-0 max-sm:flex-1",
+              !onPreview && "max-sm:ml-auto",
+            ),
+          })}
         >
           {pending ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-              {pendingLabel}
+              <span className="truncate">{pendingLabel}</span>
             </>
           ) : (
             <>
-              <span className="sm:hidden">{shortLabel}</span>
+              <span className="truncate sm:hidden">{shortLabel}</span>
               <span className="max-sm:hidden">{label}</span>
-              <ArrowRight className="h-4 w-4" aria-hidden />
+              <ArrowRight className="h-4 w-4 shrink-0" aria-hidden />
             </>
           )}
         </button>
       </div>
-      {hint ? (
-        <p
-          className={cn(
-            "mt-1.5 text-caption sm:hidden",
-            hintTone === "error" ? "text-cv-danger" : "text-cv-text-tertiary",
-          )}
-        >
+      {hint && hintTone === "error" ? (
+        <p role="alert" className="mt-1.5 text-caption text-cv-danger sm:hidden">
           {hint}
         </p>
       ) : null}

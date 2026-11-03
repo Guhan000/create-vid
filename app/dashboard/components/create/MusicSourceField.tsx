@@ -19,7 +19,7 @@ export function MusicSourceField({
 }): React.ReactElement {
   return (
     <div className="space-y-2">
-      <span className="block text-label font-medium text-cv-text-primary">Music source</span>
+      <span className="block text-label font-medium text-cv-text-primary">Source</span>
       <SegmentedControl<MusicSourceId>
         ariaLabel="Music source"
         options={[
@@ -31,8 +31,8 @@ export function MusicSourceField({
       />
       <p className="text-caption text-cv-text-tertiary">
         {value === "library"
-          ? "Uses this track exactly as you heard it. Free."
-          : "Composes fresh music in this track's style, scored to your video. Uses credits."}
+          ? "Plays this track as you heard it. Free."
+          : "New music in this style, scored to your video. Uses credits."}
       </p>
     </div>
   );

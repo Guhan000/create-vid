@@ -1,6 +1,6 @@
 "use client";
 
-import { ButtonLink } from "@/app/components/ui/Button";
+import { Button } from "@/app/components/ui/Button";
 import { Card } from "@/app/components/ui/Card";
 import { EmptyState } from "@/app/components/ui/EmptyState";
 import { Section } from "@/app/components/ui/layout/Page";
@@ -23,7 +23,7 @@ export function HomeProjects({ initialItems, initialNow }: { initialItems: Video
   return (
     <>
       {running.length > 0 ? (
-        <Section title="In progress" description="These keep generating if you leave this page.">
+        <Section title="In progress">
           <div className="flex flex-col gap-3">
             {running.map((item) => (
               <Card key={item.id} tone="surface" className="flex flex-col gap-4">
@@ -69,6 +69,7 @@ export function HomeProjects({ initialItems, initialNow }: { initialItems: Video
                 family={item.generatorFamily}
                 thumbnailUrl={item.thumbnailUrl}
                 durationSecs={item.videoDurationSecs}
+                videoUrl={item.status === "completed" ? item.videoUrl : null}
               />
             ))}
           </VideoTileGrid>
@@ -77,12 +78,20 @@ export function HomeProjects({ initialItems, initialNow }: { initialItems: Video
         ) : (
           <EmptyState
             icon={<Film />}
-            title="No projects yet"
-            description="Pick a format above, give it a topic, and CreatVid writes, voices, and renders the video. Most finish in a few minutes."
+            title="Your videos will appear here"
+            description="Describe a topic above. Most videos are ready in a few minutes."
             action={
-              <ButtonLink href="/dashboard/create/faceless" icon={<Plus />}>
-                Create your first video
-              </ButtonLink>
+              <Button
+                variant="secondary"
+                icon={<Plus />}
+                onClick={() => {
+                  const field = document.querySelector<HTMLTextAreaElement>("#home-composer textarea");
+                  field?.focus();
+                  field?.scrollIntoView({ block: "center", behavior: "smooth" });
+                }}
+              >
+                Start your first video
+              </Button>
             }
           />
         )}

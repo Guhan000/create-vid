@@ -11,7 +11,7 @@ export type SegmentedOption<T extends string | number> = {
 
 /**
  * Single-choice toggle for 2–5 short options (Monthly/Yearly, 30s/60s/90s).
- * Selected is a neutral raised step — gold stays reserved for primary actions.
+ * Selected matches ChoiceChip: the gold key light (`cv-key`), white text.
  * Arrow keys move selection (radiogroup pattern).
  */
 export function SegmentedControl<T extends string | number>({
@@ -45,7 +45,7 @@ export function SegmentedControl<T extends string | number>({
       role="radiogroup"
       aria-label={ariaLabel}
       className={cn(
-        "inline-flex gap-0.5 rounded-md border border-cv-border bg-cv-bg-deep p-[3px]",
+        "inline-flex gap-0.5 rounded-md border border-cv-border bg-cv-bg-surface p-1",
         className,
       )}
     >
@@ -73,13 +73,13 @@ export function SegmentedControl<T extends string | number>({
               }
             }}
             className={cn(
-              "cv-hit relative inline-flex items-center justify-center gap-1.5 rounded-sm px-3 font-medium transition-colors duration-fast ease-cv",
+              "cv-hit relative inline-flex items-center justify-center gap-1.5 rounded-xs px-3 font-medium transition-colors duration-fast ease-cv",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
               "disabled:pointer-events-none disabled:opacity-45",
               size === "sm" ? "h-6 text-caption pointer-coarse:h-8" : "h-8 text-label pointer-coarse:h-10",
               selected
-                ? "bg-cv-bg-elevated text-cv-text-primary shadow-[inset_0_0_0_1px_var(--cv-border-strong)]"
-                : "text-cv-text-secondary hover:text-cv-text-primary",
+                ? "cv-key font-semibold text-cv-text-primary"
+                : "text-cv-text-secondary hover:bg-cv-bg-elevated hover:text-cv-text-primary",
             )}
           >
             {option.label}

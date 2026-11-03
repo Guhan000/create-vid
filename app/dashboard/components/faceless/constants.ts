@@ -51,21 +51,21 @@ export const IMAGE_QUALITY_OPTIONS: {
   {
     id: "low",
     label: "Low",
-    description: "Fast Preview. Quick Draft.",
+    description: "Fast draft quality.",
     modelLabel: "Flux Schnell",
     credits: 0,
   },
   {
     id: "high",
     label: "High",
-    description: "Sharp Detail. Balanced Quality",
+    description: "Sharp, balanced detail.",
     modelLabel: "Flux 2 Pro",
     credits: 6,
   },
   {
     id: "ultra_high",
     label: "Ultra High",
-    description: "Premium Realism. Premium Realism",
+    description: "Premium realism, finest detail.",
     modelLabel: "Flux 2 Max",
     credits: 12,
   },
@@ -93,7 +93,7 @@ export const FULL_AI_QUALITY_OPTIONS: {
   {
     id: "ultra_high",
     label: "Ultra High",
-    description: "Sharper Premium Quality.",
+    description: "Sharper, premium quality.",
     imageModelLabel: "Flux 2 Max",
     videoModelLabel: "Pruna P-Video",
     resolutionLabel: "1080p",

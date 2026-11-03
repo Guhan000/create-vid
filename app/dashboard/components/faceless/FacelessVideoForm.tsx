@@ -49,16 +49,22 @@ import { MAX_VIDEO_PROMPT_LENGTH } from "@/lib/video-script/limits";
 import {
   NarrationLanguageBar,
   NarrationLanguagePickerContent,
-  NarrationLanguageRow,
 } from "@/app/dashboard/components/create/NarrationLanguage";
 import { VoiceDeliveryField } from "./VoiceDeliveryField";
-import type { VoiceDeliveryStyle } from "@/lib/elevenlabs/delivery-style";
+import { VOICE_DELIVERY_STYLES, type VoiceDeliveryStyle } from "@/lib/elevenlabs/delivery-style";
 import { MusicDirectionFields } from "./MusicDirectionFields";
 import { availableVoiceChoice } from "@/lib/elevenlabs/voice-catalog-choice";
 import { CaptionPickerContent } from "@/app/dashboard/components/create/CaptionPickerContent";
 import { CaptionPickerV2, captionSettingsSummaryV2 } from "@/app/dashboard/components/create/CaptionPickerV2";
 import { DEFAULT_CAPTION_SETTINGS_V2, DEFAULT_CAPTION_STYLE_V2 } from "@/lib/captions/styles";
-import { PickerModal } from "./PickerModal";
+import { PICKER_FOOTER_CLASS, PickerModal } from "./PickerModal";
+import { Composer, ComposerCounter, ComposerToolButton } from "@/app/dashboard/components/create/Composer";
+import { LanguageFlag } from "@/app/dashboard/components/create/NarrationLanguage";
+import { languageChoiceFor } from "@/lib/video-script/language-display";
+import { useToast } from "@/app/components/ui/Toast";
+import { Alert } from "@/app/components/ui/Alert";
+import { Select } from "@/app/components/ui/Input";
+import { ChipTrack, ChoiceChip } from "@/app/components/ui/ChoiceChip";
 import { VideoPreviewPanel } from "./VideoPreviewPanel";
 import {
   AspectLabel,
@@ -67,8 +73,8 @@ import {
   MediaThumb,
   OptionCard,
   SegmentedControl,
-  SettingGrid,
-  SettingRow,
+  SettingCard,
+  WaveGlyph,
 } from "@/app/dashboard/components/create/ui";
 import { useCreditBalance } from "@/app/dashboard/components/create/useCreditBalance";
 import { usePipelineVersion } from "@/app/dashboard/components/create/usePipelineVersion";
@@ -78,7 +84,12 @@ import {
   TransitionPresetGrid,
   transitionChoiceLabel,
 } from "@/app/dashboard/components/create/TransitionPicker";
-import type { TransitionSelectionId } from "@/lib/remotion/transitions";
+import {
+  AUTO_TRANSITION_BY_MODE,
+  AUTO_TRANSITION_ID,
+  type TransitionSelectionId,
+} from "@/lib/remotion/transitions";
+import { getCaptionStyleById } from "@/lib/captions/styles";
 import {
   AutoDurationConfirm,
   durationChoiceLabel,
@@ -91,19 +102,11 @@ import { genreSuggestsTrack, getVideoGenre, type VideoGenreChoice } from "@/lib/
 import { captureEvent } from "@/lib/analytics/track";
 import { dashboardAssetUrl } from "@/app/dashboard/components/create/dashboard-assets";
 import {
-  AudioWaveform,
-  Captions,
   ChevronDown,
-  Gauge,
-  Languages,
   Loader2,
-  Mic,
-  Music,
   Pause,
   Play,
   Search,
-  Settings2,
-  Star,
   X,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -177,25 +180,36 @@ const INTENSITY_LABEL: Record<MusicIntensity, string> = {
 };
 
 
-/** Option row inside pickers, per the design's voice modal: elevated card, gold outline + wash when selected. */
+/** Option row inside pickers: quiet at rest, the key light when chosen. */
 function voiceRowClass(selected: boolean): string {
   return cn(
-    "flex w-full items-center gap-3 rounded-lg border p-4 text-left transition-colors duration-fast ease-cv sm:gap-4",
-    selected
-      ? "border-cv-accent/70 bg-cv-accent/6 shadow-[0_0_0_1px_var(--cv-gold-muted)]"
-      : "border-cv-border bg-cv-bg-card hover:border-cv-border-strong hover:bg-cv-bg-elevated",
+    "flex w-full items-center gap-3 rounded-md p-3 text-left transition-colors duration-fast ease-cv sm:gap-4 sm:p-4",
+    selected ? "cv-key" : "bg-cv-bg-card/50 hover:bg-cv-bg-card",
   );
 }
 
-/** Round filter pill: active = gold outline on transparent, inactive = filled chip. */
-function filterPillClass(active: boolean, size: "md" | "sm" = "md"): string {
-  return cn(
-    "inline-flex items-center whitespace-nowrap rounded-full border font-medium transition-colors duration-fast ease-cv focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
-    size === "md" ? "h-8 px-3 text-label" : "h-7 px-2.5 text-caption",
-    active
-      ? "border-cv-accent/70 bg-cv-accent/6 shadow-[0_0_0_1px_var(--cv-gold-muted)] text-cv-text-primary"
-      : "border-cv-border bg-cv-bg-card text-cv-text-secondary hover:border-cv-border-strong hover:text-cv-text-primary",
-  );
+/** Stable "album art" for a track: one of the mode gradient tokens, picked from its id. */
+const TRACK_ART = [
+  "bg-cv-mode-ai-film",
+  "bg-cv-mode-avatar",
+  "bg-cv-mode-gameplay",
+  "bg-cv-mode-talking-character",
+  "bg-cv-mode-ai-clip",
+  "bg-cv-mode-faceless",
+] as const;
+function trackArtClass(id: string): string {
+  let hash = 0;
+  for (const char of id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return TRACK_ART[hash % TRACK_ART.length];
+}
+
+/** Text tone inside a picker row (the key-light row keeps the same tones). */
+function rowText(_selected: boolean, tone: "primary" | "secondary" | "tertiary"): string {
+  return tone === "primary"
+    ? "text-cv-text-primary"
+    : tone === "secondary"
+      ? "text-cv-text-secondary"
+      : "text-cv-text-tertiary";
 }
 
 /** Search field at the top of pickers: deep well, gold border on focus. */
@@ -217,13 +231,6 @@ const GAMEPLAY_BRIEF_PLACEHOLDER =
 /** Small group labels inside pickers ("Recently used", "Selected voice", …). */
 const MONO_KICKER_CLASS = "text-caption font-medium text-cv-text-tertiary";
 
-/**
- * Sticky picker footer + its primary button, per the design's modal footer.
- * Negative bottom offset/margin cancel the scroll body's padding so the bar
- * sits flush with the dialog edge instead of letting rows show beneath it.
- */
-const MODAL_FOOTER_CLASS =
-  "sticky -bottom-4 -mx-4 -mb-4 mt-4 flex items-center justify-between gap-4 border-t border-cv-border bg-cv-bg-elevated px-4 py-3 sm:-bottom-5 sm:-mx-6 sm:-mb-5 sm:px-6 sm:py-4";
 const MODAL_FOOTER_BUTTON_CLASS = buttonClasses({ variant: "primary", size: "md", className: "min-h-11 sm:min-h-10" });
 
 function PlayingBars({ label }: { label: string }): React.ReactElement {
@@ -255,55 +262,69 @@ function VoicePreviewButton({
   disabled,
   ariaLabel,
   onClick,
-  selectedBadge = false,
+  onSelectedRow = false,
 }: {
   isPlaying: boolean;
   loading: boolean;
   disabled: boolean;
   ariaLabel: string;
   onClick: () => void;
-  selectedBadge?: boolean;
+  /** The row is the gold key: invert the button so it stays visible. */
+  onSelectedRow?: boolean;
 }): React.ReactElement {
   return (
-    <div className="flex shrink-0 flex-col items-center justify-center gap-1">
-      <button
-        type="button"
-        onClick={(e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          onClick();
-        }}
-        disabled={disabled}
-        aria-label={ariaLabel}
-        className={cn(
-          "inline-flex size-11 touch-manipulation items-center justify-center rounded-full border transition-colors duration-fast ease-cv focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent disabled:pointer-events-none disabled:opacity-45",
-          isPlaying
-            ? "border-transparent bg-cv-accent text-cv-accent-ink hover:bg-cv-accent-hover"
-            : "border-cv-border-strong bg-cv-bg-elevated text-cv-text-primary hover:bg-cv-bg-deep",
-        )}
-      >
-        {loading ? (
-          <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-        ) : isPlaying ? (
-          <Pause className="h-4 w-4" aria-hidden />
-        ) : (
-          <Play className="h-4 w-4 translate-x-px" aria-hidden fill="currentColor" />
-        )}
-      </button>
-      {selectedBadge ? (
-        <span className="text-caption font-medium text-cv-accent">Selected</span>
-      ) : null}
-    </div>
+    <button
+      type="button"
+      onClick={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        onClick();
+      }}
+      disabled={disabled}
+      aria-label={ariaLabel}
+      className={cn(
+        "inline-flex size-10 shrink-0 touch-manipulation items-center justify-center rounded-full transition-colors duration-fast ease-cv focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent disabled:pointer-events-none disabled:opacity-45 pointer-coarse:size-11",
+        onSelectedRow
+          ? "bg-cv-accent text-cv-accent-ink hover:bg-cv-accent-hover"
+          : isPlaying
+            ? "bg-cv-accent text-cv-accent-ink hover:bg-cv-accent-hover"
+            : "bg-cv-bg-elevated text-cv-text-primary ring-1 ring-cv-border-strong hover:bg-cv-bg-deep",
+      )}
+    >
+      {loading ? (
+        <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+      ) : isPlaying ? (
+        <Pause className="h-4 w-4" aria-hidden />
+      ) : (
+        <Play className="h-4 w-4 translate-x-px" aria-hidden fill="currentColor" />
+      )}
+    </button>
   );
 }
 
-function ChoiceTitle({ children }: { children: React.ReactNode }): React.ReactElement {
+function ChoiceTitle({ children, selected = false }: { children: React.ReactNode; selected?: boolean }): React.ReactElement {
   return (
-    <span className="block min-w-0 truncate px-0.5 text-body font-semibold text-cv-text-primary">
+    <span
+      className={cn(
+        "block min-w-0 truncate px-1 text-body font-semibold",
+        selected ? "text-cv-text-primary" : "text-cv-text-primary",
+      )}
+    >
       {children}
     </span>
   );
 }
+
+/** Gameplay game / clip choice: the soft gold key when chosen, quiet otherwise. */
+function gameplayChoiceClass(selected: boolean): string {
+  return cn(
+    "flex min-w-0 snap-start flex-col gap-2 rounded-md p-2 text-left transition-colors duration-fast ease-cv focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
+    selected ? "cv-key" : "bg-cv-bg-card/50 hover:bg-cv-bg-elevated",
+  );
+}
+
+/** Styles shown before "Show all" (two rows on desktop). */
+const STYLE_PREVIEW_COUNT = 10;
 
 export function FacelessVideoForm({
   mode = "faceless",
@@ -314,6 +335,8 @@ export function FacelessVideoForm({
   const creditBalance = useCreditBalance();
   const briefFieldId = useId();
   const briefHintId = useId();
+  const previewTitleId = useId();
+  const briefRef = useRef<HTMLTextAreaElement>(null);
   const [brief, setBrief] = useState("");
   const [gameplayGameId, setGameplayGameId] =
     useState<GameplayGameId>(DEFAULT_GAMEPLAY_GAME_ID);
@@ -361,6 +384,8 @@ export function FacelessVideoForm({
     () => (isPipelineV2 ? DEFAULT_CAPTION_SETTINGS_V2 : DEFAULT_CAPTION_SETTINGS),
   );
   const [picker, setPicker] = useState<PickerKind | null>(null);
+  const [showAllStyles, setShowAllStyles] = useState(false);
+  const toast = useToast();
   /** Picker to reopen when the language picker was opened from inside another one. */
   const [languageReturnTo, setLanguageReturnTo] = useState<PickerKind | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -382,7 +407,6 @@ export function FacelessVideoForm({
   const [voiceCatalogError, setVoiceCatalogError] = useState<string | null>(null);
   const [voiceRefreshKey, setVoiceRefreshKey] = useState(0);
   const [recentVoiceIds, setRecentVoiceIds] = useState<string[]>([]);
-  const [moreVoiceFiltersOpen, setMoreVoiceFiltersOpen] = useState(false);
   const [musicMoodFilter, setMusicMoodFilter] = useState<"all" | MusicMood>("all");
   const [musicSearch, setMusicSearch] = useState("");
   const [activeMusicId, setActiveMusicId] = useState<string | null>(null);
@@ -406,6 +430,20 @@ export function FacelessVideoForm({
   useEffect(() => {
     const incoming = new URLSearchParams(window.location.search).get("brief")?.trim();
     if (incoming) setBrief(incoming.slice(0, MAX_VIDEO_PROMPT_LENGTH));
+  }, []);
+
+  // Land with the cursor in the brief, ready to type (after any ?brief= hand-off).
+  // Skipped on touch screens so the phone keyboard doesn't pop up uninvited.
+  useEffect(() => {
+    if (window.matchMedia("(pointer: coarse)").matches) return;
+    const t = window.setTimeout(() => {
+      const field = briefRef.current;
+      if (!field) return;
+      field.focus({ preventScroll: true });
+      const end = field.value.length;
+      field.setSelectionRange(end, end);
+    }, 0);
+    return () => window.clearTimeout(t);
   }, []);
 
   const closePreview = useCallback((): void => {
@@ -954,11 +992,29 @@ export function FacelessVideoForm({
       ? "moving_ai"
       : videoType;
   const showMotionRow = isPipelineV2 || (!isGameplay && (videoType === "moving" || videoType === "full_ai"));
+  // Previews for the media cards (display only).
+  const motionPreviewId: string | null =
+    transitionPreset === AUTO_TRANSITION_ID
+      ? AUTO_TRANSITION_BY_MODE[transitionMode]
+      : transitionPreset === "off"
+        ? null
+        : transitionPreset;
+  const captionPreviewBackground = getCaptionStyleById(captionId)?.preview.background ?? null;
 
   const canSubmit =
     brief.trim().length >= 8 &&
     Boolean(selectedVoiceId) && !isVoiceOptionsLoading &&
     (!isGameplay || Boolean(selectedGameplayClip));
+
+
+  // Style gallery shows the first rows until expanded; the chosen style is always visible.
+  const visibleStyles = useMemo(() => {
+    if (showAllStyles) return VIDEO_STYLES;
+    const head = VIDEO_STYLES.slice(0, STYLE_PREVIEW_COUNT);
+    if (!styleId || head.some((style) => style.id === styleId)) return head;
+    const chosen = VIDEO_STYLES.find((style) => style.id === styleId);
+    return chosen ? [chosen, ...head.slice(0, STYLE_PREVIEW_COUNT - 1)] : head;
+  }, [showAllStyles, styleId]);
 
   function onGenerateVideoClick(): void {
     if (!canSubmit || isGeneratePending) {
@@ -994,6 +1050,7 @@ export function FacelessVideoForm({
       });
       if (!estimate.ok) {
         setGenerateMessage(estimate.error);
+        toast({ tone: "danger", message: estimate.error });
         return;
       }
       setGenerateMessage(null);
@@ -1006,9 +1063,7 @@ export function FacelessVideoForm({
   }
 
   function submitGeneration(duration: DurationSecondsId, durationMode: "fixed" | "auto"): void {
-    setGenerateMessage(
-      "Preparing your render. History will show scripting, voice, captions, visuals, and final render progress.",
-    );
+    setGenerateMessage("Preparing your render…");
     startGenerateTransition(() => {
       void (async () => {
         const result = isGameplay
@@ -1063,6 +1118,7 @@ export function FacelessVideoForm({
             music_enabled: Boolean(musicId && musicId !== MUSIC_NONE_ID),
           });
           window.dispatchEvent(new Event("cv:credits-refresh"));
+          toast({ tone: "success", message: "Video queued. Follow its progress in Projects." });
           // Land the user on the History page so they can watch the new card
           // tick through scripting → voicing → captions → images.
           router.push(`/dashboard/history?new=${encodeURIComponent(result.generationId)}`);
@@ -1072,45 +1128,128 @@ export function FacelessVideoForm({
             return;
           }
           setGenerateMessage(result.error);
+          toast({ tone: "danger", message: result.error });
         }
       })();
     });
   }
 
+  // Volume, source and direction: a side column in the music picker (a disclosure on phones).
+  const musicMixSettings = (
+    <div className="space-y-6">
+      <div>
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-label font-medium text-cv-text-primary">Volume</span>
+          <span className="font-mono text-label font-semibold tabular-nums text-cv-text-primary">
+            {Math.round(musicSettings.volume * 100)}%
+          </span>
+        </div>
+        <input
+          aria-label="Music volume"
+          type="range"
+          min={0}
+          max={60}
+          step={5}
+          value={Math.round(musicSettings.volume * 100)}
+          onChange={(e) =>
+            setMusicSettings((current) => ({
+              ...current,
+              volume: Number(e.target.value) / 100,
+            }))
+          }
+          className="mt-3 w-full accent-cv-accent"
+        />
+        <p className="mt-1 text-caption text-cv-text-tertiary">Mixed under the voice for the whole video.</p>
+      </div>
+      {isPipelineV2 ? (
+        <MusicSourceField
+          value={musicSettings.source ?? "ai"}
+          disabled={!musicId}
+          onChange={(source) => setMusicSettings((current) => ({ ...current, source }))}
+        />
+      ) : null}
+      <MusicDirectionFields
+        value={musicSettings.palette ?? {}}
+        disabled={!musicId || (isPipelineV2 && musicSettings.source === "library")}
+        onChange={(palette) => setMusicSettings((current) => ({ ...current, palette }))}
+      />
+    </div>
+  );
+
   return (
     <>
       <audio ref={voicePreviewAudioRef} className="hidden" playsInline preload="none" />
       <audio ref={musicPreviewAudioRef} className="hidden" playsInline preload="none" />
-      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-        <div className="mx-auto grid min-h-0 w-full max-w-workspace flex-1 grid-cols-1 gap-8 xl:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="cv-scrollbar-dashboard min-h-0 flex-1 basis-0 overflow-y-auto overflow-x-hidden px-1">
-          <div className="mx-auto w-full max-w-3xl">
+      {/* One scroll for the whole page (scrollbar on the stage edge); the example rail stays put. */}
+      <div className="cv-scrollbar-dashboard relative -mx-[var(--cv-gutter)] min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-[var(--cv-gutter)]">
+        <div className="mx-auto grid w-full max-w-workspace grid-cols-1 items-start gap-8 xl:grid-cols-[minmax(0,1fr)_320px] xl:gap-10">
+        <div className="min-w-0 px-1">
+          <div className="w-full">
             <div>
-            <FormSection title="Brief" required>
-              <label className="block" htmlFor={briefFieldId}>
-                <span className="sr-only">Prompt</span>
-                <textarea
-                  id={briefFieldId}
-                  value={brief}
-                  onChange={(e) => setBrief(e.target.value)}
-                  maxLength={MAX_VIDEO_PROMPT_LENGTH}
-                  rows={4}
-                  required
-                  aria-describedby={briefHintId}
-                  placeholder={isGameplay ? GAMEPLAY_BRIEF_PLACEHOLDER : BRIEF_PLACEHOLDER[videoType]}
-                  className="min-h-[140px] w-full resize-y rounded-md border border-cv-border bg-cv-bg-deep px-4 py-3 text-body-lg text-cv-text-primary transition-[border-color,box-shadow] duration-fast ease-cv placeholder:text-cv-text-tertiary hover:border-cv-border-strong focus:border-cv-border-strong focus:shadow-glow focus:outline-none"
-                />
-              </label>
-              <div className="mt-2 flex items-baseline justify-between gap-3 text-caption text-cv-text-tertiary">
-                <span id={briefHintId}>
-                  We generate a scene-by-scene script from this.
-                </span>
-                <span className="shrink-0 font-mono tabular-nums">
-                  {brief.length.toLocaleString()} /{" "}
-                  {MAX_VIDEO_PROMPT_LENGTH.toLocaleString()} chars
-                </span>
-              </div>
-            </FormSection>
+            <section aria-label="Brief" className="pb-6">
+              <Composer
+                ref={briefRef}
+                id={briefFieldId}
+                value={brief}
+                onChange={setBrief}
+                maxLength={MAX_VIDEO_PROMPT_LENGTH}
+                rows={4}
+                required
+                ariaLabel="Video brief"
+                ariaDescribedBy={briefHintId}
+                placeholder={isGameplay ? GAMEPLAY_BRIEF_PLACEHOLDER : BRIEF_PLACEHOLDER[videoType]}
+                textareaClassName="min-h-32"
+                toolbar={
+                  <>
+                    {isGameplay ? (
+                      <span
+                        title="Gameplay videos are portrait"
+                        className="inline-flex h-8 items-center rounded-md border border-cv-border px-2.5 text-label font-medium text-cv-text-secondary"
+                      >
+                        <AspectLabel id="9:16" label="Portrait (9:16)" />
+                      </span>
+                    ) : (
+                      <SegmentedControl
+                        size="sm"
+                        ariaLabel="Aspect ratio"
+                        options={ASPECT_RATIOS.map((r) => ({
+                          id: r.id,
+                          label: <AspectLabel id={r.id} label={r.label} />,
+                        }))}
+                        value={aspect}
+                        onChange={setAspect}
+                      />
+                    )}
+                    <SegmentedControl
+                      size="sm"
+                      ariaLabel="Target duration"
+                      options={isPipelineV2
+                        ? durationChoiceOptions(true)
+                        : DURATION_OPTIONS.map((d) => ({
+                            id: d.id,
+                            label: d.label,
+                          }))}
+                      value={isPipelineV2 ? durationChoice : durationSeconds}
+                      onChange={(next: DurationChoiceId) => {
+                        setDurationChoice(next);
+                        if (next !== "auto") setDurationSeconds(next);
+                      }}
+                    />
+                    <ComposerToolButton
+                      onClick={() => setPicker("language")}
+                      ariaLabel={`Narration language: ${languageChoiceFor(narrationLocale).label}. Change language`}
+                    >
+                      <LanguageFlag locale={narrationLocale} className="text-body" />
+                      <span className="max-w-32 truncate">{languageChoiceFor(narrationLocale).label}</span>
+                    </ComposerToolButton>
+                  </>
+                }
+                trailing={<ComposerCounter length={brief.length} max={MAX_VIDEO_PROMPT_LENGTH} />}
+              />
+              <span id={briefHintId} className="sr-only">
+                Describe the video in at least 8 characters. We write a scene-by-scene script from it.
+              </span>
+            </section>
 
             {isGameplay ? (
               <FormSection
@@ -1125,19 +1264,15 @@ export function FacelessVideoForm({
                         <button
                           key={game.id}
                           type="button"
+                          aria-pressed={selected}
                           onClick={() => onGameplayGameChange(game.id)}
-                          className={cn(
-                            "flex min-w-0 snap-start flex-col gap-2 rounded-lg border p-2 text-left transition-colors duration-fast ease-cv focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
-                            selected
-                              ? "border-cv-accent/70 bg-cv-accent/6 shadow-[0_0_0_1px_var(--cv-gold-muted)]"
-                              : "border-cv-border bg-cv-bg-card hover:border-cv-border-strong hover:bg-cv-bg-elevated",
-                          )}
+                          className={gameplayChoiceClass(selected)}
                         >
                           <GameplayClipPreview
                             clipId={game.clips[0]?.id ?? DEFAULT_GAMEPLAY_CLIP_ID}
                             previewClassName="aspect-[9/16] h-44 w-auto max-w-full self-center sm:h-48 lg:h-52"
                           />
-                          <ChoiceTitle>{game.label}</ChoiceTitle>
+                          <ChoiceTitle selected={selected}>{game.label}</ChoiceTitle>
                         </button>
                       );
                     })}
@@ -1151,19 +1286,15 @@ export function FacelessVideoForm({
                         <button
                           key={clip.id}
                           type="button"
+                          aria-pressed={selected}
                           onClick={() => setGameplayClipId(clip.id)}
-                          className={cn(
-                            "group flex min-w-0 snap-start flex-col gap-2 rounded-lg border p-2 text-left transition-colors duration-fast ease-cv focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
-                            selected
-                              ? "border-cv-accent/70 bg-cv-accent/6 shadow-[0_0_0_1px_var(--cv-gold-muted)] text-cv-text-primary"
-                              : "border-cv-border bg-cv-bg-card text-cv-text-secondary hover:border-cv-border-strong",
-                          )}
+                          className={gameplayChoiceClass(selected)}
                         >
                           <GameplayClipPreview
                             clipId={clip.id}
                             previewClassName="aspect-[9/16] h-40 w-auto max-w-full self-center sm:h-44 lg:h-44"
                           />
-                          <ChoiceTitle>{clip.label}</ChoiceTitle>
+                          <ChoiceTitle selected={selected}>{clip.label}</ChoiceTitle>
                         </button>
                       );
                     })}
@@ -1196,160 +1327,162 @@ export function FacelessVideoForm({
                   />
                 ))}
               </div>
-            </FormSection>
-            ) : null}
 
-            {!isGameplay && videoType === "moving" ? (
-              <FormSection
-                title="Image quality"
-              >
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Image quality">
-                  {IMAGE_QUALITY_OPTIONS.map((option) => (
-                    <OptionCard
-                      key={option.id}
-                      selected={imageQuality === option.id}
-                      onSelect={() => setImageQuality(option.id)}
-                      title={option.label}
-                      description={option.description}
-                    />
-                  ))}
-                </div>
-              </FormSection>
-            ) : null}
-
-            {!isGameplay && videoType === "full_ai" ? (
-              <FormSection
-                title="Animated AI Scenes quality"
-              >
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Animated AI Scenes quality">
-                  {FULL_AI_QUALITY_OPTIONS.map((option) => (
-                    <OptionCard
-                      key={option.id}
-                      selected={fullAiQuality === option.id}
-                      onSelect={() => setFullAiQuality(option.id)}
-                      title={option.label}
-                      meta={isPipelineV2 ? option.v2.resolutionLabel : option.resolutionLabel}
-                      description={isPipelineV2 ? option.v2.description : option.description}
-                    />
-                  ))}
-                </div>
-              </FormSection>
-            ) : null}
-
-            <FormSection
-              title="Format"
-            >
-              <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
-                <div className="min-w-0 space-y-2">
-                  <span className="block text-label font-medium text-cv-text-primary">
-                    Aspect ratio
-                  </span>
+              {videoType === "moving" ? (
+                <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
+                  <span className="text-label font-medium text-cv-text-primary">Image quality</span>
                   <SegmentedControl
-                    ariaLabel="Aspect ratio"
-                    options={ASPECT_RATIOS.filter((r) => !isGameplay || r.id === "9:16").map((r) => ({
-                      id: r.id,
-                      label: <AspectLabel id={r.id} label={r.label} />,
-                      disabled: isGameplay,
+                    size="sm"
+                    ariaLabel="Image quality"
+                    options={IMAGE_QUALITY_OPTIONS.map((option) => ({ id: option.id, label: option.label }))}
+                    value={imageQuality}
+                    onChange={setImageQuality}
+                  />
+                  <span className="text-caption text-cv-text-tertiary">
+                    {IMAGE_QUALITY_OPTIONS.find((option) => option.id === imageQuality)?.description}
+                  </span>
+                </div>
+              ) : null}
+
+              {videoType === "full_ai" ? (
+                <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
+                  <span className="text-label font-medium text-cv-text-primary">Scene quality</span>
+                  <SegmentedControl
+                    size="sm"
+                    ariaLabel="Animated AI Scenes quality"
+                    options={FULL_AI_QUALITY_OPTIONS.map((option) => ({
+                      id: option.id,
+                      label: option.label,
+                      sublabel: isPipelineV2 ? option.v2.resolutionLabel : option.resolutionLabel,
                     }))}
-                    value={isGameplay ? "9:16" : aspect}
-                    onChange={(next) => {
-                      if (!isGameplay) setAspect(next);
-                    }}
+                    value={fullAiQuality}
+                    onChange={setFullAiQuality}
                   />
-                </div>
-                <div className="min-w-0 space-y-2">
-                  <span className="block text-label font-medium text-cv-text-primary">
-                    Duration
+                  <span className="text-caption text-cv-text-tertiary">
+                    {(() => {
+                      const option = FULL_AI_QUALITY_OPTIONS.find((o) => o.id === fullAiQuality);
+                      return option ? (isPipelineV2 ? option.v2.description : option.description) : null;
+                    })()}
                   </span>
-                  <SegmentedControl
-                    ariaLabel="Target duration"
-                    options={isPipelineV2
-                      ? durationChoiceOptions(true)
-                      : DURATION_OPTIONS.map((d) => ({
-                          id: d.id,
-                          label: d.label,
-                          // sublabel: d.hint,
-                        }))}
-                    value={isPipelineV2 ? durationChoice : durationSeconds}
-                    onChange={(next: DurationChoiceId) => {
-                      setDurationChoice(next);
-                      if (next !== "auto") setDurationSeconds(next);
-                    }}
-                  />
                 </div>
-              </div>
-              <div className="mt-4">
-                <NarrationLanguageRow value={narrationLocale} onClick={() => setPicker("language")} />
-              </div>
+              ) : null}
             </FormSection>
+            ) : null}
+
             {isPipelineV2 && !isGameplay && (videoType === "moving" || videoType === "full_ai") ? (
               <FormSection title="Genre">
                 <GenrePicker value={genre} onChange={setGenre} />
               </FormSection>
             ) : null}
+
             {!isGameplay && videoType !== "stock" ? (
-              <FormSection
-                title="Video style"
-              >
-                <div className="cv-scrollbar-dashboard rounded-lg border border-cv-border bg-cv-bg-deep/40 p-2 sm:max-h-[min(340px,44vh)] sm:overflow-y-auto">
-                  <div
-                    className="grid gap-2 max-sm:auto-cols-[40%] max-sm:grid-rows-2 sm:grid-cols-3 lg:grid-cols-4 max-sm:cv-scroll-fade-x max-sm:grid-flow-col max-sm:snap-x max-sm:snap-mandatory max-sm:pb-1"
-                    role="radiogroup"
-                    aria-label="Video style"
-                  >
-                    {VIDEO_STYLES.map((style) => (
-                      <OptionCard
-                        key={style.id}
-                        selected={styleId === style.id}
-                        onSelect={() => setStyleId(style.id)}
-                        className="snap-start"
-                        media={
-                          <MediaThumb
-                            image={styleThumbSrc(style.id)}
-                            alt={`${style.label} style example`}
-                            aspectClass="aspect-square"
-                          />
-                        }
-                        title={style.label}
-                        meta={isPipelineV2 && suggestedStyles.has(style.id) ? "Suggested" : undefined}
-                      />
-                    ))}
-                  </div>
+              <FormSection title="Style">
+                <div
+                  className="grid gap-2 max-sm:auto-cols-[38%] max-sm:grid-rows-2 sm:grid-cols-4 lg:grid-cols-5 max-sm:cv-scroll-fade-x max-sm:grid-flow-col max-sm:snap-x max-sm:snap-mandatory max-sm:pb-1"
+                  role="radiogroup"
+                  aria-label="Video style"
+                >
+                  {visibleStyles.map((style) => (
+                    <OptionCard
+                      key={style.id}
+                      selected={styleId === style.id}
+                      onSelect={() => setStyleId(style.id)}
+                      className="snap-start"
+                      labelPlacement="overlay"
+                      media={
+                        <MediaThumb
+                          image={styleThumbSrc(style.id)}
+                          alt={`${style.label} style example`}
+                          aspectClass="aspect-[3/4]"
+                        />
+                      }
+                      title={style.label}
+                      meta={isPipelineV2 && suggestedStyles.has(style.id) ? "Suggested" : undefined}
+                    />
+                  ))}
                 </div>
+                {VIDEO_STYLES.length > STYLE_PREVIEW_COUNT ? (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllStyles((open) => !open)}
+                    aria-expanded={showAllStyles}
+                    className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-md px-2 text-label font-medium text-cv-text-secondary transition-colors duration-fast ease-cv hover:bg-cv-bg-elevated hover:text-cv-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent"
+                  >
+                    {showAllStyles ? "Show fewer styles" : `Show all ${VIDEO_STYLES.length} styles`}
+                    <ChevronDown
+                      className={cn("size-4 transition-transform duration-fast ease-cv", showAllStyles && "rotate-180")}
+                      aria-hidden
+                    />
+                  </button>
+                ) : null}
               </FormSection>
             ) : null}
 
             <FormSection
-              title="Audio, captions & motion"
+              title="Voice, music & captions"
             >
-              <SettingGrid>
-                <SettingRow
-                  icon={Mic}
+              <div className={cn("grid grid-cols-2 gap-1", showMotionRow ? "sm:grid-cols-4" : "sm:grid-cols-3")}>
+                <SettingCard
                   label="Voice"
                   value={voice?.name ?? (selectedVoiceId ? selectedVoiceName : "Choose a voice")}
-                  detail={voiceMeta}
+                  detail={voiceDeliveryStyle === "auto"
+                    ? voiceMeta
+                    : `${VOICE_DELIVERY_STYLES.find((style) => style.id === voiceDeliveryStyle)?.label ?? ""} delivery · ${voiceMeta}`}
                   actionLabel="Change voice"
                   onClick={() => setPicker("voice")}
+                  preview={
+                    <span className="absolute inset-0 flex items-center justify-center bg-cv-bg-card">
+                      <WaveGlyph active={Boolean(voice && activeVoiceId === voice.voiceId)} className="h-7 opacity-70" />
+                    </span>
+                  }
+                  onPlay={voice ? () => toggleVoicePreview(voice) : undefined}
+                  playing={Boolean(voice && activeVoiceId === voice.voiceId)}
+                  playLabel={voice ? `${activeVoiceId === voice.voiceId ? "Pause" : "Play"} ${voice.name}` : undefined}
                 />
-                <SettingRow
-                  icon={Music}
+                <SettingCard
                   label="Music"
                   value={selectedMusicTrack ? selectedMusicTrack.title : "None"}
                   detail={musicMeta}
                   actionLabel="Change music"
                   onClick={() => setPicker("music")}
+                  preview={
+                    selectedMusicTrack ? (
+                      <span className={cn("absolute inset-0 opacity-90", trackArtClass(selectedMusicTrack.id))} />
+                    ) : (
+                      <span className="absolute inset-0 flex items-center justify-center text-caption text-cv-text-tertiary">
+                        No music
+                      </span>
+                    )
+                  }
+                  onPlay={selectedMusicTrack ? () => void toggleMusicPreview(selectedMusicTrack) : undefined}
+                  playing={Boolean(selectedMusicTrack && activeMusicId === selectedMusicTrack.id)}
+                  playLabel={selectedMusicTrack ? `${activeMusicId === selectedMusicTrack.id ? "Pause" : "Play"} ${selectedMusicTrack.title}` : undefined}
                 />
-                <SettingRow
-                  icon={Captions}
+                <SettingCard
                   label="Captions"
                   value={caption?.label ?? "Off"}
                   detail={captionMeta}
                   actionLabel="Change captions"
                   onClick={() => setPicker("caption")}
+                  preview={
+                    captionId === "off" ? (
+                      <span className="absolute inset-0 flex items-center justify-center text-caption text-cv-text-tertiary">
+                        No captions
+                      </span>
+                    ) : (
+                      <span
+                        className="absolute inset-0 flex items-end justify-center bg-cv-mode-faceless pb-3"
+                        style={captionPreviewBackground ? { background: captionPreviewBackground } : undefined}
+                      >
+                        <span className="text-caption font-extrabold uppercase tracking-wide text-cv-text-primary">
+                          This is <span className="text-cv-accent">why</span>
+                        </span>
+                      </span>
+                    )
+                  }
                 />
                 {showMotionRow ? (
-                  <SettingRow
-                    icon={Settings2}
+                  <SettingCard
                     label="Motion"
                     value={isPipelineV2
                       ? transitionChoiceLabel(transitionPreset, transitionMode)
@@ -1358,16 +1491,28 @@ export function FacelessVideoForm({
                       videoType === "moving" && !isGameplay
                         ? selectedTransform?.label
                         : isPipelineV2
-                          ? transitionSound ? "Scene transition · sound on" : "Scene transition"
+                          ? transitionSound ? "Sound on" : "Sound off"
                           : "Transition preset"
                     }
                     actionLabel="Change motion"
                     onClick={() => setPicker("advanced")}
+                    preview={
+                      motionPreviewId ? (
+                        // eslint-disable-next-line @next/next/no-img-element -- small animated catalog GIF
+                        <img
+                          src={transitionPreviewSrc(motionPreviewId)}
+                          alt=""
+                          loading="lazy"
+                          className="absolute inset-0 size-full object-cover"
+                        />
+                      ) : (
+                        <span className="absolute inset-0 flex items-center justify-center text-caption text-cv-text-tertiary">
+                          Clean cuts
+                        </span>
+                      )
+                    }
                   />
                 ) : null}
-              </SettingGrid>
-              <div className="mt-5 border-t border-cv-border pt-5">
-                <VoiceDeliveryField value={voiceDeliveryStyle} onChange={onVoiceDeliveryChange} />
               </div>
             </FormSection>
               </div>
@@ -1389,34 +1534,33 @@ export function FacelessVideoForm({
             </div>
           </div>
 
-        <aside className="hidden min-h-0 xl:block">
-          <div className="cv-scrollbar-dashboard sticky top-0 max-h-[calc(100dvh-8.5rem)] space-y-3 overflow-y-auto pb-6 pr-0.5">
-            <div className={cn(MONO_KICKER_CLASS, "flex items-baseline justify-between")}>
-              <span>Sample</span>
-              <span className="text-cv-text-secondary">
-                {isGameplay
-                  ? "Gameplay"
-                  : videoType === "full_ai"
-                    ? "Animated AI Scenes"
-                    : videoType === "stock"
-                      ? "Stock"
-                      : "Moving image"}{" "}
-              </span>
-            </div>
-            <VideoPreviewPanel
-              aspect={isGameplay ? "9:16" : aspect}
-              durationSeconds={durationSeconds}
-              exampleKey={
-                isGameplay
-                  ? "gameplay"
-                  : videoType === "full_ai"
-                    ? "faceless-full-ai"
-                    : videoType === "stock"
-                      ? "faceless-stock"
-                      : "faceless-moving"
-              }
-            />
-          </div>
+        <aside className="sticky top-0 hidden self-start pb-6 xl:block" aria-labelledby={previewTitleId}>
+          <h2 id={previewTitleId} className="mb-3 flex items-baseline justify-between gap-3">
+            <span className="text-title font-semibold text-cv-text-primary">Preview</span>
+            <span className="truncate text-caption text-cv-text-tertiary">
+              {isGameplay
+                ? "Gameplay"
+                : videoType === "full_ai"
+                  ? "Animated AI scenes"
+                  : videoType === "stock"
+                    ? "Stock footage"
+                    : "Moving AI images"}
+            </span>
+          </h2>
+          <VideoPreviewPanel
+            variant="rail"
+            aspect="9:16"
+            durationSeconds={durationSeconds}
+            exampleKey={
+              isGameplay
+                ? "gameplay"
+                : videoType === "full_ai"
+                  ? "faceless-full-ai"
+                  : videoType === "stock"
+                    ? "faceless-stock"
+                    : "faceless-moving"
+            }
+          />
         </aside>
         </div>
       </div>
@@ -1428,151 +1572,104 @@ export function FacelessVideoForm({
           setPicker(null);
         }}
         size="wide"
-        icon={Mic}
         title="Narrator voice"
-        description={`Search voices for ${narrationLocale}, hear a sample in that language, and choose your narrator.`}
+        description="Play a sample, then pick the voice that tells your story."
       >
         <div className="flex h-full min-h-0 flex-col">
-          <div className="space-y-3 border-b border-cv-border pb-4">
-            <div className="space-y-4 rounded-lg border border-cv-border bg-cv-bg-deep/50 p-3 sm:p-4">
-              <NarrationLanguageBar value={narrationLocale} onChange={openLanguageFromVoicePicker} />
-              <div className="border-t border-cv-border pt-4">
-                <VoiceDeliveryField value={voiceDeliveryStyle} onChange={onVoiceDeliveryChange} />
-              </div>
-            </div>
+          <div className="space-y-4 border-b border-cv-border pb-4">
+            <NarrationLanguageBar value={narrationLocale} onChange={openLanguageFromVoicePicker} />
+            <VoiceDeliveryField value={voiceDeliveryStyle} onChange={onVoiceDeliveryChange} />
             <label className={MODAL_SEARCH_CLASS}>
               <Search className="h-4 w-4 shrink-0 text-cv-text-tertiary" aria-hidden />
               <input
                 value={voiceSearch}
                 onChange={(e) => setVoiceSearch(e.target.value)}
                 placeholder="Search by name, accent, or vibe"
+                aria-label="Search voices"
                 className="w-full bg-transparent text-body text-cv-text-primary outline-none pointer-coarse:text-base placeholder:text-cv-text-tertiary"
               />
             </label>
             <div className="flex flex-wrap items-center gap-2">
-              {(["all", "mine", "premade"] as const).map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  onClick={() => setVoiceTypeFilter(option)}
-                  className={filterPillClass(voiceTypeFilter === option)}
-                >
-                  {option === "all" ? "All voices" : option === "mine" ? "My voices" : "Premade"}
-                </button>
-              ))}
-              {availableGenders.length > 0 ? (
-                <>
-                  <span className="mx-1 h-5 w-px self-center bg-cv-border-strong" aria-hidden />
-                  {["all", ...availableGenders].map((gender) => (
-                    <button
-                      key={`gender-${gender}`}
-                      type="button"
-                      onClick={() => setVoiceGenderFilter(gender)}
-                      className={filterPillClass(voiceGenderFilter === gender)}
-                    >
-                      {gender === "all" ? "Any gender" : gender}
-                    </button>
-                  ))}
-                </>
-              ) : null}
-              <button
-                type="button"
-                onClick={() => setMoreVoiceFiltersOpen((open) => !open)}
-                className={cn("ml-auto inline-flex items-center gap-1.5", filterPillClass(false))}
-                aria-expanded={moreVoiceFiltersOpen}
-              >
-                More filters
-                <ChevronDown
-                  className={cn(
-                    "h-3.5 w-3.5 transition-transform duration-fast",
-                    moreVoiceFiltersOpen ? "rotate-180" : "",
-                  )}
-                  aria-hidden
-                />
-              </button>
+              <ChipTrack aria-label="Voice source">
+                {(["all", "mine", "premade"] as const).map((option) => (
+                  <ChoiceChip
+                    key={option}
+                    size="sm"
+                    selected={voiceTypeFilter === option}
+                    onClick={() => setVoiceTypeFilter(option)}
+                  >
+                    {option === "all" ? "All voices" : option === "mine" ? "My voices" : "Premade"}
+                  </ChoiceChip>
+                ))}
+              </ChipTrack>
+              {([
+                ["Gender", availableGenders, voiceGenderFilter, setVoiceGenderFilter],
+                ["Accent", availableAccents, voiceAccentFilter, setVoiceAccentFilter],
+                ["Age", availableAges, voiceAgeFilter, setVoiceAgeFilter],
+                ["Category", availableCategories, voiceCategoryFilter, setVoiceCategoryFilter],
+              ] as const).map(([label, values, current, setCurrent]) =>
+                values.length > 0 ? (
+                  <Select
+                    key={label}
+                    size="sm"
+                    aria-label={label}
+                    value={current}
+                    onChange={(event) => setCurrent(event.target.value)}
+                    className="w-auto min-w-32 capitalize pointer-coarse:text-base"
+                  >
+                    <option value="all">{`Any ${label.toLowerCase()}`}</option>
+                    {values.map((value) => (
+                      <option key={`${label}-${value}`} value={value}>
+                        {value}
+                      </option>
+                    ))}
+                  </Select>
+                ) : null,
+              )}
             </div>
-            {moreVoiceFiltersOpen ? (
-              <div className="space-y-2 rounded-lg border border-cv-border bg-cv-bg-deep/50 p-3">
-                {availableCategories.length > 0 ? (
-                  <div className="flex flex-wrap gap-1.5">
-                    <span className="w-16 shrink-0 self-center text-caption font-medium text-cv-text-tertiary">
-                      Category
-                    </span>
-                    {["all", ...availableCategories].map((category) => (
-                      <button
-                        key={`cat-${category}`}
-                        type="button"
-                        onClick={() => setVoiceCategoryFilter(category)}
-                        className={filterPillClass(voiceCategoryFilter === category, "sm")}
-                      >
-                        {category === "all" ? "Any" : category}
-                      </button>
-                    ))}
-                  </div>
-                ) : null}
-                {availableAccents.length > 0 ? (
-                  <div className="flex flex-wrap gap-1.5">
-                    <span className="w-16 shrink-0 self-center text-caption font-medium text-cv-text-tertiary">
-                      Accent
-                    </span>
-                    {["all", ...availableAccents].map((accent) => (
-                      <button
-                        key={`accent-${accent}`}
-                        type="button"
-                        onClick={() => setVoiceAccentFilter(accent)}
-                        className={filterPillClass(voiceAccentFilter === accent, "sm")}
-                      >
-                        {accent === "all" ? "Any" : accent}
-                      </button>
-                    ))}
-                  </div>
-                ) : null}
-                {availableAges.length > 0 ? (
-                  <div className="flex flex-wrap gap-1.5">
-                    <span className="w-16 shrink-0 self-center text-caption font-medium text-cv-text-tertiary">
-                      Age
-                    </span>
-                    {["all", ...availableAges].map((age) => (
-                      <button
-                        key={`age-${age}`}
-                        type="button"
-                        onClick={() => setVoiceAgeFilter(age)}
-                        className={filterPillClass(voiceAgeFilter === age, "sm")}
-                      >
-                        {age === "all" ? "Any" : age}
-                      </button>
-                    ))}
-                  </div>
-                ) : null}
-              </div>
-            ) : null}
           </div>
 
           <div className="cv-scrollbar-dashboard min-h-0 flex-1 overflow-y-auto pr-1 pt-4">
             {voiceCatalogError ? (
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-cv-danger/30 bg-cv-danger/8 px-3 py-2 text-caption text-cv-danger" role="alert">
-                <span>{voiceCatalogError} Retry to load voices available on your ElevenLabs account.</span>
-                <button type="button" onClick={() => setVoiceRefreshKey((key) => key + 1)} className="min-h-8 rounded-sm px-2 font-semibold underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent">
-                  Retry voice search
-                </button>
-              </div>
+              <Alert
+                tone="danger"
+                className="mb-3 p-3"
+                title="Couldn't load voices"
+                action={
+                  <button
+                    type="button"
+                    onClick={() => setVoiceRefreshKey((key) => key + 1)}
+                    className={buttonClasses({ variant: "secondary", size: "sm" })}
+                  >
+                    Try again
+                  </button>
+                }
+              >
+                {voiceCatalogError}
+              </Alert>
             ) : null}
             {recentVoices.length > 0 ? (
-              <div className="mb-4 space-y-2">
-                <div className="flex items-center gap-2">
-                  <Star className="h-3.5 w-3.5 text-cv-text-tertiary" aria-hidden />
-                  <span className={cn(MONO_KICKER_CLASS, "text-cv-text-secondary")}>
-                    Recently used
-                  </span>
-                </div>
-                <ul className="space-y-2">
+              <div className="mb-5">
+                <p className={cn(MONO_KICKER_CLASS, "mb-2")}>Recently used</p>
+                <ul className="space-y-1.5">
                   {recentVoices.map((v) => {
                     const selected = selectedVoiceId === v.voiceId;
                     const isPlaying = activeVoiceId === v.voiceId;
                     return (
                       <li key={`recent-${v.voiceId}`} className={voiceRowClass(selected)}>
+                        <VoicePreviewButton
+                          isPlaying={isPlaying}
+                          loading={false}
+                          disabled={false}
+                          onSelectedRow={selected}
+                          ariaLabel={`${isPlaying ? "Pause" : "Play"} preview: ${v.name}`}
+                          onClick={() => {
+                            toggleVoicePreview(v);
+                          }}
+                        />
                         <button
                           type="button"
+                          aria-pressed={selected}
                           onClick={() => {
                             setSelectedVoiceId(v.voiceId);
                             setSelectedVoiceName(v.name);
@@ -1580,23 +1677,14 @@ export function FacelessVideoForm({
                             setVoicePreviewError(null);
                             setPicker(null);
                           }}
-                          className="flex min-w-0 flex-1 flex-col gap-1 rounded-sm py-0.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent"
+                          className="flex min-w-0 flex-1 flex-col gap-0.5 rounded-sm py-0.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent"
                         >
-                          <span className="text-body font-semibold text-cv-text-primary">{v.name}</span>
-                          <span className="text-caption capitalize text-cv-text-tertiary">
+                          <span className={cn("text-body font-semibold", rowText(selected, "primary"))}>{v.name}</span>
+                          <span className={cn("text-caption capitalize", rowText(selected, "tertiary"))}>
                             {(v.labels.gender ?? "voice").trim() || "voice"}
                             {v.labels.accent ? ` · ${v.labels.accent}` : ""}
                           </span>
                         </button>
-                        <VoicePreviewButton
-                          isPlaying={isPlaying}
-                          loading={false}
-                          disabled={false}
-                          ariaLabel={`${isPlaying ? "Pause" : "Play"} preview: ${v.name}`}
-                          onClick={() => {
-                            toggleVoicePreview(v);
-                          }}
-                        />
                       </li>
                     );
                   })}
@@ -1604,20 +1692,19 @@ export function FacelessVideoForm({
               </div>
             ) : null}
 
-            <div className={cn(MONO_KICKER_CLASS, "mb-3 text-cv-text-secondary")}>
+            <p className={cn(MONO_KICKER_CLASS, "mb-2")}>
               All voices{" "}
-              <span className="text-cv-text-tertiary">{filteredVoiceOptions.length}</span>
-            </div>
-            <ul className="space-y-2.5 sm:space-y-3">
+              <span className="font-mono tabular-nums">{filteredVoiceOptions.length}</span>
+            </p>
+            <ul className="space-y-1.5">
               {isVoiceOptionsLoading && filteredVoiceOptions.length === 0 ? (
-                <li className="flex items-center gap-3 rounded-lg border border-cv-border bg-cv-bg-card px-4 py-3 text-body text-cv-text-secondary">
-                  <Loader2 className="h-4 w-4 animate-spin text-cv-accent" aria-hidden />
-                  Loading voices from ElevenLabs…
-                </li>
+                Array.from({ length: 4 }, (_, i) => (
+                  <li key={`voice-skeleton-${i}`} aria-hidden className="cv-skeleton h-18 rounded-lg" />
+                ))
               ) : null}
               {!isVoiceOptionsLoading && filteredVoiceOptions.length === 0 ? (
-                <li className="rounded-lg border border-dashed border-cv-border-strong px-4 py-6 text-center text-body text-cv-text-secondary">
-                  {voiceCatalogError ? "Could not load account voices right now." : "No voices match the current filters."}
+                <li className="rounded-lg bg-cv-bg-card/50 px-4 py-6 text-center text-body text-cv-text-secondary">
+                  {voiceCatalogError ? "Could not load voices right now." : "No voices match these filters."}
                 </li>
               ) : null}
               {filteredVoiceOptions.map((v) => {
@@ -1627,43 +1714,42 @@ export function FacelessVideoForm({
                 const accent = v.labels.accent ?? "";
                 return (
                   <li key={v.voiceId} className={voiceRowClass(selected)}>
+                    <VoicePreviewButton
+                      isPlaying={isPlaying}
+                      loading={false}
+                      disabled={false}
+                      onSelectedRow={selected}
+                      ariaLabel={`${isPlaying ? "Pause" : "Play"} preview: ${v.name}`}
+                      onClick={() => {
+                        toggleVoicePreview(v);
+                      }}
+                    />
                     <button
                       type="button"
+                      aria-pressed={selected}
                       onClick={() => {
                         setSelectedVoiceId(v.voiceId);
                         setSelectedVoiceName(v.name);
                         rememberVoiceId(v.voiceId);
                         setVoicePreviewError(null);
                       }}
-                      className="flex min-w-0 flex-1 flex-col gap-1 rounded-sm py-0.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent"
+                      className="flex min-w-0 flex-1 flex-col gap-0.5 rounded-sm py-0.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent"
                     >
-                      <span className="flex items-center gap-2 text-body font-semibold text-cv-text-primary">
+                      <span className={cn("flex items-center gap-2 text-body font-semibold", rowText(selected, "primary"))}>
                         {v.name}
                         {isPlaying ? (
                           <PlayingBars label="Playing preview" />
                         ) : null}
                       </span>
-                      <span className="text-caption capitalize text-cv-text-tertiary">
-                        {gender}
-                        {accent ? ` · ${accent}` : ""}
+                      <span className={cn("text-caption capitalize", rowText(selected, "tertiary"))}>
+                        {[gender, accent, v.category ?? null].filter(Boolean).join(" · ")}
                       </span>
-                      <span className="text-body text-cv-text-secondary">
-                        {v.description ?? "No description from ElevenLabs."}
-                      </span>
-                      <span className="mt-1 text-caption text-cv-text-tertiary">
-                        {v.category ?? "uncategorized"} · English preview
-                      </span>
+                      {v.description ? (
+                        <span className={cn("text-pretty text-caption", rowText(selected, "secondary"))}>
+                          {v.description}
+                        </span>
+                      ) : null}
                     </button>
-                    <VoicePreviewButton
-                      isPlaying={isPlaying}
-                      loading={false}
-                      disabled={false}
-                      ariaLabel={`${isPlaying ? "Pause" : "Play"} preview: ${v.name}`}
-                      onClick={() => {
-                        toggleVoicePreview(v);
-                      }}
-                      selectedBadge={selected}
-                    />
                   </li>
                 );
               })}
@@ -1676,7 +1762,7 @@ export function FacelessVideoForm({
             </p>
           ) : null}
 
-          <div className={MODAL_FOOTER_CLASS}>
+          <div className={PICKER_FOOTER_CLASS}>
             <div className="min-w-0">
               <p className={MONO_KICKER_CLASS}>Selected voice</p>
               <p className="mt-0.5 truncate text-body font-semibold text-cv-text-primary">
@@ -1694,7 +1780,7 @@ export function FacelessVideoForm({
               }}
               className={MODAL_FOOTER_BUTTON_CLASS}
             >
-              Use selection
+              Use this voice
             </button>
           </div>
         </div>
@@ -1707,9 +1793,8 @@ export function FacelessVideoForm({
           setPicker(null);
         }}
         size="wide"
-        icon={Music}
         title="Background music"
-        description="Choose a reference track, then direct the instrumental music generated for your story."
+        description="Pick a track, then set how it sits under the voice."
       >
         <div className="flex h-full min-h-0 flex-col">
           <div className="space-y-3 border-b border-cv-border pb-4">
@@ -1719,199 +1804,130 @@ export function FacelessVideoForm({
                 value={musicSearch}
                 onChange={(e) => setMusicSearch(e.target.value)}
                 placeholder="Search by title, mood, BPM, or vibe"
+                aria-label="Search music"
                 className="w-full bg-transparent text-body text-cv-text-primary outline-none pointer-coarse:text-base placeholder:text-cv-text-tertiary"
               />
             </label>
-            <div className="flex flex-wrap gap-1.5">
-              <button
-                type="button"
-                onClick={() => setMusicMoodFilter("all")}
-                className={filterPillClass(musicMoodFilter === "all")}
-              >
+            <ChipTrack aria-label="Mood">
+              <ChoiceChip size="sm" selected={musicMoodFilter === "all"} onClick={() => setMusicMoodFilter("all")}>
                 All moods
-              </button>
+              </ChoiceChip>
               {availableMusicMoods.map((mood) => (
-                <button
+                <ChoiceChip
                   key={mood}
-                  type="button"
+                  size="sm"
+                  selected={musicMoodFilter === mood}
                   onClick={() => setMusicMoodFilter(mood)}
-                  className={filterPillClass(musicMoodFilter === mood)}
+                  className="capitalize"
                 >
                   {mood}
-                </button>
+                </ChoiceChip>
               ))}
-            </div>
-            <div className="rounded-lg border border-cv-border bg-cv-bg-deep/50 p-3">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <p className="text-label font-medium text-cv-text-primary">
-                    Music volume
-                  </p>
-                  <p className="mt-0.5 text-caption text-cv-text-tertiary">
-                    Mixed under voiceover and looped through the full render.
-                  </p>
-                </div>
-                <span className="font-mono text-label font-semibold tabular-nums text-cv-text-primary">
-                  {Math.round(musicSettings.volume * 100)}%
-                </span>
-              </div>
-              <input
-                type="range"
-                min={0}
-                max={60}
-                step={5}
-                value={Math.round(musicSettings.volume * 100)}
-                onChange={(e) =>
-                  setMusicSettings((current) => ({
-                    ...current,
-                    volume: Number(e.target.value) / 100,
-                  }))
-                }
-                className="mt-3 w-full accent-cv-accent"
-              />
-            </div>
-            {isPipelineV2 ? (
-              <MusicSourceField
-                value={musicSettings.source ?? "ai"}
-                disabled={!musicId}
-                onChange={(source) => setMusicSettings((current) => ({ ...current, source }))}
-              />
-            ) : null}
-            <MusicDirectionFields
-              value={musicSettings.palette ?? {}}
-              disabled={!musicId || (isPipelineV2 && musicSettings.source === "library")}
-              onChange={(palette) => setMusicSettings((current) => ({ ...current, palette }))}
-            />
+            </ChipTrack>
+            <details className="cv-details group sm:hidden">
+              <summary className="flex h-10 cursor-pointer list-none items-center justify-between rounded-md px-1 text-label font-medium text-cv-text-primary">
+                Mix settings
+                <ChevronDown className="size-4 text-cv-text-tertiary transition-transform duration-fast group-open:rotate-180" aria-hidden />
+              </summary>
+              <div className="pt-2">{musicMixSettings}</div>
+            </details>
             {musicPreviewError ? (
-              <p role="alert" className="rounded-lg border border-cv-danger/30 bg-cv-danger/8 px-3 py-2 text-caption text-cv-danger">
+              <p role="alert" className="text-caption text-cv-danger">
                 {musicPreviewError}
               </p>
             ) : null}
           </div>
 
-          <div className="cv-scrollbar-dashboard min-h-0 flex-1 overflow-y-auto pr-1 pt-4">
-            <ul className="space-y-2 sm:space-y-2.5">
-              <li>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMusicId(null);
-                    stopMusicPreview();
-                  }}
-                  className={cn("justify-between", voiceRowClass(musicId === null))}
-                >
-                  <span className="flex min-w-0 items-center gap-3">
-                    <span className="flex size-10 shrink-0 items-center justify-center rounded-md border border-cv-border bg-cv-bg-deep text-cv-text-tertiary">
-                      <Music className="h-4 w-4" aria-hidden />
-                    </span>
+          <div className="flex min-h-0 flex-1 gap-6 pt-4">
+            <div className="cv-scrollbar-dashboard min-h-0 min-w-0 flex-1 overflow-y-auto pr-1">
+              <ul className="space-y-1.5">
+                <li>
+                  <button
+                    type="button"
+                    aria-pressed={musicId === null}
+                    onClick={() => {
+                      setMusicId(null);
+                      stopMusicPreview();
+                    }}
+                    className={voiceRowClass(musicId === null)}
+                  >
                     <span className="min-w-0">
-                      <span className="block text-body font-semibold text-cv-text-primary">
+                      <span className={cn("block text-body font-semibold", rowText(musicId === null, "primary"))}>
                         No background music
                       </span>
-                      <span className="text-caption text-cv-text-tertiary">
-                        Voice only - ducks out cleanly under captions.
+                      <span className={cn("text-caption", rowText(musicId === null, "tertiary"))}>
+                        Voice only
                       </span>
                     </span>
-                  </span>
-                  {musicId === null ? (
-                    <span className="text-caption font-medium text-cv-accent">Selected</span>
-                  ) : null}
-                </button>
-              </li>
-
-              {filteredMusicTracks.length === 0 ? (
-                <li className="rounded-lg border border-dashed border-cv-border-strong px-4 py-6 text-center text-body text-cv-text-secondary">
-                  No tracks match the current filters.
+                  </button>
                 </li>
-              ) : null}
 
-              {orderedMusicTracks.map((track) => {
-                const selected = musicId === track.id;
-                const suggested = Boolean(musicGenre && genreSuggestsTrack(musicGenre, track));
-                const isPlaying = activeMusicId === track.id;
-                const isLoading = musicPreviewLoadingId === track.id;
-                return (
-                  <li
-                    key={track.id}
-                    className={voiceRowClass(selected)}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => setMusicId(track.id)}
-                      className="flex min-w-0 flex-1 flex-col gap-1.5 rounded-sm py-0.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent"
+                {filteredMusicTracks.length === 0 ? (
+                  <li className="rounded-lg bg-cv-bg-card/50 px-4 py-6 text-center text-body text-cv-text-secondary">
+                    No tracks match these filters.
+                  </li>
+                ) : null}
+
+                {orderedMusicTracks.map((track) => {
+                  const selected = musicId === track.id;
+                  const suggested = Boolean(musicGenre && genreSuggestsTrack(musicGenre, track));
+                  const isPlaying = activeMusicId === track.id;
+                  const isLoading = musicPreviewLoadingId === track.id;
+                  return (
+                    <li
+                      key={track.id}
+                      className={voiceRowClass(selected)}
                     >
-                      <span className="flex flex-wrap items-center gap-2">
-                        <span className="text-body font-semibold text-cv-text-primary">
-                          {track.title}
-                        </span>
-                        {suggested ? (
-                          <span className="rounded-xs border border-cv-gold-muted px-1.5 py-0.5 text-caption font-medium text-cv-accent">
-                            Suggested
-                          </span>
-                        ) : null}
-                        {isPlaying ? <PlayingBars label="Playing music preview" /> : null}
-                      </span>
-                      <span className="flex flex-wrap items-center gap-1.5 text-caption font-medium text-cv-text-tertiary">
-                        <span className="rounded-full border border-cv-border bg-cv-bg-deep px-2 py-0.5 capitalize text-cv-text-secondary">
-                          {track.mood}
-                        </span>
-                        <span className="inline-flex items-center gap-1 rounded-full border border-cv-border bg-cv-bg-deep px-2 py-0.5 font-mono tabular-nums">
-                          <Gauge className="h-3 w-3" aria-hidden />
-                          {track.bpm} BPM
-                        </span>
-                        <span className="inline-flex items-center gap-1 rounded-full border border-cv-border bg-cv-bg-deep px-2 py-0.5">
-                          <AudioWaveform className="h-3 w-3" aria-hidden />
-                          {INTENSITY_LABEL[track.intensity]}
-                        </span>
-                        <span className="font-mono tabular-nums">{track.durationSeconds}s</span>
-                      </span>
-                      <span className="text-body text-cv-text-secondary">
-                        {track.description}
-                      </span>
-                      {track.tags.length > 0 ? (
-                        <span className="text-caption text-cv-text-tertiary">
-                          {track.tags.slice(0, 4).map((t) => `#${t}`).join(" ")}
-                        </span>
-                      ) : null}
-                    </button>
-                    <div className="flex shrink-0 flex-col items-center justify-center gap-1">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
+                      <VoicePreviewButton
+                        isPlaying={isPlaying}
+                        loading={isLoading}
+                        disabled={Boolean(musicPreviewLoadingId && !isLoading)}
+                        onSelectedRow={selected}
+                        ariaLabel={`${isPlaying ? "Pause" : "Play"} preview: ${track.title}`}
+                        onClick={() => {
                           void toggleMusicPreview(track);
                         }}
-                        aria-label={`${isPlaying ? "Pause" : "Play"} preview: ${track.title}`}
-                        disabled={Boolean(musicPreviewLoadingId && !isLoading)}
-                        className={cn(
-                          "inline-flex size-11 touch-manipulation items-center justify-center rounded-full border transition-colors duration-fast ease-cv focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent disabled:pointer-events-none disabled:opacity-45",
-                          isPlaying
-                            ? "border-transparent bg-cv-accent text-cv-accent-ink hover:bg-cv-accent-hover"
-                            : "border-cv-border-strong bg-cv-bg-elevated text-cv-text-primary hover:bg-cv-bg-deep",
-                        )}
+                      />
+                      <button
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => setMusicId(track.id)}
+                        className="flex min-w-0 flex-1 flex-col gap-0.5 rounded-sm py-0.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent"
                       >
-                        {isLoading ? (
-                          <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-                        ) : isPlaying ? (
-                          <Pause className="h-4 w-4" aria-hidden />
-                        ) : (
-                          <Play className="h-4 w-4 translate-x-px" aria-hidden fill="currentColor" />
-                        )}
-                      </button>
-                      {selected ? (
-                        <span className="shrink-0 text-caption font-medium text-cv-accent">
-                          Selected
+                        <span className="flex flex-wrap items-center gap-2">
+                          <span className={cn("text-body font-semibold", rowText(selected, "primary"))}>
+                            {track.title}
+                          </span>
+                          {suggested ? (
+                            <span className={cn("text-caption font-medium", selected ? "text-cv-text-primary" : "text-cv-accent")}>
+                              Suggested
+                            </span>
+                          ) : null}
+                          {isPlaying ? <PlayingBars label="Playing music preview" /> : null}
                         </span>
-                      ) : null}
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
+                        <span className={cn("text-caption capitalize", rowText(selected, "tertiary"))}>
+                          {track.mood} · <span className="font-mono tabular-nums">{track.bpm} BPM</span> ·{" "}
+                          {INTENSITY_LABEL[track.intensity]} · <span className="font-mono tabular-nums">{track.durationSeconds}s</span>
+                        </span>
+                        <span className={cn("line-clamp-1 text-caption", rowText(selected, "secondary"))}>
+                          {track.description}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+            <aside
+              aria-label="Mix settings"
+              className="cv-scrollbar-dashboard hidden min-h-0 w-64 shrink-0 overflow-y-auto border-l border-cv-border pl-6 sm:block lg:w-72"
+            >
+              <p className="mb-4 text-label font-semibold text-cv-text-primary">Mix</p>
+              {musicMixSettings}
+            </aside>
           </div>
 
-          <div className={MODAL_FOOTER_CLASS}>
+          <div className={PICKER_FOOTER_CLASS}>
             <div className="min-w-0">
               <p className={MONO_KICKER_CLASS}>Selected</p>
               <p className="mt-0.5 truncate text-body font-semibold text-cv-text-primary">
@@ -1938,9 +1954,7 @@ export function FacelessVideoForm({
         open={picker === "caption"}
         onClose={() => setPicker(null)}
         size="wide"
-        icon={Captions}
         title="Captions"
-        description="Choose a caption style, placement, size, and readable color pair."
       >
         {isPipelineV2 ? (
           <CaptionPickerV2
@@ -1969,9 +1983,8 @@ export function FacelessVideoForm({
         open={picker === "language"}
         onClose={closeLanguagePicker}
         size="wide"
-        icon={Languages}
         title="Narration language"
-        description="The script, voiceover, and captions are written in this language. Voices refresh to match."
+        description="Script, voice and captions use this language."
       >
         <NarrationLanguagePickerContent
           value={narrationLocale}
@@ -2000,24 +2013,13 @@ export function FacelessVideoForm({
         open={picker === "advanced"}
         onClose={() => setPicker(null)}
         size="wide"
-        icon={Settings2}
-        title="Visual motion"
-        description={
-          videoType === "moving" && !isGameplay
-            ? "Tune scene transitions and still-image movement for the final edit."
-            : "Choose how scenes change in the final edit."
-        }
+        title="Motion"
       >
-        <div className="flex h-full min-h-0 flex-col gap-4">
+        <div className="flex h-full min-h-0 flex-col gap-6">
           <div>
-            <div className="mb-2 flex items-center justify-between gap-3">
-              <p className="text-label font-medium text-cv-text-primary">
-                Scene transition
-              </p>
-              <span className="text-caption text-cv-text-tertiary">
-                Applied between scenes
-              </span>
-            </div>
+            <p className="mb-3 text-label font-medium text-cv-text-primary">
+              Scene transition
+            </p>
             {isPipelineV2 ? (
               <TransitionPresetGrid
                 value={transitionPreset}
@@ -2046,17 +2048,17 @@ export function FacelessVideoForm({
           </div>
 
           {isPipelineV2 ? (
-            <div className="grid gap-2 border-t border-cv-border pt-4 sm:grid-cols-2">
+            <div className="grid gap-2 border-t border-cv-border pt-6 sm:grid-cols-2">
               <ToggleRow
                 label="Transition sound"
-                description="Soft whoosh on each scene change"
+                description="A soft whoosh on each cut"
                 checked={transitionSound}
                 onChange={setTransitionSound}
               />
               {videoType === "full_ai" && !isGameplay ? (
                 <ToggleRow
                   label="AI scene sound"
-                  description="Soft natural sound from each AI clip under the voice"
+                  description="Natural sound from each clip, under the voice"
                   checked={sceneSound}
                   onChange={setSceneSound}
                 />
@@ -2065,15 +2067,10 @@ export function FacelessVideoForm({
           ) : null}
 
           {videoType === "moving" && !isGameplay ? (
-            <div className="border-t border-cv-border pt-4">
-              <div className="mb-2 flex items-center justify-between gap-3">
-                <p className="text-label font-medium text-cv-text-primary">
-                  Image transform
-                </p>
-                <span className="text-caption text-cv-text-tertiary">
-                  Moving AI only
-                </span>
-              </div>
+            <div className="border-t border-cv-border pt-6">
+              <p className="mb-3 text-label font-medium text-cv-text-primary">
+                Image movement
+              </p>
               <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                 {TRANSFORM_PRESETS.map((preset) => (
                   <OptionCard
@@ -2094,7 +2091,7 @@ export function FacelessVideoForm({
             </div>
           ) : null}
 
-          <div className={cn(MODAL_FOOTER_CLASS, "mt-auto")}>
+          <div className={cn(PICKER_FOOTER_CLASS, "mt-auto")}>
             <div className="min-w-0">
               <p className={MONO_KICKER_CLASS}>Selected motion</p>
               <p className="mt-0.5 truncate text-body font-semibold text-cv-text-primary">
@@ -2147,7 +2144,7 @@ export function FacelessVideoForm({
           </header>
           <div className="cv-scrollbar-dashboard min-h-0 flex-1 overflow-y-auto">
             <VideoPreviewPanel
-              aspect={isGameplay ? "9:16" : aspect}
+              aspect="9:16"
               durationSeconds={durationSeconds}
               exampleKey={
                 isGameplay
