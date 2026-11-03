@@ -6,7 +6,7 @@ import { CAPTION_LOOK_COUNT } from "@/lib/captions/styles";
 
 export const FACELESS_PAGE: ModePageContent = {
   path: "/faceless-videos",
-  updatedAt: "2026-10-19",
+  updatedAt: "2026-11-03",
   dashboardHref: "/dashboard/create/faceless",
   gradientClass: "bg-cv-mode-faceless",
   ogImage: "faceless.jpg",
@@ -35,7 +35,7 @@ export const FACELESS_PAGE: ModePageContent = {
     points: ["No filming or voice recording", "Captions synced word by word", "9:16, 16:9 or 1:1 export"],
     facts: [
       { value: "3", label: "visual engines" },
-      { value: "10", label: "visual styles" },
+      { value: String(STYLE_IMAGES.length), label: "visual styles" },
       { value: String(CAPTION_LOOK_COUNT), label: "caption looks" },
       { value: "~2-10m", label: "typical render" },
     ],
@@ -120,7 +120,7 @@ export const FACELESS_PAGE: ModePageContent = {
       { icon: "script", title: "AI script writer", body: "A scene-by-scene script sized to your length, with the hook in the first line. Or paste your own script." },
       { icon: "voice", title: `Narrators in ${LANGUAGES} languages`, body: "ElevenLabs voices from calm storyteller to newsroom, in US, UK and Australian English and dozens of other languages. Preview each in your language before you render." },
       { icon: "captions", title: "Word-level captions", body: `Captions timed to every spoken word, in ${CAPTION_LOOK_COUNT} looks from TikTok bold to Typewriter.` },
-      { icon: "styles", title: "10 visual styles", body: "Cinematic, anime, claymotion, cyberpunk, vintage film and more, held consistent across every scene." },
+      { icon: "styles", title: `${STYLE_IMAGES.length} visual styles`, body: "Cinematic, anime, watercolor, film noir, oil painting, retro VHS and more, held consistent across every scene." },
       { icon: "motion", title: "Motion & transitions", body: "Camera moves and scene transitions applied for you, so stills never sit still." },
       { icon: "music", title: "24 music tracks", body: "Sorted by mood, from suspense to upbeat, mixed under the voice at the right level." },
       { icon: "format", title: "Every format", body: "Export 9:16 for Shorts, TikTok and Reels, 16:9 for YouTube, or 1:1 for feeds and ads." },

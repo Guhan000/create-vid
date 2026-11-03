@@ -14,7 +14,7 @@ export function LandingStyles(): React.ReactElement {
           id="styles-heading"
           className="max-w-[560px] font-display text-[clamp(1.9rem,4.5vw,2.5rem)] font-bold leading-[1.12] tracking-tight text-cv-text-primary [text-wrap:balance]"
         >
-          Ten looks. Pick one, every scene follows.
+          Twenty looks. Pick one, every scene follows.
         </h2>
         <p className="max-w-[380px] text-base text-cv-text-secondary">
           Choose a visual style once and the whole video stays consistent -

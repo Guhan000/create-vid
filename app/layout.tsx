@@ -35,6 +35,8 @@ export const metadata: Metadata = {
     "AI avatar video",
     "3D talking character video",
     "gameplay video generator",
+    "AI film generator",
+    "AI video clip generator",
     "YouTube Shorts maker",
     "TikTok video maker",
     "Instagram Reels maker",

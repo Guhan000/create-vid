@@ -9,7 +9,11 @@ const faqs = [
   },
   {
     q: "How do credits work?",
-    a: "Every video costs credits based on the visual mode you pick - stock footage is the cheapest, moving images sit in the middle, and Animated AI Scenes cost the most. Voice, captions, background music and duration also add to the total.",
+    a: "Every video costs credits based on the visual mode you pick - stock footage is the cheapest, moving images sit in the middle, and Animated AI Scenes cost the most. Voice, captions, background music and duration also add to the total. AI Clip is priced by the model, resolution and length you pick, and you always see the exact cost before you generate. If a video fails, its credits go back to your balance.",
+  },
+  {
+    q: "What are AI Film and AI Clip?",
+    a: "Two modes without a narrator. AI Film turns one idea into a multi-shot short film where the characters speak their own lines, with sound from the scene and optional captions. AI Clip makes a single clip with sound on the model you choose: Seedance 2.0, Kling 4.0, Wan 3, Grok Imagine or P-Video 2, from a prompt or your own photo.",
   },
   {
     q: "How long is the Video Generation duration?",

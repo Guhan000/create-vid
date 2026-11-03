@@ -3,12 +3,12 @@ import { HeroBackdrop } from "../components/content/ContentSections";
 import { ContentShell } from "../components/content/ContentShell";
 import { breadcrumbLd, serialize } from "../components/content/json-ld";
 import { HoverVideo } from "../components/landing/HoverVideo";
-import { SAMPLES, type Sample } from "../components/landing/landing-samples";
+import { AI_SAMPLES, SAMPLES, type Sample } from "../components/landing/landing-samples";
 import { Reveal } from "../components/landing/Reveal";
 import { Badge } from "../components/ui/Badge";
 import { LIVE_AUDIENCES, audiencePath } from "@/lib/content/audiences";
 import { LIVE_NICHES, NICHES, nichePath } from "@/lib/content/niches";
-import { COST_60, n } from "@/lib/content/video-costs";
+import { AI_FILM_COST, COST_60, n } from "@/lib/content/video-costs";
 import { DEFAULT_OG_IMAGE, SITE_NAME, SITE_URL } from "@/lib/seo/site";
 import { ArrowUpRight } from "lucide-react";
 import type { Metadata } from "next";
@@ -42,6 +42,8 @@ const FORMATS: { label: string; href: string; body: string; sample: Sample }[] =
   { label: "UGC videos", href: "/ugc-videos", body: "An AI creator reads your script to camera, lip-synced.", sample: SAMPLES.avatar },
   { label: "3D character videos", href: "/3d-character-videos", body: "Any animal, object or mascot as a talking 3D character.", sample: SAMPLES.talking },
   { label: "Gameplay videos", href: "/gameplay-videos", body: "Narrated stories over Minecraft, Subway Surfer and more.", sample: SAMPLES.gameplay },
+  { label: "AI Film", href: "/ai-film", body: "Multi-shot short films where characters speak, with their own sound.", sample: AI_SAMPLES.film },
+  { label: "AI Clip", href: "/ai-clip", body: "One clip from Seedance, Kling, Wan, Grok or P-Video, with sound.", sample: AI_SAMPLES.clip },
 ];
 
 /** Which format fits which channel. Costs: one 60-second video with voice, music and captions. */
@@ -50,6 +52,7 @@ const FIT: { label: string; bestFor: string; onScreen: string; cost: string }[] 
   { label: "Gameplay", bestFor: "Reddit-style stories, confessions, facts", onScreen: "Narration and captions over licensed gameplay", cost: n(COST_60.gameplay) },
   { label: "UGC", bestFor: "UGC ads, product explainers, updates", onScreen: "A realistic AI creator speaking to camera", cost: `${n(COST_60.avatarHigh)}-${n(COST_60.avatarUltra)}` },
   { label: "3D character", bestFor: "Comedy, mascots, kids' education", onScreen: "A 3D animal, object or character speaking", cost: `${n(COST_60.characterHigh)}-${n(COST_60.characterUltra)}` },
+  { label: "AI Film", bestFor: "Skits, recurring characters, story series", onScreen: "Several AI shots with dialogue and sound, no narrator", cost: `${n(AI_FILM_COST.high60)}-${n(AI_FILM_COST.ultra60)}` },
 ];
 
 export default function VideosPage(): React.ReactElement {
@@ -97,7 +100,7 @@ export default function VideosPage(): React.ReactElement {
           <h2 id="formats-heading" className="text-section font-semibold text-cv-text-primary">
             By format
           </h2>
-          <ul className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <ul className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-3">
             {FORMATS.map((f, i) => (
               <li key={f.href}>
                 <Reveal delay={i * 0.06} className="h-full">
@@ -159,7 +162,7 @@ export default function VideosPage(): React.ReactElement {
             Which format fits your channel
           </h2>
           <p className="mt-2 max-w-[560px] text-body text-cv-text-secondary">
-            Pick by what your viewers need to see. Costs are credits for one 60-second video with voice, music and captions.
+            Pick by what your viewers need to see. Costs are credits for one 60-second video with captions (plus voice and music, except AI Film, whose sound comes from the shots).
           </p>
           <div className="mt-6 cv-scroll-fade-x rounded-lg border border-cv-border">
             <table className="w-full min-w-[640px] text-left text-body">

@@ -3,9 +3,11 @@ import { PUBLIC_BILLING_PLANS, estimateVideoCredits } from "../billing/credits";
 
 // Credit costs quoted on the mode and niche pages. Computed from the billing rate card
 // (lib/billing/credits.ts), so the copy can't drift when rates change. Every
-// figure is a 60-second 9:16 video with voiceover, music and captions on.
+// figure is a 60-second 9:16 video with voiceover, music and captions on, priced
+// on the pipeline v2 rate card (live for every user since 2026-11-03) with the
+// form's default AI-composed music.
 
-const FULL = { durationSeconds: 60, aspect: "9:16", hasVoiceover: true, hasMusic: true, hasCaptions: true } as const;
+const FULL = { pipelineVersion: 2, durationSeconds: 60, aspect: "9:16", hasVoiceover: true, hasMusic: true, hasCaptions: true } as const;
 
 export const COST_60 = {
   stock: estimateVideoCredits({ family: "faceless", videoType: "stock", ...FULL }).total,
@@ -18,6 +20,13 @@ export const COST_60 = {
   avatarUltra: estimateVideoCredits({ family: "avatar", avatarQuality: "ultra_high", ...FULL }).total,
   characterHigh: estimateVideoCredits({ family: "talking_character", talkingCharacterQuality: "high", ...FULL }).total,
   characterUltra: estimateVideoCredits({ family: "talking_character", talkingCharacterQuality: "ultra_high", ...FULL }).total,
+};
+
+/** AI Film (no voiceover or music; the shots carry their own dialogue and sound), captions on. */
+export const AI_FILM_COST = {
+  high30: estimateVideoCredits({ family: "ai_film", durationSeconds: 30, aspect: "9:16", aiFilmQuality: "high", hasCaptions: true }).total,
+  high60: estimateVideoCredits({ family: "ai_film", durationSeconds: 60, aspect: "9:16", aiFilmQuality: "high", hasCaptions: true }).total,
+  ultra60: estimateVideoCredits({ family: "ai_film", durationSeconds: 60, aspect: "9:16", aiFilmQuality: "ultra_high", hasCaptions: true }).total,
 };
 
 /** The entry plan the FAQs quote. */

@@ -26,6 +26,8 @@ const columns: FooterColumn[] = [
       { label: "UGC video", href: "/ugc-videos" },
       { label: "3D character video", href: "/3d-character-videos" },
       { label: "Gameplay video", href: "/gameplay-videos" },
+      { label: "AI Film", href: "/ai-film" },
+      { label: "AI Clip", href: "/ai-clip" },
       ...LIVE_AUDIENCES.map((a) => ({ label: a.shortTitle, href: audiencePath(a.slug) })),
       ...NICHES.map((n) => ({ label: `${nicheLabel(n)} videos`, href: nichePath(n.slug) })),
     ],

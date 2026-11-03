@@ -2,7 +2,7 @@ import { LoginButton } from "../LoginButton";
 import { Reveal } from "./Reveal";
 import { SpotlightLayer } from "./SpotlightLayer";
 import { HoverVideo } from "./HoverVideo";
-import { SAMPLES, type Sample } from "./landing-samples";
+import { AI_SAMPLES, SAMPLES, type Sample } from "./landing-samples";
 import { ArrowRight, Check } from "lucide-react";
 import { NARRATION_LANGUAGE_COUNT_LABEL } from "@/lib/video-script/language-display";
 
@@ -93,6 +93,26 @@ const smallModes: SmallMode[] = [
   },
 ];
 
+/** The two no-voiceover modes: the video model makes the dialogue and sound. */
+const aiModes: SmallMode[] = [
+  {
+    title: "AI Film",
+    body: "Describe a scene and get a multi-shot short film: the characters speak their own lines, with sound from the scene.",
+    sample: AI_SAMPLES.film,
+    tag: "AI Film",
+    formats: ["9:16", "16:9", "1:1"],
+    delay: 0,
+  },
+  {
+    title: "AI Clip",
+    body: "One clip with sound from Seedance, Kling, Wan, Grok or P-Video. Prompt it, or animate your own photo.",
+    sample: AI_SAMPLES.clip,
+    tag: "AI Clip",
+    formats: ["9:16", "16:9", "1:1"],
+    delay: 0.06,
+  },
+];
+
 function ModeCardBody({
   title,
   body,
@@ -131,7 +151,7 @@ export function LandingFeatures(): React.ReactElement {
           Whatever you&rsquo;re posting, there&rsquo;s a mode for it
         </h2>
         <p className="mx-auto max-w-[620px] text-base text-cv-text-secondary">
-          Five ways to make video, one app. Hover or tap any sample to watch a
+          Seven ways to make video, one app. Hover or tap any sample to watch a
           real render - every mode exports ready to post.
         </p>
       </Reveal>
@@ -190,6 +210,18 @@ export function LandingFeatures(): React.ReactElement {
 
         {smallModes.map((m) => (
           <Reveal key={m.title} delay={m.delay} className={`${cardShell} lg:col-span-2`}>
+            <SpotlightLayer />
+            <div className="flex h-full flex-col p-6">
+              <div className="flex justify-center pb-5">
+                <ModePhone sample={m.sample} tag={m.tag} />
+              </div>
+              <ModeCardBody title={m.title} body={m.body} formats={m.formats} />
+            </div>
+          </Reveal>
+        ))}
+
+        {aiModes.map((m) => (
+          <Reveal key={m.title} delay={m.delay} className={`${cardShell} lg:col-span-3`}>
             <SpotlightLayer />
             <div className="flex h-full flex-col p-6">
               <div className="flex justify-center pb-5">
