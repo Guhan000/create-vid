@@ -1,6 +1,7 @@
 "use client";
 
 import { buttonClasses } from "@/app/components/ui/Button";
+import { useToast } from "@/app/components/ui/Toast";
 import { captureEvent } from "@/lib/analytics/track";
 import { upgradeOffer } from "@/lib/billing/upgrade-policy";
 import { ArrowRight, X } from "lucide-react";
@@ -14,6 +15,7 @@ export function PaymentButton({ plan, interval, portal = false, upgradeFrom, dis
   const [confirming, setConfirming] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const toast = useToast();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const upgradeButtonRef = useRef<HTMLButtonElement>(null);
@@ -73,7 +75,10 @@ export function PaymentButton({ plan, interval, portal = false, upgradeFrom, dis
       });
       window.location.assign(data.url);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to open billing.");
+      const message = cause instanceof Error ? cause.message : "Unable to open billing.";
+      setError(message);
+      // Inside the upgrade dialog the error shows inline; from a plain button it's a toast.
+      if (!confirming) toast({ tone: "danger", message });
       setPending(false);
     }
   }
@@ -159,6 +164,5 @@ export function PaymentButton({ plan, interval, portal = false, upgradeFrom, dis
       </div>,
       document.body,
     )}
-    {error && !confirming && <p role="alert" className="mt-2 text-caption text-cv-danger">{error}</p>}
   </div>;
 }
