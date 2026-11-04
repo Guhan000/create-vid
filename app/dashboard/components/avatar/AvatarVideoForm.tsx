@@ -4,9 +4,9 @@ import { requestAvatarVideoGeneration } from "@/app/dashboard/create/ugc/actions
 import { requestTalkingCharacterVideoGeneration } from "@/app/dashboard/create/3d-character/actions";
 import { VideoPreviewPanel } from "@/app/dashboard/components/faceless/VideoPreviewPanel";
 import {
+  LanguageFlag,
   NarrationLanguageBar,
   NarrationLanguagePickerContent,
-  NarrationLanguageRow,
 } from "@/app/dashboard/components/create/NarrationLanguage";
 import { VoiceDeliveryField } from "@/app/dashboard/components/faceless/VoiceDeliveryField";
 import { MusicDirectionFields } from "@/app/dashboard/components/faceless/MusicDirectionFields";
@@ -14,7 +14,7 @@ import { availableVoiceChoice } from "@/lib/elevenlabs/voice-catalog-choice";
 import type { VoiceDeliveryStyle } from "@/lib/elevenlabs/delivery-style";
 import { CaptionPickerContent } from "@/app/dashboard/components/create/CaptionPickerContent";
 import { CaptionPickerV2, captionSettingsSummaryV2 } from "@/app/dashboard/components/create/CaptionPickerV2";
-import { DEFAULT_CAPTION_SETTINGS_V2 } from "@/lib/captions/styles";
+import { DEFAULT_CAPTION_SETTINGS_V2, getCaptionStyleById } from "@/lib/captions/styles";
 import { PickerModal } from "@/app/dashboard/components/faceless/PickerModal";
 import { estimateVideoCredits } from "@/lib/billing/credits";
 import { MAX_VIDEO_PROMPT_LENGTH } from "@/lib/video-script/limits";
@@ -49,11 +49,20 @@ import {
   AspectLabel,
   FormSection,
   GenerateBar,
+  MediaThumb,
   OptionCard,
   SegmentedControl,
-  SettingGrid,
-  SettingRow,
+  SelectedCheck,
+  SettingCard,
+  selectableClasses,
+  WaveGlyph,
 } from "@/app/dashboard/components/create/ui";
+import { Composer, ComposerCounter, ComposerToolButton } from "@/app/dashboard/components/create/Composer";
+import { SampleRail } from "@/app/dashboard/components/create/SamplePreview";
+import { TileRailArrows, tileRailClasses, useTileRail } from "@/app/dashboard/components/create/TileRail";
+import { motionPreviewIdFor, trackArtClass, transitionPreviewSrc } from "@/app/dashboard/components/create/setting-previews";
+import { ChipTrack, ChoiceChip } from "@/app/components/ui/ChoiceChip";
+import { languageChoiceFor } from "@/lib/video-script/language-display";
 import { useCreditBalance } from "@/app/dashboard/components/create/useCreditBalance";
 import { usePipelineVersion } from "@/app/dashboard/components/create/usePipelineVersion";
 import { MusicSourceField } from "@/app/dashboard/components/create/MusicSourceField";
@@ -228,6 +237,8 @@ export function AvatarVideoForm({
   const [captionSettings, setCaptionSettings] =
     useState<CaptionSettings>(() => (isPipelineV2 ? DEFAULT_CAPTION_SETTINGS_V2 : DEFAULT_CAPTION_SETTINGS));
   const [picker, setPicker] = useState<PickerKind | null>(null);
+  const creatorRail = useTileRail();
+  const { attach: attachCreatorRail } = creatorRail;
   // v2: one take for the whole video. "pruna" = the presenter model speaks the
   // script itself (lip sync generated with the speech); else ElevenLabs audio.
   const [voiceEngine, setVoiceEngine] = useState<"pruna" | "elevenlabs">("pruna");
@@ -458,6 +469,34 @@ export function AvatarVideoForm({
   // v2 3D is always one take; ElevenLabs narration then drives it ("manual").
   const effectiveVoiceSource = isPipelineV2 ? "manual" : voiceSource;
   const selectedPrunaVoice = PRUNA_VOICES.find((voice) => prunaVoiceId(voice) === prunaVoice) ?? PRUNA_VOICES[0];
+  // Display only: which preview cards show, and what they preview.
+  const showElevenLabsVoiceCard = !usesPrunaVoice && (!isTalkingCharacter || effectiveVoiceSource === "manual");
+  const settingCardCount = (usesPrunaVoice || showElevenLabsVoiceCard ? 1 : 0) + 2 + (isPipelineV2 ? 1 : 0);
+  const captionPreviewBackground = getCaptionStyleById(captionId)?.preview.background ?? null;
+  const motionPreviewId = motionPreviewIdFor(transitionPreset, transitionMode);
+  const qualityOption = AVATAR_QUALITY_OPTIONS.find((option) => option.id === avatarQuality) ?? AVATAR_QUALITY_OPTIONS[0];
+  const qualityRow = (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <span className="text-label font-medium text-cv-text-primary">Video quality</span>
+      <SegmentedControl
+        size="sm"
+        ariaLabel={isTalkingCharacter ? "3D character video quality" : "UGC video quality"}
+        options={AVATAR_QUALITY_OPTIONS.map((option) => ({
+          id: option.id,
+          label: option.label,
+          sublabel: isPipelineV2 ? option.v2.resolutionLabel : option.resolutionLabel,
+        }))}
+        value={avatarQuality}
+        onChange={setAvatarQuality}
+      />
+      <span className="text-pretty text-caption text-cv-text-tertiary">
+        <span className="font-mono tabular-nums text-cv-text-secondary sm:hidden">
+          {isPipelineV2 ? qualityOption.v2.resolutionLabel : qualityOption.resolutionLabel} ·{" "}
+        </span>
+        {isPipelineV2 ? qualityOption.v2.description : qualityOption.description}
+      </span>
+    </div>
+  );
   const creditEstimate = useMemo(
     () =>
       isTalkingCharacter
@@ -533,16 +572,8 @@ export function AvatarVideoForm({
     (isTalkingCharacter
       ? effectiveVoiceSource === "video" || hasVoice
       : Boolean(avatarPresetId) && hasVoice);
-  const disabledHint = brief.trim().length < 8
-    ? "Add a short brief to generate."
-    : isTalkingCharacter && effectiveVoiceSource === "manual" && !usesPrunaVoice && !selectedVoiceId
-      ? isStory ? "Pick a voice for your character." : "Pick a manual voice."
-      : !isTalkingCharacter && !avatarPresetId
-        ? "Pick a creator."
-        : !isTalkingCharacter && !usesPrunaVoice && !selectedVoiceId
-          ? "Pick a voice."
-          : null;
-  const generateHint = generateMessage ?? disabledHint;
+  // Only status and errors show in the Generate bar (no "why it's disabled" hints, like Faceless).
+  const generateHint = generateMessage;
   const generateHintTone =
     generateMessage && !generateMessage.startsWith("Preparing") && !generateMessage.startsWith("Picking")
       ? "error" : "muted";
@@ -770,41 +801,74 @@ export function AvatarVideoForm({
     <>
       <audio ref={voicePreviewAudioRef} className="hidden" playsInline preload="none" />
       <audio ref={musicPreviewAudioRef} className="hidden" playsInline preload="none" />
-      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-        <div className="mx-auto grid min-h-0 w-full max-w-workspace flex-1 grid-cols-1 gap-8 xl:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="cv-scrollbar-dashboard min-h-0 flex-1 basis-0 overflow-y-auto overflow-x-hidden px-1">
-          <div className="mx-auto w-full max-w-3xl">
-            <div>
-            <FormSection
-              title="Brief"
-              required
-              hintId={briefHintId}
-            >
-              <label className="block" htmlFor={briefFieldId}>
-                <span className="sr-only">{scriptMode ? "Script" : "Prompt"}</span>
-                <textarea
-                  id={briefFieldId}
-                  value={brief}
-                  onChange={(e) => setBrief(e.target.value)}
-                  maxLength={MAX_VIDEO_PROMPT_LENGTH}
-                  rows={4}
-                  required
-                  aria-describedby={briefHintId}
-                  placeholder={
-                    scriptMode
-                      ? isTalkingCharacter
-                        ? "Paste the exact 3D character script. Keep it close to the selected duration for best delivery..."
-                        : "Paste the exact UGC script. Keep it close to the selected duration for best lip-sync..."
-                      : isStory
-                        ? "Example: a tiny fox explorer searches a jungle temple for a hidden door and finds an unexpected friend inside..."
-                      : isTalkingCharacter
-                        ? "Example: a chaotic 3D capybara CEO explains why this app saves creators hours, with fast meme energy and a punchy CTA..."
-                        : "Describe your UGC video: hook, product, audience, talking points, tone, and CTA..."
-                  }
-                  className="min-h-[140px] w-full resize-y rounded-md border border-cv-border bg-cv-bg-deep px-4 py-3 text-body-lg text-cv-text-primary transition-[border-color,box-shadow] duration-fast ease-cv placeholder:text-cv-text-tertiary hover:border-cv-border-strong focus:border-cv-border-strong focus:shadow-glow focus:outline-none"
-                />
-              </label>
-            </FormSection>
+      {/* One scroll for the whole page (scrollbar on the stage edge), like Faceless; the preview rail stays put. */}
+      <div className="cv-scrollbar-dashboard relative -mx-[var(--cv-gutter)] min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-[var(--cv-gutter)]">
+        <div className="mx-auto grid w-full max-w-workspace grid-cols-1 items-start gap-8 xl:grid-cols-[minmax(0,1fr)_320px] xl:gap-10">
+          <div className="min-w-0 px-1">
+            <section aria-label="Brief" className="pb-6">
+              <Composer
+                id={briefFieldId}
+                value={brief}
+                onChange={setBrief}
+                maxLength={MAX_VIDEO_PROMPT_LENGTH}
+                rows={4}
+                required
+                ariaLabel={scriptMode ? "Script" : "Video brief"}
+                ariaDescribedBy={briefHintId}
+                placeholder={
+                  scriptMode
+                    ? isTalkingCharacter
+                      ? "Paste the exact 3D character script. Keep it close to the selected duration for best delivery..."
+                      : "Paste the exact UGC script. Keep it close to the selected duration for best lip-sync..."
+                    : isStory
+                      ? "Example: a tiny fox explorer searches a jungle temple for a hidden door and finds an unexpected friend inside..."
+                    : isTalkingCharacter
+                      ? "Example: a chaotic 3D capybara CEO explains why this app saves creators hours, with fast meme energy and a punchy CTA..."
+                      : "Describe your UGC video: hook, product, audience, talking points, tone, and CTA..."
+                }
+                textareaClassName="min-h-32"
+                toolbar={
+                  <>
+                    <SegmentedControl
+                      size="sm"
+                      ariaLabel="Aspect ratio"
+                      options={ASPECT_RATIOS.map((r) => ({
+                        id: r.id,
+                        label: <AspectLabel id={r.id} label={r.label} />,
+                      }))}
+                      value={aspect}
+                      onChange={setAspect}
+                    />
+                    <SegmentedControl
+                      size="sm"
+                      ariaLabel="Target duration"
+                      options={isPipelineV2
+                        ? durationChoiceOptions(true)
+                        : DURATION_OPTIONS.map((d) => ({
+                            id: d.id,
+                            label: d.label,
+                          }))}
+                      value={isPipelineV2 ? durationChoice : durationSeconds}
+                      onChange={(next: DurationChoiceId) => {
+                        setDurationChoice(next);
+                        if (next !== "auto") setDurationSeconds(next);
+                      }}
+                    />
+                    <ComposerToolButton
+                      onClick={() => setPicker("language")}
+                      ariaLabel={`Narration language: ${languageChoiceFor(narrationLocale).label}. Change language`}
+                    >
+                      <LanguageFlag locale={narrationLocale} className="text-body" />
+                      <span className="max-w-32 truncate">{languageChoiceFor(narrationLocale).label}</span>
+                    </ComposerToolButton>
+                  </>
+                }
+                trailing={<ComposerCounter length={brief.length} max={MAX_VIDEO_PROMPT_LENGTH} />}
+              />
+              <span id={briefHintId} className="sr-only">
+                Describe the video in at least 8 characters.
+              </span>
+            </section>
 
             {isTalkingCharacter && isPipelineV2 ? (
               <FormSection title="Video type">
@@ -823,6 +887,7 @@ export function AvatarVideoForm({
                     description="One continuous take of your character speaking straight to the viewer."
                   />
                 </div>
+                <div className="mt-5">{qualityRow}</div>
               </FormSection>
             ) : null}
 
@@ -835,18 +900,25 @@ export function AvatarVideoForm({
             {!isTalkingCharacter ? (
               <FormSection
                 title="Creator"
+                action={
+                  avatarOptions.length > 0 ? (
+                    <TileRailArrows rail={creatorRail} label="creators" count={`${avatarOptions.length} creators`} />
+                  ) : undefined
+                }
               >
-                <div className="cv-scrollbar-dashboard rounded-lg border border-cv-border bg-cv-bg-deep/40 p-2 sm:max-h-[min(340px,44vh)] sm:overflow-y-auto">
                 {isAvatarOptionsLoading ? (
-                  <div className="rounded-lg border border-cv-border bg-cv-bg-card p-4 text-body text-cv-text-secondary">
-                    Loading creators...
+                  <div role="status" className="flex gap-2 overflow-hidden">
+                    {Array.from({ length: 6 }, (_, index) => (
+                      <span key={index} aria-hidden className="cv-skeleton aspect-[3/4] w-30 shrink-0 rounded-md sm:w-33" />
+                    ))}
+                    <span className="sr-only">Loading creators…</span>
                   </div>
                 ) : avatarOptionsError ? (
-                  <div role="alert" className="rounded-lg border border-cv-danger/30 bg-cv-danger/8 p-4 text-body text-cv-danger">
+                  <div role="alert" className="rounded-md border border-cv-danger/30 bg-cv-danger/8 p-4 text-body text-cv-danger">
                     {avatarOptionsError}
                   </div>
                 ) : avatarOptions.length === 0 ? (
-                  <div className="rounded-lg border border-cv-border bg-cv-bg-card p-4 text-body text-cv-text-secondary">
+                  <div className="rounded-md border border-cv-border bg-cv-bg-card p-4 text-body text-cv-text-secondary">
                     No creators found. Upload files like{" "}
                     <span className="font-semibold text-cv-text-primary">
                       avatars/Bea.webp
@@ -854,119 +926,30 @@ export function AvatarVideoForm({
                     .
                   </div>
                 ) : (
-                  <div
-                    className="grid gap-2 max-sm:auto-cols-[40%] max-sm:grid-rows-2 sm:grid-cols-3 lg:grid-cols-4 max-sm:cv-scroll-fade-x max-sm:grid-flow-col max-sm:snap-x max-sm:snap-mandatory max-sm:pb-1"
-                    role="radiogroup"
-                    aria-label="Creator"
-                  >
-                    {avatarOptions.map((avatar) => {
-                      const selected = avatarPresetId === avatar.id;
-                      return (
-                        <button
-                          key={avatar.id}
-                          type="button"
-                          onClick={() => setAvatarPresetId(avatar.id)}
-                          aria-pressed={selected}
-                          className={cn(
-                            "group flex min-w-0 snap-start flex-col gap-2 rounded-lg border p-2 text-left transition-colors duration-fast ease-cv focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
-                            selected
-                              ? "border-cv-accent/70 bg-cv-accent/6 shadow-[0_0_0_1px_var(--cv-gold-muted)]"
-                              : "border-cv-border bg-cv-bg-card hover:border-cv-border-strong hover:bg-cv-bg-elevated",
-                          )}
-                        >
-                          <span className="relative block aspect-square w-full overflow-hidden rounded-sm border border-cv-border bg-cv-bg-deep">
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                              src={avatar.imageUrl}
-                              alt=""
-                              className="absolute inset-0 h-full w-full object-contain p-1.5"
-                              loading="lazy"
-                            />
-                          </span>
-                          <span className="min-w-0 truncate px-1 pb-1 text-body font-semibold text-cv-text-primary">
-                            {avatar.label}
-                          </span>
-                        </button>
-                      );
-                    })}
+                  <div ref={attachCreatorRail} className={tileRailClasses} role="radiogroup" aria-label="Creator">
+                    {avatarOptions.map((avatar) => (
+                      <OptionCard
+                        key={avatar.id}
+                        selected={avatarPresetId === avatar.id}
+                        onSelect={() => setAvatarPresetId(avatar.id)}
+                        labelPlacement="overlay"
+                        className="w-30 shrink-0 snap-start sm:w-33"
+                        media={<MediaThumb image={avatar.imageUrl} alt="" aspectClass="aspect-[3/4]" />}
+                        title={avatar.label}
+                      />
+                    ))}
                   </div>
                 )}
-                </div>
+                <div className="mt-5">{qualityRow}</div>
               </FormSection>
-            ) : (
-              <></>
-            )}
+            ) : null}
 
-            <FormSection
-              title="Video quality"
-            >
-              <div
-                className="grid grid-cols-1 gap-2 sm:grid-cols-2"
-                role="radiogroup"
-                aria-label={
-                  isTalkingCharacter
-                    ? "3D character video quality"
-                    : "UGC video quality"
-                }
-              >
-                {AVATAR_QUALITY_OPTIONS.map((option) => (
-                  <OptionCard
-                    key={option.id}
-                    selected={avatarQuality === option.id}
-                    onSelect={() => setAvatarQuality(option.id)}
-                    title={option.label}
-                    meta={isPipelineV2 ? option.v2.resolutionLabel : option.resolutionLabel}
-                    description={isPipelineV2 ? option.v2.description : option.description}
-                  />
-                ))}
-              </div>
-            </FormSection>
+            {isTalkingCharacter && !isPipelineV2 ? (
+              <FormSection title="Video quality">{qualityRow}</FormSection>
+            ) : null}
 
-            <FormSection
-              title="Format"
-            >
-              <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
-                <div className="min-w-0 space-y-2">
-                  <span className="block text-label font-medium text-cv-text-primary">
-                    Aspect ratio
-                  </span>
-                  <SegmentedControl
-                    ariaLabel="Aspect ratio"
-                    options={ASPECT_RATIOS.map((r) => ({
-                      id: r.id,
-                      label: <AspectLabel id={r.id} label={r.label} />,
-                    }))}
-                    value={aspect}
-                    onChange={setAspect}
-                  />
-                </div>
-                <div className="min-w-0 space-y-2">
-                  <span className="block text-label font-medium text-cv-text-primary">
-                    Duration
-                  </span>
-                  <SegmentedControl
-                    ariaLabel="Target duration"
-                    options={isPipelineV2
-                      ? durationChoiceOptions(true)
-                      : DURATION_OPTIONS.map((d) => ({
-                          id: d.id,
-                          label: d.label,
-                        }))}
-                    value={isPipelineV2 ? durationChoice : durationSeconds}
-                    onChange={(next: DurationChoiceId) => {
-                      setDurationChoice(next);
-                      if (next !== "auto") setDurationSeconds(next);
-                    }}
-                  />
-                </div>
-              </div>
-              <div className="mt-4"><NarrationLanguageRow value={narrationLocale} onClick={() => setPicker("language")} /></div>
-            </FormSection>
-
-            <FormSection
-              title="Audio & captions"
-            >
-              <div className="flex flex-col gap-2">
+            <FormSection title="Voice, music & captions">
+              <div className="flex flex-col gap-4">
                 {isStory ? (
                   <p className="text-caption text-cv-text-secondary">Stories use one ElevenLabs voice for your character across every shot, in any language.</p>
                 ) : null}
@@ -1020,61 +1003,104 @@ export function AvatarVideoForm({
                   <p className="text-caption text-cv-text-secondary">Non-English speech uses ElevenLabs voice-driven lip-sync. Video-model speech is currently English only.</p>
                 ) : null}
 
-                <SettingGrid>
+                {/* Same preview cards as Faceless: the whole card opens its picker. */}
+                <div className={cn("grid grid-cols-2 gap-1", settingCardCount === 4 ? "sm:grid-cols-4" : "sm:grid-cols-3")}>
                   {usesPrunaVoice ? (
-                    <SettingRow
-                      icon={Mic}
+                    <SettingCard
                       label="Voice"
                       value={selectedPrunaVoice.name}
                       detail={`${selectedPrunaVoice.gender} · ${selectedPrunaVoice.style} · ${prunaLanguage}`}
                       actionLabel="Change voice"
                       onClick={() => setPicker("pruna-voice")}
+                      preview={
+                        <span className="absolute inset-0 flex items-center justify-center bg-cv-bg-card">
+                          <WaveGlyph className="h-7 opacity-70" />
+                        </span>
+                      }
                     />
-                  ) : (!isTalkingCharacter || effectiveVoiceSource === "manual") ? (
-                    <SettingRow
-                      icon={Mic}
+                  ) : showElevenLabsVoiceCard ? (
+                    <SettingCard
                       label="Voice"
-                      value={selectedVoice?.label ?? "Pick a UGC voice"}
+                      value={selectedVoice?.label ?? (isTalkingCharacter ? "Pick a voice" : "Pick a UGC voice")}
                       detail={voiceMeta}
                       actionLabel="Change voice"
                       onClick={() => setPicker("voice")}
+                      preview={
+                        <span className="absolute inset-0 flex items-center justify-center bg-cv-bg-card">
+                          <WaveGlyph active={Boolean(selectedVoice && activeVoiceId === selectedVoice.voiceId)} className="h-7 opacity-70" />
+                        </span>
+                      }
                     />
                   ) : null}
-                  <SettingRow
-                    icon={Music}
+                  <SettingCard
                     label="Music"
                     value={selectedMusicTrack ? selectedMusicTrack.title : "None"}
                     detail={musicMeta}
                     actionLabel="Change music"
                     onClick={() => setPicker("music")}
+                    preview={
+                      selectedMusicTrack ? (
+                        <span className={cn("absolute inset-0 opacity-90", trackArtClass(selectedMusicTrack.id))} />
+                      ) : (
+                        <span className="absolute inset-0 flex items-center justify-center text-caption text-cv-text-tertiary">
+                          No music
+                        </span>
+                      )
+                    }
                   />
-                  <SettingRow
-                    icon={Captions}
+                  <SettingCard
                     label="Captions"
                     value={caption?.label ?? "Off"}
                     detail={captionMeta}
                     actionLabel="Change captions"
                     onClick={() => setPicker("caption")}
+                    preview={
+                      captionId === "off" ? (
+                        <span className="absolute inset-0 flex items-center justify-center text-caption text-cv-text-tertiary">
+                          No captions
+                        </span>
+                      ) : (
+                        <span
+                          className={cn(
+                            "absolute inset-0 flex items-end justify-center pb-3",
+                            isTalkingCharacter ? "bg-cv-mode-talking-character" : "bg-cv-mode-avatar",
+                          )}
+                          style={captionPreviewBackground ? { background: captionPreviewBackground } : undefined}
+                        >
+                          <span className="text-caption font-extrabold uppercase tracking-wide text-cv-text-primary">
+                            This is <span className="text-cv-accent">why</span>
+                          </span>
+                        </span>
+                      )
+                    }
                   />
                   {isPipelineV2 ? (
-                    <SettingRow
-                      icon={Settings2}
+                    <SettingCard
                       label="Motion"
                       value={transitionChoiceLabel(transitionPreset, transitionMode)}
                       detail={transitionSound ? "Camera cuts · sound on" : "Camera cuts"}
                       actionLabel="Change motion"
                       onClick={() => setPicker("motion")}
+                      preview={
+                        motionPreviewId ? (
+                          // eslint-disable-next-line @next/next/no-img-element -- small animated catalog GIF
+                          <img
+                            src={transitionPreviewSrc(motionPreviewId)}
+                            alt=""
+                            loading="lazy"
+                            className="absolute inset-0 size-full object-cover"
+                          />
+                        ) : (
+                          <span className="absolute inset-0 flex items-center justify-center text-caption text-cv-text-tertiary">
+                            Clean cuts
+                          </span>
+                        )
+                      }
                     />
                   ) : null}
-                </SettingGrid>
-                {(!isTalkingCharacter || effectiveVoiceSource === "manual") ? (
-                  <div className="mt-3 border-t border-cv-border pt-5">
-                    <VoiceDeliveryField value={voiceDeliveryStyle} onChange={onVoiceDeliveryChange} />
-                  </div>
-                ) : null}
+                </div>
               </div>
             </FormSection>
-              </div>
 
             <GenerateBar
               estimateCredits={creditEstimate.total}
@@ -1088,25 +1114,12 @@ export function AvatarVideoForm({
               onPreview={() => window.dispatchEvent(new Event("cv:open-preview"))}
             />
           </div>
-        </div>
 
-         <aside className="hidden min-h-0 xl:block">
-                  <div className="cv-scrollbar-dashboard sticky top-0 max-h-[calc(100dvh-8.5rem)] space-y-3 overflow-y-auto pb-6 pr-0.5">
-                    <div className={cn(MONO_KICKER_CLASS, "flex items-baseline justify-between")}>
-                      <span>Sample</span>
-                      <span className="text-cv-text-secondary">
-                        {isTalkingCharacter
-                          ? "3D character"
-                          : "UGC"}{" "}
-                      </span>
-                    </div>
-                    <VideoPreviewPanel
-                aspect={aspect}
-                durationSeconds={durationSeconds}
-                exampleKey={isTalkingCharacter ? "talking-character" : "avatar"}
-              />
-                  </div>
-                </aside>
+          <SampleRail
+            aspect={aspect}
+            exampleKey={isTalkingCharacter ? "talking-character" : "avatar"}
+            label={isTalkingCharacter ? "3D Character" : "UGC"}
+          />
         </div>
       </div>
 
@@ -1161,10 +1174,8 @@ export function AvatarVideoForm({
                   <li
                     key={voice.id}
                     className={cn(
-                      "flex w-full items-stretch gap-3 rounded-lg border p-4 text-left transition-colors duration-fast ease-cv sm:gap-4",
-                      selected
-                        ? "border-cv-accent/70 bg-cv-accent/6 shadow-[0_0_0_1px_var(--cv-gold-muted)]"
-                        : "border-cv-border bg-cv-bg-card hover:border-cv-border-strong hover:bg-cv-bg-elevated",
+                      "flex w-full items-stretch gap-3 rounded-lg p-4 text-left sm:gap-4",
+                      selectableClasses(selected),
                     )}
                   >
                     <button
@@ -1193,11 +1204,7 @@ export function AvatarVideoForm({
                           toggleVoicePreview(voice);
                         }}
                       />
-                      {selected ? (
-                        <span className="text-caption font-medium text-cv-accent">
-                          Selected
-                        </span>
-                      ) : null}
+                      {selected ? <SelectedCheck /> : null}
                     </div>
                   </li>
                 );
@@ -1247,35 +1254,16 @@ export function AvatarVideoForm({
                 className="w-full bg-transparent text-body text-cv-text-primary outline-none pointer-coarse:text-base placeholder:text-cv-text-tertiary"
               />
             </label>
-            <div className="flex flex-wrap gap-1.5">
-              <button
-                type="button"
-                onClick={() => setMusicMoodFilter("all")}
-                className={cn(
-                  "inline-flex h-8 items-center rounded-full border px-3 text-label font-medium transition-colors duration-fast ease-cv focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
-                  musicMoodFilter === "all"
-                    ? "border-cv-accent/70 bg-cv-accent/6 shadow-[0_0_0_1px_var(--cv-gold-muted)] text-cv-text-primary"
-                    : "border-cv-border bg-cv-bg-card text-cv-text-secondary hover:border-cv-border-strong hover:text-cv-text-primary",
-                )}
-              >
+            <ChipTrack role="group" aria-label="Filter by mood">
+              <ChoiceChip size="sm" selected={musicMoodFilter === "all"} onClick={() => setMusicMoodFilter("all")}>
                 All moods
-              </button>
+              </ChoiceChip>
               {availableMusicMoods.map((mood) => (
-                <button
-                  key={mood}
-                  type="button"
-                  onClick={() => setMusicMoodFilter(mood)}
-                  className={cn(
-                    "inline-flex h-8 items-center rounded-full border px-3 text-label font-medium transition-colors duration-fast ease-cv focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
-                    musicMoodFilter === mood
-                      ? "border-cv-accent/70 bg-cv-accent/6 shadow-[0_0_0_1px_var(--cv-gold-muted)] text-cv-text-primary"
-                      : "border-cv-border bg-cv-bg-card text-cv-text-secondary hover:border-cv-border-strong hover:text-cv-text-primary",
-                  )}
-                >
+                <ChoiceChip key={mood} size="sm" selected={musicMoodFilter === mood} onClick={() => setMusicMoodFilter(mood)} className="capitalize">
                   {mood}
-                </button>
+                </ChoiceChip>
               ))}
-            </div>
+            </ChipTrack>
             <div className="rounded-lg border border-cv-border bg-cv-bg-deep/50 p-3">
               <div className="flex items-center justify-between gap-3">
                 <div>
@@ -1299,7 +1287,9 @@ export function AvatarVideoForm({
                 onChange={(e) =>
                   setMusicSettings((current) => ({ ...current, volume: Number(e.target.value) / 100 }))
                 }
-                className="mt-3 w-full accent-cv-accent"
+                aria-label="Music volume"
+                className="cv-range mt-2"
+                style={{ "--cv-range-fill": `${(Math.round(musicSettings.volume * 100) / 60) * 100}%` } as React.CSSProperties}
               />
             </div>
             {isPipelineV2 ? (
@@ -1328,10 +1318,8 @@ export function AvatarVideoForm({
                     stopMusicPreview();
                   }}
                   className={cn(
-                    "flex w-full items-center justify-between gap-3 rounded-lg border p-4 text-left transition-colors duration-fast ease-cv focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
-                    musicId === null
-                      ? "border-cv-accent/70 bg-cv-accent/6 shadow-[0_0_0_1px_var(--cv-gold-muted)]"
-                      : "border-cv-border bg-cv-bg-card hover:border-cv-border-strong hover:bg-cv-bg-elevated",
+                    "flex w-full items-center justify-between gap-3 rounded-lg p-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
+                    selectableClasses(musicId === null),
                   )}
                 >
                   <span className="flex min-w-0 items-center gap-3">
@@ -1347,11 +1335,7 @@ export function AvatarVideoForm({
                       </span>
                     </span>
                   </span>
-                  {musicId === null ? (
-                    <span className="text-caption font-medium text-cv-accent">
-                      Selected
-                    </span>
-                  ) : null}
+                  {musicId === null ? <SelectedCheck className="shrink-0" /> : null}
                 </button>
               </li>
 
@@ -1363,10 +1347,8 @@ export function AvatarVideoForm({
                   <li
                     key={track.id}
                     className={cn(
-                      "flex w-full items-stretch gap-3 rounded-lg border p-4 text-left transition-colors duration-fast ease-cv sm:gap-4",
-                      selected
-                        ? "border-cv-accent/70 bg-cv-accent/6 shadow-[0_0_0_1px_var(--cv-gold-muted)]"
-                        : "border-cv-border bg-cv-bg-card hover:border-cv-border-strong hover:bg-cv-bg-elevated",
+                      "flex w-full items-stretch gap-3 rounded-lg p-4 text-left sm:gap-4",
+                      selectableClasses(selected),
                     )}
                   >
                     <button
@@ -1407,11 +1389,7 @@ export function AvatarVideoForm({
                           void toggleMusicPreview(track);
                         }}
                       />
-                      {selected ? (
-                        <span className="shrink-0 text-caption font-medium text-cv-accent">
-                          Selected
-                        </span>
-                      ) : null}
+                      {selected ? <SelectedCheck /> : null}
                     </div>
                   </li>
                 );
@@ -1482,6 +1460,10 @@ export function AvatarVideoForm({
         description="Spoken by the same model that animates your presenter, so the lips match the speech."
       >
         <div className="flex h-full min-h-0 flex-col gap-4">
+          {/* Delivery lives in the voice pickers (not the main form), same as the ElevenLabs picker. */}
+          <div className="rounded-lg border border-cv-border bg-cv-bg-deep/50 p-3 sm:p-4">
+            <VoiceDeliveryField value={voiceDeliveryStyle} onChange={onVoiceDeliveryChange} />
+          </div>
           <PrunaVoicePicker value={prunaVoice} onChange={setPrunaVoice} />
           <div className="sticky -bottom-4 -mx-4 -mb-4 mt-auto flex items-center justify-between gap-4 border-t border-cv-border bg-cv-bg-elevated px-4 py-3 sm:-bottom-5 sm:-mx-6 sm:-mb-5 sm:px-6 sm:py-4">
             <div className="min-w-0">

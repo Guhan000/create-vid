@@ -73,7 +73,8 @@ export const Composer = forwardRef<
         placeholder={placeholder}
         onKeyDown={onKeyDown}
         className={cn(
-          "block min-h-28 w-full resize-y rounded-t-md bg-transparent px-4 pb-2 pt-4 text-body-lg text-cv-text-primary placeholder:text-cv-text-tertiary focus:outline-none sm:px-5 sm:pt-5",
+          // Typed text stays 16px on phones (iOS zooms smaller inputs); only the placeholder shrinks there.
+          "block min-h-28 w-full resize-y rounded-t-md bg-transparent px-4 pb-2 pt-4 text-body-lg text-cv-text-primary placeholder:text-cv-text-tertiary focus:outline-none max-sm:placeholder:text-body sm:px-5 sm:pt-5",
           textareaClassName,
         )}
       />

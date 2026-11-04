@@ -86,11 +86,7 @@ import {
   TransitionPresetGrid,
   transitionChoiceLabel,
 } from "@/app/dashboard/components/create/TransitionPicker";
-import {
-  AUTO_TRANSITION_BY_MODE,
-  AUTO_TRANSITION_ID,
-  type TransitionSelectionId,
-} from "@/lib/remotion/transitions";
+import type { TransitionSelectionId } from "@/lib/remotion/transitions";
 import { getCaptionStyleById } from "@/lib/captions/styles";
 import {
   AutoDurationConfirm,
@@ -100,6 +96,7 @@ import {
 } from "@/app/dashboard/components/create/AutoDuration";
 import { estimateAutoDuration } from "@/app/dashboard/create/shared/estimate-duration";
 import { GENRE_CHOICE_COUNT, GenrePicker } from "@/app/dashboard/components/create/GenrePicker";
+import { motionPreviewIdFor, trackArtClass, transitionPreviewSrc } from "@/app/dashboard/components/create/setting-previews";
 import { TileRailArrows, tileRailClasses, useTileRail } from "@/app/dashboard/components/create/TileRail";
 import { genreSuggestsTrack, getVideoGenre, type VideoGenreChoice } from "@/lib/video-genres/catalog";
 import { captureEvent } from "@/lib/analytics/track";
@@ -124,8 +121,6 @@ const videoTypeMedia = (id: VideoTypeId): { video: string; image: string } => ({
   image: dashboardAssetUrl(`video-types/${id}.webp`),
 });
 const styleThumbSrc = (id: string): string => dashboardAssetUrl(`video-style/${id}.webp`);
-const transitionPreviewSrc = (id: string): string =>
-  dashboardAssetUrl(`transitions/${id}.gif`);
 const transformPreviewSrc = (id: string): string =>
   dashboardAssetUrl(`transforms/${id}.gif`);
 
@@ -194,21 +189,6 @@ function voiceRowClass(selected: boolean): string {
 /** Trailing check for a picker row; reserves its space so rows never shift. */
 function RowCheck({ selected }: { selected: boolean }): React.ReactElement {
   return selected ? <SelectedCheck className="shrink-0" /> : <span aria-hidden className="size-5 shrink-0" />;
-}
-
-/** Stable "album art" for a track: one of the mode gradient tokens, picked from its id. */
-const TRACK_ART = [
-  "bg-cv-mode-ai-film",
-  "bg-cv-mode-avatar",
-  "bg-cv-mode-gameplay",
-  "bg-cv-mode-talking-character",
-  "bg-cv-mode-ai-clip",
-  "bg-cv-mode-faceless",
-] as const;
-function trackArtClass(id: string): string {
-  let hash = 0;
-  for (const char of id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-  return TRACK_ART[hash % TRACK_ART.length];
 }
 
 /** Text tone inside a picker row (the key-light row keeps the same tones). */
@@ -310,27 +290,6 @@ function VoicePreviewButton({
   );
 }
 
-function ChoiceTitle({ children, selected = false }: { children: React.ReactNode; selected?: boolean }): React.ReactElement {
-  return (
-    <span
-      className={cn(
-        "block min-w-0 truncate px-1 text-body font-semibold",
-        selected ? "text-cv-text-primary" : "text-cv-text-primary",
-      )}
-    >
-      {children}
-    </span>
-  );
-}
-
-/** Gameplay game / clip choice: gold ring + check when chosen, quiet otherwise. */
-function gameplayChoiceClass(selected: boolean): string {
-  return cn(
-    "flex min-w-0 snap-start flex-col gap-2 rounded-md p-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
-    selectableClasses(selected),
-  );
-}
-
 export function FacelessVideoForm({
   mode = "faceless",
 }: {
@@ -390,6 +349,7 @@ export function FacelessVideoForm({
   );
   const [picker, setPicker] = useState<PickerKind | null>(null);
   const genreRail = useTileRail();
+  const gameRail = useTileRail();
   const styleRail = useTileRail();
   const toast = useToast();
   /** Picker to reopen when the language picker was opened from inside another one. */
@@ -999,12 +959,7 @@ export function FacelessVideoForm({
       : videoType;
   const showMotionRow = isPipelineV2 || (!isGameplay && (videoType === "moving" || videoType === "full_ai"));
   // Previews for the media cards (display only).
-  const motionPreviewId: string | null =
-    transitionPreset === AUTO_TRANSITION_ID
-      ? AUTO_TRANSITION_BY_MODE[transitionMode]
-      : transitionPreset === "off"
-        ? null
-        : transitionPreset;
+  const motionPreviewId = motionPreviewIdFor(transitionPreset, transitionMode);
   const captionPreviewBackground = getCaptionStyleById(captionId)?.preview.background ?? null;
 
   const canSubmit =
@@ -1259,53 +1214,67 @@ export function FacelessVideoForm({
             {isGameplay ? (
               <FormSection
                 title="Gameplay"
+                action={<TileRailArrows rail={gameRail} label="games" count={`${GAMEPLAY_GAMES.length} games`} />}
               >
-                <div className="space-y-4">
-                  <fieldset className="grid gap-2 max-sm:auto-cols-[40%] sm:grid-cols-2 lg:grid-cols-5 max-sm:cv-scroll-fade-x max-sm:grid-flow-col max-sm:snap-x max-sm:snap-mandatory max-sm:pb-1">
-                    <legend className="sr-only">Gameplay game</legend>
-                    {GAMEPLAY_GAMES.map((game) => {
-                      const selected = gameplayGameId === game.id;
-                      return (
-                        <button
-                          key={game.id}
-                          type="button"
-                          aria-pressed={selected}
-                          onClick={() => onGameplayGameChange(game.id)}
-                          className={gameplayChoiceClass(selected)}
-                        >
-                          <GameplayClipPreview
-                            clipId={game.clips[0]?.id ?? DEFAULT_GAMEPLAY_CLIP_ID}
-                            previewClassName="aspect-[9/16] h-44 w-auto max-w-full self-center sm:h-48 lg:h-52"
-                          />
-                          {selected ? <SelectedCheck className="absolute right-3 top-3" /> : null}
-                          <ChoiceTitle selected={selected}>{game.label}</ChoiceTitle>
-                        </button>
-                      );
-                    })}
-                  </fieldset>
+                {/* Game: one row of looping tiles; five equal columns (aligned with the clips) when there's room. */}
+                <div className="@container">
+                <div
+                  ref={gameRail.attach}
+                  className={cn(tileRailClasses, "@xl:grid @xl:grid-cols-5 @xl:overflow-visible")}
+                  role="radiogroup"
+                  aria-label="Gameplay game"
+                >
+                  {GAMEPLAY_GAMES.map((game) => (
+                    <OptionCard
+                      key={game.id}
+                      selected={gameplayGameId === game.id}
+                      onSelect={() => onGameplayGameChange(game.id)}
+                      labelPlacement="overlay"
+                      className="w-30 shrink-0 snap-start sm:w-33 @xl:w-auto"
+                      media={
+                        <GameplayClipPreview
+                          clipId={game.clips[0]?.id ?? DEFAULT_GAMEPLAY_CLIP_ID}
+                          previewClassName="aspect-[3/4] rounded-none border-0"
+                        />
+                      }
+                      title={game.label}
+                    />
+                  ))}
+                </div>
+                </div>
+                {selectedGameplayGame ? (
+                  <p className="mt-3 text-caption text-cv-text-tertiary">
+                    <span className="font-medium text-cv-text-secondary">{selectedGameplayGame.label}:</span>{" "}
+                    {selectedGameplayGame.description}
+                  </p>
+                ) : null}
 
-                  <fieldset className="grid gap-2 max-sm:auto-cols-[40%] sm:grid-cols-3 lg:grid-cols-5 max-sm:cv-scroll-fade-x max-sm:grid-flow-col max-sm:snap-x max-sm:snap-mandatory max-sm:pb-1">
-                    <legend className="sr-only">Gameplay video</legend>
-                    {(selectedGameplayGame?.clips ?? []).map((clip) => {
-                      const selected = gameplayClipId === clip.id;
-                      return (
-                        <button
-                          key={clip.id}
-                          type="button"
-                          aria-pressed={selected}
-                          onClick={() => setGameplayClipId(clip.id)}
-                          className={gameplayChoiceClass(selected)}
-                        >
-                          <GameplayClipPreview
-                            clipId={clip.id}
-                            previewClassName="aspect-[9/16] h-40 w-auto max-w-full self-center sm:h-44 lg:h-44"
-                          />
-                          {selected ? <SelectedCheck className="absolute right-3 top-3" /> : null}
-                          <ChoiceTitle selected={selected}>{clip.label}</ChoiceTitle>
-                        </button>
-                      );
-                    })}
-                  </fieldset>
+                {/* Clip: five equal tiles that fill the row (they swipe when the form is narrow). */}
+                <div className="@container mt-5">
+                  <div className="mb-2 flex items-baseline justify-between gap-3">
+                    <span className="text-label font-medium text-cv-text-primary">Clip</span>
+                    <span className="truncate text-caption text-cv-text-tertiary">
+                      {(selectedGameplayGame?.clips ?? []).length} clips from {selectedGameplayGame?.label ?? "this game"}
+                    </span>
+                  </div>
+                  <div
+                    className={cn(tileRailClasses, "@xl:grid @xl:grid-cols-5 @xl:overflow-visible")}
+                    role="radiogroup"
+                    aria-label="Gameplay video"
+                  >
+                    {(selectedGameplayGame?.clips ?? []).map((clip) => (
+                      <OptionCard
+                        key={clip.id}
+                        selected={gameplayClipId === clip.id}
+                        onSelect={() => setGameplayClipId(clip.id)}
+                        labelPlacement="overlay"
+                        className="w-28 shrink-0 snap-start @xl:w-auto"
+                        media={<GameplayClipPreview clipId={clip.id} previewClassName="aspect-[4/5] rounded-none border-0" />}
+                        title={clip.label}
+                        meta={`0:${String(clip.durationSeconds).padStart(2, "0")}`}
+                      />
+                    ))}
+                  </div>
                 </div>
               </FormSection>
             ) : null}

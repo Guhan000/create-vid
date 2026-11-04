@@ -125,7 +125,11 @@ links in body copy. Budget: under 10% of any screen.
   columns (best for, length, resolution, live price) above a 672px container, stacked rows below it.
 - AI Film ("B1"): References (list layout: thumb, role, name per row) and Sound side by side from a 672px container,
   then Style, then one "Output" row (dialogue language, quality, captions) that wraps with `auto-fit`.
-  AI Clip ("C1"): Length is one row (label, slider, value); frames and references are one row of 108–112px squares. Free numeric ranges use the `cv-range` slider (gold fill via `--cv-range-fill`).
+  AI Clip ("C1"): Length is one row (label, slider, value); frames and references are one row of 108–112px squares.
+- UGC / 3D Character / Gameplay follow the same shape: Composer toolbar (aspect, length, language), image-tile rails
+  for creators (UGC), story looks (3D) and games (Gameplay, with a row of small 9:16 clip tiles under it), the quality
+  toggle inline under the first section, and the four preview cards (Voice, Music, Captions, Motion) from
+  `create/setting-previews.ts`. Story cast is two columns from a 576px container, with a dashed "add" slot. Free numeric ranges use the `cv-range` slider (gold fill via `--cv-range-fill`).
 - All formats: a bordered button the height of the chip tray (icon-only on phones) opens the formats dialog; the
   current format gets the selected-tile recipe (gold ring + check).
 - Suggestions/actions (e.g. Home idea chips) are dashed outline buttons, never styled like a choice.
