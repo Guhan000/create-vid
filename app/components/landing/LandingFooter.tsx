@@ -51,7 +51,7 @@ const columns: FooterColumn[] = [
   {
     h: "Resources",
     links: [
-      { label: "How it works", href: "/#how-it-works" },
+      { label: "Styles and captions", href: "/#styles" },
       { label: "Pricing", href: "/#pricing" },
       { label: "FAQ", href: "/#faq" },
       { label: "Support", href: "mailto:support@creatvid.com" },

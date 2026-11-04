@@ -6,7 +6,7 @@ import { Captions, FileText, Gamepad2, Mic } from "lucide-react";
 // static under reduced motion. Timings share the landing pipeline's 6s cycle.
 
 const CYCLE = 6;
-/** Beam centre reaches station i (of 4) at this delay; see LandingPipeline. */
+/** Beam centre reaches station i (of 4) at this delay. */
 function litDelay(i: number): string {
   const f = ((i / 3) * 100 + 12.5) / 125;
   return `${(f * CYCLE - 0.5).toFixed(2)}s`;

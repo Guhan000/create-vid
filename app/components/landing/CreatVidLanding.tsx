@@ -1,20 +1,15 @@
 import { LoginPopupProvider } from "../LoginPopupProvider";
 import { LandingAutopilot } from "./LandingAutopilot";
-import { LandingCaptions } from "./LandingCaptions";
-import { LandingCompare } from "./LandingCompare";
 import { LandingCTA } from "./LandingCTA";
 import { LandingFAQ } from "./LandingFAQ";
 import { LandingFeatures } from "./LandingFeatures";
 import { LandingFooter } from "./LandingFooter";
 import { LandingHeader } from "./LandingHeader";
 import { LandingHero } from "./LandingHero";
-import { LandingHowItWorks } from "./LandingHowItWorks";
 import { LandingLanguages } from "./LandingLanguages";
-import { LandingPipeline } from "./LandingPipeline";
+import { LandingLooks } from "./LandingLooks";
 import { LandingPricing } from "./LandingPricing";
 import { LandingProductShot } from "./LandingProductShot";
-import { LandingSound } from "./LandingSound";
-import { LandingStyles } from "./LandingStyles";
 import { LandingUseCases } from "./LandingUseCases";
 
 /** Wraps a below-the-fold section so the browser skips it until it nears the viewport. */
@@ -42,16 +37,11 @@ export function CreatVidLanding(): React.ReactElement {
         <LandingProductShot />
         {/* Logo strip ("Trusted by 40,000+") and stats band ("40M+ videos") are off until
             the claims are real - see docs/redesign/REDESIGN_PLAN.md §7. */}
-        <Deferred h={620}><LandingPipeline /></Deferred>
         <Deferred h={1100}><LandingFeatures /></Deferred>
-        <Deferred h={720}><LandingStyles /></Deferred>
-        <Deferred h={900}><LandingCaptions /></Deferred>
+        <Deferred h={760}><LandingLooks /></Deferred>
         <Deferred h={1000}><LandingLanguages /></Deferred>
-        <Deferred h={820}><LandingSound /></Deferred>
-        <Deferred h={760}><LandingHowItWorks /></Deferred>
         <Deferred h={640}><LandingAutopilot /></Deferred>
         <Deferred h={760}><LandingUseCases /></Deferred>
-        <Deferred h={620}><LandingCompare /></Deferred>
         <Deferred h={1450}><LandingPricing /></Deferred>
         <Deferred h={760}><LandingFAQ /></Deferred>
         <Deferred h={560}><LandingCTA /></Deferred>
