@@ -1,7 +1,6 @@
 "use client";
 
 import { Button } from "@/app/components/ui/Button";
-import { Card } from "@/app/components/ui/Card";
 import { EmptyState } from "@/app/components/ui/EmptyState";
 import { Section } from "@/app/components/ui/layout/Page";
 import { PipelineSteps } from "@/app/dashboard/components/shared/PipelineSteps";
@@ -9,6 +8,7 @@ import { modeMeta } from "@/app/dashboard/components/shared/modes";
 import { VideoTile, VideoTileGrid } from "@/app/dashboard/components/shared/VideoTile";
 import type { VideoHistoryItem } from "@/app/dashboard/history/types";
 import { displayTitle, formatRelative, useVideoHistory } from "@/app/dashboard/history/useVideoHistory";
+import { cn } from "@/lib/utils";
 import { ArrowRight, Film, Plus } from "lucide-react";
 import Link from "next/link";
 
@@ -24,34 +24,57 @@ export function HomeProjects({ initialItems, initialNow }: { initialItems: Video
     <>
       {running.length > 0 ? (
         <Section title="In progress">
-          <div className="flex flex-col gap-3">
+          <ul className="divide-y divide-cv-border border-y border-cv-border">
             {running.map((item) => (
-              <Card key={item.id} tone="surface" className="flex flex-col gap-4">
-                <div className="flex min-w-0 items-center justify-between gap-4">
+              <li
+                key={item.id}
+                className="flex flex-col gap-4 py-4 lg:flex-row lg:items-center lg:gap-10"
+              >
+                <div className="flex min-w-0 items-center gap-3 lg:w-80 lg:shrink-0">
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "relative h-14 w-10 shrink-0 overflow-hidden rounded-sm shadow-[inset_0_0_0_1px_var(--cv-border)]",
+                      modeMeta[item.generatorFamily]?.gradientClass ?? "bg-cv-bg-card",
+                    )}
+                  >
+                    {item.thumbnailUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element -- R2-hosted thumbnails, already sized
+                      <img src={item.thumbnailUrl} alt="" loading="lazy" decoding="async" className="absolute inset-0 size-full object-cover" />
+                    ) : null}
+                  </span>
                   <div className="min-w-0">
-                    <p className="truncate text-body font-semibold text-cv-text-primary">{displayTitle(item)}</p>
-                    <p className="text-caption text-cv-text-tertiary">
+                    <p className="truncate text-body font-semibold text-cv-text-primary" title={displayTitle(item)}>
+                      {displayTitle(item)}
+                    </p>
+                    <p className="truncate text-caption text-cv-text-tertiary">
                       {modeMeta[item.generatorFamily]?.label ?? "Video"} · started {formatRelative(item.createdAt, relativeNow)}
                     </p>
                   </div>
                 </div>
-                <PipelineSteps status={item.status} currentStep={item.currentStep} family={item.generatorFamily}
-                  queue={item.queue} now={relativeNow} />
-              </Card>
+                <PipelineSteps
+                  status={item.status}
+                  currentStep={item.currentStep}
+                  family={item.generatorFamily}
+                  queue={item.queue}
+                  now={relativeNow}
+                  className="min-w-0 flex-1"
+                />
+              </li>
             ))}
-          </div>
+          </ul>
         </Section>
       ) : null}
 
       <Section
-        title="Recent projects"
+        title="Recent"
         action={
           recent.length > 0 ? (
             <Link
               href="/dashboard/history"
               className="inline-flex items-center gap-1 rounded-sm text-label font-medium text-cv-text-secondary transition-colors duration-fast hover:text-cv-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent"
             >
-              View all
+              All projects
               <ArrowRight className="size-3.5" aria-hidden />
             </Link>
           ) : null

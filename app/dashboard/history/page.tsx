@@ -17,8 +17,9 @@ export default async function ProjectsPage(): Promise<React.ReactElement> {
   return (
     <PageContainer>
       <PageHeader
+        className="relative z-header bg-cv-bg-deep"
         title="Projects"
-        description="Every video you've generated. Videos that are still generating update live."
+        description="Every video you've made. Anything still generating updates live."
       />
       <ProjectsView initialItems={items} initialNow={initialNow} />
     </PageContainer>

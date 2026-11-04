@@ -226,7 +226,7 @@ export function SchedulePostDashboard({ initialData, initialNotice = null }: { i
   }, []);
 
   const postButton = <button type="button" onClick={resetModal} disabled={data.videos.length === 0 || !hasVisibleAccount}
-    className={buttonClasses({ variant: "primary" })}><Plus /> Post video</button>;
+    className={buttonClasses({ variant: "primary" })}><Plus /> Schedule a video</button>;
   const notice = message ? <Alert tone={messageIsSuccess ? "success" : "danger"} title={<span className="break-words">{message}</span>}
     className="flex-row items-start sm:items-center [&>div:last-child]:pl-0"
     action={<IconButton aria-label="Dismiss" size="sm" onClick={() => setMessage(null)}><X /></IconButton>} /> : null;
@@ -234,10 +234,16 @@ export function SchedulePostDashboard({ initialData, initialNotice = null }: { i
   return (
     <div className="cv-scrollbar-dashboard -mx-[var(--cv-gutter,0px)] -mt-[var(--cv-gutter-top,0px)] min-h-0 flex-1 overflow-y-auto px-[var(--cv-gutter,0px)] pt-[var(--cv-gutter-top,0px)]">
       <div className="mx-auto flex w-full max-w-page flex-col gap-6 pb-12">
-        <header className="flex flex-col gap-3 border-b border-cv-border pb-4 sm:flex-row sm:items-end sm:justify-between">
+        <header className="flex flex-col gap-4 border-b border-cv-border pb-5 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0">
-            <h1 className="font-display text-page-title font-semibold tracking-[-0.02em] text-cv-text-primary">Schedule post</h1>
-            <p className="mt-1 max-w-[60ch] text-body text-cv-text-secondary">Publish one completed video to one or several connected channels.</p>
+            <h1 className="font-display text-page-title font-semibold tracking-[-0.02em] text-cv-text-primary">Schedule</h1>
+            <p className="mt-1 max-w-[60ch] text-body text-cv-text-secondary">Publish finished videos to one or several connected channels.</p>
+            <dl aria-label="Publishing summary" className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-body">
+              <SummaryStat label="upcoming" value={stats.upcoming} />
+              <SummaryStat label="published" value={stats.published} />
+              <SummaryStat label={stats.attention === 1 ? "needs attention" : "need attention"} value={stats.attention} tone={stats.attention > 0 ? "danger" : undefined} />
+              <SummaryStat label={stats.channels === 1 ? "channel" : "channels"} value={stats.channels} />
+            </dl>
           </div>
           <div className="flex shrink-0 items-center gap-3">
             {isPending && !modalOpen ? <span role="status" className="inline-flex items-center gap-2 text-caption text-cv-text-tertiary"><Loader2 aria-hidden className="size-3.5 animate-spin" />Updating…</span> : null}
@@ -247,29 +253,23 @@ export function SchedulePostDashboard({ initialData, initialNotice = null }: { i
 
         {!modalOpen ? notice : null}
 
-        <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <StatTile label="Upcoming" value={stats.upcoming} hint="Scheduled or processing" />
-          <StatTile label="Published" value={stats.published} hint="Live on at least one channel" />
-          <StatTile label="Needs attention" value={stats.attention} hint="Failed destinations" tone={stats.attention > 0 ? "danger" : undefined} />
-          <StatTile label="Channels" value={stats.channels} hint="Connected accounts" />
-        </dl>
-
         {data.videos.length === 0 ? <Alert tone="info" title="No finished videos yet"
           action={<ButtonLink href="/dashboard/create" size="sm" variant="secondary" icon={<Plus />}>Create a video</ButtonLink>}>
           Completed renders show up here automatically, ready to schedule.
         </Alert> : null}
         {data.videos.length > 0 && !hasVisibleAccount ? <Alert tone="info" title="Connect a channel to start scheduling">
-          Pick a platform under Connected apps. You can post to several channels at once.
+          Pick a platform under Channels. You can post to several channels at once.
         </Alert> : null}
 
-        <ConnectedApps data={data} pending={isPending} busyKey={busyKey}
-          onDisconnect={(account) => askConfirm({ kind: "disconnect", account })} />
-        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
-          <ScheduleCalendar month={month} postsByDay={postsByDay} videosById={videosById} onOpenPost={setDetailPostId}
+        {/* xl: calendar on the left, Channels + History stacked in a 380px rail. Below xl: Channels, Calendar, History. */}
+        <div className="grid gap-x-10 gap-y-12 xl:grid-cols-[minmax(0,1fr)_380px] xl:grid-rows-[auto_1fr]">
+          <ConnectedApps data={data} pending={isPending} busyKey={busyKey} className="xl:col-start-2 xl:row-start-1"
+            onDisconnect={(account) => askConfirm({ kind: "disconnect", account })} />
+          <ScheduleCalendar className="xl:col-start-1 xl:row-span-2 xl:row-start-1" month={month} postsByDay={postsByDay} videosById={videosById} onOpenPost={setDetailPostId}
             onPrevious={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}
             onNext={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}
             onToday={() => setMonth(new Date(new Date().getFullYear(), new Date().getMonth(), 1))} />
-          <PublishingHistory posts={data.scheduledPosts} videosById={videosById} pending={isPending} busyKey={busyKey}
+          <PublishingHistory className="xl:col-start-2 xl:row-start-2" posts={data.scheduledPosts} videosById={videosById} pending={isPending} busyKey={busyKey}
             onCancel={(id) => askConfirm({ kind: "cancel", postId: id })} onRetry={onRetry} onOpenPost={setDetailPostId} />
         </div>
       </div>
@@ -407,11 +407,11 @@ function TimeZoneSelect({ value, onChange }: { value: string; onChange: (zone: s
   </select>;
 }
 
-function StatTile({ label, value, hint, tone }: { label: string; value: number; hint: string; tone?: "danger" }): React.ReactElement {
-  return <div className={cn("rounded-lg border bg-cv-bg-surface px-4 py-3", tone === "danger" ? "border-cv-danger/30" : "border-cv-border")}>
-    <dt className="text-caption font-medium text-cv-text-tertiary">{label}</dt>
-    <dd className={cn("mt-1 font-mono text-page-title font-semibold tabular-nums", tone === "danger" ? "text-cv-danger" : "text-cv-text-primary")}>{value}</dd>
-    <dd className="truncate text-caption text-cv-text-tertiary">{hint}</dd>
+/** One figure in the header's summary line: "4 upcoming". Reads as a sentence, not a row of stat boxes. */
+function SummaryStat({ label, value, tone }: { label: string; value: number; tone?: "danger" }): React.ReactElement {
+  return <div className="flex flex-row-reverse items-baseline gap-1.5">
+    <dt className={tone === "danger" ? "text-cv-danger" : "text-cv-text-secondary"}>{label}</dt>
+    <dd className={cn("font-mono font-semibold tabular-nums", tone === "danger" ? "text-cv-danger" : "text-cv-text-primary")}>{value}</dd>
   </div>;
 }
 

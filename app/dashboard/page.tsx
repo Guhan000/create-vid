@@ -40,31 +40,31 @@ export default async function DashboardPage(): Promise<React.ReactElement> {
   const initialNow = serverRenderedAt();
 
   return (
-    <PageContainer className="gap-10">
-      <section aria-labelledby="home-title" className="flex flex-col gap-5">
-        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+    <PageContainer className="gap-12">
+      <section aria-labelledby="home-title" className="flex flex-col gap-6 pt-2 sm:pt-4">
+        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
           <div className="min-w-0">
+            <p className="text-body text-cv-text-secondary">
+              Welcome back{name ? `, ${name}` : ""}
+            </p>
             <h1
               id="home-title"
-              className="text-balance font-display text-page-title font-semibold tracking-[-0.02em] text-cv-text-primary"
+              className="mt-1 text-balance font-display text-page-title font-semibold tracking-[-0.025em] text-cv-text-primary sm:text-stat"
             >
-              Welcome back{name ? `, ${name}` : ""}
-            </h1>
-            <p className="mt-1 text-body-lg text-cv-text-secondary">
               What are we making today?
-            </p>
+            </h1>
           </div>
           {scheduledCount > 0 ? (
             <Link
               href="/dashboard/schedule-post"
-              className="group inline-flex items-center gap-2 rounded-full border border-cv-border px-3 py-1.5 text-label text-cv-text-secondary transition-colors duration-fast ease-cv hover:border-cv-border-strong hover:text-cv-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent"
+              className="group inline-flex h-8 items-center gap-2 rounded-full bg-cv-bg-surface px-3 text-label text-cv-text-secondary shadow-[inset_0_0_0_1px_var(--cv-border)] transition-[color,box-shadow] duration-fast ease-cv hover:text-cv-text-primary hover:shadow-[inset_0_0_0_1px_var(--cv-border-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent"
             >
               <span aria-hidden className="size-1.5 rounded-full bg-cv-accent" />
               <span>
                 <span className="font-mono tabular-nums text-cv-text-primary">{scheduledCount}</span>{" "}
                 {scheduledCount === 1 ? "post" : "posts"} scheduled
               </span>
-              <ArrowRight className="size-3.5 transition-transform duration-fast ease-cv group-hover:translate-x-0.5" aria-hidden />
+              <ArrowRight className="size-3.5 transition-transform duration-fast ease-cv group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden />
             </Link>
           ) : null}
         </div>
