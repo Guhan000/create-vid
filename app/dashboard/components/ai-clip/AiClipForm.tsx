@@ -1,7 +1,8 @@
 "use client";
 
 import { requestAiClipGeneration } from "@/app/dashboard/create/ai-clip/actions";
-import { FrameSlot, ReferenceSlots, type ReferenceImage, type UploadedImage } from "@/app/dashboard/components/create/ReferenceSlots";
+import { FrameSlot, ReferenceSlots, RIGHTS_NOTE, type ReferenceImage, type UploadedImage } from "@/app/dashboard/components/create/ReferenceSlots";
+import { Composer, ComposerCounter, ComposerIdeas, PrefillNotice } from "@/app/dashboard/components/create/Composer";
 import { AspectLabel, FormSection, GenerateBar, SegmentedControl } from "@/app/dashboard/components/create/ui";
 import { useCreditBalance } from "@/app/dashboard/components/create/useCreditBalance";
 import { ASPECT_RATIOS, type AspectRatioId } from "@/app/dashboard/components/faceless/constants";
@@ -20,9 +21,9 @@ import {
 import type { AiClipPrefill } from "@/lib/ai-clip/prefill";
 import type { AiClipResolution } from "@/lib/ai-clip/settings";
 import { captureEvent } from "@/lib/analytics/track";
-import { AlertTriangle, Film, RotateCcw, Sparkles, X } from "lucide-react";
+import { AlertTriangle, Film, RotateCcw } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useId, useState, useTransition } from "react";
+import { useId, useRef, useState, useTransition } from "react";
 
 const NO_CREDITS_BILLING_PATH = "/dashboard/billing?notice=no-credits";
 const IDEAS: { label: string; prompt: string }[] = [
@@ -48,6 +49,7 @@ const toUploaded = (ref: { objectKey: string; url: string } | null): UploadedIma
 export function AiClipForm({ prefill }: { prefill: AiClipPrefill | null }): React.ReactElement {
   const router = useRouter();
   const promptId = useId();
+  const promptRef = useRef<HTMLTextAreaElement>(null);
   const promptHintId = useId();
   const lengthId = useId();
   const creditBalance = useCreditBalance();
@@ -83,8 +85,10 @@ export function AiClipForm({ prefill }: { prefill: AiClipPrefill | null }): Reac
     : uploading
       ? "Waiting for your images to finish uploading…"
       : imageProblem;
-  const hint = message?.text ?? blocker;
-  const hintTone = message?.tone ?? (imageProblem && !uploading && prompt.trim().length >= 3 ? "error" : "muted");
+  // Only status and errors show in the Generate bar (no "why it's disabled" hints, like Faceless);
+  // image problems are explained in the Images section.
+  const hint = message?.text ?? null;
+  const hintTone = message?.tone ?? "muted";
 
   function chooseModel(id: typeof modelId): void {
     const next = getAiClipModel(id);
@@ -157,118 +161,114 @@ export function AiClipForm({ prefill }: { prefill: AiClipPrefill | null }): Reac
 
   return (
     <>
-      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-        <div className="mx-auto grid min-h-0 w-full max-w-workspace flex-1 grid-cols-1 gap-8 xl:grid-cols-[minmax(0,1fr)_360px]">
-          <div className="cv-scrollbar-dashboard min-h-0 flex-1 basis-0 overflow-y-auto overflow-x-hidden px-1">
-            <div className="mx-auto w-full max-w-3xl">
+      {/* One scroll for the whole page (scrollbar on the stage edge), like Faceless; the preview rail stays put. */}
+      <div className="cv-scrollbar-dashboard relative -mx-[var(--cv-gutter)] min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-[var(--cv-gutter)]">
+        <div className="mx-auto grid w-full max-w-workspace grid-cols-1 items-start gap-8 xl:grid-cols-[minmax(0,1fr)_320px] xl:gap-10">
+          <div className="min-w-0 px-1">
               {prefill ? (
-                <div className="mb-4 flex flex-wrap items-start gap-3 rounded-lg border border-cv-gold-muted bg-cv-accent-wash p-4">
-                  <span className="flex size-9 shrink-0 items-center justify-center rounded-md border border-cv-border bg-cv-bg-card text-cv-accent">
-                    {prefill.mode === "retry" ? <RotateCcw className="size-4" aria-hidden /> : <Film className="size-4" aria-hidden />}
-                  </span>
-                  <div className="min-w-[12rem] flex-1">
-                    <p className="text-body font-semibold text-cv-text-primary">
-                      {prefill.mode === "retry" ? "Trying again with the same settings" : "Another clip from the same setup"}
-                    </p>
-                    <p className="text-caption text-cv-text-secondary">Model, prompt and images are filled in. Change anything before you generate.</p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => router.replace("/dashboard/create/ai-clip")}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1.5 text-label font-medium text-cv-text-secondary transition-colors duration-fast ease-cv hover:bg-cv-bg-card hover:text-cv-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent max-sm:ml-10"
-                  >
-                    <X className="size-3.5" aria-hidden />
-                    Start fresh
-                  </button>
-                </div>
+                <PrefillNotice
+                  icon={prefill.mode === "retry" ? <RotateCcw /> : <Film />}
+                  title={prefill.mode === "retry" ? "Trying again with the same settings" : "Another clip from the same setup"}
+                  description="Model, prompt and images are filled in. Change anything before you generate."
+                  onStartFresh={() => router.replace("/dashboard/create/ai-clip")}
+                />
               ) : null}
 
-              <FormSection title="Your clip" required hint="Dialogue in quotes · AUDIO: for sound" hintId={promptHintId}>
-                <label className="block" htmlFor={promptId}>
-                  <span className="sr-only">Clip prompt</span>
-                  <textarea
-                    id={promptId}
-                    value={prompt}
-                    onChange={(event) => {
-                      setPrompt(event.target.value);
-                      if (message?.tone === "error") setMessage(null);
+              <section aria-label="Clip prompt" className="pb-6">
+                <Composer
+                  ref={promptRef}
+                  id={promptId}
+                  value={prompt}
+                  onChange={(next) => {
+                    setPrompt(next);
+                    if (message?.tone === "error") setMessage(null);
+                  }}
+                  maxLength={AI_CLIP_PROMPT_MAX}
+                  rows={4}
+                  required
+                  ariaLabel="Clip prompt"
+                  ariaDescribedBy={promptHintId}
+                  placeholder="Describe the shot: who or what, the action, the setting and the camera. Put dialogue in quotes."
+                  textareaClassName="min-h-32"
+                  toolbar={
+                    <>
+                      <SegmentedControl
+                        size="sm"
+                        ariaLabel="Aspect ratio"
+                        options={ASPECT_RATIOS.map((ratio) => ({ id: ratio.id, label: <AspectLabel id={ratio.id} label={ratio.label} />, disabled: aspectFromImage }))}
+                        value={aspect}
+                        onChange={setAspect}
+                      />
+                      <SegmentedControl
+                        size="sm"
+                        ariaLabel="Resolution"
+                        options={model.resolutions.map((res) => ({ id: res, label: res }))}
+                        value={effectiveResolution}
+                        onChange={setResolution}
+                      />
+                      {aspectFromImage ? (
+                        <span className="px-1 text-caption text-cv-text-tertiary">Aspect follows your start frame</span>
+                      ) : null}
+                    </>
+                  }
+                  trailing={<ComposerCounter length={prompt.length} max={AI_CLIP_PROMPT_MAX} />}
+                />
+                <p id={promptHintId} className="mt-2 text-caption text-cv-text-tertiary">
+                  Put dialogue in quotes, and start a line with AUDIO: to direct the sound.
+                </p>
+                <div className="mt-3">
+                  <ComposerIdeas
+                    ideas={IDEAS}
+                    onPick={(next) => {
+                      setPrompt(next);
+                      promptRef.current?.focus();
                     }}
-                    maxLength={AI_CLIP_PROMPT_MAX}
-                    rows={4}
-                    required
-                    aria-describedby={promptHintId}
-                    placeholder="Describe the shot: who or what, the action, the setting and the camera. Put dialogue in quotes."
-                    className="min-h-[130px] w-full resize-y rounded-md border border-cv-border bg-cv-bg-deep px-4 py-3 text-body-lg text-cv-text-primary transition-[border-color,box-shadow] duration-fast ease-cv placeholder:text-cv-text-tertiary hover:border-cv-border-strong focus:border-cv-border-strong focus:shadow-glow focus:outline-none"
                   />
-                </label>
-                <div className="mt-3 flex flex-wrap items-center gap-2">
-                  <span className="text-caption text-cv-text-tertiary">Try:</span>
-                  {IDEAS.map((idea) => (
-                    <button
-                      key={idea.label}
-                      type="button"
-                      onClick={() => setPrompt(idea.prompt)}
-                      className="cv-hit inline-flex items-center gap-1.5 rounded-full border border-cv-border bg-cv-bg-card px-3 py-1.5 text-label font-medium text-cv-text-secondary transition-colors duration-fast ease-cv hover:border-cv-border-strong hover:text-cv-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent"
-                    >
-                      <Sparkles className="size-3.5 text-cv-accent" aria-hidden />
-                      {idea.label}
-                    </button>
-                  ))}
                 </div>
-              </FormSection>
+              </section>
 
               <FormSection title="Model" hint="Every model makes its own sound">
                 <ModelPicker models={AI_CLIP_MODELS} value={model} onChange={chooseModel} seconds={seconds} resolution={effectiveResolution} />
               </FormSection>
 
-              <FormSection title="Length & format">
-                <div className="space-y-2">
-                  <div className="flex items-baseline justify-between">
-                    <label htmlFor={lengthId} className="text-label font-medium text-cv-text-primary">Length</label>
-                    <span className="font-mono text-label font-semibold tabular-nums text-cv-text-primary">{seconds}s</span>
-                  </div>
-                  <input
-                    id={lengthId}
-                    type="range"
-                    min={1}
-                    max={15}
-                    step={1}
-                    value={seconds}
-                    onChange={(event) => setSeconds(Number(event.target.value))}
-                    aria-valuetext={`${seconds} seconds`}
-                    className="h-2 w-full cursor-pointer accent-cv-accent"
-                  />
-                  <div className="flex justify-between font-mono text-caption tabular-nums text-cv-text-tertiary" aria-hidden>
-                    <span>1s</span><span>5s</span><span>10s</span><span>15s</span>
-                  </div>
-                  {trimmed ? (
-                    <p className="text-caption text-cv-text-secondary">
-                      {model.label} makes clips of at least {model.minSeconds}s. It&apos;s made at {generatedSeconds}s and trimmed to {seconds}s (priced at {generatedSeconds}s, plus a small trim charge).
-                    </p>
-                  ) : null}
-                </div>
-                <div className="mt-5 grid gap-3 sm:grid-cols-2 sm:gap-4">
-                  <div className="min-w-0 space-y-2">
-                    <span className="block text-label font-medium text-cv-text-primary">Resolution</span>
-                    <SegmentedControl
-                      ariaLabel="Resolution"
-                      options={model.resolutions.map((res) => ({ id: res, label: res }))}
-                      value={effectiveResolution}
-                      onChange={setResolution}
+              {/* Length: one row (label, slider, value) instead of a full section. */}
+              <section className="border-t border-cv-border py-6">
+                <div className="flex items-center gap-4">
+                  <h2 className="shrink-0 font-sans text-section font-semibold tracking-[-0.01em] text-cv-text-primary">
+                    <label htmlFor={lengthId}>Length</label>
+                  </h2>
+                  <div className="min-w-0 flex-1 pt-1">
+                    <input
+                      id={lengthId}
+                      type="range"
+                      min={1}
+                      max={15}
+                      step={1}
+                      value={seconds}
+                      onChange={(event) => setSeconds(Number(event.target.value))}
+                      aria-valuetext={`${seconds} seconds`}
+                      className="cv-range block"
+                      style={{ "--cv-range-fill": `${((seconds - 1) / 14) * 100}%` } as React.CSSProperties}
                     />
+                    {/* Ticks sit under the thumb's real position (the thumb travels 9px in from each end). */}
+                    <div className="relative h-4 font-mono text-caption tabular-nums text-cv-text-tertiary" aria-hidden>
+                      {[1, 5, 10, 15].map((tick) => (
+                        <span key={tick} className="absolute top-0 -translate-x-1/2" style={{ left: `calc(9px + (100% - 18px) * ${(tick - 1) / 14})` }}>
+                          {tick}s
+                        </span>
+                      ))}
+                    </div>
                   </div>
-                  <div className="min-w-0 space-y-2">
-                    <span className="block text-label font-medium text-cv-text-primary">Aspect ratio</span>
-                    <SegmentedControl
-                      ariaLabel="Aspect ratio"
-                      options={ASPECT_RATIOS.map((ratio) => ({ id: ratio.id, label: <AspectLabel id={ratio.id} label={ratio.label} />, disabled: aspectFromImage }))}
-                      value={aspect}
-                      onChange={setAspect}
-                    />
-                    {aspectFromImage ? <p className="text-caption text-cv-text-tertiary">Follows your start frame.</p> : null}
-                  </div>
+                  <span className="w-11 shrink-0 text-right font-mono text-section font-semibold tabular-nums text-cv-text-primary" aria-hidden>
+                    {seconds}s
+                  </span>
                 </div>
-              </FormSection>
+                {trimmed ? (
+                  <p className="mt-3 text-pretty text-caption text-cv-text-secondary">
+                    {model.label} makes clips of at least {model.minSeconds}s. It&apos;s made at {generatedSeconds}s and trimmed to {seconds}s (priced at {generatedSeconds}s, plus a small trim charge).
+                  </p>
+                ) : null}
+              </section>
 
               {supportsImages || hasImages ? (
                 <FormSection
@@ -281,61 +281,70 @@ export function AiClipForm({ prefill }: { prefill: AiClipPrefill | null }): Reac
                       : "Start the clip from a frame of your own."}
                 >
                   {imageProblem && !uploading ? (
-                    <div role="alert" className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-cv-danger/30 bg-cv-danger/8 p-3">
+                    <div role="alert" className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-cv-danger/30 bg-cv-danger/8 p-3">
                       <AlertTriangle className="size-4 shrink-0 text-cv-danger" aria-hidden />
-                      <p className="min-w-[12rem] flex-1 text-caption text-cv-danger">{imageProblem}</p>
+                      <p className="min-w-[12rem] flex-1 text-pretty text-caption text-cv-danger">{imageProblem}</p>
                       <button
                         type="button"
                         onClick={removeUnsupportedImages}
-                        className="rounded-md px-2 py-1 text-label font-medium text-cv-text-primary transition-colors duration-fast hover:bg-cv-bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent"
+                        className="cv-hit relative inline-flex h-8 items-center rounded-md border border-cv-border-strong px-2.5 text-label font-medium text-cv-text-primary transition-colors duration-fast ease-cv hover:bg-cv-bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent max-sm:ml-7 pointer-coarse:h-9"
                       >
                         Remove what {model.label} can&apos;t use
                       </button>
                     </div>
                   ) : null}
-                  {model.images.start || startFrame || endFrame ? (
-                    <div className="grid grid-cols-2 gap-3 sm:max-w-md">
-                      <FrameSlot
-                        label="Start frame"
-                        hint="The clip opens on this image"
-                        value={startFrame}
-                        onChange={onStartFrame}
-                        disabled={!model.images.start || framesBlockedByRefs}
-                        disabledReason={framesBlockedByRefs ? "Remove references to use frames" : `${model.label} doesn't take frames`}
-                        onBusyChange={(start) => setBusy((b) => (b.start === start ? b : { ...b, start }))}
-                      />
-                      {model.images.end || endFrame ? (
+                  {/* One row of same-size squares: start frame, end frame, then references. Wraps on phones. */}
+                  <div className="flex flex-wrap items-start gap-3">
+                    {model.images.start || startFrame || endFrame ? (
+                      <>
                         <FrameSlot
-                          label="End frame"
-                          hint="The clip lands on this image"
-                          value={endFrame}
-                          onChange={setEndFrame}
-                          disabled={!model.images.end || !startFrame || framesBlockedByRefs}
-                          disabledReason={framesBlockedByRefs ? "Remove references to use frames" : !startFrame ? "Add a start frame first" : `${model.label} doesn't take an end frame`}
-                          onBusyChange={(end) => setBusy((b) => (b.end === end ? b : { ...b, end }))}
+                          label="Start frame"
+                          hint="Clip opens on it"
+                          value={startFrame}
+                          onChange={onStartFrame}
+                          disabled={!model.images.start || framesBlockedByRefs}
+                          disabledReason={framesBlockedByRefs ? "Remove references first" : `${model.label} doesn't take frames`}
+                          onBusyChange={(start) => setBusy((b) => (b.start === start ? b : { ...b, start }))}
                         />
-                      ) : null}
-                    </div>
+                        {model.images.end || endFrame ? (
+                          <FrameSlot
+                            label="End frame"
+                            hint="Clip lands on it"
+                            value={endFrame}
+                            onChange={setEndFrame}
+                            disabled={!model.images.end || !startFrame || framesBlockedByRefs}
+                            disabledReason={framesBlockedByRefs ? "Remove references first" : !startFrame ? "Add a start frame first" : `${model.label} doesn't take one`}
+                            onBusyChange={(end) => setBusy((b) => (b.end === end ? b : { ...b, end }))}
+                          />
+                        ) : null}
+                      </>
+                    ) : null}
+                    {model.images.references || references.length ? (
+                      <div className="flex min-w-0 flex-col gap-1.5">
+                        <span className="text-caption font-medium text-cv-text-secondary">
+                          References <span className="font-normal text-cv-text-tertiary">· up to {Math.max(model.images.references, references.length)}</span>
+                        </span>
+                        <ReferenceSlots
+                          value={references}
+                          onChange={setReferences}
+                          max={Math.max(model.images.references, references.length)}
+                          withDetails={false}
+                          layout="tiles"
+                          rightsNote={false}
+                          disabled={refsBlockedByFrames || !model.images.references}
+                          onBusyChange={(refs) => setBusy((b) => (b.refs === refs ? b : { ...b, refs }))}
+                        />
+                      </div>
+                    ) : null}
+                  </div>
+                  {refsBlockedByFrames ? (
+                    <p className="mt-3 text-caption text-cv-text-tertiary">{model.label} uses either frames or references. Remove the frames to add references.</p>
                   ) : null}
                   {model.images.references || references.length ? (
-                    <div className="mt-5 space-y-2">
-                      <span className="block text-label font-medium text-cv-text-primary">References</span>
-                      {refsBlockedByFrames ? (
-                        <p className="text-caption text-cv-text-tertiary">{model.label} uses either frames or references. Remove the frames to add references.</p>
-                      ) : null}
-                      <ReferenceSlots
-                        value={references}
-                        onChange={setReferences}
-                        max={Math.max(model.images.references, references.length)}
-                        withDetails={false}
-                        disabled={refsBlockedByFrames || !model.images.references}
-                        onBusyChange={(refs) => setBusy((b) => (b.refs === refs ? b : { ...b, refs }))}
-                      />
-                    </div>
+                    <p className="mt-3 text-caption text-cv-text-tertiary">{RIGHTS_NOTE}</p>
                   ) : null}
                 </FormSection>
               ) : null}
-            </div>
 
             <GenerateBar
               estimateCredits={estimate.total}

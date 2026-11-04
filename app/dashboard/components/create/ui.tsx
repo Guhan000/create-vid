@@ -12,8 +12,8 @@ import { useRef, useState } from "react";
  * - Sections are separated by type, space and a hairline, never boxed.
  *   Only things you can choose get a surface.
  * - Chips and toggles: the selected one is solid gold with dark ink text.
- *   Cards and rows: the "key light" (cv-key), gold rising from below over a
- *   dark base. Image tiles: gold ring + check. Unselected options are quiet.
+ *   Cards, rows and image tiles: a 2px gold ring + gold check
+ *   (`selectableClasses` + `SelectedCheck`). Unselected options are quiet.
  * - Gold appears only on primary actions, selection states, and focus.
  * - Numeric values render with tabular figures.
  */
@@ -249,6 +249,21 @@ export function MediaThumb({
   );
 }
 
+/**
+ * Selection recipe for text cards and rows (owner pick "A3", 2026-11-04): a
+ * quiet card with a hairline; chosen = 2px gold ring, paired with a
+ * `SelectedCheck`. The same recipe as the image tiles, so every card in the
+ * product selects the same way. The caller adds rounding and padding.
+ */
+export function selectableClasses(selected: boolean): string {
+  return cn(
+    "relative transition-[box-shadow,background-color,scale] duration-fast ease-cv",
+    selected
+      ? "bg-cv-bg-card shadow-[inset_0_0_0_2px_var(--cv-accent)]"
+      : "bg-cv-bg-card/60 shadow-[inset_0_0_0_1px_var(--cv-border)] hover:bg-cv-bg-card hover:shadow-[inset_0_0_0_1px_var(--cv-border-strong)]",
+  );
+}
+
 /** Gold check badge pinned to the top-right of a selected choice. */
 export function SelectedCheck({ className }: { className?: string }): React.ReactElement {
   return (
@@ -266,11 +281,11 @@ export function SelectedCheck({ className }: { className?: string }): React.Reac
 
 /**
  * Selectable choice. Three layouts from the same props:
- * - with `media` (default): thumbnail, text below; no box at rest, the
- *   graphite key + check when chosen
+ * - with `media` (default): thumbnail, text below; quiet card at rest, gold
+ *   ring + check when chosen
  * - with `media` and `labelPlacement="overlay"`: image-led tile, label on a
  *   scrim inside the image (style galleries)
- * - without media: a radio row with an indicator (quality tiers, voice source)
+ * - without media: a text row (quality tiers, voice source); gold ring + check when chosen
  */
 export function OptionCard({
   selected,
@@ -354,13 +369,10 @@ export function OptionCard({
         onClick={onSelect}
         aria-pressed={selected}
         className={cn(
-          "group relative flex min-w-0 flex-col gap-2 rounded-md p-1.5 text-left transition-[background-color,scale] duration-fast ease-cv pointer-coarse:active:scale-[0.98]",
+          "group flex min-w-0 flex-col gap-2 rounded-md p-1.5 text-left pointer-coarse:active:scale-[0.98]",
+          selectableClasses(selected),
           focusRing,
-          selected
-            ? "cv-key"
-            : "hover:bg-cv-bg-elevated/60",
           rowOnMobile && "max-sm:flex-row max-sm:items-center max-sm:gap-3",
-          rowOnMobile && !selected && "max-sm:bg-cv-bg-card/50",
           className,
         )}
       >
@@ -390,23 +402,13 @@ export function OptionCard({
       onClick={onSelect}
       aria-pressed={selected}
       className={cn(
-        "group relative flex min-w-0 items-start gap-3 rounded-md p-4 text-left transition-[background-color,scale] duration-fast ease-cv pointer-coarse:active:scale-[0.98]",
+        "group flex min-w-0 items-start gap-3 rounded-md p-4 pr-11 text-left pointer-coarse:active:scale-[0.98]",
+        selectableClasses(selected),
         focusRing,
-        selected
-          ? "cv-key"
-          : "bg-cv-bg-card/50 hover:bg-cv-bg-elevated",
         className,
       )}
     >
-      <span
-        aria-hidden
-        className={cn(
-          "mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border transition-colors duration-fast",
-          selected ? "border-cv-accent bg-cv-bg-deep" : "border-cv-border-strong bg-cv-bg-deep",
-        )}
-      >
-        {selected ? <span className="size-1.5 rounded-full bg-cv-accent" /> : null}
-      </span>
+      {selected ? <SelectedCheck className="absolute right-3.5 top-3.5" /> : null}
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="flex items-center justify-between gap-2">
           <span className={cn("truncate text-body font-semibold", selected ? "text-cv-text-primary" : "text-cv-text-primary")}>{title}</span>

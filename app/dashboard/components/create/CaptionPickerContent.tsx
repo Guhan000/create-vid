@@ -18,7 +18,7 @@ import {
 } from "@/lib/captions/styles";
 import { aspectToDimensions } from "@/lib/remotion/composition-config";
 import { cn } from "@/lib/utils";
-import { SegmentedControl } from "@/app/dashboard/components/create/ui";
+import { SegmentedControl, selectableClasses } from "@/app/dashboard/components/create/ui";
 import {
   AlignVerticalJustifyCenter,
   AlignVerticalJustifyEnd,
@@ -263,9 +263,9 @@ function StyleTile({ style, settings, locale, selected, wide, onSelect }: {
       aria-pressed={selected}
       onClick={onSelect}
       className={cn(
-        "group flex min-w-0 flex-col gap-2 rounded-md p-1.5 text-left transition-colors duration-fast ease-cv",
+        "group flex min-w-0 flex-col gap-2 rounded-md p-1.5 text-left",
+        selectableClasses(selected),
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cv-bg-elevated",
-        selected ? "cv-key" : "bg-cv-bg-card/50 hover:bg-cv-bg-card",
       )}
     >
       <span

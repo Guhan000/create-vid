@@ -1,7 +1,7 @@
 "use client";
 
 import { buttonClasses } from "@/app/components/ui/Button";
-import { SegmentedControl } from "@/app/dashboard/components/create/ui";
+import { SegmentedControl, selectableClasses } from "@/app/dashboard/components/create/ui";
 import { captionLanguage, captionPreviewSample } from "@/lib/captions/locale";
 import {
   applyCaptionSettingsV2,
@@ -223,9 +223,9 @@ function StyleTile({ style, settings, locale, selected, onSelect }: {
       aria-pressed={selected}
       onClick={onSelect}
       className={cn(
-        "group flex min-w-0 flex-col gap-1.5 rounded-md p-1.5 text-left transition-colors duration-fast ease-cv",
+        "group flex min-w-0 flex-col gap-1.5 rounded-md p-1.5 text-left",
+        selectableClasses(selected),
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cv-bg-elevated",
-        selected ? "cv-key" : "bg-cv-bg-card/50 hover:bg-cv-bg-card",
       )}
     >
       <span

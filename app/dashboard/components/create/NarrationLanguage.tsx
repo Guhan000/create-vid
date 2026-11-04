@@ -1,7 +1,7 @@
 "use client";
 
 import { buttonClasses } from "@/app/components/ui/Button";
-import { SettingRow } from "@/app/dashboard/components/create/ui";
+import { SelectedCheck, SettingRow, selectableClasses } from "@/app/dashboard/components/create/ui";
 import { availableLanguageCodes, type VideoLocaleFamily } from "@/lib/video-script/locale";
 import {
   LANGUAGE_CHOICES,
@@ -9,7 +9,7 @@ import {
   type LanguageChoice,
 } from "@/lib/video-script/language-display";
 import { cn } from "@/lib/utils";
-import { Check, Globe, Languages, Search, X } from "lucide-react";
+import { Globe, Languages, Search, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { PICKER_FOOTER_CLASS } from "@/app/dashboard/components/faceless/PickerModal";
 
@@ -133,9 +133,9 @@ function LanguageTile({
       aria-pressed={selected}
       onClick={onSelect}
       className={cn(
-        "group flex min-h-14 w-full min-w-0 items-center gap-3 rounded-md px-3 py-2 text-left transition-colors duration-fast ease-cv",
+        "group flex min-h-14 w-full min-w-0 items-center gap-3 rounded-md px-3 py-2 text-left",
+        selectableClasses(selected),
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cv-bg-elevated",
-        selected ? "cv-key" : "bg-cv-bg-card/50 hover:bg-cv-bg-card",
       )}
     >
       <span className="flex size-8 shrink-0 items-center justify-center">
@@ -154,7 +154,7 @@ function LanguageTile({
           <span className="shrink-0 font-mono tabular-nums">{choice.locale}</span>
         </span>
       </span>
-      {selected ? <Check aria-hidden className="size-4 shrink-0 text-cv-accent-hover" strokeWidth={2.5} /> : null}
+      {selected ? <SelectedCheck className="shrink-0" /> : null}
     </button>
   );
 }

@@ -51,15 +51,25 @@ export function CreateVideoTabs(): React.ReactElement {
         })}
         </div>
         </div>
+        {/* Same height as the chip tray beside it, so it reads as a control, not loose text. */}
         <button
           type="button"
           onClick={() => setFormatsOpen(true)}
           aria-haspopup="dialog"
-          aria-label="All formats"
-          className={chipClasses({ selected: false })}
+          aria-label={`All formats (${modes.length})`}
+          title="Browse all formats"
+          className={cn(
+            "group inline-flex h-10.5 shrink-0 items-center justify-center gap-2 rounded-md border border-cv-border bg-cv-bg-surface text-label font-medium text-cv-text-secondary transition-colors duration-fast ease-cv pointer-coarse:h-12.5",
+            "hover:border-cv-border-strong hover:bg-cv-bg-elevated hover:text-cv-text-primary",
+            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
+            "w-10.5 pointer-coarse:w-12.5 sm:w-auto sm:px-3 sm:pointer-coarse:w-auto",
+          )}
         >
-          <LayoutGrid className="size-4 shrink-0 text-cv-text-tertiary" aria-hidden />
+          <LayoutGrid className="size-4 shrink-0 text-cv-text-tertiary transition-colors duration-fast group-hover:text-cv-text-primary" aria-hidden />
           <span className="max-sm:hidden">All formats</span>
+          <span className="rounded-xs bg-cv-bg-card px-1.5 font-mono text-caption tabular-nums text-cv-text-tertiary max-sm:hidden" aria-hidden>
+            {modes.length}
+          </span>
         </button>
       </nav>
 

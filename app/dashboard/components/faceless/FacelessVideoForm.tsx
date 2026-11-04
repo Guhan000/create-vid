@@ -73,7 +73,9 @@ import {
   MediaThumb,
   OptionCard,
   SegmentedControl,
+  SelectedCheck,
   SettingCard,
+  selectableClasses,
   WaveGlyph,
 } from "@/app/dashboard/components/create/ui";
 import { useCreditBalance } from "@/app/dashboard/components/create/useCreditBalance";
@@ -181,12 +183,17 @@ const INTENSITY_LABEL: Record<MusicIntensity, string> = {
 };
 
 
-/** Option row inside pickers: quiet at rest, the key light when chosen. */
+/** Option row inside pickers: quiet at rest, gold ring + check (RowCheck) when chosen. */
 function voiceRowClass(selected: boolean): string {
   return cn(
-    "flex w-full items-center gap-3 rounded-md p-3 text-left transition-colors duration-fast ease-cv sm:gap-4 sm:p-4",
-    selected ? "cv-key" : "bg-cv-bg-card/50 hover:bg-cv-bg-card",
+    "flex w-full items-center gap-3 rounded-md p-3 text-left sm:gap-4 sm:p-4",
+    selectableClasses(selected),
   );
+}
+
+/** Trailing check for a picker row; reserves its space so rows never shift. */
+function RowCheck({ selected }: { selected: boolean }): React.ReactElement {
+  return selected ? <SelectedCheck className="shrink-0" /> : <span aria-hidden className="size-5 shrink-0" />;
 }
 
 /** Stable "album art" for a track: one of the mode gradient tokens, picked from its id. */
@@ -316,11 +323,11 @@ function ChoiceTitle({ children, selected = false }: { children: React.ReactNode
   );
 }
 
-/** Gameplay game / clip choice: the soft gold key when chosen, quiet otherwise. */
+/** Gameplay game / clip choice: gold ring + check when chosen, quiet otherwise. */
 function gameplayChoiceClass(selected: boolean): string {
   return cn(
-    "flex min-w-0 snap-start flex-col gap-2 rounded-md p-2 text-left transition-colors duration-fast ease-cv focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
-    selected ? "cv-key" : "bg-cv-bg-card/50 hover:bg-cv-bg-elevated",
+    "flex min-w-0 snap-start flex-col gap-2 rounded-md p-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
+    selectableClasses(selected),
   );
 }
 
@@ -1270,6 +1277,7 @@ export function FacelessVideoForm({
                             clipId={game.clips[0]?.id ?? DEFAULT_GAMEPLAY_CLIP_ID}
                             previewClassName="aspect-[9/16] h-44 w-auto max-w-full self-center sm:h-48 lg:h-52"
                           />
+                          {selected ? <SelectedCheck className="absolute right-3 top-3" /> : null}
                           <ChoiceTitle selected={selected}>{game.label}</ChoiceTitle>
                         </button>
                       );
@@ -1292,6 +1300,7 @@ export function FacelessVideoForm({
                             clipId={clip.id}
                             previewClassName="aspect-[9/16] h-40 w-auto max-w-full self-center sm:h-44 lg:h-44"
                           />
+                          {selected ? <SelectedCheck className="absolute right-3 top-3" /> : null}
                           <ChoiceTitle selected={selected}>{clip.label}</ChoiceTitle>
                         </button>
                       );
@@ -1672,6 +1681,7 @@ export function FacelessVideoForm({
                             {v.labels.accent ? ` · ${v.labels.accent}` : ""}
                           </span>
                         </button>
+                        <RowCheck selected={selected} />
                       </li>
                     );
                   })}
@@ -1737,6 +1747,7 @@ export function FacelessVideoForm({
                         </span>
                       ) : null}
                     </button>
+                    <RowCheck selected={selected} />
                   </li>
                 );
               })}
@@ -1846,6 +1857,7 @@ export function FacelessVideoForm({
                         Voice only
                       </span>
                     </span>
+                    <span className="ml-auto"><RowCheck selected={musicId === null} /></span>
                   </button>
                 </li>
 
@@ -1900,6 +1912,7 @@ export function FacelessVideoForm({
                           {track.description}
                         </span>
                       </button>
+                      <RowCheck selected={selected} />
                     </li>
                   );
                 })}

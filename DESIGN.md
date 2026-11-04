@@ -108,13 +108,26 @@ links in body copy. Budget: under 10% of any screen.
   `accent-ink` (#17130A) semibold text**, hover `accent-hover`, radius xs (owner change 2026-11-04: same gold as the
   tile check badge). Sublabels on a selected chip use `accent-ink/70`.
   Use `ChipTrack` / `ChoiceChip` (`app/components/ui/ChoiceChip.tsx`).
-- Cards and rows: unselected `bg-card/50`; selected `cv-key`. A play button on a chosen row turns solid gold.
+- Cards and rows (owner pick "A3", 2026-11-04): `selectableClasses(selected)` in `create/ui.tsx`. Quiet card with a
+  hairline at rest; chosen = 2px inset brand-gold ring + `SelectedCheck`, the same recipe as image tiles, so every
+  card selects the same way. `cv-key` is no longer used for selection. A play button on a chosen row turns solid gold.
 - Image tiles (video type, style, genre): 2px inset brand-gold ring + gold check badge; label on the image scrim,
   no description.
 - Tile galleries are **one row each** (`TileRail`, `app/dashboard/components/create/TileRail.tsx`), never a
   "Show all" grid (owner pick 2026-11-04). Fixed tile widths: video type 200px 16:9 (168 on phones), genre 120px 4:3
   (128), style 132px 3:4 (120). The row scrolls sideways with edge fades; desktop gets ‹ › arrows plus a count in the
   section header (`FormSection action`), touch just swipes. The selected tile starts in view; suggested styles lead.
+- Create forms share one shape (Faceless, AI Film, AI Clip): one page scroll, form column + 320px sticky "Preview"
+  rail at xl (`SampleRail`), prompt in the `Composer` with aspect / length / resolution in its toolbar, dashed
+  `ComposerIdeas` under it, `PrefillNotice` for "try again / next episode". The Generate bar shows only status and
+  errors, never "why it's disabled" hints.
+- Option sets with several facts per option (AI Clip models) are a comparison list ("M1"): one row per option with
+  columns (best for, length, resolution, live price) above a 672px container, stacked rows below it.
+- AI Film ("B1"): References (list layout: thumb, role, name per row) and Sound side by side from a 672px container,
+  then Style, then one "Output" row (dialogue language, quality, captions) that wraps with `auto-fit`.
+  AI Clip ("C1"): Length is one row (label, slider, value); frames and references are one row of 108–112px squares. Free numeric ranges use the `cv-range` slider (gold fill via `--cv-range-fill`).
+- All formats: a bordered button the height of the chip tray (icon-only on phones) opens the formats dialog; the
+  current format gets the selected-tile recipe (gold ring + check).
 - Suggestions/actions (e.g. Home idea chips) are dashed outline buttons, never styled like a choice.
 - Rejected (don't reintroduce): translucent gold fills on chips (solid gold only), white fill, graphite keys, dots, gold edge + glow,
   a half-height key light.

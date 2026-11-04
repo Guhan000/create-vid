@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/utils";
+import { X } from "lucide-react";
 import { forwardRef } from "react";
 
 /**
@@ -127,5 +128,72 @@ export function ComposerToolButton({
     >
       {children}
     </button>
+  );
+}
+
+/**
+ * "Try" starters under a Composer, the same dashed suggestion buttons as the
+ * Home quick start: actions, never styled like a choice. One row that swipes
+ * on phones, wraps from sm up.
+ */
+export function ComposerIdeas({
+  ideas,
+  onPick,
+}: {
+  ideas: readonly { label: string; prompt: string }[];
+  onPick: (prompt: string) => void;
+}): React.ReactElement {
+  return (
+    <div className="flex min-w-0 items-center gap-2">
+      <span className="shrink-0 text-caption text-cv-text-tertiary">Try</span>
+      <div className="cv-scroll-fade-x -m-1 flex min-w-0 gap-2 p-1 sm:flex-wrap">
+        {ideas.map((idea) => (
+          <button
+            key={idea.label}
+            type="button"
+            onClick={() => onPick(idea.prompt)}
+            className="cv-hit relative inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-md border border-dashed border-cv-border-strong px-2.5 text-label text-cv-text-secondary transition-colors duration-fast ease-cv hover:border-solid hover:bg-cv-bg-elevated hover:text-cv-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent pointer-coarse:h-9"
+          >
+            {idea.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Notice above a create form that was prefilled from an earlier video
+ * ("try again", "next episode"), with a way back to a blank form.
+ */
+export function PrefillNotice({
+  icon,
+  title,
+  description,
+  onStartFresh,
+}: {
+  icon: React.ReactNode;
+  title: React.ReactNode;
+  description: string;
+  onStartFresh: () => void;
+}): React.ReactElement {
+  return (
+    <div className="mb-6 flex flex-wrap items-start gap-x-3 gap-y-2 rounded-md border border-cv-border bg-cv-bg-card p-4">
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-sm bg-cv-bg-deep text-cv-accent [&_svg]:size-4" aria-hidden>
+        {icon}
+      </span>
+      <div className="min-w-[12rem] flex-1">
+        <p className="text-pretty text-body font-semibold text-cv-text-primary">{title}</p>
+        <p className="mt-0.5 text-pretty text-caption text-cv-text-secondary">{description}</p>
+      </div>
+      <button
+        type="button"
+        onClick={onStartFresh}
+        className="cv-hit relative inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-cv-border px-2.5 text-label font-medium text-cv-text-secondary transition-colors duration-fast ease-cv hover:border-cv-border-strong hover:bg-cv-bg-elevated hover:text-cv-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent max-sm:ml-12 pointer-coarse:h-9"
+      >
+        <X className="size-3.5" aria-hidden />
+        Start fresh
+      </button>
+    </div>
   );
 }

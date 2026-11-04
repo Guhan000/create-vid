@@ -322,6 +322,47 @@
   }
 }
 
+/* Range slider: a thin track filled in gold up to the thumb. The caller sets
+   --cv-range-fill (0%–100%) from the value; Firefox fills natively. */
+@utility cv-range {
+  appearance: none;
+  width: 100%;
+  height: 1.5rem;
+  background: transparent;
+  cursor: pointer;
+  @media (pointer: coarse) { height: 2.75rem; }
+  &::-webkit-slider-runnable-track {
+    height: 6px;
+    border-radius: var(--radius-full);
+    background: linear-gradient(to right, var(--cv-accent) var(--cv-range-fill, 0%), var(--cv-bg-card) var(--cv-range-fill, 0%));
+  }
+  &::-moz-range-track { height: 6px; border-radius: var(--radius-full); background: var(--cv-bg-card); }
+  &::-moz-range-progress { height: 6px; border-radius: var(--radius-full); background: var(--cv-accent); }
+  &::-webkit-slider-thumb {
+    appearance: none;
+    width: 18px;
+    height: 18px;
+    margin-top: -6px;
+    border-radius: var(--radius-full);
+    background: var(--cv-text-primary);
+    border: 4px solid var(--cv-accent);
+    box-shadow: var(--shadow-key);
+    transition: scale var(--cv-duration-fast) var(--cv-ease-out);
+  }
+  &::-moz-range-thumb {
+    width: 10px;
+    height: 10px;
+    border-radius: var(--radius-full);
+    background: var(--cv-text-primary);
+    border: 4px solid var(--cv-accent);
+    box-shadow: var(--shadow-key);
+  }
+  &:hover::-webkit-slider-thumb, &:active::-webkit-slider-thumb { scale: 1.12; }
+  &:focus-visible { outline: none; }
+  &:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px var(--cv-gold-glow), 0 0 0 1px var(--cv-accent); }
+  &:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 4px var(--cv-gold-glow), 0 0 0 1px var(--cv-accent); }
+}
+
 /* Skeleton shimmer — static under reduced motion (see media query below) */
 @utility cv-skeleton {
   background-color: var(--cv-bg-card);
