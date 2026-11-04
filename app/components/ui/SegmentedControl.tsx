@@ -11,7 +11,7 @@ export type SegmentedOption<T extends string | number> = {
 
 /**
  * Single-choice toggle for 2–5 short options (Monthly/Yearly, 30s/60s/90s).
- * Selected matches ChoiceChip: the gold key light (`cv-key`), white text.
+ * Selected matches ChoiceChip: solid brand gold, dark ink text.
  * Arrow keys move selection (radiogroup pattern).
  */
 export function SegmentedControl<T extends string | number>({
@@ -78,7 +78,7 @@ export function SegmentedControl<T extends string | number>({
               "disabled:pointer-events-none disabled:opacity-45",
               size === "sm" ? "h-6 text-caption pointer-coarse:h-8" : "h-8 text-label pointer-coarse:h-10",
               selected
-                ? "cv-key font-semibold text-cv-text-primary"
+                ? "bg-cv-accent font-semibold text-cv-accent-ink hover:bg-cv-accent-hover"
                 : "text-cv-text-secondary hover:bg-cv-bg-elevated hover:text-cv-text-primary",
             )}
           >

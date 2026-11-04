@@ -11,8 +11,9 @@ import { useRef, useState } from "react";
  * avatar, talking character, AI film, AI clip). Design rules:
  * - Sections are separated by type, space and a hairline, never boxed.
  *   Only things you can choose get a surface.
- * - Selection is the "key light" (cv-key): gold rising from below over a
- *   dark base, white text. Unselected options are quiet.
+ * - Chips and toggles: the selected one is solid gold with dark ink text.
+ *   Cards and rows: the "key light" (cv-key), gold rising from below over a
+ *   dark base. Image tiles: gold ring + check. Unselected options are quiet.
  * - Gold appears only on primary actions, selection states, and focus.
  * - Numeric values render with tabular figures.
  */
@@ -24,6 +25,7 @@ export function FormSection({
   hintId,
   description,
   descriptionId,
+  action,
   children,
   className,
 }: {
@@ -36,6 +38,8 @@ export function FormSection({
   /** Longer helper text under the title, only when the task needs it. */
   description?: string;
   descriptionId?: string;
+  /** Right side of the header, e.g. gallery arrows. Replaces `hint`. */
+  action?: React.ReactNode;
   children: React.ReactNode;
   className?: string;
 }): React.ReactElement {
@@ -46,7 +50,7 @@ export function FormSection({
         className,
       )}
     >
-      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+      <div className={cn("mb-4 flex flex-wrap justify-between gap-x-4 gap-y-1", action ? "items-center" : "items-baseline")}>
         <h2 className="text-balance font-sans text-section font-semibold tracking-[-0.01em] text-cv-text-primary">
           {title}
           {required ? (
@@ -55,11 +59,11 @@ export function FormSection({
             </span>
           ) : null}
         </h2>
-        {hint ? (
+        {action ?? (hint ? (
           <span id={hintId} className="text-caption text-cv-text-tertiary">
             {hint}
           </span>
-        ) : null}
+        ) : null)}
       </div>
       {description ? (
         <p id={descriptionId} className="-mt-2 mb-4 max-w-prose-cv text-pretty text-body text-cv-text-secondary">
@@ -125,7 +129,7 @@ export function SegmentedControl<T extends string | number>({
               size === "md" ? "min-h-8 px-2 py-1.5 pointer-coarse:min-h-10" : "min-h-7 px-2.5 py-1 pointer-coarse:min-h-9",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
               selected
-                ? "cv-key font-semibold text-cv-text-primary"
+                ? "bg-cv-accent font-semibold text-cv-accent-ink hover:bg-cv-accent-hover"
                 : "text-cv-text-secondary hover:bg-cv-bg-elevated hover:text-cv-text-primary",
               option.disabled && "cursor-default opacity-45",
             )}
@@ -137,7 +141,7 @@ export function SegmentedControl<T extends string | number>({
               <span
                 className={cn(
                   "hidden self-center whitespace-nowrap text-caption font-normal sm:inline",
-                  selected ? "text-cv-text-secondary" : "text-cv-text-tertiary",
+                  selected ? "text-cv-accent-ink/70" : "text-cv-text-tertiary",
                 )}
               >
                 {option.sublabel}

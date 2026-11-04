@@ -1,31 +1,40 @@
 "use client";
 
 import { dashboardAssetUrl } from "@/app/dashboard/components/create/dashboard-assets";
+import { tileRailClasses } from "@/app/dashboard/components/create/TileRail";
 import { MediaThumb, OptionCard } from "@/app/dashboard/components/create/ui";
 import { VIDEO_GENRES, type VideoGenreChoice } from "@/lib/video-genres/catalog";
 
 const AUTO_DESCRIPTION = "Detected from your brief.";
 
+/** Genre tiles plus Auto, for the section header count. */
+export const GENRE_CHOICE_COUNT = VIDEO_GENRES.length + 1;
+
 /**
- * Genre presets (pipeline v2, Moving / Full AI) as a visual grid, like the
- * style gallery: each genre shows the look it suggests, Auto first. A genre
- * shapes the script structure, voice delivery, transitions and colour grade;
- * it never costs credits. The chosen genre's one-line description sits under
- * the grid.
+ * Genre presets (pipeline v2, Moving / Full AI) as one scrolling row of image
+ * tiles, like the style gallery: each genre shows the look it suggests, Auto
+ * first. A genre shapes the script structure, voice delivery, transitions and
+ * colour grade; it never costs credits. The chosen genre's one-line
+ * description sits under the row. The parent owns the rail so the
+ * section header can show the arrows.
  */
 export function GenrePicker({
   value,
   onChange,
+  rowRef,
 }: {
   value: VideoGenreChoice;
   onChange: (next: VideoGenreChoice) => void;
+  /** `useTileRail().attach` from the parent, which owns the header arrows. */
+  rowRef: (node: HTMLDivElement | null) => void;
 }): React.ReactElement {
   const selected = VIDEO_GENRES.find((genre) => genre.id === value);
 
   return (
     <div className="flex flex-col gap-3">
       <div
-        className="grid gap-2 max-sm:auto-cols-[40%] max-sm:grid-flow-col max-sm:cv-scroll-fade-x max-sm:snap-x max-sm:snap-mandatory max-sm:pb-1 sm:grid-cols-4 lg:grid-cols-6"
+        ref={rowRef}
+        className={tileRailClasses}
         role="radiogroup"
         aria-label="Genre"
       >
@@ -33,7 +42,7 @@ export function GenrePicker({
           selected={value === "auto"}
           onSelect={() => onChange("auto")}
           labelPlacement="overlay"
-          className="snap-start"
+          className="w-32 shrink-0 snap-start sm:w-30"
           media={<span aria-hidden className="block aspect-[4/3] bg-cv-mode-faceless" />}
           title="Auto"
         />
@@ -43,7 +52,7 @@ export function GenrePicker({
             selected={value === genre.id}
             onSelect={() => onChange(genre.id)}
             labelPlacement="overlay"
-            className="snap-start"
+            className="w-32 shrink-0 snap-start sm:w-30"
             media={
               <MediaThumb
                 image={genre.suggestedStyles[0] ? dashboardAssetUrl(`video-style/${genre.suggestedStyles[0]}.webp`) : null}

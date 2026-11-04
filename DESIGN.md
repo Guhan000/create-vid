@@ -9,7 +9,7 @@ colors:
   bg-surface: "#0D0D12"     # sidebar, panels, sections
   bg-elevated: "#14141A"    # popovers, menus, modals, hover rows
   bg-card: "#1C1C24"        # cards and contained blocks (never nested)
-  # selection: cv-key = gradient to top rgba(229,184,58,.32) -> .14 over #15151C, white text
+  # selection: chips = solid accent + accent-ink text; cards/rows = cv-key (gradient to top rgba(229,184,58,.32) -> .14 over #15151C, white text)
   accent: "#E5B83A"         # primary action, selection, focus (= gold-bright)
   accent-hover: "#EFC24A"
   accent-pressed: "#C9A227" # (= gold)
@@ -96,20 +96,27 @@ Depth comes from stepping up this ladder, not from shadows. A child never uses t
 content steps **down** to `bg-deep/50`, never up to a second `bg-card`.
 
 ### Accent: The One Light Rule
-`accent` (#E5B83A) appears only on: primary buttons, the selected-option key light (`cv-key`), the active
+`accent` (#E5B83A) appears only on: primary buttons, selected chips (solid gold), the selected-card key light (`cv-key`), the active
 nav item marker, focus rings, the credits numeral, and in-progress generation. Never on decoration, icons-for-flavor, headings, or
 links in body copy. Budget: under 10% of any screen.
 
 **Selection = the key light** (v3, 2026-11; owner-picked "variant C" after five rounds of variants).
 - `cv-key` utility: `linear-gradient(to top, rgba(229,184,58,.32), rgba(229,184,58,.14))` over `#15151C`
   (tokens `--cv-key-bottom/-top/-base`), white semibold text. Gold rises from below, the "one gold key light".
-- Short option sets (genre, delivery, filters, mode chips, SegmentedControl): plain text inside a shared track
-  (`bg surface` + `border`, radius md, 4px inset); the chosen one is `cv-key`, radius xs.
+- Short option sets (delivery, filters, mode chips, aspect, quality, SegmentedControl): plain text inside a shared
+  track (`bg surface` + `border`, radius md, 4px inset); the chosen one is **solid `accent` (#E5B83A) with
+  `accent-ink` (#17130A) semibold text**, hover `accent-hover`, radius xs (owner change 2026-11-04: same gold as the
+  tile check badge). Sublabels on a selected chip use `accent-ink/70`.
   Use `ChipTrack` / `ChoiceChip` (`app/components/ui/ChoiceChip.tsx`).
 - Cards and rows: unselected `bg-card/50`; selected `cv-key`. A play button on a chosen row turns solid gold.
-- Image tiles (style, genre): 2px inset brand-gold ring + gold check badge; label stays plain.
+- Image tiles (video type, style, genre): 2px inset brand-gold ring + gold check badge; label on the image scrim,
+  no description.
+- Tile galleries are **one row each** (`TileRail`, `app/dashboard/components/create/TileRail.tsx`), never a
+  "Show all" grid (owner pick 2026-11-04). Fixed tile widths: video type 200px 16:9 (168 on phones), genre 120px 4:3
+  (128), style 132px 3:4 (120). The row scrolls sideways with edge fades; desktop gets ‹ › arrows plus a count in the
+  section header (`FormSection action`), touch just swipes. The selected tile starts in view; suggested styles lead.
 - Suggestions/actions (e.g. Home idea chips) are dashed outline buttons, never styled like a choice.
-- Rejected (don't reintroduce): flat gold fills at any opacity, white fill, graphite keys, dots, gold edge + glow,
+- Rejected (don't reintroduce): translucent gold fills on chips (solid gold only), white fill, graphite keys, dots, gold edge + glow,
   a half-height key light.
 
 **Pickers are side sheets** (`PickerModal`, default `variant="sheet"`): full height from the right (36rem; `wide` 48rem),
@@ -217,7 +224,7 @@ Every component ships all states: default, hover, focus-visible, active, disable
 | **Input / Textarea / Select** | md 40 (sm 32 in toolbars) | bg-deep, border, radius md, 14px text, 12px horizontal padding. Focus: border-strong + 2px accent ring at 35%. Error: danger border + message below. Placeholder ≥ tertiary. |
 | **Field** | — | Label (13/500) → control → helper/error (12). Required marker is text "(required)" in tertiary, not a red star. |
 | **SegmentedControl** | sm, md | Track bg-deep, selected item bg-elevated + text-primary. Not gold. Gold is for primary action. |
-| **OptionCard** | with media / text only | For voice, style, music picks. Selected = `cv-key` key light, white title; gold ring + check on image tiles. `labelPlacement="overlay"` for image-led galleries. |
+| **OptionCard** | with media / text only | For voice, style, music, video type picks. Selected = `cv-key` key light, white title; gold ring + check on image tiles. `labelPlacement="overlay"` for image-led galleries. |
 | **Card / Panel** | default, interactive | bg-card (or bg-surface on bg-deep pages), border, radius lg, padding 20. Interactive hover: border-strong, no lift. |
 | **Badge / StatusPill** | success, danger, warning, info, running, idle | 22px tall, radius full, 12px/500, dot + label. Running dot pulses (reduced-motion: static). |
 | **Tabs** | underline | 2px accent underline on active, text-primary; inactive text-secondary. |

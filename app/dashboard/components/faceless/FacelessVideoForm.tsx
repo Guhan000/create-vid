@@ -97,7 +97,8 @@ import {
   type DurationChoiceId,
 } from "@/app/dashboard/components/create/AutoDuration";
 import { estimateAutoDuration } from "@/app/dashboard/create/shared/estimate-duration";
-import { GenrePicker } from "@/app/dashboard/components/create/GenrePicker";
+import { GENRE_CHOICE_COUNT, GenrePicker } from "@/app/dashboard/components/create/GenrePicker";
+import { TileRailArrows, tileRailClasses, useTileRail } from "@/app/dashboard/components/create/TileRail";
 import { genreSuggestsTrack, getVideoGenre, type VideoGenreChoice } from "@/lib/video-genres/catalog";
 import { captureEvent } from "@/lib/analytics/track";
 import { dashboardAssetUrl } from "@/app/dashboard/components/create/dashboard-assets";
@@ -323,9 +324,6 @@ function gameplayChoiceClass(selected: boolean): string {
   );
 }
 
-/** Styles shown before "Show all" (two rows on desktop). */
-const STYLE_PREVIEW_COUNT = 10;
-
 export function FacelessVideoForm({
   mode = "faceless",
 }: {
@@ -384,7 +382,8 @@ export function FacelessVideoForm({
     () => (isPipelineV2 ? DEFAULT_CAPTION_SETTINGS_V2 : DEFAULT_CAPTION_SETTINGS),
   );
   const [picker, setPicker] = useState<PickerKind | null>(null);
-  const [showAllStyles, setShowAllStyles] = useState(false);
+  const genreRail = useTileRail();
+  const styleRail = useTileRail();
   const toast = useToast();
   /** Picker to reopen when the language picker was opened from inside another one. */
   const [languageReturnTo, setLanguageReturnTo] = useState<PickerKind | null>(null);
@@ -1007,14 +1006,13 @@ export function FacelessVideoForm({
     (!isGameplay || Boolean(selectedGameplayClip));
 
 
-  // Style gallery shows the first rows until expanded; the chosen style is always visible.
-  const visibleStyles = useMemo(() => {
-    if (showAllStyles) return VIDEO_STYLES;
-    const head = VIDEO_STYLES.slice(0, STYLE_PREVIEW_COUNT);
-    if (!styleId || head.some((style) => style.id === styleId)) return head;
-    const chosen = VIDEO_STYLES.find((style) => style.id === styleId);
-    return chosen ? [chosen, ...head.slice(0, STYLE_PREVIEW_COUNT - 1)] : head;
-  }, [showAllStyles, styleId]);
+  // Style row: the genre's suggested styles first (v2), then the rest in catalog order.
+  // The order only changes with the genre, so picking a style never moves the row.
+  const orderedStyles = useMemo(() => {
+    const suggestedIds = isPipelineV2 ? getVideoGenre(genre)?.suggestedStyles ?? [] : [];
+    const suggestedFirst = suggestedIds.flatMap((id) => VIDEO_STYLES.filter((style) => style.id === id));
+    return [...suggestedFirst, ...VIDEO_STYLES.filter((style) => !suggestedIds.includes(style.id))];
+  }, [genre, isPipelineV2]);
 
   function onGenerateVideoClick(): void {
     if (!canSubmit || isGeneratePending) {
@@ -1307,23 +1305,24 @@ export function FacelessVideoForm({
             <FormSection
               title="Video type"
             >
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Video type">
+              <div className={tileRailClasses} role="radiogroup" aria-label="Video type">
                 {VIDEO_TYPES.map((opt) => (
                   <OptionCard
                     key={opt.id}
                     selected={videoType === opt.id}
                     onSelect={() => onVideoTypeChange(opt.id)}
-                    rowOnMobile
+                    labelPlacement="overlay"
+                    className="w-42 shrink-0 snap-start sm:w-50"
                     media={
                       <MediaThumb
                         video={videoTypeMedia(opt.id).video}
                         image={videoTypeMedia(opt.id).image}
                         alt={`${opt.label} example`}
+                        aspectClass="aspect-video"
                         kind="video"
                       />
                     }
                     title={opt.label}
-                    description={opt.description}
                   />
                 ))}
               </div>
@@ -1370,24 +1369,26 @@ export function FacelessVideoForm({
             ) : null}
 
             {isPipelineV2 && !isGameplay && (videoType === "moving" || videoType === "full_ai") ? (
-              <FormSection title="Genre">
-                <GenrePicker value={genre} onChange={setGenre} />
+              <FormSection
+                title="Genre"
+                action={<TileRailArrows rail={genreRail} label="genres" count={`${GENRE_CHOICE_COUNT} genres`} />}
+              >
+                <GenrePicker value={genre} onChange={setGenre} rowRef={genreRail.attach} />
               </FormSection>
             ) : null}
 
             {!isGameplay && videoType !== "stock" ? (
-              <FormSection title="Style">
-                <div
-                  className="grid gap-2 max-sm:auto-cols-[38%] max-sm:grid-rows-2 sm:grid-cols-4 lg:grid-cols-5 max-sm:cv-scroll-fade-x max-sm:grid-flow-col max-sm:snap-x max-sm:snap-mandatory max-sm:pb-1"
-                  role="radiogroup"
-                  aria-label="Video style"
-                >
-                  {visibleStyles.map((style) => (
+              <FormSection
+                title="Style"
+                action={<TileRailArrows rail={styleRail} label="styles" count={`${VIDEO_STYLES.length} styles`} />}
+              >
+                <div ref={styleRail.attach} className={tileRailClasses} role="radiogroup" aria-label="Video style">
+                  {orderedStyles.map((style) => (
                     <OptionCard
                       key={style.id}
                       selected={styleId === style.id}
                       onSelect={() => setStyleId(style.id)}
-                      className="snap-start"
+                      className="w-30 shrink-0 snap-start sm:w-33"
                       labelPlacement="overlay"
                       media={
                         <MediaThumb
@@ -1401,20 +1402,6 @@ export function FacelessVideoForm({
                     />
                   ))}
                 </div>
-                {VIDEO_STYLES.length > STYLE_PREVIEW_COUNT ? (
-                  <button
-                    type="button"
-                    onClick={() => setShowAllStyles((open) => !open)}
-                    aria-expanded={showAllStyles}
-                    className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-md px-2 text-label font-medium text-cv-text-secondary transition-colors duration-fast ease-cv hover:bg-cv-bg-elevated hover:text-cv-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent"
-                  >
-                    {showAllStyles ? "Show fewer styles" : `Show all ${VIDEO_STYLES.length} styles`}
-                    <ChevronDown
-                      className={cn("size-4 transition-transform duration-fast ease-cv", showAllStyles && "rotate-180")}
-                      aria-hidden
-                    />
-                  </button>
-                ) : null}
               </FormSection>
             ) : null}
 

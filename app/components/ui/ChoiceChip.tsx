@@ -5,8 +5,8 @@ import { cn } from "@/lib/utils";
 /**
  * Segmented-track choice for short option sets (genre, voice delivery,
  * filters, mode chips). Options are plain text inside one shared dark track
- * (`ChipTrack`); the chosen one is lit by the gold "key light" (`cv-key`)
- * with white text, so it reads as selected at a glance. Pass `role="radio"` inside a `role="radiogroup"`;
+ * (`ChipTrack`); the chosen one is solid brand gold with dark ink text (the
+ * same gold as the selected-tile tick), so it reads as selected at a glance. Pass `role="radio"` inside a `role="radiogroup"`;
  * otherwise it is a toggle button with `aria-pressed`.
  */
 export function ChoiceChip({
@@ -58,7 +58,7 @@ export function chipClasses({
     "disabled:cursor-not-allowed disabled:opacity-45",
     size === "md" ? "h-8 px-3 text-label pointer-coarse:h-10" : "h-7 px-2.5 text-label pointer-coarse:h-9",
     selected
-      ? "cv-key font-semibold text-cv-text-primary"
+      ? "bg-cv-accent font-semibold text-cv-accent-ink hover:bg-cv-accent-hover"
       : "text-cv-text-secondary hover:bg-cv-bg-elevated hover:text-cv-text-primary",
   );
 }
