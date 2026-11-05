@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { ArrowUpRight, Play } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { LoginButton } from "../LoginButton";
@@ -7,61 +8,70 @@ import { HoverVideo } from "./HoverVideo";
 import { AI_SAMPLES, SAMPLES, type Sample } from "./landing-samples";
 import { Reveal } from "./Reveal";
 
-/* Mode showcase: a masonry wall of real renders, one tile per video type.
-   Hovering a tile plays its sample; clicking it opens that mode's create
-   page (through the login popup when signed out). To give a type its own
-   footage, change its `sample` below (assets live in landing-samples.ts). */
+/* Mode showcase: a gallery of real renders in mixed shapes (9:16, 1:1, 16:9).
+   Tiles in a row share one height and together fill the row exactly; the
+   name sits under each video so nothing covers the footage. Hovering or
+   focusing a card plays its sample; clicking opens that mode's create page
+   (through the login popup when signed out). */
 
-type Shape = "9:16" | "2:3" | "4:5" | "1:1";
+type Shape = "9:16" | "1:1" | "16:9";
 
 type VideoType = {
   id: string;
   name: string;
-  /** Who or what it is for, shown above the name. */
+  /** Who or what it is for, shown under the name. */
   kicker: string;
-  line: string;
   sample: Sample;
-  shape: Shape;
   createPath: string;
   cta: string;
   isNew?: boolean;
+  /** Which part of the video stays in frame when the tile crops it (CSS object-position). */
+  focus?: Focus;
 };
 
-const SHAPE: Record<Shape, string> = {
+type Cell = { type: VideoType; shape: Shape };
+
+const RATIO: Record<Shape, number> = { "9:16": 9 / 16, "1:1": 1, "16:9": 16 / 9 };
+
+const ASPECT: Record<Shape, string> = {
   "9:16": "aspect-[9/16]",
-  "2:3": "aspect-[2/3]",
-  "4:5": "aspect-[4/5]",
   "1:1": "aspect-square",
+  "16:9": "aspect-video",
 };
 
+type Focus = "upper" | "center";
+const FOCUS: Record<Focus, string> = {
+  upper: "[&>img]:object-[50%_38%] [&>video]:object-[50%_38%]",
+  center: "",
+};
+
+/* Every sample render is vertical today, so 16:9 tiles show a crop of it.
+   To use true landscape footage, point that type's `sample` at a 16:9 clip
+   (assets live in landing-samples.ts). */
 const TYPES = {
   aiScenes: {
     id: "ai-scenes",
     name: "AI Scenes",
     kicker: "Faceless · Viral stories",
-    line: "Every scene is a fully animated AI clip",
     sample: SAMPLES.facelessAi,
-    shape: "9:16",
     createPath: "/dashboard/create/faceless",
     cta: "Create an AI Scenes video",
   },
-  stock: {
-    id: "stock",
-    name: "Stock footage",
-    kicker: "Faceless · Facts and news",
-    line: "Cut from real footage, line by line",
-    sample: SAMPLES.stock,
-    shape: "1:1",
-    createPath: "/dashboard/create/faceless",
-    cta: "Create a stock footage video",
+  film: {
+    id: "ai-film",
+    name: "AI Film",
+    kicker: "Short films and sketches",
+    sample: AI_SAMPLES.film,
+    createPath: "/dashboard/create/ai-film",
+    cta: "Create an AI film",
+    isNew: true,
+    focus: "upper",
   },
   ugc: {
     id: "ugc",
     name: "UGC",
     kicker: "Product ads and reviews",
-    line: "An AI creator reads your script to camera",
     sample: SAMPLES.avatar,
-    shape: "4:5",
     createPath: "/dashboard/create/ugc",
     cta: "Create a UGC video",
   },
@@ -69,133 +79,145 @@ const TYPES = {
     id: "ai-clip",
     name: "AI Clip",
     kicker: "Hooks and trend clips",
-    line: "One clip with sound, on the model you pick",
     sample: AI_SAMPLES.clip,
-    shape: "2:3",
     createPath: "/dashboard/create/ai-clip",
     cta: "Create an AI clip",
     isNew: true,
+    focus: "upper",
   },
   moving: {
     id: "moving",
     name: "Moving image",
-    kicker: "Faceless · History and motivation",
-    line: "AI images for every scene, set in motion",
+    kicker: "Faceless · Mystery and lore",
     sample: SAMPLES.facelessAi2,
-    shape: "1:1",
     createPath: "/dashboard/create/faceless",
     cta: "Create a moving image video",
-  },
-  gameplay: {
-    id: "gameplay",
-    name: "Gameplay",
-    kicker: "Reddit stories",
-    line: "Your story over gameplay footage",
-    sample: SAMPLES.gameplay,
-    shape: "9:16",
-    createPath: "/dashboard/create/gameplay",
-    cta: "Create a gameplay video",
-  },
-  film: {
-    id: "ai-film",
-    name: "AI Film",
-    kicker: "Short films and sketches",
-    line: "Characters speak their own lines",
-    sample: AI_SAMPLES.film,
-    shape: "2:3",
-    createPath: "/dashboard/create/ai-film",
-    cta: "Create an AI film",
-    isNew: true,
   },
   character: {
     id: "3d-character",
     name: "3D Character",
     kicker: "Explainers and mascots",
-    line: "Animals, mascots and objects that talk",
     sample: SAMPLES.talking2,
-    shape: "4:5",
     createPath: "/dashboard/create/3d-character",
     cta: "Create a 3D character video",
+    focus: "upper",
+  },
+  stock: {
+    id: "stock",
+    name: "Stock footage",
+    kicker: "Faceless · Facts and news",
+    sample: SAMPLES.stock,
+    createPath: "/dashboard/create/faceless",
+    cta: "Create a stock footage video",
+  },
+  gameplay: {
+    id: "gameplay",
+    name: "Gameplay",
+    kicker: "Reddit stories",
+    sample: SAMPLES.gameplay,
+    createPath: "/dashboard/create/gameplay",
+    cta: "Create a gameplay video",
   },
 } satisfies Record<string, VideoType>;
 
-/* Each column adds up to almost the same height (9:16 + 1:1 ≈ 4:5 + 2:3),
-   with the breaks staggered so the wall reads as masonry. The last tile in
-   a column stretches a few pixels so every column ends on one line. */
-const DESKTOP_COLUMNS: VideoType[][] = [
-  [TYPES.aiScenes, TYPES.stock],
-  [TYPES.ugc, TYPES.clip],
-  [TYPES.moving, TYPES.gameplay],
-  [TYPES.film, TYPES.character],
-];
-const MOBILE_COLUMNS: VideoType[][] = [
-  [...DESKTOP_COLUMNS[0], ...DESKTOP_COLUMNS[2]],
-  [...DESKTOP_COLUMNS[1], ...DESKTOP_COLUMNS[3]],
+const c = (type: VideoType, shape: Shape): Cell => ({ type, shape });
+
+/* Desktop: tall–wide–tall, square–tall–square, then two wides. */
+const DESKTOP_ROWS: Cell[][] = [
+  [c(TYPES.aiScenes, "9:16"), c(TYPES.film, "16:9"), c(TYPES.ugc, "9:16")],
+  [c(TYPES.clip, "1:1"), c(TYPES.gameplay, "9:16"), c(TYPES.character, "1:1")],
+  [c(TYPES.stock, "16:9"), c(TYPES.moving, "16:9")],
 ];
 
-function TypeTile({ type, stretch }: { type: VideoType; stretch: boolean }): React.ReactElement {
+/* Phones and tablets: full-width wides between matched pairs. */
+const MOBILE_ROWS: Cell[][] = [
+  [c(TYPES.film, "16:9")],
+  [c(TYPES.aiScenes, "9:16"), c(TYPES.ugc, "9:16")],
+  [c(TYPES.clip, "1:1"), c(TYPES.character, "1:1")],
+  [c(TYPES.stock, "16:9")],
+  [c(TYPES.moving, "9:16"), c(TYPES.gameplay, "9:16")],
+];
+
+function TypeCard({ cell }: { cell: Cell }): React.ReactElement {
+  const { type, shape } = cell;
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+
   return (
-    <HoverVideo
-      sample={type.sample}
-      showControl={false}
-      className={cn(
-        "group rounded-lg border border-cv-border transition-[border-color] duration-slow ease-cv hover:border-cv-border-strong",
-        SHAPE[type.shape],
-        stretch && "flex-1",
-      )}
+    <div
+      // Width grows with the tile's aspect ratio, so every tile in a row ends up the same height.
+      style={{ flexGrow: RATIO[shape] }}
+      className="group relative min-w-0 basis-0"
+      onPointerEnter={(e) => e.pointerType === "mouse" && setHovered(true)}
+      onPointerLeave={(e) => e.pointerType === "mouse" && setHovered(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
     >
-      <span
-        aria-hidden
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black from-10% via-black/65 to-transparent"
-      />
-      <span
-        aria-hidden
-        className="pointer-events-none absolute right-3 top-3 flex size-10 items-center justify-center rounded-full bg-black/65 text-white transition-opacity duration-base group-data-[playing=true]/video:opacity-0"
+      <HoverVideo
+        sample={type.sample}
+        showControl={false}
+        active={hovered || focused}
+        className={cn(
+          "rounded-xl",
+          ASPECT[shape],
+          FOCUS[type.focus ?? "center"],
+          // Slow push-in on the footage while hovered
+          "[&>img]:transition-transform [&>img]:duration-slow [&>img]:ease-cv [&>video]:transition-[opacity,transform] [&>video]:ease-cv",
+          "group-hover:[&>img]:scale-[1.03] group-hover:[&>video]:scale-[1.03] motion-reduce:group-hover:[&>img]:scale-100 motion-reduce:group-hover:[&>video]:scale-100",
+        )}
       >
-        <Play className="ml-0.5 size-4" fill="currentColor" />
-      </span>
-      {type.isNew ? (
-        <span className="pointer-events-none absolute left-3 top-3 rounded-full bg-cv-accent px-2.5 py-0.5 text-caption font-semibold text-cv-accent-ink">
-          New
+        {/* Hairline edge drawn over the footage, brightens on hover */}
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-0 rounded-xl ring-1 ring-inset ring-white/10 transition-[box-shadow] duration-slow ease-cv group-hover:ring-white/25"
+        />
+        <span
+          aria-hidden
+          className="pointer-events-none absolute right-3 top-3 flex size-8 items-center justify-center rounded-full bg-black/35 text-white ring-1 ring-inset ring-white/20 backdrop-blur-md transition-opacity duration-base group-data-[playing=true]/video:opacity-0"
+        >
+          <Play className="ml-0.5 size-3" fill="currentColor" />
         </span>
-      ) : null}
+      </HoverVideo>
 
-      {/* The whole tile is the link target */}
+      <div className="mt-3 min-w-0">
+        <p className="flex items-center gap-2">
+          <span className="truncate font-display text-base font-semibold tracking-tight text-cv-text-primary sm:text-lg">
+            {type.name}
+          </span>
+          {type.isNew ? (
+            <span className="shrink-0 rounded-full bg-cv-accent px-2 py-px text-caption font-semibold text-cv-accent-ink">
+              New
+            </span>
+          ) : null}
+          <ArrowUpRight
+            aria-hidden
+            className="hidden size-4 shrink-0 -translate-x-1 text-cv-accent opacity-0 transition-[opacity,transform] duration-base ease-cv group-hover:translate-x-0 group-hover:opacity-100 sm:block motion-reduce:transition-none"
+          />
+        </p>
+        <p className="mt-0.5 flex items-center gap-1.5 text-caption text-cv-text-secondary">
+          <span aria-hidden className="size-1 shrink-0 rounded-full bg-cv-accent" />
+          <span className="truncate">{type.kicker}</span>
+        </p>
+      </div>
+
+      {/* The whole card (video + caption) is the link target */}
       <LoginButton
         nextPath={type.createPath}
-        className="absolute inset-0 h-auto w-full flex-col items-stretch justify-end gap-0 rounded-none border-0 bg-transparent p-4 text-left hover:border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cv-accent sm:p-5 md:w-full"
+        className="absolute inset-0 h-auto w-full rounded-xl border-0 bg-transparent p-0 hover:border-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cv-accent md:w-full"
       >
-        <span className="sr-only">{type.cta}. </span>
-        <span className="hidden items-center gap-2 text-caption font-medium text-white/80 sm:flex">
-          <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-cv-accent" />
-          <span className="truncate">{type.kicker}</span>
-        </span>
-        <span className="mt-1.5 flex items-end justify-between gap-3">
-          <span className="min-w-0">
-            <span className="block font-display text-xl font-bold leading-tight tracking-tight text-white sm:text-2xl">
-              {type.name}
-            </span>
-            <span className="mt-1 hidden text-label leading-snug text-white/70 sm:block">{type.line}</span>
-          </span>
-          <span
-            aria-hidden
-            className="hidden size-9 shrink-0 items-center justify-center rounded-full bg-cv-accent text-cv-accent-ink opacity-0 transition-[opacity,transform] duration-base ease-cv group-hover:-translate-y-0.5 group-hover:opacity-100 group-focus-within:opacity-100 sm:flex motion-reduce:transition-none motion-reduce:group-hover:translate-y-0"
-          >
-            <ArrowUpRight className="size-4" />
-          </span>
-        </span>
+        <span className="sr-only">{type.cta}</span>
       </LoginButton>
-    </HoverVideo>
+    </div>
   );
 }
 
-function Wall({ columns, className }: { columns: VideoType[][]; className: string }): React.ReactElement {
+function Gallery({ rows, className }: { rows: Cell[][]; className: string }): React.ReactElement {
   return (
     <div className={className}>
-      {columns.map((column, ci) => (
-        <Reveal key={ci} delay={ci * 0.06} className="flex flex-col gap-3 sm:gap-4">
-          {column.map((type, ti) => (
-            <TypeTile key={type.id} type={type} stretch={ti === column.length - 1} />
+      {rows.map((row, ri) => (
+        <Reveal key={ri} delay={ri * 0.06} className="flex items-start gap-3 sm:gap-4">
+          {row.map((cell) => (
+            <TypeCard key={cell.type.id} cell={cell} />
           ))}
         </Reveal>
       ))}
@@ -210,20 +232,17 @@ export function LandingFeatures(): React.ReactElement {
       className="mx-auto max-w-page scroll-mt-24 px-4 py-20 sm:px-6 sm:py-24 lg:px-10"
       aria-labelledby="features-heading"
     >
-      <Reveal className="mb-10 flex flex-col gap-4 md:mb-12 md:flex-row md:items-end md:justify-between">
+      <Reveal className="mb-10 md:mb-12">
         <h2
           id="features-heading"
           className="max-w-[560px] font-display text-[clamp(1.9rem,4.5vw,2.65rem)] font-bold leading-[1.1] tracking-tight text-cv-text-primary [text-wrap:balance]"
         >
           Whatever you&rsquo;re posting, there&rsquo;s a mode for it
         </h2>
-        <p className="max-w-[400px] text-base leading-relaxed text-cv-text-secondary [text-wrap:pretty]">
-          Eight video types, one credit balance. Hover a tile to watch a real render, click to make your own.
-        </p>
       </Reveal>
 
-      <Wall columns={DESKTOP_COLUMNS} className="hidden grid-cols-4 items-stretch gap-4 lg:grid" />
-      <Wall columns={MOBILE_COLUMNS} className="grid grid-cols-2 items-stretch gap-3 sm:gap-4 lg:hidden" />
+      <Gallery rows={DESKTOP_ROWS} className="hidden flex-col gap-10 lg:flex" />
+      <Gallery rows={MOBILE_ROWS} className="flex flex-col gap-7 sm:gap-9 lg:hidden" />
     </section>
   );
 }
