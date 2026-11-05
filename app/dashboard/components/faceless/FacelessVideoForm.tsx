@@ -96,7 +96,13 @@ import {
 } from "@/app/dashboard/components/create/AutoDuration";
 import { estimateAutoDuration } from "@/app/dashboard/create/shared/estimate-duration";
 import { GENRE_CHOICE_COUNT, GenrePicker } from "@/app/dashboard/components/create/GenrePicker";
-import { motionPreviewIdFor, trackArtClass, transitionPreviewSrc } from "@/app/dashboard/components/create/setting-previews";
+import {
+  motionPreviewIdFor,
+  trackArtClass,
+  transformPreviewMedia,
+  transitionPreviewMedia,
+  transitionPreviewSrc,
+} from "@/app/dashboard/components/create/setting-previews";
 import { TileRailArrows, tileRailClasses, useTileRail } from "@/app/dashboard/components/create/TileRail";
 import { genreSuggestsTrack, getVideoGenre, type VideoGenreChoice } from "@/lib/video-genres/catalog";
 import { captureEvent } from "@/lib/analytics/track";
@@ -131,8 +137,6 @@ const videoTypeMedia = (id: VideoTypeId): { video: string | null; image: string 
   image: `${dashboardAssetUrl(`video-types/${id}.webp`)}?v=${VIDEO_TYPE_MEDIA_VERSION}`,
 });
 const styleThumbSrc = (id: string): string => dashboardAssetUrl(`video-style/${id}.webp`);
-const transformPreviewSrc = (id: string): string =>
-  dashboardAssetUrl(`transforms/${id}.gif`);
 
 type PickerKind = "voice" | "music" | "caption" | "advanced" | "language";
 type VoiceTypeFilter =
@@ -2027,12 +2031,13 @@ export function FacelessVideoForm({
                   onSelect={() => setTransitionPreset(preset.id)}
                   media={
                     <MediaThumb
-                      image={transitionPreviewSrc(preset.id)}
+                      {...transitionPreviewMedia(preset.id)}
                       alt={`${preset.label} transition example`}
                       kind="video"
                     />
                   }
                   title={preset.label}
+                  description={preset.description}
                 />
               ))}
             </div>
@@ -2071,12 +2076,13 @@ export function FacelessVideoForm({
                     onSelect={() => setTransformPreset(preset.id)}
                     media={
                       <MediaThumb
-                        image={transformPreviewSrc(preset.id)}
+                        {...transformPreviewMedia(preset.id)}
                         alt={`${preset.label} motion example`}
                         kind="video"
                       />
                     }
                     title={preset.label}
+                    description={preset.description}
                   />
                 ))}
               </div>

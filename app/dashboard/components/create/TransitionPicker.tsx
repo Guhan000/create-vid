@@ -9,10 +9,8 @@ import {
   type TransitionSelectionId,
 } from "@/lib/remotion/transitions";
 import { cn } from "@/lib/utils";
-import { dashboardAssetUrl } from "./dashboard-assets";
+import { transitionPreviewMedia } from "./setting-previews";
 import { MediaThumb, OptionCard } from "./ui";
-
-const transitionPreviewSrc = (id: string): string => dashboardAssetUrl(`transitions/${id}.gif`);
 
 /** "Auto · Whip Slide" style label for setting rows and modal footers. */
 export function transitionChoiceLabel(
@@ -52,7 +50,7 @@ export function TransitionPresetGrid({
           media={
             <span className="relative block">
               <MediaThumb
-                image={transitionPreviewSrc(autoPreset.id)}
+                {...transitionPreviewMedia(autoPreset.id)}
                 alt={`${autoPreset.label} transition example`}
                 kind="video"
               />
@@ -72,12 +70,13 @@ export function TransitionPresetGrid({
           onSelect={() => onChange(preset.id)}
           media={
             <MediaThumb
-              image={transitionPreviewSrc(preset.id)}
+              {...transitionPreviewMedia(preset.id)}
               alt={`${preset.label} transition example`}
               kind="video"
             />
           }
           title={preset.label}
+          description={preset.description}
         />
       ))}
       <OptionCard

@@ -10,9 +10,41 @@ import {
  * cards, shared by every create form so the cards look the same everywhere.
  */
 
-/** Animated preview of a transition preset. */
+/**
+ * Cache-buster for the Motion previews (scripts/generate-motion-previews.mjs).
+ * Bump it after uploading new files: browsers and the CDN edge can keep an old
+ * copy, or an old 404, under the same URL.
+ */
+export const MOTION_PREVIEW_VERSION = 2;
+
+const motionAsset = (path: string): string => `${dashboardAssetUrl(path)}?v=${MOTION_PREVIEW_VERSION}`;
+
+/** Animated GIF preview of a transition preset (the small Motion card on every form). */
 export function transitionPreviewSrc(id: string): string {
-  return dashboardAssetUrl(`transitions/${id}.gif`);
+  return motionAsset(`transitions/${id}.gif`);
+}
+
+export type MotionPreviewMedia = { video: string; image: string; fallbackImage: string };
+
+/**
+ * Motion modal tiles: an MP4 rendered with the real composition, its still as
+ * the poster, and the GIF if either is missing.
+ */
+export function transitionPreviewMedia(id: string): MotionPreviewMedia {
+  return {
+    video: motionAsset(`transitions/${id}.mp4`),
+    image: motionAsset(`transitions/${id}.webp`),
+    fallbackImage: transitionPreviewSrc(id),
+  };
+}
+
+/** Same for an image-movement (transform) preset. */
+export function transformPreviewMedia(id: string): MotionPreviewMedia {
+  return {
+    video: motionAsset(`transforms/${id}.mp4`),
+    image: motionAsset(`transforms/${id}.webp`),
+    fallbackImage: motionAsset(`transforms/${id}.gif`),
+  };
 }
 
 /** The preset the Motion card previews: Auto shows the mode's default, Off shows nothing. */
