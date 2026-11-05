@@ -1,5 +1,5 @@
 import { LoginButton } from "../LoginButton";
-import { HeroFan } from "./HeroFan";
+import { HeroCarousel } from "./HeroCarousel";
 import { ArrowRight, Check } from "lucide-react";
 
 /** Reassurance under the button. Keep these literally true (auto-post is live for YouTube and TikTok only). */
@@ -92,7 +92,7 @@ export function LandingHero(): React.ReactElement {
         </ul>
       </div>
 
-      <HeroFan />
+      <HeroCarousel />
     </section>
   );
 }

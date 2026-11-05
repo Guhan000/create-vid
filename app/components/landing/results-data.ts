@@ -238,11 +238,10 @@ export const TICKER: readonly TickerItem[] = [
   { id: "t7", verified: false, platform: "tiktok", lead: "Gameplay story hit", value: "1.1M", tail: "views" },
 ];
 
-/** One chip per phone in the hero fan, outer-left → outer-right (0-4). */
+/** The result chip shown on the hero carousel's center phone, keyed by slide id (HeroCarousel.tsx). */
 export type HeroChip = {
   verified: boolean;
   platform: Platform;
-  /** Counted up from 0 on load. */
   value: number;
   /** Compact (2.4M) or full (3,140) number. */
   compact: boolean;
@@ -251,13 +250,15 @@ export type HeroChip = {
   trend?: boolean;
 };
 
-export const HERO_CHIPS: readonly (HeroChip | null)[] = [
-  { verified: false, platform: "tiktok", value: 412_000, compact: true, unit: "views" },
-  { verified: false, platform: "youtube", value: 3_140, compact: false, prefix: "+", unit: "subs" },
-  { verified: false, platform: "tiktok", value: 2_400_000, compact: true, unit: "views", trend: true },
-  { verified: false, platform: "store", value: 214, compact: false, unit: "orders" },
-  { verified: false, platform: "youtube", value: 1_100_000, compact: true, unit: "views" },
-];
+export const HERO_CHIPS: Readonly<Record<string, HeroChip>> = {
+  "ai-scenes": { verified: false, platform: "tiktok", value: 2_400_000, compact: true, unit: "views", trend: true },
+  ugc: { verified: false, platform: "store", value: 214, compact: false, unit: "orders" },
+  "3d-character": { verified: false, platform: "tiktok", value: 412_000, compact: true, unit: "views" },
+  "ai-film": { verified: false, platform: "youtube", value: 3_200_000, compact: true, unit: "views", trend: true },
+  "ai-clip": { verified: false, platform: "instagram", value: 505_000, compact: true, unit: "views" },
+  stock: { verified: false, platform: "youtube", value: 3_140, compact: false, prefix: "+", unit: "subs" },
+  moving: { verified: false, platform: "tiktok", value: 870_000, compact: true, unit: "views" },
+};
 
 /** Result ids repeated in the slim strip above pricing. */
 export const STRIP_IDS = ["halloween-film", "ugc-funnel", "ypp-41-days"] as const;
