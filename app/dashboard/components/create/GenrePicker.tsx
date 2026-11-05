@@ -7,6 +7,13 @@ import { VIDEO_GENRES, type VideoGenreChoice } from "@/lib/video-genres/catalog"
 
 const AUTO_DESCRIPTION = "Detected from your brief.";
 
+/**
+ * Cache-buster for the genre art (assets/video-genre/<id>.webp). Bump it
+ * whenever the images are regenerated or re-uploaded: browsers and the CDN
+ * edge can keep serving an old copy, or an old 404, under the same URL.
+ */
+const GENRE_ART_VERSION = 2;
+
 /** Genre tiles plus Auto, for the section header count. */
 export const GENRE_CHOICE_COUNT = VIDEO_GENRES.length + 1;
 
@@ -42,7 +49,7 @@ export function GenrePicker({
           selected={value === "auto"}
           onSelect={() => onChange("auto")}
           labelPlacement="overlay"
-          className="w-32 shrink-0 snap-start sm:w-30"
+          className="w-36 shrink-0 snap-start sm:w-40"
           media={<span aria-hidden className="block aspect-[4/3] bg-cv-mode-faceless" />}
           title="Auto"
         />
@@ -52,10 +59,13 @@ export function GenrePicker({
             selected={value === genre.id}
             onSelect={() => onChange(genre.id)}
             labelPlacement="overlay"
-            className="w-32 shrink-0 snap-start sm:w-30"
+            className="w-36 shrink-0 snap-start sm:w-40"
             media={
               <MediaThumb
-                image={genre.suggestedStyles[0] ? dashboardAssetUrl(`video-style/${genre.suggestedStyles[0]}.webp`) : null}
+                // Own 4:3 genre art (scripts/generate-genre-thumbnails.mjs); the suggested
+                // style's image stands in if it is missing.
+                image={`${dashboardAssetUrl(`video-genre/${genre.id}.webp`)}?v=${GENRE_ART_VERSION}`}
+                fallbackImage={genre.suggestedStyles[0] ? dashboardAssetUrl(`video-style/${genre.suggestedStyles[0]}.webp`) : null}
                 alt=""
                 aspectClass="aspect-[4/3]"
               />

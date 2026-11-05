@@ -181,6 +181,7 @@ export function AspectLabel({ id, label }: { id: string; label: string }): React
  */
 export function MediaThumb({
   image,
+  fallbackImage,
   video,
   alt,
   aspectClass = "aspect-video",
@@ -188,6 +189,8 @@ export function MediaThumb({
   className,
 }: {
   image?: string | null;
+  /** Tried when `image` fails to load (e.g. a new asset not uploaded yet). */
+  fallbackImage?: string | null;
   video?: string | null;
   alt: string;
   aspectClass?: string;
@@ -196,8 +199,10 @@ export function MediaThumb({
 }): React.ReactElement {
   const [videoFailed, setVideoFailed] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
+  const [usingFallback, setUsingFallback] = useState(false);
+  const imageSrc = usingFallback ? fallbackImage : image;
   const showVideo = Boolean(video) && !videoFailed;
-  const showImage = !showVideo && Boolean(image) && !imageFailed;
+  const showImage = !showVideo && Boolean(imageSrc) && !imageFailed;
   const videoRef = useRef<HTMLVideoElement>(null);
   // No still fallback while the clip shows, so it plays (when visible) even under reduced motion, as before.
   usePlayWhenVisible(videoRef, showVideo, video, true);
@@ -214,6 +219,8 @@ export function MediaThumb({
         <video
           ref={videoRef}
           src={video ?? undefined}
+          // The still shows until the first frame arrives (no black flash while loading).
+          poster={imageSrc ?? undefined}
           className="absolute inset-0 h-full w-full object-cover"
           muted
           loop
@@ -226,11 +233,11 @@ export function MediaThumb({
       {showImage ? (
         // eslint-disable-next-line @next/next/no-img-element -- catalog thumbs are small static assets with unknown dimensions
         <img
-          src={image ?? undefined}
+          src={imageSrc ?? undefined}
           alt={alt}
           loading="lazy"
           className="absolute inset-0 h-full w-full object-cover"
-          onError={() => setImageFailed(true)}
+          onError={() => (fallbackImage && !usingFallback ? setUsingFallback(true) : setImageFailed(true))}
         />
       ) : null}
       {!showVideo && !showImage ? (

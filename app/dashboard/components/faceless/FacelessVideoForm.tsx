@@ -116,9 +116,19 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, useTransition
  * Catalog media conventions - static dashboard previews live in R2 under
  * the shared assets folder.
  */
-const videoTypeMedia = (id: VideoTypeId): { video: string; image: string } => ({
-  video: dashboardAssetUrl(`video-types/${id}.mp4`),
-  image: dashboardAssetUrl(`video-types/${id}.webp`),
+/**
+ * Cache-buster for the video type previews (scripts/generate-video-type-previews.mjs).
+ * Bump it after uploading new files: browsers and the CDN edge can keep an old
+ * copy, or an old 404, under the same URL.
+ */
+const VIDEO_TYPE_MEDIA_VERSION = 3;
+/** Types that have a preview clip; the rest (Stock) show their still only, so no 404 video flashes black. */
+const VIDEO_TYPES_WITH_CLIP: ReadonlySet<VideoTypeId> = new Set<VideoTypeId>(["moving", "full_ai"]);
+const videoTypeMedia = (id: VideoTypeId): { video: string | null; image: string } => ({
+  video: VIDEO_TYPES_WITH_CLIP.has(id)
+    ? `${dashboardAssetUrl(`video-types/${id}.mp4`)}?v=${VIDEO_TYPE_MEDIA_VERSION}`
+    : null,
+  image: `${dashboardAssetUrl(`video-types/${id}.webp`)}?v=${VIDEO_TYPE_MEDIA_VERSION}`,
 });
 const styleThumbSrc = (id: string): string => dashboardAssetUrl(`video-style/${id}.webp`);
 const transformPreviewSrc = (id: string): string =>
@@ -1283,27 +1293,40 @@ export function FacelessVideoForm({
             <FormSection
               title="Video type"
             >
-              <div className={tileRailClasses} role="radiogroup" aria-label="Video type">
-                {VIDEO_TYPES.map((opt) => (
-                  <OptionCard
-                    key={opt.id}
-                    selected={videoType === opt.id}
-                    onSelect={() => onVideoTypeChange(opt.id)}
-                    labelPlacement="overlay"
-                    className="w-42 shrink-0 snap-start sm:w-50"
-                    media={
-                      <MediaThumb
-                        video={videoTypeMedia(opt.id).video}
-                        image={videoTypeMedia(opt.id).image}
-                        alt={`${opt.label} example`}
-                        aspectClass="aspect-video"
-                        kind="video"
-                      />
-                    }
-                    title={opt.label}
-                  />
-                ))}
+              {/* Three wide 16:9 tiles: one row filling the width when there is room, a swipeable rail when not. */}
+              <div className="@container">
+                <div
+                  className={cn(tileRailClasses, "@xl:grid @xl:grid-cols-3 @xl:overflow-visible")}
+                  role="radiogroup"
+                  aria-label="Video type"
+                >
+                  {VIDEO_TYPES.map((opt) => (
+                    <OptionCard
+                      key={opt.id}
+                      selected={videoType === opt.id}
+                      onSelect={() => onVideoTypeChange(opt.id)}
+                      labelPlacement="overlay"
+                      className="w-60 shrink-0 snap-start sm:w-64 @xl:w-auto"
+                      media={
+                        <MediaThumb
+                          video={videoTypeMedia(opt.id).video}
+                          image={videoTypeMedia(opt.id).image}
+                          alt={`${opt.label} example`}
+                          aspectClass="aspect-video"
+                          kind="video"
+                        />
+                      }
+                      title={opt.label}
+                    />
+                  ))}
+                </div>
               </div>
+              <p aria-live="polite" className="mt-3 text-caption text-cv-text-tertiary">
+                <span className="font-medium text-cv-text-secondary">
+                  {VIDEO_TYPES.find((opt) => opt.id === videoType)?.label}:
+                </span>{" "}
+                {VIDEO_TYPES.find((opt) => opt.id === videoType)?.description}
+              </p>
 
               {videoType === "moving" ? (
                 <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
