@@ -2,8 +2,11 @@
 
 import { HoverVideo } from "./HoverVideo";
 import { SAMPLES, type Sample } from "./landing-samples";
+import { PlatformMark } from "./PlatformMark";
+import { HERO_CHIPS, SHOW_SAMPLE_RESULTS, type HeroChip } from "./results-data";
 import { cn } from "@/lib/utils";
-import { useState } from "react";
+import { TrendingUp } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 
 /* ── Phone fan - the hero visual. Poster first, video on hover / tap. ── */
 
@@ -56,6 +59,68 @@ function HeroPhone({ phone }: { phone: FanPhone }): React.ReactElement {
   );
 }
 
+/* ── Result chips: one floating proof chip per phone ── */
+
+/** Where each chip sits on its phone (outer-left → outer-right). Outer chips hide on phones. */
+const CHIP_POS: readonly string[] = [
+  "max-sm:hidden left-0 top-[58%] -translate-x-[38%]",
+  "max-sm:hidden left-0 top-[30%] -translate-x-[46%]",
+  "left-1/2 top-0 -translate-x-1/2 -translate-y-[60%]",
+  "max-sm:hidden right-0 top-[26%] translate-x-[46%]",
+  "max-sm:hidden right-0 top-[58%] translate-x-[38%]",
+];
+
+function formatCount(n: number, compact: boolean): string {
+  const v = Math.round(n);
+  return compact
+    ? new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(v)
+    : v.toLocaleString("en-US");
+}
+
+/** Renders the final number (server, no-JS, reduced motion), then counts up from 0 once on load. */
+function CountUp({ value, compact, delayMs }: { value: number; compact: boolean; delayMs: number }): React.ReactElement {
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let raf = 0;
+    const duration = 1400;
+    const start = performance.now() + delayMs;
+    el.textContent = formatCount(0, compact);
+    const tick = (now: number): void => {
+      const p = Math.min(1, Math.max(0, (now - start) / duration));
+      el.textContent = formatCount(value * (1 - (1 - p) ** 3), compact);
+      if (p < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [value, compact, delayMs]);
+  return <span ref={ref}>{formatCount(value, compact)}</span>;
+}
+
+function ResultChip({ chip, index, rot }: { chip: HeroChip; index: number; rot: number }): React.ReactElement {
+  const delay = 0.9 + index * 0.12;
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "pointer-events-none absolute z-10 cv-animate-fade-up inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-cv-border-strong bg-cv-bg-elevated/85 px-2.5 py-1 font-mono text-caption font-semibold text-cv-text-primary shadow-lg backdrop-blur-md tabular-nums sm:px-3 sm:py-1.5",
+        CHIP_POS[index],
+      )}
+      // Counter-rotate so every chip reads level whatever the phone's tilt.
+      style={{ animationDelay: `${delay}s`, rotate: `${-rot}deg` }}
+    >
+      <PlatformMark platform={chip.platform} />
+      <span>
+        {chip.prefix}
+        <CountUp value={chip.value} compact={chip.compact} delayMs={delay * 1000} />
+      </span>
+      <span className="font-medium text-cv-text-secondary">{chip.unit}</span>
+      {chip.trend ? <TrendingUp className="size-3.5 text-cv-success" aria-hidden /> : null}
+    </span>
+  );
+}
+
 /**
  * The tilted fan at every size. Below xl the phones are % of the row and
  * overlap like a stacked hand, so all five (plus their rotated corners) stay
@@ -64,6 +129,8 @@ function HeroPhone({ phone }: { phone: FanPhone }): React.ReactElement {
  */
 export function HeroFan(): React.ReactElement {
   const [active, setActive] = useState<number | null>(null);
+  // Sample chips render in development only (see results-data.ts).
+  const chips = HERO_CHIPS.map((c) => (c && (c.verified || SHOW_SAMPLE_RESULTS) ? c : null));
   return (
     <div
       id="showcase"
@@ -102,12 +169,13 @@ export function HeroFan(): React.ReactElement {
           >
             <div
               className={cn(
-                "cv-float-sm transition-transform duration-base",
+                "cv-float-sm relative transition-transform duration-base",
                 active === i && "max-sm:scale-[1.06]",
               )}
               style={{ animationDelay: `${i * 0.7}s`, animationDuration: `${5 + (i % 2)}s` }}
             >
               <HeroPhone phone={f} />
+              {chips[i] ? <ResultChip chip={chips[i]} index={i} rot={f.rot} /> : null}
             </div>
           </li>
         ))}

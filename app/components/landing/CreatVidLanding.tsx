@@ -9,7 +9,7 @@ import { LandingHero } from "./LandingHero";
 import { LandingLanguages } from "./LandingLanguages";
 import { LandingLooks } from "./LandingLooks";
 import { LandingPricing } from "./LandingPricing";
-import { LandingProductShot } from "./LandingProductShot";
+import { LandingResults, LandingResultsStrip } from "./LandingResults";
 import { LandingUseCases } from "./LandingUseCases";
 
 /** Wraps a below-the-fold section so the browser skips it until it nears the viewport. */
@@ -33,15 +33,19 @@ export function CreatVidLanding(): React.ReactElement {
       </a>
       <LandingHeader />
       <main id="main">
+        {/* Order: dream (hero + results) → how (modes) → habit (autopilot) →
+            quality (looks, languages) → fit (use cases) → price. */}
         <LandingHero />
-        <LandingProductShot />
+        {/* Outcome proof. Sample entries render in development only; see results-data.ts. */}
+        <LandingResults />
         {/* Logo strip ("Trusted by 40,000+") and stats band ("40M+ videos") are off until
             the claims are real - see docs/redesign/REDESIGN_PLAN.md §7. */}
-        <Deferred h={1100}><LandingFeatures /></Deferred>
+        <Deferred h={1500}><LandingFeatures /></Deferred>
+        <Deferred h={640}><LandingAutopilot /></Deferred>
         <Deferred h={760}><LandingLooks /></Deferred>
         <Deferred h={1000}><LandingLanguages /></Deferred>
-        <Deferred h={640}><LandingAutopilot /></Deferred>
-        <Deferred h={760}><LandingUseCases /></Deferred>
+        <Deferred h={980}><LandingUseCases /></Deferred>
+        <LandingResultsStrip />
         <Deferred h={1450}><LandingPricing /></Deferred>
         <Deferred h={760}><LandingFAQ /></Deferred>
         <Deferred h={560}><LandingCTA /></Deferred>

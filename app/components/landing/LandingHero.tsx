@@ -1,24 +1,9 @@
-import {
-  FacebookIcon,
-  InstagramIcon,
-  ThreadsIcon,
-  TikTokIcon,
-  XIcon,
-  YouTubeIcon,
-} from "../icons/BrandIcons";
 import { LoginButton } from "../LoginButton";
 import { HeroFan } from "./HeroFan";
-import { cn } from "@/lib/utils";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Check } from "lucide-react";
 
-const PLATFORMS = [
-  { label: "TikTok", Icon: TikTokIcon, tint: "text-cv-channel-tiktok" },
-  { label: "Instagram", Icon: InstagramIcon, tint: "text-cv-channel-instagram" },
-  { label: "YouTube", Icon: YouTubeIcon, tint: "text-cv-channel-youtube" },
-  { label: "Facebook", Icon: FacebookIcon, tint: "text-cv-channel-facebook" },
-  { label: "Threads", Icon: ThreadsIcon, tint: "text-cv-text-primary" },
-  { label: "X", Icon: XIcon, tint: "text-cv-text-primary" },
-] as const;
+/** Reassurance under the button. Keep these literally true (auto-post is live for YouTube and TikTok only). */
+const TRUST = ["Auto-post to YouTube & TikTok", "Cancel anytime", "Every mode, one credit balance"] as const;
 
 /** Staggered load sequence for the hero - one orchestrated entrance (DESIGN.md §7). */
 function enter(delay: number): React.CSSProperties {
@@ -94,20 +79,17 @@ export function LandingHero(): React.ReactElement {
           </LoginButton>
         </div>
 
-        <div
-          className="cv-animate-fade-up mt-6 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 sm:gap-x-3.5 text-caption font-medium text-cv-text-tertiary"
+        <ul
+          className="cv-animate-fade-up mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-label text-cv-text-secondary"
           style={enter(0.32)}
         >
-          <span className="hidden sm:inline">Made for</span>
-          {PLATFORMS.map(({ label, Icon, tint }) => (
-            <span key={label} className="inline-flex items-center gap-1 text-cv-text-secondary" title={label}>
-              <Icon className={cn("size-4", tint)} />
-              {/* icons only on phones so all six fit on one line */}
-              <span className="sr-only sm:not-sr-only">{label}</span>
-            </span>
+          {TRUST.map((item) => (
+            <li key={item} className="inline-flex items-center gap-1.5">
+              <Check className="size-3.5 text-cv-accent" strokeWidth={2.5} aria-hidden />
+              {item}
+            </li>
           ))}
-          <span className="hidden sm:inline">&amp; more</span>
-        </div>
+        </ul>
       </div>
 
       <HeroFan />

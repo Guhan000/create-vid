@@ -1,7 +1,6 @@
-import { LoginButton } from "../LoginButton";
 import { HoverVideo } from "./HoverVideo";
 import { SAMPLES, STYLE_IMAGES, type Sample } from "./landing-samples";
-import { ArrowRight } from "lucide-react";
+import { LandingTopicBox } from "./LandingTopicBox";
 
 type Tile =
   | { kind: "video"; sample: Sample; live?: boolean }
@@ -99,13 +98,8 @@ export function LandingCTA(): React.ReactElement {
           >
             Your next post is one topic away
           </h2>
-          <div className="mt-8 flex justify-center">
-            <LoginButton className="h-auto w-auto gap-2 whitespace-nowrap rounded-md border-0 bg-cv-accent px-[30px] py-[15px] text-base font-semibold text-cv-accent-ink shadow-glow hover:brightness-[1.08] sm:w-auto md:w-auto dark:border-0 dark:hover:brightness-[1.08]">
-              Create your first video
-              <ArrowRight className="h-4 w-4" aria-hidden />
-            </LoginButton>
-          </div>
-          <p className="mt-4 font-mono text-caption font-medium text-cv-text-tertiary">
+          <LandingTopicBox />
+          <p className="mt-5 font-mono text-caption font-medium text-cv-text-tertiary">
             No camera · no timeline · no editing
           </p>
         </div>
