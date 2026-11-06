@@ -1,9 +1,21 @@
 import { LoginButton } from "../LoginButton";
+import { FacebookIcon, InstagramIcon, ThreadsIcon, TikTokIcon, YouTubeIcon } from "../icons/BrandIcons";
+import { AI_VIDEO_MODELS } from "../icons/ModelMarks";
 import { HeroCarousel } from "./HeroCarousel";
+import { cn } from "@/lib/utils";
 import { ArrowRight, Check } from "lucide-react";
 
-/** Reassurance under the button. Keep these literally true (auto-post is live for YouTube and TikTok only). */
-const TRUST = ["Auto-post to YouTube & TikTok", "Cancel anytime", "Every mode, one credit balance"] as const;
+/** Reassurance under the button. Keep these literally true. */
+const TRUST = ["Cancel anytime", "Every mode, one credit balance"] as const;
+
+/** The platforms the videos are made for; same tiles as the pricing card. */
+const PLATFORMS = [
+  { label: "YouTube", Icon: YouTubeIcon, tone: "text-cv-channel-youtube" },
+  { label: "TikTok", Icon: TikTokIcon, tone: "text-cv-channel-tiktok" },
+  { label: "Instagram", Icon: InstagramIcon, tone: "text-cv-channel-instagram" },
+  { label: "Facebook", Icon: FacebookIcon, tone: "text-cv-channel-facebook" },
+  { label: "Threads", Icon: ThreadsIcon, tone: "text-cv-text-primary" },
+] as const;
 
 /** Staggered load sequence for the hero - one orchestrated entrance (DESIGN.md §7). */
 function enter(delay: number): React.CSSProperties {
@@ -90,9 +102,50 @@ export function LandingHero(): React.ReactElement {
             </li>
           ))}
         </ul>
+
+        <div
+          className="cv-animate-fade-up mt-4 flex items-center justify-center gap-2.5"
+          style={enter(0.36)}
+        >
+          <span className="text-caption text-cv-text-tertiary">Made for</span>
+          <span className="sr-only">{PLATFORMS.map((p) => p.label).join(", ")}</span>
+          <span className="flex items-center gap-1.5" aria-hidden>
+            {PLATFORMS.map(({ label, Icon, tone }) => (
+              <span
+                key={label}
+                title={label}
+                className="flex size-7 items-center justify-center rounded-md border border-cv-border bg-cv-bg-deep/60"
+              >
+                <Icon className={cn("size-3.5", tone)} />
+              </span>
+            ))}
+          </span>
+        </div>
       </div>
 
       <HeroCarousel />
+
+      {/* The AI Clip models, named so visitors know which engines they get. */}
+      <div
+        className="cv-animate-fade-up relative mx-auto mt-12 flex max-w-[900px] flex-col items-center gap-3 sm:mt-14"
+        style={enter(0.5)}
+      >
+        <p className="font-mono text-caption uppercase tracking-[0.14em] text-cv-text-tertiary">
+          Powered by the top AI video models
+        </p>
+        <ul className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-center sm:gap-3">
+          {AI_VIDEO_MODELS.map(({ name, maker, Icon }) => (
+            <li
+              key={name}
+              className="inline-flex items-center justify-center gap-2 rounded-full border border-cv-border bg-cv-bg-elevated/70 px-3.5 py-1.5"
+            >
+              <Icon className="size-4 text-cv-text-primary" />
+              <span className="text-label font-semibold text-cv-text-primary">{name}</span>
+              <span className="hidden text-caption text-cv-text-tertiary sm:inline">{maker}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
     </section>
   );
 }

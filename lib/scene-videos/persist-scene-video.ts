@@ -2,6 +2,7 @@ import { generatePVideoUrl, P_VIDEO_MODEL_ID, P_VIDEO_2_MODEL_ID, type PVideoRes
 import { buildGenerationAssetKey, versionedFilename } from "@/lib/r2/object-keys";
 import { uploadPublicVideoStream } from "@/lib/r2/upload-public-video";
 import { buildImageStylePrompt } from "@/lib/video-styles/catalog";
+import { promptQualityEnabled, QUALITY_VIDEO_ENVIRONMENT, QUALITY_VIDEO_MOTION } from "@/lib/video-script/prompt-quality";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { StreamingMp4Duration } from "@/lib/video-quality/mp4-duration";
 import { fitEditedClip } from "@/lib/remotion/edit-decisions";
@@ -93,6 +94,8 @@ export function composeImageToVideoPrompt(params: {
   ambientSound?: boolean;
 }): string {
   const stylePrompt = buildImageStylePrompt(params.videoStyle);
+  // Quality wording (on unless VIDEO_PROMPT_QUALITY_ENABLED=false); clip length and every other line stay the same.
+  const quality = promptQualityEnabled();
   const continuation = params.partIndex && params.partCount && params.partCount > 1
     ? `This is shot ${params.partIndex + 1} of ${params.partCount} for the same moment: show it from a clearly different camera angle or framing (closer detail or wider reveal) while the same action continues, so it cuts naturally after the previous shot.`
     : null;
@@ -106,8 +109,11 @@ export function composeImageToVideoPrompt(params: {
       ? `${stylePrompt} Preserve this style exactly; do not change the character design, wardrobe, environment, palette, or lighting from the source image.`
       : "Preserve the source image's visual style, palette, lighting, environment, and subject identity.",
     "Subject/action/setting: follow the scene direction above; keep the source subject recognizable throughout.",
+    quality ? QUALITY_VIDEO_MOTION : null,
     "Camera: preserve recognizable source framing. Follow only the requested shot motion; otherwise use one slow controlled move, not simultaneous pan, orbit and zoom.",
-    "Lighting/environment: retain the source lighting and palette; only subtle physically plausible environmental motion.",
+    quality
+      ? QUALITY_VIDEO_ENVIRONMENT
+      : "Lighting/environment: retain the source lighting and palette; only subtle physically plausible environmental motion.",
     "Start pose: match the supplied first frame. End pose: settle naturally after one described action, preserving all identity, wardrobe, props and spatial relationships. No new subject or scene cut.",
     "Identity constraints: preserve face, anatomy, clothing, product geometry and distinguishing details. Avoid extra limbs, warped hands, morphing faces and flicker.",
     "No captions, no subtitles, no UI, no logos, no watermarks, no generated text overlays.",

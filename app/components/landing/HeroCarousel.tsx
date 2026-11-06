@@ -33,7 +33,7 @@ const SLIDES: readonly Slide[] = [
   { id: "ugc", mode: "UGC", niche: "Product ad", sample: SHOWCASE.hero.ugc, createPath: "/dashboard/create/ugc", cta: "Make a UGC ad" },
   { id: "3d-character", mode: "3D Character", niche: "Explainer", sample: SHOWCASE.hero.character, createPath: "/dashboard/create/3d-character", cta: "Make a 3D character video" },
   { id: "ai-film", mode: "AI Film", niche: "Short film", sample: SHOWCASE.hero.film, createPath: "/dashboard/create/ai-film", cta: "Make an AI film" },
-  { id: "ai-clip", mode: "AI Clip", niche: "Hook clip", sample: SHOWCASE.hero.aiClip, createPath: "/dashboard/create/ai-clip", cta: "Make an AI clip" },
+  { id: "ai-clip", mode: "AI Clip", niche: "Seedance · Kling · Wan · Grok", sample: SHOWCASE.hero.aiClip, createPath: "/dashboard/create/ai-clip", cta: "Make an AI clip" },
   { id: "product-ad", mode: "AI Clip", niche: "Product ad", sample: SHOWCASE.hero.productAd, createPath: "/dashboard/create/ai-clip", cta: "Make an AI product ad" },
   { id: "stock", mode: "Stock footage", niche: "Facts & travel", sample: SHOWCASE.hero.stock, createPath: "/dashboard/create/faceless", cta: "Make a stock footage video" },
   { id: "moving", mode: "Moving image", niche: "Lore & mystery", sample: SHOWCASE.hero.moving, createPath: "/dashboard/create/faceless", cta: "Make a moving image video" },

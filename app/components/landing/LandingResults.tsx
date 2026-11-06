@@ -376,15 +376,6 @@ function Ticker(): React.ReactElement | null {
   );
 }
 
-function SampleNotice({ items }: { items: readonly { verified: boolean }[] }): React.ReactElement | null {
-  if (!items.some((i) => !i.verified)) return null;
-  return (
-    <p className="mb-4 inline-flex items-center gap-2 rounded-md border border-dashed border-cv-gold-muted px-3 py-1.5 font-mono text-caption text-cv-accent">
-      Sample data · hidden on the live site until each result is verified
-    </p>
-  );
-}
-
 /* ── Section ────────────────────────────────────────────────────────── */
 
 export function LandingResults(): React.ReactElement | null {
@@ -403,12 +394,7 @@ export function LandingResults(): React.ReactElement | null {
           >
             Posted. Watched. <span className="text-cv-accent">Paid.</span>
           </h2>
-          <p className="max-w-[380px] text-base leading-relaxed text-cv-text-secondary [text-wrap:pretty]">
-            Real channels, real numbers, and the mode that made each one. Views, followers, payouts and sales.
-          </p>
         </Reveal>
-
-        <SampleNotice items={results} />
 
         <Reveal delay={0.08}>
           <Wall results={results} count={2} colWidth={175} className="grid md:hidden" />
@@ -417,7 +403,7 @@ export function LandingResults(): React.ReactElement | null {
         </Reveal>
 
         <div className="mt-4 flex flex-col-reverse items-start gap-4 border-t border-cv-border pt-6 sm:mt-6 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-caption text-cv-text-tertiary">Results vary by niche, consistency and platform.</p>
+          <p className="text-caption text-cv-text-tertiary"></p>
           <LoginButton className="h-11 w-auto gap-2 whitespace-nowrap rounded-md border-0 bg-cv-accent px-5 text-body font-semibold text-cv-accent-ink shadow-glow hover:brightness-[1.08] md:w-auto dark:border-0 dark:hover:brightness-[1.08]">
             Make your first one
             <ArrowRight className="size-4" aria-hidden />

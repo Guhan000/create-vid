@@ -1,6 +1,7 @@
 "use client";
 
 import { SelectedCheck, selectableClasses } from "@/app/dashboard/components/create/ui";
+import { modelMarkFor } from "@/app/components/icons/ModelMarks";
 import { aiClipGeneratedSeconds, defaultAiClipResolution, type AiClipModel } from "@/lib/ai-clip/models";
 import { estimateAiClipCredits } from "@/lib/ai-clip/credits";
 import type { AiClipResolution } from "@/lib/ai-clip/settings";
@@ -99,7 +100,13 @@ export function ModelPicker({
             >
               {selected ? <SelectedCheck className="absolute right-3.5 top-3 @2xl:top-1/2 @2xl:-translate-y-1/2" /> : null}
               <span className="flex min-w-0 items-baseline gap-2 @2xl:flex-col @2xl:items-start @2xl:gap-0">
-                <span className="truncate text-body font-semibold text-cv-text-primary">{model.label}</span>
+                <span className="flex min-w-0 items-center gap-1.5">
+                  {(() => {
+                    const Mark = modelMarkFor(model.id);
+                    return Mark ? <Mark className="size-3.5 shrink-0 text-cv-text-secondary" /> : null;
+                  })()}
+                  <span className="truncate text-body font-semibold text-cv-text-primary">{model.label}</span>
+                </span>
                 <span className="shrink-0 text-caption text-cv-text-tertiary">{model.provider}</span>
               </span>
               <span className="justify-self-end font-mono text-label font-semibold tabular-nums text-cv-text-primary @2xl:order-last">

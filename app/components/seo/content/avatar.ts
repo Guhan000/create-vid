@@ -1,4 +1,4 @@
-import { SAMPLES } from "../../landing/landing-samples";
+import { SHOWCASE } from "../../landing/showcase-samples";
 import type { ModePageContent } from "../mode-pages";
 import { COST_60, STARTER_PLAN, n, perMonth } from "@/lib/content/video-costs";
 import { NARRATION_LANGUAGE_COUNT_LABEL as LANGUAGES } from "@/lib/video-script/language-display";
@@ -7,7 +7,7 @@ import { CAPTION_LOOK_COUNT } from "@/lib/captions/styles";
 // Generator family "avatar", shown to users as UGC videos (renamed 2026-10-21).
 export const AVATAR_PAGE: ModePageContent = {
   path: "/ugc-videos",
-  updatedAt: "2026-11-03",
+  updatedAt: "2026-11-07",
   dashboardHref: "/dashboard/create/ugc",
   breadcrumb: "UGC videos",
   gradientClass: "bg-cv-mode-avatar",
@@ -29,7 +29,7 @@ export const AVATAR_PAGE: ModePageContent = {
     ],
   },
   hero: {
-    title: "AI UGC video generator",
+    title: "AI UGC video ads without hiring creators",
     accent: "UGC",
     lead:
       "Write a script, pick an AI creator and get a UGC-style video that talks straight to camera, lip-synced with captions, in minutes. Ads, product explainers and updates, without booking a creator or setting up a camera.",
@@ -68,6 +68,17 @@ export const AVATAR_PAGE: ModePageContent = {
     presenters: true,
     summary: { voice: "Jessica", captions: "Neon glow", music: "Quiet Impact" },
   },
+  showcase: {
+    title: "UGC video examples",
+    lead: "AI creators reading scripts to camera for product ads and reviews, lip-synced, with captions. Hover or tap to play.",
+    items: [
+      { sample: SHOWCASE.hero.ugc, shape: "9:16", caption: "Product review" },
+      { sample: SHOWCASE.useCases.stores, shape: "9:16", caption: "Product ad · Drinks" },
+      { sample: SHOWCASE.modes.ugc, shape: "9:16", caption: "Unboxing" },
+      { sample: SHOWCASE.results.skincare, shape: "1:1", caption: "Skincare ad · 1:1" },
+      { sample: SHOWCASE.home.ugc, shape: "9:14", caption: "Honest review" },
+    ],
+  },
   looks: {
     title: "What you can make with AI UGC",
     lead: "The same creator in every video, so viewers learn the face. Change the script, not the shoot.",
@@ -76,7 +87,7 @@ export const AVATAR_PAGE: ModePageContent = {
         id: "ugc",
         label: "UGC ads",
         body: "Creator-style demos and pitches in 9:16. Each take is a new render, so you can test several hooks on the same creator and keep the one that holds viewers.",
-        media: { kind: "sample", sample: SAMPLES.avatar },
+        media: { kind: "sample", sample: SHOWCASE.hero.ugc },
         specs: [
           { label: "Format", value: "9:16" },
           { label: "Length", value: "30-60s" },
@@ -205,7 +216,7 @@ export const AVATAR_PAGE: ModePageContent = {
     title: "Put a creator on your next script",
     lead: "Write a script, pick an AI creator, and have a lip-synced UGC video ready in minutes.",
     media: [
-      { kind: "sample", sample: SAMPLES.avatar },
+      { kind: "sample", sample: SHOWCASE.useCases.stores },
       { kind: "r2image", key: "avatars/Bea.webp" },
     ],
   },

@@ -5,6 +5,8 @@ import type { Sample } from "../landing/landing-samples";
 // template (ModePage) filled from one entry in ./content/, so copy, keywords
 // and form options live with the mode they describe.
 
+export type ShowcaseShape = "9:16" | "9:14" | "4:5" | "1:1" | "16:9";
+
 export type ModeFeature = {
   /**
    * Icon + (for the four headline features) the mini visual drawn in
@@ -94,6 +96,17 @@ export type ModePageContent = {
     facts: { value: string; label: string }[];
   };
   form: ModeForm;
+  /**
+   * Example clips for this mode (the showcase set, showcase-samples.ts), shown
+   * as a filmstrip right under the hero. `shape` is the clip's own aspect.
+   */
+  showcase: {
+    title: string;
+    lead: string;
+    items: { sample: Sample; shape: ShowcaseShape; caption: string }[];
+  };
+  /** AI Clip: show the model marks (Seedance, Kling, Wan, Grok) in the hero. */
+  heroModels?: boolean;
   looks: { title: string; lead: string; items: ModeLook[] };
   features: {
     title: string;

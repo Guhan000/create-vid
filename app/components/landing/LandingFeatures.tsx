@@ -80,7 +80,7 @@ const TYPES = {
   clip: {
     id: "ai-clip",
     name: "AI Clip",
-    kicker: "Hooks and trend clips",
+    kicker: "Seedance, Kling, Wan & Grok",
     sample: SHOWCASE.modes.aiClip,
     createPath: "/dashboard/create/ai-clip",
     cta: "Create an AI clip",

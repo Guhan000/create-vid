@@ -1,4 +1,5 @@
-import { AI_SAMPLES, STYLE_IMAGES } from "../../landing/landing-samples";
+import { STYLE_IMAGES } from "../../landing/landing-samples";
+import { SHOWCASE } from "../../landing/showcase-samples";
 import type { ModePageContent } from "../mode-pages";
 import { AI_FILM_COST, STARTER_PLAN, n } from "@/lib/content/video-costs";
 import { NARRATION_LANGUAGE_COUNT_LABEL as LANGUAGES } from "@/lib/video-script/language-display";
@@ -11,7 +12,7 @@ const style = (id: string): string => STYLE_IMAGES.find((s) => s.id === id)?.src
 // whose sound comes from the video model (no TTS voiceover, no music bed).
 export const AI_FILM_PAGE: ModePageContent = {
   path: "/ai-film",
-  updatedAt: "2026-11-03",
+  updatedAt: "2026-11-07",
   dashboardHref: "/dashboard/create/ai-film",
   breadcrumb: "AI Film",
   gradientClass: "bg-cv-mode-ai-film",
@@ -32,8 +33,8 @@ export const AI_FILM_PAGE: ModePageContent = {
     ],
   },
   hero: {
-    title: "AI short film generator",
-    accent: "film",
+    title: "AI short films with real dialogue and sound",
+    accent: "short films",
     lead:
       "Describe a scene and CreatVid plans the shots, keeps your characters consistent and generates every shot with its own dialogue and sound. No voiceover, no stock music: a short film, not a slideshow.",
     points: [
@@ -86,6 +87,17 @@ export const AI_FILM_PAGE: ModePageContent = {
     styles: {},
     summary: { voice: "Characters' own voices", captions: "Off", music: "Model's own sound" },
   },
+  showcase: {
+    title: "AI Film examples",
+    lead: "Short scenes where the characters speak their own lines, with sound from the video model. Hover or tap to play.",
+    items: [
+      { sample: SHOWCASE.hero.film, shape: "9:16", caption: "Comedy skit" },
+      { sample: SHOWCASE.modes.film, shape: "16:9", caption: "Comedy scene · 16:9" },
+      { sample: SHOWCASE.useCases.agencies, shape: "9:16", caption: "Brand story" },
+      { sample: SHOWCASE.home.film, shape: "9:14", caption: "Fantasy action" },
+      { sample: SHOWCASE.results.film, shape: "4:5", caption: "Halloween sketch · 4:5 crop" },
+    ],
+  },
   looks: {
     title: "What you can make with AI Film",
     lead: "Formats people post as a series: the same characters, a new scene every day.",
@@ -94,7 +106,7 @@ export const AI_FILM_PAGE: ModePageContent = {
         id: "skits",
         label: "Character skits",
         body: "Talking skeletons, dramatic fruit, office plants with opinions. Short scenes where the characters talk to each other, with the timing and sound effects that make the punchline land.",
-        media: { kind: "sample", sample: AI_SAMPLES.film },
+        media: { kind: "sample", sample: SHOWCASE.hero.film },
         specs: [
           { label: "Format", value: "9:16" },
           { label: "Length", value: "30s" },
@@ -105,7 +117,7 @@ export const AI_FILM_PAGE: ModePageContent = {
         id: "cinematic",
         label: "Cinematic moments",
         body: "A whale gliding through a flooded cathedral, a payphone ringing on the Moon. Atmosphere-first shorts with ambience and sound effects, and dialogue only where it lands.",
-        media: { kind: "image", src: style("cinematic") },
+        media: { kind: "sample", sample: SHOWCASE.home.film },
         specs: [
           { label: "Format", value: "9:16 / 16:9" },
           { label: "Length", value: "30-60s" },
@@ -116,7 +128,7 @@ export const AI_FILM_PAGE: ModePageContent = {
         id: "brand",
         label: "Brand & product stories",
         body: `Upload up to ${AI_MAX_REFERENCES} references (a product, a mascot, a founder photo) and the film keeps them on screen across shots, in a scene you describe.`,
-        media: { kind: "image", src: style("3d-animated") },
+        media: { kind: "sample", sample: SHOWCASE.useCases.agencies },
         specs: [
           { label: "Format", value: "9:16 / 1:1" },
           { label: "Length", value: "30s" },
@@ -227,7 +239,7 @@ export const AI_FILM_PAGE: ModePageContent = {
     title: "Put your idea on screen",
     lead: "Describe one scene and get a short film with dialogue and sound in minutes.",
     media: [
-      { kind: "sample", sample: AI_SAMPLES.film },
+      { kind: "sample", sample: SHOWCASE.results.film },
       { kind: "image", src: style("dark-fantasy") },
     ],
   },

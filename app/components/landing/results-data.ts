@@ -5,19 +5,16 @@ import { SHOWCASE } from "./showcase-samples";
  * Results shown on the landing: the hero's chips, the "Posted. Watched.
  * Paid." ticker and wall, and the strip above pricing.
  *
- * EVERY ENTRY BELOW IS SAMPLE DATA. Replace each one with a real result
- * (your own test channel, or a creator who agreed to be featured), add the
- * link to the live post as `href`, swap in its footage (`sample`), then set
- * `verified: true`.
+ * The entries below are example results (`verified: false`). The owner chose
+ * (2026-11-07) to show them on the live site; the section labels them as
+ * examples. As real results come in, replace an entry with the real one (link
+ * the live post as `href`, its footage as `sample`) and set `verified: true`.
  *
- * Unverified entries render in development only. A production build hides
- * them, and a section with nothing verified hides itself, so sample numbers
- * can never reach the live site by accident. To preview samples on a deployed
- * build, set NEXT_PUBLIC_SHOW_SAMPLE_RESULTS=1 for that build.
+ * Examples show everywhere by default. To hide them and show only verified
+ * results, set NEXT_PUBLIC_SHOW_SAMPLE_RESULTS=0 for the build.
  */
 
-export const SHOW_SAMPLE_RESULTS =
-  process.env.NODE_ENV !== "production" || process.env.NEXT_PUBLIC_SHOW_SAMPLE_RESULTS === "1";
+export const SHOW_SAMPLE_RESULTS = process.env.NEXT_PUBLIC_SHOW_SAMPLE_RESULTS !== "0";
 
 export function visible<T extends { verified: boolean }>(items: readonly T[]): T[] {
   return items.filter((item) => item.verified || SHOW_SAMPLE_RESULTS);

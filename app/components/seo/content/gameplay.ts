@@ -1,4 +1,5 @@
 import { SAMPLES } from "../../landing/landing-samples";
+import { SHOWCASE } from "../../landing/showcase-samples";
 import type { ModePageContent } from "../mode-pages";
 import { COST_60, STARTER_PLAN, n, perMonth } from "@/lib/content/video-costs";
 import { NARRATION_LANGUAGE_COUNT_LABEL as LANGUAGES } from "@/lib/video-script/language-display";
@@ -6,7 +7,7 @@ import { CAPTION_LOOK_COUNT } from "@/lib/captions/styles";
 
 export const GAMEPLAY_PAGE: ModePageContent = {
   path: "/gameplay-videos",
-  updatedAt: "2026-10-19",
+  updatedAt: "2026-11-07",
   dashboardHref: "/dashboard/create/gameplay",
   breadcrumb: "Gameplay videos",
   gradientClass: "bg-cv-mode-gameplay",
@@ -27,7 +28,7 @@ export const GAMEPLAY_PAGE: ModePageContent = {
     ],
   },
   hero: {
-    title: "Reddit story video generator",
+    title: "Reddit story videos over gameplay, made by AI",
     accent: "Reddit story",
     lead:
       "Paste a story or a one-line idea. CreatVid writes or tightens the script, narrates it and lays word-by-word captions over a licensed clip from Minecraft, Subway Surfer, Temple Run, GTA 5 or Steep Surfing. 9:16, at 30, 60 or 90 seconds.",
@@ -68,6 +69,16 @@ export const GAMEPLAY_PAGE: ModePageContent = {
     durations: ["30s", "60s", "90s"],
     summary: { voice: "Riley", captions: "TikTok bold", music: "Hype Drop" },
   },
+  showcase: {
+    title: "Reddit story video examples",
+    lead: "Narrated stories over gameplay footage with word-by-word captions. Hover or tap to play.",
+    items: [
+      { sample: SHOWCASE.modes.gameplay, shape: "9:16", caption: "Reddit story · Minecraft" },
+      { sample: SHOWCASE.home.gameplay, shape: "9:14", caption: "Reddit story · Funny" },
+      { sample: SHOWCASE.results.gameplay, shape: "4:5", caption: "Reddit story · 4:5 crop" },
+      { sample: SAMPLES.gameplay, shape: "9:16", caption: "Reddit story · Parkour" },
+    ],
+  },
   looks: {
     title: "Match the gameplay to the story",
     lead: "The game keeps eyes busy while the narration tells the story. Every clip is pre-cut for 9:16.",
@@ -76,7 +87,7 @@ export const GAMEPLAY_PAGE: ModePageContent = {
         id: "minecraft",
         label: "Minecraft",
         body: "Parkour runs, mining and building. Steady, constant motion that never competes with the narrator.",
-        media: { kind: "sample", sample: SAMPLES.gameplay },
+        media: { kind: "sample", sample: SHOWCASE.modes.gameplay },
         specs: [
           { label: "Clips", value: "5" },
           { label: "Pace", value: "Steady" },
@@ -220,7 +231,7 @@ export const GAMEPLAY_PAGE: ModePageContent = {
     title: "Turn your next story into a video",
     lead: "Type a story, pick a game, and get a captioned gameplay short in minutes.",
     media: [
-      { kind: "sample", sample: SAMPLES.gameplay },
+      { kind: "sample", sample: SHOWCASE.home.gameplay },
       { kind: "r2clip", key: "gameplay/subway/subway_1_9-16.mp4" },
     ],
   },
