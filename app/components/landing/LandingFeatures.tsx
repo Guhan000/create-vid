@@ -5,7 +5,8 @@ import { ArrowUpRight, Play } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { LoginButton } from "../LoginButton";
 import { HoverVideo } from "./HoverVideo";
-import { AI_SAMPLES, SAMPLES, type Sample } from "./landing-samples";
+import type { Sample } from "./landing-samples";
+import { SHOWCASE } from "./showcase-samples";
 import { Reveal } from "./Reveal";
 
 /* Mode showcase: a gallery of real renders in mixed shapes (9:16, 1:1, 16:9).
@@ -29,7 +30,8 @@ type VideoType = {
   focus?: Focus;
 };
 
-type Cell = { type: VideoType; shape: Shape };
+/** `sample` overrides the type's clip for this cell (e.g. the tall Moving image on phones). */
+type Cell = { type: VideoType; shape: Shape; sample?: Sample };
 
 const RATIO: Record<Shape, number> = { "9:16": 9 / 16, "1:1": 1, "16:9": 16 / 9 };
 
@@ -53,7 +55,7 @@ const TYPES = {
     id: "ai-scenes",
     name: "AI Scenes",
     kicker: "Faceless · Viral stories",
-    sample: SAMPLES.facelessAi,
+    sample: SHOWCASE.modes.aiScenes,
     createPath: "/dashboard/create/faceless",
     cta: "Create an AI Scenes video",
   },
@@ -61,7 +63,7 @@ const TYPES = {
     id: "ai-film",
     name: "AI Film",
     kicker: "Short films and sketches",
-    sample: AI_SAMPLES.film,
+    sample: SHOWCASE.modes.film,
     createPath: "/dashboard/create/ai-film",
     cta: "Create an AI film",
     isNew: true,
@@ -71,7 +73,7 @@ const TYPES = {
     id: "ugc",
     name: "UGC",
     kicker: "Product ads and reviews",
-    sample: SAMPLES.avatar,
+    sample: SHOWCASE.modes.ugc,
     createPath: "/dashboard/create/ugc",
     cta: "Create a UGC video",
   },
@@ -79,7 +81,7 @@ const TYPES = {
     id: "ai-clip",
     name: "AI Clip",
     kicker: "Hooks and trend clips",
-    sample: AI_SAMPLES.clip,
+    sample: SHOWCASE.modes.aiClip,
     createPath: "/dashboard/create/ai-clip",
     cta: "Create an AI clip",
     isNew: true,
@@ -89,7 +91,7 @@ const TYPES = {
     id: "moving",
     name: "Moving image",
     kicker: "Faceless · Mystery and lore",
-    sample: SAMPLES.facelessAi2,
+    sample: SHOWCASE.modes.moving,
     createPath: "/dashboard/create/faceless",
     cta: "Create a moving image video",
   },
@@ -97,7 +99,7 @@ const TYPES = {
     id: "3d-character",
     name: "3D Character",
     kicker: "Explainers and mascots",
-    sample: SAMPLES.talking2,
+    sample: SHOWCASE.modes.character,
     createPath: "/dashboard/create/3d-character",
     cta: "Create a 3D character video",
     focus: "upper",
@@ -106,7 +108,7 @@ const TYPES = {
     id: "stock",
     name: "Stock footage",
     kicker: "Faceless · Facts and news",
-    sample: SAMPLES.stock,
+    sample: SHOWCASE.modes.stock,
     createPath: "/dashboard/create/faceless",
     cta: "Create a stock footage video",
   },
@@ -114,13 +116,13 @@ const TYPES = {
     id: "gameplay",
     name: "Gameplay",
     kicker: "Reddit stories",
-    sample: SAMPLES.gameplay,
+    sample: SHOWCASE.modes.gameplay,
     createPath: "/dashboard/create/gameplay",
     cta: "Create a gameplay video",
   },
 } satisfies Record<string, VideoType>;
 
-const c = (type: VideoType, shape: Shape): Cell => ({ type, shape });
+const c = (type: VideoType, shape: Shape, sample?: Sample): Cell => ({ type, shape, sample });
 
 /* Desktop: tall–wide–tall, square–tall–square, then two wides. */
 const DESKTOP_ROWS: Cell[][] = [
@@ -135,7 +137,7 @@ const MOBILE_ROWS: Cell[][] = [
   [c(TYPES.aiScenes, "9:16"), c(TYPES.ugc, "9:16")],
   [c(TYPES.clip, "1:1"), c(TYPES.character, "1:1")],
   [c(TYPES.stock, "16:9")],
-  [c(TYPES.moving, "9:16"), c(TYPES.gameplay, "9:16")],
+  [c(TYPES.moving, "9:16", SHOWCASE.modes.movingPortrait), c(TYPES.gameplay, "9:16")],
 ];
 
 function TypeCard({ cell }: { cell: Cell }): React.ReactElement {
@@ -154,7 +156,7 @@ function TypeCard({ cell }: { cell: Cell }): React.ReactElement {
       onBlur={() => setFocused(false)}
     >
       <HoverVideo
-        sample={type.sample}
+        sample={cell.sample ?? type.sample}
         showControl={false}
         active={hovered || focused}
         className={cn(

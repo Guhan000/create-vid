@@ -51,6 +51,7 @@ export function ModeCard({
         <video
           ref={videoRef}
           src={mode.sampleVideo}
+          poster={mode.samplePoster}
           muted
           loop
           playsInline

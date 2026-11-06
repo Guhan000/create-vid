@@ -2,7 +2,8 @@
 
 import { LoginButton } from "../LoginButton";
 import { HoverVideo } from "./HoverVideo";
-import { AI_SAMPLES, SAMPLES, type Sample } from "./landing-samples";
+import type { Sample } from "./landing-samples";
+import { SHOWCASE } from "./showcase-samples";
 import { NARRATION_LANGUAGE_COUNT_LABEL } from "@/lib/video-script/language-display";
 import { cn } from "@/lib/utils";
 import { ArrowRight, Check } from "lucide-react";
@@ -51,7 +52,7 @@ const USE_CASES: Record<UseCaseId, UseCase> = {
     modes: ["AI Scenes", "Moving image", "Stock footage", "Gameplay"],
     cta: "Start a faceless video",
     createPath: "/dashboard/create/faceless",
-    sample: SAMPLES.facelessAi2,
+    sample: SHOWCASE.useCases.creators,
     routine: { kind: "week", title: "This week", caption: "7 shorts scheduled · auto-post on" },
   },
   stores: {
@@ -68,7 +69,7 @@ const USE_CASES: Record<UseCaseId, UseCase> = {
     modes: ["UGC", "AI Clip", "Stock footage"],
     cta: "Make a UGC ad",
     createPath: "/dashboard/create/ugc",
-    sample: SAMPLES.avatar,
+    sample: SHOWCASE.useCases.stores,
     routine: {
       kind: "variants",
       title: "Hook test",
@@ -90,7 +91,7 @@ const USE_CASES: Record<UseCaseId, UseCase> = {
     modes: ["AI Scenes", "UGC", "AI Film", "3D Character"],
     cta: "Start a client video",
     createPath: "/dashboard",
-    sample: AI_SAMPLES.film,
+    sample: SHOWCASE.useCases.agencies,
     routine: {
       kind: "clients",
       title: "Client queue",
@@ -115,7 +116,7 @@ const USE_CASES: Record<UseCaseId, UseCase> = {
     modes: ["3D Character", "AI Scenes", "Moving image"],
     cta: "Start an explainer",
     createPath: "/dashboard/create/3d-character",
-    sample: SAMPLES.talking2,
+    sample: SHOWCASE.useCases.coaches,
     routine: {
       kind: "languages",
       title: "One tip, four markets",

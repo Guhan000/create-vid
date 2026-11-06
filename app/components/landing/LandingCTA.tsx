@@ -1,12 +1,21 @@
 import { HoverVideo } from "./HoverVideo";
-import { SAMPLES, STYLE_IMAGES, type Sample } from "./landing-samples";
+import { STYLE_IMAGES, type Sample } from "./landing-samples";
+import { SHOWCASE } from "./showcase-samples";
 import { LandingTopicBox } from "./LandingTopicBox";
 
 type Tile =
   | { kind: "video"; sample: Sample; live?: boolean }
   | { kind: "image"; src: string };
 
-const POSTERS = Object.values(SAMPLES);
+/** Every tall (9:16) showcase clip; the wall is decorative, so it may repeat what the page showed above. */
+const POSTERS: Sample[] = [
+  ...Object.values(SHOWCASE.hero),
+  ...Object.values(SHOWCASE.useCases),
+  SHOWCASE.modes.aiScenes,
+  SHOWCASE.modes.ugc,
+  SHOWCASE.modes.gameplay,
+  SHOWCASE.modes.movingPortrait,
+];
 
 /** Column c, slot k → a deterministic mix of 9:16 renders and 1:1 style art. */
 function tileFor(c: number, k: number): Tile {

@@ -43,8 +43,9 @@ export const SLOTS = [
       a: {
         line: "They called it unsinkable. Two hours and forty minutes later, the Titanic was gone.",
         shots: [
-          { image: "the RMS Titanic at night on a glassy black Atlantic, every porthole glowing gold, four smoking funnels, a towering iceberg emerging from the mist ahead of the bow, a sky full of stars, epic scale", motion: "The great ship glides forward through the calm black water, smoke drifting from its funnels, the iceberg looming closer out of the mist. Slow cinematic push-in. Realistic motion." },
-          { image: "the Titanic's grand staircase flooding with seawater, a crystal chandelier swinging and flickering, gilded railings and carved oak, dramatic warm emergency light, floating debris", motion: "Seawater surges up the grand staircase, the chandelier sways and flickers, debris floats past the railings. Slow camera tilt down. Realistic motion." },
+          // Worded around atmosphere, not harm: a sinking described mid-disaster is blocked by FLUX moderation.
+          { image: "a grand early-1900s ocean liner with four tall funnels sailing at night on a calm, glassy black sea, every porthole glowing warm gold, a pale mountain of ice rising from the mist far ahead, a sky full of stars, majestic and epic scale", motion: "The great liner glides forward across the still black water, smoke drifting from its funnels, the pale ice slowly emerging from the mist ahead. Slow cinematic push-in. Realistic motion." },
+          { image: "the grand staircase of an early-1900s luxury ocean liner at night, a glittering crystal chandelier, gilded railings and carved oak panels, a polished marble floor reflecting warm golden light, elegant and silent", motion: "The chandelier sways gently and its lights flicker, a thin sheen of water creeps slowly across the polished marble, reflections trembling. Slow camera tilt down. Realistic motion." },
         ],
       },
       b: {
@@ -161,12 +162,15 @@ export const SLOTS = [
     },
   },
   {
-    id: "modes-ai-clip", group: "modes", kind: "clip", aspect: "1:1", seconds: 5, sound: false,
+    // Small silent square tile: one bold subject, big readable motion, no fine detail that disappears at 280 px.
+    id: "modes-ai-clip", group: "modes", kind: "clip", model: "bytedance/seedance-2.0", aspect: "1:1", seconds: 5, sound: false,
     variants: {
-      a: { image: "a white origami crane resting on a sunlit wooden desk beside an open window, golden sunrise over rooftops outside, soft dust in the light",
-        motion: "The origami crane unfolds and refolds itself, flaps its paper wings and flies out of the open window into the golden sunrise. Magical, delicate, cinematic." },
-      b: { image: "a clear glass of water on a black background, a single drop of deep blue ink falling toward it, studio light",
-        motion: "The ink drop hits the water and blooms into a tiny swirling galaxy of glowing stars and nebula clouds inside the glass. Mesmerizing, macro, cinematic." },
+      a: { image: "a red fox mid-leap above deep fresh powder snow in a sunlit pine forest at golden hour, fur glowing with warm rim light, sharp focus on the fox, soft bokeh trees behind, wildlife documentary still",
+        motion: "The fox leaps high and dives head-first into the deep snow, an explosion of glittering powder bursting into the golden light, then its head pops back up shaking off snow. Slow motion, natural wildlife documentary realism, smooth camera follow." },
+      b: { image: "a hummingbird made of glowing translucent glass hovering beside a vivid pink orchid at dusk, light refracting through its wings, dark velvet background, macro, magical",
+        motion: "The glass hummingbird hovers in place with wings blurring in shimmering arcs of refracted light, dips its beak into the orchid and the flower glows brighter as tiny golden sparks drift down. Slow motion macro, magical realism, smooth and steady." },
+      c: { image: "a chameleon walking slowly along a mossy branch in a lush rainforest, bright green skin, curled tail, macro, shallow depth of field, vivid light",
+        motion: "The chameleon walks along the branch as waves of color ripple across its skin, shifting through electric blue, orange, violet and gold, its eyes swivelling toward the camera. Macro nature documentary, smooth slow camera drift, hyper-real detail." },
     },
   },
   {

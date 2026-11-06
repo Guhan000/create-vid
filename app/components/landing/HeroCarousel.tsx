@@ -4,7 +4,8 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { ArrowRight, ChevronLeft, ChevronRight, Pause, Play, TrendingUp, Volume2, VolumeX } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { LoginButton } from "../LoginButton";
-import { AI_SAMPLES, SAMPLES, type Sample } from "./landing-samples";
+import type { Sample } from "./landing-samples";
+import { SHOWCASE } from "./showcase-samples";
 import { PlatformMark } from "./PlatformMark";
 import { HERO_CHIPS, SHOW_SAMPLE_RESULTS } from "./results-data";
 
@@ -15,7 +16,7 @@ import { HERO_CHIPS, SHOW_SAMPLE_RESULTS } from "./results-data";
  * into it; side phones show their poster only, so just one video loads at a
  * time. It turns on its own (pauses on hover, focus, off screen, or with the
  * pause button) and can be swiped, dragged, clicked or driven with ← →.
- * Clips are placeholders until the showcase set lands (see the checklist).
+ * Clips: the unique hero set in showcase-samples.ts.
  */
 
 type Slide = {
@@ -28,13 +29,14 @@ type Slide = {
 };
 
 const SLIDES: readonly Slide[] = [
-  { id: "ai-scenes", mode: "AI Scenes", niche: "History story", sample: SAMPLES.facelessAi, createPath: "/dashboard/create/faceless", cta: "Make an AI Scenes video" },
-  { id: "ugc", mode: "UGC", niche: "Product ad", sample: SAMPLES.avatar, createPath: "/dashboard/create/ugc", cta: "Make a UGC ad" },
-  { id: "3d-character", mode: "3D Character", niche: "Explainer", sample: SAMPLES.talking, createPath: "/dashboard/create/3d-character", cta: "Make a 3D character video" },
-  { id: "ai-film", mode: "AI Film", niche: "Short film", sample: AI_SAMPLES.film, createPath: "/dashboard/create/ai-film", cta: "Make an AI film" },
-  { id: "ai-clip", mode: "AI Clip", niche: "Hook clip", sample: AI_SAMPLES.clip, createPath: "/dashboard/create/ai-clip", cta: "Make an AI clip" },
-  { id: "stock", mode: "Stock footage", niche: "Facts & travel", sample: SAMPLES.stock, createPath: "/dashboard/create/faceless", cta: "Make a stock footage video" },
-  { id: "moving", mode: "Moving image", niche: "Lore & mystery", sample: SAMPLES.facelessAi2, createPath: "/dashboard/create/faceless", cta: "Make a moving image video" },
+  { id: "ai-scenes", mode: "AI Scenes", niche: "History story", sample: SHOWCASE.hero.aiScenes, createPath: "/dashboard/create/faceless", cta: "Make an AI Scenes video" },
+  { id: "ugc", mode: "UGC", niche: "Product ad", sample: SHOWCASE.hero.ugc, createPath: "/dashboard/create/ugc", cta: "Make a UGC ad" },
+  { id: "3d-character", mode: "3D Character", niche: "Explainer", sample: SHOWCASE.hero.character, createPath: "/dashboard/create/3d-character", cta: "Make a 3D character video" },
+  { id: "ai-film", mode: "AI Film", niche: "Short film", sample: SHOWCASE.hero.film, createPath: "/dashboard/create/ai-film", cta: "Make an AI film" },
+  { id: "ai-clip", mode: "AI Clip", niche: "Hook clip", sample: SHOWCASE.hero.aiClip, createPath: "/dashboard/create/ai-clip", cta: "Make an AI clip" },
+  { id: "product-ad", mode: "AI Clip", niche: "Product ad", sample: SHOWCASE.hero.productAd, createPath: "/dashboard/create/ai-clip", cta: "Make an AI product ad" },
+  { id: "stock", mode: "Stock footage", niche: "Facts & travel", sample: SHOWCASE.hero.stock, createPath: "/dashboard/create/faceless", cta: "Make a stock footage video" },
+  { id: "moving", mode: "Moving image", niche: "Lore & mystery", sample: SHOWCASE.hero.moving, createPath: "/dashboard/create/faceless", cta: "Make a moving image video" },
 ];
 
 /** How long a slide stays before turning: muted clips are short loops; with sound on, let it play. */

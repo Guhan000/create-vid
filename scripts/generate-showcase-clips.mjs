@@ -39,7 +39,8 @@ import { GROUP_PATHS, PRESENTER, SLOTS } from "./showcase/slots.mjs";
 net.setDefaultAutoSelectFamily(false);
 dns.setDefaultResultOrder("ipv4first");
 
-const OUT = resolve("tmp/showcase");
+// Mock runs live apart so a stand-in clip can never be uploaded by mistake.
+const OUT = resolve(process.argv.includes("--mock") ? "tmp/showcase-mock" : "tmp/showcase");
 const WORK = join(OUT, "work");
 const FINAL = join(OUT, "final");
 const BACKUP = join(OUT, "backup");
@@ -55,7 +56,7 @@ const VOICES = {
 };
 
 /** Provider prices (lib/billing/provider-prices.ts), for the estimate only. */
-const PRICE = { flux: 0.07, pvideo1080: 0.045, avatar1080: 0.06, kling1080: 0.235, voice: 0.02 };
+const PRICE = { flux: 0.07, pvideo1080: 0.045, avatar1080: 0.06, kling1080: 0.235, seedance1080: 0.45, voice: 0.02 };
 
 const IMAGE_QUALITY =
   "Ultra-detailed and razor sharp, bright and well exposed, rich vivid color, high-end cinematic quality, one clear subject. No text, no letters, no logos, no watermark, no border.";
@@ -103,11 +104,13 @@ function estimate(s) {
   const shots = s.shots?.length ?? 1;
   switch (s.kind) {
     case "scenes": return shots * (PRICE.flux + Math.max(5, Math.ceil(s.seconds / shots) + 1) * PRICE.pvideo1080) + PRICE.voice;
-    case "moving": return shots * PRICE.flux + PRICE.voice;
+    case "moving": return shots * PRICE.flux * (1 + (s.also?.length ?? 0)) + PRICE.voice;
     case "stock": return PRICE.voice;
     case "avatar": return PRICE.flux + (s.seconds + 1) * PRICE.avatar1080 + PRICE.voice;
     case "film": return PRICE.flux + Math.max(5, s.seconds) * PRICE.pvideo1080 + PRICE.voice;
-    case "clip": return PRICE.flux + Math.max(3, s.seconds) * PRICE.kling1080;
+    case "clip": return s.model?.startsWith("bytedance/seedance")
+      ? PRICE.flux + Math.max(4, s.seconds) * PRICE.seedance1080
+      : PRICE.flux + Math.max(3, s.seconds) * PRICE.kling1080;
     default: return 0;
   }
 }
@@ -181,10 +184,20 @@ async function still(prompt, aspect, file) {
     return { file, url: null };
   }
   const resolution = process.env.VIDEO_FLUX2_RESOLUTION?.trim();
-  const url = await replicate("black-forest-labs/flux-2-max", {
+  const input = {
     prompt, aspect_ratio: aspect, output_format: "png",
     ...(resolution ? { resolution, output_quality: 95 } : {}),
-  });
+  };
+  let url;
+  try {
+    url = await replicate("black-forest-labs/flux-2-max", input);
+  } catch (error) {
+    // FLUX's filter sometimes flags harmless drama (a sinking ship, a storm).
+    // Like the pipeline's "safe-max" fallback, retry once with tolerance 5.
+    if (!/E005|sensitive/i.test(String(error))) throw error;
+    console.log("\n  image flagged by the safety filter, retrying with the pipeline's relaxed setting …");
+    url = await replicate("black-forest-labs/flux-2-max", { ...input, safety_tolerance: 5 });
+  }
   await download(url, file);
   return { file, url };
 }
@@ -221,13 +234,16 @@ async function avatar(pruna, imageUrl, audioFile, aspect, file) {
   return download(await replicate(pruna.P_VIDEO_2_PRO_AVATAR_MODEL_ID, input), file);
 }
 
-async function kling(models, imageUrl, motion, seconds, aspect, file) {
+const DEFAULT_CLIP_MODEL = "kwaivgi/kling-v4.0";
+
+/** AI Clip: any model from lib/ai-clip/models.ts (Kling 4.0 by default; a slot can pick Seedance 2.0), built exactly as the product builds it. */
+async function aiClip(models, modelId, imageUrl, motion, seconds, aspect, file) {
   if (MOCK) return mockClip(aspect, seconds, file, 1);
-  const model = models.AI_CLIP_MODELS.find((m) => m.id === "kwaivgi/kling-v4.0");
-  if (!model) throw new Error("Kling 4.0 not found in lib/ai-clip/models.ts");
+  const model = models.AI_CLIP_MODELS.find((m) => m.id === modelId);
+  if (!model) throw new Error(`AI Clip model "${modelId}" not found in lib/ai-clip/models.ts`);
   const input = model.buildInput({
     prompt: motion, seconds: Math.max(model.minSeconds, Math.min(model.maxSeconds, seconds)), resolution: "1080p",
-    aspect, startUrl: imageUrl, endUrl: null, referenceUrls: [],
+    aspect, startUrl: imageUrl, endUrl: null, referenceUrls: [], seed: Math.floor(Math.random() * 2_000_000_000),
   });
   return download(await replicate(model.id, input), file);
 }
@@ -256,6 +272,21 @@ async function stockClip(query, aspect, seconds, file) {
   return download(best.link, file);
 }
 
+/**
+ * fetch that waits and retries when the provider is busy (429) or briefly
+ * down (500/502/503/504): 3 more tries after 5 s, 15 s and 30 s.
+ * `makeInit` builds a fresh request each time (form bodies can't be reused).
+ */
+async function fetchWithRetry(url, makeInit, label) {
+  const waits = [5000, 15000, 30000];
+  for (let attempt = 0; ; attempt++) {
+    const response = await fetch(url, makeInit());
+    if (![429, 500, 502, 503, 504].includes(response.status) || attempt >= waits.length) return response;
+    console.log(`\n  ${label} busy (${response.status}), retrying in ${waits[attempt] / 1000}s …`);
+    await new Promise((done) => setTimeout(done, waits[attempt]));
+  }
+}
+
 /** ElevenLabs v3 narration with the slot's delivery style (as lib/elevenlabs/delivery-style.ts). */
 async function voiceOver(delivery, line, voiceId, file) {
   if (MOCK) {
@@ -263,11 +294,11 @@ async function voiceOver(delivery, line, voiceId, file) {
     ffmpeg(["-f", "lavfi", "-i", `sine=frequency=220:duration=${secs.toFixed(2)}`, "-af", "volume=0.15", "-c:a", "libmp3lame", "-q:a", "4", file]);
     return file;
   }
-  const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voiceId}?output_format=mp3_44100_128`, {
+  const r = await fetchWithRetry(`https://api.elevenlabs.io/v1/text-to-speech/${voiceId}?output_format=mp3_44100_128`, () => ({
     method: "POST",
     headers: { "xi-api-key": need("ELEVENLABS_API_KEY"), "Content-Type": "application/json", Accept: "audio/mpeg" },
     body: JSON.stringify({ text: delivery.directedSpeechText(line, delivery.style), model_id: "eleven_v3" }),
-  });
+  }), "ElevenLabs voice");
   if (!r.ok) throw new Error(`ElevenLabs TTS ${r.status}: ${(await r.text()).slice(0, 200)}`);
   await writeFile(file, Buffer.from(await r.arrayBuffer()));
   return file;
@@ -280,13 +311,14 @@ async function wordsOf(audioFile, fallbackText) {
     const step = duration(audioFile) / Math.max(1, tokens.length);
     return tokens.map((text, i) => ({ text, start: i * step, end: (i + 0.85) * step, type: "word" }));
   }
-  const form = new FormData();
-  form.append("model_id", "scribe_v2");
-  form.append("timestamps_granularity", "word");
-  form.append("file", new Blob([await readFile(audioFile)]), basename(audioFile));
-  const r = await fetch("https://api.elevenlabs.io/v1/speech-to-text", {
-    method: "POST", headers: { "xi-api-key": need("ELEVENLABS_API_KEY") }, body: form,
-  });
+  const audio = await readFile(audioFile);
+  const r = await fetchWithRetry("https://api.elevenlabs.io/v1/speech-to-text", () => {
+    const form = new FormData();
+    form.append("model_id", "scribe_v2");
+    form.append("timestamps_granularity", "word");
+    form.append("file", new Blob([audio]), basename(audioFile));
+    return { method: "POST", headers: { "xi-api-key": need("ELEVENLABS_API_KEY") }, body: form };
+  }, "ElevenLabs word timing");
   if (!r.ok) throw new Error(`ElevenLabs STT ${r.status}: ${(await r.text()).slice(0, 200)}`);
   const json = await r.json();
   return (json.words ?? []).filter((w) => w.type === "word");
@@ -382,12 +414,13 @@ async function makeSlot(s, ctx) {
   }
   if (s.kind === "clip") {
     const st = await getStill(1, s.image, s.aspect);
-    const clip = await kling(m.aiClip, st.url, s.motion, s.seconds, s.aspect, join(dir, "clip-1.mp4"));
+    const clip = await aiClip(m.aiClip, s.model ?? DEFAULT_CLIP_MODEL, st.url, s.motion, s.seconds, s.aspect, join(dir, "clip-1.mp4"));
     return { raw: clip, start: 0 };
   }
 
   // Composition kinds: build the scenes, then render with the real composition.
   const scenes = [];
+  const scenesByAspect = {};
   let soundFromClip = false;
   if (s.kind === "scenes") {
     const per = s.seconds / s.shots.length;
@@ -398,6 +431,14 @@ async function makeSlot(s, ctx) {
     }
   } else if (s.kind === "moving") {
     for (const [i, shot] of s.shots.entries()) scenes.push({ type: "image", still: (await getStill(i + 1, shot.image, s.aspect)).file });
+    // Extra shapes (wide tile + tall phone version) get their own stills, framed for that shape, not a crop.
+    for (const aspect of s.also ?? []) {
+      const own = [];
+      for (const [i, shot] of s.shots.entries()) {
+        own.push({ type: "image", still: (await getStill(`${i + 1}-${aspect.replace(":", "x")}`, shot.image, aspect)).file });
+      }
+      scenesByAspect[aspect] = own;
+    }
   } else if (s.kind === "stock") {
     const per = Math.ceil(s.seconds / s.shots.length) + 1;
     for (const [i, shot] of s.shots.entries()) scenes.push({ type: "video", file: await stockClip(shot.query, s.aspect, per, join(dir, `clip-${i + 1}.mp4`)), ambient: 0 });
@@ -425,7 +466,7 @@ async function makeSlot(s, ctx) {
   const renders = [];
   for (const aspect of [s.aspect, ...(s.also ?? [])]) {
     const out = join(dir, `render-${aspect.replace(":", "x")}.mp4`);
-    await renderComposition(ctx, s, { aspect, scenes, seconds, voiceFile: soundFromClip ? null : voiceFile, words, dir }, out);
+    await renderComposition(ctx, s, { aspect, scenes: scenesByAspect[aspect] ?? scenes, seconds, voiceFile: soundFromClip ? null : voiceFile, words, dir }, out);
     renders.push({ aspect, file: out });
   }
   return { renders, seconds };
@@ -515,6 +556,7 @@ function validate(slots, modules) {
       if (s.style && !modules.videoStyles.resolveVideoStyle(s.style)) problems.push(`${where}: style "${s.style}"`);
       if (s.transition && modules.transitions.getVisualTransitionPreset(s.transition).id !== s.transition) problems.push(`${where}: transition "${s.transition}"`);
       if (s.delivery && !modules.delivery.isVoiceDeliveryStyle(s.delivery)) problems.push(`${where}: delivery "${s.delivery}"`);
+      if (s.model && !modules.aiClip.AI_CLIP_MODELS.some((model) => model.id === s.model)) problems.push(`${where}: AI Clip model "${s.model}"`);
       if (["scenes", "moving", "stock", "avatar"].includes(s.kind) && !s.line) problems.push(`${where}: needs a line`);
     }
   }

@@ -1,4 +1,4 @@
-import { dashboardAssetUrl } from "@/app/dashboard/components/create/dashboard-assets";
+import { SHOWCASE } from "@/app/components/landing/showcase-samples";
 import { Box, Clapperboard, Film, Gamepad2, Images, UserRound, type LucideIcon } from "lucide-react";
 
 /**
@@ -17,6 +17,8 @@ export type CreateMode = {
   gradientClass: string;
   /** Muted looping sample clip; the gradient is the fallback. */
   sampleVideo?: string;
+  /** First-frame still shown while the clip loads. */
+  samplePoster?: string;
   /** Small badge, e.g. "New". */
   badge?: string;
   /** Only for users in the AI modes rollout (VIDEO_AI_MODES). */
@@ -31,7 +33,8 @@ export const createModes: CreateMode[] = [
     description: "Narrated shorts from a topic: voice, visuals, captions, music.",
     icon: Images,
     gradientClass: "bg-cv-mode-faceless",
-    sampleVideo: dashboardAssetUrl("landing-sample/full-ai-3.mp4"),
+    sampleVideo: SHOWCASE.home.faceless.video,
+    samplePoster: SHOWCASE.home.faceless.poster,
   },
   {
     href: "/dashboard/create/ai-film",
@@ -40,7 +43,8 @@ export const createModes: CreateMode[] = [
     description: "A short film where characters speak in their own voices.",
     icon: Clapperboard,
     gradientClass: "bg-cv-mode-ai-film",
-    sampleVideo: dashboardAssetUrl("sample-video/ai-film.mp4"),
+    sampleVideo: SHOWCASE.home.film.video,
+    samplePoster: SHOWCASE.home.film.poster,
     badge: "New",
     aiMode: true,
   },
@@ -51,7 +55,8 @@ export const createModes: CreateMode[] = [
     description: "One clip from Seedance, Kling, Wan, Grok or P-Video, up to 15s.",
     icon: Film,
     gradientClass: "bg-cv-mode-ai-clip",
-    sampleVideo: dashboardAssetUrl("sample-video/ai-clip.mp4"),
+    sampleVideo: SHOWCASE.home.aiClip.video,
+    samplePoster: SHOWCASE.home.aiClip.poster,
     badge: "New",
     aiMode: true,
   },
@@ -62,7 +67,8 @@ export const createModes: CreateMode[] = [
     description: "A creator reads your script to camera. Ads, explainers, reviews.",
     icon: UserRound,
     gradientClass: "bg-cv-mode-avatar",
-    sampleVideo: dashboardAssetUrl("landing-sample/avatar.mp4"),
+    sampleVideo: SHOWCASE.home.ugc.video,
+    samplePoster: SHOWCASE.home.ugc.poster,
   },
   {
     href: "/dashboard/create/3d-character",
@@ -71,7 +77,8 @@ export const createModes: CreateMode[] = [
     description: "A 3D character, mascot or talking object performs your script.",
     icon: Box,
     gradientClass: "bg-cv-mode-talking-character",
-    sampleVideo: dashboardAssetUrl("landing-sample/talking-character.mp4"),
+    sampleVideo: SHOWCASE.home.character.video,
+    samplePoster: SHOWCASE.home.character.poster,
   },
   {
     href: "/dashboard/create/gameplay",
@@ -80,7 +87,8 @@ export const createModes: CreateMode[] = [
     description: "Story narration over portrait gameplay footage.",
     icon: Gamepad2,
     gradientClass: "bg-cv-mode-gameplay",
-    sampleVideo: dashboardAssetUrl("landing-sample/gameplay-sample.mp4"),
+    sampleVideo: SHOWCASE.home.gameplay.video,
+    samplePoster: SHOWCASE.home.gameplay.poster,
   },
 ];
 
