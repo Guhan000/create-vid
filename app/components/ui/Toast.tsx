@@ -1,11 +1,11 @@
 "use client";
 
 import { cn } from "@/lib/utils";
-import { CheckCircle2, Info, X, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Info, X, XCircle } from "lucide-react";
 import Link from "next/link";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 
-type ToastTone = "success" | "danger" | "info";
+type ToastTone = "success" | "danger" | "warning" | "info";
 
 type ToastInput = {
   message: string;
@@ -20,8 +20,8 @@ type ToastState = ToastInput & { id: number };
 
 const ToastContext = createContext<((toast: ToastInput) => void) | null>(null);
 
-const icons = { success: CheckCircle2, danger: XCircle, info: Info } as const;
-const iconTone = { success: "text-cv-success", danger: "text-cv-danger", info: "text-cv-info" } as const;
+const icons = { success: CheckCircle2, danger: XCircle, warning: AlertTriangle, info: Info } as const;
+const iconTone = { success: "text-cv-success", danger: "text-cv-danger", warning: "text-cv-warning", info: "text-cv-info" } as const;
 
 /** One toast at a time: a new one replaces the current. Bottom-right desktop, top on mobile. */
 export function ToastProvider({ children }: { children: React.ReactNode }): React.ReactElement {
@@ -66,7 +66,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }): Reac
                 <Link
                   href={toast.action.href}
                   onClick={dismiss}
-                  className="shrink-0 rounded-sm px-2 py-1 text-label font-semibold text-cv-accent hover:text-cv-accent-hover"
+                  className="shrink-0 rounded-sm px-2 py-1 text-label font-semibold text-cv-accent hover:text-cv-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent"
                 >
                   {toast.action.label}
                 </Link>
@@ -77,7 +77,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }): Reac
                     toast.action?.onClick?.();
                     dismiss();
                   }}
-                  className="shrink-0 rounded-sm px-2 py-1 text-label font-semibold text-cv-accent hover:text-cv-accent-hover"
+                  className="shrink-0 rounded-sm px-2 py-1 text-label font-semibold text-cv-accent hover:text-cv-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent"
                 >
                   {toast.action.label}
                 </button>
@@ -87,7 +87,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }): Reac
               type="button"
               onClick={dismiss}
               aria-label="Dismiss notification"
-              className="flex size-8 shrink-0 items-center justify-center rounded-sm text-cv-text-tertiary transition-colors duration-fast hover:bg-cv-bg-card hover:text-cv-text-primary"
+              className="flex size-8 shrink-0 items-center justify-center rounded-sm text-cv-text-tertiary transition-colors duration-fast hover:bg-cv-bg-card hover:text-cv-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent"
             >
               <X className="size-4" aria-hidden />
             </button>

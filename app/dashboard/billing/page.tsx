@@ -24,7 +24,7 @@ export default async function BillingPage(): Promise<React.ReactElement> {
       pendingPlanId = pending?.to_plan_id ?? null;
     } catch (error) {
       console.error("Billing reconciliation failed", { error: error instanceof Error ? error.message : "Database request failed" });
-      syncError = "We couldn’t synchronize your latest payment. Your confirmed credits are shown below. Refresh to retry; do not pay again if Dodo already confirmed your upgrade.";
+      syncError = "Your confirmed credits are shown below. Refresh to retry, and don’t pay again if Dodo already confirmed your upgrade.";
     }
   }
   const account = user ? await timer.step("credits", () => getCreditAccount(supabase, user.id)) : null;

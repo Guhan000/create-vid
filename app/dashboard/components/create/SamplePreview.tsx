@@ -3,11 +3,12 @@
 import { VideoPreviewPanel, type PreviewExampleKey } from "@/app/dashboard/components/faceless/VideoPreviewPanel";
 import type { AspectRatioId } from "@/app/dashboard/components/faceless/constants";
 import { Sparkles, X } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 /**
- * Sample video on the right of a create form (xl and up), the same rail the
- * Faceless / UGC / 3D Character forms use.
+ * Sample video on the right of a create form (xl and up): the same sticky
+ * "Preview" rail as the Faceless form, a portrait player as tall as the
+ * screen allows.
  */
 export function SampleRail({
   aspect,
@@ -18,15 +19,14 @@ export function SampleRail({
   exampleKey: PreviewExampleKey;
   label: string;
 }): React.ReactElement {
+  const titleId = useId();
   return (
-    <aside className="hidden min-h-0 xl:block">
-      <div className="cv-scrollbar-dashboard sticky top-0 max-h-[calc(100dvh-8.5rem)] space-y-3 overflow-y-auto pb-6 pr-0.5">
-        <div className="flex items-baseline justify-between text-caption font-medium text-cv-text-tertiary">
-          <span>Sample</span>
-          <span className="text-cv-text-secondary">{label}</span>
-        </div>
-        <VideoPreviewPanel aspect={aspect} durationSeconds={30} exampleKey={exampleKey} />
-      </div>
+    <aside className="sticky top-0 hidden self-start pb-6 xl:block" aria-labelledby={titleId}>
+      <h2 id={titleId} className="mb-3 flex items-baseline justify-between gap-3">
+        <span className="text-title font-semibold text-cv-text-primary">Preview</span>
+        <span className="truncate text-caption text-cv-text-tertiary">{label}</span>
+      </h2>
+      <VideoPreviewPanel variant="rail" aspect={aspect} durationSeconds={30} exampleKey={exampleKey} />
     </aside>
   );
 }

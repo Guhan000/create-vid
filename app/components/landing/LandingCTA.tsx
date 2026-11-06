@@ -1,13 +1,21 @@
-import { LoginButton } from "../LoginButton";
 import { HoverVideo } from "./HoverVideo";
-import { SAMPLES, STYLE_IMAGES, type Sample } from "./landing-samples";
-import { ArrowRight } from "lucide-react";
+import { STYLE_IMAGES, type Sample } from "./landing-samples";
+import { SHOWCASE } from "./showcase-samples";
+import { LandingTopicBox } from "./LandingTopicBox";
 
 type Tile =
   | { kind: "video"; sample: Sample; live?: boolean }
   | { kind: "image"; src: string };
 
-const POSTERS = Object.values(SAMPLES);
+/** Every tall (9:16) showcase clip; the wall is decorative, so it may repeat what the page showed above. */
+const POSTERS: Sample[] = [
+  ...Object.values(SHOWCASE.hero),
+  ...Object.values(SHOWCASE.useCases),
+  SHOWCASE.modes.aiScenes,
+  SHOWCASE.modes.ugc,
+  SHOWCASE.modes.gameplay,
+  SHOWCASE.modes.movingPortrait,
+];
 
 /** Column c, slot k → a deterministic mix of 9:16 renders and 1:1 style art. */
 function tileFor(c: number, k: number): Tile {
@@ -99,13 +107,8 @@ export function LandingCTA(): React.ReactElement {
           >
             Your next post is one topic away
           </h2>
-          <div className="mt-8 flex justify-center">
-            <LoginButton className="h-auto w-auto gap-2 whitespace-nowrap rounded-md border-0 bg-cv-accent px-[30px] py-[15px] text-base font-semibold text-cv-accent-ink shadow-glow hover:brightness-[1.08] sm:w-auto md:w-auto dark:border-0 dark:hover:brightness-[1.08]">
-              Create your first video
-              <ArrowRight className="h-4 w-4" aria-hidden />
-            </LoginButton>
-          </div>
-          <p className="mt-4 font-mono text-caption font-medium text-cv-text-tertiary">
+          <LandingTopicBox />
+          <p className="mt-5 font-mono text-caption font-medium text-cv-text-tertiary">
             No camera · no timeline · no editing
           </p>
         </div>

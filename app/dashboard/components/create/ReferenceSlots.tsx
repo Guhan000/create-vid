@@ -160,19 +160,29 @@ function firstImageFile(list: FileList | null | undefined): File | null {
   return list.length ? list[0] : null;
 }
 
-/** Empty slot: click, drop or paste an image. */
+/**
+ * Empty slot: click, drop or paste an image.
+ * - "block": tall centred box
+ * - "row": one short horizontal strip (AI Film reference list)
+ * - "tile": a small square (AI Clip frames and references); `srLabel` names
+ *   the slot for screen readers when the visible label is just "Add".
+ */
 function DropZone({
   label,
   hint,
   disabled,
   onFile,
   className,
+  variant = "block",
+  srLabel,
 }: {
   label: string;
   hint: string;
   disabled?: boolean;
   onFile: (file: File) => void;
   className?: string;
+  variant?: "block" | "row" | "tile";
+  srLabel?: string;
 }): React.ReactElement {
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
@@ -204,17 +214,27 @@ function DropZone({
         disabled={disabled}
         onClick={() => inputRef.current?.click()}
         className={cn(
-          "cv-hit flex h-full min-h-32 w-full flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed px-3 py-4 text-center transition-colors duration-fast ease-cv",
+          "cv-hit flex size-full rounded-lg border border-dashed transition-colors duration-fast ease-cv",
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
+          variant === "row"
+            ? "min-h-14 flex-row items-center gap-3 px-3.5 py-3 text-left"
+            : variant === "tile"
+              ? "flex-col items-center justify-center gap-1 p-2 text-center"
+              : "min-h-32 flex-col items-center justify-center gap-1.5 px-3 py-4 text-center",
           dragging
             ? "border-cv-accent bg-cv-accent-wash text-cv-text-primary"
             : "border-cv-border-strong bg-cv-bg-card text-cv-text-secondary hover:border-cv-text-tertiary hover:text-cv-text-primary",
           disabled && "cursor-default opacity-45 hover:border-cv-border-strong hover:text-cv-text-secondary",
         )}
       >
-        <ImagePlus className="size-5" aria-hidden />
-        <span className="text-label font-medium">{label}</span>
-        <span className="text-caption text-cv-text-tertiary">{hint}</span>
+        <ImagePlus className={cn("shrink-0", variant === "tile" ? "size-4" : "size-5")} aria-hidden />
+        <span className={cn("flex min-w-0 flex-col", variant === "row" ? "gap-0.5" : "items-center gap-0.5")}>
+          <span className="text-label font-medium">
+            {label}
+            {srLabel ? <span className="sr-only"> {srLabel}</span> : null}
+          </span>
+          <span className={cn("text-caption text-cv-text-tertiary", variant === "tile" && "line-clamp-3 leading-4")}>{hint}</span>
+        </span>
       </button>
       <input
         ref={inputRef}
@@ -242,6 +262,7 @@ function SlotMedia({
   onRetry,
   onRemove,
   removeLabel,
+  compact = false,
 }: {
   src: string;
   alt: string;
@@ -250,29 +271,46 @@ function SlotMedia({
   onRetry?: () => void;
   onRemove: () => void;
   removeLabel: string;
+  /** Small thumbs (72–112px): smaller remove button, progress as a percentage only. */
+  compact?: boolean;
 }): React.ReactElement {
   const uploading = progress !== null && !error;
   return (
     <div className="relative aspect-square overflow-hidden rounded-md bg-cv-bg-deep">
       {/* eslint-disable-next-line @next/next/no-img-element -- local preview or R2 upload, already sized */}
       <img src={src} alt={alt} className={cn("size-full object-cover", (uploading || error) && "opacity-50")} />
-      <button type="button" onClick={onRemove} aria-label={removeLabel} className={cn(ICON_BUTTON_CLASS, "absolute right-1.5 top-1.5")}>
-        <X className="size-4" aria-hidden />
+      <button
+        type="button"
+        onClick={onRemove}
+        aria-label={removeLabel}
+        className={cn(ICON_BUTTON_CLASS, compact ? "absolute right-1 top-1 size-6 pointer-coarse:size-8" : "absolute right-1.5 top-1.5")}
+      >
+        <X className={compact ? "size-3.5" : "size-4"} aria-hidden />
       </button>
       {uploading ? (
-        <div className="absolute inset-x-2 bottom-2 flex items-center gap-2 rounded-sm bg-black/60 px-2 py-1 text-caption text-white">
-          <Loader2 className="size-3.5 shrink-0 animate-spin" aria-hidden />
-          <span className="h-1 flex-1 overflow-hidden rounded-full bg-white/25">
-            <span className="block h-full rounded-full bg-cv-accent transition-[width] duration-fast" style={{ width: `${Math.round(progress * 100)}%` }} />
-          </span>
-          <span className="font-mono tabular-nums">{Math.round(progress * 100)}%</span>
-        </div>
+        compact ? (
+          <div className="absolute inset-x-1 bottom-1 flex items-center justify-center gap-1 rounded-sm bg-black/60 px-1 py-0.5 text-caption text-white">
+            <Loader2 className="size-3 shrink-0 animate-spin" aria-hidden />
+            <span className="font-mono tabular-nums">{Math.round(progress * 100)}%</span>
+          </div>
+        ) : (
+          <div className="absolute inset-x-2 bottom-2 flex items-center gap-2 rounded-sm bg-black/60 px-2 py-1 text-caption text-white">
+            <Loader2 className="size-3.5 shrink-0 animate-spin" aria-hidden />
+            <span className="h-1 flex-1 overflow-hidden rounded-full bg-white/25">
+              <span className="block h-full rounded-full bg-cv-accent transition-[width] duration-fast" style={{ width: `${Math.round(progress * 100)}%` }} />
+            </span>
+            <span className="font-mono tabular-nums">{Math.round(progress * 100)}%</span>
+          </div>
+        )
       ) : null}
       {error && onRetry ? (
         <button
           type="button"
           onClick={onRetry}
-          className="absolute inset-x-2 bottom-2 inline-flex items-center justify-center gap-1.5 rounded-sm bg-black/70 px-2 py-1.5 text-caption font-medium text-white hover:bg-black/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent"
+          className={cn(
+            "absolute inline-flex items-center justify-center gap-1.5 rounded-sm bg-black/70 text-caption font-medium text-white hover:bg-black/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
+            compact ? "inset-x-1 bottom-1 px-1 py-1" : "inset-x-2 bottom-2 px-2 py-1.5",
+          )}
         >
           <RotateCcw className="size-3.5" aria-hidden />
           Retry
@@ -294,8 +332,13 @@ function ErrorText({ id, children }: { id?: string; children: React.ReactNode })
 export const RIGHTS_NOTE = "Only upload images you own or have permission to use. No real people without their consent.";
 
 /**
- * Up to `max` reference images. With `withDetails` (AI Film) each one gets a
- * role (character / object / place) and an optional name the prompt can use.
+ * Up to `max` reference images, in one of two compact layouts:
+ * - "list" (AI Film, with `withDetails`): one row per image (thumb, role,
+ *   optional name) and an "Add" strip, so three references fit a half-width
+ *   column at any screen size.
+ * - "tiles" (AI Clip): small squares that wrap, next to the frame slots.
+ * The rights note can be moved out (`rightsNote={false}`) when the caller
+ * shows it once under several slot groups.
  */
 export function ReferenceSlots({
   value,
@@ -305,6 +348,9 @@ export function ReferenceSlots({
   disabled = false,
   onBusyChange,
   label = "Reference",
+  layout = "list",
+  rightsNote = true,
+  className,
 }: {
   value: ReferenceImage[];
   onChange: (next: ReferenceImage[]) => void;
@@ -313,6 +359,9 @@ export function ReferenceSlots({
   disabled?: boolean;
   onBusyChange?: (busy: boolean) => void;
   label?: string;
+  layout?: "list" | "tiles";
+  rightsNote?: boolean;
+  className?: string;
 }): React.ReactElement {
   const statusId = useId();
   const [notice, setNotice] = useState<string | null>(null);
@@ -327,13 +376,14 @@ export function ReferenceSlots({
   const used = value.length + pending.length;
   const update = (index: number, patch: Partial<ReferenceImage>) =>
     onChange(value.map((item, i) => (i === index ? { ...item, ...patch } : item)));
+  const onFile = (file: File) => setNotice(start(file, crypto.randomUUID()));
+  const tiles = layout === "tiles";
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {value.map((image, index) => (
-          <div key={image.objectKey} className="flex gap-2 rounded-lg border border-cv-border bg-cv-bg-card p-2 max-sm:items-start sm:flex-col">
-            <div className="max-sm:w-24 max-sm:shrink-0">
+    <div className={cn("flex min-w-0 flex-col gap-2", className)}>
+      <div className={tiles ? "flex flex-wrap gap-3" : "flex flex-col gap-2"}>
+        {value.map((image, index) => {
+          const media = (
             <SlotMedia
               src={image.url}
               alt={image.name || `${label} ${index + 1}`}
@@ -341,44 +391,51 @@ export function ReferenceSlots({
               error={null}
               onRemove={() => onChange(value.filter((_, i) => i !== index))}
               removeLabel={`Remove ${label.toLowerCase()} ${index + 1}`}
+              compact
             />
-            </div>
-            {withDetails ? (
-              <div className="flex min-w-0 flex-1 flex-col gap-2">
-                <div role="group" aria-label={`${label} ${index + 1} type`} className="flex gap-1">
-                  {AI_REFERENCE_ROLES.map((role) => (
-                    <button
-                      key={role}
-                      type="button"
-                      aria-pressed={image.role === role}
-                      onClick={() => update(index, { role })}
-                      className={cn(
-                        "cv-hit flex-1 rounded-sm px-1.5 py-1 text-caption font-medium transition-colors duration-fast ease-cv",
-                        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
-                        image.role === role
-                          ? "bg-cv-accent text-cv-accent-ink"
-                          : "bg-cv-bg-deep text-cv-text-secondary hover:text-cv-text-primary",
-                      )}
-                    >
-                      {ROLE_LABEL[role]}
-                    </button>
-                  ))}
+          );
+          if (tiles) {
+            return <div key={image.objectKey} className={TILE_CLASS}>{media}</div>;
+          }
+          return (
+            <div key={image.objectKey} className="flex min-w-0 items-center gap-3 rounded-lg border border-cv-border bg-cv-bg-card p-2">
+              <div className="w-18 shrink-0">{media}</div>
+              {withDetails ? (
+                <div className="flex min-w-0 flex-1 flex-col gap-2">
+                  <div role="group" aria-label={`${label} ${index + 1} type`} className="flex gap-1">
+                    {AI_REFERENCE_ROLES.map((role) => (
+                      <button
+                        key={role}
+                        type="button"
+                        aria-pressed={image.role === role}
+                        onClick={() => update(index, { role })}
+                        className={cn(
+                          "cv-hit relative min-w-0 flex-1 truncate rounded-sm px-1.5 py-1 text-caption font-medium transition-colors duration-fast ease-cv",
+                          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
+                          image.role === role
+                            ? "bg-cv-accent font-semibold text-cv-accent-ink"
+                            : "bg-cv-bg-deep text-cv-text-secondary hover:text-cv-text-primary",
+                        )}
+                      >
+                        {ROLE_LABEL[role]}
+                      </button>
+                    ))}
+                  </div>
+                  <input
+                    value={image.name}
+                    onChange={(event) => update(index, { name: event.target.value })}
+                    maxLength={AI_REFERENCE_NAME_MAX}
+                    placeholder={ROLE_PLACEHOLDER[image.role]}
+                    aria-label={`${label} ${index + 1} name (optional)`}
+                    className={cn(FIELD_CLASS, "py-1.5")}
+                  />
                 </div>
-                <input
-                  value={image.name}
-                  onChange={(event) => update(index, { name: event.target.value })}
-                  maxLength={AI_REFERENCE_NAME_MAX}
-                  placeholder={ROLE_PLACEHOLDER[image.role]}
-                  aria-label={`${label} ${index + 1} name (optional)`}
-                  className={FIELD_CLASS}
-                />
-              </div>
-            ) : null}
-          </div>
-        ))}
-        {pending.map((item) => (
-          <div key={item.key} className="flex gap-2 rounded-lg border border-cv-border bg-cv-bg-card p-2 max-sm:items-center sm:flex-col">
-            <div className="max-sm:w-24 max-sm:shrink-0">
+              ) : null}
+            </div>
+          );
+        })}
+        {pending.map((item) => {
+          const media = (
             <SlotMedia
               src={item.previewUrl}
               alt="Uploading image"
@@ -387,29 +444,60 @@ export function ReferenceSlots({
               onRetry={() => retry(item.key)}
               onRemove={() => discard(item.key)}
               removeLabel={item.error ? "Discard failed upload" : "Cancel upload"}
+              compact
             />
+          );
+          if (tiles) {
+            return (
+              <div key={item.key} className={cn(TILE_CLASS, "flex flex-col gap-1.5")}>
+                {media}
+                {item.error ? <ErrorText>{item.error}</ErrorText> : null}
+              </div>
+            );
+          }
+          return (
+            <div key={item.key} className="flex min-w-0 items-center gap-3 rounded-lg border border-cv-border bg-cv-bg-card p-2">
+              <div className="w-18 shrink-0">{media}</div>
+              <div className="min-w-0 flex-1">
+                {item.error ? <ErrorText>{item.error}</ErrorText> : <p className="text-caption text-cv-text-tertiary">Uploading…</p>}
+              </div>
             </div>
-            {item.error ? <ErrorText>{item.error}</ErrorText> : <p className="text-caption text-cv-text-tertiary">Uploading…</p>}
-          </div>
-        ))}
+          );
+        })}
         {used < max ? (
-          <DropZone
-            label={value.length || pending.length ? `Add another (${used}/${max})` : `Add up to ${max} images`}
-            hint="Drop, paste or browse · JPG, PNG, WebP"
-            disabled={disabled}
-            onFile={(file) => setNotice(start(file, crypto.randomUUID()))}
-          />
+          tiles ? (
+            <DropZone
+              variant="tile"
+              label="Add"
+              srLabel={`${label.toLowerCase()} image`}
+              hint={`${used} / ${max}`}
+              disabled={disabled}
+              onFile={onFile}
+              className={cn(TILE_CLASS, "aspect-square")}
+            />
+          ) : (
+            <DropZone
+              variant="row"
+              label={value.length || pending.length ? `Add another (${used}/${max})` : `Add up to ${max} images`}
+              hint="Drop, paste or browse · JPG, PNG, WebP"
+              disabled={disabled}
+              onFile={onFile}
+            />
+          )
         ) : null}
       </div>
       <div id={statusId} aria-live="polite" className="flex flex-col gap-1">
         {notice ? <ErrorText>{notice}</ErrorText> : null}
-        <p className="text-caption text-cv-text-tertiary">{RIGHTS_NOTE}</p>
+        {rightsNote ? <p className="text-caption text-cv-text-tertiary">{RIGHTS_NOTE}</p> : null}
       </div>
     </div>
   );
 }
 
-/** One start or end frame (AI Clip). */
+/** Width of a square slot in the AI Clip images row: three fit a 360px phone. */
+const TILE_CLASS = "w-27 shrink-0 sm:w-28";
+
+/** One start or end frame (AI Clip): a labelled square tile. */
 export function FrameSlot({
   label,
   hint,
@@ -432,14 +520,12 @@ export function FrameSlot({
   const { pending, start, retry, discard } = useUploads((image) => onChange(image), onBusyChange);
   const item = pending[0];
   return (
-    <div className="flex flex-col gap-2">
-      <span className="text-label font-medium text-cv-text-primary">{label}</span>
+    <div className={cn(TILE_CLASS, "flex flex-col gap-1.5")}>
+      <span className="truncate text-caption font-medium text-cv-text-secondary">{label}</span>
       {value ? (
-        <div className="rounded-lg border border-cv-border bg-cv-bg-card p-2">
-          <SlotMedia src={value.url} alt={label} progress={null} error={null} onRemove={() => onChange(null)} removeLabel={`Remove ${label.toLowerCase()}`} />
-        </div>
+        <SlotMedia src={value.url} alt={label} progress={null} error={null} onRemove={() => onChange(null)} removeLabel={`Remove ${label.toLowerCase()}`} compact />
       ) : item ? (
-        <div className="flex flex-col gap-2 rounded-lg border border-cv-border bg-cv-bg-card p-2">
+        <>
           <SlotMedia
             src={item.previewUrl}
             alt={`Uploading ${label.toLowerCase()}`}
@@ -448,12 +534,15 @@ export function FrameSlot({
             onRetry={() => retry(item.key)}
             onRemove={() => discard(item.key)}
             removeLabel={item.error ? "Discard failed upload" : "Cancel upload"}
+            compact
           />
           {item.error ? <ErrorText>{item.error}</ErrorText> : null}
-        </div>
+        </>
       ) : (
         <DropZone
-          label={`Add ${label.toLowerCase()}`}
+          variant="tile"
+          label="Add"
+          srLabel={label.toLowerCase()}
           hint={disabled && disabledReason ? disabledReason : hint}
           disabled={disabled}
           onFile={(file) => setNotice(start(file, crypto.randomUUID()))}

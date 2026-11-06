@@ -10,6 +10,8 @@ import { useEffect, useRef, useState } from "react";
  * element is created on first hover (mouse) or tap (touch) and plays muted
  * while hovered / until tapped again. `inViewAutoplay` instead plays while the
  * tile is on screen (used by the CTA reel) - still never before it is visible.
+ * `active` hands play/pause to the parent instead (e.g. a card whose caption
+ * sits outside the video but should still start it on hover or focus).
  */
 export function HoverVideo({
   sample,
@@ -18,6 +20,7 @@ export function HoverVideo({
   inViewAutoplay = false,
   priority = false,
   showControl = true,
+  active,
 }: {
   sample: Sample;
   className?: string;
@@ -25,6 +28,7 @@ export function HoverVideo({
   inViewAutoplay?: boolean;
   priority?: boolean;
   showControl?: boolean;
+  active?: boolean;
 }): React.ReactElement {
   const rootRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -59,6 +63,14 @@ export function HoverVideo({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- play reads refs only
   }, [armed]);
 
+  // Parent-controlled playback (only when `active` is passed).
+  useEffect(() => {
+    if (active === undefined) return;
+    if (active) play();
+    else if (wantPlay.current) pause();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- play/pause read refs only
+  }, [active]);
+
   useEffect(() => {
     if (!inViewAutoplay) return;
     const el = rootRef.current;
@@ -79,10 +91,10 @@ export function HoverVideo({
       className={cn("group/video relative overflow-hidden bg-cv-bg-card", className)}
       data-playing={playing}
       onPointerEnter={(e) => {
-        if (!inViewAutoplay && e.pointerType === "mouse") play();
+        if (!inViewAutoplay && active === undefined && e.pointerType === "mouse") play();
       }}
       onPointerLeave={(e) => {
-        if (!inViewAutoplay && e.pointerType === "mouse") pause();
+        if (!inViewAutoplay && active === undefined && e.pointerType === "mouse") pause();
       }}
     >
       {/* eslint-disable-next-line @next/next/no-img-element -- small first-frame poster from R2 */}

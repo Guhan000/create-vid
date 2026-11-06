@@ -9,12 +9,13 @@ colors:
   bg-surface: "#0D0D12"     # sidebar, panels, sections
   bg-elevated: "#14141A"    # popovers, menus, modals, hover rows
   bg-card: "#1C1C24"        # cards and contained blocks (never nested)
+  # selection: chips = solid accent + accent-ink text; cards/rows = cv-key (gradient to top rgba(229,184,58,.32) -> .14 over #15151C, white text)
   accent: "#E5B83A"         # primary action, selection, focus (= gold-bright)
   accent-hover: "#EFC24A"
   accent-pressed: "#C9A227" # (= gold)
   accent-ink: "#17130A"     # text/icons on accent fills
-  accent-wash: "rgba(229,184,58,0.12)"  # selected row/card fill
-  gold-muted: "rgba(201,162,39,0.38)"   # selected border
+  accent-wash: "rgba(229,184,58,0.12)"  # running/scheduled status fills only (not selection)
+  gold-muted: "rgba(201,162,39,0.38)"   # running status border, composer focus edge
   text-primary: "#F0F1F3"
   text-secondary: "#B7BBC2"
   text-tertiary: "#898E97"  # min 4.5:1 on bg-card; never go lighter-gray than this
@@ -95,11 +96,52 @@ Depth comes from stepping up this ladder, not from shadows. A child never uses t
 content steps **down** to `bg-deep/50`, never up to a second `bg-card`.
 
 ### Accent: The One Light Rule
-`accent` (#E5B83A) appears only on: primary buttons, current selection (tab, nav item marker, chosen card),
-focus rings, the credits numeral, and in-progress generation. Never on decoration, icons-for-flavor, headings, or
+`accent` (#E5B83A) appears only on: primary buttons, selected chips (solid gold), the selected-card key light (`cv-key`), the active
+nav item marker, focus rings, the credits numeral, and in-progress generation. Never on decoration, icons-for-flavor, headings, or
 links in body copy. Budget: under 10% of any screen.
 
-Selected state recipe (cards, options, rows): `border gold-muted` + `bg accent-wash`. Never a side stripe.
+**Selection = the key light** (v3, 2026-11; owner-picked "variant C" after five rounds of variants).
+- `cv-key` utility: `linear-gradient(to top, rgba(229,184,58,.32), rgba(229,184,58,.14))` over `#15151C`
+  (tokens `--cv-key-bottom/-top/-base`), white semibold text. Gold rises from below, the "one gold key light".
+- Short option sets (delivery, filters, mode chips, aspect, quality, SegmentedControl): plain text inside a shared
+  track (`bg surface` + `border`, radius md, 4px inset); the chosen one is **solid `accent` (#E5B83A) with
+  `accent-ink` (#17130A) semibold text**, hover `accent-hover`, radius xs (owner change 2026-11-04: same gold as the
+  tile check badge). Sublabels on a selected chip use `accent-ink/70`.
+  Use `ChipTrack` / `ChoiceChip` (`app/components/ui/ChoiceChip.tsx`).
+- Cards and rows (owner pick "A3", 2026-11-04): `selectableClasses(selected)` in `create/ui.tsx`. Quiet card with a
+  hairline at rest; chosen = 2px inset brand-gold ring + `SelectedCheck`, the same recipe as image tiles, so every
+  card selects the same way. `cv-key` is no longer used for selection. A play button on a chosen row turns solid gold.
+- Image tiles (video type, style, genre): 2px inset brand-gold ring + gold check badge; label on the image scrim,
+  no description.
+- Tile galleries are **one row each** (`TileRail`, `app/dashboard/components/create/TileRail.tsx`), never a
+  "Show all" grid (owner pick 2026-11-04). Fixed tile widths: video type 200px 16:9 (168 on phones), genre 120px 4:3
+  (128), style 132px 3:4 (120). The row scrolls sideways with edge fades; desktop gets ‹ › arrows plus a count in the
+  section header (`FormSection action`), touch just swipes. The selected tile starts in view; suggested styles lead.
+- Create forms share one shape (Faceless, AI Film, AI Clip): one page scroll, form column + 320px sticky "Preview"
+  rail at xl (`SampleRail`), prompt in the `Composer` with aspect / length / resolution in its toolbar, dashed
+  `ComposerIdeas` under it, `PrefillNotice` for "try again / next episode". The Generate bar shows only status and
+  errors, never "why it's disabled" hints.
+- Option sets with several facts per option (AI Clip models) are a comparison list ("M1"): one row per option with
+  columns (best for, length, resolution, live price) above a 672px container, stacked rows below it.
+- AI Film ("B1"): References (list layout: thumb, role, name per row) and Sound side by side from a 672px container,
+  then Style, then one "Output" row (dialogue language, quality, captions) that wraps with `auto-fit`.
+  AI Clip ("C1"): Length is one row (label, slider, value); frames and references are one row of 108–112px squares.
+- UGC / 3D Character / Gameplay follow the same shape: Composer toolbar (aspect, length, language), image-tile rails
+  for creators (UGC), story looks (3D) and games (Gameplay, with a row of small 9:16 clip tiles under it), the quality
+  toggle inline under the first section, and the four preview cards (Voice, Music, Captions, Motion) from
+  `create/setting-previews.ts`. Story cast is two columns from a 576px container, with a dashed "add" slot. Free numeric ranges use the `cv-range` slider (gold fill via `--cv-range-fill`).
+- All formats: a bordered button the height of the chip tray (icon-only on phones) opens the formats dialog; the
+  current format gets the selected-tile recipe (gold ring + check).
+- Suggestions/actions (e.g. Home idea chips) are dashed outline buttons, never styled like a choice.
+- Rejected (don't reintroduce): translucent gold fills on chips (solid gold only), white fill, graphite keys, dots, gold edge + glow,
+  a half-height key light.
+
+**Pickers are side sheets** (`PickerModal`, default `variant="sheet"`): full height from the right (36rem; `wide` 48rem),
+bottom sheet on phones, every control visible (filters as small selects, no hidden "More filters"), the choice and action
+pinned in `PickerFooter`. `variant="dialog"` only for short confirmations (auto length).
+
+**Setting media cards** (`SettingCard`): Voice / Music / Captions / Motion show a 16:10 preview of the current choice
+(waveform + play, track art + play, caption lettering, moving transition), then label, value, one detail line.
 
 ### Text tiers
 Primary for headings and values. Secondary for body and descriptions. Tertiary for metadata and captions.
@@ -199,7 +241,7 @@ Every component ships all states: default, hover, focus-visible, active, disable
 | **Input / Textarea / Select** | md 40 (sm 32 in toolbars) | bg-deep, border, radius md, 14px text, 12px horizontal padding. Focus: border-strong + 2px accent ring at 35%. Error: danger border + message below. Placeholder ≥ tertiary. |
 | **Field** | — | Label (13/500) → control → helper/error (12). Required marker is text "(required)" in tertiary, not a red star. |
 | **SegmentedControl** | sm, md | Track bg-deep, selected item bg-elevated + text-primary. Not gold. Gold is for primary action. |
-| **OptionCard** | with media / text only | For voice, style, music picks. Selected = gold-muted border + accent-wash. Check badge top-right. |
+| **OptionCard** | with media / text only | For voice, style, music, video type picks. Selected = `cv-key` key light, white title; gold ring + check on image tiles. `labelPlacement="overlay"` for image-led galleries. |
 | **Card / Panel** | default, interactive | bg-card (or bg-surface on bg-deep pages), border, radius lg, padding 20. Interactive hover: border-strong, no lift. |
 | **Badge / StatusPill** | success, danger, warning, info, running, idle | 22px tall, radius full, 12px/500, dot + label. Running dot pulses (reduced-motion: static). |
 | **Tabs** | underline | 2px accent underline on active, text-primary; inactive text-secondary. |

@@ -10,10 +10,12 @@ import {
   type DurationTierId,
 } from "@/app/dashboard/components/create/AutoDuration";
 import { CaptionPickerV2, captionSettingsSummaryV2 } from "@/app/dashboard/components/create/CaptionPickerV2";
+import { Composer, ComposerCounter, ComposerIdeas, PrefillNotice } from "@/app/dashboard/components/create/Composer";
 import { dashboardAssetUrl } from "@/app/dashboard/components/create/dashboard-assets";
 import { NarrationLanguagePickerContent, NarrationLanguageRow, type LanguagePickerCopy } from "@/app/dashboard/components/create/NarrationLanguage";
 import { ReferenceSlots, type ReferenceImage } from "@/app/dashboard/components/create/ReferenceSlots";
 import { openSamplePreview, SamplePreviewDrawer, SampleRail } from "@/app/dashboard/components/create/SamplePreview";
+import { TileRailArrows, tileRailClasses, useTileRail } from "@/app/dashboard/components/create/TileRail";
 import {
   AspectLabel,
   FormSection,
@@ -21,7 +23,6 @@ import {
   MediaThumb,
   OptionCard,
   SegmentedControl,
-  SettingGrid,
   SettingRow,
 } from "@/app/dashboard/components/create/ui";
 import { useCreditBalance } from "@/app/dashboard/components/create/useCreditBalance";
@@ -30,12 +31,13 @@ import { PickerModal } from "@/app/dashboard/components/faceless/PickerModal";
 import { AI_FILM_DEFAULT_LANGUAGE, AI_FILM_LANGUAGES } from "@/lib/ai-film/language";
 import type { AiFilmPrefill } from "@/lib/ai-film/prefill";
 import { captureEvent } from "@/lib/analytics/track";
+import { cn } from "@/lib/utils";
 import { estimateVideoCredits } from "@/lib/billing/credits";
-import { DEFAULT_CAPTION_SETTINGS_V2, type CaptionSettings } from "@/lib/captions/styles";
+import { DEFAULT_CAPTION_SETTINGS_V2, getCaptionStyleById, type CaptionSettings } from "@/lib/captions/styles";
 import { MAX_VIDEO_PROMPT_LENGTH } from "@/lib/video-script/limits";
-import { Captions, Clapperboard, Languages, RotateCcw, Sparkles, X } from "lucide-react";
+import { Captions, Clapperboard, Languages, RotateCcw } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useId, useMemo, useState, useTransition } from "react";
+import { useId, useMemo, useRef, useState, useTransition } from "react";
 
 const NO_CREDITS_BILLING_PATH = "/dashboard/billing?notice=no-credits";
 const MIN_PROMPT = 8;
@@ -81,6 +83,8 @@ function isZeroCreditError(message: string): boolean {
 export function AiFilmForm({ prefill }: { prefill: AiFilmPrefill | null }): React.ReactElement {
   const router = useRouter();
   const promptId = useId();
+  const promptRef = useRef<HTMLTextAreaElement>(null);
+  const styleRail = useTileRail();
   const promptHintId = useId();
   const creditBalance = useCreditBalance();
   const [prompt, setPrompt] = useState(prefill?.prompt ?? "");
@@ -109,6 +113,8 @@ export function AiFilmForm({ prefill }: { prefill: AiFilmPrefill | null }): Reac
   const trimmed = prompt.trim();
   const caption = CAPTION_OPTIONS.find((option) => option.id === captionId) ?? CAPTION_OPTIONS[0];
   const captionsOn = captionId !== "off";
+  const captionPreviewBackground = getCaptionStyleById(captionId)?.preview.background ?? null;
+  const qualityOption = QUALITY.find((option) => option.id === quality) ?? QUALITY[0];
   const estimate = useMemo(
     () => estimateVideoCredits({ family: "ai_film", durationSeconds: duration, aspect, aiFilmQuality: quality, hasCaptions: captionsOn }),
     [duration, aspect, quality, captionsOn],
@@ -119,7 +125,8 @@ export function AiFilmForm({ prefill }: { prefill: AiFilmPrefill | null }): Reac
     : uploading
       ? "Waiting for your images to finish uploading…"
       : null;
-  const hint = message?.text ?? blocker;
+  // Only status and errors show in the Generate bar (no "why it's disabled" hints, like Faceless).
+  const hint = message?.text ?? null;
   const hintTone = message?.tone ?? "muted";
 
   function generate(): void {
@@ -200,168 +207,50 @@ export function AiFilmForm({ prefill }: { prefill: AiFilmPrefill | null }): Reac
 
   return (
     <>
-      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-        <div className="mx-auto grid min-h-0 w-full max-w-workspace flex-1 grid-cols-1 gap-8 xl:grid-cols-[minmax(0,1fr)_360px]">
-          <div className="cv-scrollbar-dashboard min-h-0 flex-1 basis-0 overflow-y-auto overflow-x-hidden px-1">
-            <div className="mx-auto w-full max-w-3xl">
-              {prefill ? (
-                <div className="mb-4 flex flex-wrap items-start gap-3 rounded-lg border border-cv-gold-muted bg-cv-accent-wash p-4">
-                  <span className="flex size-9 shrink-0 items-center justify-center rounded-md border border-cv-border bg-cv-bg-card text-cv-accent">
-                    {prefill.mode === "episode" ? <Clapperboard className="size-4" aria-hidden /> : <RotateCcw className="size-4" aria-hidden />}
-                  </span>
-                  <div className="min-w-[12rem] flex-1">
-                    <p className="text-body font-semibold text-cv-text-primary">
-                      {prefill.mode === "episode" ? "Next episode of " : "Trying again: "}
-                      <span className="text-cv-accent">“{prefill.sourceTitle}”</span>
-                    </p>
-                    <p className="text-caption text-cv-text-secondary">
-                      {prefill.mode === "episode"
-                        ? "Same references, look and format. Describe what happens next and the story continues from the last episode."
-                        : "Every setting is filled in from that film. Change anything before you generate."}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => router.replace("/dashboard/create/ai-film")}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1.5 max-sm:ml-10 text-label font-medium text-cv-text-secondary transition-colors duration-fast ease-cv hover:bg-cv-bg-card hover:text-cv-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent"
-                  >
-                    <X className="size-3.5" aria-hidden />
-                    Start fresh
-                  </button>
-                </div>
-              ) : null}
+      {/* One scroll for the whole page (scrollbar on the stage edge), like Faceless; the preview rail stays put. */}
+      <div className="cv-scrollbar-dashboard relative -mx-[var(--cv-gutter)] min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-[var(--cv-gutter)]">
+        <div className="mx-auto grid w-full max-w-workspace grid-cols-1 items-start gap-8 xl:grid-cols-[minmax(0,1fr)_320px] xl:gap-10">
+          <div className="min-w-0 px-1">
+            {prefill ? (
+              <PrefillNotice
+                icon={prefill.mode === "episode" ? <Clapperboard /> : <RotateCcw />}
+                title={<>{prefill.mode === "episode" ? "Next episode of " : "Trying again: "}“{prefill.sourceTitle}”</>}
+                description={prefill.mode === "episode"
+                  ? "Same references, look and format. Describe what happens next and the story continues from the last episode."
+                  : "Every setting is filled in from that film. Change anything before you generate."}
+                onStartFresh={() => router.replace("/dashboard/create/ai-film")}
+              />
+            ) : null}
 
-              <FormSection
-                title={prefill?.mode === "episode" ? "What happens next" : "Your film"}
+            <section aria-label={prefill?.mode === "episode" ? "What happens next" : "Your film"} className="pb-6">
+              <Composer
+                ref={promptRef}
+                id={promptId}
+                value={prompt}
+                onChange={(next) => {
+                  setPrompt(next);
+                  if (message?.tone === "error") setMessage(null);
+                }}
+                maxLength={MAX_VIDEO_PROMPT_LENGTH}
+                rows={5}
                 required
-                hint="Dialogue in quotes · counts are kept exactly"
-                hintId={promptHintId}
-              >
-                <label className="block" htmlFor={promptId}>
-                  <span className="sr-only">Film prompt</span>
-                  <textarea
-                    id={promptId}
-                    value={prompt}
-                    onChange={(event) => {
-                      setPrompt(event.target.value);
-                      if (message?.tone === "error") setMessage(null);
-                    }}
-                    maxLength={MAX_VIDEO_PROMPT_LENGTH}
-                    rows={5}
-                    required
-                    aria-describedby={promptHintId}
-                    placeholder={prefill?.mode === "episode"
-                      ? "Example: Bones finds a map hidden in the old library and decides to follow it, but someone is watching…"
-                      : "Describe the story, who's in it and what they say. Example: 10 skeletons walk toward the camera through a foggy graveyard and scream together."}
-                    className="min-h-[150px] w-full resize-y rounded-md border border-cv-border bg-cv-bg-deep px-4 py-3 text-body-lg text-cv-text-primary transition-[border-color,box-shadow] duration-fast ease-cv placeholder:text-cv-text-tertiary hover:border-cv-border-strong focus:border-cv-border-strong focus:shadow-glow focus:outline-none"
-                  />
-                </label>
-                {prefill?.mode !== "episode" ? (
-                  <div className="mt-3 flex flex-wrap items-center gap-2">
-                    <span className="text-caption text-cv-text-tertiary">Try:</span>
-                    {IDEAS.map((idea) => (
-                      <button
-                        key={idea.label}
-                        type="button"
-                        onClick={() => setPrompt(idea.prompt)}
-                        className="cv-hit inline-flex items-center gap-1.5 rounded-full border border-cv-border bg-cv-bg-card px-3 py-1.5 text-label font-medium text-cv-text-secondary transition-colors duration-fast ease-cv hover:border-cv-border-strong hover:text-cv-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent"
-                      >
-                        <Sparkles className="size-3.5 text-cv-accent" aria-hidden />
-                        {idea.label}
-                      </button>
-                    ))}
-                  </div>
-                ) : null}
-              </FormSection>
-
-              <FormSection
-                title="References"
-                hint="Optional · up to 3"
-                description="Add your character, product or place. They keep the same look in every shot. Name them to use the name in your prompt."
-              >
-                <ReferenceSlots value={references} onChange={setReferences} onBusyChange={setUploading} />
-              </FormSection>
-
-              <FormSection title="Sound">
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Sound">
-                  <OptionCard
-                    selected={sound === "dialogue"}
-                    onSelect={() => setSound("dialogue")}
-                    title="Dialogue + sound"
-                    meta="Recommended"
-                    description="Characters speak short lines in their own voices, with lip sync and sound effects."
-                  />
-                  <OptionCard
-                    selected={sound === "ambient"}
-                    onSelect={() => setSound("ambient")}
-                    title="Sound effects only"
-                    description="No talking: ambience, effects and action sounds. Crowd screams and cheers still play."
-                  />
-                </div>
-                {sound === "dialogue" ? (
-                  <div className="mt-4 grid gap-2 sm:grid-cols-[minmax(0,16rem)_minmax(0,1fr)] sm:items-center sm:gap-4">
+                ariaLabel={prefill?.mode === "episode" ? "What happens next" : "Film prompt"}
+                ariaDescribedBy={promptHintId}
+                placeholder={prefill?.mode === "episode"
+                  ? "Example: Bones finds a map hidden in the old library and decides to follow it, but someone is watching…"
+                  : "Describe the story, who's in it and what they say. Example: 10 skeletons walk toward the camera through a foggy graveyard and scream together."}
+                textareaClassName="min-h-36"
+                toolbar={
+                  <>
                     <SegmentedControl
-                      ariaLabel="Voice style"
-                      options={[{ id: "natural", label: "Natural" }, { id: "expressive", label: "Expressive" }]}
-                      value={voiceStyle}
-                      onChange={setVoiceStyle}
+                      size="sm"
+                      ariaLabel="Aspect ratio"
+                      options={ASPECT_RATIOS.map((ratio) => ({ id: ratio.id, label: <AspectLabel id={ratio.id} label={ratio.label} /> }))}
+                      value={aspect}
+                      onChange={setAspect}
                     />
-                    <p className="text-caption text-cv-text-tertiary">
-                      {voiceStyle === "natural"
-                        ? "Clear, steady voices and clean cuts between shots."
-                        : "Livelier, more emotional voices. Some shots may add background music."}
-                    </p>
-                  </div>
-                ) : null}
-                {sound === "dialogue" ? (
-                  <div className="mt-4">
-                    <NarrationLanguageRow
-                      value={language}
-                      onClick={() => setPicker("language")}
-                      label="Dialogue language"
-                      detail="Spoken lines and captions"
-                    />
-                  </div>
-                ) : null}
-              </FormSection>
-
-              <FormSection title="Look">
-                <div className="cv-scrollbar-dashboard rounded-lg border border-cv-border bg-cv-bg-deep/40 p-2 sm:max-h-[min(340px,44vh)] sm:overflow-y-auto">
-                  <div
-                    className="grid gap-2 max-sm:auto-cols-[40%] max-sm:grid-rows-2 sm:grid-cols-3 lg:grid-cols-4 max-sm:cv-scroll-fade-x max-sm:grid-flow-col max-sm:snap-x max-sm:snap-mandatory max-sm:pb-1"
-                    role="radiogroup"
-                    aria-label="Visual style"
-                  >
-                    <OptionCard
-                      selected={styleId === null}
-                      onSelect={() => setStyleId(null)}
-                      className="snap-start"
-                      media={
-                        <span className="relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-sm border border-cv-border bg-cv-bg-elevated">
-                          <Sparkles className="size-6 text-cv-accent" aria-hidden />
-                        </span>
-                      }
-                      title="Auto"
-                    />
-                    {VIDEO_STYLES.map((style) => (
-                      <OptionCard
-                        key={style.id}
-                        selected={styleId === style.id}
-                        onSelect={() => setStyleId(style.id)}
-                        className="snap-start"
-                        media={<MediaThumb image={styleThumbSrc(style.id)} alt={`${style.label} style example`} aspectClass="aspect-square" />}
-                        title={style.label}
-                      />
-                    ))}
-                  </div>
-                </div>
-              </FormSection>
-
-              <FormSection title="Format">
-                <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
-                  <div className="min-w-0 space-y-2">
-                    <span className="block text-label font-medium text-cv-text-primary">Length</span>
                     <SegmentedControl
+                      size="sm"
                       ariaLabel="Film length"
                       options={durationChoiceOptions(true)}
                       value={durationChoice}
@@ -370,47 +259,159 @@ export function AiFilmForm({ prefill }: { prefill: AiFilmPrefill | null }): Reac
                         if (next !== "auto") setDuration(next);
                       }}
                     />
-                  </div>
-                  <div className="min-w-0 space-y-2">
-                    <span className="block text-label font-medium text-cv-text-primary">Aspect ratio</span>
-                    <SegmentedControl
-                      ariaLabel="Aspect ratio"
-                      options={ASPECT_RATIOS.map((ratio) => ({ id: ratio.id, label: <AspectLabel id={ratio.id} label={ratio.label} /> }))}
-                      value={aspect}
-                      onChange={setAspect}
-                    />
-                  </div>
-                </div>
-              </FormSection>
-
-              <FormSection title="Quality">
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Film quality">
-                  {QUALITY.map((option) => (
-                    <OptionCard
-                      key={option.id}
-                      selected={quality === option.id}
-                      onSelect={() => setQuality(option.id)}
-                      title={option.label}
-                      meta={option.meta}
-                      description={option.description}
-                    />
-                  ))}
-                </div>
-              </FormSection>
-
-              <FormSection title="Captions">
-                <SettingGrid>
-                  <SettingRow
-                    icon={Captions}
-                    label="Captions"
-                    value={captionsOn ? caption.label : "Off"}
-                    detail={captionsOn ? captionSettingsSummaryV2(captionSettings) : "Match the spoken lines"}
-                    actionLabel="Change captions"
-                    onClick={() => setPicker("caption")}
+                  </>
+                }
+                trailing={<ComposerCounter length={prompt.length} max={MAX_VIDEO_PROMPT_LENGTH} />}
+              />
+              <p id={promptHintId} className="mt-2 text-caption text-cv-text-tertiary">
+                Put dialogue in quotes. Counts like &ldquo;10 skeletons&rdquo; are kept exactly.
+              </p>
+              {prefill?.mode !== "episode" ? (
+                <div className="mt-3">
+                  <ComposerIdeas
+                    ideas={IDEAS}
+                    onPick={(next) => {
+                      setPrompt(next);
+                      promptRef.current?.focus();
+                    }}
                   />
-                </SettingGrid>
-              </FormSection>
-            </div>
+                </div>
+              ) : null}
+            </section>
+
+            {/* References and Sound side by side once the form is wide enough for three references a column. */}
+            <section className="@container border-t border-cv-border py-6">
+              <div className="grid gap-6 @2xl:grid-cols-2 @2xl:gap-0">
+                <div className="min-w-0 @2xl:pr-6">
+                  <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                    <h2 className="font-sans text-section font-semibold tracking-[-0.01em] text-cv-text-primary">References</h2>
+                    <span className="text-caption text-cv-text-tertiary">Optional · up to 3</span>
+                  </div>
+                  <p className="mb-3 text-pretty text-caption text-cv-text-tertiary">
+                    Your character, product or place keeps the same look in every shot. Name it to use the name in your prompt.
+                  </p>
+                  <ReferenceSlots value={references} onChange={setReferences} onBusyChange={setUploading} layout="list" />
+                </div>
+                <div className="min-w-0 border-t border-cv-border pt-6 @2xl:border-l @2xl:border-t-0 @2xl:pl-6 @2xl:pt-0">
+                  <h2 className="mb-3 font-sans text-section font-semibold tracking-[-0.01em] text-cv-text-primary">Sound</h2>
+                  <div className="flex flex-col gap-2" role="radiogroup" aria-label="Sound">
+                    <OptionCard
+                      selected={sound === "dialogue"}
+                      onSelect={() => setSound("dialogue")}
+                      title="Dialogue + sound"
+                      meta="Recommended"
+                      description="Characters speak short lines in their own voices, with lip sync and sound effects."
+                    />
+                    <OptionCard
+                      selected={sound === "ambient"}
+                      onSelect={() => setSound("ambient")}
+                      title="Sound effects only"
+                      description="No talking: ambience, effects and action sounds. Crowd screams and cheers still play."
+                    />
+                  </div>
+                  {sound === "dialogue" ? (
+                    <div className="mt-4">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                        <span className="text-label font-medium text-cv-text-primary">Voice style</span>
+                        <SegmentedControl
+                          size="sm"
+                          ariaLabel="Voice style"
+                          options={[{ id: "natural", label: "Natural" }, { id: "expressive", label: "Expressive" }]}
+                          value={voiceStyle}
+                          onChange={setVoiceStyle}
+                        />
+                      </div>
+                      <p className="mt-2 text-pretty text-caption text-cv-text-tertiary">
+                        {voiceStyle === "natural"
+                          ? "Clear, steady voices and clean cuts between shots."
+                          : "Livelier, more emotional voices. Some shots may add background music."}
+                      </p>
+                    </div>
+                  ) : null}
+                </div>
+              </div>
+            </section>
+
+            <FormSection
+              title="Style"
+              action={<TileRailArrows rail={styleRail} label="styles" count={`${VIDEO_STYLES.length} styles`} />}
+            >
+              <div ref={styleRail.attach} className={tileRailClasses} role="radiogroup" aria-label="Visual style">
+                <OptionCard
+                  selected={styleId === null}
+                  onSelect={() => setStyleId(null)}
+                  labelPlacement="overlay"
+                  className="w-30 shrink-0 snap-start sm:w-33"
+                  media={<span aria-hidden className="block aspect-[3/4] bg-cv-mode-ai-film" />}
+                  title="Auto"
+                />
+                {VIDEO_STYLES.map((style) => (
+                  <OptionCard
+                    key={style.id}
+                    selected={styleId === style.id}
+                    onSelect={() => setStyleId(style.id)}
+                    labelPlacement="overlay"
+                    className="w-30 shrink-0 snap-start sm:w-33"
+                    media={<MediaThumb image={styleThumbSrc(style.id)} alt={`${style.label} style example`} aspectClass="aspect-[3/4]" />}
+                    title={style.label}
+                  />
+                ))}
+              </div>
+              {styleId === null ? (
+                <p className="mt-3 text-caption text-cv-text-tertiary">
+                  <span className="font-medium text-cv-text-secondary">Auto:</span> no preset look. Shots follow the style your story describes.
+                </p>
+              ) : null}
+            </FormSection>
+
+            {/* Language, quality and captions: three equal controls in one row; they wrap as the form narrows. */}
+            <FormSection title="Output">
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(13.5rem,1fr))] items-center gap-3">
+                {sound === "dialogue" ? (
+                  <NarrationLanguageRow
+                    value={language}
+                    onClick={() => setPicker("language")}
+                    label="Dialogue language"
+                    detail="Spoken lines and captions"
+                  />
+                ) : null}
+                <div className="flex min-w-0 flex-col gap-1.5">
+                  <span className="text-caption text-cv-text-tertiary">Quality</span>
+                  <SegmentedControl
+                    ariaLabel="Film quality"
+                    options={QUALITY.map((option) => ({ id: option.id, label: option.label, sublabel: option.meta }))}
+                    value={quality}
+                    onChange={setQuality}
+                  />
+                  <span className="line-clamp-2 text-pretty text-caption text-cv-text-tertiary">
+                    <span className="font-mono tabular-nums text-cv-text-secondary sm:hidden">{qualityOption.meta} · </span>
+                    {qualityOption.description}
+                  </span>
+                </div>
+                <SettingRow
+                  leading={
+                    <span
+                      className={cn(
+                        "flex size-8 items-end justify-center overflow-hidden rounded-sm pb-1",
+                        captionsOn ? "bg-cv-mode-ai-film" : "bg-cv-bg-deep",
+                      )}
+                      style={captionsOn && captionPreviewBackground ? { background: captionPreviewBackground } : undefined}
+                    >
+                      {captionsOn ? (
+                        <span className="text-caption font-extrabold leading-none text-cv-text-primary">Aa</span>
+                      ) : (
+                        <Captions className="mb-1 size-4 text-cv-text-tertiary" aria-hidden />
+                      )}
+                    </span>
+                  }
+                  label="Captions"
+                  value={captionsOn ? caption.label : "Off"}
+                  detail={captionsOn ? captionSettingsSummaryV2(captionSettings) : "Match the spoken lines"}
+                  actionLabel="Change captions"
+                  onClick={() => setPicker("caption")}
+                />
+              </div>
+            </FormSection>
 
             <GenerateBar
               estimateCredits={estimate.total}

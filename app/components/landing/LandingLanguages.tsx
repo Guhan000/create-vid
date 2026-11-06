@@ -135,9 +135,9 @@ export function LandingLanguages(): React.ReactElement {
             Make videos in <span className="text-cv-accent">{NARRATION_LANGUAGE_COUNT_LABEL} languages</span>
           </h2>
           <p className="mt-4 max-w-[480px] text-base leading-relaxed text-cv-text-secondary">
-            Pick a language and the whole video follows it. Run a Spanish channel,
-            a Hindi channel and an English one from the same dashboard, no
-            translator needed.
+            Every language is a new audience. Pick one and the whole video
+            follows it, so a Spanish, a Hindi and an English channel all run
+            from the same dashboard, no translator needed.
           </p>
 
           <ul className="mt-8 flex flex-col gap-5">

@@ -18,7 +18,7 @@ import {
 } from "@/lib/captions/styles";
 import { aspectToDimensions } from "@/lib/remotion/composition-config";
 import { cn } from "@/lib/utils";
-import { SegmentedControl } from "@/app/dashboard/components/create/ui";
+import { SegmentedControl, selectableClasses } from "@/app/dashboard/components/create/ui";
 import {
   AlignVerticalJustifyCenter,
   AlignVerticalJustifyEnd,
@@ -30,6 +30,7 @@ import {
   Play,
 } from "lucide-react";
 import { useEffect, useId, useMemo, useState, useSyncExternalStore } from "react";
+import { PICKER_FOOTER_CLASS } from "@/app/dashboard/components/faceless/PickerModal";
 
 const PLACEMENTS: { id: CaptionPlacement; label: string; icon: typeof AlignVerticalJustifyStart }[] = [
   { id: "top", label: "Top", icon: AlignVerticalJustifyStart },
@@ -262,11 +263,9 @@ function StyleTile({ style, settings, locale, selected, wide, onSelect }: {
       aria-pressed={selected}
       onClick={onSelect}
       className={cn(
-        "group flex min-w-0 flex-col gap-2 rounded-lg border p-1.5 text-left transition-[border-color,background-color,box-shadow] duration-fast ease-cv",
+        "group flex min-w-0 flex-col gap-2 rounded-md p-1.5 text-left",
+        selectableClasses(selected),
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cv-bg-elevated",
-        selected
-          ? "border-cv-accent/70 bg-cv-accent/6 shadow-[0_0_0_1px_var(--cv-gold-muted)]"
-          : "border-cv-border bg-cv-bg-card hover:border-cv-border-strong hover:bg-cv-bg-elevated",
       )}
     >
       <span
@@ -289,11 +288,11 @@ function StyleTile({ style, settings, locale, selected, wide, onSelect }: {
         ) : null}
       </span>
       <span className="flex min-w-0 flex-col gap-0.5 px-1.5 pb-1.5">
-        <span className="truncate text-label font-semibold text-cv-text-primary">{style.label}</span>
-        <span className="truncate font-mono text-caption tabular-nums text-cv-text-tertiary">
+        <span className={cn("truncate text-label font-semibold", selected ? "text-cv-text-primary" : "text-cv-text-primary")}>{style.label}</span>
+        <span className={cn("truncate font-mono text-caption tabular-nums", selected ? "text-cv-text-secondary" : "text-cv-text-tertiary")}>
           {off ? "Hidden" : `${style.render.maxWordsPerChunk} words · ${ANIMATION_LABEL[style.render.animation]}`}
         </span>
-        <span className="mt-1 hidden text-caption text-cv-text-tertiary group-hover:text-cv-text-secondary sm:line-clamp-2">
+        <span className={cn("mt-1 hidden text-caption sm:line-clamp-2", selected ? "text-cv-text-secondary" : "text-cv-text-tertiary group-hover:text-cv-text-secondary")}>
           {style.description}
         </span>
       </span>
@@ -322,7 +321,7 @@ const SWATCH_CLASS =
 
 function swatchState(selected: boolean): string {
   return selected
-    ? "border-cv-accent shadow-[0_0_0_3px_var(--cv-gold-muted)]"
+    ? "border-cv-bg-elevated shadow-[0_0_0_2px_var(--cv-accent)]"
     : "border-cv-border-strong hover:border-cv-text-tertiary";
 }
 
@@ -370,9 +369,6 @@ function SwatchRow({ colors, value, onPick, describe, customLabel, customFallbac
   );
 }
 
-/** Same sticky footer recipe as the voice and music pickers. */
-const FOOTER_CLASS =
-  "sticky -bottom-4 -mx-4 -mb-4 mt-6 flex items-center justify-between gap-4 border-t border-cv-border bg-cv-bg-elevated px-4 py-3 sm:-bottom-5 sm:-mx-6 sm:-mb-5 sm:px-6 sm:py-4";
 
 const capitalize = (value: string) => value[0].toUpperCase() + value.slice(1);
 
@@ -574,7 +570,7 @@ export function CaptionPickerContent({ styleId, onStyleChange, settings, onSetti
         </div>
       </div>
 
-      <div className={FOOTER_CLASS}>
+      <div className={PICKER_FOOTER_CLASS}>
         <p className="min-w-0 truncate text-caption text-cv-text-secondary">
           <span className="font-semibold text-cv-text-primary">{selectedStyle.label}</span>
           {captionsOff ? null : <> · {capitalize(settings.placement)} · {capitalize(settings.size)} {layout.fontSizePx}px</>}

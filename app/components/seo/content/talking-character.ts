@@ -1,4 +1,4 @@
-import { SAMPLES } from "../../landing/landing-samples";
+import { SHOWCASE } from "../../landing/showcase-samples";
 import type { ModePageContent } from "../mode-pages";
 import { COST_60, STARTER_PLAN, n, perMonth } from "@/lib/content/video-costs";
 import { NARRATION_LANGUAGE_COUNT_LABEL as LANGUAGES } from "@/lib/video-script/language-display";
@@ -7,7 +7,7 @@ import { CAPTION_LOOK_COUNT } from "@/lib/captions/styles";
 // Generator family "talking_character", shown to users as 3D character videos (renamed 2026-10-21).
 export const TALKING_CHARACTER_PAGE: ModePageContent = {
   path: "/3d-character-videos",
-  updatedAt: "2026-11-03",
+  updatedAt: "2026-11-07",
   dashboardHref: "/dashboard/create/3d-character",
   breadcrumb: "3D character videos",
   gradientClass: "bg-cv-mode-talking-character",
@@ -29,7 +29,7 @@ export const TALKING_CHARACTER_PAGE: ModePageContent = {
     ],
   },
   hero: {
-    title: "AI 3D talking character video generator",
+    title: "3D talking character videos that stop the scroll",
     accent: "3D talking character",
     lead:
       "Describe any character, like a sarcastic cat, a capybara CEO or a grumpy coffee mug, and get a short where it comes to life in 3D, then talks, emotes and lip-syncs your script, with captions on top.",
@@ -77,6 +77,17 @@ export const TALKING_CHARACTER_PAGE: ModePageContent = {
     durations: ["30s", "60s", "90s"],
     summary: { voice: "From video", captions: "Hormozi punch", music: "Hook Loop" },
   },
+  showcase: {
+    title: "3D talking character video examples",
+    lead: "Animals, mascots and everyday objects that talk, with expressive faces and lip-synced voices. Hover or tap to play.",
+    items: [
+      { sample: SHOWCASE.hero.character, shape: "9:16", caption: "Talking animal" },
+      { sample: SHOWCASE.useCases.coaches, shape: "9:16", caption: "Talking object · Coaching tip" },
+      { sample: SHOWCASE.modes.character, shape: "1:1", caption: "Talking food · Nutrition, 1:1" },
+      { sample: SHOWCASE.results.kids, shape: "1:1", caption: "Kids explainer · 1:1" },
+      { sample: SHOWCASE.home.character, shape: "9:14", caption: "Talking plant · Science" },
+    ],
+  },
   looks: {
     title: "Characters that stop the scroll",
     lead: "If you can describe it, it can talk. Two real renders, straight out of CreatVid.",
@@ -85,7 +96,7 @@ export const TALKING_CHARACTER_PAGE: ModePageContent = {
         id: "creature",
         label: "Talking animals & creatures",
         body: "Pets, wildlife and fantasy creatures with big personalities. The character gets away with jokes and hot takes a person couldn't.",
-        media: { kind: "sample", sample: SAMPLES.talking },
+        media: { kind: "sample", sample: SHOWCASE.hero.character },
         specs: [
           { label: "Format", value: "9:16" },
           { label: "Voice", value: "From video" },
@@ -96,7 +107,7 @@ export const TALKING_CHARACTER_PAGE: ModePageContent = {
         id: "mascot",
         label: "Mascots & everyday objects",
         body: "Brand mascots, fruit, gadgets and household objects that explain, complain or sell - in character.",
-        media: { kind: "sample", sample: SAMPLES.talking2 },
+        media: { kind: "sample", sample: SHOWCASE.useCases.coaches },
         specs: [
           { label: "Format", value: "9:16 / 1:1" },
           { label: "Voice", value: "Manual or video" },
@@ -211,8 +222,8 @@ export const TALKING_CHARACTER_PAGE: ModePageContent = {
     title: "Give your character a voice",
     lead: "Describe a character, press Generate, and post a talking short in minutes.",
     media: [
-      { kind: "sample", sample: SAMPLES.talking },
-      { kind: "sample", sample: SAMPLES.talking2 },
+      { kind: "sample", sample: SHOWCASE.home.character },
+      { kind: "sample", sample: SHOWCASE.hero.character },
     ],
   },
 };

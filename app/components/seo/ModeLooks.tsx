@@ -1,12 +1,16 @@
 import { Reveal } from "../landing/Reveal";
-import { SpotlightLayer } from "../landing/SpotlightLayer";
 import type { ModePageContent } from "./mode-pages";
 import { ModeMedia } from "./ModeMedia";
 import { SectionHead, SECTION } from "./section-head";
 import { cn } from "@/lib/utils";
 import { Target } from "lucide-react";
 
-const PHONE = "aspect-[9/16] w-[150px] rounded-lg border border-white/12 shadow-lg sm:w-[160px]";
+/**
+ * Full-width 3:4 media at the top of the card (a crop of the 9:16 render).
+ * The crop sits a little low so captions near the bottom of a short stay in view.
+ */
+const MEDIA =
+  "aspect-[3/4] w-full [&>img]:object-[50%_65%] [&>video]:object-[50%_65%] [&>img]:transition-transform [&>img]:duration-slow [&>img]:ease-cv group-hover:[&>img]:scale-[1.03] motion-reduce:group-hover:[&>img]:scale-100";
 
 function LookTag({ children }: { children: React.ReactNode }): React.ReactElement {
   return (
@@ -26,16 +30,11 @@ export function ModeLooks({ content }: { content: ModePageContent }): React.Reac
         <div className={cn("mx-auto grid grid-cols-1 gap-4", two ? "max-w-[880px] md:grid-cols-2" : "md:grid-cols-3")}>
           {looks.items.map((look, i) => (
             <Reveal key={look.id} delay={i * 0.08}>
-              <article className="group relative flex h-full flex-col overflow-hidden rounded-lg border border-cv-border bg-cv-bg-elevated transition duration-slow ease-cv hover:-translate-y-1 hover:border-cv-border-strong hover:shadow-lg motion-reduce:transition-none motion-reduce:hover:translate-y-0">
-                <SpotlightLayer />
-                {/* media stage on the mode gradient; the phone peeks up from the divider */}
-                <div className={cn("relative flex justify-center overflow-hidden border-b border-cv-border px-6 pb-0 pt-8", content.gradientClass)}>
-                  <div className="translate-y-6 transition-transform duration-slow ease-cv group-hover:translate-y-3 motion-reduce:transition-none">
-                    <ModeMedia media={look.media} label={look.label} className={PHONE}>
-                      <LookTag>{look.label}</LookTag>
-                    </ModeMedia>
-                  </div>
-                </div>
+              <article className="group relative flex h-full flex-col overflow-hidden rounded-xl border border-cv-border bg-cv-bg-elevated transition-[border-color] duration-slow ease-cv hover:border-cv-border-strong">
+                <ModeMedia media={look.media} label={look.label} className={cn(MEDIA, content.gradientClass)}>
+                  <LookTag>{look.label}</LookTag>
+                  <span aria-hidden className="pointer-events-none absolute inset-0 ring-1 ring-inset ring-white/10" />
+                </ModeMedia>
                 <div className="relative flex flex-1 flex-col p-6">
                   <h3 className="font-display text-xl font-bold tracking-tight text-cv-text-primary">{look.label}</h3>
                   <p className="mt-2 text-body text-cv-text-secondary [text-wrap:pretty]">{look.body}</p>

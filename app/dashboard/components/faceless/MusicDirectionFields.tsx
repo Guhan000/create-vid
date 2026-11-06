@@ -21,12 +21,12 @@ export function MusicDirectionFields({
   }
 
   return (
-    <div className="rounded-lg border border-cv-border bg-cv-bg-deep/50 p-3">
-      <p className="text-label font-medium text-cv-text-primary">Generated music direction</p>
-      <p className="mt-1 text-caption text-cv-text-tertiary">
-        The preview demonstrates the preset. Your final instrumental track is generated for this story and may sound different.
+    <div>
+      <p className="text-label font-medium text-cv-text-primary">Direction</p>
+      <p className="mt-0.5 text-caption text-cv-text-tertiary">
+        The final track is composed for your story.
       </p>
-      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+      <div className="mt-3 grid gap-3">
         <label className="space-y-2 text-caption font-medium text-cv-text-secondary">
           <span className="block">Genre</span>
           <Select disabled={disabled} value={value.genre ?? ""} onChange={(event) => update("genre", event.target.value)}>
@@ -58,8 +58,8 @@ export function MusicDirectionFields({
             <option value="social">Social short-form</option>
           </Select>
         </label>
-        <label className="space-y-2 text-caption font-medium text-cv-text-secondary sm:col-span-2">
-          <span className="block">Regional or cultural sound (optional)</span>
+        <label className="space-y-2 text-caption font-medium text-cv-text-secondary">
+          <span className="block">Regional sound (optional)</span>
           <Input
             disabled={disabled}
             value={value.culturalProfile ?? ""}

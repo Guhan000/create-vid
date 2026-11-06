@@ -1,4 +1,5 @@
-import { SAMPLES, STYLE_IMAGES } from "../../landing/landing-samples";
+import { STYLE_IMAGES } from "../../landing/landing-samples";
+import { SHOWCASE } from "../../landing/showcase-samples";
 import type { ModePageContent } from "../mode-pages";
 import { COST_60, STARTER_PLAN, n, perMonth } from "@/lib/content/video-costs";
 import { NARRATION_LANGUAGE_COUNT_LABEL as LANGUAGES } from "@/lib/video-script/language-display";
@@ -6,7 +7,7 @@ import { CAPTION_LOOK_COUNT } from "@/lib/captions/styles";
 
 export const FACELESS_PAGE: ModePageContent = {
   path: "/faceless-videos",
-  updatedAt: "2026-11-03",
+  updatedAt: "2026-11-07",
   dashboardHref: "/dashboard/create/faceless",
   gradientClass: "bg-cv-mode-faceless",
   ogImage: "faceless.jpg",
@@ -28,7 +29,7 @@ export const FACELESS_PAGE: ModePageContent = {
     ],
   },
   hero: {
-    title: "AI faceless video generator",
+    title: "AI faceless video maker for viral Shorts & TikTok",
     accent: "faceless",
     lead:
       "Type a topic and get a finished faceless video: script, AI voiceover, scene visuals, word-by-word captions and music, cut for YouTube Shorts, TikTok and Reels. No camera, no mic, no timeline.",
@@ -68,6 +69,21 @@ export const FACELESS_PAGE: ModePageContent = {
     styles: { hideWhen: { choice: "videoType", value: "stock" } },
     summary: { voice: "Avery", captions: "TikTok bold", music: "Cinematic Rise" },
   },
+  showcase: {
+    title: "Faceless video examples",
+    lead: "Narrated shorts made with CreatVid's faceless modes: animated AI scenes, moving images and stock footage, with voice and captions. Hover or tap to play.",
+    items: [
+      { sample: SHOWCASE.hero.aiScenes, shape: "9:16", caption: "Animated AI Scenes · History story" },
+      { sample: SHOWCASE.modes.stock, shape: "16:9", caption: "Stock footage · Facts, 16:9" },
+      { sample: SHOWCASE.useCases.creators, shape: "9:16", caption: "Animated AI Scenes · Motivation" },
+      { sample: SHOWCASE.modes.moving, shape: "16:9", caption: "Moving image · Mystery, 16:9" },
+      { sample: SHOWCASE.hero.moving, shape: "9:16", caption: "Moving image · Painted history" },
+      { sample: SHOWCASE.modes.aiScenes, shape: "9:16", caption: "Animated AI Scenes · Mystery" },
+      { sample: SHOWCASE.results.history, shape: "4:5", caption: "Animated AI Scenes · 4:5 crop" },
+      { sample: SHOWCASE.hero.stock, shape: "9:16", caption: "Stock footage · Travel" },
+      { sample: SHOWCASE.home.faceless, shape: "9:14", caption: "Animated AI Scenes · Science facts" },
+    ],
+  },
   looks: {
     title: "Three ways to make a faceless video",
     lead: "Same brief, three visual engines. Pick by what the script talks about and how often you post. Costs are for a 60-second video.",
@@ -76,7 +92,7 @@ export const FACELESS_PAGE: ModePageContent = {
         id: "stock",
         label: "Stock footage",
         body: "Licensed stock clips matched to each scene of the script. The cheapest and fastest engine. Works best when the script names things a camera can film; abstract lines get generic footage.",
-        media: { kind: "sample", sample: SAMPLES.stock },
+        media: { kind: "sample", sample: SHOWCASE.hero.stock },
         specs: [
           { label: "Cost", value: `${n(COST_60.stock)} credits` },
           { label: "Speed", value: "Fastest" },
@@ -87,7 +103,7 @@ export const FACELESS_PAGE: ModePageContent = {
         id: "moving",
         label: "Moving image",
         body: "An AI image for every scene, animated with slow drifts and zooms. Holds one visual style across the whole video, for far less than Animated AI Scenes.",
-        media: { kind: "image", src: STYLE_IMAGES.find((st) => st.id === "cinematic")?.src ?? "" },
+        media: { kind: "sample", sample: SHOWCASE.hero.moving },
         specs: [
           { label: "Cost", value: `${n(COST_60.movingLow)}-${n(COST_60.movingHigh)} credits` },
           { label: "Speed", value: "Fast" },
@@ -98,7 +114,7 @@ export const FACELESS_PAGE: ModePageContent = {
         id: "full_ai",
         label: "Animated AI Scenes",
         body: "Every scene generated as a moving AI clip in your chosen style. Shows what no stock library has, like a 1518 street or a hallway that shouldn't exist. Slowest, and worth a closer check: AI video can get hands, text and small details wrong.",
-        media: { kind: "sample", sample: SAMPLES.facelessAi },
+        media: { kind: "sample", sample: SHOWCASE.hero.aiScenes },
         specs: [
           { label: "Cost", value: `${n(COST_60.fullAiHigh)}-${n(COST_60.fullAiUltra)} credits` },
           { label: "Speed", value: "Slower" },
@@ -250,8 +266,8 @@ export const FACELESS_PAGE: ModePageContent = {
     title: "Make your first faceless video",
     lead: "Type a topic, pick the look, and have a captioned video ready in minutes.",
     media: [
-      { kind: "sample", sample: SAMPLES.facelessAi2 },
-      { kind: "sample", sample: SAMPLES.stock },
+      { kind: "sample", sample: SHOWCASE.useCases.creators },
+      { kind: "sample", sample: SHOWCASE.modes.aiScenes },
     ],
   },
 };

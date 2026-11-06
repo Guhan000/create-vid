@@ -1,140 +1,231 @@
-import { LoginButton } from "../LoginButton";
-import { Reveal } from "./Reveal";
-import { SpotlightLayer } from "./SpotlightLayer";
-import { HoverVideo } from "./HoverVideo";
-import { AI_SAMPLES, SAMPLES, type Sample } from "./landing-samples";
-import { ArrowRight, Check } from "lucide-react";
-import { NARRATION_LANGUAGE_COUNT_LABEL } from "@/lib/video-script/language-display";
+"use client";
 
-function FormatBadges({ formats }: { formats: string[] }): React.ReactElement {
+import { useState } from "react";
+import { ArrowUpRight, Play } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { LoginButton } from "../LoginButton";
+import { HoverVideo } from "./HoverVideo";
+import type { Sample } from "./landing-samples";
+import { SHOWCASE } from "./showcase-samples";
+import { Reveal } from "./Reveal";
+
+/* Mode showcase: a gallery of real renders in mixed shapes (9:16, 1:1, 16:9).
+   Tiles in a row share one height and together fill the row exactly; the
+   name sits under each video so nothing covers the footage. Hovering or
+   focusing a card plays its sample; clicking opens that mode's create page
+   (through the login popup when signed out). */
+
+type Shape = "9:16" | "1:1" | "16:9";
+
+type VideoType = {
+  id: string;
+  name: string;
+  /** Who or what it is for, shown under the name. */
+  kicker: string;
+  sample: Sample;
+  createPath: string;
+  cta: string;
+  isNew?: boolean;
+  /** Which part of the video stays in frame when the tile crops it (CSS object-position). */
+  focus?: Focus;
+};
+
+/** `sample` overrides the type's clip for this cell (e.g. the tall Moving image on phones). */
+type Cell = { type: VideoType; shape: Shape; sample?: Sample };
+
+const RATIO: Record<Shape, number> = { "9:16": 9 / 16, "1:1": 1, "16:9": 16 / 9 };
+
+const ASPECT: Record<Shape, string> = {
+  "9:16": "aspect-[9/16]",
+  "1:1": "aspect-square",
+  "16:9": "aspect-video",
+};
+
+type Focus = "upper" | "center";
+const FOCUS: Record<Focus, string> = {
+  upper: "[&>img]:object-[50%_38%] [&>video]:object-[50%_38%]",
+  center: "",
+};
+
+/* Every sample render is vertical today, so 16:9 tiles show a crop of it.
+   To use true landscape footage, point that type's `sample` at a 16:9 clip
+   (assets live in landing-samples.ts). */
+const TYPES = {
+  aiScenes: {
+    id: "ai-scenes",
+    name: "AI Scenes",
+    kicker: "Faceless · Viral stories",
+    sample: SHOWCASE.modes.aiScenes,
+    createPath: "/dashboard/create/faceless",
+    cta: "Create an AI Scenes video",
+  },
+  film: {
+    id: "ai-film",
+    name: "AI Film",
+    kicker: "Short films and sketches",
+    sample: SHOWCASE.modes.film,
+    createPath: "/dashboard/create/ai-film",
+    cta: "Create an AI film",
+    isNew: true,
+    focus: "upper",
+  },
+  ugc: {
+    id: "ugc",
+    name: "UGC",
+    kicker: "Product ads and reviews",
+    sample: SHOWCASE.modes.ugc,
+    createPath: "/dashboard/create/ugc",
+    cta: "Create a UGC video",
+  },
+  clip: {
+    id: "ai-clip",
+    name: "AI Clip",
+    kicker: "Seedance, Kling, Wan & Grok",
+    sample: SHOWCASE.modes.aiClip,
+    createPath: "/dashboard/create/ai-clip",
+    cta: "Create an AI clip",
+    isNew: true,
+    focus: "upper",
+  },
+  moving: {
+    id: "moving",
+    name: "Moving image",
+    kicker: "Faceless · Mystery and lore",
+    sample: SHOWCASE.modes.moving,
+    createPath: "/dashboard/create/faceless",
+    cta: "Create a moving image video",
+  },
+  character: {
+    id: "3d-character",
+    name: "3D Character",
+    kicker: "Explainers and mascots",
+    sample: SHOWCASE.modes.character,
+    createPath: "/dashboard/create/3d-character",
+    cta: "Create a 3D character video",
+    focus: "upper",
+  },
+  stock: {
+    id: "stock",
+    name: "Stock footage",
+    kicker: "Faceless · Facts and news",
+    sample: SHOWCASE.modes.stock,
+    createPath: "/dashboard/create/faceless",
+    cta: "Create a stock footage video",
+  },
+  gameplay: {
+    id: "gameplay",
+    name: "Gameplay",
+    kicker: "Reddit stories",
+    sample: SHOWCASE.modes.gameplay,
+    createPath: "/dashboard/create/gameplay",
+    cta: "Create a gameplay video",
+  },
+} satisfies Record<string, VideoType>;
+
+const c = (type: VideoType, shape: Shape, sample?: Sample): Cell => ({ type, shape, sample });
+
+/* Desktop: tall–wide–tall, square–tall–square, then two wides. */
+const DESKTOP_ROWS: Cell[][] = [
+  [c(TYPES.aiScenes, "9:16"), c(TYPES.film, "16:9"), c(TYPES.ugc, "9:16")],
+  [c(TYPES.clip, "1:1"), c(TYPES.gameplay, "9:16"), c(TYPES.character, "1:1")],
+  [c(TYPES.stock, "16:9"), c(TYPES.moving, "16:9")],
+];
+
+/* Phones and tablets: full-width wides between matched pairs. */
+const MOBILE_ROWS: Cell[][] = [
+  [c(TYPES.film, "16:9")],
+  [c(TYPES.aiScenes, "9:16"), c(TYPES.ugc, "9:16")],
+  [c(TYPES.clip, "1:1"), c(TYPES.character, "1:1")],
+  [c(TYPES.stock, "16:9")],
+  [c(TYPES.moving, "9:16", SHOWCASE.modes.movingPortrait), c(TYPES.gameplay, "9:16")],
+];
+
+function TypeCard({ cell }: { cell: Cell }): React.ReactElement {
+  const { type, shape } = cell;
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+
   return (
-    <div className="flex items-center gap-1.5" aria-label={`Export formats: ${formats.join(", ")}`}>
-      {formats.map((f) => (
+    <div
+      // Width grows with the tile's aspect ratio, so every tile in a row ends up the same height.
+      style={{ flexGrow: RATIO[shape] }}
+      className="group relative min-w-0 basis-0"
+      onPointerEnter={(e) => e.pointerType === "mouse" && setHovered(true)}
+      onPointerLeave={(e) => e.pointerType === "mouse" && setHovered(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+    >
+      <HoverVideo
+        sample={cell.sample ?? type.sample}
+        showControl={false}
+        active={hovered || focused}
+        className={cn(
+          "rounded-xl",
+          ASPECT[shape],
+          FOCUS[type.focus ?? "center"],
+          // Slow push-in on the footage while hovered
+          "[&>img]:transition-transform [&>img]:duration-slow [&>img]:ease-cv [&>video]:transition-[opacity,transform] [&>video]:ease-cv",
+          "group-hover:[&>img]:scale-[1.03] group-hover:[&>video]:scale-[1.03] motion-reduce:group-hover:[&>img]:scale-100 motion-reduce:group-hover:[&>video]:scale-100",
+        )}
+      >
+        {/* Hairline edge drawn over the footage, brightens on hover */}
         <span
-          key={f}
-          className="rounded-xs border border-cv-border bg-cv-bg-deep px-1.5 py-0.5 font-mono text-caption font-medium text-cv-text-secondary"
+          aria-hidden
+          className="pointer-events-none absolute inset-0 rounded-xl ring-1 ring-inset ring-white/10 transition-[box-shadow] duration-slow ease-cv group-hover:ring-white/25"
+        />
+        <span
+          aria-hidden
+          className="pointer-events-none absolute right-3 top-3 flex size-8 items-center justify-center rounded-full bg-black/35 text-white ring-1 ring-inset ring-white/20 backdrop-blur-md transition-opacity duration-base group-data-[playing=true]/video:opacity-0"
         >
-          {f}
+          <Play className="ml-0.5 size-3" fill="currentColor" />
         </span>
-      ))}
+      </HoverVideo>
+
+      <div className="mt-3 min-w-0">
+        <p className="flex items-center gap-2">
+          <span className="truncate font-display text-base font-semibold tracking-tight text-cv-text-primary sm:text-lg">
+            {type.name}
+          </span>
+          {type.isNew ? (
+            <span className="shrink-0 rounded-full bg-cv-accent px-2 py-px text-caption font-semibold text-cv-accent-ink">
+              New
+            </span>
+          ) : null}
+          <ArrowUpRight
+            aria-hidden
+            className="hidden size-4 shrink-0 -translate-x-1 text-cv-accent opacity-0 transition-[opacity,transform] duration-base ease-cv group-hover:translate-x-0 group-hover:opacity-100 sm:block motion-reduce:transition-none"
+          />
+        </p>
+        <p className="mt-0.5 flex items-center gap-1.5 text-caption text-cv-text-secondary">
+          <span aria-hidden className="size-1 shrink-0 rounded-full bg-cv-accent" />
+          <span className="truncate">{type.kicker}</span>
+        </p>
+      </div>
+
+      {/* The whole card (video + caption) is the link target */}
+      <LoginButton
+        nextPath={type.createPath}
+        className="absolute inset-0 h-auto w-full rounded-xl border-0 bg-transparent p-0 hover:border-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cv-accent md:w-full"
+      >
+        <span className="sr-only">{type.cta}</span>
+      </LoginButton>
     </div>
   );
 }
 
-function CreateLink({ label }: { label: string }): React.ReactElement {
+function Gallery({ rows, className }: { rows: Cell[][]; className: string }): React.ReactElement {
   return (
-    <LoginButton className="cv-hit relative h-auto w-auto gap-1 whitespace-nowrap rounded-none border-0 bg-transparent p-0 text-label font-semibold text-cv-accent hover:bg-transparent hover:brightness-110 md:w-auto dark:border-0 dark:hover:bg-transparent">
-      {label}
-      <ArrowRight
-        className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none"
-        aria-hidden
-      />
-    </LoginButton>
+    <div className={className}>
+      {rows.map((row, ri) => (
+        <Reveal key={ri} delay={ri * 0.06} className="flex items-start gap-3 sm:gap-4">
+          {row.map((cell) => (
+            <TypeCard key={cell.type.id} cell={cell} />
+          ))}
+        </Reveal>
+      ))}
+    </div>
   );
 }
-
-const cardShell =
-  "group relative flex flex-col overflow-hidden rounded-lg border border-cv-border bg-cv-bg-elevated transition duration-slow ease-cv hover:-translate-y-1 hover:border-cv-border-strong hover:shadow-lg motion-reduce:transition-none motion-reduce:hover:translate-y-0";
-
-function ModePhone({
-  sample,
-  tag,
-  className,
-}: {
-  sample: Sample;
-  tag: string;
-  className?: string;
-}): React.ReactElement {
-  return (
-    <HoverVideo
-      sample={sample}
-      className={`aspect-[9/16] rounded-lg border border-white/12 shadow-md ${className ?? "w-[150px]"}`}
-    >
-      <span className="pointer-events-none absolute left-2.5 top-2.5 z-1 rounded-xs border border-white/15 bg-black/55 px-1.5 py-0.5 font-mono text-caption font-semibold text-white">
-        {tag}
-      </span>
-    </HoverVideo>
-  );
-}
-
-type SmallMode = {
-  title: string;
-  body: string;
-  sample: Sample;
-  tag: string;
-  formats: string[];
-  delay: number;
-};
-
-const smallModes: SmallMode[] = [
-  {
-    title: "Stock footage",
-    body: "Real b-roll matched to every line of the script - the fastest, cheapest faceless look.",
-    sample: SAMPLES.stock,
-    tag: "Stock",
-    formats: ["9:16", "16:9"],
-    delay: 0,
-  },
-  {
-    title: "3D character",
-    body: "Talking 3D animals, mascots and objects with expressive delivery, framed for the feed.",
-    sample: SAMPLES.talking2,
-    tag: "Character",
-    formats: ["9:16", "1:1"],
-    delay: 0.06,
-  },
-  {
-    title: "Gameplay",
-    body: "Story on top, portrait gameplay underneath - the retention format.",
-    sample: SAMPLES.gameplay,
-    tag: "Gameplay",
-    formats: ["9:16"],
-    delay: 0.12,
-  },
-];
-
-/** The two no-voiceover modes: the video model makes the dialogue and sound. */
-const aiModes: SmallMode[] = [
-  {
-    title: "AI Film",
-    body: "Describe a scene and get a multi-shot short film: the characters speak their own lines, with sound from the scene.",
-    sample: AI_SAMPLES.film,
-    tag: "AI Film",
-    formats: ["9:16", "16:9", "1:1"],
-    delay: 0,
-  },
-  {
-    title: "AI Clip",
-    body: "One clip with sound from Seedance, Kling, Wan, Grok or P-Video. Prompt it, or animate your own photo.",
-    sample: AI_SAMPLES.clip,
-    tag: "AI Clip",
-    formats: ["9:16", "16:9", "1:1"],
-    delay: 0.06,
-  },
-];
-
-function ModeCardBody({
-  title,
-  body,
-  formats,
-}: {
-  title: string;
-  body: string;
-  formats: string[];
-}): React.ReactElement {
-  return (
-    <>
-      <h3 className="font-display text-lg font-bold tracking-tight text-cv-text-primary">{title}</h3>
-      <p className="mt-1.5 text-label leading-normal text-cv-text-secondary">{body}</p>
-      <div className="mt-auto flex items-center justify-between pt-3.5">
-        <CreateLink label="Create" />
-        <FormatBadges formats={formats} />
-      </div>
-    </>
-  );
-}
-
-/* ── Section ─────────────────────────────────────────────────────────── */
 
 export function LandingFeatures(): React.ReactElement {
   return (
@@ -143,95 +234,17 @@ export function LandingFeatures(): React.ReactElement {
       className="mx-auto max-w-page scroll-mt-24 px-4 py-20 sm:px-6 sm:py-24 lg:px-10"
       aria-labelledby="features-heading"
     >
-      <Reveal className="mb-12 text-center sm:mb-13">
+      <Reveal className="mb-10 md:mb-12">
         <h2
           id="features-heading"
-          className="mx-auto mb-3.5 max-w-2xl font-display text-[clamp(1.9rem,4.5vw,2.65rem)] font-bold leading-[1.1] tracking-tight text-cv-text-primary [text-wrap:balance]"
+          className="max-w-[560px] font-display text-[clamp(1.9rem,4.5vw,2.65rem)] font-bold leading-[1.1] tracking-tight text-cv-text-primary [text-wrap:balance]"
         >
           Whatever you&rsquo;re posting, there&rsquo;s a mode for it
         </h2>
-        <p className="mx-auto max-w-[620px] text-base text-cv-text-secondary">
-          Seven ways to make video, one app. Hover or tap any sample to watch a
-          real render - every mode exports ready to post.
-        </p>
       </Reveal>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
-        {/* Faceless - flagship */}
-        <Reveal className={`${cardShell} sm:col-span-2 lg:col-span-4`}>
-          <SpotlightLayer />
-          <div className="flex h-full flex-col gap-7 p-6 sm:p-8 md:flex-row md:items-center">
-            <div className="flex-1">
-              <h3 className="font-display text-2xl font-bold tracking-tight text-cv-text-primary">
-                Faceless video
-              </h3>
-              <p className="mt-2 max-w-[46ch] text-body leading-relaxed text-cv-text-secondary">
-                Narrated shorts from a one-line brief. The pipeline writes the
-                script, records the voice, times the captions and scores the
-                music - in {NARRATION_LANGUAGE_COUNT_LABEL} languages, no camera required.
-              </p>
-              <ul className="mt-4 flex flex-wrap gap-2">
-                {["Script", "Voice", "Captions", "Music"].map((s) => (
-                  <li
-                    key={s}
-                    className="flex items-center gap-1.5 rounded-full border border-cv-border bg-cv-bg-deep px-2.5 py-1 text-xs font-semibold text-cv-text-primary"
-                  >
-                    <Check className="h-3 w-3 text-cv-accent" aria-hidden />
-                    {s}
-                  </li>
-                ))}
-              </ul>
-              <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3">
-                <CreateLink label="Create a faceless video" />
-                <FormatBadges formats={["9:16", "1:1", "16:9"]} />
-              </div>
-            </div>
-            <div className="flex justify-center gap-3 md:shrink-0">
-              <ModePhone sample={SAMPLES.facelessAi2} tag="AI Scenes" className="w-[140px] sm:w-[150px]" />
-              <ModePhone sample={SAMPLES.facelessAi} tag="AI Scenes" className="mt-8 w-[140px] sm:w-[150px]" />
-            </div>
-          </div>
-        </Reveal>
-
-        {/* UGC (generator family "avatar") */}
-        <Reveal delay={0.08} className={`${cardShell} lg:col-span-2`}>
-          <SpotlightLayer />
-          <div className="flex h-full flex-col p-6">
-            <div className="flex justify-center pb-5">
-              <ModePhone sample={SAMPLES.avatar} tag="UGC" />
-            </div>
-            <ModeCardBody
-              title="UGC"
-              body="An AI creator talks to camera: UGC ads, explainers and direct-response."
-              formats={["9:16"]}
-            />
-          </div>
-        </Reveal>
-
-        {smallModes.map((m) => (
-          <Reveal key={m.title} delay={m.delay} className={`${cardShell} lg:col-span-2`}>
-            <SpotlightLayer />
-            <div className="flex h-full flex-col p-6">
-              <div className="flex justify-center pb-5">
-                <ModePhone sample={m.sample} tag={m.tag} />
-              </div>
-              <ModeCardBody title={m.title} body={m.body} formats={m.formats} />
-            </div>
-          </Reveal>
-        ))}
-
-        {aiModes.map((m) => (
-          <Reveal key={m.title} delay={m.delay} className={`${cardShell} lg:col-span-3`}>
-            <SpotlightLayer />
-            <div className="flex h-full flex-col p-6">
-              <div className="flex justify-center pb-5">
-                <ModePhone sample={m.sample} tag={m.tag} />
-              </div>
-              <ModeCardBody title={m.title} body={m.body} formats={m.formats} />
-            </div>
-          </Reveal>
-        ))}
-      </div>
+      <Gallery rows={DESKTOP_ROWS} className="hidden flex-col gap-10 lg:flex" />
+      <Gallery rows={MOBILE_ROWS} className="flex flex-col gap-7 sm:gap-9 lg:hidden" />
     </section>
   );
 }

@@ -6,11 +6,12 @@ import { SegmentedControl } from "@/app/components/ui/SegmentedControl";
 import { Tooltip } from "@/app/components/ui/Tooltip";
 import { cn } from "@/lib/utils";
 import { CalendarDays, ChevronLeft, ChevronRight, List } from "lucide-react";
+import { zoneLabel } from "@/lib/time/zone";
 import { useState } from "react";
 import type { SchedulableVideo, ScheduledPostItem } from "../actions";
 import {
   PLATFORM_LABEL, PlatformDot, PostStatusBadge, PostThumb, STATUS_LABEL, TARGET_STATUS_LABEL, VISIBLE_PLATFORMS,
-  calendarDays, dayKey, formatDayHeading, formatTime, statusDotClass, useHydrated, type PostsByDay,
+  calendarDays, dayKey, formatDayHeading, formatTime, statusDotClass, useHydrated, useViewerTimeZone, type PostsByDay,
 } from "./schedule-ui";
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -20,7 +21,7 @@ type View = "month" | "list";
 
 const EMPTY: PostsByDay = new Map();
 
-export function ScheduleCalendar({ month, postsByDay: allPostsByDay, videosById, onPrevious, onNext, onToday, onOpenPost }: {
+export function ScheduleCalendar({ month, postsByDay: allPostsByDay, videosById, onPrevious, onNext, onToday, onOpenPost, className }: {
   month: Date;
   postsByDay: PostsByDay;
   videosById: Map<string, SchedulableVideo>;
@@ -28,10 +29,12 @@ export function ScheduleCalendar({ month, postsByDay: allPostsByDay, videosById,
   onNext: () => void;
   onToday: () => void;
   onOpenPost: (id: string) => void;
+  className?: string;
 }): React.ReactElement {
   const [view, setView] = useState<View>("month");
   const [openDay, setOpenDay] = useState<Date | null>(null);
   const hydrated = useHydrated();
+  const viewerZone = useViewerTimeZone();
   const postsByDay = hydrated ? allPostsByDay : EMPTY;
   const days = calendarDays(month);
   const todayKey = hydrated ? dayKey(new Date()) : "";
@@ -46,13 +49,17 @@ export function ScheduleCalendar({ month, postsByDay: allPostsByDay, videosById,
   const monthPostCount = monthDays.reduce((total, entry) => total + entry.posts.length, 0);
   const openDayPosts = openDay ? sortByTime(postsByDay.get(dayKey(openDay)) ?? []) : [];
 
-  return <section aria-labelledby="calendar-title" className="min-w-0 rounded-lg border border-cv-border bg-cv-bg-surface p-4 sm:p-6">
-    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+  return <section aria-labelledby="calendar-title" className={cn("min-w-0", className)}>
+    <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">
-        <h2 id="calendar-title" className="text-section font-semibold text-cv-text-primary">Content calendar</h2>
-        <p className="mt-1 text-body text-cv-text-secondary">
-          <span className="font-semibold text-cv-text-primary">{monthLabel}</span>
-          <span className="text-cv-text-tertiary"> · {monthPostCount === 0 ? "Nothing scheduled" : `${monthPostCount} ${monthPostCount === 1 ? "post" : "posts"}`}</span>
+        {/* The month is the title; "Calendar" is for screen readers. */}
+        <h2 id="calendar-title" className="font-display text-section font-semibold tracking-[-0.01em] text-cv-text-primary sm:text-page-title">
+          <span className="sr-only">Calendar, </span>{monthLabel}
+        </h2>
+        {/* Chip times are in the viewer's device zone; say which one, once. Client-only like the chips. */}
+        <p className="mt-0.5 min-h-[1lh] text-caption text-cv-text-tertiary" title={viewerZone ?? undefined}>
+          {monthPostCount === 0 ? "Nothing scheduled" : `${monthPostCount} ${monthPostCount === 1 ? "post" : "posts"}`}
+          {viewerZone ? ` · Times in ${zoneLabel(viewerZone)}` : null}
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
@@ -68,11 +75,13 @@ export function ScheduleCalendar({ month, postsByDay: allPostsByDay, videosById,
       </div>
     </div>
 
-    {view === "month" ? <div className="overflow-hidden rounded-md border border-cv-border">
-      <div className="grid grid-cols-7 gap-px bg-cv-border">
-        {WEEKDAYS.map((label) => <div key={label} className="bg-cv-bg-elevated py-2 text-center text-caption font-medium uppercase tracking-wide text-cv-text-tertiary">
+    {view === "month" ? <div>
+      <div aria-hidden className="grid grid-cols-7 pb-2">
+        {WEEKDAYS.map((label) => <div key={label} className="px-1.5 text-caption font-medium text-cv-text-tertiary sm:px-2">
           <span className="sm:hidden">{label.charAt(0)}</span><span className="max-sm:hidden">{label}</span>
         </div>)}
+      </div>
+      <div className="grid grid-cols-7 gap-px overflow-hidden rounded-md bg-cv-border shadow-[0_0_0_1px_var(--cv-border)]">
         {days.map((day) => {
           const key = dayKey(day);
           const posts = sortByTime(postsByDay.get(key) ?? []);
@@ -80,16 +89,15 @@ export function ScheduleCalendar({ month, postsByDay: allPostsByDay, videosById,
           const isToday = key === todayKey;
           const hidden = posts.length - CHIP_LIMIT;
           return <div key={day.toISOString()} className={cn(
-            "@container relative flex min-h-16 min-w-0 flex-col bg-cv-bg-surface p-1 sm:min-h-28 sm:p-1.5",
-            !inMonth && "bg-cv-bg-deep/70",
-            isToday && "bg-cv-accent-wash/40 shadow-[inset_0_0_0_1px_var(--cv-gold-muted)]",
+            "@container relative flex min-h-16 min-w-0 flex-col p-1 sm:min-h-28 sm:p-1.5",
+            inMonth ? "bg-cv-bg-surface" : "bg-cv-bg-deep",
           )}>
             <div className="flex items-center justify-between gap-1">
               <span className={cn(
                 "flex size-6 items-center justify-center rounded-full font-mono text-caption tabular-nums",
                 isToday ? "bg-cv-accent font-semibold text-cv-accent-ink" : inMonth ? "text-cv-text-secondary" : "text-cv-text-disabled",
               )}>{day.getDate()}</span>
-              {isToday ? <span className="hidden text-caption font-semibold uppercase tracking-wide text-cv-accent @min-[6.5rem]:inline">Today</span> : null}
+              {isToday ? <span className="hidden pr-1 text-caption font-medium text-cv-accent @min-[6.5rem]:inline">Today</span> : null}
             </div>
 
             {/* Phones: one tap target per busy day, opening the full day list. */}
@@ -147,9 +155,9 @@ function EventChip({ post, onOpen }: { post: ScheduledPostItem; onOpen: () => vo
   return <Tooltip content={<ChipTooltip post={post} />}>
     <button type="button" onClick={onOpen} aria-label={`${post.title}, ${formatTime(post.scheduledAt)}, ${STATUS_LABEL[post.status]}`}
       className={cn(
-        "flex w-full min-w-0 flex-col gap-0.5 rounded-xs border bg-cv-bg-card px-1.5 py-1 text-left text-caption transition-colors duration-fast ease-cv",
-        "hover:border-cv-border-strong hover:bg-cv-bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
-        post.status === "failed" ? "border-cv-danger/30" : post.status === "published" ? "border-cv-success/25" : "border-cv-border",
+        "flex w-full min-w-0 flex-col gap-0.5 rounded-xs px-1.5 py-1 text-left text-caption transition-colors duration-fast ease-cv",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
+        post.status === "failed" ? "bg-cv-danger/10 hover:bg-cv-danger/15" : "bg-white/5 hover:bg-white/9",
         post.status === "cancelled" && "opacity-60",
       )}>
       <span className="flex min-w-0 items-center gap-1.5">
@@ -167,7 +175,7 @@ function EventChip({ post, onOpen }: { post: ScheduledPostItem; onOpen: () => vo
 /** A tappable post row used in the day popup and the list view. */
 export function PostRow({ post, video, onOpen }: { post: ScheduledPostItem; video: SchedulableVideo | undefined; onOpen: () => void }): React.ReactElement {
   return <button type="button" onClick={onOpen}
-    className="flex w-full min-w-0 items-center gap-3 rounded-md border border-cv-border bg-cv-bg-card p-2.5 text-left transition-colors duration-fast ease-cv hover:border-cv-border-strong hover:bg-cv-bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent">
+    className="flex w-full min-w-0 items-center gap-3 rounded-md p-2 text-left transition-colors duration-fast ease-cv hover:bg-cv-bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent">
     <PostThumb video={video} className="h-12 w-9" />
     <span className="min-w-0 flex-1">
       <span className="block truncate font-semibold text-cv-text-primary" title={post.title}>{post.title}</span>
@@ -199,10 +207,10 @@ function AgendaList({ entries, todayKey, monthLabel, videosById, onOpenPost }: {
       return <li key={day.toISOString()}>
         <h3 className="mb-2 flex items-center gap-2 text-label font-semibold text-cv-text-secondary">
           {formatDayHeading(day)}
-          {isToday ? <span className="rounded-full bg-cv-accent px-2 text-caption font-semibold text-cv-accent-ink">Today</span> : null}
+          {isToday ? <span className="text-caption font-medium text-cv-accent">Today</span> : null}
           <span className="font-mono text-caption font-normal tabular-nums text-cv-text-tertiary">{posts.length}</span>
         </h3>
-        <ul className="space-y-2">
+        <ul className="-mx-2 space-y-0.5">
           {posts.map((post) => <li key={post.id}><PostRow post={post} video={videosById.get(post.videoGenerationId)} onOpen={() => onOpenPost(post.id)} /></li>)}
         </ul>
       </li>;

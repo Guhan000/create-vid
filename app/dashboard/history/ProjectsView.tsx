@@ -1,12 +1,7 @@
 "use client";
 
-import { Button, ButtonLink, buttonClasses, IconButton } from "@/app/components/ui/Button";
+import { Button, ButtonLink, buttonClasses } from "@/app/components/ui/Button";
 import { Dialog } from "@/app/components/ui/Dialog";
-import {
-  DropdownMenu,
-  DropdownMenuItem,
-  DropdownMenuLinkItem,
-} from "@/app/components/ui/DropdownMenu";
 import { EmptyState } from "@/app/components/ui/EmptyState";
 import { Input, Select } from "@/app/components/ui/Input";
 import { Toolbar } from "@/app/components/ui/layout/Page";
@@ -16,7 +11,7 @@ import { stageLabelFor } from "@/app/dashboard/components/shared/PipelineSteps";
 import { queueBadgeLabel } from "@/app/dashboard/components/shared/queue-status";
 import { VideoTile, VideoTileGrid } from "@/app/dashboard/components/shared/VideoTile";
 import type { VideoGenerationFamilyId } from "@/lib/types/database";
-import { Clapperboard, Download, Film, MoreHorizontal, Play, Plus, RotateCcw, Search, Send } from "lucide-react";
+import { ArrowRight, Clapperboard, Download, Film, Plus, RotateCcw, Search, Send } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import type { VideoHistoryItem } from "./types";
@@ -131,7 +126,10 @@ export function ProjectsView({ initialItems, initialNow }: { initialItems: Video
 
   return (
     <div className="flex flex-col gap-6">
-      <Toolbar>
+      {/* Sticky so filters stay in reach on a long library; solid page ground, no glass. The
+          upward shadow fills the scroll area's top padding so tiles don't peek above the bar;
+          the page header sits on z-header so the shadow never covers it at rest. */}
+      <Toolbar className="sticky top-0 z-sticky -mx-1 -my-2 bg-cv-bg-deep px-1 py-2 shadow-[0_calc(-1*var(--cv-gutter-top,0px))_0_0_var(--cv-bg-deep)]">
         <div className="relative w-full sm:w-64">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-cv-text-tertiary" aria-hidden />
           <Input
@@ -206,59 +204,7 @@ export function ProjectsView({ initialItems, initialNow }: { initialItems: Video
                 durationSecs={item.videoDurationSecs ?? (item.status === "completed" ? item.durationSeconds : null)}
                 highlight={item.id === highlightId}
                 onOpen={canPlay ? () => setPlaying(item) : undefined}
-                actions={
-                  (item.generatorFamily === "ai_film" || item.generatorFamily === "ai_clip") && item.status === "failed" ? (
-                    <DropdownMenu
-                      trigger={
-                        <IconButton size="sm" aria-label={`Actions for ${title}`}>
-                          <MoreHorizontal />
-                        </IconButton>
-                      }
-                    >
-                      <DropdownMenuLinkItem href={`/dashboard/create/${item.generatorFamily === "ai_clip" ? "ai-clip" : "ai-film"}?from=${item.id}&as=retry`} icon={<RotateCcw />}>
-                        Try again
-                      </DropdownMenuLinkItem>
-                    </DropdownMenu>
-                  ) : !canPlay ? null : (
-                    <DropdownMenu
-                      trigger={
-                        <IconButton size="sm" aria-label={`Actions for ${title}`}>
-                          <MoreHorizontal />
-                        </IconButton>
-                      }
-                    >
-                      <DropdownMenuItem icon={<Play />} onSelect={() => setPlaying(item)}>
-                            Play
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            icon={<Download />}
-                            onSelect={() => {
-                              const a = document.createElement("a");
-                              a.href = item.videoUrl!;
-                              a.download = downloadNameFor(item);
-                              a.target = "_blank";
-                              a.rel = "noreferrer";
-                              a.click();
-                            }}
-                          >
-                            Download MP4
-                          </DropdownMenuItem>
-                          <DropdownMenuLinkItem href="/dashboard/schedule-post" icon={<Send />}>
-                            Schedule post
-                          </DropdownMenuLinkItem>
-                          {item.generatorFamily === "ai_film" ? (
-                            <DropdownMenuLinkItem href={`/dashboard/create/ai-film?from=${item.id}`} icon={<Clapperboard />}>
-                              Make next episode
-                            </DropdownMenuLinkItem>
-                          ) : null}
-                          {item.generatorFamily === "ai_clip" ? (
-                            <DropdownMenuLinkItem href={`/dashboard/create/ai-clip?from=${item.id}`} icon={<Plus />}>
-                              Make another clip
-                            </DropdownMenuLinkItem>
-                          ) : null}
-                    </DropdownMenu>
-                  )
-                }
+                actions={<TileActions item={item} canPlay={canPlay} />}
               />
             );
           })}
@@ -271,7 +217,81 @@ export function ProjectsView({ initialItems, initialNow }: { initialItems: Video
 }
 
 function Count({ n }: { n: number }): React.ReactElement {
-  return <span className="font-mono tabular-nums text-cv-text-tertiary">{n}</span>;
+  // Inherits the chip's text color (ink on the gold selected chip), dimmed.
+  return <span className="font-mono tabular-nums opacity-70">{n}</span>;
+}
+
+// Tonal, borderless: a dozen tiles' worth of outlined buttons reads as clutter.
+const tileButton =
+  "w-full border-transparent bg-white/6 px-2.5 hover:bg-white/10 active:bg-white/12 pointer-coarse:h-9 [&_svg]:@max-[13.5rem]:hidden";
+
+/**
+ * The tile's actions as visible buttons (they used to hide behind a "…" menu).
+ * Play is the thumbnail itself. Two columns once the tile is wide enough,
+ * stacked full-width on narrow (phone) tiles so labels never truncate.
+ */
+function TileActions({ item, canPlay }: { item: VideoHistoryItem; canPlay: boolean }): React.ReactElement | null {
+  const isFilm = item.generatorFamily === "ai_film";
+  const isClip = item.generatorFamily === "ai_clip";
+
+  if ((isFilm || isClip) && item.status === "failed") {
+    return (
+      <ButtonLink
+        href={`/dashboard/create/${isClip ? "ai-clip" : "ai-film"}?from=${item.id}&as=retry`}
+        variant="secondary"
+        size="sm"
+        icon={<RotateCcw />}
+        className={tileButton}
+      >
+        Try again
+      </ButtonLink>
+    );
+  }
+  if (!canPlay) return null;
+
+  const next = isFilm
+    ? { href: `/dashboard/create/ai-film?from=${item.id}`, label: "Next episode", icon: <Clapperboard /> }
+    : isClip
+      ? { href: `/dashboard/create/ai-clip?from=${item.id}`, label: "Another clip", icon: <Plus /> }
+      : null;
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="grid grid-cols-1 gap-1.5 @min-[12rem]:grid-cols-2">
+        <a
+          href={item.videoUrl!}
+          download={downloadNameFor(item)}
+          target="_blank"
+          rel="noreferrer"
+          className={buttonClasses({ variant: "secondary", size: "sm", className: tileButton })}
+        >
+          <Download />
+          Download
+        </a>
+        <ButtonLink
+          href="/dashboard/schedule-post"
+          variant="secondary"
+          size="sm"
+          icon={<Send />}
+          className={tileButton}
+        >
+          Schedule
+        </ButtonLink>
+      </div>
+      {next ? (
+        <ButtonLink
+          href={next.href}
+          variant="ghost"
+          size="sm"
+          icon={next.icon}
+          className="group/next w-full justify-start px-2.5 pointer-coarse:h-9"
+        >
+          {next.label}
+          <ArrowRight className="ml-auto transition-transform duration-fast ease-cv group-hover/next:translate-x-0.5 motion-reduce:transition-none" />
+        </ButtonLink>
+      ) : null}
+    </div>
+  );
 }
 
 const playerAspect: Record<VideoHistoryItem["aspect"], string> = {

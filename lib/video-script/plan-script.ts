@@ -3,6 +3,7 @@ import { textModel, textRequestOptions } from "./model-config";
 import { parseProductionPlan, parseStoryOutline, productionPlanSchema, SHOT_RANGES, type ProductionPlan } from "./production-plan";
 import type { VideoScriptPack } from "./types";
 import { observeScriptModel, type ScriptObserver } from "./telemetry";
+import { promptQualityEnabled, QUALITY_SHOT_MOTION_RULE } from "./prompt-quality";
 import type { VideoInputAnalysis } from "./analyze-input";
 
 export async function createStoryOutline(params: {
@@ -128,6 +129,8 @@ export async function attachProductionPlan(script: VideoScriptPack, params: {
           "Provide short English stockSearchQuery and native localizedStockSearchQuery; use 'none' when inappropriate. An overlay preference uses a generated illustrative insert, never generated typography.",
           "Favor clean cuts and motivated shot changes. Vary shot size without losing identity, wardrobe, palette, setting or lighting continuity.",
           "For each shot, describe one visible moment in imagePrompt and one feasible temporal action in videoPrompt. Motion must start from the imagePrompt frame, change only what the narration motivates, and end in a state consistent with the following connected shot.",
+          // Quality wording (on unless VIDEO_PROMPT_QUALITY_ENABLED=false); durations and the plan schema are untouched.
+          ...(promptQualityEnabled() ? [QUALITY_SHOT_MOTION_RULE] : []),
           "Carry object position, damage, clothing, weather and time-of-day changes forward causally. Keep immutable identity and production details in shot continuity; state a deliberate transition when location or time changes.",
           "Use the exact same short subject value for the same recurring entity across shots, and the exact same location value for the same place; these fields determine whether reference frames may be reused safely.",
           "Avoid stacked camera moves, multiple simultaneous actions, identity morphs, new subjects, generated typography, and impossible physics. Keep subject readable in the selected aspect ratio.",

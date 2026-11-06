@@ -14,6 +14,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { reviewVisualFrames, type VisualReview } from "@/lib/video-quality/visual-review";
 import { findWorkflowJob } from "@/lib/video-workflow/jobs";
 import { isImageModerationRejection, rewriteFlaggedImagePrompt } from "./safe-prompt";
+import { promptQualityEnabled, QUALITY_IMAGE_SUFFIX } from "@/lib/video-script/prompt-quality";
 
 export type SceneImageResult = {
   qualityReview?: VisualReview;
@@ -76,6 +77,8 @@ export function composeStyledImagePrompt(
     "If the prompt includes a recurring person or character, keep face shape, age, hairstyle, outfit, body type, and accessories consistent with the same character across scenes.",
     "Preserve the exact stated prop condition and spatial relationships. Do not add unsupported people, products, signage, or story events. Leave breathing room for captions without making the subject tiny.",
     "No captions, no subtitles, no UI, no watermark, no random logos, no unreadable text blocks.",
+    // Quality wording (on unless VIDEO_PROMPT_QUALITY_ENABLED=false); absent, the prompt is unchanged.
+    ...(promptQualityEnabled() ? [QUALITY_IMAGE_SUFFIX] : []),
   ].join(" ");
   if (!stylePrompt) {
     return `${trimmed}. ${videoFrameDirection}`;

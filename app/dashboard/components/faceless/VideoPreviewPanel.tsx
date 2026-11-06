@@ -2,7 +2,8 @@
 
 import { cn } from "@/lib/utils";
 import { dashboardAssetUrl } from "@/app/dashboard/components/create/dashboard-assets";
-import { Loader2, Pause, Play, Volume2, VolumeX } from "lucide-react";
+import { SHOWCASE } from "@/app/components/landing/showcase-samples";
+import { ChevronLeft, ChevronRight, Loader2, Pause, Play, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { AspectRatioId, DurationSecondsId } from "./constants";
 
@@ -29,98 +30,128 @@ export type PreviewExampleKey =
   | "ai-film"
   | "ai-clip";
 
-const EXAMPLES: Record<
-  PreviewExampleKey,
-  {
-    label: string;
-    title: string;
-    description: string;
-    src: string;
-  }
-> = {
+type PanelClip = { src: string; poster?: string; title: string };
+
+/** A showcase clip (showcase-samples.ts) as a panel clip. */
+const fromShowcase = (sample: { video: string; poster: string; label: string }): PanelClip => ({
+  src: sample.video,
+  poster: sample.poster,
+  title: sample.label,
+});
+
+/*
+ * Each type plays a short reel of examples: the first has sound, the rest
+ * add variety. Only tall (9:16 or 9:14) clips, because the panel frame is
+ * portrait. Clips come from the landing/dashboard showcase set.
+ */
+const EXAMPLES: Record<PreviewExampleKey, { label: string; title: string; description: string; clips: PanelClip[] }> = {
   "faceless-moving": {
     label: "Faceless · Moving AI",
     title: "Moving AI example",
-    description:
-      "Still scenes with editorial camera motion, transitions, narration, and captions.",
-    src: dashboardAssetUrl("sample-video/moving-image.mp4"),
+    description: "Still scenes with editorial camera motion, transitions, narration, and captions.",
+    clips: [fromShowcase(SHOWCASE.hero.moving), fromShowcase(SHOWCASE.modes.movingPortrait)],
   },
   "faceless-full-ai": {
     label: "Faceless · Animated AI Scenes",
     title: "Animated AI Scenes example",
-    description:
-      "Generated scene clips with richer motion and a more cinematic visual pass.",
-    src: dashboardAssetUrl("sample-video/full-ai.mp4"),
+    description: "Generated scene clips with richer motion and a more cinematic visual pass.",
+    clips: [
+      fromShowcase(SHOWCASE.useCases.creators),
+      fromShowcase(SHOWCASE.hero.aiScenes),
+      fromShowcase(SHOWCASE.modes.aiScenes),
+      fromShowcase(SHOWCASE.home.faceless),
+    ],
   },
   "faceless-stock": {
     label: "Faceless · Stock",
     title: "Stock footage example",
-    description:
-      "Curated footage cuts matched to the script, voiceover, and captions.",
-    src: dashboardAssetUrl("sample-video/stock.mp4"),
+    description: "Curated footage cuts matched to the script, voiceover, and captions.",
+    clips: [fromShowcase(SHOWCASE.hero.stock)],
   },
   avatar: {
     label: "UGC",
     title: "UGC example",
-    description:
-      "A presenter-style UGC clip with voice, music, captions, and export framing.",
-    src: dashboardAssetUrl("sample-video/avatar.mp4"),
+    description: "A presenter-style UGC clip with voice, music, captions, and export framing.",
+    clips: [
+      fromShowcase(SHOWCASE.useCases.stores),
+      fromShowcase(SHOWCASE.hero.ugc),
+      fromShowcase(SHOWCASE.modes.ugc),
+      fromShowcase(SHOWCASE.home.ugc),
+    ],
   },
   gameplay: {
     label: "Gameplay",
     title: "Gameplay example",
-    description:
-      "Portrait gameplay footage paired with generated narration and captions.",
-    src: dashboardAssetUrl("sample-video/gameplay.mp4"),
+    description: "Portrait gameplay footage paired with generated narration and captions.",
+    // Kept as it was (owner's call).
+    clips: [{ src: dashboardAssetUrl("sample-video/gameplay.mp4"), title: "Gameplay example" }],
   },
   "talking-character": {
     label: "3D Character",
     title: "3D character example",
-    description:
-      "A generated 3D character frame animated into a short-form talking clip.",
-    src: dashboardAssetUrl("sample-video/talking-character.mp4"),
+    description: "A generated 3D character frame animated into a short-form talking clip.",
+    clips: [
+      fromShowcase(SHOWCASE.home.character),
+      fromShowcase(SHOWCASE.hero.character),
+      fromShowcase(SHOWCASE.useCases.coaches),
+    ],
   },
-  // Samples are uploaded to the dashboard asset bucket at these paths; until
-  // then the player shows its "unavailable" state.
   "ai-film": {
     label: "AI Film",
     title: "AI Film example",
-    description:
-      "A short film whose characters speak in their own voices, with sound from the video model.",
-    src: dashboardAssetUrl("sample-video/ai-film.mp4"),
+    description: "A short film whose characters speak in their own voices, with sound from the video model.",
+    clips: [
+      fromShowcase(SHOWCASE.hero.film),
+      fromShowcase(SHOWCASE.useCases.agencies),
+      fromShowcase(SHOWCASE.home.film),
+    ],
   },
   "ai-clip": {
     label: "AI Clip",
     title: "AI Clip example",
-    description:
-      "One clip from a top AI video model, with its own sound.",
-    src: dashboardAssetUrl("sample-video/ai-clip.mp4"),
+    description: "One clip from a top AI video model, with its own sound.",
+    clips: [
+      fromShowcase(SHOWCASE.hero.aiClip),
+      fromShowcase(SHOWCASE.hero.productAd),
+      fromShowcase(SHOWCASE.home.aiClip),
+    ],
   },
 };
 
 function SampleVideoPlayer({
   src,
   title,
+  poster,
+  muted,
+  onMutedChange,
+  onEnded,
 }: {
   src: string;
   title: string;
+  poster?: string;
+  /** Owned by the reel so sound stays on (or off) from one clip to the next. */
+  muted: boolean;
+  onMutedChange: (next: boolean) => void;
+  /** Set when there are more clips: play once, then hand over to the next. */
+  onEnded?: () => void;
 }): React.ReactElement {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [playing, setPlaying] = useState(false);
-  const [muted, setMuted] = useState(true);
 
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
 
-    video.muted = true;
+    video.muted = muted;
     video.currentTime = 0;
     const playPromise = video.play();
     if (playPromise) {
       void playPromise.catch(() => setPlaying(false));
     }
+    // Only a new clip restarts playback; the mute toggle is applied directly below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [src]);
 
   function togglePlay(): void {
@@ -139,7 +170,7 @@ function SampleVideoPlayer({
     if (!video) return;
     const next = !muted;
     video.muted = next;
-    setMuted(next);
+    onMutedChange(next);
   }
 
   return (
@@ -149,10 +180,11 @@ function SampleVideoPlayer({
         key={src}
         className="relative z-10 h-full w-full object-cover"
         src={src}
+        poster={poster}
         aria-label={title}
         muted
         autoPlay
-        loop
+        loop={!onEnded}
         playsInline
         preload="metadata"
         onCanPlay={() => setLoading(false)}
@@ -162,6 +194,7 @@ function SampleVideoPlayer({
           setPlaying(true);
         }}
         onPause={() => setPlaying(false)}
+        onEnded={onEnded}
         onWaiting={() => setLoading(true)}
         onError={() => {
           setLoading(false);
@@ -213,6 +246,68 @@ function SampleVideoPlayer({
   );
 }
 
+/**
+ * The type's examples as a small reel: each clip plays once and hands over to
+ * the next (a single clip loops). ‹ › and the dots jump between them; the sound
+ * setting carries across clips.
+ */
+function ExampleReel({ clips }: { clips: PanelClip[] }): React.ReactElement {
+  const [index, setIndex] = useState(0);
+  const [muted, setMuted] = useState(true);
+  const count = clips.length;
+  const clip = clips[Math.min(index, count - 1)];
+  const go = (i: number): void => setIndex(((i % count) + count) % count);
+
+  return (
+    <>
+      <SampleVideoPlayer
+        key={clip.src}
+        src={clip.src}
+        title={clip.title}
+        poster={clip.poster}
+        muted={muted}
+        onMutedChange={setMuted}
+        onEnded={count > 1 ? () => go(index + 1) : undefined}
+      />
+      {count > 1 ? (
+        <div className="absolute inset-x-0 bottom-3 z-30 flex items-center justify-center gap-2">
+          <button
+            type="button"
+            onClick={() => go(index - 1)}
+            aria-label="Previous example"
+            className="flex size-7 items-center justify-center rounded-full border border-white/20 bg-black/55 text-white transition hover:bg-black/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cv-accent"
+          >
+            <ChevronLeft className="size-4" aria-hidden />
+          </button>
+          <div className="flex items-center gap-1 rounded-full bg-black/45 px-2 py-1.5" role="group" aria-label="Examples">
+            {clips.map((c, i) => (
+              <button
+                key={c.src}
+                type="button"
+                onClick={() => go(i)}
+                aria-label={`Example ${i + 1} of ${count}`}
+                aria-current={i === index ? "true" : undefined}
+                className={cn(
+                  "size-1.5 rounded-full transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-cv-accent",
+                  i === index ? "bg-cv-accent" : "bg-white/45 hover:bg-white/70",
+                )}
+              />
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={() => go(index + 1)}
+            aria-label="Next example"
+            className="flex size-7 items-center justify-center rounded-full border border-white/20 bg-black/55 text-white transition hover:bg-black/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cv-accent"
+          >
+            <ChevronRight className="size-4" aria-hidden />
+          </button>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
 export function VideoPreviewPanel({
   aspect,
   exampleKey = "faceless-moving",
@@ -221,10 +316,18 @@ export function VideoPreviewPanel({
   aspect: AspectRatioId;
   durationSeconds: DurationSecondsId;
   exampleKey?: PreviewExampleKey;
-  /** "compact" fits the sticky right rail; "full" fills the preview drawer. */
-  variant?: "full" | "compact";
+  /** "rail": the sticky example column (portrait, as tall as the screen allows);
+   * "compact": a small inline card; "full": fills the preview drawer. */
+  variant?: "full" | "compact" | "rail";
 }): React.ReactElement {
   const example = EXAMPLES[exampleKey];
+  if (variant === "rail") {
+    return (
+      <section className="relative mx-auto aspect-[9/16] w-[min(100%,calc((100dvh-8rem)*9/16))] overflow-hidden rounded-md bg-cv-bg-card">
+        <ExampleReel key={exampleKey} clips={example.clips} />
+      </section>
+    );
+  }
   const compact = variant === "compact";
 
   return (
@@ -249,7 +352,7 @@ export function VideoPreviewPanel({
             )}
           >
             <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_15%,var(--cv-gold-subtle),transparent_42%),linear-gradient(145deg,var(--cv-bg-card),var(--cv-bg-deep))]" />
-            <SampleVideoPlayer key={example.src} src={example.src} title={example.title} />
+            <ExampleReel key={exampleKey} clips={example.clips} />
           </div>
         </div>
     </section>

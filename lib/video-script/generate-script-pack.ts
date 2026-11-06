@@ -3,6 +3,7 @@ import { parseVideoScriptPack } from "./parse-script-pack";
 import { requiredSceneCount, type ScriptPackDuration } from "./scene-count";
 import type { VideoScriptPack } from "./types";
 import { buildVideoStylePrompt, getVideoStyleLabel } from "@/lib/video-styles/catalog";
+import { promptQualityEnabled, QUALITY_IMAGE_PROMPT_RULE, QUALITY_PRESENTER_PROMPT_RULE } from "./prompt-quality";
 
 import { textModel, textRequestOptions } from "./model-config";
 import { narrationProfile, countNarrationUnits } from "./locale";
@@ -479,6 +480,10 @@ function buildSystemPrompt(
     isPresenterVisualMode(visualMode)
       ? `- imagePrompt: write a scene direction for the presenter clip that supports that beat; specify expression, gesture, head/body motion, camera energy, background/lighting cue, and the emotional shift. Keep it compatible with one recurring on-camera avatar/character. No on-image text, captions, UI, or watermarks.`
       : `- imagePrompt: write a rich English prompt for one cinematic video frame that supports that beat; describe subject, action, environment, lighting, lens/composition, depth, and mood; make it motion-friendly for a moving-image edit; no on-image text, captions, UI, or watermarks unless the user explicitly asked for text in frame.`,
+    // Quality wording (on unless VIDEO_PROMPT_QUALITY_ENABLED=false); word budgets and format are untouched.
+    promptQualityEnabled()
+      ? (isPresenterVisualMode(visualMode) ? QUALITY_PRESENTER_PROMPT_RULE : QUALITY_IMAGE_PROMPT_RULE)
+      : null,
     visualMode === "stock"
       ? `- stockSearchQuery: write 2-6 plain English keywords for stock-video search; use concrete searchable nouns/actions/places only, under 100 characters; avoid camera jargon, style words, brand names, and full sentences.`
       : null,

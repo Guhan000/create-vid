@@ -1,22 +1,18 @@
-import {
-  FacebookIcon,
-  InstagramIcon,
-  ThreadsIcon,
-  TikTokIcon,
-  XIcon,
-  YouTubeIcon,
-} from "../icons/BrandIcons";
+import { FacebookIcon, InstagramIcon, ThreadsIcon, TikTokIcon, YouTubeIcon } from "../icons/BrandIcons";
+import { AI_VIDEO_MODELS } from "../icons/ModelMarks";
 import { LoginPopupProvider } from "../LoginPopupProvider";
 import { LandingFooter } from "../landing/LandingFooter";
 import { LandingHeader } from "../landing/LandingHeader";
 import type { ModePageContent, Presenter } from "./mode-pages";
 import { ModeFeatures } from "./ModeFeatures";
 import { ModeLooks } from "./ModeLooks";
+import { ModeShowcase } from "./ModeShowcase";
 import { resolvePresenters } from "./ModeMedia";
 import { ModeCTA, ModeFAQ, ModeGuides, ModeNiches, ModeSteps } from "./ModeSections";
 import { ModeStudioForm } from "./ModeStudioForm";
 import { ArrowDown, Check, ChevronRight } from "lucide-react";
 import { SITE_NAME, SITE_URL, ogImage } from "@/lib/seo/site";
+import { cn } from "@/lib/utils";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -42,13 +38,13 @@ export function buildModeMetadata(content: ModePageContent): Metadata {
   };
 }
 
+/** Same "Made for" tiles as the landing hero and the pricing card. */
 const PLATFORMS = [
-  { label: "TikTok", Icon: TikTokIcon },
-  { label: "YouTube", Icon: YouTubeIcon },
-  { label: "Instagram", Icon: InstagramIcon },
-  { label: "Facebook", Icon: FacebookIcon },
-  { label: "Threads", Icon: ThreadsIcon },
-  { label: "X", Icon: XIcon },
+  { label: "YouTube", Icon: YouTubeIcon, tone: "text-cv-channel-youtube" },
+  { label: "TikTok", Icon: TikTokIcon, tone: "text-cv-channel-tiktok" },
+  { label: "Instagram", Icon: InstagramIcon, tone: "text-cv-channel-instagram" },
+  { label: "Facebook", Icon: FacebookIcon, tone: "text-cv-channel-facebook" },
+  { label: "Threads", Icon: ThreadsIcon, tone: "text-cv-text-primary" },
 ] as const;
 
 function jsonLd(content: ModePageContent): string {
@@ -161,19 +157,39 @@ function ModeHero({ content, presenters }: { content: ModePageContent; presenter
               </div>
             ))}
           </dl>
-          <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 text-caption text-cv-text-tertiary">
+          {content.heroModels ? (
+            <div className="mt-6 flex flex-wrap items-center gap-2">
+              <span className="mr-1 text-caption text-cv-text-tertiary">Models</span>
+              {AI_VIDEO_MODELS.map(({ name, Icon }) => (
+                <span
+                  key={name}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-cv-border bg-cv-bg-elevated/70 px-3 py-1 text-label font-semibold text-cv-text-primary"
+                >
+                  <Icon className="size-3.5" />
+                  {name}
+                </span>
+              ))}
+            </div>
+          ) : null}
+          <div className="mt-6 flex flex-wrap items-center gap-x-2.5 gap-y-2 text-caption text-cv-text-tertiary">
             <span>Made for</span>
-            {PLATFORMS.map(({ label, Icon }) => (
-              <span key={label} title={label} className="inline-flex text-cv-text-secondary">
-                <Icon className="size-4" />
-                <span className="sr-only">{label}</span>
-              </span>
-            ))}
+            <span className="sr-only">{PLATFORMS.map((p) => p.label).join(", ")}</span>
+            <span className="flex items-center gap-1.5" aria-hidden>
+              {PLATFORMS.map(({ label, Icon, tone }) => (
+                <span
+                  key={label}
+                  title={label}
+                  className="flex size-7 items-center justify-center rounded-md border border-cv-border bg-cv-bg-deep/60"
+                >
+                  <Icon className={cn("size-3.5", tone)} />
+                </span>
+              ))}
+            </span>
             <a
-              href="#looks"
+              href="#examples"
               className="ml-auto hidden items-center gap-1.5 text-label text-cv-text-secondary transition-colors hover:text-cv-text-primary lg:inline-flex"
             >
-              See sample videos
+              See examples
               <ArrowDown className="size-4" aria-hidden />
             </a>
           </div>
@@ -197,6 +213,7 @@ export function ModePage({ content }: { content: ModePageContent }): React.React
         <LandingHeader />
         <main id="main">
           <ModeHero content={content} presenters={presenters} />
+          <ModeShowcase content={content} />
           <ModeLooks content={content} />
           <ModeFeatures content={content} presenters={presenters} />
           <ModeSteps content={content} />

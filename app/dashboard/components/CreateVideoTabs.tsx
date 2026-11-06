@@ -1,101 +1,88 @@
 "use client";
 
+import { chipClasses, chipTrackClasses } from "@/app/components/ui/ChoiceChip";
+import { FormatsDialog } from "@/app/dashboard/components/create/FormatsDialog";
 import { useAiModesEnabled } from "@/app/dashboard/components/create/useAiModes";
+import { modeForPath, visibleCreateModes } from "@/app/dashboard/components/shared/create-modes";
 import { cn } from "@/lib/utils";
+import { LayoutGrid } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useState } from "react";
 
-const videoModes = [
-  { href: "/dashboard/create/faceless", label: "Faceless" },
-  { href: "/dashboard/create/ai-film", label: "AI Film", aiMode: true },
-  { href: "/dashboard/create/ai-clip", label: "AI Clip", aiMode: true },
-  { href: "/dashboard/create/gameplay", label: "Gameplay" },
-  { href: "/dashboard/create/ugc", label: "UGC" },
-  { href: "/dashboard/create/3d-character", label: "3D Character" },
-] as const;
-
-// Right-aligned one-liner describing the active mode (matches the design header).
-const MODE_SUBTITLES: { match: (path: string) => boolean; text: string }[] = [
-  {
-    match: (p) => p.startsWith("/dashboard/create/faceless"),
-    text: "Narrated shorts from a topic - no camera, no editing",
-  },
-  {
-    match: (p) => p.startsWith("/dashboard/create/ai-film"),
-    text: "A short film with its own dialogue and sound - no voiceover",
-  },
-  {
-    match: (p) => p.startsWith("/dashboard/create/ai-clip"),
-    text: "One clip from the top AI video models, with its own sound",
-  },
-  {
-    match: (p) => p.startsWith("/dashboard/create/gameplay"),
-    text: "Portrait gameplay with generated narration and captions",
-  },
-  {
-    match: (p) => p.startsWith("/dashboard/create/ugc"),
-    text: "A creator reads your script to camera - no filming",
-  },
-  {
-    match: (p) => p.startsWith("/dashboard/create/3d-character"),
-    text: "A 3D character talks, emotes and lip-syncs your script",
-  },
-  {
-    match: () => true,
-    text: "Pick the format that matches what you want to make",
-  },
-];
-
+/**
+ * Create-flow header: one chip per format (icon + label, the current one in
+ * the selection recipe), "All formats" at the end for the visual picker, and
+ * the page's h1 naming the format you're in.
+ */
 export function CreateVideoTabs(): React.ReactElement {
   const pathname = usePathname();
   const aiModes = useAiModesEnabled();
-  const modes = videoModes.filter((mode) => !("aiMode" in mode) || aiModes);
-  const subtitle = MODE_SUBTITLES.find((s) => s.match(pathname))?.text;
+  const modes = visibleCreateModes(aiModes);
+  const current = modeForPath(pathname);
+  const [formatsOpen, setFormatsOpen] = useState(false);
 
   return (
-    <div className="mx-auto flex w-full max-w-workspace items-end justify-between gap-3 border-b border-cv-border">
-      <div className="flex min-w-0 items-end gap-6 sm:gap-8">
-        <h1 className="hidden h-10 shrink-0 items-center font-display text-section font-semibold tracking-[-0.01em] text-cv-text-primary md:flex">
-          Create video
-        </h1>
-        <nav
-          aria-label="Video mode"
-          className="cv-scroll-fade-x -mb-px flex min-w-0 items-stretch gap-4 sm:gap-6"
-        >
-          {modes.map((mode) => {
-            const active =
-              pathname === mode.href || pathname.startsWith(`${mode.href}/`);
-            return (
-              <Link
-                key={mode.href}
-                href={mode.href}
-                aria-current={active ? "page" : undefined}
-                className={cn(
-                  "cv-hit relative flex h-10 shrink-0 items-center whitespace-nowrap rounded-t-sm text-body font-medium transition-colors duration-fast ease-cv",
-                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
-                  active
-                    ? "text-cv-text-primary"
-                    : "text-cv-text-secondary hover:text-cv-text-primary",
-                )}
-              >
-                {mode.label}
-                {active ? (
-                  <span
-                    className="absolute inset-x-0 bottom-0 h-0.5 bg-cv-accent"
-                    aria-hidden
-                  />
-                ) : null}
-              </Link>
-            );
-          })}
-        </nav>
-      </div>
-
-      {subtitle ? (
-        <div className="hidden h-10 shrink-0 items-center pb-1 lg:flex">
-          <span className="max-w-[22rem] truncate text-label text-cv-text-tertiary">{subtitle}</span>
+    <div className="mx-auto flex w-full max-w-workspace flex-col gap-3 short:gap-2">
+      <nav aria-label="Video format" className="flex min-w-0 items-center gap-2">
+        {/* The chips scroll on narrow screens; "All formats" stays pinned at the end. */}
+        <div className="cv-scroll-fade-x -m-1 min-w-0 p-1">
+        <div className={chipTrackClasses("flex-nowrap")}>
+        {modes.map((mode) => {
+          const active = mode.href === current?.href;
+          const Icon = mode.icon;
+          return (
+            <Link
+              key={mode.href}
+              href={mode.href}
+              aria-current={active ? "page" : undefined}
+              className={chipClasses({ selected: active })}
+            >
+              <Icon
+                className={cn("size-4 shrink-0", active ? "text-current" : "text-cv-text-tertiary")}
+                aria-hidden
+              />
+              {mode.label}
+              {mode.badge && !active ? (
+                <span className="text-caption font-medium text-cv-text-tertiary">{mode.badge}</span>
+              ) : null}
+            </Link>
+          );
+        })}
         </div>
-      ) : null}
+        </div>
+        {/* Same height as the chip tray beside it, so it reads as a control, not loose text. */}
+        <button
+          type="button"
+          onClick={() => setFormatsOpen(true)}
+          aria-haspopup="dialog"
+          aria-label={`All formats (${modes.length})`}
+          title="Browse all formats"
+          className={cn(
+            "group inline-flex h-10.5 shrink-0 items-center justify-center gap-2 rounded-md border border-cv-border bg-cv-bg-surface text-label font-medium text-cv-text-secondary transition-colors duration-fast ease-cv pointer-coarse:h-12.5",
+            "hover:border-cv-border-strong hover:bg-cv-bg-elevated hover:text-cv-text-primary",
+            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
+            "w-10.5 pointer-coarse:w-12.5 sm:w-auto sm:px-3 sm:pointer-coarse:w-auto",
+          )}
+        >
+          <LayoutGrid className="size-4 shrink-0 text-cv-text-tertiary transition-colors duration-fast group-hover:text-cv-text-primary" aria-hidden />
+          <span className="max-sm:hidden">All formats</span>
+          <span className="rounded-xs bg-cv-bg-card px-1.5 font-mono text-caption tabular-nums text-cv-text-tertiary max-sm:hidden" aria-hidden>
+            {modes.length}
+          </span>
+        </button>
+      </nav>
+
+      <h1 className="sr-only">
+        {current?.title ?? "Create video"}
+      </h1>
+
+      <FormatsDialog
+        open={formatsOpen}
+        onOpenChange={setFormatsOpen}
+        modes={modes}
+        currentHref={current?.href}
+      />
     </div>
   );
 }

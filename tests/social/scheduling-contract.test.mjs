@@ -88,9 +88,15 @@ test("public legal pages disclose every connected publishing platform", async ()
 });
 
 test("dashboard exposes the five active platforms, keeps X dormant, and supports target-level retry", async () => {
-  const ui = await read("app/dashboard/schedule-post/SchedulePostDashboard.tsx");
-  assert.match(ui, /VISIBLE_PLATFORMS[^=]*= \["youtube", "instagram", "facebook", "threads", "tiktok"\]/);
-  assert.doesNotMatch(ui, /VISIBLE_PLATFORMS[^=]*= \[[^\]]*"x"/);
+  const [ui, shared] = await Promise.all([
+    read("app/dashboard/schedule-post/SchedulePostDashboard.tsx"),
+    read("app/dashboard/schedule-post/components/schedule-ui.tsx"),
+  ]);
+  // The visible platform list lives in the shared schedule UI module; the dashboard renders from it.
+  assert.match(shared, /VISIBLE_PLATFORMS[^=]*= \["youtube", "instagram", "facebook", "threads", "tiktok"\]/);
+  assert.doesNotMatch(shared, /VISIBLE_PLATFORMS[^=]*= \[[^\]]*"x"/);
+  assert.match(ui, /import \{[^}]*\bVISIBLE_PLATFORMS\b[^}]*\} from "\.\/components\/schedule-ui"/);
+  assert.match(ui, /VISIBLE_PLATFORMS\.map\(/);
   assert.match(ui, /getTikTokPostingOptions/);
   assert.match(ui, /Choose visibility/);
   assert.match(ui, /Music Usage Confirmation/);

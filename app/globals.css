@@ -156,6 +156,11 @@
   --shadow-glow: 0 0 0 1px var(--cv-gold-muted), 0 8px 30px var(--cv-gold-glow);
   --shadow-popover: 0 8px 24px rgba(0, 0, 0, 0.45);
   --shadow-modal:   0 24px 60px rgba(0, 0, 0, 0.55);
+  --shadow-key:     0 1px 2px rgba(0, 0, 0, 0.45);
+  /* Selection "key light": gold rising from below over a dark base (owner-picked, variant C). */
+  --cv-key-base:   #15151C;
+  --cv-key-top:    rgba(229, 184, 58, 0.14);
+  --cv-key-bottom: rgba(229, 184, 58, 0.32);
 }
 
 @theme inline {
@@ -219,6 +224,7 @@
   --shadow-glow: var(--shadow-glow);
   --shadow-popover: var(--shadow-popover);
   --shadow-modal:   var(--shadow-modal);
+  --shadow-key:     var(--shadow-key);
 
   /* Product type scale (DESIGN.md §3) → text-caption, text-label, text-body,
      text-body-lg, text-title, text-section, text-page-title, text-stat.
@@ -277,6 +283,11 @@
 /* Touch hit area: on coarse pointers, grows the tappable box to at least
    44×44 (DESIGN.md touch_min) without changing the visual size. The element
    must be positioned (relative/absolute) for the ::after to anchor to it. */
+/* The selected option (chips, toggles, rows, cards): the key light. Pair with white text. */
+@utility cv-key {
+  background: linear-gradient(to top, var(--cv-key-bottom), var(--cv-key-top)), var(--cv-key-base);
+}
+
 @utility cv-hit {
   @media (pointer: coarse) {
     &::after {
@@ -309,6 +320,47 @@
     animation: cv-scroll-fade linear both;
     animation-timeline: scroll(self inline);
   }
+}
+
+/* Range slider: a thin track filled in gold up to the thumb. The caller sets
+   --cv-range-fill (0%–100%) from the value; Firefox fills natively. */
+@utility cv-range {
+  appearance: none;
+  width: 100%;
+  height: 1.5rem;
+  background: transparent;
+  cursor: pointer;
+  @media (pointer: coarse) { height: 2.75rem; }
+  &::-webkit-slider-runnable-track {
+    height: 6px;
+    border-radius: var(--radius-full);
+    background: linear-gradient(to right, var(--cv-accent) var(--cv-range-fill, 0%), var(--cv-bg-card) var(--cv-range-fill, 0%));
+  }
+  &::-moz-range-track { height: 6px; border-radius: var(--radius-full); background: var(--cv-bg-card); }
+  &::-moz-range-progress { height: 6px; border-radius: var(--radius-full); background: var(--cv-accent); }
+  &::-webkit-slider-thumb {
+    appearance: none;
+    width: 18px;
+    height: 18px;
+    margin-top: -6px;
+    border-radius: var(--radius-full);
+    background: var(--cv-text-primary);
+    border: 4px solid var(--cv-accent);
+    box-shadow: var(--shadow-key);
+    transition: scale var(--cv-duration-fast) var(--cv-ease-out);
+  }
+  &::-moz-range-thumb {
+    width: 10px;
+    height: 10px;
+    border-radius: var(--radius-full);
+    background: var(--cv-text-primary);
+    border: 4px solid var(--cv-accent);
+    box-shadow: var(--shadow-key);
+  }
+  &:hover::-webkit-slider-thumb, &:active::-webkit-slider-thumb { scale: 1.12; }
+  &:focus-visible { outline: none; }
+  &:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px var(--cv-gold-glow), 0 0 0 1px var(--cv-accent); }
+  &:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 4px var(--cv-gold-glow), 0 0 0 1px var(--cv-accent); }
 }
 
 /* Skeleton shimmer — static under reduced motion (see media query below) */
@@ -600,6 +652,11 @@ body {
   .cv-animate-sheet-in { animation-name: cv-dialog-in; }
 }
 .cv-animate-drawer-in-right { animation: cv-drawer-in-right var(--cv-duration-slow) var(--cv-ease-out) both; }
+/* Picker side sheets: slide up on phones, in from the right from sm up. */
+.cv-animate-side-sheet-in { animation: cv-sheet-in var(--cv-duration-slow) var(--cv-ease-out) both; }
+@media (min-width: 640px) {
+  .cv-animate-side-sheet-in { animation-name: cv-drawer-in-right; }
+}
 
 /* ── Landing motion graphics (landing-only, DESIGN.md §7) ───────────────── */
 
@@ -760,6 +817,7 @@ body {
   .cv-animate-dialog-in,
   .cv-animate-sheet-in,
   .cv-animate-drawer-in-right,
+  .cv-animate-side-sheet-in,
   .animate-cv-beam,
   .animate-cv-marquee-y,
   .animate-cv-node-lit,

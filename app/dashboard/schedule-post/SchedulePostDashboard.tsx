@@ -5,9 +5,13 @@ import { ButtonLink, IconButton, buttonClasses } from "@/app/components/ui/Butto
 import { Tooltip } from "@/app/components/ui/Tooltip";
 import type { SocialPlatformId, TikTokPrivacyLevel } from "@/lib/types/database";
 import { captureEvent } from "@/lib/analytics/track";
+import {
+  allTimeZoneOptions, browserTimeZone, formatPublishMoment, readSavedScheduleZone, sameWallClock, saveScheduleZone,
+  suggestedTimeZoneOptions, utcToZonedWallTime, zoneLabel, zonedWallTimeToUtc, type TimeZoneOption,
+} from "@/lib/time/zone";
 import { cn } from "@/lib/utils";
 import { Check as CheckIcon, Clock, Film, Loader2, Plus, Send, X } from "lucide-react";
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import {
   cancelScheduledPost, createScheduledPost, disconnectSocialAccount, getSchedulePageData,
   getTikTokPostingOptions, retryScheduledTarget, type ConnectedSocialAccount,
@@ -22,12 +26,9 @@ import {
   PLATFORM_LABEL, PlatformDot, PlatformTile, STOPPABLE_TARGET_STATUSES, TARGET_STATUS_LABEL, UPCOMING_STATUSES, VISIBLE_PLATFORMS, dayKey,
 } from "./components/schedule-ui";
 
-function localInput(date: Date): string {
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
-function quickScheduleValue(minutesFromNow: number): string {
-  return localInput(new Date(Date.now() + minutesFromNow * 60_000));
+/** `datetime-local` value for "now + N minutes" as the clock reads in the chosen timezone. */
+function quickScheduleValue(minutesFromNow: number, timeZone: string): string {
+  return utcToZonedWallTime(new Date(Date.now() + minutesFromNow * 60_000), timeZone);
 }
 
 export function SchedulePostDashboard({ initialData, initialNotice = null }: { initialData: SchedulePageData; initialNotice?: string | null }): React.ReactElement {
@@ -37,7 +38,9 @@ export function SchedulePostDashboard({ initialData, initialNotice = null }: { i
   const [videoId, setVideoId] = useState(initialData.videos[0]?.id ?? "");
   const [selectedPlatforms, setSelectedPlatforms] = useState<SocialPlatformId[]>([]);
   const [accountIds, setAccountIds] = useState<Partial<Record<SocialPlatformId, string>>>({});
-  const [scheduledAt, setScheduledAt] = useState(() => localInput(new Date(Date.now() + 30 * 60_000)));
+  // Wall-clock time in `scheduleZone` (not necessarily the device zone). Both are set when the composer opens.
+  const [scheduledAt, setScheduledAt] = useState("");
+  const [scheduleZone, setScheduleZone] = useState("");
   const [youtubeTitle, setYoutubeTitle] = useState(initialData.videos[0]?.title ?? "");
   const [youtubeDescription, setYoutubeDescription] = useState("");
   const [instagramCaption, setInstagramCaption] = useState("");
@@ -80,7 +83,9 @@ export function SchedulePostDashboard({ initialData, initialNotice = null }: { i
     const defaults: Partial<Record<SocialPlatformId, string>> = {};
     for (const platform of VISIBLE_PLATFORMS) defaults[platform] = accountsFor(platform)[0]?.id;
     setVideoId(video?.id ?? ""); setYoutubeTitle(video?.title ?? ""); setFacebookTitle(video?.title ?? ""); setAccountIds(defaults);
-    setSelectedPlatforms([]); setScheduledAt(localInput(new Date(Date.now() + 30 * 60_000)));
+    // This visit's choice, else the zone this browser last scheduled in, else the device zone.
+    const zone = scheduleZone || readSavedScheduleZone() || browserTimeZone();
+    setSelectedPlatforms([]); setScheduleZone(zone); setScheduledAt(quickScheduleValue(30, zone));
     setYoutubeDescription(""); setInstagramCaption(""); setFacebookDescription(""); setThreadsText(""); setXText(""); setTikTokCaption(""); setTikTokPrivacy("");
     setAllowComment(false); setAllowDuet(false); setAllowStitch(false); setCommercial(false);
     setBrandOrganic(false); setBrandContent(false); setTikTokConsent(false); setTikTokInfo(null);
@@ -129,17 +134,22 @@ export function SchedulePostDashboard({ initialData, initialNotice = null }: { i
         isAigc: true, consentedAt: new Date().toISOString(),
       } });
     }
+    const zone = scheduleZone || browserTimeZone();
+    const publishAt = zonedWallTimeToUtc(scheduledAt, zone);
+    if (!publishAt) { setMessage("Pick a valid publish time."); return; }
     setMessage(null);
     startTransition(() => void (async () => {
       const result = await createScheduledPost({ videoGenerationId: selectedVideo.id,
-        scheduledAt: new Date(scheduledAt).toISOString(),
-        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", targets });
+        scheduledAt: publishAt.date.toISOString(),
+        timezone: zone, targets });
       if (!result.ok) { setMessage(result.error); return; }
       captureEvent("social_post_scheduled", {
         destination_count: selectedPlatforms.length,
         platforms: selectedPlatforms.join(","),
         includes_tiktok: selectedPlatforms.includes("tiktok"),
+        custom_timezone: zone !== browserTimeZone(),
       });
+      saveScheduleZone(zone); // remembered per browser; the device zone clears it
       setModalOpen(false); await refresh();
     })());
   }
@@ -202,10 +212,21 @@ export function SchedulePostDashboard({ initialData, initialNotice = null }: { i
     `retry:${id}`,
     () => runAction(() => retryScheduledTarget(id), () => captureEvent("scheduled_target_retried")),
   );
-  const publishPreview = describePublishTime(scheduledAt);
+  const publishPreview = describePublishTime(scheduledAt, scheduleZone);
+
+  useEffect(() => {
+    // The full timezone list costs ~250 ms to build once; do it while idle so the picker opens instantly.
+    const warm = () => { allTimeZoneOptions(); };
+    if (typeof window.requestIdleCallback === "function") {
+      const id = window.requestIdleCallback(warm, { timeout: 5000 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const id = window.setTimeout(warm, 1500);
+    return () => window.clearTimeout(id);
+  }, []);
 
   const postButton = <button type="button" onClick={resetModal} disabled={data.videos.length === 0 || !hasVisibleAccount}
-    className={buttonClasses({ variant: "primary" })}><Plus /> Post video</button>;
+    className={buttonClasses({ variant: "primary" })}><Plus /> Schedule a video</button>;
   const notice = message ? <Alert tone={messageIsSuccess ? "success" : "danger"} title={<span className="break-words">{message}</span>}
     className="flex-row items-start sm:items-center [&>div:last-child]:pl-0"
     action={<IconButton aria-label="Dismiss" size="sm" onClick={() => setMessage(null)}><X /></IconButton>} /> : null;
@@ -213,10 +234,16 @@ export function SchedulePostDashboard({ initialData, initialNotice = null }: { i
   return (
     <div className="cv-scrollbar-dashboard -mx-[var(--cv-gutter,0px)] -mt-[var(--cv-gutter-top,0px)] min-h-0 flex-1 overflow-y-auto px-[var(--cv-gutter,0px)] pt-[var(--cv-gutter-top,0px)]">
       <div className="mx-auto flex w-full max-w-page flex-col gap-6 pb-12">
-        <header className="flex flex-col gap-3 border-b border-cv-border pb-4 sm:flex-row sm:items-end sm:justify-between">
+        <header className="flex flex-col gap-4 border-b border-cv-border pb-5 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0">
-            <h1 className="font-display text-page-title font-semibold tracking-[-0.02em] text-cv-text-primary">Schedule post</h1>
-            <p className="mt-1 max-w-[60ch] text-body text-cv-text-secondary">Publish one completed video to one or several connected channels.</p>
+            <h1 className="font-display text-page-title font-semibold tracking-[-0.02em] text-cv-text-primary">Schedule</h1>
+            <p className="mt-1 max-w-[60ch] text-body text-cv-text-secondary">Publish finished videos to one or several connected channels.</p>
+            <dl aria-label="Publishing summary" className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-body">
+              <SummaryStat label="upcoming" value={stats.upcoming} />
+              <SummaryStat label="published" value={stats.published} />
+              <SummaryStat label={stats.attention === 1 ? "needs attention" : "need attention"} value={stats.attention} tone={stats.attention > 0 ? "danger" : undefined} />
+              <SummaryStat label={stats.channels === 1 ? "channel" : "channels"} value={stats.channels} />
+            </dl>
           </div>
           <div className="flex shrink-0 items-center gap-3">
             {isPending && !modalOpen ? <span role="status" className="inline-flex items-center gap-2 text-caption text-cv-text-tertiary"><Loader2 aria-hidden className="size-3.5 animate-spin" />Updating…</span> : null}
@@ -226,29 +253,23 @@ export function SchedulePostDashboard({ initialData, initialNotice = null }: { i
 
         {!modalOpen ? notice : null}
 
-        <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <StatTile label="Upcoming" value={stats.upcoming} hint="Scheduled or processing" />
-          <StatTile label="Published" value={stats.published} hint="Live on at least one channel" />
-          <StatTile label="Needs attention" value={stats.attention} hint="Failed destinations" tone={stats.attention > 0 ? "danger" : undefined} />
-          <StatTile label="Channels" value={stats.channels} hint="Connected accounts" />
-        </dl>
-
         {data.videos.length === 0 ? <Alert tone="info" title="No finished videos yet"
           action={<ButtonLink href="/dashboard/create" size="sm" variant="secondary" icon={<Plus />}>Create a video</ButtonLink>}>
           Completed renders show up here automatically, ready to schedule.
         </Alert> : null}
         {data.videos.length > 0 && !hasVisibleAccount ? <Alert tone="info" title="Connect a channel to start scheduling">
-          Pick a platform under Connected apps. You can post to several channels at once.
+          Pick a platform under Channels. You can post to several channels at once.
         </Alert> : null}
 
-        <ConnectedApps data={data} pending={isPending} busyKey={busyKey}
-          onDisconnect={(account) => askConfirm({ kind: "disconnect", account })} />
-        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
-          <ScheduleCalendar month={month} postsByDay={postsByDay} videosById={videosById} onOpenPost={setDetailPostId}
+        {/* xl: calendar on the left, Channels + History stacked in a 380px rail. Below xl: Channels, Calendar, History. */}
+        <div className="grid gap-x-10 gap-y-12 xl:grid-cols-[minmax(0,1fr)_380px] xl:grid-rows-[auto_1fr]">
+          <ConnectedApps data={data} pending={isPending} busyKey={busyKey} className="xl:col-start-2 xl:row-start-1"
+            onDisconnect={(account) => askConfirm({ kind: "disconnect", account })} />
+          <ScheduleCalendar className="xl:col-start-1 xl:row-span-2 xl:row-start-1" month={month} postsByDay={postsByDay} videosById={videosById} onOpenPost={setDetailPostId}
             onPrevious={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}
             onNext={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}
             onToday={() => setMonth(new Date(new Date().getFullYear(), new Date().getMonth(), 1))} />
-          <PublishingHistory posts={data.scheduledPosts} videosById={videosById} pending={isPending} busyKey={busyKey}
+          <PublishingHistory className="xl:col-start-2 xl:row-start-2" posts={data.scheduledPosts} videosById={videosById} pending={isPending} busyKey={busyKey}
             onCancel={(id) => askConfirm({ kind: "cancel", postId: id })} onRetry={onRetry} onOpenPost={setDetailPostId} />
         </div>
       </div>
@@ -297,14 +318,14 @@ export function SchedulePostDashboard({ initialData, initialNotice = null }: { i
           <div className="cv-scrollbar-dashboard min-h-0 flex-1 overflow-y-auto p-5 sm:p-6">
             {step === "video" ? <VideoPicker videos={data.videos} selectedId={videoId} onSelect={(video) => { setVideoId(video.id); setYoutubeTitle(video.title); setFacebookTitle(video.title); }} />
               : <DetailsForm data={data} video={selectedVideo} selectedPlatforms={selectedPlatforms} accountIds={accountIds}
-                  scheduledAt={scheduledAt} youtubeTitle={youtubeTitle} youtubeDescription={youtubeDescription}
+                  scheduledAt={scheduledAt} scheduleZone={scheduleZone} youtubeTitle={youtubeTitle} youtubeDescription={youtubeDescription}
                   instagramCaption={instagramCaption} instagramShareToFeed={instagramShareToFeed}
                   facebookTitle={facebookTitle} facebookDescription={facebookDescription} threadsText={threadsText} xText={xText}
                   tiktokCaption={tiktokCaption} tiktokPrivacy={tiktokPrivacy} tiktokInfo={tiktokInfo}
                   tiktokLoading={tiktokLoading} allowComment={allowComment} allowDuet={allowDuet} allowStitch={allowStitch}
                   commercial={commercial} brandOrganic={brandOrganic} brandContent={brandContent} tiktokConsent={tiktokConsent}
                   onTogglePlatform={togglePlatform} onAccountChange={(platform, id) => { setAccountIds((current) => ({ ...current, [platform]: id })); if (platform === "tiktok") void loadTikTok(id); }}
-                  onScheduledAt={setScheduledAt} onYoutubeTitle={setYoutubeTitle} onYoutubeDescription={setYoutubeDescription}
+                  onScheduledAt={setScheduledAt} onScheduleZone={setScheduleZone} onYoutubeTitle={setYoutubeTitle} onYoutubeDescription={setYoutubeDescription}
                   onInstagramCaption={setInstagramCaption} onInstagramShareToFeed={setInstagramShareToFeed}
                   onFacebookTitle={setFacebookTitle} onFacebookDescription={setFacebookDescription} onThreadsText={setThreadsText} onXText={setXText}
                   onTikTokCaption={setTikTokCaption} onTikTokPrivacy={setTikTokPrivacy}
@@ -319,7 +340,7 @@ export function SchedulePostDashboard({ initialData, initialNotice = null }: { i
               {step === "video" && selectedVideo ? <span className="min-w-0 max-w-full truncate text-caption text-cv-text-tertiary max-sm:hidden">Selected: <span className="text-cv-text-secondary">{selectedVideo.title}</span></span> : null}
               {step === "details" ? <span className="flex min-w-0 items-center gap-2 text-caption text-cv-text-tertiary max-sm:hidden">
                 {selectedPlatforms.length > 0 ? <span className="flex items-center gap-1">{selectedPlatforms.map((platform) => <PlatformDot key={platform} platform={platform} />)}</span> : null}
-                <span className="truncate">{selectedPlatforms.length === 0 ? "No destinations yet" : `${selectedPlatforms.length} ${selectedPlatforms.length === 1 ? "destination" : "destinations"}`}{publishPreview ? ` · ${publishPreview}` : ""}</span>
+                <span className="truncate">{selectedPlatforms.length === 0 ? "No destinations yet" : `${selectedPlatforms.length} ${selectedPlatforms.length === 1 ? "destination" : "destinations"}`}{publishPreview ? ` · ${publishPreview.primary}` : ""}</span>
               </span> : null}
               {step === "video" ? <button type="button" disabled={!selectedVideo} onClick={() => setStep("details")} className={buttonClasses()}>Continue</button>
                 : <button type="button" disabled={isPending} onClick={submit} className={buttonClasses()}>{isPending ? <Loader2 className="animate-spin" /> : <Send />} Schedule {selectedPlatforms.length || ""} {selectedPlatforms.length === 1 ? "post" : "posts"}</button>}
@@ -333,18 +354,64 @@ export function SchedulePostDashboard({ initialData, initialNotice = null }: { i
 
 type ConfirmRequest = { kind: "cancel"; postId: string } | { kind: "disconnect"; account: ConnectedSocialAccount };
 
-/** "Tue, Oct 14 at 9:30 AM", or null while the picker is empty/invalid. Display only. */
-function describePublishTime(value: string): string | null {
-  const date = new Date(value);
-  if (!value || Number.isNaN(date.getTime())) return null;
-  return `${date.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })} at ${date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
+type PublishPreview = {
+  /** "Tue, Nov 4 at 9:00 AM EST", in the chosen zone. */
+  primary: string;
+  /** Same moment on the viewer's device clock, only when it reads differently. */
+  local: string | null;
+  /** DST gap/overlap explanation, when the typed wall time is not a single real moment. */
+  note: string | null;
+};
+
+/** Composer preview, or null while the picker is empty/invalid. Display only. */
+function describePublishTime(value: string, timeZone: string): PublishPreview | null {
+  if (!value || !timeZone) return null;
+  const resolved = zonedWallTimeToUtc(value, timeZone);
+  if (!resolved) return null;
+  const { date, kind } = resolved;
+  const device = browserTimeZone();
+  // The typed wall time itself (zone-less), for the DST notes.
+  const typed = new Date(`${value.slice(0, 16)}:00Z`);
+  const typedTime = typed.toLocaleTimeString("en-US", { timeZone: "UTC", hour: "numeric", minute: "2-digit" });
+  const typedDay = typed.toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" });
+  const note = kind === "skipped"
+    ? `Clocks jump forward on ${typedDay} in this timezone, so ${typedTime} doesn’t exist. It will publish at the time shown above.`
+    : kind === "repeated"
+      ? `Clocks fall back on ${typedDay} in this timezone, so ${typedTime} happens twice. It will publish at the first one, shown above.`
+      : null;
+  return {
+    primary: formatPublishMoment(date, timeZone),
+    local: sameWallClock(timeZone, device, date) ? null : formatPublishMoment(date, device),
+    note,
+  };
 }
 
-function StatTile({ label, value, hint, tone }: { label: string; value: number; hint: string; tone?: "danger" }): React.ReactElement {
-  return <div className={cn("rounded-lg border bg-cv-bg-surface px-4 py-3", tone === "danger" ? "border-cv-danger/30" : "border-cv-border")}>
-    <dt className="text-caption font-medium text-cv-text-tertiary">{label}</dt>
-    <dd className={cn("mt-1 font-mono text-page-title font-semibold tabular-nums", tone === "danger" ? "text-cv-danger" : "text-cv-text-primary")}>{value}</dd>
-    <dd className="truncate text-caption text-cv-text-tertiary">{hint}</dd>
+/**
+ * Native select (matches the other composer selects, works well on mobile, type-to-find by city).
+ * The ~400-zone group fills in after mount; the device and suggested zones render immediately.
+ */
+function TimeZoneSelect({ value, onChange }: { value: string; onChange: (zone: string) => void }): React.ReactElement {
+  const device = browserTimeZone();
+  const [all, setAll] = useState<TimeZoneOption[] | null>(null);
+  const [deviceOption, ...suggested] = useMemo(() => suggestedTimeZoneOptions(device, value), [device, value]);
+  useEffect(() => {
+    const id = window.setTimeout(() => setAll(allTimeZoneOptions()), 0);
+    return () => window.clearTimeout(id);
+  }, []);
+  return <select value={value} onChange={(event) => onChange(event.target.value)} className={cn(FIELD, "mt-2 h-10")}>
+    <optgroup label="Your device"><option value={deviceOption.value}>{deviceOption.label}</option></optgroup>
+    <optgroup label="Suggested">{suggested.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</optgroup>
+    <optgroup label="All timezones">{all
+      ? all.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)
+      : <option value="" disabled>Loading timezones…</option>}</optgroup>
+  </select>;
+}
+
+/** One figure in the header's summary line: "4 upcoming". Reads as a sentence, not a row of stat boxes. */
+function SummaryStat({ label, value, tone }: { label: string; value: number; tone?: "danger" }): React.ReactElement {
+  return <div className="flex flex-row-reverse items-baseline gap-1.5">
+    <dt className={tone === "danger" ? "text-cv-danger" : "text-cv-text-secondary"}>{label}</dt>
+    <dd className={cn("font-mono font-semibold tabular-nums", tone === "danger" ? "text-cv-danger" : "text-cv-text-primary")}>{value}</dd>
   </div>;
 }
 
@@ -391,13 +458,13 @@ function VideoPicker({ videos, selectedId, onSelect }: { videos: SchedulableVide
 
 type DetailsProps = {
   data: SchedulePageData; video: SchedulableVideo | null; selectedPlatforms: SocialPlatformId[];
-  accountIds: Partial<Record<SocialPlatformId, string>>; scheduledAt: string; youtubeTitle: string; youtubeDescription: string;
+  accountIds: Partial<Record<SocialPlatformId, string>>; scheduledAt: string; scheduleZone: string; youtubeTitle: string; youtubeDescription: string;
   instagramCaption: string; instagramShareToFeed: boolean; tiktokCaption: string; tiktokPrivacy: TikTokPrivacyLevel | "";
   facebookTitle: string; facebookDescription: string; threadsText: string; xText: string;
   tiktokInfo: TikTokCreatorInfo | null; tiktokLoading: boolean;
   allowComment: boolean; allowDuet: boolean; allowStitch: boolean; commercial: boolean; brandOrganic: boolean; brandContent: boolean; tiktokConsent: boolean;
   onTogglePlatform: (platform: SocialPlatformId) => void; onAccountChange: (platform: SocialPlatformId, id: string) => void;
-  onScheduledAt: (value: string) => void; onYoutubeTitle: (value: string) => void; onYoutubeDescription: (value: string) => void;
+  onScheduledAt: (value: string) => void; onScheduleZone: (zone: string) => void; onYoutubeTitle: (value: string) => void; onYoutubeDescription: (value: string) => void;
   onInstagramCaption: (value: string) => void; onInstagramShareToFeed: (value: boolean) => void;
   onFacebookTitle: (value: string) => void; onFacebookDescription: (value: string) => void; onThreadsText: (value: string) => void; onXText: (value: string) => void;
   onTikTokCaption: (value: string) => void; onTikTokPrivacy: (value: TikTokPrivacyLevel | "") => void;
@@ -408,7 +475,8 @@ type DetailsProps = {
 const FIELD = "w-full rounded-md border border-cv-border bg-cv-bg-deep px-3 text-body text-cv-text-primary pointer-coarse:text-base transition-colors duration-fast ease-cv hover:border-cv-border-strong focus:border-cv-accent focus:outline-none focus:ring-2 focus:ring-cv-accent/25";
 
 function DetailsForm(props: DetailsProps): React.ReactElement {
-  const publishPreview = describePublishTime(props.scheduledAt);
+  const publishPreview = describePublishTime(props.scheduledAt, props.scheduleZone);
+  const deviceZone = browserTimeZone();
   return <div className="grid gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
     <aside className="self-start rounded-lg border border-cv-border bg-cv-bg-card p-3 lg:sticky lg:top-0">
       {/* Below lg the details form stacks under this card: video + title as one compact row. */}
@@ -424,10 +492,24 @@ function DetailsForm(props: DetailsProps): React.ReactElement {
       <div className="mt-4 border-t border-cv-border pt-4">
         <label className="block text-label font-medium text-cv-text-primary">Publish time<input type="datetime-local" value={props.scheduledAt} onChange={(event) => props.onScheduledAt(event.target.value)} className={cn(FIELD, "mt-2 h-10 [color-scheme:dark]")} /></label>
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
-          {[{ label: "30m", minutes: 30 }, { label: "2h", minutes: 120 }, { label: "Tomorrow", minutes: 1440 }].map((option) => <button key={option.label} type="button" onClick={() => props.onScheduledAt(quickScheduleValue(option.minutes))} className="cv-hit relative rounded-full border border-cv-border bg-cv-bg-deep/50 px-2.5 py-1 text-caption text-cv-text-secondary transition-colors pointer-coarse:px-3 pointer-coarse:py-1.5 duration-fast ease-cv hover:border-cv-border-strong hover:text-cv-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent">+{option.label}</button>)}
+          {[{ label: "30m", minutes: 30 }, { label: "2h", minutes: 120 }, { label: "Tomorrow", minutes: 1440 }].map((option) => <button key={option.label} type="button" onClick={() => props.onScheduledAt(quickScheduleValue(option.minutes, props.scheduleZone))} className="cv-hit relative rounded-full border border-cv-border bg-cv-bg-deep/50 px-2.5 py-1 text-caption text-cv-text-secondary transition-colors pointer-coarse:px-3 pointer-coarse:py-1.5 duration-fast ease-cv hover:border-cv-border-strong hover:text-cv-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent">+{option.label}</button>)}
         </div>
-        {publishPreview ? <p className="mt-3 flex items-start gap-1.5 text-caption text-cv-text-secondary"><Clock aria-hidden className="mt-0.5 size-3.5 shrink-0 text-cv-text-tertiary" /><span>Publishes {publishPreview}</span></p> : null}
-        <p className="mt-1 break-words text-caption text-cv-text-tertiary">Timezone: {Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"}</p>
+        {/* Changing the zone keeps the typed clock time ("9:00 AM in New York") and moves the moment. */}
+        <label className="mt-3 block text-label font-medium text-cv-text-primary">Timezone{props.scheduleZone ? <TimeZoneSelect value={props.scheduleZone} onChange={props.onScheduleZone} /> : null}</label>
+        {props.scheduleZone && props.scheduleZone !== deviceZone ? <p className="mt-1.5 text-caption text-cv-text-tertiary">
+          Not your device timezone.{" "}
+          <button type="button" onClick={() => props.onScheduleZone(deviceZone)} className="cv-hit relative rounded-xs text-cv-accent underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent">
+            {`Use ${zoneLabel(deviceZone)}`}
+          </button>
+        </p> : null}
+        {publishPreview ? <p className="mt-3 flex items-start gap-1.5 text-caption">
+          <Clock aria-hidden className="mt-0.5 size-3.5 shrink-0 text-cv-text-tertiary" />
+          <span className="min-w-0">
+            <span className="block text-cv-text-secondary">Publishes {publishPreview.primary}</span>
+            {publishPreview.local ? <span className="mt-0.5 block text-cv-text-tertiary">{`= ${publishPreview.local} your time`}</span> : null}
+          </span>
+        </p> : null}
+        {publishPreview?.note ? <p role="status" className="mt-2 break-words rounded-sm border border-cv-warning/30 bg-cv-warning/8 p-2 text-caption text-cv-warning">{publishPreview.note}</p> : null}
       </div>
     </aside>
     <div className="min-w-0 space-y-4">

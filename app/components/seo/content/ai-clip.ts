@@ -1,4 +1,5 @@
-import { AI_SAMPLES, STYLE_IMAGES } from "../../landing/landing-samples";
+import { STYLE_IMAGES } from "../../landing/landing-samples";
+import { SHOWCASE } from "../../landing/showcase-samples";
 import type { ModePageContent } from "../mode-pages";
 import { STARTER_PLAN, n } from "@/lib/content/video-costs";
 import { AI_MAX_REFERENCES } from "@/lib/ai-media/images";
@@ -27,7 +28,7 @@ const MODEL_NAMES = AI_CLIP_MODELS.map((m) => m.label);
 // Generator family "ai_clip": one shot from a top video model, with its own sound.
 export const AI_CLIP_PAGE: ModePageContent = {
   path: "/ai-clip",
-  updatedAt: "2026-11-03",
+  updatedAt: "2026-11-07",
   dashboardHref: "/dashboard/create/ai-clip",
   breadcrumb: "AI Clip",
   gradientClass: "bg-cv-mode-ai-clip",
@@ -48,8 +49,8 @@ export const AI_CLIP_PAGE: ModePageContent = {
     ],
   },
   hero: {
-    title: "AI video clip generator",
-    accent: "clip",
+    title: "AI video clips from Seedance, Kling, Wan & Grok",
+    accent: "video clips",
     lead:
       "Pick a top video model, write a prompt and get one clip with its own sound. Animate a photo, set the first and last frame, or add references, all in one place with one credit balance.",
     points: [
@@ -105,6 +106,18 @@ export const AI_CLIP_PAGE: ModePageContent = {
     durations: ["5s", "10s", "15s"],
     summary: { voice: "From the model", captions: "None", music: "Model's own sound" },
   },
+  showcase: {
+    title: "AI Clip examples",
+    lead: "Single clips from the top video models, with their own sound: hooks, product shots and scroll-stopping moments. Hover or tap to play.",
+    items: [
+      { sample: SHOWCASE.hero.aiClip, shape: "9:16", caption: "Cinematic hook" },
+      { sample: SHOWCASE.hero.productAd, shape: "9:16", caption: "Product commercial" },
+      { sample: SHOWCASE.modes.aiClip, shape: "1:1", caption: "Nature shot · 1:1" },
+      { sample: SHOWCASE.home.aiClip, shape: "9:14", caption: "Playful scene" },
+      { sample: SHOWCASE.results.aiClip, shape: "1:1", caption: "Trend hook · 1:1" },
+    ],
+  },
+  heroModels: true,
   looks: {
     title: "What you can make with AI Clip",
     lead: "One great shot: a hook, a b-roll moment, a product reveal or a photo brought to life.",
@@ -113,7 +126,7 @@ export const AI_CLIP_PAGE: ModePageContent = {
         id: "cinematic",
         label: "Cinematic shots",
         body: "Moody, film-like moments with camera moves and sound: rain, neon, crowds, footsteps. Use one as a hook or cut several into your own edit.",
-        media: { kind: "sample", sample: AI_SAMPLES.clip },
+        media: { kind: "sample", sample: SHOWCASE.hero.aiClip },
         specs: [
           { label: "Format", value: "9:16 / 16:9" },
           { label: "Length", value: "5-10s" },
@@ -124,7 +137,7 @@ export const AI_CLIP_PAGE: ModePageContent = {
         id: "image-to-video",
         label: "Photo to video",
         body: "Upload a photo as the first frame and describe the motion. Add a last frame and the model animates the move between them.",
-        media: { kind: "image", src: style("realistic") },
+        media: { kind: "sample", sample: SHOWCASE.hero.productAd },
         specs: [
           { label: "Input", value: "Start + end frame" },
           { label: "Length", value: "3-10s" },
@@ -135,7 +148,7 @@ export const AI_CLIP_PAGE: ModePageContent = {
         id: "playful",
         label: "Playful & surreal",
         body: "Talking pets, impossible physics, tiny worlds. Grok Imagine and Seedance add expressive motion and sound effects.",
-        media: { kind: "image", src: style("surreal") },
+        media: { kind: "sample", sample: SHOWCASE.home.aiClip },
         specs: [
           { label: "Format", value: "9:16" },
           { label: "Length", value: "5s" },
@@ -241,7 +254,7 @@ export const AI_CLIP_PAGE: ModePageContent = {
     title: "Generate your first clip",
     lead: "Pick a model, describe the shot and get a clip with sound in minutes.",
     media: [
-      { kind: "sample", sample: AI_SAMPLES.clip },
+      { kind: "sample", sample: SHOWCASE.results.aiClip },
       { kind: "image", src: style("cyberpunk") },
     ],
   },
