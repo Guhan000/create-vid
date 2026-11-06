@@ -17,7 +17,7 @@
  *   ... --reuse-stills     keep this slot's current stills, redo voice/motion/render
  *   ... --dry-run          print prompts and cost, no paid calls
  *   ... --mock             free end-to-end test with stand-in media (nothing uploaded)
- *   node scripts/generate-showcase-clips.mjs upload [ids… | --all]       # → assets/showcase/…
+ *   node scripts/generate-showcase-clips.mjs upload [ids… | --group G | --all]   # → assets/showcase/…
  *   node scripts/generate-showcase-clips.mjs panel                        # compress the dashboard preview videos (free)
  *
  * Keys used (never printed): REPLICATE_API_TOKEN, ELEVENLABS_API_KEY, PEXELS_API_KEY (stock only).
@@ -76,7 +76,7 @@ const MOCK = flag("--mock");
 function usage(message) {
   if (message) console.error(message);
   console.error(
-    "Usage: scripts/generate-showcase-clips.mjs <list | make <ids…|--group G|--all> [--variant b] [--reuse-stills] [--dry-run] [--mock] | upload <ids…|--all> | panel>",
+    "Usage: scripts/generate-showcase-clips.mjs <list | make <ids…|--group G|--all> [--variant b] [--reuse-stills] [--dry-run] [--mock] | upload <ids…|--group G|--all> | panel>",
   );
   process.exit(1);
 }
@@ -349,11 +349,14 @@ function startServer(root) {
 
 /* ── Composition props (same caption path as lib/remotion/build-input-props.ts, v2) ─ */
 
-function captionsFor(m, styleId, aspect, words, totalFrames) {
+function captionsFor(m, styleId, aspect, words, totalFrames, placement) {
   const style = styleId ? m.styles.getCaptionStyleById(styleId) : null;
   const off = { styleId: "off", size: "standard", render: m.types.DEFAULT_INPUT_PROPS.captions.render, chunks: [] };
   if (!style || !words.length) return off;
-  const render = m.styles.applyCaptionSettingsV2(style.render, m.styles.DEFAULT_CAPTION_SETTINGS_V2);
+  const render = m.styles.applyCaptionSettingsV2(style.render, {
+    ...m.styles.DEFAULT_CAPTION_SETTINGS_V2,
+    ...(placement ? { placement } : {}),
+  });
   const layout = m.styles.captionLayout(aspect, "standard");
   const f = (sec) => Math.max(0, Math.min(totalFrames, Math.round(sec * FPS)));
   const chunks = m.chunks.chunkTranscriptWords(words, {
@@ -501,7 +504,7 @@ async function renderComposition(ctx, s, plan, out) {
     transitionPreset: transition?.id ?? "off",
     transformPreset: plan.scenes.some((sc) => sc.type === "image") ? (s.motion ?? "cinematic_drift") : null,
     title: null, scenes,
-    captions: captionsFor(m, s.captions, plan.aspect, plan.words, totalFrames),
+    captions: captionsFor(m, s.captions, plan.aspect, plan.words, totalFrames, s.captionPlacement),
   };
   const composition = await ctx.renderer.selectComposition({ serveUrl: ctx.serveUrl, id: m.config.MAIN_COMPOSITION_ID, inputProps, puppeteerInstance: ctx.browser });
   await ctx.renderer.renderMedia({
@@ -557,6 +560,7 @@ function validate(slots, modules) {
       if (s.transition && modules.transitions.getVisualTransitionPreset(s.transition).id !== s.transition) problems.push(`${where}: transition "${s.transition}"`);
       if (s.delivery && !modules.delivery.isVoiceDeliveryStyle(s.delivery)) problems.push(`${where}: delivery "${s.delivery}"`);
       if (s.model && !modules.aiClip.AI_CLIP_MODELS.some((model) => model.id === s.model)) problems.push(`${where}: AI Clip model "${s.model}"`);
+      if (s.captionPlacement && !["top", "center", "bottom"].includes(s.captionPlacement)) problems.push(`${where}: caption placement "${s.captionPlacement}"`);
       if (["scenes", "moving", "stock", "avatar"].includes(s.kind) && !s.line) problems.push(`${where}: needs a line`);
     }
   }
@@ -638,8 +642,8 @@ if (command === "make") {
 
 if (command === "upload") {
   if (MOCK) usage("Mock clips are never uploaded.");
-  const ids = flag("--all") ? SLOTS.map((s) => s.id) : positional;
-  if (!ids.length) usage("Name slot ids, or --all.");
+  const ids = flag("--all") || option("--group") ? pickSlots().map((s) => s.id) : positional;
+  if (!ids.length) usage("Name slot ids, or use --group / --all.");
   const files = [];
   for (const id of ids) {
     const slot = SLOTS.find((s) => s.id === id);

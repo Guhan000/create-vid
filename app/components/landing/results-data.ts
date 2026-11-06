@@ -1,4 +1,5 @@
-import { AI_SAMPLES, SAMPLES, type Sample } from "./landing-samples";
+import type { Sample } from "./landing-samples";
+import { SHOWCASE } from "./showcase-samples";
 
 /*
  * Results shown on the landing: the hero's chips, the "Posted. Watched.
@@ -103,7 +104,7 @@ export const RESULTS: readonly Result[] = [
     niche: "History stories",
     mode: "AI Scenes",
     when: "6 days",
-    sample: SAMPLES.facelessAi,
+    sample: SHOWCASE.results.history,
     shape: "portrait",
   },
   {
@@ -130,7 +131,7 @@ export const RESULTS: readonly Result[] = [
     niche: "Skincare ad",
     mode: "UGC",
     flow: { from: "1,920 clicks", to: "214 orders" },
-    sample: SAMPLES.avatar,
+    sample: SHOWCASE.results.skincare,
     shape: "square",
   },
   {
@@ -158,7 +159,7 @@ export const RESULTS: readonly Result[] = [
     niche: "Reddit stories",
     mode: "Gameplay",
     when: "12 days",
-    sample: SAMPLES.gameplay,
+    sample: SHOWCASE.results.gameplay,
     shape: "portrait",
   },
   {
@@ -181,7 +182,7 @@ export const RESULTS: readonly Result[] = [
     unit: "views",
     niche: "Kids explainers",
     mode: "3D Character",
-    sample: SAMPLES.talking2,
+    sample: SHOWCASE.results.kids,
     shape: "square",
   },
   {
@@ -207,7 +208,7 @@ export const RESULTS: readonly Result[] = [
     niche: "Halloween sketch",
     mode: "AI Film",
     when: "3 days",
-    sample: AI_SAMPLES.film,
+    sample: SHOWCASE.results.film,
     shape: "portrait",
   },
   {
@@ -220,7 +221,7 @@ export const RESULTS: readonly Result[] = [
     unit: "views",
     niche: "Trend hook",
     mode: "AI Clip",
-    sample: AI_SAMPLES.clip,
+    sample: SHOWCASE.results.aiClip,
     shape: "square",
   },
 ];

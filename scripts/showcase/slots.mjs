@@ -13,6 +13,9 @@
  *   clip    AI Clip: FLUX 2 Max start frame → Kling 4.0 1080p
  *   reuse   Gameplay: a cut from existing footage, no generation
  *
+ * Groups: hero, modes, use-cases, home, results ("Posted. Watched. Paid." cards;
+ * stand-ins until real posted videos replace them).
+ *
  * Shared fields: aspect (render), shown (display shape if different; the
  * finishing step crops to it), seconds, sound (keep audio), captions (style
  * id or null), voice (catalog voice id v1–v16), delivery, music (track id),
@@ -32,6 +35,7 @@ export const GROUP_PATHS = {
   modes: "landing/modes",
   "use-cases": "landing/use-cases",
   home: "dashboard/home",
+  results: "landing/results",
 };
 
 export const SLOTS = [
@@ -163,7 +167,8 @@ export const SLOTS = [
   },
   {
     // Small silent square tile: one bold subject, big readable motion, no fine detail that disappears at 280 px.
-    id: "modes-ai-clip", group: "modes", kind: "clip", model: "bytedance/seedance-2.0", aspect: "1:1", seconds: 5, sound: false,
+    // Kling 4.0 (the default) for cost; set model: "bytedance/seedance-2.0" here to try Seedance (~2× the price).
+    id: "modes-ai-clip", group: "modes", kind: "clip", aspect: "1:1", seconds: 5, sound: false,
     variants: {
       a: { image: "a red fox mid-leap above deep fresh powder snow in a sunlit pine forest at golden hour, fur glowing with warm rim light, sharp focus on the fox, soft bokeh trees behind, wildlife documentary still",
         motion: "The fox leaps high and dives head-first into the deep snow, an explosion of glittering powder bursting into the golden light, then its head pops back up shaking off snow. Slow motion, natural wildlife documentary realism, smooth camera follow." },
@@ -316,6 +321,65 @@ export const SLOTS = [
     variants: {
       a: { source: "https://media.creatvid.com/assets/sample-video/gameplay.mp4", start: 14 },
       b: { source: "https://media.creatvid.com/assets/landing-sample/gameplay-sample.mp4", start: 0 },
+    },
+  },
+
+  /* ── Landing "Posted. Watched. Paid." cards: silent 6 s previews ───────
+   * Stand-ins for the real posted videos (results-data.ts). Portrait cards
+   * show 4:5, so captions sit in the center where the trim can't cut them. */
+  {
+    id: "res-history", group: "results", kind: "scenes", aspect: "9:16", shown: "4:5", seconds: 6, sound: false,
+    captions: "spotlight", captionPlacement: "center", voice: "v9", delivery: "dramatic", style: "cinematic",
+    variants: {
+      a: { line: "The Trojans pulled it inside themselves. That night, Troy fell.",
+        shots: [{ image: "the giant wooden Trojan Horse being pulled through the towering gates of Troy at dusk, torch-lit crowds celebrating, banners, golden light on ancient stone walls, epic scale", motion: "The crowd hauls the colossal wooden horse through the gates with ropes, torches flickering, banners waving, dust rising in the golden light. Slow cinematic push-in. Realistic motion." }] },
+      b: { line: "Cleopatra arrived on a golden ship with purple sails, and Rome never recovered.",
+        shots: [{ image: "Cleopatra's golden barge with purple sails gliding up a river at sunset, oars of silver, incense smoke, crowds gathering on the banks, epic scale", motion: "The golden barge glides forward as the silver oars dip in rhythm, purple sails catching the wind and incense drifting over the water. Slow tracking shot. Realistic motion." }] },
+    },
+  },
+  {
+    id: "res-skincare", group: "results", kind: "avatar", aspect: "1:1", seconds: 6, sound: false,
+    captions: "bold_box", voice: "v10", delivery: "warm",
+    variants: {
+      a: { line: "I wear this SPF every single day, and my skin has never looked this even.",
+        image: "a smiling woman in her early thirties in a sunny bedroom holding a sleek white sunscreen tube toward the camera, fresh even skin, soft morning light, authentic smartphone UGC look, head and shoulders, looking into the camera" },
+      b: { voice: "v1", line: "This cleanser took my makeup off in ten seconds. No scrubbing.",
+        image: "a young woman at a bright bathroom sink holding a pastel cleanser bottle and smiling at the camera, a fresh clean face, authentic smartphone UGC look, head and shoulders, looking into the camera" },
+    },
+  },
+  {
+    id: "res-gameplay", group: "results", kind: "reuse", aspect: "9:16", shown: "4:5", seconds: 6, sound: false,
+    variants: {
+      a: { source: "https://media.creatvid.com/assets/sample-video/gameplay.mp4", start: 8 },
+      b: { source: "https://media.creatvid.com/assets/sample-video/gameplay.mp4", start: 18 },
+    },
+  },
+  {
+    id: "res-kids", group: "results", kind: "avatar", aspect: "1:1", seconds: 6, sound: false,
+    captions: "bubble", voice: "v14", delivery: "warm", style: "3d-animated",
+    variants: {
+      a: { line: "Volcanoes are mountains with a hot, bubbly secret inside. Want to see?",
+        image: "a friendly cartoon volcano character with rosy cheeks and a tiny puff of smoke on a sunny tropical island, big kind eyes, smiling at the camera" },
+      b: { voice: "v3", line: "Hi, I'm Saturn! My rings are made of ice and rock, and they're huge.",
+        image: "a cheerful cartoon planet Saturn character with sparkling icy rings floating in a starry purple space, big friendly eyes, smiling at the camera" },
+    },
+  },
+  {
+    id: "res-film", group: "results", kind: "film", aspect: "9:16", shown: "4:5", seconds: 6, sound: false, captions: null,
+    variants: {
+      a: { image: "a skeleton in a sharp black tuxedo standing at the velvet rope of a glamorous Halloween party, a tall vampire bouncer holding a clipboard, purple and orange lights, jack-o-lanterns, fog",
+        motion: "The vampire bouncer looks down at his clipboard and asks: \"Name?\" The skeleton straightens his bow tie and says: \"Nobody.\" The bouncer pauses, then unhooks the rope: \"…You're on the list.\" Halloween comedy, cinematic." },
+      b: { image: "a nervous scarecrow with a carved pumpkin head sitting in a dentist's chair, a witch dentist holding a tiny mirror, spooky candlelit clinic",
+        motion: "The witch dentist peers into the pumpkin's mouth and says: \"When did you last brush?\" The scarecrow mumbles: \"I don't have teeth, I have seeds.\" Halloween comedy, cinematic." },
+    },
+  },
+  {
+    id: "res-clip", group: "results", kind: "clip", aspect: "1:1", seconds: 5, sound: false,
+    variants: {
+      a: { image: "a glowing golden dragon egg cracking open on an old wizard's wooden desk among candles, books and scrolls, sparks of magic light, cozy and magical",
+        motion: "The egg cracks open in a burst of golden sparks and a tiny baby dragon pokes its head out, blinks, then sneezes a puff of glitter. Magical, cute, cinematic." },
+      b: { image: "a cool cat wearing tiny sunglasses behind DJ turntables in a neon nightclub, colorful lights and haze, crowd silhouettes",
+        motion: "The cat bobs its head to the beat and scratches the record with one paw as neon lights pulse and the crowd jumps. Fun, energetic, cinematic." },
     },
   },
 ];

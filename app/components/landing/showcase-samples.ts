@@ -53,6 +53,15 @@ export const SHOWCASE = {
     agencies: clip("landing/use-cases/uc-agencies", "AI Film sample: a small-business brand story"),
     coaches: clip("landing/use-cases/uc-coaches", "3D Character sample: a coaching tip"),
   },
+  /** Landing "Posted. Watched. Paid." cards · silent 6 s · 4:5 or 1:1 (stand-ins until real posts replace them). */
+  results: {
+    history: clip("landing/results/res-history", "AI Scenes result: a history story"),
+    skincare: clip("landing/results/res-skincare", "UGC result: a skincare ad"),
+    gameplay: clip("landing/results/res-gameplay", "Gameplay result: a Reddit story"),
+    kids: clip("landing/results/res-kids", "3D Character result: a kids explainer"),
+    film: clip("landing/results/res-film", "AI Film result: a Halloween sketch"),
+    aiClip: clip("landing/results/res-clip", "AI Clip result: a trend hook"),
+  },
   /** Dashboard home mode cards · 9:14 · silent 5 s. */
   home: {
     faceless: clip("dashboard/home/home-faceless", "Faceless sample"),
