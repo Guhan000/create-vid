@@ -1,0 +1,43 @@
+<!doctype html>
+<!-- Checkout recovery 3: personal founder note. Looks like a real email, not a campaign.
+     Plain look on purpose: these get the most replies. Send last, 4-5 days after email 2. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quick question</title>
+  <style>
+    body { margin:0; padding:0; background:#ffffff; }
+    @media (max-width:620px) { .container { width:100% !important; } .px { padding-left:20px !important; padding-right:20px !important; } }
+  </style>
+</head>
+<body style="margin:0;padding:0;background:#ffffff;">
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;">I noticed you didn't finish upgrading. Can I ask why?</div>
+
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff">
+    <tr><td align="left" style="padding:32px 12px;">
+      <table role="presentation" class="container" width="560" cellpadding="0" cellspacing="0" border="0" style="width:560px;max-width:560px;">
+        <tr><td class="px" style="padding:0 24px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:24px;color:#1a1a1a;">
+          <p style="margin:0 0 16px;">Hi {{ contact.FIRSTNAME | default : "there" }},</p>
+          <p style="margin:0 0 16px;">Guhan here, I built CreatVid. I saw you got to checkout and stopped, and I'd like to know why. Was it:</p>
+          <p style="margin:0 0 16px;padding-left:16px;">
+            1. The price<br>
+            2. Not sure the videos would be good enough<br>
+            3. Something broke at checkout<br>
+            4. Just not the right time
+          </p>
+          <p style="margin:0 0 16px;">Just reply with a number. I read every one, and if it's 1 or 3 I'll personally make it right.</p>
+          <p style="margin:0 0 16px;">If you're ready now, your plan is here:<br>
+            <a href="https://creatvid.com/dashboard/billing?utm_source=email&utm_medium=campaign&utm_campaign=checkout_recovery&utm_content=v3_founder" style="color:#9A7612;font-weight:bold;">creatvid.com/dashboard/billing</a>
+          </p>
+          <p style="margin:0 0 4px;">Thanks,</p>
+          <p style="margin:0;">Guhan<br><span style="color:#777;">Founder, CreatVid</span></p>
+        </td></tr>
+        <tr><td class="px" style="padding:40px 24px 0;font-family:Arial,Helvetica,sans-serif;font-size:11px;line-height:18px;color:#999;">
+          <a href="{{ unsubscribe }}" style="color:#999;">Unsubscribe</a> · CreatVid · YOUR POSTAL ADDRESS HERE
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>

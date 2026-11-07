@@ -1,0 +1,192 @@
+<!doctype html>
+<!-- Checkout recovery 1: "One step away". Direct, objection-killing. Send first.
+     IMAGES: upload the 4 files in docs/marketing/email-assets/ to R2 at
+     assets/email/checkout-recovery/ (so they load from media.creatvid.com),
+     or upload them to Brevo's image library and swap the 4 src URLs below. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>You were one step away</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Hanken+Grotesk:wght@400;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+  <style>
+    body { margin:0; padding:0; background:#06060A; }
+    @media (max-width:620px) {
+      .container { width:100% !important; }
+      .px { padding-left:24px !important; padding-right:24px !important; }
+      .h1 { font-size:36px !important; line-height:42px !important; }
+      .clip { padding:0 4px !important; }
+      .step { display:block !important; width:100% !important; padding:0 0 20px 0 !important; }
+    }
+  </style>
+</head>
+<body style="margin:0;padding:0;background:#06060A;">
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;">Your plan is waiting. Finish upgrading and start posting today.</div>
+
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#06060A" style="background:#06060A;">
+    <tr><td align="center" style="padding:40px 12px;">
+      <table role="presentation" class="container" width="560" cellpadding="0" cellspacing="0" border="0" style="width:560px;max-width:560px;">
+
+        <tr><td class="px" align="center" style="padding:0 40px 32px;font-family:'Space Grotesk',Arial,sans-serif;font-size:13px;font-weight:700;letter-spacing:6px;color:#E5B83A;">CREATVID</td></tr>
+
+        <!-- Banner: five real CreatVid frames -->
+        <tr><td style="padding:0;">
+          <a href="https://creatvid.com/dashboard/billing?utm_source=email&utm_medium=campaign&utm_campaign=checkout_recovery&utm_content=v1_banner">
+            <img src="https://media.creatvid.com/assets/email/checkout-recovery/banner.jpg" width="560" alt="Videos made with CreatVid: a history story, a UGC ad, an AI film, a 3D character and a product ad" style="display:block;width:100%;max-width:560px;height:auto;border:0;border-radius:4px;">
+          </a>
+        </td></tr>
+
+        <!-- Progress: 2 of 3 steps done -->
+        <tr><td class="px" align="center" style="padding:40px 40px 0;">
+          <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+            <td width="96" height="3" bgcolor="#E5B83A" style="width:96px;height:3px;line-height:3px;font-size:1px;background:#E5B83A;">&nbsp;</td>
+            <td width="6" style="width:6px;font-size:1px;">&nbsp;</td>
+            <td width="96" height="3" bgcolor="#E5B83A" style="width:96px;height:3px;line-height:3px;font-size:1px;background:#E5B83A;">&nbsp;</td>
+            <td width="6" style="width:6px;font-size:1px;">&nbsp;</td>
+            <td width="96" height="3" bgcolor="#2A2410" style="width:96px;height:3px;line-height:3px;font-size:1px;background:#2A2410;">&nbsp;</td>
+          </tr></table>
+        </td></tr>
+        <tr><td class="px" align="center" style="padding:12px 40px 0;font-family:'Hanken Grotesk',Arial,sans-serif;font-size:11px;letter-spacing:3px;color:#898E97;">SIGNED UP &nbsp;·&nbsp; PICKED A PLAN &nbsp;·&nbsp; <span style="color:#E5B83A;">START POSTING</span></td></tr>
+
+        <tr><td class="px" align="center" style="padding:32px 40px 0;">
+          <h1 class="h1" style="margin:0;font-family:'Space Grotesk',Arial,sans-serif;font-size:44px;line-height:50px;font-weight:500;letter-spacing:-1px;color:#F0F1F3;">You were<br><span style="color:#E5B83A;">one step away.</span></h1>
+        </td></tr>
+        <tr><td class="px" align="center" style="padding:24px 48px 0;font-family:'Hanken Grotesk',Arial,sans-serif;font-size:16px;line-height:27px;color:#B7BBC2;">
+          Hi {{ contact.FIRSTNAME | default : "there" }}, you started upgrading CreatVid but didn't finish. Your plan is still one click away, and so is a week of videos you never have to film.
+        </td></tr>
+
+        <tr><td align="center" style="padding:32px 0 0;">
+          <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+            <td bgcolor="#E5B83A" style="background:#E5B83A;border-radius:4px;">
+              <a href="https://creatvid.com/dashboard/billing?utm_source=email&utm_medium=campaign&utm_campaign=checkout_recovery&utm_content=v1_hero" style="display:inline-block;padding:16px 40px;font-family:'Space Grotesk',Arial,sans-serif;font-size:15px;font-weight:700;letter-spacing:1px;color:#17130A;text-decoration:none;">FINISH UPGRADING</a>
+            </td>
+          </tr></table>
+        </td></tr>
+
+        <!-- Made with CreatVid: 3 looping clips -->
+        <tr><td class="px" align="center" style="padding:64px 40px 0;font-family:'Hanken Grotesk',Arial,sans-serif;font-size:11px;letter-spacing:3px;color:#898E97;">MADE WITH CREATVID</td></tr>
+        <tr><td class="px" align="center" style="padding:8px 40px 0;font-family:'Space Grotesk',Arial,sans-serif;font-size:24px;line-height:32px;font-weight:500;color:#F0F1F3;">One prompt each. No camera.</td></tr>
+        <tr><td style="padding:28px 0 0;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+            <tr>
+              <td class="clip" width="33%" align="center" valign="top" style="padding:0 6px;">
+                <a href="https://creatvid.com/ai-film?utm_source=email&utm_medium=campaign&utm_campaign=checkout_recovery&utm_content=v1_clip_film" style="text-decoration:none;">
+                  <img src="https://media.creatvid.com/assets/email/checkout-recovery/ai-film.gif" width="172" alt="AI Film sample: a detective scene with dialogue" style="display:block;width:100%;max-width:172px;height:auto;border:1px solid #2A2410;border-radius:4px;">
+                  <p style="margin:12px 0 0;font-family:'Space Grotesk',Arial,sans-serif;font-size:15px;font-weight:500;color:#F0F1F3;">AI Film</p>
+                  <p style="margin:2px 0 0;font-family:'Hanken Grotesk',Arial,sans-serif;font-size:12px;color:#898E97;">Characters speak their lines</p>
+                </a>
+              </td>
+              <td class="clip" width="33%" align="center" valign="top" style="padding:0 6px;">
+                <a href="https://creatvid.com/ugc-videos?utm_source=email&utm_medium=campaign&utm_campaign=checkout_recovery&utm_content=v1_clip_ugc" style="text-decoration:none;">
+                  <img src="https://media.creatvid.com/assets/email/checkout-recovery/ugc.gif" width="172" alt="UGC sample: a creator reviews a skincare product" style="display:block;width:100%;max-width:172px;height:auto;border:1px solid #2A2410;border-radius:4px;">
+                  <p style="margin:12px 0 0;font-family:'Space Grotesk',Arial,sans-serif;font-size:15px;font-weight:500;color:#F0F1F3;">UGC</p>
+                  <p style="margin:2px 0 0;font-family:'Hanken Grotesk',Arial,sans-serif;font-size:12px;color:#898E97;">Product ads, no creator fees</p>
+                </a>
+              </td>
+              <td class="clip" width="33%" align="center" valign="top" style="padding:0 6px;">
+                <a href="https://creatvid.com/3d-character-videos?utm_source=email&utm_medium=campaign&utm_campaign=checkout_recovery&utm_content=v1_clip_3d" style="text-decoration:none;">
+                  <img src="https://media.creatvid.com/assets/email/checkout-recovery/3d.gif" width="172" alt="3D Character sample: a talking cat explains a fact" style="display:block;width:100%;max-width:172px;height:auto;border:1px solid #2A2410;border-radius:4px;">
+                  <p style="margin:12px 0 0;font-family:'Space Grotesk',Arial,sans-serif;font-size:15px;font-weight:500;color:#F0F1F3;">3D Character</p>
+                  <p style="margin:2px 0 0;font-family:'Hanken Grotesk',Arial,sans-serif;font-size:12px;color:#898E97;">Talks and lip-syncs your script</p>
+                </a>
+              </td>
+            </tr>
+          </table>
+        </td></tr>
+
+        <!-- How it works -->
+        <tr><td style="padding:56px 0 0;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#0D0D12" style="background:#0D0D12;border:1px solid #1C1C24;border-radius:4px;">
+            <tr><td class="px" style="padding:36px 32px 24px;font-family:'Hanken Grotesk',Arial,sans-serif;font-size:11px;letter-spacing:3px;color:#898E97;">HOW IT WORKS</td></tr>
+            <tr><td class="px" style="padding:0 32px 36px;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="font-family:'Hanken Grotesk',Arial,sans-serif;">
+                <tr>
+                  <td class="step" width="33%" valign="top" style="padding:0 12px 0 0;">
+                    <p style="margin:0;font-family:'JetBrains Mono',Consolas,monospace;font-size:12px;color:#E5B83A;">01</p>
+                    <p style="margin:8px 0 0;font-family:'Space Grotesk',Arial,sans-serif;font-size:16px;font-weight:500;color:#F0F1F3;">Type a topic</p>
+                    <p style="margin:4px 0 0;font-size:13px;line-height:20px;color:#898E97;">Or paste a script. Pick a mode and a voice.</p>
+                  </td>
+                  <td class="step" width="33%" valign="top" style="padding:0 6px;">
+                    <p style="margin:0;font-family:'JetBrains Mono',Consolas,monospace;font-size:12px;color:#E5B83A;">02</p>
+                    <p style="margin:8px 0 0;font-family:'Space Grotesk',Arial,sans-serif;font-size:16px;font-weight:500;color:#F0F1F3;">We make it</p>
+                    <p style="margin:4px 0 0;font-size:13px;line-height:20px;color:#898E97;">Script, voice, visuals and captions in 2 to 10 minutes.</p>
+                  </td>
+                  <td class="step" width="33%" valign="top" style="padding:0 0 0 12px;">
+                    <p style="margin:0;font-family:'JetBrains Mono',Consolas,monospace;font-size:12px;color:#E5B83A;">03</p>
+                    <p style="margin:8px 0 0;font-family:'Space Grotesk',Arial,sans-serif;font-size:16px;font-weight:500;color:#F0F1F3;">It posts itself</p>
+                    <p style="margin:4px 0 0;font-size:13px;line-height:20px;color:#898E97;">Schedule straight to YouTube and TikTok.</p>
+                  </td>
+                </tr>
+              </table>
+            </td></tr>
+          </table>
+        </td></tr>
+
+        <!-- What the plan unlocks: mode chips -->
+        <tr><td class="px" align="center" style="padding:48px 32px 0;font-family:'Hanken Grotesk',Arial,sans-serif;font-size:11px;letter-spacing:3px;color:#898E97;">YOUR PLAN UNLOCKS</td></tr>
+        <tr><td class="px" align="center" style="padding:16px 24px 0;font-family:'Hanken Grotesk',Arial,sans-serif;font-size:13px;line-height:40px;color:#F0F1F3;">
+          <span style="border:1px solid #5C4A14;border-radius:999px;padding:6px 14px;white-space:nowrap;">AI Film</span>&nbsp;
+          <span style="border:1px solid #5C4A14;border-radius:999px;padding:6px 14px;white-space:nowrap;">AI Clip</span>&nbsp;
+          <span style="border:1px solid #5C4A14;border-radius:999px;padding:6px 14px;white-space:nowrap;">Faceless</span>&nbsp;
+          <span style="border:1px solid #5C4A14;border-radius:999px;padding:6px 14px;white-space:nowrap;">UGC</span>&nbsp;
+          <span style="border:1px solid #5C4A14;border-radius:999px;padding:6px 14px;white-space:nowrap;">3D Character</span>&nbsp;
+          <span style="border:1px solid #5C4A14;border-radius:999px;padding:6px 14px;white-space:nowrap;">Gameplay</span>&nbsp;
+          <span style="border:1px solid #5C4A14;border-radius:999px;padding:6px 14px;white-space:nowrap;">Auto-posting</span>&nbsp;
+          <span style="border:1px solid #5C4A14;border-radius:999px;padding:6px 14px;white-space:nowrap;">No watermark</span>
+        </td></tr>
+
+        <!-- Objections -->
+        <tr><td align="center" style="padding:56px 0 0;">
+          <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td width="48" height="1" bgcolor="#A68420" style="width:48px;height:1px;line-height:1px;font-size:1px;background:#A68420;">&nbsp;</td></tr></table>
+        </td></tr>
+        <tr><td class="px" style="padding:40px 40px 8px;font-family:'Hanken Grotesk',Arial,sans-serif;font-size:11px;letter-spacing:3px;color:#898E97;">STILL DECIDING?</td></tr>
+        <tr><td class="px" style="padding:0 40px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="font-family:'Hanken Grotesk',Arial,sans-serif;">
+            <tr><td style="padding:20px 0;border-bottom:1px solid #1C1C24;">
+              <span style="font-family:'Space Grotesk',Arial,sans-serif;font-size:17px;font-weight:500;color:#F0F1F3;">"What if a video fails?"</span><br>
+              <span style="font-size:15px;line-height:24px;color:#B7BBC2;">Its credits go straight back to your balance. You only pay for videos you get.</span>
+            </td></tr>
+            <tr><td style="padding:20px 0;border-bottom:1px solid #1C1C24;">
+              <span style="font-family:'Space Grotesk',Arial,sans-serif;font-size:17px;font-weight:500;color:#F0F1F3;">"Can I use them commercially?"</span><br>
+              <span style="font-size:15px;line-height:24px;color:#B7BBC2;">Yes. Monetized channels, client work and ads. No watermark, ever.</span>
+            </td></tr>
+            <tr><td style="padding:20px 0;">
+              <span style="font-family:'Space Grotesk',Arial,sans-serif;font-size:17px;font-weight:500;color:#F0F1F3;">"What if I want to stop?"</span><br>
+              <span style="font-size:15px;line-height:24px;color:#B7BBC2;">Cancel anytime from your billing page. You keep your credits until the term ends.</span>
+            </td></tr>
+          </table>
+        </td></tr>
+
+        <!-- Closing -->
+        <tr><td style="padding:48px 0 0;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#1E1A0C" style="background:#1E1A0C;border:1px solid #5C4A14;border-radius:4px;">
+            <tr><td class="px" align="center" style="padding:40px 40px 0;font-family:'Space Grotesk',Arial,sans-serif;font-size:26px;line-height:34px;font-weight:500;color:#F0F1F3;">
+              Every day you wait is a day<br><span style="color:#E5B83A;">someone else posts first.</span>
+            </td></tr>
+            <tr><td align="center" style="padding:28px 0 40px;">
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+                <td bgcolor="#E5B83A" style="background:#E5B83A;border-radius:4px;">
+                  <a href="https://creatvid.com/dashboard/billing?utm_source=email&utm_medium=campaign&utm_campaign=checkout_recovery&utm_content=v1_footer" style="display:inline-block;padding:16px 40px;font-family:'Space Grotesk',Arial,sans-serif;font-size:15px;font-weight:700;letter-spacing:1px;color:#17130A;text-decoration:none;">COMPLETE MY PLAN</a>
+                </td>
+              </tr></table>
+            </td></tr>
+          </table>
+        </td></tr>
+
+        <tr><td class="px" align="center" style="padding:48px 48px 0;font-family:'Hanken Grotesk',Arial,sans-serif;font-size:14px;line-height:23px;color:#898E97;">
+          Something went wrong at checkout? Reply and I'll sort it out personally.<br>Founder, CreatVid
+        </td></tr>
+
+        <tr><td class="px" style="padding:56px 40px 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td height="1" bgcolor="#1C1C24" style="height:1px;line-height:1px;font-size:1px;background:#1C1C24;">&nbsp;</td></tr></table></td></tr>
+        <tr><td class="px" align="center" style="padding:24px 40px 0;font-family:'Hanken Grotesk',Arial,sans-serif;font-size:12px;line-height:20px;color:#5B5F68;">
+          You're receiving this because you started a CreatVid checkout.<br>
+          <a href="{{ unsubscribe }}" style="color:#898E97;text-decoration:underline;">Unsubscribe</a> &nbsp;·&nbsp; <a href="https://creatvid.com/privacy" style="color:#898E97;text-decoration:underline;">Privacy</a><br>
+          CreatVid
+        </td></tr>
+
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>
