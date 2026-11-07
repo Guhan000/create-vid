@@ -1,0 +1,89 @@
+<!doctype html>
+<!-- Checkout recovery 2: limited-time offer. Needs a real discount code created in Dodo first.
+     Replace CODE_HERE, XX% and the deadline everywhere. Send 2-3 days after email 1. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>XX% off, for 48 hours</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Hanken+Grotesk:wght@400;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+  <style>
+    body { margin:0; padding:0; background:#06060A; }
+    @media (max-width:620px) {
+      .container { width:100% !important; }
+      .px { padding-left:24px !important; padding-right:24px !important; }
+      .big { font-size:72px !important; line-height:76px !important; }
+    }
+  </style>
+</head>
+<body style="margin:0;padding:0;background:#06060A;">
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;">A private offer for finishing your upgrade. Expires DEADLINE.</div>
+
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#06060A" style="background:#06060A;">
+    <tr><td align="center" style="padding:48px 12px;">
+      <table role="presentation" class="container" width="560" cellpadding="0" cellspacing="0" border="0" style="width:560px;max-width:560px;">
+
+        <tr><td class="px" align="center" style="padding:0 40px 40px;font-family:'Space Grotesk',Arial,sans-serif;font-size:13px;font-weight:700;letter-spacing:6px;color:#E5B83A;">CREATVID</td></tr>
+
+        <!-- Offer card -->
+        <tr><td>
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#0D0D12" style="background:#0D0D12;border:1px solid #A68420;border-radius:4px;">
+            <tr><td class="px" align="center" style="padding:44px 40px 0;font-family:'Hanken Grotesk',Arial,sans-serif;font-size:11px;letter-spacing:3px;color:#E5B83A;">A PRIVATE OFFER FOR YOU</td></tr>
+            <tr><td class="px" align="center" style="padding:16px 40px 0;">
+              <p class="big" style="margin:0;font-family:'Space Grotesk',Arial,sans-serif;font-size:96px;line-height:100px;font-weight:700;letter-spacing:-3px;color:#E5B83A;">XX%</p>
+              <p style="margin:4px 0 0;font-family:'Space Grotesk',Arial,sans-serif;font-size:20px;font-weight:500;color:#F0F1F3;">off your first month</p>
+            </td></tr>
+            <tr><td class="px" align="center" style="padding:28px 40px 0;">
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+                <td style="border:1px dashed #E5B83A;border-radius:4px;padding:12px 28px;font-family:'JetBrains Mono',Consolas,monospace;font-size:20px;letter-spacing:4px;color:#F0F1F3;">CODE_HERE</td>
+              </tr></table>
+            </td></tr>
+            <tr><td class="px" align="center" style="padding:12px 40px 0;font-family:'Hanken Grotesk',Arial,sans-serif;font-size:13px;color:#898E97;">Enter it at checkout</td></tr>
+            <tr><td align="center" style="padding:32px 0 0;">
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+                <td bgcolor="#E5B83A" style="background:#E5B83A;border-radius:4px;">
+                  <a href="https://creatvid.com/dashboard/billing?utm_source=email&utm_medium=campaign&utm_campaign=checkout_recovery&utm_content=v2_offer" style="display:inline-block;padding:16px 44px;font-family:'Space Grotesk',Arial,sans-serif;font-size:15px;font-weight:700;letter-spacing:1px;color:#17130A;text-decoration:none;">CLAIM MY DISCOUNT</a>
+                </td>
+              </tr></table>
+            </td></tr>
+            <tr><td class="px" align="center" style="padding:20px 40px 44px;font-family:'Hanken Grotesk',Arial,sans-serif;font-size:13px;letter-spacing:1px;color:#ff8a84;">
+              ⏳ Expires DEADLINE (48 hours)
+            </td></tr>
+          </table>
+        </td></tr>
+
+        <!-- Why now -->
+        <tr><td class="px" align="center" style="padding:48px 48px 0;font-family:'Hanken Grotesk',Arial,sans-serif;font-size:16px;line-height:27px;color:#B7BBC2;">
+          Hi {{ contact.FIRSTNAME | default : "there" }}, you got as far as checkout, so you already know what you want to make. This takes the price out of the way.
+        </td></tr>
+
+        <tr><td class="px" style="padding:40px 40px 0;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="font-family:'Hanken Grotesk',Arial,sans-serif;font-size:15px;line-height:24px;color:#B7BBC2;">
+            <tr><td width="28" valign="top" style="padding:10px 0;color:#E5B83A;">✦</td><td style="padding:10px 0;"><strong style="color:#F0F1F3;font-weight:600;">Every mode unlocked:</strong> Faceless, UGC, 3D Character, Gameplay, AI Film and AI Clip</td></tr>
+            <tr><td width="28" valign="top" style="padding:10px 0;color:#E5B83A;">✦</td><td style="padding:10px 0;"><strong style="color:#F0F1F3;font-weight:600;">Auto-posting</strong> to YouTube and TikTok on your schedule</td></tr>
+            <tr><td width="28" valign="top" style="padding:10px 0;color:#E5B83A;">✦</td><td style="padding:10px 0;"><strong style="color:#F0F1F3;font-weight:600;">Commercial use,</strong> no watermark</td></tr>
+            <tr><td width="28" valign="top" style="padding:10px 0;color:#E5B83A;">✦</td><td style="padding:10px 0;"><strong style="color:#F0F1F3;font-weight:600;">Fresh credits monthly.</strong> Failed videos refund their credits</td></tr>
+            <tr><td width="28" valign="top" style="padding:10px 0;color:#E5B83A;">✦</td><td style="padding:10px 0;"><strong style="color:#F0F1F3;font-weight:600;">Cancel anytime</strong> from your billing page</td></tr>
+          </table>
+        </td></tr>
+
+        <tr><td class="px" align="center" style="padding:48px 48px 0;font-family:'Space Grotesk',Arial,sans-serif;font-size:22px;line-height:30px;font-weight:500;color:#F0F1F3;">
+          After DEADLINE, it's gone.
+        </td></tr>
+        <tr><td align="center" style="padding:24px 0 0;">
+          <a href="https://creatvid.com/dashboard/billing?utm_source=email&utm_medium=campaign&utm_campaign=checkout_recovery&utm_content=v2_footer" style="font-family:'Space Grotesk',Arial,sans-serif;font-size:15px;font-weight:700;letter-spacing:1px;color:#E5B83A;text-decoration:none;">USE CODE CODE_HERE →</a>
+        </td></tr>
+
+        <tr><td class="px" style="padding:56px 40px 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td height="1" bgcolor="#1C1C24" style="height:1px;line-height:1px;font-size:1px;background:#1C1C24;">&nbsp;</td></tr></table></td></tr>
+        <tr><td class="px" align="center" style="padding:24px 40px 0;font-family:'Hanken Grotesk',Arial,sans-serif;font-size:12px;line-height:20px;color:#5B5F68;">
+          You're receiving this because you started a CreatVid checkout.<br>
+          <a href="{{ unsubscribe }}" style="color:#898E97;text-decoration:underline;">Unsubscribe</a> &nbsp;·&nbsp; <a href="https://creatvid.com/privacy" style="color:#898E97;text-decoration:underline;">Privacy</a><br>
+          CreatVid · YOUR POSTAL ADDRESS HERE
+        </td></tr>
+
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>

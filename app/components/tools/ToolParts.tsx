@@ -225,11 +225,11 @@ export function FeaturedToolCard({ tool }: { tool: ToolEntry }): React.ReactElem
           <Badge tone="success">Live</Badge>
         </div>
         <p className="mt-6 text-caption text-cv-text-tertiary">{tool.category}</p>
-        <h2 className="mt-1 font-display text-[clamp(1.5rem,1.5vw+1rem,2.25rem)] font-bold leading-[1.15] tracking-tight text-cv-text-primary">
+        <h3 className="mt-1 font-display text-[clamp(1.5rem,1.5vw+1rem,2.25rem)] font-bold leading-[1.15] tracking-tight text-cv-text-primary">
           <Link href={toolPath(tool.slug)} className="after:absolute after:inset-0 focus-visible:outline-none">
             {tool.name}
           </Link>
-        </h2>
+        </h3>
         <p className="mt-3 max-w-[420px] text-body-lg text-cv-text-secondary [text-wrap:pretty]">{tool.summary}</p>
         <ul className="mt-6 flex flex-wrap gap-2 text-caption text-cv-text-secondary">
           {["Free", "No sign-up", tool.runsOnServer ? "Written by AI" : "Runs in your browser"].map((t) => (
@@ -245,6 +245,34 @@ export function FeaturedToolCard({ tool }: { tool: ToolEntry }): React.ReactElem
       </div>
       <div className="relative min-h-[260px] border-t border-cv-border md:border-l md:border-t-0">
         <ToolPreview tool={tool} />
+      </div>
+    </article>
+  );
+}
+
+/** Compact card for the category grids on /tools: icon, name, one line, tags. */
+export function ToolCard({ tool }: { tool: ToolEntry }): React.ReactElement {
+  // Phones: a compact row (icon beside the text, two-line summary). sm and up: a grid card.
+  return (
+    <article className="group relative flex h-full gap-4 overflow-hidden rounded-lg border border-cv-border bg-cv-bg-surface p-4 transition-colors duration-slow ease-cv hover:border-cv-gold-muted sm:flex-col sm:gap-0 sm:p-6">
+      <SpotlightLayer />
+      <div className="relative flex items-start justify-between gap-3">
+        <ToolIcon icon={tool.icon} />
+        <ArrowUpRight
+          className="hidden size-4 text-cv-text-tertiary transition-[transform,color] duration-base ease-cv group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-cv-accent sm:block"
+          aria-hidden
+        />
+      </div>
+      <div className="relative flex min-w-0 flex-1 flex-col">
+        <h3 className="text-title font-semibold leading-snug text-cv-text-primary sm:mt-5">
+          <Link href={toolPath(tool.slug)} className="after:absolute after:inset-0 focus-visible:outline-none">
+            {tool.name}
+          </Link>
+        </h3>
+        <p className="mt-1 line-clamp-2 text-body text-cv-text-secondary [text-wrap:pretty] sm:mt-2 sm:line-clamp-none">{tool.summary}</p>
+        <p className="mt-auto hidden pt-5 text-caption text-cv-text-tertiary sm:block">
+          Free · No sign-up · {tool.runsOnServer ? "Written by AI" : "Runs in your browser"}
+        </p>
       </div>
     </article>
   );

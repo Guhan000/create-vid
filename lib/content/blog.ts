@@ -1453,6 +1453,67 @@ export function sortedPosts(): BlogPost[] {
   return [...POSTS].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
 }
 
+/**
+ * "Keep reading" picks for a post: the closest topics first (shared tools,
+ * same category, same mode page), newest as the tiebreak. Picking by topic
+ * instead of date spreads internal links across older posts too, which
+ * helps search engines find and value them.
+ */
+export function relatedPosts(slug: string, count = 3): BlogPost[] {
+  return (relatedMap(count).get(slug) ?? []).map((s) => POSTS.find((p) => p.slug === s)!);
+}
+
+const relatedCache = new Map<number, Map<string, string[]>>();
+
+/** Words too common across posts to say anything about the topic. */
+const COMMON_WORDS = new Set(
+  "a an and the for of to in on how what with your you is are it best ideas idea video videos make making 2026 guide youtube shorts short tiktok reels channel faceless".split(" "),
+);
+
+/** Distinct topic words from a post's title and keywords. */
+function topicWords(p: BlogPost): Set<string> {
+  const text = `${p.title} ${p.keywords.join(" ")}`.toLowerCase();
+  return new Set(text.split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !COMMON_WORDS.has(w)));
+}
+
+/**
+ * Picks for every post at once, so links can be balanced: each pick that a
+ * post already received lowers its score a little, so close topics still win
+ * but no post ends up with none. Deterministic (oldest post first).
+ */
+function relatedMap(count: number): Map<string, string[]> {
+  const cached = relatedCache.get(count);
+  if (cached) return cached;
+  const words = new Map(POSTS.map((p) => [p.slug, topicWords(p)]));
+  const topic = (a: BlogPost, b: BlogPost): number => {
+    const wa = words.get(a.slug)!;
+    const wb = words.get(b.slug)!;
+    const shared = [...wa].filter((w) => wb.has(w)).length;
+    const keywordOverlap = shared / Math.max(1, Math.min(wa.size, wb.size));
+    return (
+      keywordOverlap * 6 +
+      a.tools.filter((t) => b.tools.includes(t)).length * 2 +
+      (a.category === b.category ? 1 : 0) +
+      (a.modePath === b.modePath ? 1 : 0)
+    );
+  };
+  const inbound = new Map<string, number>(POSTS.map((p) => [p.slug, 0]));
+  const map = new Map<string, string[]>();
+  const newestFirst = sortedPosts();
+  for (const post of [...newestFirst].reverse()) {
+    const picks = newestFirst
+      .filter((p) => p.slug !== post.slug)
+      .map((p) => ({ p, s: topic(post, p) - 0.75 * (inbound.get(p.slug) ?? 0) }))
+      .sort((a, b) => b.s - a.s)
+      .slice(0, count)
+      .map(({ p }) => p.slug);
+    for (const s of picks) inbound.set(s, (inbound.get(s) ?? 0) + 1);
+    map.set(post.slug, picks);
+  }
+  relatedCache.set(count, map);
+  return map;
+}
+
 export function formatPostDate(iso: string): string {
   return new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-US", {
     month: "short",

@@ -1,8 +1,13 @@
 import { SITE_URL } from "@/lib/seo/site";
 import type { MetadataRoute } from "next";
 
-/** Paths no crawler needs: the app, the API and the auth flows. */
-const PRIVATE = ["/dashboard", "/api/", "/auth/", "/preview-mode-grid"];
+/**
+ * Paths no crawler needs: the app, the API and the auth flows. "/tools/*?"
+ * covers prefilled tool links (?topic=, ?hook=...): each is a copy of the
+ * clean tool page, and Google was spending its crawls on them instead of
+ * on pages it had never visited.
+ */
+const PRIVATE = ["/dashboard", "/api/", "/auth/", "/preview-mode-grid", "/tools/*?"];
 
 /**
  * AI search and assistant crawlers, named so a future change to the "*" rule

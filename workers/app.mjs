@@ -3,6 +3,7 @@
 // unchanged. Plain JS so `tsc` doesn't follow the import into the generated
 // .open-next bundle; build with `opennextjs-cloudflare build` first.
 import { isPostHogProxyPath, proxyPostHog } from "./posthog-proxy.ts";
+import { withPageCache } from "./page-cache.ts";
 import nextWorker from "../.open-next/worker.js";
 
 // Same Durable Object exports as the OpenNext Worker.
@@ -13,7 +14,8 @@ const appWorker = {
     if (isPostHogProxyPath(new URL(request.url).pathname)) {
       return proxyPostHog(request);
     }
-    return nextWorker.fetch(request, env, ctx);
+    // Prerendered public pages are kept in the edge cache (workers/page-cache.ts).
+    return withPageCache(request, env, ctx, () => nextWorker.fetch(request, env, ctx));
   },
 };
 
