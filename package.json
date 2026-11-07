@@ -52,7 +52,7 @@
     "test:social": "node tests/social/scheduling-contract.test.mjs && node --experimental-strip-types tests/social/timezone-display.test.mjs",
     "test:video-queue": "node tests/video-queue/queue-state.test.mjs && node tests/video-queue/capacity.test.mjs && node tests/video-queue/queue-ui.test.mjs",
     "test:video-queue-load": "node tests/video-queue/simulation.test.mjs",
-    "test:tooling": "node tests/tooling/wrangler-safe.test.mjs && node tests/tooling/executor-startup.test.mjs",
+    "test:tooling": "node tests/tooling/wrangler-safe.test.mjs && node tests/tooling/executor-startup.test.mjs && node tests/tooling/page-cache.test.mjs",
     "video-queue:simulate": "node scripts/simulate-video-queue.mjs",
     "billing:margin": "node --experimental-strip-types scripts/billing-margin.mjs",
     "credits-scheduler:dev": "wrangler dev --config wrangler.credit-scheduler.jsonc --test-scheduled",

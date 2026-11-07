@@ -3,9 +3,10 @@ import { Breadcrumbs } from "../components/content/Breadcrumbs";
 import { HeroBackdrop } from "../components/content/ContentSections";
 import { ContentShell } from "../components/content/ContentShell";
 import { breadcrumbLd, serialize } from "../components/content/json-ld";
-import { FeaturedToolCard, UpcomingToolRow } from "../components/tools/ToolParts";
+import { ContentCTA } from "../components/content/ContentSections";
+import { FeaturedToolCard, ToolCard, UpcomingToolRow } from "../components/tools/ToolParts";
 import { sortedPosts } from "@/lib/content/blog";
-import { LIVE_TOOLS, TOOLS, toolPath } from "@/lib/content/tools";
+import { LIVE_TOOLS, TOOLS, toolPath, type ToolEntry } from "@/lib/content/tools";
 import { DEFAULT_OG_IMAGE, SITE_NAME, SITE_URL } from "@/lib/seo/site";
 import type { Metadata } from "next";
 
@@ -34,6 +35,20 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION, images: [DEFAULT_OG_IMAGE.url] },
 };
 
+/** The three tools with the most traffic, shown large with their previews. */
+const POPULAR = ["youtube-shorts-script-generator", "hook-generator", "tiktok-money-calculator"];
+
+/** Category sections, in page order. Ids are the jump-link anchors. */
+const CATEGORIES: { id: string; name: ToolEntry["category"]; title: string; lead: string }[] = [
+  { id: "writing", name: "Writing", title: "Write the words", lead: "Scripts, hooks, titles, captions and descriptions for every part of a post." },
+  { id: "story", name: "Story tools", title: "Story video assets", lead: "Reddit posts and text conversations ready to drop into a story video." },
+  { id: "growth", name: "Channel growth", title: "Plan and grow a channel", lead: "Ideas to post next and calculators for what your views can earn." },
+  { id: "video", name: "Video tools", title: "Check the frame", lead: "See what the app UI covers and how your thumbnail looks before you post." },
+];
+
+const CHIP =
+  "inline-flex h-9 items-center gap-2 rounded-full border border-cv-border-strong bg-cv-bg-elevated/60 px-4 text-label font-medium text-cv-text-secondary transition-colors hover:border-cv-gold-muted hover:text-cv-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent";
+
 const CRUMBS = [
   { name: "Home", path: "/" },
   { name: "Tools", path: "/tools" },
@@ -41,6 +56,7 @@ const CRUMBS = [
 
 export default function ToolsIndexPage(): React.ReactElement {
   const upcoming = TOOLS.filter((t) => t.status === "soon");
+  const popular = POPULAR.flatMap((slug) => LIVE_TOOLS.filter((t) => t.slug === slug));
   const guides = sortedPosts().slice(0, 2);
   const jsonLd = serialize([
     {
@@ -74,16 +90,71 @@ export default function ToolsIndexPage(): React.ReactElement {
             Free tools for <span className="text-cv-accent">faceless</span> creators
           </h1>
           <p className="mt-5 max-w-[580px] text-lg leading-relaxed text-cv-text-secondary [text-wrap:pretty]">
-            Make the pieces of your next Short in seconds. Free, and nothing to sign up for.
+            {LIVE_TOOLS.length} tools that make the pieces of your next Short in seconds. Free, and nothing to sign up for.
           </p>
+          <nav aria-label="Tool categories" className="mt-8 flex flex-wrap gap-2">
+            {CATEGORIES.map((c) => {
+              const count = LIVE_TOOLS.filter((t) => t.category === c.name).length;
+              return count > 0 ? (
+                <a key={c.id} href={`#${c.id}`} className={CHIP}>
+                  {c.name}
+                  <span className="font-mono text-caption text-cv-text-tertiary">{count}</span>
+                </a>
+              ) : null;
+            })}
+          </nav>
         </div>
       </section>
 
-      <section className="px-4 pb-16 sm:px-6 lg:px-10" aria-label="Available tools">
-        <div className="mx-auto flex max-w-content flex-col gap-4">
-          {LIVE_TOOLS.map((t) => (
-            <FeaturedToolCard key={t.slug} tool={t} />
-          ))}
+      <section className="px-4 pb-16 sm:px-6 lg:px-10 lg:pb-20" aria-labelledby="popular-heading">
+        <div className="mx-auto max-w-content">
+          <h2 id="popular-heading" className="text-caption font-semibold uppercase tracking-[0.18em] text-cv-text-tertiary">
+            Most used
+          </h2>
+          <div className="mt-4 flex flex-col gap-4">
+            {popular.map((t) => (
+              <FeaturedToolCard key={t.slug} tool={t} />
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {CATEGORIES.map((c) => {
+        const tools = LIVE_TOOLS.filter((t) => t.category === c.name);
+        if (tools.length === 0) return null;
+        return (
+          <section key={c.id} id={c.id} className="scroll-mt-24 px-4 pb-16 sm:px-6 lg:px-10 lg:pb-20" aria-labelledby={`${c.id}-heading`}>
+            <div className="mx-auto max-w-content">
+              <div className="flex flex-col gap-2 border-t border-cv-border pt-10 sm:flex-row sm:items-end sm:justify-between">
+                <div>
+                  <p className="text-caption text-cv-text-tertiary">
+                    {c.name} · {tools.length} {tools.length === 1 ? "tool" : "tools"}
+                  </p>
+                  <h2 id={`${c.id}-heading`} className="mt-1 font-display text-[clamp(1.5rem,1.2vw+1rem,2rem)] font-bold leading-tight tracking-tight text-cv-text-primary">
+                    {c.title}
+                  </h2>
+                </div>
+                <p className="max-w-[420px] text-body text-cv-text-secondary sm:text-right">{c.lead}</p>
+              </div>
+              <ul className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {tools.map((t) => (
+                  <li key={t.slug}>
+                    <ToolCard tool={t} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </section>
+        );
+      })}
+
+      <section className="px-4 pb-16 sm:px-6 lg:px-10 lg:pb-24" aria-label="Make the whole video">
+        <div className="mx-auto max-w-content">
+          <ContentCTA
+            title="Have the script? Get the whole video."
+            lead="Paste your topic or script. CreatVid adds the voice, visuals, word-by-word captions and music, ready to post."
+            href="/dashboard/create/faceless"
+          />
         </div>
       </section>
 

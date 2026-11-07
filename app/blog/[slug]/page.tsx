@@ -7,7 +7,7 @@ import { ContentShell } from "../../components/content/ContentShell";
 import { breadcrumbLd, faqLd, publisherLd, serialize, type Crumb } from "../../components/content/json-ld";
 import { MODE_PAGE_LINKS } from "../../components/seo/mode-pages";
 import { AUTHORS } from "@/lib/content/authors";
-import { getPost, postPath, sortedPosts, type BlogPost } from "@/lib/content/blog";
+import { getPost, postPath, relatedPosts, sortedPosts, type BlogPost } from "@/lib/content/blog";
 import { STATS_BY_POST } from "@/lib/content/stats";
 import { getTool, toolPath } from "@/lib/content/tools";
 import { contentAssetUrl, contentOgImage } from "@/lib/content/assets";
@@ -144,7 +144,7 @@ export default async function BlogPostPage({ params }: Props): Promise<React.Rea
   if (!post) notFound();
 
   const { default: Body } = (await import(`@/content/blog/${slug}.mdx`)) as { default: React.ComponentType };
-  const more = sortedPosts().filter((p) => p.slug !== slug).slice(0, 2);
+  const more = relatedPosts(slug, 3);
   const mode = MODE_PAGE_LINKS.find((l) => l.href === post.modePath);
   const articleId = "article-body";
 
@@ -206,7 +206,7 @@ export default async function BlogPostPage({ params }: Props): Promise<React.Rea
             <h2 id="more-heading" className="text-section font-semibold text-cv-text-primary">
               Keep reading
             </h2>
-            <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
               {more.map((p) => (
                 <PostCard key={p.slug} post={p} />
               ))}
