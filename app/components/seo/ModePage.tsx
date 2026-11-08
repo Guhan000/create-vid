@@ -8,7 +8,7 @@ import { ModeFeatures } from "./ModeFeatures";
 import { ModeLooks } from "./ModeLooks";
 import { ModeShowcase } from "./ModeShowcase";
 import { resolvePresenters } from "./ModeMedia";
-import { ModeCTA, ModeFAQ, ModeGuides, ModeNiches, ModeSteps } from "./ModeSections";
+import { ModeCTA, ModeFAQ, ModeGuides, ModeNiches, ModeSteps, ModeTakeaways } from "./ModeSections";
 import { ModeStudioForm } from "./ModeStudioForm";
 import { ArrowDown, Check, ChevronRight } from "lucide-react";
 import { SITE_NAME, SITE_URL, ogImage } from "@/lib/seo/site";
@@ -213,6 +213,7 @@ export function ModePage({ content }: { content: ModePageContent }): React.React
         <LandingHeader />
         <main id="main">
           <ModeHero content={content} presenters={presenters} />
+          <ModeTakeaways content={content} />
           <ModeShowcase content={content} />
           <ModeLooks content={content} />
           <ModeFeatures content={content} presenters={presenters} />

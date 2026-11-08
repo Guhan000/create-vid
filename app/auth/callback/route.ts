@@ -1,6 +1,8 @@
 import { createClient } from "@/lib/supabase/server";
 import { ensureAuthProfile } from "@/lib/auth/profile";
 import { safeRedirectPath } from "@/lib/auth/safe-redirect";
+import { keepAlive } from "@/lib/analytics/keep-alive";
+import { captureServerEvent } from "@/lib/analytics/server-capture";
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 
@@ -16,6 +18,16 @@ const VERIFY_REDIRECT = "/auth/verify";
 function buildRedirect(path: string, error?: string): NextResponse {
   const location = error ? `${path}?error=${encodeURIComponent(error)}` : path;
   return new NextResponse(null, { status: 307, headers: { Location: location } });
+}
+
+// A profile row is created by a database trigger, so it can't tell a first
+// login apart. An account created within the last hour counts as a signup;
+// an email link can arrive minutes after the account is created.
+const NEW_ACCOUNT_WINDOW_MS = 60 * 60 * 1000;
+
+function isNewAccount(createdAt: string | undefined): boolean {
+  const created = createdAt ? Date.parse(createdAt) : Number.NaN;
+  return Number.isFinite(created) && Date.now() - created < NEW_ACCOUNT_WINDOW_MS;
 }
 
 export async function GET(request: Request): Promise<NextResponse> {
@@ -78,6 +90,15 @@ export async function GET(request: Request): Promise<NextResponse> {
   const isVerified = Boolean(user.email_confirmed_at);
   if (provider === "email" && !isVerified) {
     return buildRedirect(VERIFY_REDIRECT);
+  }
+
+  if (isNewAccount(user.created_at)) {
+    // Analytics only: not awaited and never throws, so login is unaffected.
+    keepAlive(captureServerEvent({
+      distinctId: user.id,
+      event: "user_signed_up",
+      properties: { method: typeof provider === "string" ? provider : "unknown" },
+    }));
   }
 
   return buildRedirect(safeNext);

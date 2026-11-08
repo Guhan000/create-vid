@@ -82,6 +82,7 @@ Check here before you create any page. Add the row **when you start writing**, n
 | would you rather questions | funny would you rather questions, would you rather questions for kids, hard would you rather questions, deep would you rather questions, would you rather questions for couples, would you rather questions for work, would you rather questions for teens | `/blog/would-you-rather-questions` | live |
 | would you rather generator | would you rather question generator, random would you rather, would you rather maker, would you rather card maker | `/tools/would-you-rather-generator` | live |
 | would you rather video maker | would you rather video generator, would you rather shorts, ai would you rather video, would you rather tiktok maker | `/videos/would-you-rather` | live |
+| how to make talking object videos | talking object videos, talking fruit videos, talking food videos ai | `/blog/how-to-make-talking-object-videos` | live |
 
 > Shorts-earnings keywords: the calculator owns "calculator" intent, the B5 post owns "how much / per 1000 views" intent. B18 (TikTok vs Shorts vs Reels) must stay a cross-platform comparison and link to both, not re-explain the Shorts pool.
 
@@ -96,6 +97,8 @@ Check here before you create any page. Add the row **when you start writing**, n
 > History and facts: N3 owns "history video generator", B11 owns "history video ideas". N5 owns "facts video generator", B13 owns "facts channel ideas". N10 (space) and N8 (mythology) must not re-cover general facts or general history.
 
 > Title keywords: T6 owns "title generator" intent. Hooks (T3, B7) own the spoken first line; T6 and its page stay on the written title (search vs feed, length, not repeating the hook). Don't add a "how to write YouTube titles" post without checking it doesn't re-cover the T6 page.
+
+> Talking-object keywords (added 2026-11-08, AI-search cluster A in AEO_PLAN.md): B51 owns the how-to ("how to make talking object videos", "talking fruit videos"): picking the object, the five-beat bit, the character description, voices and series consistency. The worked script and its timing live in `lib/content/talking-objects.ts`. `/3d-character-videos` keeps "generator / maker" intent, including "ai talking object video" as a variant on its page; "talking fruit videos" moved off its keyword list to B51. Future 3D posts ("how to make 3d character videos", "3d character video ideas") must not re-teach the five beats: link to B51 instead.
 
 > AI-policy keywords: B6 owns "does YouTube monetize AI videos" and the inauthentic content / disclosure explainer. Other posts (B4, B3, B5, mode pages) mention the policy in a line or a FAQ and link to B6; don't let them grow into a second full explainer.
 
@@ -258,7 +261,7 @@ No template work needed. Write these while the niche and audience templates are 
 | B48 | what-is-youtube-automation | youtube automation | How-to | A1, B3, B6 | todo (honest "is it legit"; A1 owns "video maker") |
 | B49 | what-is-a-faceless-youtube-channel | faceless youtube channel | How-to | B3, B4, /faceless-videos | todo (definition page; B3 ideas, B4 how-to) |
 | B50 | how-to-make-ugc-ads-with-ai | how to make ugc ads with ai | How-to | /ugc-videos | todo (stays a how-to) |
-| B51 | how-to-make-talking-object-videos | talking object videos | How-to | /3d-character-videos | todo |
+| B51 | how-to-make-talking-object-videos | talking object videos | How-to | /3d-character-videos, B4, T1, T8 | live |
 | B52 | repost-tiktok-to-shorts | how to repost tiktok to youtube shorts | How-to | B29, B22 | todo |
 
 ### Free tools: `/tools/<slug>`
@@ -307,7 +310,7 @@ Registry: `lib/content/tools.ts` (entries with `status: "soon"` already show on 
 | S-3 | `/for` template: `lib/content/audiences.ts` (`kind: "platform" \| "audience"`), `app/for/[slug]`, middleware + sitemap + footer, "By platform" on `/videos` | P, A1–A12 | done 2026-10-29 (`/for` 307s to `/videos` until a hub is worth it) |
 | S-4 | Stats: `Stats` blog category, `lib/content/stats/<topic>.ts`, `<StatGrid>`/`<StatBars>`/`<StatSources>` with copy-citation, `Dataset` JSON-LD | S rows | done 2026-10-29 |
 | S-5 | Refresh: takeaways + sources on the top 10 live pages, 1–2 a week | — | todo |
-| S-6 | PostHog insight for AI referrers (chatgpt.com, perplexity.ai, gemini.google.com, copilot.microsoft.com, claude.ai) | — | todo |
+| S-6 | PostHog insight for AI visitors, filtered by `utm_source` (ChatGPT arrives as `$direct` + `utm_source=chatgpt.com`); query and save link in AEO_PLAN.md §5 | — | todo (user saves the insight) |
 
 ### Compare: vs pages `/compare/creatvid-vs-<x>`
 
@@ -490,3 +493,5 @@ If a day's niche page lacks samples, swap in the next `todo` blog post. Never pu
 | 2026-10-30 | `/blog/would-you-rather-questions` | Blog | would you rather questions |
 | 2026-10-30 | `/videos/would-you-rather` | Niche (live, 1 sample) | would you rather video maker |
 | 2026-11-02 | Faceless mode copy (dashboard, landing, `/faceless-videos`, niche pages, 4 blog posts, `/llms.txt`) | Copy rename | Faceless "Full AI Video" is now "Animated AI Scenes" ("AI Scenes" on compact tags). Ids, URLs and `updatedAt` unchanged (not a material content change) |
+| 2026-11-08 | `/blog/how-to-make-talking-object-videos` | Blog | how to make talking object videos (B51; AEO cluster A) |
+| 2026-11-08 | `/3d-character-videos` | Refresh (AEO) | Key takeaways block + visible "Last updated" (new optional `takeaways` on mode pages, also in `/llms-full.txt`); voice copy updated to pipeline v2 (CreatVid voice vs ElevenLabs voice, Auto length); new talking-object FAQ; guide link to B51. Schedule copy left YouTube-only on purpose (ask before changing) |

@@ -3,15 +3,26 @@ import type { ModePageContent } from "../mode-pages";
 import { COST_60, STARTER_PLAN, n, perMonth } from "@/lib/content/video-costs";
 import { NARRATION_LANGUAGE_COUNT_LABEL as LANGUAGES } from "@/lib/video-script/language-display";
 import { CAPTION_LOOK_COUNT } from "@/lib/captions/styles";
+import { PRUNA_VOICE_LANGUAGES } from "@/lib/replicate/pruna-v2";
+
+/** Languages the CreatVid voice speaks natively (US and UK English count once). */
+const CREATVID_VOICE_LANGUAGES = new Set(PRUNA_VOICE_LANGUAGES.map((l) => l.replace(/ \(.*\)$/, ""))).size;
 
 // Generator family "talking_character", shown to users as 3D character videos (renamed 2026-10-21).
 export const TALKING_CHARACTER_PAGE: ModePageContent = {
   path: "/3d-character-videos",
-  updatedAt: "2026-11-07",
+  updatedAt: "2026-11-08",
   dashboardHref: "/dashboard/create/3d-character",
   breadcrumb: "3D character videos",
   gradientClass: "bg-cv-mode-talking-character",
   ogImage: "3d-character.jpg",
+  takeaways: [
+    "CreatVid makes 3D talking character videos from a text description: an animal, mascot or everyday object speaks your script with lip-sync, captions and music.",
+    "CreatVid has two 3D formats: Talking to camera, one continuous take of the character speaking to the viewer, and Story, an animated short with up to three characters, several scenes and camera motion.",
+    "A CreatVid 3D character video can be 30, 60 or 90 seconds or Auto length, in 9:16, 16:9 or 1:1, at High (768p HD) or Ultra High (1080p).",
+    `The CreatVid voice is spoken by the video model for the tightest lip-sync in ${CREATVID_VOICE_LANGUAGES} languages; an ElevenLabs voice works in all ${LANGUAGES} narration languages and stays identical across a series.`,
+    `A 60-second CreatVid 3D character video uses ${n(COST_60.characterHigh)} credits at High and ${n(COST_60.characterUltra)} at Ultra High; plans start at $${STARTER_PLAN.monthlyPrice}/month for ${n(STARTER_PLAN.credits)} credits.`,
+  ],
   meta: {
     title: "AI 3D Talking Character Video Generator | CreatVid",
     description:
@@ -25,7 +36,6 @@ export const TALKING_CHARACTER_PAGE: ModePageContent = {
       "talking object video AI",
       "AI cartoon character video",
       "AI mascot video",
-      "talking fruit videos",
     ],
   },
   hero: {
@@ -58,8 +68,8 @@ export const TALKING_CHARACTER_PAGE: ModePageContent = {
         display: "cards",
         defaultId: "video",
         options: [
-          { id: "video", label: "Voice from video", hint: "Generated with the clip" },
-          { id: "manual", label: "Manual voiceover", hint: "Pick an ElevenLabs voice" },
+          { id: "video", label: "CreatVid voice", hint: "Spoken by the video model" },
+          { id: "manual", label: "ElevenLabs voice", hint: "Any voice, every language" },
         ],
       },
       {
@@ -74,8 +84,8 @@ export const TALKING_CHARACTER_PAGE: ModePageContent = {
       },
     ],
     aspects: ["9:16", "16:9", "1:1"],
-    durations: ["30s", "60s", "90s"],
-    summary: { voice: "From video", captions: "Hormozi punch", music: "Hook Loop" },
+    durations: ["Auto", "30s", "60s", "90s"],
+    summary: { voice: "CreatVid voice", captions: "Hormozi punch", music: "Hook Loop" },
   },
   showcase: {
     title: "3D talking character video examples",
@@ -124,14 +134,14 @@ export const TALKING_CHARACTER_PAGE: ModePageContent = {
       { tag: "BEAT 2", text: "I've had four coffees and zero meetings went well." },
       { tag: "PUNCH", text: "Anyway, I'm the CEO. Meeting adjourned." },
     ],
-    voices: ["From video", "Avery", "Jordan", "Riley", "Casey"],
+    voices: ["CreatVid voice", "Avery", "Jordan", "Riley", "Casey"],
     prompt: {
       text: "A chaotic 3D capybara CEO in a tiny suit, office background, expressive face, talking straight to camera",
       tags: ["3D animated", "Expressive", "Office", "Close-up"],
     },
     items: [
       { icon: "character", title: "Any character from a prompt", body: "Describe the look, personality and setting. CreatVid generates an image of the character, then animates it speaking." },
-      { icon: "voice", title: "Two ways to voice it", body: `Let the video model generate the voice with the clip (English), or attach a chosen ElevenLabs voice in any of ${LANGUAGES} languages.` },
+      { icon: "voice", title: "Two ways to voice it", body: `The CreatVid voice is spoken by the video model itself for the tightest lip-sync, in ${CREATVID_VOICE_LANGUAGES} languages. Or pick an ElevenLabs voice in any of ${LANGUAGES} languages and keep it across a series.` },
       { icon: "script", title: "Script that lands the joke", body: "Write it yourself or let AI draft a punchy, in-character script with a hook and payoff." },
       { icon: "captions", title: "Word-level captions", body: "Bold, synced captions that make the punchline land even with the sound off." },
       { icon: "lipsync", title: "Expressive lip-sync", body: "Mouth, eyes and body language animated to match the delivery." },
@@ -143,10 +153,10 @@ export const TALKING_CHARACTER_PAGE: ModePageContent = {
   steps: {
     title: "How to make a 3D talking character video",
     lead: "From an idea to a talking, lip-synced 3D character in three steps.",
-    mock: { brief: "A sarcastic cat reviews its owner's cooking", picks: ["From video", "Ultra High", "Hormozi punch", "30s"] },
+    mock: { brief: "A sarcastic cat reviews its owner's cooking", picks: ["CreatVid voice", "Ultra High", "Hormozi punch", "30s"] },
     items: [
       { title: "Describe the character", body: "Who they are, how they look and what they say - or paste the exact script." },
-      { title: "Choose voice and quality", body: "Voice from the video or a picked voice, plus captions, music and format." },
+      { title: "Choose format, voice and quality", body: "Talking to camera or Story, the CreatVid voice or an ElevenLabs voice, plus captions, music and length." },
       { title: "Generate and post", body: "Get a captioned character short, then download it or schedule it to YouTube." },
     ],
   },
@@ -166,6 +176,11 @@ export const TALKING_CHARACTER_PAGE: ModePageContent = {
     title: "Write the bit before you render it",
     lead: "A character video is a joke or a lesson with a face on it. The words decide whether it lands, and these free tools help you get them right.",
     links: [
+      {
+        href: "/blog/how-to-make-talking-object-videos",
+        label: "How to make talking object videos",
+        note: "Pick an object with a built-in complaint, write the bit in five beats, then design and voice the character. With a full 30-second script.",
+      },
       {
         href: "/tools/hook-generator",
         label: "Viral hook generator",
@@ -194,16 +209,20 @@ export const TALKING_CHARACTER_PAGE: ModePageContent = {
       a: "Describe the character and what it says, choose how it's voiced, the quality and format, then press Generate. CreatVid generates a 3D-style image of the character from your description, animates it speaking with lip-sync, then adds captions and music.",
     },
     {
+      q: "How do I make talking fruit or talking object videos?",
+      a: "Pick an object that has an opinion about the viewer, like an alarm clock, a piggy bank or an avocado, and write a 30-second bit in its voice: a hook, a complaint or fact, two beats and a punchline. Describe the object with a face and a setting, choose Talking to camera, and CreatVid animates it speaking your lines. Our talking object guide has a full example script.",
+    },
+    {
       q: "What's the difference between Story and Talking to camera?",
       a: "Story makes an animated short: a cast of up to three characters across several scenes with camera motion, where your main character speaks on camera with lip-sync. Talking to camera is one continuous take of your character speaking straight to the viewer, best for comedy bits, mascots and quick tips. Both cost the same for the same length and quality.",
     },
     {
-      q: "What's the difference between 'voice from video' and 'manual voiceover'?",
-      a: "Voice from video lets the video model generate the speech together with the clip for the most in-character delivery. Manual voiceover uses an ElevenLabs voice you pick and attaches it to the video for a consistent voice across a series.",
+      q: "What's the difference between the CreatVid voice and an ElevenLabs voice?",
+      a: `The CreatVid voice is spoken by the video model while it animates the character, so lip-sync is the tightest, in ${CREATVID_VOICE_LANGUAGES} languages. An ElevenLabs voice comes from the full ElevenLabs library in any of ${LANGUAGES} languages and keeps the exact same voice across a series. Story videos always use one ElevenLabs voice for the main character.`,
     },
     {
       q: "Can I make a recurring character for my brand?",
-      a: "Partly. Each video creates the character fresh from your description, so the same description gives a similar character, not an identical one: colors, proportions and outfit details can drift between videos. For a series, reuse one saved description with fixed details (species, colors, clothing, setting) and pick Manual voiceover with the same voice, so at least the voice stays identical.",
+      a: "Partly. Each video creates the character fresh from your description, so the same description gives a similar character, not an identical one: colors, proportions and outfit details can drift between videos. For a series, reuse one saved description with fixed details (species, colors, clothing, setting) and pick the same ElevenLabs voice every time, so at least the voice stays identical.",
     },
     {
       q: "Can I monetize 3D character videos?",
@@ -215,7 +234,7 @@ export const TALKING_CHARACTER_PAGE: ModePageContent = {
     },
     {
       q: "Can my character speak other languages?",
-      a: `Yes. Pick from ${LANGUAGES} narration languages and attach an ElevenLabs voice; the character is lip-synced to that voice and the captions follow the same language. Voice generated by the video model is English only for now.`,
+      a: `Yes. The CreatVid voice speaks ${CREATVID_VOICE_LANGUAGES} languages natively (including Spanish, French, German, Japanese and Hindi), and an ElevenLabs voice covers all ${LANGUAGES} narration languages. The character is lip-synced to the voice and the captions follow the same language.`,
     },
   ],
   cta: {

@@ -1,6 +1,8 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { keepAlive } from "@/lib/analytics/keep-alive";
+import { captureServerEvent } from "@/lib/analytics/server-capture";
 import type { BillingInterval, BillingPlanId } from "../credits";
 import { dodoClient, dodoConfig, dodoProduct, dodoProducts } from "./config";
 import { validatePaidCycle, validateProduct } from "./validation";
@@ -153,6 +155,19 @@ async function processPayment(paymentId: string) {
   });
   if (error) throw error;
   await recordPaymentState(subscription.subscription_id, payment.payment_id, payment.created_at, true);
+  // Analytics only: runs once per newly granted paid term (renewals included),
+  // is not awaited and never throws, so billing is unaffected.
+  keepAlive(captureServerEvent({
+    distinctId: userId,
+    event: "payment_succeeded",
+    properties: {
+      payment_id: payment.payment_id,
+      plan_id: mapping.planId,
+      billing_interval: mapping.interval,
+      amount_minor: payment.total_amount,
+      currency: String(payment.currency),
+    },
+  }));
 }
 
 export async function processDodoEvent(eventId: string, event: UnwrapWebhookEvent) {

@@ -1,3 +1,4 @@
+import { Takeaways } from "../compare/CompareParts";
 import { Reveal } from "../landing/Reveal";
 import { SpotlightLayer } from "../landing/SpotlightLayer";
 import { Badge } from "../ui/Badge";
@@ -146,6 +147,23 @@ function NicheLink({ slug }: { slug?: string }): React.ReactElement | null {
 }
 
 /* ── Guides and free tools: in-body links to the pages that go deeper ── */
+
+/* ── Key takeaways (optional, quotable summary under the hero) ───────── */
+
+export function ModeTakeaways({ content }: { content: ModePageContent }): React.ReactElement | null {
+  if (!content.takeaways?.length) return null;
+  const updated = new Date(`${content.updatedAt}T00:00:00Z`).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+  return (
+    <section className="px-4 pb-4 sm:px-6 lg:px-10" aria-label="Key takeaways">
+      <Reveal className="mx-auto max-w-content">
+        <Takeaways items={content.takeaways} />
+        <p className="mt-3 text-caption text-cv-text-tertiary">
+          Last updated <time dateTime={content.updatedAt}>{updated}</time>
+        </p>
+      </Reveal>
+    </section>
+  );
+}
 
 export function ModeGuides({ content }: { content: ModePageContent }): React.ReactElement {
   const { guides } = content;

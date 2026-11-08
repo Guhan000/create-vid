@@ -22,6 +22,7 @@ import { TimeZoneShift } from "@/app/components/blog/PostingTimeZone";
 import { StatBars, StatGrid, StatSources } from "@/app/components/blog/StatsBlocks";
 import { StoryPipeline } from "@/app/components/blog/StoryPipeline";
 import { ChatScript, ChatShapes, ChatTimer } from "@/app/components/blog/TextStoryBlocks";
+import { BitTimeline, ObjectExamples } from "@/app/components/blog/TalkingObjectBlocks";
 import { VideoLoop } from "@/app/components/blog/VideoLoop";
 import { WyrBalance, WyrFixes, WyrGames, WyrJump, WyrList, WyrTests } from "@/app/components/blog/WouldYouRatherBlocks";
 import type { MDXComponents } from "mdx/types";
@@ -64,6 +65,7 @@ const components: MDXComponents = {
     </div>
   ),
   AiVerdicts,
+  BitTimeline,
   AlgoTimeline,
   BenchmarkSpread,
   BioFormula,
@@ -106,6 +108,7 @@ const components: MDXComponents = {
   Meme,
   MetadataLedger,
   MotivationShape,
+  ObjectExamples,
   NicheCard,
   ParkourFormats,
   ParkourLayouts,
