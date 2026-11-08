@@ -38,6 +38,7 @@ import { SafeZoneOg, VIDEO_SIZE_FPS, VIDEO_SIZE_FRAMES, VideoSizeCover, type Saf
 import { THUMB_FPS, THUMB_FRAMES, ThumbnailSizeCover, ThumbnailToolOg, type ThumbnailOgProps } from "./ThumbnailCover";
 import { AlternativesOg, STATS_FPS, STATS_FRAMES, ShortsPlatformOg, StatsCover, VsOg, type OgProps, type ShortsOgProps } from "./Oct29Covers";
 import { WYR_FPS, WYR_FRAMES, WouldYouRatherCover, WyrNicheOg, WyrToolOg, type WyrOgProps } from "./WouldYouRatherCover";
+import { TALKING_OBJECTS_FPS, TALKING_OBJECTS_FRAMES, TalkingObjectsCover } from "./TalkingObjectsCover";
 
 const WYR_TOOL_OG: WyrOgProps = {
   eyebrow: "Free tool · No sign-up",
@@ -325,6 +326,7 @@ const BlogRoot: React.FC = () => (
       defaultProps={{ gameplaySrc: "https://media.creatvid.com/gameplay/minecraft/minecraft_1_9-16.mp4" }}
     />
     <Composition id="TextStoryCover" component={TextStoryCover} fps={TEXT_STORY_FPS} width={1280} height={720} durationInFrames={TEXT_STORY_FRAMES} />
+    <Composition id="TalkingObjectsCover" component={TalkingObjectsCover} fps={TALKING_OBJECTS_FPS} width={1280} height={720} durationInFrames={TALKING_OBJECTS_FRAMES} />
     <Composition id="KidsStoryCover" component={KidsStoryCover} fps={KIDS_STORY_FPS} width={1280} height={720} durationInFrames={KIDS_STORY_FRAMES} />
     <Still id="BedtimeStoryOg" component={BedtimeStoryOg} width={1200} height={630} defaultProps={BEDTIME_TOOL_OG} />
     <Still id="KidsStoriesOg" component={MotivationOg} width={1200} height={630} defaultProps={KIDS_STORIES_OG} />

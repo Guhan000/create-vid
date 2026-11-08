@@ -4,7 +4,7 @@
 # lib/content/assets.ts). Output goes to remotion/blog/out/ (git-ignored);
 # upload its contents to R2 as-is.
 #
-# Usage: bash remotion/blog/render.sh [all|reddit|horror|shorts|hooks|faceless|motivation|niches-2|channel-ideas|ideas-posts|oct-11|true-crime|tiktok|oct-15|oct-16|oct-17|oct-18|oct-21|oct-22|oct-23|oct-25|oct-27|vertical-video|thumbnails|oct-29|oct-30]   (default: all)
+# Usage: bash remotion/blog/render.sh [all|reddit|horror|shorts|hooks|faceless|motivation|niches-2|channel-ideas|ideas-posts|oct-11|true-crime|tiktok|oct-15|oct-16|oct-17|oct-18|oct-21|oct-22|oct-23|oct-25|oct-27|vertical-video|thumbnails|oct-29|oct-30|nov-08]   (default: all)
 # Needs internet (fonts, the R2 gameplay clip) and ImageMagick `convert`.
 set -euo pipefail
 
@@ -261,6 +261,12 @@ if [[ "$WHAT" == all || "$WHAT" == oct-30 ]]; then
   convert "$TMP/wyr-tool-og.png" -quality 85 "$DEST/og/tool-would-you-rather-generator.jpg"
   npx remotion still "$ENTRY" WyrNicheOg "$TMP/wyr-niche-og.png"
   convert "$TMP/wyr-niche-og.png" -quality 85 "$DEST/og/niche-would-you-rather.jpg"
+fi
+
+if [[ "$WHAT" == all || "$WHAT" == nov-08 ]]; then
+  video TalkingObjectsCover "$DEST/blog/talking-object-videos/cover.mp4"
+  poster TalkingObjectsCover 0 "$DEST/blog/talking-object-videos/cover.webp"
+  og_from_cover TalkingObjectsCover 0 "$DEST/og/blog-how-to-make-talking-object-videos.jpg"
 fi
 
 find "$DEST" -type f -newer "$ENTRY" -exec ls -lh {} \; 2>/dev/null || find "$DEST" -type f -exec ls -lh {} \;

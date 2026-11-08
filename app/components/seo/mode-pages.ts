@@ -129,6 +129,12 @@ export type ModePageContent = {
     /** `niche`: slug of a /videos/<slug> page, linked from the card while that page is live. */
     items: { title: string; body: string; hook: string; niche?: string }[];
   };
+  /**
+   * Optional "short version" under the hero: 3–5 standalone sentences, each
+   * with a concrete fact and "CreatVid" named in full, so AI answers can quote
+   * any one of them (PSEO_PLAYBOOK §5a). Also listed in /llms-full.txt.
+   */
+  takeaways?: string[];
   /** In-body links to the guides and free tools that go deeper on this mode. */
   guides: { title: string; lead: string; links: { href: string; label: string; note: string }[] };
   faqs: { q: string; a: string }[];

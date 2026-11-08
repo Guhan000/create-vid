@@ -38,6 +38,57 @@ export type BlogPost = {
 
 export const POSTS: BlogPost[] = [
   {
+    slug: "how-to-make-talking-object-videos",
+    title: "How to Make Talking Object Videos With AI",
+    shortTitle: "Talking object videos",
+    description:
+      "Make talking object videos people finish: pick an object with a complaint, write a 5-beat bit, then design and voice it. Full 30-second script included.",
+    dek: "Most tutorials start with which AI tool to use. That's the easy part. This guide starts with what decides whether anyone watches: an object with a point of view and a bit with a punchline. Then it covers the character description, the voice and keeping one character across a series.",
+    category: "How-to",
+    keywords: [
+      "how to make talking object videos",
+      "talking object videos",
+      "talking fruit videos",
+      "ai talking object video",
+      "talking food videos ai",
+    ],
+    author: "author",
+    publishedAt: "2026-11-08",
+    updatedAt: "2026-11-08",
+    readingMinutes: 8,
+    cover: {
+      video: contentAssetUrl("blog/talking-object-videos/cover.mp4"),
+      poster: contentAssetUrl("blog/talking-object-videos/cover.webp"),
+      alt: "Three 3D talking objects made in CreatVid, a piggy bank, a cactus and an avocado, each speaking with captions, next to the five beats of a talking object bit",
+    },
+    ogImage: "blog-how-to-make-talking-object-videos.jpg",
+    tools: ["hook-generator", "words-to-minutes-calculator", "youtube-shorts-script-generator"],
+    modePath: "/3d-character-videos",
+    faqs: [
+      {
+        q: "What app makes talking fruit and object videos?",
+        a: "Any tool that turns a character description and a script into a lip-synced talking clip. Many creators chain an image model, a voice tool, a lip-sync model and an editor. CreatVid's 3D character mode does the character, voice, lip-sync, captions and music in one step from a description and a script.",
+      },
+      {
+        q: "How long should a talking object video be?",
+        a: "30 seconds suits most bits: about 74 spoken words at a typical Shorts pace, enough for a hook, a complaint, one example, a tip and a punchline. Go to 60 seconds only when the object is teaching several steps. If the punchline arrives after people have swiped, the video is too long.",
+      },
+      {
+        q: "How do I keep the same talking object in every video?",
+        a: "Save one character description and reuse it word for word, changing only the setting. Fix one color, one accessory and one expression, and use the same voice every time. AI recreates the character on each video, so small details can drift, but a fixed description and voice keep a series recognizable.",
+      },
+      {
+        q: "What objects work best for talking object videos?",
+        a: "Objects that see something about the viewer's life: an alarm clock, a piggy bank, a phone battery, a fridge or gym gear. Food that people misunderstand works too, like an avocado or sunscreen. If you can say in one sentence what annoys the object, it can carry a video.",
+      },
+    ],
+    cta: {
+      title: "Give your object a voice",
+      lead: "Paste the bit, describe the object, and CreatVid animates it speaking with lip-sync, captions and music.",
+      href: "/dashboard/create/3d-character",
+    },
+  },
+  {
     slug: "would-you-rather-questions",
     title: "120 Would You Rather Questions, Sorted by Mood",
     shortTitle: "Would you rather questions",

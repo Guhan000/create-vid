@@ -3,6 +3,7 @@
 The rulebook for publishing SEO pages: **2 pages a day**, every page good enough to deserve its spot in Google and different enough that it never competes with another CreatVid page.
 
 - What to publish next → [CONTENT_QUEUE.md](CONTENT_QUEUE.md)
+- AI search priorities + monthly ChatGPT answer check → [AEO_PLAN.md](AEO_PLAN.md) (log: [AI_ANSWERS_LOG.md](AI_ANSWERS_LOG.md))
 - Original keyword research → [launch-kit/seo-content-plan.md](../../launch-kit/seo-content-plan.md)
 
 Read this before you create, edit or plan any public SEO page.
@@ -221,7 +222,7 @@ AI engines quote short passages that make sense on their own. Write so any secti
 9. **S-2 Compare layer** (done 2026-10-29, except the best-X MDX blocks): `lib/content/competitors.ts` (+ `competitors/<slug>.ts`), `/compare`, `/compare/[slug]`, `/alternatives/[slug]`, `<CompetitorTable>`/`<PickCard>` MDX blocks, ItemList JSON-LD on Comparisons posts. Drafts are noindex and kept out of the hub, sitemap and llms.txt. Add `/compare` and `/alternatives` to the middleware allowlist.
 10. **S-3 `/for` template** (= item 2, with `kind: "platform" | "audience"`). Done 2026-10-29; `/for` is listed in the middleware allowlist.
 11. **S-4 Stats** (done 2026-10-29): `Stats` blog category, `lib/content/stats/<topic>.ts` + `lib/content/stats.ts` (slug → dataset), `<StatGrid>` / `<StatBars>` / `<StatSources>` with a copy-citation button, `Dataset` JSON-LD.
-12. **S-6 AI-referral tracking:** PostHog insight for chatgpt.com, perplexity.ai, gemini.google.com, copilot.microsoft.com and claude.ai referrers. Review it with Search Console every 2 weeks.
+12. **S-6 AI-referral tracking:** PostHog insight for AI visitors (ChatGPT, Perplexity, Gemini, Copilot, Claude), filtered by `utm_source`, not referring domain: ChatGPT visits arrive as `$direct` with `utm_source=chatgpt.com` (see [AEO_PLAN.md](AEO_PLAN.md) §1, §5). Review it with Search Console every 2 weeks.
 
 ---
 

@@ -137,7 +137,7 @@ export function buildLlmsFullTxt(): string {
     "",
     "## Video generators",
   ];
-  for (const m of MODE_PAGES) out.push(...pageBlock(bare(m.meta.title), m.path, m.meta.description, { updated: m.updatedAt, faqs: m.faqs }));
+  for (const m of MODE_PAGES) out.push(...pageBlock(bare(m.meta.title), m.path, m.meta.description, { updated: m.updatedAt, facts: m.takeaways, faqs: m.faqs }));
 
   if (LIVE_AUDIENCES.length) {
     out.push("", "## Platforms");
