@@ -4,7 +4,7 @@
 # lib/content/assets.ts). Output goes to remotion/blog/out/ (git-ignored);
 # upload its contents to R2 as-is.
 #
-# Usage: bash remotion/blog/render.sh [all|reddit|horror|shorts|hooks|faceless|motivation|niches-2|channel-ideas|ideas-posts|oct-11|true-crime|tiktok|oct-15|oct-16|oct-17|oct-18|oct-21|oct-22|oct-23|oct-25|oct-27|vertical-video|thumbnails|oct-29|oct-30|nov-08]   (default: all)
+# Usage: bash remotion/blog/render.sh [all|reddit|horror|shorts|hooks|faceless|motivation|niches-2|channel-ideas|ideas-posts|oct-11|true-crime|tiktok|oct-15|oct-16|oct-17|oct-18|oct-21|oct-22|oct-23|oct-25|oct-27|vertical-video|thumbnails|oct-29|oct-30|nov-08|nov-10]   (default: all)
 # Needs internet (fonts, the R2 gameplay clip) and ImageMagick `convert`.
 set -euo pipefail
 
@@ -267,6 +267,21 @@ if [[ "$WHAT" == all || "$WHAT" == nov-08 ]]; then
   video TalkingObjectsCover "$DEST/blog/talking-object-videos/cover.mp4"
   poster TalkingObjectsCover 0 "$DEST/blog/talking-object-videos/cover.webp"
   og_from_cover TalkingObjectsCover 0 "$DEST/og/blog-how-to-make-talking-object-videos.jpg"
+fi
+
+if [[ "$WHAT" == all || "$WHAT" == nov-10 ]]; then
+  video RedditIdeasCover "$DEST/blog/reddit-story-ideas/cover.mp4"
+  poster RedditIdeasCover 0 "$DEST/blog/reddit-story-ideas/cover.webp"
+  og_from_cover RedditIdeasCover 0 "$DEST/og/blog-reddit-story-ideas.jpg"
+  npx remotion still "$ENTRY" VsCrayoOg "$TMP/vs-crayo-og.png"
+  convert "$TMP/vs-crayo-og.png" -quality 85 "$DEST/og/compare-creatvid-vs-crayo.jpg"
+  npx remotion still "$ENTRY" CrayoAlternativesOg "$TMP/alt-crayo-og.png"
+  convert "$TMP/alt-crayo-og.png" -quality 85 "$DEST/og/alternatives-crayo.jpg"
+  # Revid refresh (Nov 10 re-check): new names, the Oct 29 files stay as they are.
+  npx remotion still "$ENTRY" VsRevidOg "$TMP/vs-og.png"
+  convert "$TMP/vs-og.png" -quality 85 "$DEST/og/compare-creatvid-vs-revid-v2.jpg"
+  npx remotion still "$ENTRY" RevidAlternativesOg "$TMP/alt-og.png"
+  convert "$TMP/alt-og.png" -quality 85 "$DEST/og/alternatives-revid-v2.jpg"
 fi
 
 find "$DEST" -type f -newer "$ENTRY" -exec ls -lh {} \; 2>/dev/null || find "$DEST" -type f -exec ls -lh {} \;

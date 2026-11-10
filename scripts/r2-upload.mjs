@@ -13,12 +13,16 @@ import { join } from "node:path";
 export const R2_BUCKET = "creat-vid1";
 export const ASSET_BASE = "https://media.creatvid.com/assets";
 
-/** `key` is relative to the bucket's assets/ folder, e.g. "video-genre/mystery.webp". */
-export function putR2Object({ key, file, contentType }) {
+/**
+ * `key` is relative to the bucket's assets/ folder, e.g. "video-genre/mystery.webp".
+ * `cacheControl` is optional; content assets pass the immutable header (PSEO_PLAYBOOK §7).
+ */
+export function putR2Object({ key, file, contentType, cacheControl }) {
   const bin = join(process.cwd(), "node_modules", ".bin", "wrangler");
   const command = existsSync(bin) ? bin : "npx";
   const prefix = existsSync(bin) ? [] : ["wrangler"];
   const args = [...prefix, "r2", "object", "put", `${R2_BUCKET}/assets/${key}`, "--file", file, "--content-type", contentType, "--remote"];
+  if (cacheControl) args.push("--cache-control", cacheControl);
   return new Promise((done) => {
     const child = spawn(command, args, {
       stdio: ["ignore", "pipe", "pipe"],

@@ -25,12 +25,12 @@ export const CREATVID_VS_REVID: VsPage = {
   summary: `Why short-form creators choose CreatVid over Revid: a lower list price, a fixed credit cost per video and review-first posting to YouTube and TikTok.`,
   meta: {
     title: "Revid vs CreatVid: Pricing & Features (2026) | CreatVid",
-    description: `Revid vs CreatVid, checked October 2026: entry prices, Shorts per plan, cost per video, posting and AI labels. Why Shorts creators pick CreatVid.`,
+    description: `Revid vs CreatVid, checked November 2026: entry prices, Shorts per plan, cost per video, posting and AI labels. Why Shorts creators pick CreatVid.`,
     keywords: ["revid vs creatvid", "creatvid vs revid", "revid ai review", "revid ai pricing", "revid vs", "revid.ai alternative comparison"],
   },
-  ogImage: "compare-creatvid-vs-revid.jpg",
+  ogImage: "compare-creatvid-vs-revid-v2.jpg",
   publishedAt: "2026-10-29",
-  updatedAt: "2026-10-29",
+  updatedAt: "2026-11-10",
   hero: {
     title: "CreatVid vs Revid",
     lead: `Both turn a topic into a finished, captioned short video. CreatVid is built only for short-form: four formats, each with its own create flow, a fixed credit price for every video and plans from ${usdPerMonth(starter.monthlyPrice)}. Revid is a broad toolkit of 100+ AI video tools starting at ${usdPerMonth(growth.monthly)}. If Shorts, TikToks and Reels are what you make, CreatVid gets you there for less.`,
@@ -40,7 +40,7 @@ export const CREATVID_VS_REVID: VsPage = {
     them: `Choose Revid only if you need what CreatVid doesn't do: music videos, podcasts, face swaps, videos longer than 90 seconds, posting to Instagram and X, or an API.`,
   },
   takeaways: [
-    `CreatVid starts at ${usdPerMonth(starter.monthlyPrice)} (${usdPerMonth(starter.annualMonthlyPrice)} billed yearly); Revid starts at ${usdPerMonth(growth.monthly)} (${usdPerMonth(growth.yearly)} billed yearly), shown as a discount from $99 (prices checked on October 29, 2026).`,
+    `CreatVid starts at ${usdPerMonth(starter.monthlyPrice)} (${usdPerMonth(starter.annualMonthlyPrice)} billed yearly); Revid starts at ${usdPerMonth(growth.monthly)} (${usdPerMonth(growth.yearly)} billed yearly), shown as a discount from $99 (prices checked on November 10, 2026).`,
     `Every CreatVid video has a fixed credit price from its rate card: a 30-second faceless Short with voice, music and captions is ${n(CREATVID.credits30)} credits, so the ${starter.name} plan makes ${CREATVID.starterVideos30} of them a month.`,
     `CreatVid narrates in ${CREATVID.voiceLanguages} languages; Revid lists ${REVID.voiceLanguages}.`,
     `CreatVid schedules videos to YouTube and TikTok after you approve them, and sets YouTube's altered or synthetic content label on every upload.`,
@@ -52,7 +52,7 @@ export const CREATVID_VS_REVID: VsPage = {
       creatvid: `${usdPerMonth(starter.monthlyPrice)} list price (${starter.name}, ${n(starter.credits)} credits)`,
       them: `${usdPerMonth(growth.monthly)} (${growth.name}, ${n(growth.credits)} credits)`,
       edge: "creatvid",
-      note: "Revid shows $39 as a discount from $99.",
+      note: "Revid shows $39 as a discount from $99. A newer Hobby card is also $39, with no credit count shown.",
     },
     {
       label: "Billed yearly",
@@ -63,7 +63,7 @@ export const CREATVID_VS_REVID: VsPage = {
     {
       label: "Plan steps",
       creatvid: `${CREATVID.plans.length} plans: ${ladder} a month`,
-      them: "$39, then $89 (Elite, offered to subscribers) or $199",
+      them: "$39 (Hobby or Growth), then $89 (Elite, offered to subscribers) or $199",
       edge: "creatvid",
       note: "Smaller steps mean you only pay for the volume you post.",
     },
@@ -187,11 +187,11 @@ export const CREATVID_VS_REVID: VsPage = {
     },
     {
       q: "How much does Revid cost in 2026?",
-      a: `On October 29, 2026, Revid's Growth plan was ${usdPerMonth(growth.monthly)} (${usdPerMonth(growth.yearly)} billed yearly) for ${n(growth.credits)} credits, shown as a discount from $99, and Ultra was $199 for 12,000 credits. Its FAQ also mentions Elite at $89 for 5,000 credits. CreatVid starts at ${usdPerMonth(starter.monthlyPrice)}.`,
+      a: `On November 10, 2026, Revid's Growth plan was ${usdPerMonth(growth.monthly)} (${usdPerMonth(growth.yearly)} billed yearly) for ${n(growth.credits)} credits, shown as a discount from $99, and Ultra was $199 for 12,000 credits. A newer Hobby card is also $39 but shows no credit count, and its FAQ mentions Elite at $89 for 5,000 credits. CreatVid starts at ${usdPerMonth(starter.monthlyPrice)}.`,
     },
     {
       q: "Does Revid have a free plan?",
-      a: `Revid has no free plan, but new accounts get free credits to try video generation without a card. The amount isn't stated on its pricing page. CreatVid has no free plan or trial; its plans start at ${usdPerMonth(starter.monthlyPrice)}, and its ${LIVE_TOOLS.length} free tools need no sign-up.`,
+      a: `Revid has no free paid tier, but a free account, made without a card, gets some free credits to try video generation and can search viral videos. The amount isn't stated on its pricing page. CreatVid has no free plan or trial; its plans start at ${usdPerMonth(starter.monthlyPrice)}, and its ${LIVE_TOOLS.length} free tools need no sign-up.`,
     },
     {
       q: "Can CreatVid post to TikTok and YouTube automatically?",

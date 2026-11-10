@@ -1,4 +1,6 @@
 import type { Source } from "./competitors";
+import { CRAYO_ALTERNATIVES } from "./compare/crayo-alternatives";
+import { CREATVID_VS_CRAYO } from "./compare/creatvid-vs-crayo";
 import { REVID_ALTERNATIVES } from "./compare/revid-alternatives";
 import { CREATVID_VS_REVID } from "./compare/creatvid-vs-revid";
 
@@ -27,6 +29,10 @@ type PageBase = {
   ogImage: string;
   publishedAt: string;
   updatedAt: string;
+  /** Day this page's facts were checked on the competitors' sites. Defaults to COMPETITORS_CHECKED. */
+  checkedAt?: string;
+  /** Dashboard page the "Try CreatVid" buttons open. Defaults to the faceless form. */
+  ctaHref?: string;
   /** Standalone, quotable sentences shown under the hero. */
   takeaways: string[];
   faqs: { q: string; a: string }[];
@@ -63,11 +69,18 @@ export type AlternativesPage = PageBase & {
   picks: string[];
   /** Why CreatVid beats this competitor, shown on CreatVid's card. Each one a checkable fact. */
   creatvidHighlights: string[];
+  /** Lead under "Where CreatVid beats X": name where the competitor is ahead. */
+  edgeLead: string;
+  /** CreatVid page linked from CreatVid's pick card. Defaults to /faceless-videos. */
+  creatvidPath?: string;
   howToChoose: { need: string; pick: string }[];
 };
 
-export const VS_PAGES: VsPage[] = [CREATVID_VS_REVID];
-export const ALTERNATIVES_PAGES: AlternativesPage[] = [REVID_ALTERNATIVES];
+export const VS_PAGES: VsPage[] = [CREATVID_VS_REVID, CREATVID_VS_CRAYO];
+export const ALTERNATIVES_PAGES: AlternativesPage[] = [REVID_ALTERNATIVES, CRAYO_ALTERNATIVES];
+
+/** Default create page for the "Try CreatVid" buttons. */
+export const DEFAULT_COMPARE_CTA = "/dashboard/create/faceless";
 
 export const LIVE_VS_PAGES = VS_PAGES.filter((p) => p.status === "live");
 export const LIVE_ALTERNATIVES_PAGES = ALTERNATIVES_PAGES.filter((p) => p.status === "live");

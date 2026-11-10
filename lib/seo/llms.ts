@@ -165,13 +165,15 @@ export function buildLlmsFullTxt(): string {
   }
 
   if (LIVE_VS_PAGES.length || LIVE_ALTERNATIVES_PAGES.length) {
-    out.push("", "## Comparisons", "", `Competitor facts were checked on each tool's own site on ${COMPETITORS_CHECKED}.`);
+    out.push("", "## Comparisons", "", "Competitor facts were checked on each tool's own site on the date given with each page.");
     for (const p of LIVE_VS_PAGES) {
       const rows = p.rows.map((r) => `${r.label}: CreatVid: ${r.creatvid}. ${p.competitor}: ${r.them}.`);
-      out.push(...pageBlock(p.hero.title, vsPath(p.slug), `${p.verdict.creatvid} ${p.verdict.them}`, { updated: p.updatedAt, facts: [...p.takeaways, ...rows], faqs: p.faqs }));
+      const checked = `Checked ${p.checkedAt ?? COMPETITORS_CHECKED}.`;
+      out.push(...pageBlock(p.hero.title, vsPath(p.slug), `${p.verdict.creatvid} ${p.verdict.them} ${checked}`, { updated: p.updatedAt, facts: [...p.takeaways, ...rows], faqs: p.faqs }));
     }
     for (const p of LIVE_ALTERNATIVES_PAGES) {
-      out.push(...pageBlock(bare(p.meta.title), alternativesPath(p.slug), p.hero.lead, { updated: p.updatedAt, facts: p.takeaways, faqs: p.faqs }));
+      const checked = `Checked ${p.checkedAt ?? COMPETITORS_CHECKED}.`;
+      out.push(...pageBlock(bare(p.meta.title), alternativesPath(p.slug), `${p.hero.lead} ${checked}`, { updated: p.updatedAt, facts: p.takeaways, faqs: p.faqs }));
     }
   }
 

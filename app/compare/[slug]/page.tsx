@@ -6,7 +6,7 @@ import { SourcesList, formatDay } from "../../components/content/SourcesList";
 import { breadcrumbLd, faqLd, publisherLd, serialize, type Crumb } from "../../components/content/json-ld";
 import { contentAssetUrl, contentOgImage } from "@/lib/content/assets";
 import { COMPETITORS_CHECKED } from "@/lib/content/competitors";
-import { VS_PAGES, getVsPage, vsPath, type VsPage } from "@/lib/content/compare";
+import { DEFAULT_COMPARE_CTA, VS_PAGES, getVsPage, vsPath, type VsPage } from "@/lib/content/compare";
 import { ModeGenerateButton } from "../../components/seo/ModeGenerateButton";
 import { SITE_NAME, SITE_URL, isoDateTime } from "@/lib/seo/site";
 import type { Metadata } from "next";
@@ -81,6 +81,8 @@ export default async function VsComparePage({ params }: Props): Promise<React.Re
   if (!page) notFound();
   const { hero, verdict } = page;
   const [left, right] = hero.title.split(" vs ");
+  const checked = page.checkedAt ?? COMPETITORS_CHECKED;
+  const cta = page.ctaHref ?? DEFAULT_COMPARE_CTA;
 
   return (
     <ContentShell jsonLd={pageLd(page)}>
@@ -89,7 +91,7 @@ export default async function VsComparePage({ params }: Props): Promise<React.Re
         <div className="cv-animate-fade-up relative mx-auto max-w-content">
           <Breadcrumbs crumbs={crumbsFor(page)} className="mb-6" />
           <p className="font-mono text-caption text-cv-text-secondary">
-            Checked <time dateTime={COMPETITORS_CHECKED}>{formatDay(COMPETITORS_CHECKED)}</time>
+            Checked <time dateTime={checked}>{formatDay(checked)}</time>
           </p>
           <h1
             id="vs-heading"
@@ -105,7 +107,7 @@ export default async function VsComparePage({ params }: Props): Promise<React.Re
               </p>
               <p className="mt-3 text-body-lg font-medium text-cv-text-primary [text-wrap:pretty]">{verdict.creatvid}</p>
               <div className="mt-5">
-                <ModeGenerateButton href="/dashboard/create/faceless" size="md">
+                <ModeGenerateButton href={cta} size="md">
                   Try CreatVid
                 </ModeGenerateButton>
               </div>
@@ -126,7 +128,7 @@ export default async function VsComparePage({ params }: Props): Promise<React.Re
             <BlockHead
               id="table-heading"
               title={`CreatVid vs ${page.competitor}, feature by feature`}
-              lead={`Every ${page.competitor} fact comes from its own pricing and home pages. Every CreatVid fact comes from our live plans and the product itself.`}
+              lead={`Every ${page.competitor} fact comes from its own website. Every CreatVid fact comes from our live plans and the product itself.`}
             />
             <EdgeTally rows={page.rows} them={page.competitor} />
             <CompareTable rows={page.rows} them={page.competitor} />
@@ -148,14 +150,14 @@ export default async function VsComparePage({ params }: Props): Promise<React.Re
 
           <FaqList faqs={page.faqs} lead={`What people ask when choosing between CreatVid and ${page.competitor}.`} />
 
-          <SourcesList sources={page.sources} checked={COMPETITORS_CHECKED} />
+          <SourcesList sources={page.sources} checked={checked} />
 
           <RelatedCards cards={page.related} />
 
           <ContentCTA
             title="Make your first Short in CreatVid"
             lead="Type a topic, keep the suggested settings or change them, and see the credit cost before you render."
-            href="/dashboard/create/faceless"
+            href={cta}
           />
         </div>
       </div>

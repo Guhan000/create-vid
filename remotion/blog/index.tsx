@@ -36,7 +36,10 @@ import { BIO_FPS, BIO_FRAMES, BioOg, InstagramBioCover, type BioOgProps } from "
 import { TIKTOK_ALGO_FPS, TIKTOK_ALGO_FRAMES, TikTokAlgorithmCover } from "./TikTokAlgorithmCover";
 import { SafeZoneOg, VIDEO_SIZE_FPS, VIDEO_SIZE_FRAMES, VideoSizeCover, type SafeZoneOgProps } from "./VideoSizeCover";
 import { THUMB_FPS, THUMB_FRAMES, ThumbnailSizeCover, ThumbnailToolOg, type ThumbnailOgProps } from "./ThumbnailCover";
-import { AlternativesOg, STATS_FPS, STATS_FRAMES, ShortsPlatformOg, StatsCover, VsOg, type OgProps, type ShortsOgProps } from "./Oct29Covers";
+import { AlternativesOg, STATS_FPS, STATS_FRAMES, ShortsPlatformOg, StatsCover, VsOg, type AlternativesOgProps, type OgProps, type ShortsOgProps, type VsOgProps } from "./Oct29Covers";
+import { REDDIT_IDEAS_FPS, REDDIT_IDEAS_FRAMES, RedditIdeasCover } from "./Nov10Covers";
+import { CRAYO, CREATVID } from "../../lib/content/competitors";
+import { CRAYO_ALTERNATIVES } from "../../lib/content/compare/crayo-alternatives";
 import { WYR_FPS, WYR_FRAMES, WouldYouRatherCover, WyrNicheOg, WyrToolOg, type WyrOgProps } from "./WouldYouRatherCover";
 import { TALKING_OBJECTS_FPS, TALKING_OBJECTS_FRAMES, TalkingObjectsCover } from "./TalkingObjectsCover";
 
@@ -55,17 +58,39 @@ const WYR_NICHE_OG: WyrOgProps = {
 };
 
 const VS_REVID_OG: OgProps = {
-  eyebrow: "Compared Oct 2026",
+  eyebrow: "Compared Nov 2026",
   title: "CreatVid vs Revid",
   accent: "vs",
   subtitle: "Prices, Shorts per plan, formats and posting, checked on each tool's own site.",
 };
 
 const REVID_ALTERNATIVES_OG: OgProps = {
-  eyebrow: "6 tools · Checked Oct 2026",
+  eyebrow: "6 tools · Checked Nov 2026",
   title: "Revid alternatives",
   accent: "alternatives",
   subtitle: "From autopilot channels to Reddit story makers, with prices and what each does best.",
+};
+
+const VS_CRAYO_OG: VsOgProps = {
+  eyebrow: "Compared Nov 2026",
+  title: "CreatVid vs Crayo",
+  accent: "vs",
+  subtitle: "Who writes the story, gameplay, posting and price per video, checked on each tool's own site.",
+  competitor: CRAYO.name,
+  rows: [
+    { label: "Writes the story", us: "From one line", them: "You paste it" },
+    { label: "Posting", us: "Auto-scheduled", them: "Export only" },
+    { label: "Gameplay", us: `${CREATVID.games.length} named games`, them: "Not named" },
+    { label: "Voice languages", us: CREATVID.voiceLanguages, them: "\"Most\"" },
+  ],
+};
+
+const CRAYO_ALTERNATIVES_OG: AlternativesOgProps = {
+  eyebrow: `${CRAYO_ALTERNATIVES.picks.length} tools · Checked Nov 2026`,
+  title: "Crayo alternatives",
+  accent: "alternatives",
+  subtitle: "Reddit story and gameplay video makers, with prices, posting and what each does best.",
+  picks: CRAYO_ALTERNATIVES.picks.filter((slug) => slug !== "creatvid"),
 };
 
 const SHORTS_PLATFORM_OG: ShortsOgProps = {
@@ -351,6 +376,9 @@ const BlogRoot: React.FC = () => (
     <Still id="VsRevidOg" component={VsOg} width={1200} height={630} defaultProps={VS_REVID_OG} />
     <Still id="RevidAlternativesOg" component={AlternativesOg} width={1200} height={630} defaultProps={REVID_ALTERNATIVES_OG} />
     <Still id="ShortsPlatformOg" component={ShortsPlatformOg} width={1200} height={630} defaultProps={SHORTS_PLATFORM_OG} />
+    <Composition id="RedditIdeasCover" component={RedditIdeasCover} fps={REDDIT_IDEAS_FPS} width={1280} height={720} durationInFrames={REDDIT_IDEAS_FRAMES} />
+    <Still id="VsCrayoOg" component={VsOg} width={1200} height={630} defaultProps={VS_CRAYO_OG} />
+    <Still id="CrayoAlternativesOg" component={AlternativesOg} width={1200} height={630} defaultProps={CRAYO_ALTERNATIVES_OG} />
     <Composition id="WouldYouRatherCover" component={WouldYouRatherCover} fps={WYR_FPS} width={1280} height={720} durationInFrames={WYR_FRAMES} />
     <Still id="WyrToolOg" component={WyrToolOg} width={1200} height={630} defaultProps={WYR_TOOL_OG} />
     <Still id="WyrNicheOg" component={WyrNicheOg} width={1200} height={630} defaultProps={WYR_NICHE_OG} />

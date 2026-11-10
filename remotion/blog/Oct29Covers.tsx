@@ -17,7 +17,7 @@ const MONO = loadMono("normal", { weights: ["700"], subsets: ["latin"] }).fontFa
 const CLAMP = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 const ease = (x: number): number => x * x * (3 - 2 * x);
 
-function Backdrop({ glowX = 68 }: { glowX?: number }): React.ReactElement {
+export function Backdrop({ glowX = 68 }: { glowX?: number }): React.ReactElement {
   return (
     <>
       <AbsoluteFill style={{ background: C.bg }} />
@@ -33,7 +33,7 @@ function Backdrop({ glowX = 68 }: { glowX?: number }): React.ReactElement {
   );
 }
 
-function Eyebrow({ children }: { children: React.ReactNode }): React.ReactElement {
+export function Eyebrow({ children }: { children: React.ReactNode }): React.ReactElement {
   return (
     <span
       style={{
@@ -54,7 +54,7 @@ function Eyebrow({ children }: { children: React.ReactNode }): React.ReactElemen
 }
 
 /** Title with one gold word. */
-function Title({ text, accent, size }: { text: string; accent: string; size: number }): React.ReactElement {
+export function Title({ text, accent, size }: { text: string; accent: string; size: number }): React.ReactElement {
   const at = text.indexOf(accent);
   return (
     <div style={{ fontFamily: DISPLAY, fontWeight: 700, fontSize: size, lineHeight: 1.03, letterSpacing: "-0.03em", color: C.text }}>
@@ -161,9 +161,12 @@ function OgFrame({ eyebrow, title, accent, subtitle, children }: OgProps & { chi
 
 const growth = REVID.plans[0];
 
-/** CreatVid vs Revid: four real rows from the comparison table. */
-export const VsOg: React.FC<OgProps> = (props) => {
-  const rows = [
+export type VsOgRow = { label: string; us: string; them: string };
+export type VsOgProps = OgProps & { competitor?: string; rows?: VsOgRow[] };
+
+/** CreatVid vs a competitor: four real rows from the comparison table (Revid's by default). */
+export const VsOg: React.FC<VsOgProps> = ({ competitor = "Revid", rows: given, ...props }) => {
+  const rows = given ?? [
     { label: "Entry price", us: `$${CREATVID.starter.monthlyPrice}/mo`, them: `$${growth.monthly}/mo` },
     { label: "Posts to", us: CREATVID.publishTo.join(" + "), them: `${REVID.publishTo.length} apps` },
     { label: "Video length", us: "30–90 s", them: "Multi-minute" },
@@ -176,7 +179,7 @@ export const VsOg: React.FC<OgProps> = (props) => {
         <div style={{ display: "grid", gridTemplateColumns: "1.1fr 1fr 1fr", padding: "16px 22px", background: C.elevated, fontFamily: MONO, fontWeight: 700, fontSize: 14, letterSpacing: "0.08em", textTransform: "uppercase", color: C.text3 }}>
           <span />
           <span style={{ color: C.accent }}>CreatVid</span>
-          <span>Revid</span>
+          <span>{competitor}</span>
         </div>
         {rows.map((r, i) => (
           <div key={r.label} style={{ display: "grid", gridTemplateColumns: "1.1fr 1fr 1fr", padding: "20px 22px", borderTop: i ? `1px solid ${C.border}` : "none", alignItems: "center" }}>
@@ -190,11 +193,17 @@ export const VsOg: React.FC<OgProps> = (props) => {
   );
 };
 
-/** Revid alternatives: the six picks with their entry prices. */
-export const AlternativesOg: React.FC<OgProps> = (props) => {
+/** Slugs on the Revid alternatives page, in page order after CreatVid. */
+const REVID_PICKS = ["autoshorts", "crayo", "invideo", "faceless-video", "fliki"];
+
+export type AlternativesOgProps = OgProps & { picks?: string[] };
+
+/** An alternatives page: CreatVid plus the page's picks with their entry prices (Revid's by default). */
+export const AlternativesOg: React.FC<AlternativesOgProps> = ({ picks: slugs = REVID_PICKS, ...props }) => {
+  const tools = slugs.map((slug) => OTHER_TOOLS.find((t) => t.slug === slug)).filter((t) => t !== undefined);
   const picks = [
     { name: "CreatVid", price: `$${CREATVID.starter.monthlyPrice}/mo`, ours: true },
-    ...OTHER_TOOLS.map((t) => ({
+    ...tools.map((t) => ({
       name: t.name,
       // No entry price on the site: say "Free plan" only when there really is one.
       price: t.startingPrice ? t.startingPrice.label.replace("/month", "/mo").replace(" per seat", "") : t.freePlan.startsWith("Free") ? "Free plan" : "Price on site",

@@ -20,6 +20,7 @@ import { FeedRules, ForYouTimeline, SignalGroups, SignalStrength, TikTokMyths, T
 import { DayByDay, PostingStartTable, SlotTest, StudyMethods, WhereToLook } from "@/app/components/blog/PostingTimeBlocks";
 import { TimeZoneShift } from "@/app/components/blog/PostingTimeZone";
 import { StatBars, StatGrid, StatSources } from "@/app/components/blog/StatsBlocks";
+import { StoryFormatTable, StoryIdeaList } from "@/app/components/blog/RedditIdeaBlocks";
 import { StoryPipeline } from "@/app/components/blog/StoryPipeline";
 import { ChatScript, ChatShapes, ChatTimer } from "@/app/components/blog/TextStoryBlocks";
 import { BitTimeline, ObjectExamples } from "@/app/components/blog/TalkingObjectBlocks";
@@ -139,6 +140,8 @@ const components: MDXComponents = {
   SourceLadder,
   Step,
   Steps,
+  StoryFormatTable,
+  StoryIdeaList,
   StoryPipeline,
   StudyMethods,
   TensionCurve,

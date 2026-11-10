@@ -47,6 +47,7 @@ const SHORT = { ...FULL, durationSeconds: 30 } as const;
 export const COST_30 = {
   stock: estimateVideoCredits({ family: "faceless", videoType: "stock", ...SHORT }).total,
   movingLow: estimateVideoCredits({ family: "faceless", videoType: "moving", imageQuality: "low", ...SHORT }).total,
+  gameplay: estimateVideoCredits({ family: "gameplay", ...SHORT }).total,
 };
 
 /** Smallest plan whose monthly credits cover `credits`, or null when none does. */

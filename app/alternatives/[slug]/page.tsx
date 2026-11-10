@@ -7,7 +7,7 @@ import { breadcrumbLd, faqLd, publisherLd, serialize, type Crumb } from "../../c
 import { Reveal } from "../../components/landing/Reveal";
 import { contentAssetUrl, contentOgImage } from "@/lib/content/assets";
 import { COMPETITORS_CHECKED, CREATVID, otherTool, usdPerMonth, type Competitor } from "@/lib/content/competitors";
-import { ALTERNATIVES_PAGES, alternativesPath, getAlternativesPage, getVsPage, vsPath, type AlternativesPage } from "@/lib/content/compare";
+import { ALTERNATIVES_PAGES, DEFAULT_COMPARE_CTA, alternativesPath, getAlternativesPage, getVsPage, vsPath, type AlternativesPage } from "@/lib/content/compare";
 import { ModeGenerateButton } from "../../components/seo/ModeGenerateButton";
 import { SITE_NAME, SITE_URL, isoDateTime } from "@/lib/seo/site";
 import { ArrowUpRight, Check, ExternalLink } from "lucide-react";
@@ -50,7 +50,8 @@ type Pick = Competitor & { internal?: string; highlights?: string[] };
 
 /** A pick's card data; CreatVid's card also gets the page's reasons it beats the competitor. */
 function pickFor(slug: string, page?: AlternativesPage): Pick {
-  return slug === "creatvid" ? { ...CREATVID_PICK, highlights: page?.creatvidHighlights } : otherTool(slug);
+  if (slug !== "creatvid") return otherTool(slug);
+  return { ...CREATVID_PICK, internal: page?.creatvidPath ?? CREATVID_PICK.internal, highlights: page?.creatvidHighlights };
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -194,6 +195,9 @@ export default async function AlternativesPageView({ params }: Props): Promise<R
   const picks = page.picks.map((slug) => pickFor(slug, page));
   const vs = vsPath(page.vsSlug);
   const vsPage = getVsPage(page.vsSlug);
+  const checked = page.checkedAt ?? COMPETITORS_CHECKED;
+  const cta = page.ctaHref ?? DEFAULT_COMPARE_CTA;
+  const others = picks.length - 1;
 
   return (
     <ContentShell jsonLd={pageLd(page)}>
@@ -202,7 +206,7 @@ export default async function AlternativesPageView({ params }: Props): Promise<R
         <div className="cv-animate-fade-up relative mx-auto max-w-content">
           <Breadcrumbs crumbs={crumbsFor(page)} className="mb-6" />
           <p className="font-mono text-caption text-cv-text-secondary">
-            Checked <time dateTime={COMPETITORS_CHECKED}>{formatDay(COMPETITORS_CHECKED)}</time> · {picks.length} tools
+            Checked <time dateTime={checked}>{formatDay(checked)}</time> · {picks.length} tools
           </p>
           <h1
             id="alt-heading"
@@ -217,7 +221,7 @@ export default async function AlternativesPageView({ params }: Props): Promise<R
             </p>
             <p className="mt-3 text-body-lg font-medium text-cv-text-primary [text-wrap:pretty]">{page.verdict}</p>
             <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3">
-              <ModeGenerateButton href="/dashboard/create/faceless" size="md">
+              <ModeGenerateButton href={cta} size="md">
                 Try CreatVid
               </ModeGenerateButton>
               <Link href={vs} className="inline-flex items-center gap-1 text-label font-medium text-cv-text-primary underline-offset-4 hover:underline">
@@ -238,7 +242,7 @@ export default async function AlternativesPageView({ params }: Props): Promise<R
               <BlockHead
                 id="edge-heading"
                 title={`Where CreatVid beats ${page.competitor}`}
-                lead={`Checked against ${page.competitor}'s own pricing and home pages. ${page.competitor} is ahead on direct posting to Instagram and X, longer videos, an API and free sign-up credits.`}
+                lead={page.edgeLead}
               />
               <EdgeList rows={vsPage.rows} them={page.competitor} />
               <p className="mt-4 text-body text-cv-text-secondary">
@@ -252,7 +256,7 @@ export default async function AlternativesPageView({ params }: Props): Promise<R
           ) : null}
 
           <section aria-labelledby="glance-heading">
-            <BlockHead id="glance-heading" title={`${page.competitor} alternatives at a glance`} lead="Entry prices as each tool's pricing page showed them, billed monthly." />
+            <BlockHead id="glance-heading" title={`${page.competitor} alternatives at a glance`} lead="Entry prices as each tool's pricing page showed them. The cards below give the billing term and what the plan includes." />
             <div className="cv-scroll-fade-x rounded-lg border border-cv-border">
               <table className="w-full min-w-[720px] text-left text-body">
                 <caption className="sr-only">{page.competitor} alternatives compared</caption>
@@ -311,7 +315,7 @@ export default async function AlternativesPageView({ params }: Props): Promise<R
             <BlockHead
               id="picks-heading"
               title={`The ${picks.length} best ${page.competitor} alternatives`}
-              lead="CreatVid is our product and our top pick for short-form creators. The other five are in no particular order; each has a different strength."
+              lead={`CreatVid is our product and our top pick for short-form creators. The other ${others === 1 ? "one has" : `${others} are in no particular order; each has`} a different strength.`}
             />
             <div className="flex flex-col gap-6">
               {picks.map((p, i) => (
@@ -343,14 +347,14 @@ export default async function AlternativesPageView({ params }: Props): Promise<R
 
           <FaqList faqs={page.faqs} lead={`What people ask when they look for a ${page.competitor} alternative.`} />
 
-          <SourcesList sources={page.sources} checked={COMPETITORS_CHECKED} />
+          <SourcesList sources={page.sources} checked={checked} />
 
           <RelatedCards cards={page.related} />
 
           <ContentCTA
             title="Try the CreatVid way"
             lead="Pick a format, type a topic and see the credit cost before you render. Schedule it to YouTube or TikTok when it's ready."
-            href="/dashboard/create/faceless"
+            href={cta}
           />
         </div>
       </div>

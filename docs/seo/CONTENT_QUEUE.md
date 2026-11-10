@@ -79,6 +79,9 @@ Check here before you create any page. Add the row **when you start writing**, n
 | ai shorts generator | ai youtube shorts generator, youtube shorts maker, ai video generator for youtube shorts, youtube shorts generator, auto post youtube shorts | `/for/youtube-shorts` | live |
 | revid vs creatvid | creatvid vs revid, revid ai review, revid ai pricing, revid vs | `/compare/creatvid-vs-revid` | live (user asked for it 2026-10-29) |
 | revid alternative | revid alternatives, revid ai alternative, apps like revid, sites like revid ai | `/alternatives/revid` | live (user asked for it 2026-10-29) |
+| crayo vs creatvid | creatvid vs crayo, crayo ai review, crayo pricing, crayo vs | `/compare/creatvid-vs-crayo` | live (user asked for it 2026-11-10) |
+| crayo alternative | crayo alternatives, crayo ai alternative, apps like crayo, sites like crayo ai | `/alternatives/crayo` | live (user asked for it 2026-11-10) |
+| reddit story ideas | reddit story ideas for tiktok, aita story ideas, reddit story video ideas, petty revenge story ideas | `/blog/reddit-story-ideas` | live |
 | would you rather questions | funny would you rather questions, would you rather questions for kids, hard would you rather questions, deep would you rather questions, would you rather questions for couples, would you rather questions for work, would you rather questions for teens | `/blog/would-you-rather-questions` | live |
 | would you rather generator | would you rather question generator, random would you rather, would you rather maker, would you rather card maker | `/tools/would-you-rather-generator` | live |
 | would you rather video maker | would you rather video generator, would you rather shorts, ai would you rather video, would you rather tiktok maker | `/videos/would-you-rather` | live |
@@ -263,6 +266,7 @@ No template work needed. Write these while the niche and audience templates are 
 | B50 | how-to-make-ugc-ads-with-ai | how to make ugc ads with ai | How-to | /ugc-videos | todo (stays a how-to) |
 | B51 | how-to-make-talking-object-videos | talking object videos | How-to | /3d-character-videos, B4, T1, T8 | live |
 | B52 | repost-tiktok-to-shorts | how to repost tiktok to youtube shorts | How-to | B29, B22 | todo |
+| B53 | reddit-story-ideas | reddit story ideas | Ideas | /gameplay-videos, V2, AL2, T3, reddit post generator | live (owns "ideas"; the how-to guide keeps the process, /gameplay-videos the generator) |
 
 ### Free tools: `/tools/<slug>`
 
@@ -319,7 +323,7 @@ Every competitor page ships as `draft` and goes live **only after the user appro
 | # | Slug | Primary keyword | Our overlapping mode | Status |
 |---|---|---|---|---|
 | V1 | creatvid-vs-revid | revid vs creatvid | Faceless | live |
-| V2 | creatvid-vs-crayo | crayo vs creatvid | Gameplay / Reddit | blocked (S-2) |
+| V2 | creatvid-vs-crayo | crayo vs creatvid | Gameplay / Reddit | live |
 | V3 | creatvid-vs-autoshorts | autoshorts vs creatvid | Faceless, auto-post | blocked (S-2) |
 | V4 | creatvid-vs-faceless-video | faceless.video vs creatvid | Faceless | blocked (S-2) |
 | V5 | creatvid-vs-invideo | invideo ai vs creatvid | Faceless / stock | blocked (S-2) |
@@ -334,7 +338,7 @@ Every competitor page ships as `draft` and goes live **only after the user appro
 | # | Slug | Primary keyword | Note | Status |
 |---|---|---|---|---|
 | AL1 | revid | revid alternative | was B20 | live |
-| AL2 | crayo | crayo alternative | was B21 | blocked (S-2) |
+| AL2 | crayo | crayo alternative | was B21 | live |
 | AL3 | autoshorts | autoshorts alternative | was B2 | blocked (S-2) |
 | AL4 | invideo | invideo alternative | | blocked (S-2) |
 | AL5 | pictory | pictory alternative | | blocked (S-2) |
@@ -495,3 +499,8 @@ If a day's niche page lacks samples, swap in the next `todo` blog post. Never pu
 | 2026-11-02 | Faceless mode copy (dashboard, landing, `/faceless-videos`, niche pages, 4 blog posts, `/llms.txt`) | Copy rename | Faceless "Full AI Video" is now "Animated AI Scenes" ("AI Scenes" on compact tags). Ids, URLs and `updatedAt` unchanged (not a material content change) |
 | 2026-11-08 | `/blog/how-to-make-talking-object-videos` | Blog | how to make talking object videos (B51; AEO cluster A) |
 | 2026-11-08 | `/3d-character-videos` | Refresh (AEO) | Key takeaways block + visible "Last updated" (new optional `takeaways` on mode pages, also in `/llms-full.txt`); voice copy updated to pipeline v2 (CreatVid voice vs ElevenLabs voice, Auto length); new talking-object FAQ; guide link to B51. Schedule copy left YouTube-only on purpose (ask before changing) |
+| 2026-11-10 | `/compare/creatvid-vs-crayo` | Vs | crayo vs creatvid (AEO cluster B; own `checkedAt` 2026-11-10, CTA to the gameplay form) |
+| 2026-11-10 | `/alternatives/crayo` | Alternatives | crayo alternative (picks: CreatVid, Revid, AutoShorts.ai, Faceless.video, CapCut; OTHER_TOOLS re-checked 2026-11-10: Faceless.video now has prices, Revid + CapCut added) |
+| 2026-11-10 | `/blog/reddit-story-ideas` | Blog | reddit story ideas (48 original premises; each "Make this video" opens `/dashboard/create/gameplay?brief=`) |
+| 2026-11-10 | `/compare/creatvid-vs-revid`, `/alternatives/revid` | Refresh | Re-checked every competitor (COMPETITORS_CHECKED → 2026-11-10): Revid's new $39 Hobby card (no credit count) noted, InVideo Basic now $4/seat billed yearly (no monthly price shown), Fliki lists YouTube publishing on paid plans; new OG files `-v2.jpg` |
+| 2026-11-10 | `/blog/how-to-make-reddit-story-videos`, `/blog/how-to-make-minecraft-parkour-videos` | Copy fix | CreatVid schedules to YouTube **and TikTok** (was YouTube-only); `updatedAt` unchanged (one-line fix) |

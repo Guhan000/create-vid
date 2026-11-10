@@ -38,6 +38,58 @@ export type BlogPost = {
 
 export const POSTS: BlogPost[] = [
   {
+    slug: "reddit-story-ideas",
+    title: "48 Reddit Story Ideas for TikTok & Shorts (Original)",
+    shortTitle: "Reddit story ideas",
+    description:
+      "48 original Reddit story ideas for TikTok and Shorts: AITA, petty revenge, entitled people, TIFU and more, each with an opening line and best gameplay.",
+    dek: "Most lists tell you to copy posts from Reddit, which is the quickest way to get a story channel demonetized. These 48 premises are original, written in the formats viewers binge, and each comes with an opening line and the gameplay that suits it. One click turns any of them into a video.",
+    category: "Ideas",
+    keywords: [
+      "reddit story ideas",
+      "reddit story ideas for tiktok",
+      "aita story ideas",
+      "reddit stories for tiktok",
+      "reddit story video ideas",
+      "petty revenge story ideas",
+    ],
+    author: "author",
+    publishedAt: "2026-11-10",
+    updatedAt: "2026-11-10",
+    readingMinutes: 10,
+    cover: {
+      video: contentAssetUrl("blog/reddit-story-ideas/cover.mp4"),
+      poster: contentAssetUrl("blog/reddit-story-ideas/cover.webp"),
+      alt: "Reddit-style story cards for AITA, petty revenge, TIFU and confession stories, each with an opening line, next to the title 48 Reddit story ideas",
+    },
+    ogImage: "blog-reddit-story-ideas.jpg",
+    tools: ["reddit-post-generator", "hook-generator"],
+    modePath: "/gameplay-videos",
+    faqs: [
+      {
+        q: "Can I use real Reddit stories for my videos?",
+        a: "Only as a starting point. A post belongs to the person who wrote it, and channels that read other people's posts word for word are what YouTube's reused content rules target. Change the names, place and details and write it in your own words, or use an original premise like the 48 in this list.",
+      },
+      {
+        q: "What Reddit stories get the most views?",
+        a: "Stories that give viewers something to judge: AITA, petty revenge and entitled-people stories, where the comments argue about who was wrong. Relationship stories hold attention longest and work well as two parts. Whatever the format, the first sentence has to state the conflict.",
+      },
+      {
+        q: "How long should a Reddit story video be?",
+        a: "45 to 60 seconds suits most AITA and revenge stories, about 110 to 150 spoken words. Short entitled-people and TIFU stories work at 30 to 45 seconds. If a story needs more than 90 seconds, split it into Part 1 and Part 2, with Part 1 ending just before the reveal.",
+      },
+      {
+        q: "What gameplay works best for Reddit stories?",
+        a: "Fast, steady gameplay that never competes with the narration: Subway Surfer for drama and AITA, Minecraft parkour for longer stories and workplace drama, GTA 5 for revenge plots. Keep one game per series so viewers recognize your channel.",
+      },
+    ],
+    cta: {
+      title: "Turn a story idea into a video",
+      lead: "Type a one-line premise, pick the gameplay and a narrator, and CreatVid writes, narrates and captions the story.",
+      href: "/dashboard/create/gameplay",
+    },
+  },
+  {
     slug: "how-to-make-talking-object-videos",
     title: "How to Make Talking Object Videos With AI",
     shortTitle: "Talking object videos",
