@@ -1,4 +1,4 @@
-import { captureServerEvent } from "@/lib/analytics/server-capture";
+import { captureServerEvents } from "@/lib/analytics/server-capture";
 import { VIDEO_PRICE_PER_SECOND } from "@/lib/billing/provider-prices";
 import { computeProviderCost, type ProviderCostInput, type ProviderCostReport } from "@/lib/billing/provider-costs";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -73,13 +73,17 @@ export function providerCostInputFromRow(row: CostRow, jobs: JobRow[]): Provider
 
 /**
  * Measure and store what a completed generation cost us, then report it to
- * PostHog. Best-effort: any failure is logged and swallowed so it can never
- * fail a finished video.
+ * PostHog together with a `video_generation_completed` / `_failed` event.
+ * Best-effort: any failure is logged and swallowed so it can never fail a
+ * finished video. The lifecycle event is still sent when the cost can't be
+ * measured.
  */
 export async function recordGenerationProviderCost(
   generationId: string,
   status: "completed" | "failed" = "completed",
 ): Promise<ProviderCostReport | null> {
+  let costRow: CostRow | null = null;
+  let report: ProviderCostReport | null = null;
   try {
     const supabase = createAdminClient();
     const [{ data: row, error }, { data: jobs, error: jobsError }] = await Promise.all([
@@ -90,34 +94,44 @@ export async function recordGenerationProviderCost(
     ]);
     if (error || !row) throw new Error(error?.message ?? "generation not found");
     if (jobsError) throw new Error(jobsError.message);
-    const costRow = row as unknown as CostRow;
-    const report = computeProviderCost(providerCostInputFromRow(costRow, (jobs ?? []) as JobRow[]));
+    costRow = row as unknown as CostRow;
+    const measured = computeProviderCost(providerCostInputFromRow(costRow, (jobs ?? []) as JobRow[]));
     const { error: updateError } = await supabase.from("video_generations")
-      .update({ provider_cost_usd: report.totalUsd }).eq("id", generationId);
+      .update({ provider_cost_usd: measured.totalUsd }).eq("id", generationId);
     if (updateError) throw new Error(updateError.message);
-    await captureServerEvent({
-      distinctId: costRow.user_id,
-      event: "video_generation_cost",
-      properties: {
-        generation_id: generationId,
-        status,
-        provider_cost_usd: report.totalUsd,
-        credit_cost: costRow.credit_cost,
-        generator_family: costRow.generator_family,
-        video_type: costRow.video_type ?? null,
-        duration_seconds: costRow.duration_seconds,
-        pipeline_version: costRow.pipeline_version ?? 1,
-        rate_version: report.rateVersion,
-        unpriced_models: report.unpricedModels.join(",") || null,
-        ...Object.fromEntries(report.lines.map((line) => [`cost_${line.key}`, line.costUsd])),
-      },
-    });
-    return report;
+    report = measured;
   } catch (error) {
     console.error("Could not record provider cost", {
       generationId,
       error: error instanceof Error ? error.message : String(error),
     });
-    return null;
   }
+  if (!costRow) return report;
+  const shared = {
+    generation_id: generationId,
+    generator_family: costRow.generator_family,
+    video_type: costRow.video_type ?? null,
+    duration_seconds: costRow.duration_seconds,
+    credit_cost: costRow.credit_cost,
+    pipeline_version: costRow.pipeline_version ?? 1,
+  };
+  // Never throws and waits at most a few seconds.
+  await captureServerEvents({
+    distinctId: costRow.user_id,
+    events: [
+      { event: status === "completed" ? "video_generation_completed" : "video_generation_failed", properties: shared },
+      ...(report ? [{
+        event: "video_generation_cost",
+        properties: {
+          ...shared,
+          status,
+          provider_cost_usd: report.totalUsd,
+          rate_version: report.rateVersion,
+          unpriced_models: report.unpricedModels.join(",") || null,
+          ...Object.fromEntries(report.lines.map((line) => [`cost_${line.key}`, line.costUsd])),
+        },
+      }] : []),
+    ],
+  });
+  return report;
 }

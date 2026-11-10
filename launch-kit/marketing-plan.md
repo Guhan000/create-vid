@@ -51,7 +51,7 @@ Templates for every outreach step live in [outreach.md](outreach.md).
 
 ## Before spending on traffic
 
-- [ ] Funnel tracked by source in DataFast: visit → signup → checkout started → paid (UTMs on every link)
+- [ ] Funnel tracked by source in PostHog: visit → signup → checkout started → paid (UTMs on every link)
 - [ ] Abandoned-checkout email works end to end
 - [ ] Landing page: demo video above the fold, real samples, price visible
 - [ ] Decide on a test offer for week 4 (e.g. first month $19, or a cheaper starter plan) in case conversion is low

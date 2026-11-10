@@ -4,8 +4,6 @@ import { DEFAULT_OG_IMAGE, SITE_DESCRIPTION, SITE_NAME, SITE_TITLE, SITE_URL } f
 import type { Metadata, Viewport } from "next";
 import { Hanken_Grotesk, JetBrains_Mono, Noto_Color_Emoji, Space_Grotesk } from "next/font/google";
 import "./globals.css";
-import Script from "next/script";
-
 
 export const viewport: Viewport = {
   themeColor: "#06060A", // design-tokens-ignore: browser chrome color = --cv-bg-deep
@@ -86,14 +84,6 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={`${displayFont.variable} ${bodyFont.variable} ${monoFont.variable} ${flagFont.variable}`}>
-      <head>
-        <Script
-          data-website-id="dfid_meWtFiHOO0S8p8ITKGca8"
-          data-domain="creatvid.com"
-          src="https://datafa.st/js/script.js"
-          strategy="afterInteractive"
-        />
-      </head>
       <body className="antialiased">
         <PostHogIdentity />
         <NavigationTiming />

@@ -247,7 +247,7 @@ test("persist: a clip at or above the minimum completes the row (and records cos
 // ---------- provider cost counts non-Pruna clips ----------
 const cost = await loadScriptModule("lib/video-generations/provider-cost.ts", [{ name: "pc", setup(b) {
   b.onResolve({ filter: /^@\/lib\/(supabase\/admin|analytics\/server-capture)$/ }, (a) => ({ path: a.path, namespace: "mock" }));
-  b.onLoad({ filter: /.*/, namespace: "mock" }, () => ({ contents: "export const createAdminClient = () => ({}); export const captureServerEvent = () => {};", loader: "js" }));
+  b.onLoad({ filter: /.*/, namespace: "mock" }, () => ({ contents: "export const createAdminClient = () => ({}); export const captureServerEvent = () => {}; export const captureServerEvents = () => {};", loader: "js" }));
 } }]);
 test("provider cost: AI Clip models are billed; stock footage still isn't", () => {
   const input = cost.providerCostInputFromRow({ scenes: [

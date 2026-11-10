@@ -30,6 +30,17 @@ ChatGPT traffic is new and growing fast: 0 before the week of 2026-10-25, then 6
 
 **Rule:** grow the topics ChatGPT already trusts us for before starting new ones. Priority: **3D character → gameplay / Reddit story → AI film.**
 
+### Who pays: US first (user, 2026-11-08)
+
+| Country (first visit, 30 days) | Visitors | Logged in | Checkout |
+|---|---|---|---|
+| US | 138 | 12 (9%) | 2 |
+| India | 71 | 20 (28%) | 7 |
+| China | 64 | 0 | 0 (likely bots) |
+| UK | 14 | 1 | 0 |
+
+**3 of the first 4 paying customers are in the US.** India logs in most but doesn't convert to paid. So every page targets **US creators** (writing rules: PSEO_PLAYBOOK §5b). Success is measured as US visitors and US paying users, not total traffic. The US already sends the most visitors; the gap is conversion (9% log in vs 28% for India), so US pages need proof (real samples, clear plans) as much as reach.
+
 ---
 
 ## 2. Topic clusters to build
@@ -69,6 +80,19 @@ Owner: `/ai-film`. **First add it to the keyword map** (it isn't there yet), e.g
 | C-3 | `/blog/ai-short-film-ideas` | Ideas | Genre-by-genre ideas that work in 30–90 seconds |
 | C-4 | Refresh `/ai-film` | Refresh | See §3 |
 
+### US seasonal posts (publish 4–6 weeks before the date)
+
+| Date (2026–27) | Moment | Post idea | Publish by |
+|---|---|---|---|
+| Nov 26, 2026 | Thanksgiving | Thanksgiving video ideas for Shorts and TikTok | as soon as possible |
+| Nov 27 / Nov 30, 2026 | Black Friday / Cyber Monday | Black Friday video ideas for small businesses (UGC + 3D mascot ads) | as soon as possible |
+| Dec 25, 2026 | Christmas | Christmas video ideas (talking ornaments, holiday 3D characters, kids stories) | Nov 20 |
+| Jan 1, 2027 | New Year | New Year's resolution video ideas (fitness, money, habits) | Dec 1 |
+| Feb 14, 2027 | Valentine's Day | Valentine's video ideas (couples would-you-rather, love stories) | Jan 10 |
+| Early Feb 2027 | Super Bowl | Super Bowl Shorts ideas (facts, predictions, food) | Jan 5 |
+
+Seasonal posts get picked up fast by AI search and Google because demand spikes on a known date. Each one links to the matching mode page and at least one tool.
+
 **Pace:** fit these into the normal 2 pages a day; don't add extra. For the next 3 weeks, give these clusters the blog and refresh slots first (pairing rule: publish a supporting page together with its mode-page refresh or a sibling post).
 
 ---
@@ -107,7 +131,7 @@ Keep the name, one-line description and facts identical everywhere (copy them fr
 ### How to run it
 
 - **Tools:** ChatGPT (search on, in a **Temporary chat** so your history doesn't affect the answer), Perplexity, Gemini, and Google (AI Overview).
-- Ask each prompt below **exactly as written**, in a new chat each time.
+- Ask each prompt below **exactly as written**, in a new chat each time. Then ask the 3 most important ones (P1, P4, P9) again with "in the US" added, since US buyers are the target and AI answers can vary by location.
 - For each answer, record **Mentioned?** (Y/N), **Position** (1 = first tool named), **CreatVid URL cited** (if any), and **Competitors named**.
 - Log results in `docs/seo/AI_ANSWERS_LOG.md` (one table per month). Don't edit prompts between months, or results stop being comparable. Add new prompts at the bottom.
 
@@ -155,6 +179,9 @@ P15 checks what AI tools *say* about CreatVid. Fix any wrong fact at the source 
 | Metric | Baseline (Nov 2026) | Goal by Jan 2027 |
 |---|---|---|
 | ChatGPT visitors / 30 days | 236 (140 in the week of 2026-11-01) | 500+ |
+| US visitors / 30 days (all sources) | 138 | 400+ |
+| US visitors who log in | 9% | 20% |
+| US paying users | 3 | 15 |
 | Prompts where CreatVid is mentioned (of 15, ChatGPT) | take baseline 2026-12-01 | +5 |
 | AI-referred paying users / month | measure once the funnel has data | rising |
 | Cluster pages live (A + B + C) | 0 of 10 | 10 |

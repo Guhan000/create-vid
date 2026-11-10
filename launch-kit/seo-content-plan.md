@@ -121,7 +121,7 @@ Mode pages (/faceless-videos, /gameplay-videos, …)  ← main money pages
 - **Metadata:** reuse `lib/seo/site.ts`. Each page gets its own title and description, a canonical URL, an OG image, and JSON-LD (`Article`, `SoftwareApplication`, `FAQPage`, `BreadcrumbList`).
 - **AI tool API:** `app/api/tools/[tool]/route.ts`. Uses `gpt-4o-mini`, IP rate limit (small Supabase table or in-memory + Cloudflare), Turnstile after the first run, and a cap on max tokens.
 - **Handoff:** CTA links to `/auth?next=/dashboard/create/faceless&topic=…` (or a script ID) so the work carries over after sign-up.
-- **Tracking:** DataFast events `tool_used`, `tool_cta_click` and `signup_from_tool`, plus UTMs on internal CTAs, so each tool's sign-ups are measurable.
+- **Tracking:** PostHog events `tool_used`, `tool_cta_click` and `signup_from_tool`, plus UTMs on internal CTAs, so each tool's sign-ups are measurable.
 
 ---
 
