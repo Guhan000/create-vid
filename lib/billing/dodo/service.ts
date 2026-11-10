@@ -1,9 +1,7 @@
 import "server-only";
-import { cookies } from "next/headers";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { keepAlive } from "@/lib/analytics/keep-alive";
-import { captureServerEvent } from "@/lib/analytics/server-capture";
 import type { BillingInterval, BillingPlanId } from "../credits";
+import { trackPaymentSucceeded } from "./analytics";
 import { dodoClient, dodoConfig, dodoProduct, dodoProducts } from "./config";
 import { validatePaidCycle, validateProduct } from "./validation";
 import { retrieveSubscription, recordPaymentState, syncSubscription } from "./subscription";
@@ -56,7 +54,6 @@ export async function createDodoCheckout(user: { id: string; email?: string }, p
     }
     return safeDodoUrl(attempt.checkout_url);
   }
-  const datafastVisitorId = (await cookies()).get("datafast_visitor_id")?.value;
   const session = await client.checkoutSessions.create({
     product_cart: [{ product_id: mapping.productId, quantity: 1 }],
     customer: { customer_id: customerId },
@@ -67,7 +64,6 @@ export async function createDodoCheckout(user: { id: string; email?: string }, p
       user_id: user.id,
       plan_id: planId,
       billing_interval: interval,
-      ...(datafastVisitorId ? { datafast_visitor_id: datafastVisitorId } : {}),
     },
     return_url: `${config.origin}/dashboard/billing?billing=confirming`,
     cancel_url: `${config.origin}/dashboard/billing?billing=cancelled`,
@@ -137,6 +133,8 @@ async function processPayment(paymentId: string) {
   const { subscription, userId } = await retrieveSubscription(payment.subscription_id);
   if (await applyUpgradePayment(payment, subscription, userId)) {
     await recordPaymentState(subscription.subscription_id, payment.payment_id, payment.created_at, true);
+    // Analytics only; never throws. Repeat deliveries collapse in PostHog.
+    trackPaymentSucceeded(payment, subscription, userId, true);
     return;
   }
   const { data: existing, error: existingError } = await db.from("billing_paid_terms").select("id").eq("provider", provider).eq("payment_reference", paymentId).maybeSingle();
@@ -155,19 +153,9 @@ async function processPayment(paymentId: string) {
   });
   if (error) throw error;
   await recordPaymentState(subscription.subscription_id, payment.payment_id, payment.created_at, true);
-  // Analytics only: runs once per newly granted paid term (renewals included),
-  // is not awaited and never throws, so billing is unaffected.
-  keepAlive(captureServerEvent({
-    distinctId: userId,
-    event: "payment_succeeded",
-    properties: {
-      payment_id: payment.payment_id,
-      plan_id: mapping.planId,
-      billing_interval: mapping.interval,
-      amount_minor: payment.total_amount,
-      currency: String(payment.currency),
-    },
-  }));
+  // Analytics only: once per paid term (renewals included), not awaited and
+  // never throws, so billing is unaffected.
+  trackPaymentSucceeded(payment, subscription, userId, false);
 }
 
 export async function processDodoEvent(eventId: string, event: UnwrapWebhookEvent) {

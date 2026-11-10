@@ -139,6 +139,20 @@ Before publishing a niche or audience page, compare its unique text with the 3 c
 - **Policy-safe:** respect platform rules (YouTube's inauthentic-content policy, copyright, Reddit posts rewritten not copied). Never advise anything that gets users banned.
 - **Dates:** `updatedAt` changes only when the content materially changes.
 
+### 5b. Audience: US creators first (user, 2026-11-08)
+
+Every blog post, tool and page is written for a **US creator** first. 3 of the first 4 paying customers are in the US, and US creators earn the most per view, so they buy. Other English-speaking readers still get a useful page; nothing should exclude them.
+
+- **Language:** US English spelling and phrasing ("color", "favorite", "math", "apartment"), US idioms and humor.
+- **Money:** USD only. Pay and earnings figures use US rates first (US RPM, TikTok Creator Rewards in the US), with other countries as a note when a source gives them.
+- **Examples and names:** US cities, schools, holidays, sports and everyday life (rent, 401k, Thanksgiving, prom, Super Bowl). No India-, UK- or EU-specific examples unless the topic is about them.
+- **Platform rules:** state the US version of a rule first (program eligibility, age limits, disclosure, Made for Kids/COPPA). Say when a rule differs outside the US.
+- **Times:** posting times in US Eastern and Pacific ("7 p.m. ET / 4 p.m. PT"). Dates written US style (November 26, 2026).
+- **Units:** US units first (°F, miles, pounds), metric in brackets when it helps.
+- **Seasonal calendar:** plan US seasonal posts 4–6 weeks ahead (§3b in AEO_PLAN.md): Thanksgiving, Black Friday/Cyber Monday, Christmas, New Year, Valentine's Day, Super Bowl, back to school, July 4, Halloween.
+- **Tools:** default inputs, examples and presets assume a US user (USD, US platforms' limits, ET time zone in converters).
+- **Existing pages:** bring them in line when they're next refreshed (a refresh slot in §3), starting with the pages that get the most traffic.
+
 ### 5a. Writing for AI citation (ChatGPT, Perplexity, Google AI Overviews)
 
 AI engines quote short passages that make sense on their own. Write so any section can be lifted out and still be right and credited.

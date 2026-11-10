@@ -7,7 +7,7 @@
 > Submit-page paths below weren't individually opened. If one 404s, use the site's "Submit" link from its homepage.
 
 **UTM convention:** `https://creatvid.com/?utm_source=<directory>&utm_medium=directory&utm_campaign=launch`
-e.g. `?utm_source=producthunt&utm_medium=directory&utm_campaign=launch`. DataFast will attribute signups.
+e.g. `?utm_source=producthunt&utm_medium=directory&utm_campaign=launch`. PostHog will attribute signups.
 
 ---
 
@@ -128,7 +128,7 @@ e.g. `?utm_source=producthunt&utm_medium=directory&utm_campaign=launch`. DataFas
 | **Launch day +1** | Show HN, Indie Hackers post. |
 | **Week 1** | Tier 2 AI directories (#6–12), 2–3 per day. |
 | **Week 2** | AlternativeTo (+ suggest on competitor pages), Trustpilot, BetaList. Start asking users for G2/Trustpilot reviews. |
-| **Week 3+** | Check tracker, chase pending listings, compare DataFast signups by `utm_source`. |
+| **Week 3+** | Check tracker, chase pending listings, compare PostHog signups by `utm_source`. |
 
 ---
 
