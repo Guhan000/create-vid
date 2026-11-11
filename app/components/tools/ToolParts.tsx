@@ -22,7 +22,7 @@ import { ThumbnailPreview } from "./thumbnail/ThumbnailPreview";
 import { WyrPreview } from "./would-you-rather/WyrPreview";
 import { DEFAULT_POST } from "./reddit-post/presets";
 import { toolPath, type ToolEntry } from "@/lib/content/tools";
-import { Activity, AlignLeft, ArrowUpRight, Calculator, Clapperboard, FileText, Frame, Hash, Heading, ImageIcon, Lightbulb, MessageSquareText, MessagesSquare, Moon, Split, TextQuote, Timer, UserRound, Zap } from "lucide-react";
+import { Activity, AlignLeft, ArrowUpRight, BookOpen, Calculator, CirclePlay, Clapperboard, FileText, Frame, Hash, Heading, ImageIcon, Lightbulb, MessageSquareText, MessagesSquare, Moon, Split, TextQuote, Timer, UserRound, Zap } from "lucide-react";
 import Link from "next/link";
 
 const ICONS = {
@@ -44,6 +44,8 @@ const ICONS = {
   frame: Frame,
   image: ImageIcon,
   split: Split,
+  play: CirclePlay,
+  book: BookOpen,
 } as const;
 
 export function ToolIcon({ icon }: { icon: ToolEntry["icon"] }): React.ReactElement {

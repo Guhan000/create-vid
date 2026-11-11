@@ -331,6 +331,10 @@ export default function BedtimeStoryGeneratorPage(): React.ReactElement {
               <Link href={toolPath("youtube-shorts-script-generator")} className="text-cv-text-secondary underline-offset-4 hover:text-cv-text-primary hover:underline">
                 Shorts script generator
               </Link>
+              {" · "}
+              <Link href={toolPath("ai-story-generator")} className="text-cv-text-secondary underline-offset-4 hover:text-cv-text-primary hover:underline">
+                Stories for teens and adults
+              </Link>
             </p>
           </ContentCTA>
         </div>

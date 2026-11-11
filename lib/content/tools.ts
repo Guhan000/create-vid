@@ -18,7 +18,7 @@ export type ToolEntry = {
   /** Last material change to the page (YYYY-MM-DD), used as the sitemap lastmod. Live tools only. */
   updatedAt?: string;
   /** Lucide icon name used by ToolIcon. */
-  icon: "reddit" | "script" | "hook" | "calculator" | "message" | "idea" | "title" | "timer" | "moon" | "hash" | "film" | "caption" | "pulse" | "align" | "user" | "frame" | "image" | "split";
+  icon: "reddit" | "script" | "hook" | "calculator" | "message" | "idea" | "title" | "timer" | "moon" | "hash" | "film" | "caption" | "pulse" | "align" | "user" | "frame" | "image" | "split" | "play" | "book";
 };
 
 export const TOOLS: ToolEntry[] = [
@@ -203,6 +203,25 @@ export const TOOLS: ToolEntry[] = [
     status: "live",
     runsOnServer: true,
     icon: "split",
+  },
+  {
+    slug: "youtube-money-calculator",
+    updatedAt: "2026-11-11",
+    name: "YouTube Money Calculator",
+    summary: "Estimate long-video ad earnings from your views, niche, viewers' countries and the time of year, with 2026 RPMs and a Partner Program check.",
+    category: "Channel growth",
+    status: "live",
+    icon: "play",
+  },
+  {
+    slug: "ai-story-generator",
+    updatedAt: "2026-11-11",
+    name: "AI Story Generator",
+    summary: "An original short story in any genre, from a one-minute narration to a 1,500-word read, built on a five-beat plot with the ending you pick.",
+    category: "Writing",
+    status: "live",
+    runsOnServer: true,
+    icon: "book",
   },
 ];
 

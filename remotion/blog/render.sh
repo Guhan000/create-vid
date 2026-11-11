@@ -4,7 +4,7 @@
 # lib/content/assets.ts). Output goes to remotion/blog/out/ (git-ignored);
 # upload its contents to R2 as-is.
 #
-# Usage: bash remotion/blog/render.sh [all|reddit|horror|shorts|hooks|faceless|motivation|niches-2|channel-ideas|ideas-posts|oct-11|true-crime|tiktok|oct-15|oct-16|oct-17|oct-18|oct-21|oct-22|oct-23|oct-25|oct-27|vertical-video|thumbnails|oct-29|oct-30|nov-08|nov-10]   (default: all)
+# Usage: bash remotion/blog/render.sh [all|reddit|horror|shorts|hooks|faceless|motivation|niches-2|channel-ideas|ideas-posts|oct-11|true-crime|tiktok|oct-15|oct-16|oct-17|oct-18|oct-21|oct-22|oct-23|oct-25|oct-27|vertical-video|thumbnails|oct-29|oct-30|nov-08|nov-10|nov-11]   (default: all)
 # Needs internet (fonts, the R2 gameplay clip) and ImageMagick `convert`.
 set -euo pipefail
 
@@ -282,6 +282,13 @@ if [[ "$WHAT" == all || "$WHAT" == nov-10 ]]; then
   convert "$TMP/vs-og.png" -quality 85 "$DEST/og/compare-creatvid-vs-revid-v2.jpg"
   npx remotion still "$ENTRY" RevidAlternativesOg "$TMP/alt-og.png"
   convert "$TMP/alt-og.png" -quality 85 "$DEST/og/alternatives-revid-v2.jpg"
+fi
+
+if [[ "$WHAT" == all || "$WHAT" == nov-11 ]]; then
+  npx remotion still "$ENTRY" YouTubeMoneyOg "$TMP/yt-money-og.png"
+  convert "$TMP/yt-money-og.png" -quality 85 "$DEST/og/tool-youtube-money-calculator.jpg"
+  npx remotion still "$ENTRY" StoryToolOg "$TMP/story-og.png"
+  convert "$TMP/story-og.png" -quality 85 "$DEST/og/tool-ai-story-generator.jpg"
 fi
 
 find "$DEST" -type f -newer "$ENTRY" -exec ls -lh {} \; 2>/dev/null || find "$DEST" -type f -exec ls -lh {} \;

@@ -222,6 +222,13 @@ export default async function ShortsMoneyCalculatorPage({ searchParams }: { sear
                   <li>Views from before you joined the program and accepted the Shorts module.</li>
                   <li>YouTube Premium revenue, memberships, Super Thanks, Shopping and sponsors.</li>
                   <li>
+                    Long videos, which earn from their own ads at a much higher rate. The{" "}
+                    <Link href={toolPath("youtube-money-calculator")} className="text-cv-text-primary underline-offset-4 hover:underline">
+                      YouTube money calculator
+                    </Link>{" "}
+                    estimates those by niche.
+                  </li>
+                  <li>
                     Other apps. TikTok pays on different rules, worked out by the{" "}
                     <Link href={toolPath("tiktok-money-calculator")} className="text-cv-text-primary underline-offset-4 hover:underline">
                       TikTok money calculator

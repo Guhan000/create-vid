@@ -63,7 +63,7 @@ export const POSTS: BlogPost[] = [
       alt: "Reddit-style story cards for AITA, petty revenge, TIFU and confession stories, each with an opening line, next to the title 48 Reddit story ideas",
     },
     ogImage: "blog-reddit-story-ideas.jpg",
-    tools: ["reddit-post-generator", "hook-generator"],
+    tools: ["reddit-post-generator", "hook-generator", "ai-story-generator"],
     modePath: "/gameplay-videos",
     faqs: [
       {
@@ -1420,7 +1420,7 @@ export const POSTS: BlogPost[] = [
       alt: "A Short's engaged view counter climbs while a payout statement splits the ad pool down to the creator's 45%",
     },
     ogImage: "blog-how-much-does-youtube-pay-for-shorts.jpg",
-    tools: ["youtube-shorts-money-calculator"],
+    tools: ["youtube-shorts-money-calculator", "youtube-money-calculator"],
     modePath: "/faceless-videos",
     faqs: [
       {
@@ -1475,7 +1475,7 @@ export const POSTS: BlogPost[] = [
       alt: "Horror story opening lines typing out one by one on a dark screen",
     },
     ogImage: "blog-horror-story-ideas.jpg",
-    tools: ["reddit-post-generator"],
+    tools: ["reddit-post-generator", "ai-story-generator"],
     modePath: "/faceless-videos",
     faqs: [
       {

@@ -38,6 +38,7 @@ import { SafeZoneOg, VIDEO_SIZE_FPS, VIDEO_SIZE_FRAMES, VideoSizeCover, type Saf
 import { THUMB_FPS, THUMB_FRAMES, ThumbnailSizeCover, ThumbnailToolOg, type ThumbnailOgProps } from "./ThumbnailCover";
 import { AlternativesOg, STATS_FPS, STATS_FRAMES, ShortsPlatformOg, StatsCover, VsOg, type AlternativesOgProps, type OgProps, type ShortsOgProps, type VsOgProps } from "./Oct29Covers";
 import { REDDIT_IDEAS_FPS, REDDIT_IDEAS_FRAMES, RedditIdeasCover } from "./Nov10Covers";
+import { StoryToolOg, YouTubeMoneyOg, type ToolOgProps as Nov11OgProps } from "./Nov11Covers";
 import { CRAYO, CREATVID } from "../../lib/content/competitors";
 import { CRAYO_ALTERNATIVES } from "../../lib/content/compare/crayo-alternatives";
 import { WYR_FPS, WYR_FRAMES, WouldYouRatherCover, WyrNicheOg, WyrToolOg, type WyrOgProps } from "./WouldYouRatherCover";
@@ -261,6 +262,20 @@ const BIBLE_STORIES_OG: MotivationOgProps = {
   badge: "60s · 9:16",
 };
 
+const YOUTUBE_MONEY_OG: Nov11OgProps = {
+  eyebrow: "Free tool · 2026 RPM by niche",
+  title: "YouTube money calculator",
+  accent: "money",
+  subtitle: "Long-video ad earnings from your views, niche, viewers' countries and the time of year.",
+};
+
+const STORY_TOOL_OG: Nov11OgProps = {
+  eyebrow: "Free tool · No sign-up",
+  title: "AI story generator",
+  accent: "story",
+  subtitle: "Original short stories in 10 genres, from a 1-minute narration to a 1,500-word read.",
+};
+
 const WORDS_TIMER_OG: WordsTimerOgProps = {
   eyebrow: "Free tool · No sign-up",
   title: "Words to minutes calculator",
@@ -382,6 +397,8 @@ const BlogRoot: React.FC = () => (
     <Composition id="WouldYouRatherCover" component={WouldYouRatherCover} fps={WYR_FPS} width={1280} height={720} durationInFrames={WYR_FRAMES} />
     <Still id="WyrToolOg" component={WyrToolOg} width={1200} height={630} defaultProps={WYR_TOOL_OG} />
     <Still id="WyrNicheOg" component={WyrNicheOg} width={1200} height={630} defaultProps={WYR_NICHE_OG} />
+    <Still id="YouTubeMoneyOg" component={YouTubeMoneyOg} width={1200} height={630} defaultProps={YOUTUBE_MONEY_OG} />
+    <Still id="StoryToolOg" component={StoryToolOg} width={1200} height={630} defaultProps={STORY_TOOL_OG} />
   </>
 );
 
