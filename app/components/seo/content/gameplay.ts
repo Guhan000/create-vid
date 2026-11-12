@@ -28,7 +28,7 @@ export const GAMEPLAY_PAGE: ModePageContent = {
     ],
   },
   hero: {
-    title: "Reddit story videos over gameplay, made by AI",
+    title: "Gameplay Videos in all formats, made by AI",
     accent: "Reddit story",
     lead:
       "Paste a story or a one-line idea. CreatVid writes or tightens the script, narrates it and lays word-by-word captions over a licensed clip from Minecraft, Subway Surfer, Temple Run, GTA 5 or Steep Surfing. 9:16, at 30, 60 or 90 seconds.",

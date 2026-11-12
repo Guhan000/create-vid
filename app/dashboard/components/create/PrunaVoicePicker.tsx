@@ -70,14 +70,16 @@ export function PrunaVoicePicker({
                 title={voice.name}
                 description={voice.style}
                 meta={voice.gender}
-                className="w-full pr-12"
+                // Room on the right for the play button and, to its right, the
+                // selected tick (OptionCard pins it to the top-right corner).
+                className="w-full pr-[5.5rem]"
               />
               <button
                 type="button"
                 onClick={() => togglePreview(voice.name)}
                 aria-label={playing === voice.name ? `Pause ${voice.name} preview` : `Play ${voice.name} preview`}
                 className={cn(
-                  "absolute right-2 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-full border border-cv-border bg-cv-bg-elevated text-cv-text-secondary transition-colors duration-fast hover:text-cv-text-primary",
+                  "cv-hit absolute right-12 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-full border border-cv-border bg-cv-bg-elevated text-cv-text-secondary transition-colors duration-fast hover:text-cv-text-primary",
                   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
                 )}
               >
