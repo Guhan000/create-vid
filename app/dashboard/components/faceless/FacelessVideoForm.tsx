@@ -15,15 +15,12 @@ import {
   type FullAiQualityId,
   type ImageQualityId,
   MUSIC_LIBRARY,
-  MUSIC_MOODS,
   MUSIC_NONE_ID,
   musicPreviewUrl,
   MUSIC_PREVIEW_SECONDS,
   type AspectRatioId,
   type CaptionSettings,
   type DurationSecondsId,
-  type MusicIntensity,
-  type MusicMood,
   type MusicSettings,
   type MusicTrack,
   type TransformPresetId,
@@ -46,7 +43,7 @@ import {
   getGameplayGameById,
   type GameplayGameId,
 } from "@/lib/gameplay/catalog";
-import { estimateVideoCredits } from "@/lib/billing/credits";
+import { aiMusicCredits, estimateVideoCredits } from "@/lib/billing/credits";
 import { MAX_VIDEO_PROMPT_LENGTH } from "@/lib/video-script/limits";
 import {
   NarrationLanguageBar,
@@ -54,7 +51,6 @@ import {
 } from "@/app/dashboard/components/create/NarrationLanguage";
 import { VoiceDeliveryField } from "./VoiceDeliveryField";
 import { VOICE_DELIVERY_STYLES, type VoiceDeliveryStyle } from "@/lib/elevenlabs/delivery-style";
-import { MusicDirectionFields } from "./MusicDirectionFields";
 import { availableVoiceChoice } from "@/lib/elevenlabs/voice-catalog-choice";
 import { CaptionPickerContent } from "@/app/dashboard/components/create/CaptionPickerContent";
 import { captionSettingsSummaryV2 } from "@/app/dashboard/components/create/caption-summary-v2";
@@ -83,7 +79,9 @@ import {
 } from "@/app/dashboard/components/create/ui";
 import { useCreditBalance } from "@/app/dashboard/components/create/useCreditBalance";
 import { usePipelineVersion } from "@/app/dashboard/components/create/usePipelineVersion";
-import { MusicSourceField } from "@/app/dashboard/components/create/MusicSourceField";
+import { MusicPicker } from "@/app/dashboard/components/create/MusicPicker";
+import { MusicCardPreview } from "@/app/dashboard/components/create/MusicCardPreview";
+import { musicSelectionSummary } from "@/lib/music/ai-styles";
 import {
   ToggleRow,
   TransitionPresetGrid,
@@ -101,7 +99,6 @@ import { estimateAutoDuration } from "@/app/dashboard/create/shared/estimate-dur
 import { GENRE_CHOICE_COUNT, GenrePicker } from "@/app/dashboard/components/create/GenrePicker";
 import {
   motionPreviewIdFor,
-  trackArtClass,
   transformPreviewMedia,
   transitionPreviewMedia,
   transitionPreviewSrc,
@@ -111,7 +108,6 @@ import { genreSuggestsTrack, getVideoGenre, type VideoGenreChoice } from "@/lib/
 import { captureEvent } from "@/lib/analytics/track";
 import { dashboardAssetUrl } from "@/app/dashboard/components/create/dashboard-assets";
 import {
-  ChevronDown,
   Loader2,
   Pause,
   Play,
@@ -187,13 +183,6 @@ function persistRecentVoiceIds(ids: string[]): void {
     // ignore quota / private-mode errors
   }
 }
-
-const INTENSITY_LABEL: Record<MusicIntensity, string> = {
-  low: "Soft",
-  mid: "Steady",
-  high: "Driving",
-};
-
 
 /** Option row inside pickers: quiet at rest, gold ring + check (RowCheck) when chosen. */
 function voiceRowClass(selected: boolean): string {
@@ -391,8 +380,6 @@ export function FacelessVideoForm({
   const [voiceCatalogError, setVoiceCatalogError] = useState<string | null>(null);
   const [voiceRefreshKey, setVoiceRefreshKey] = useState(0);
   const [recentVoiceIds, setRecentVoiceIds] = useState<string[]>([]);
-  const [musicMoodFilter, setMusicMoodFilter] = useState<"all" | MusicMood>("all");
-  const [musicSearch, setMusicSearch] = useState("");
   const [activeMusicId, setActiveMusicId] = useState<string | null>(null);
   const [musicPreviewLoadingId, setMusicPreviewLoadingId] = useState<string | null>(null);
   const [musicPreviewError, setMusicPreviewError] = useState<string | null>(null);
@@ -835,39 +822,14 @@ export function FacelessVideoForm({
     return out;
   }, [recentVoiceIds, voiceOptions]);
 
-  const availableMusicMoods = useMemo<MusicMood[]>(
-    () =>
-      MUSIC_MOODS.filter((mood) => MUSIC_LIBRARY.some((track) => track.mood === mood)),
-    [],
-  );
-  const filteredMusicTracks = useMemo(() => {
-    const q = musicSearch.trim().toLowerCase();
-    return MUSIC_LIBRARY.filter((track) => {
-      if (musicMoodFilter !== "all" && track.mood !== musicMoodFilter) {
-        return false;
-      }
-      if (!q) return true;
-      const hay = [
-        track.title,
-        track.mood,
-        track.description,
-        track.intensity,
-        String(track.bpm),
-        ...track.tags,
-      ]
-        .join(" ")
-        .toLowerCase();
-      return hay.includes(q);
-    });
-  }, [musicMoodFilter, musicSearch]);
-  // v2 genre hint: tracks that fit the picked genre are marked and listed first.
+  // v2 genre hint: tracks and styles that fit the picked genre are marked Suggested.
   const musicGenre = isPipelineV2 && !isGameplay && (videoType === "moving" || videoType === "full_ai") ? genre : null;
-  const orderedMusicTracks = useMemo(() => {
-    if (!musicGenre || musicGenre === "auto") return filteredMusicTracks;
-    return [...filteredMusicTracks].sort((a, b) =>
-      Number(genreSuggestsTrack(musicGenre, b)) - Number(genreSuggestsTrack(musicGenre, a)));
-  }, [filteredMusicTracks, musicGenre]);
+  const musicSuggests =
+    musicGenre && musicGenre !== "auto"
+      ? (track: MusicTrack) => genreSuggestsTrack(musicGenre, track)
+      : undefined;
   const selectedMusicTrack = getMusicTrackById(musicId) ?? null;
+  const musicSummary = musicSelectionSummary(musicId, musicSettings, isPipelineV2);
   const caption = CAPTION_OPTIONS.find((c) => c.id === captionId) ?? CAPTION_OPTIONS[0];
   const voiceMeta =
     voice === null
@@ -882,11 +844,6 @@ export function FacelessVideoForm({
           .join(" · ") ||
         voice.description ||
         "ElevenLabs voice";
-  const musicMeta = selectedMusicTrack
-    ? `${musicSettings.palette?.genre ?? selectedMusicTrack.mood} · ${selectedMusicTrack.bpm} BPM · ${
-        INTENSITY_LABEL[selectedMusicTrack.intensity]
-      }`
-    : "No background music";
   const captionMeta =
     captionId === "off"
       ? "Captions disabled"
@@ -1111,48 +1068,6 @@ export function FacelessVideoForm({
       })();
     });
   }
-
-  // Volume, source and direction: a side column in the music picker (a disclosure on phones).
-  const musicMixSettings = (
-    <div className="space-y-6">
-      <div>
-        <div className="flex items-center justify-between gap-3">
-          <span className="text-label font-medium text-cv-text-primary">Volume</span>
-          <span className="font-mono text-label font-semibold tabular-nums text-cv-text-primary">
-            {Math.round(musicSettings.volume * 100)}%
-          </span>
-        </div>
-        <input
-          aria-label="Music volume"
-          type="range"
-          min={0}
-          max={60}
-          step={5}
-          value={Math.round(musicSettings.volume * 100)}
-          onChange={(e) =>
-            setMusicSettings((current) => ({
-              ...current,
-              volume: Number(e.target.value) / 100,
-            }))
-          }
-          className="mt-3 w-full accent-cv-accent"
-        />
-        <p className="mt-1 text-caption text-cv-text-tertiary">Mixed under the voice for the whole video.</p>
-      </div>
-      {isPipelineV2 ? (
-        <MusicSourceField
-          value={musicSettings.source ?? "ai"}
-          disabled={!musicId}
-          onChange={(source) => setMusicSettings((current) => ({ ...current, source }))}
-        />
-      ) : null}
-      <MusicDirectionFields
-        value={musicSettings.palette ?? {}}
-        disabled={!musicId || (isPipelineV2 && musicSettings.source === "library")}
-        onChange={(palette) => setMusicSettings((current) => ({ ...current, palette }))}
-      />
-    </div>
-  );
 
   return (
     <>
@@ -1437,20 +1352,13 @@ export function FacelessVideoForm({
                 />
                 <SettingCard
                   label="Music"
-                  value={selectedMusicTrack ? selectedMusicTrack.title : "None"}
-                  detail={musicMeta}
+                  value={musicSummary.value}
+                  detail={musicSummary.detail}
                   actionLabel="Change music"
                   onClick={() => setPicker("music")}
-                  preview={
-                    selectedMusicTrack ? (
-                      <span className={cn("absolute inset-0 opacity-90", trackArtClass(selectedMusicTrack.id))} />
-                    ) : (
-                      <span className="absolute inset-0 flex items-center justify-center text-caption text-cv-text-tertiary">
-                        No music
-                      </span>
-                    )
-                  }
-                  onPlay={selectedMusicTrack ? () => void toggleMusicPreview(selectedMusicTrack) : undefined}
+                  preview={<MusicCardPreview track={selectedMusicTrack} mode={musicSummary.mode} />}
+                  // Only a library track plays as previewed; composed music has no preview.
+                  onPlay={selectedMusicTrack && musicSummary.mode === "library" ? () => void toggleMusicPreview(selectedMusicTrack) : undefined}
                   playing={Boolean(selectedMusicTrack && activeMusicId === selectedMusicTrack.id)}
                   playLabel={selectedMusicTrack ? `${activeMusicId === selectedMusicTrack.id ? "Pause" : "Play"} ${selectedMusicTrack.title}` : undefined}
                 />
@@ -1784,171 +1692,28 @@ export function FacelessVideoForm({
         </div>
       </PickerModal>
 
-      <PickerModal
+      <MusicPicker
         open={picker === "music"}
         onClose={() => {
           stopMusicPreview();
           setPicker(null);
         }}
-        size="wide"
-        title="Background music"
-        description="Pick a track, then set how it sits under the voice."
-      >
-        <div className="flex h-full min-h-0 flex-col">
-          <div className="space-y-3 border-b border-cv-border pb-4">
-            <label className={MODAL_SEARCH_CLASS}>
-              <Search className="h-4 w-4 shrink-0 text-cv-text-tertiary" aria-hidden />
-              <input
-                value={musicSearch}
-                onChange={(e) => setMusicSearch(e.target.value)}
-                placeholder="Search by title, mood, BPM, or vibe"
-                aria-label="Search music"
-                className="w-full bg-transparent text-body text-cv-text-primary outline-none pointer-coarse:text-base placeholder:text-cv-text-tertiary"
-              />
-            </label>
-            <ChipTrack aria-label="Mood">
-              <ChoiceChip size="sm" selected={musicMoodFilter === "all"} onClick={() => setMusicMoodFilter("all")}>
-                All moods
-              </ChoiceChip>
-              {availableMusicMoods.map((mood) => (
-                <ChoiceChip
-                  key={mood}
-                  size="sm"
-                  selected={musicMoodFilter === mood}
-                  onClick={() => setMusicMoodFilter(mood)}
-                  className="capitalize"
-                >
-                  {mood}
-                </ChoiceChip>
-              ))}
-            </ChipTrack>
-            <details className="cv-details group sm:hidden">
-              <summary className="flex h-10 cursor-pointer list-none items-center justify-between rounded-md px-1 text-label font-medium text-cv-text-primary">
-                Mix settings
-                <ChevronDown className="size-4 text-cv-text-tertiary transition-transform duration-fast group-open:rotate-180" aria-hidden />
-              </summary>
-              <div className="pt-2">{musicMixSettings}</div>
-            </details>
-            {musicPreviewError ? (
-              <p role="alert" className="text-caption text-cv-danger">
-                {musicPreviewError}
-              </p>
-            ) : null}
-          </div>
-
-          <div className="flex min-h-0 flex-1 gap-6 pt-4">
-            <div className="cv-scrollbar-dashboard min-h-0 min-w-0 flex-1 overflow-y-auto pr-1">
-              <ul className="space-y-1.5">
-                <li>
-                  <button
-                    type="button"
-                    aria-pressed={musicId === null}
-                    onClick={() => {
-                      setMusicId(null);
-                      stopMusicPreview();
-                    }}
-                    className={voiceRowClass(musicId === null)}
-                  >
-                    <span className="min-w-0">
-                      <span className={cn("block text-body font-semibold", rowText(musicId === null, "primary"))}>
-                        No background music
-                      </span>
-                      <span className={cn("text-caption", rowText(musicId === null, "tertiary"))}>
-                        Voice only
-                      </span>
-                    </span>
-                    <span className="ml-auto"><RowCheck selected={musicId === null} /></span>
-                  </button>
-                </li>
-
-                {filteredMusicTracks.length === 0 ? (
-                  <li className="rounded-lg bg-cv-bg-card/50 px-4 py-6 text-center text-body text-cv-text-secondary">
-                    No tracks match these filters.
-                  </li>
-                ) : null}
-
-                {orderedMusicTracks.map((track) => {
-                  const selected = musicId === track.id;
-                  const suggested = Boolean(musicGenre && genreSuggestsTrack(musicGenre, track));
-                  const isPlaying = activeMusicId === track.id;
-                  const isLoading = musicPreviewLoadingId === track.id;
-                  return (
-                    <li
-                      key={track.id}
-                      className={voiceRowClass(selected)}
-                    >
-                      <VoicePreviewButton
-                        isPlaying={isPlaying}
-                        loading={isLoading}
-                        disabled={Boolean(musicPreviewLoadingId && !isLoading)}
-                        onSelectedRow={selected}
-                        ariaLabel={`${isPlaying ? "Pause" : "Play"} preview: ${track.title}`}
-                        onClick={() => {
-                          void toggleMusicPreview(track);
-                        }}
-                      />
-                      <button
-                        type="button"
-                        aria-pressed={selected}
-                        onClick={() => setMusicId(track.id)}
-                        className="flex min-w-0 flex-1 flex-col gap-0.5 rounded-sm py-0.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent"
-                      >
-                        <span className="flex flex-wrap items-center gap-2">
-                          <span className={cn("text-body font-semibold", rowText(selected, "primary"))}>
-                            {track.title}
-                          </span>
-                          {suggested ? (
-                            <span className={cn("text-caption font-medium", selected ? "text-cv-text-primary" : "text-cv-accent")}>
-                              Suggested
-                            </span>
-                          ) : null}
-                          {isPlaying ? <PlayingBars label="Playing music preview" /> : null}
-                        </span>
-                        <span className={cn("text-caption capitalize", rowText(selected, "tertiary"))}>
-                          {track.mood} · <span className="font-mono tabular-nums">{track.bpm} BPM</span> ·{" "}
-                          {INTENSITY_LABEL[track.intensity]} · <span className="font-mono tabular-nums">{track.durationSeconds}s</span>
-                        </span>
-                        <span className={cn("line-clamp-1 text-caption", rowText(selected, "secondary"))}>
-                          {track.description}
-                        </span>
-                      </button>
-                      <RowCheck selected={selected} />
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-            <aside
-              aria-label="Mix settings"
-              className="cv-scrollbar-dashboard hidden min-h-0 w-64 shrink-0 overflow-y-auto border-l border-cv-border pl-6 sm:block lg:w-72"
-            >
-              <p className="mb-4 text-label font-semibold text-cv-text-primary">Mix</p>
-              {musicMixSettings}
-            </aside>
-          </div>
-
-          <div className={PICKER_FOOTER_CLASS}>
-            <div className="min-w-0">
-              <p className={MONO_KICKER_CLASS}>Selected</p>
-              <p className="mt-0.5 truncate text-body font-semibold text-cv-text-primary">
-                {selectedMusicTrack
-                  ? `${selectedMusicTrack.title} · ${selectedMusicTrack.mood}`
-                  : "No background music"}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                stopMusicPreview();
-                setPicker(null);
-              }}
-              className={MODAL_FOOTER_BUTTON_CLASS}
-            >
-              Use this track
-            </button>
-          </div>
-        </div>
-      </PickerModal>
+        musicId={musicId}
+        onMusicIdChange={setMusicId}
+        settings={musicSettings}
+        onSettingsChange={setMusicSettings}
+        libraryAvailable={isPipelineV2}
+        aiCredits={aiMusicCredits(durationSeconds)}
+        noneDescription="Voice only, no music under it."
+        suggests={musicSuggests}
+        preview={{
+          activeId: activeMusicId,
+          loadingId: musicPreviewLoadingId,
+          error: musicPreviewError,
+          toggle: (track) => void toggleMusicPreview(track),
+          stop: stopMusicPreview,
+        }}
+      />
 
       <PickerModal
         open={picker === "caption"}

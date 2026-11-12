@@ -189,6 +189,11 @@ const COMMON_CREDITS: Record<
   90: { script: 20, render: 50, voiceover: 135, music: 75, captions: 45 },
 };
 
+/** The "Background music" line for AI-composed music (shown in the music picker). */
+export function aiMusicCredits(durationSeconds: VideoGenerationDuration): number {
+  return COMMON_CREDITS[durationSeconds].music;
+}
+
 const VISUAL_CREDITS = {
   moving: {
     low: { 30: 0, 60: 0, 90: 25 },
