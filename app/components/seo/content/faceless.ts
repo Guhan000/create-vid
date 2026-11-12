@@ -29,7 +29,7 @@ export const FACELESS_PAGE: ModePageContent = {
     ],
   },
   hero: {
-    title: "AI faceless video maker for viral Shorts & TikTok",
+    title: "AI faceless Video for Viral Shorts",
     accent: "faceless",
     lead:
       "Type a topic and get a finished faceless video: script, AI voiceover, scene visuals, word-by-word captions and music, cut for YouTube Shorts, TikTok and Reels. No camera, no mic, no timeline.",
