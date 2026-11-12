@@ -13,7 +13,8 @@ import { MusicDirectionFields } from "@/app/dashboard/components/faceless/MusicD
 import { availableVoiceChoice } from "@/lib/elevenlabs/voice-catalog-choice";
 import type { VoiceDeliveryStyle } from "@/lib/elevenlabs/delivery-style";
 import { CaptionPickerContent } from "@/app/dashboard/components/create/CaptionPickerContent";
-import { CaptionPickerV2, captionSettingsSummaryV2 } from "@/app/dashboard/components/create/CaptionPickerV2";
+import { captionSettingsSummaryV2 } from "@/app/dashboard/components/create/caption-summary-v2";
+import { CaptionPickerV2Lazy, usePreloadCaptionPickerV2 } from "@/app/dashboard/components/create/CaptionPickerV2Lazy";
 import { DEFAULT_CAPTION_SETTINGS_V2, getCaptionStyleById } from "@/lib/captions/styles";
 import { PickerModal } from "@/app/dashboard/components/faceless/PickerModal";
 import { estimateVideoCredits } from "@/lib/billing/credits";
@@ -232,6 +233,7 @@ export function AvatarVideoForm({
   const [musicSettings, setMusicSettings] =
     useState<MusicSettings>(DEFAULT_MUSIC_SETTINGS);
   const isPipelineV2 = usePipelineVersion() === 2;
+  usePreloadCaptionPickerV2(isPipelineV2);
   // UGC/3D keep captions off by default; v2 turns them on with the new defaults.
   const [captionId, setCaptionId] = useState<string>("off");
   const [captionSettings, setCaptionSettings] =
@@ -1429,7 +1431,7 @@ export function AvatarVideoForm({
         description="Choose a caption style, placement, size, and readable color pair."
       >
         {isPipelineV2 ? (
-          <CaptionPickerV2
+          <CaptionPickerV2Lazy
             styleId={captionId}
             onStyleChange={setCaptionId}
             settings={captionSettings}

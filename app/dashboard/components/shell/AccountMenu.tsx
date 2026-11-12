@@ -7,7 +7,6 @@ import {
   DropdownMenuLinkItem,
   DropdownMenuSeparator,
 } from "@/app/components/ui/DropdownMenu";
-import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import { CoinIcon, CrownIcon } from "@/app/components/icons/BrandIcons";
 import { ChevronsUpDown, LogOut, Settings, ShieldCheck } from "lucide-react";
@@ -34,6 +33,9 @@ export function AccountMenu({
   const planLabel = isSubscribed ? "Paid plan" : "Free plan";
 
   async function onLogout(): Promise<void> {
+    // Loaded on demand: the Supabase browser client (~200KB) is only needed to sign out,
+    // so it stays out of every dashboard page's first-load JavaScript.
+    const { createClient } = await import("@/lib/supabase/client");
     await createClient().auth.signOut();
     router.push("/");
     router.refresh();

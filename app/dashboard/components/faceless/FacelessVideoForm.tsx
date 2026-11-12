@@ -57,7 +57,8 @@ import { VOICE_DELIVERY_STYLES, type VoiceDeliveryStyle } from "@/lib/elevenlabs
 import { MusicDirectionFields } from "./MusicDirectionFields";
 import { availableVoiceChoice } from "@/lib/elevenlabs/voice-catalog-choice";
 import { CaptionPickerContent } from "@/app/dashboard/components/create/CaptionPickerContent";
-import { CaptionPickerV2, captionSettingsSummaryV2 } from "@/app/dashboard/components/create/CaptionPickerV2";
+import { captionSettingsSummaryV2 } from "@/app/dashboard/components/create/caption-summary-v2";
+import { CaptionPickerV2Lazy, usePreloadCaptionPickerV2 } from "@/app/dashboard/components/create/CaptionPickerV2Lazy";
 import { DEFAULT_CAPTION_SETTINGS_V2, DEFAULT_CAPTION_STYLE_V2 } from "@/lib/captions/styles";
 import { PICKER_FOOTER_CLASS, PickerModal } from "./PickerModal";
 import { Composer, ComposerCounter, ComposerToolButton } from "@/app/dashboard/components/create/Composer";
@@ -327,6 +328,7 @@ export function FacelessVideoForm({
   const [styleId, setStyleId] = useState<string | null>(VIDEO_STYLES[0]?.id ?? null);
   const pipelineVersion = usePipelineVersion();
   const isPipelineV2 = pipelineVersion === 2;
+  usePreloadCaptionPickerV2(isPipelineV2);
   const [transitionPreset, setTransitionPreset] =
     useState<TransitionSelectionId>(() => (isPipelineV2 ? "auto" : "whip_slide"));
   const [transitionSound, setTransitionSound] = useState(true);
@@ -1955,7 +1957,7 @@ export function FacelessVideoForm({
         title="Captions"
       >
         {isPipelineV2 ? (
-          <CaptionPickerV2
+          <CaptionPickerV2Lazy
             styleId={captionId}
             onStyleChange={setCaptionId}
             settings={captionSettings}

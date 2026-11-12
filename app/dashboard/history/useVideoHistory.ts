@@ -50,8 +50,20 @@ export function useVideoHistory(initialItems: VideoHistoryItem[], initialNow: nu
 
   useEffect(() => {
     if (!hasRunning) return;
-    const id = setInterval(() => void refresh(), interval);
-    return () => clearInterval(id);
+    // A background tab doesn't poll (no Worker request or database read nobody
+    // sees); it catches up as soon as it is visible again.
+    const tick = (): void => {
+      if (document.visibilityState !== "hidden") void refresh();
+    };
+    const onVisibilityChange = (): void => {
+      if (document.visibilityState === "visible") void refresh();
+    };
+    const id = setInterval(tick, interval);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
   }, [hasRunning, interval, refresh]);
 
   return { items, setItems, refresh, relativeNow };

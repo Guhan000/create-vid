@@ -9,7 +9,8 @@ import {
   type DurationChoiceId,
   type DurationTierId,
 } from "@/app/dashboard/components/create/AutoDuration";
-import { CaptionPickerV2, captionSettingsSummaryV2 } from "@/app/dashboard/components/create/CaptionPickerV2";
+import { captionSettingsSummaryV2 } from "@/app/dashboard/components/create/caption-summary-v2";
+import { CaptionPickerV2Lazy, usePreloadCaptionPickerV2 } from "@/app/dashboard/components/create/CaptionPickerV2Lazy";
 import { Composer, ComposerCounter, ComposerIdeas, PrefillNotice } from "@/app/dashboard/components/create/Composer";
 import { dashboardAssetUrl } from "@/app/dashboard/components/create/dashboard-assets";
 import { NarrationLanguagePickerContent, NarrationLanguageRow, type LanguagePickerCopy } from "@/app/dashboard/components/create/NarrationLanguage";
@@ -87,6 +88,7 @@ export function AiFilmForm({ prefill }: { prefill: AiFilmPrefill | null }): Reac
   const styleRail = useTileRail();
   const promptHintId = useId();
   const creditBalance = useCreditBalance();
+  usePreloadCaptionPickerV2(true);
   const [prompt, setPrompt] = useState(prefill?.prompt ?? "");
   const [references, setReferences] = useState<ReferenceImage[]>(() =>
     (prefill?.references ?? []).map((ref) => ({ objectKey: ref.objectKey, url: ref.url, width: 0, height: 0, role: ref.role, name: ref.name })));
@@ -458,7 +460,7 @@ export function AiFilmForm({ prefill }: { prefill: AiFilmPrefill | null }): Reac
         title="Captions"
         description="Captions follow what your characters actually say in the finished shots."
       >
-        <CaptionPickerV2
+        <CaptionPickerV2Lazy
           styleId={captionId}
           onStyleChange={setCaptionId}
           settings={captionSettings}
