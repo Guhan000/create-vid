@@ -9,6 +9,15 @@
   "limits": {
     "cpu_ms": 120000
   },
+  // Smart Placement (perf P1, 2026-11-12): Cloudflare may run a request near
+  // the database (Supabase, Seoul) when that is faster than running it near
+  // the visitor; cached public pages normally stay local. Free; 1% of requests
+  // stay unplaced as a baseline. Check: `cf-placement` response header
+  // (remote-XXX / local-XXX) and the PostHog "Web Vitals & Speed" dashboard.
+  // Roll back: delete this block and redeploy.
+  "placement": {
+    "mode": "smart"
+  },
   "observability": {
     "logs": {
       "enabled": true,
