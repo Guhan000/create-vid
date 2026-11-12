@@ -199,7 +199,8 @@ function CreditsBlock({
  * Sidebar body, shared by the desktop rail (expanded 240 / collapsed 64), the
  * tablet rail (always collapsed, no toggle) and the phone drawer (always
  * expanded). Top: brand + New video. Middle: navigation. Bottom: credits and
- * the account menu (the desktop has no top bar).
+ * the account menu (the desktop has no top bar; the phone drawer leaves it to
+ * the phone top bar).
  */
 export function SidebarContent({
   pathname,
@@ -295,12 +296,16 @@ export function SidebarContent({
 
       <div className={cn("flex shrink-0 flex-col gap-2 p-3", compact && "items-center")}>
         <CreditsBlock credits={credits} isSubscribed={isSubscribed} compact={compact} onNavigate={onNavigate} />
-        <AccountMenu
-          userEmail={userEmail}
-          avatarUrl={userAvatarUrl}
-          isSubscribed={isSubscribed}
-          compact={compact}
-        />
+        {/* Phone drawer (onNavigate set): no account menu here. The phone top bar
+            already has it, and a dropdown inside the drawer opened behind it. */}
+        {onNavigate ? null : (
+          <AccountMenu
+            userEmail={userEmail}
+            avatarUrl={userAvatarUrl}
+            isSubscribed={isSubscribed}
+            compact={compact}
+          />
+        )}
       </div>
     </div>
   );

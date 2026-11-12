@@ -3,15 +3,25 @@
 import type { Sample } from "./landing-samples";
 import { cn } from "@/lib/utils";
 import { Pause, Play } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+
+/** Phones and tablets: no hover, so hover-to-play never fires there. */
+const TOUCH_QUERY = "(hover: none)";
+function subscribeTouch(onChange: () => void): () => void {
+  const query = window.matchMedia(TOUCH_QUERY);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+const isTouchOnly = (): boolean => window.matchMedia(TOUCH_QUERY).matches;
 
 /**
  * Poster-first sample clip. Only the small poster loads up front; the video
- * element is created on first hover (mouse) or tap (touch) and plays muted
- * while hovered / until tapped again. `inViewAutoplay` instead plays while the
- * tile is on screen (used by the CTA reel) - still never before it is visible.
- * `active` hands play/pause to the parent instead (e.g. a card whose caption
- * sits outside the video but should still start it on hover or focus).
+ * element is created on first hover (mouse) and plays muted while hovered.
+ * `inViewAutoplay` instead plays while the tile is on screen (used by the CTA
+ * reel) - still never before it is visible. On touch screens (no hover) every
+ * clip behaves that way: it plays while on screen, and a tap pauses / resumes
+ * it. `active` hands play/pause to the parent on hover devices (e.g. a card
+ * whose caption sits outside the video but should still start it on hover).
  */
 export function HoverVideo({
   sample,
@@ -35,6 +45,10 @@ export function HoverVideo({
   const [armed, setArmed] = useState(false);
   const [playing, setPlaying] = useState(false);
   const wantPlay = useRef(false);
+  /** A tap paused this clip: don't restart it when it scrolls back into view. */
+  const userPaused = useRef(false);
+  const touchOnly = useSyncExternalStore(subscribeTouch, isTouchOnly, () => false);
+  const autoplayInView = inViewAutoplay || touchOnly;
 
   const play = (): void => {
     wantPlay.current = true;
@@ -44,6 +58,8 @@ export function HoverVideo({
     }
     const v = videoRef.current;
     if (!v) return;
+    // Called straight from a tap when the element already exists, which mobile
+    // browsers require (Low Power Mode / Data Saver block delayed play()).
     v.muted = true;
     void v.play().then(
       () => setPlaying(true),
@@ -63,27 +79,37 @@ export function HoverVideo({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- play reads refs only
   }, [armed]);
 
-  // Parent-controlled playback (only when `active` is passed).
+  // Parent-controlled playback (only when `active` is passed; hover devices only).
   useEffect(() => {
-    if (active === undefined) return;
+    if (active === undefined || touchOnly) return;
     if (active) play();
     else if (wantPlay.current) pause();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- play/pause read refs only
-  }, [active]);
+  }, [active, touchOnly]);
 
   useEffect(() => {
-    if (!inViewAutoplay) return;
+    if (!autoplayInView) return;
     const el = rootRef.current;
     if (!el) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // The CTA reel keeps its old rule: no motion preference, no autoplay at all.
+    if (reducedMotion && inViewAutoplay) return;
     const io = new IntersectionObserver(
-      ([entry]) => (entry.isIntersecting ? play() : pause()),
+      ([entry]) => {
+        if (entry?.isIntersecting) {
+          // Touch: create the <video> before any tap, so a tap can play it directly.
+          setArmed(true);
+          if (!reducedMotion && !userPaused.current) play();
+        } else if (wantPlay.current) {
+          pause();
+        }
+      },
       { rootMargin: "100px" },
     );
     io.observe(el);
     return () => io.disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- observer owns play/pause
-  }, [inViewAutoplay]);
+  }, [autoplayInView, inViewAutoplay]);
 
   return (
     <div
@@ -133,7 +159,15 @@ export function HoverVideo({
           type="button"
           className="absolute inset-0 flex items-center justify-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-cv-accent"
           aria-label={`${playing ? "Pause" : "Play"} ${sample.label}`}
-          onClick={() => (playing ? pause() : play())}
+          onClick={() => {
+            if (playing) {
+              userPaused.current = true;
+              pause();
+            } else {
+              userPaused.current = false;
+              play();
+            }
+          }}
         >
           <span
             className={cn(
