@@ -5,15 +5,33 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { CreditAccountRow, Database, Json, VideoGenerationInsert } from "@/lib/types/database";
 
 /** Call only with the authenticated user's ID. Refreshing is transactional and
- * service-only; the final read still uses the caller's RLS-protected client. */
+ * service-only; the caller's RLS-protected client still has to see the row.
+ *
+ * Speed (perf P2): the refresh returns the up-to-date row, so it runs together
+ * with an RLS-checked ownership read (one database round trip instead of two).
+ * The refreshed row is returned only when the caller's session can read that
+ * account. Otherwise, e.g. a first visit whose row the refresh just created,
+ * it falls back to the full RLS read after the refresh, exactly as before. */
 export async function getCreditAccount(
   supabase: SupabaseClient<Database>,
   userId: string,
 ): Promise<CreditAccountRow | null> {
-  const { error: refreshError } = await createAdminClient().rpc("refresh_credit_account", { p_user_id: userId });
-  if (refreshError) throw new Error(`Could not refresh credits: ${refreshError.message}`);
-  const { data, error } = await supabase.from("credit_accounts").select("*").eq("user_id", userId).maybeSingle();
-  if (error) throw new Error(`Could not read credits: ${error.message}`);
+  const [refresh, owned] = await Promise.all([
+    createAdminClient().rpc("refresh_credit_account", { p_user_id: userId }),
+    supabase.from("credit_accounts").select("user_id").eq("user_id", userId).maybeSingle(),
+  ]);
+  if (refresh.error) throw new Error(`Could not refresh credits: ${refresh.error.message}`);
+  if (owned.error) throw new Error(`Could not read credits: ${owned.error.message}`);
+
+  const refreshed = (Array.isArray(refresh.data) ? refresh.data[0] : refresh.data) as CreditAccountRow | null | undefined;
+  let data: CreditAccountRow | null;
+  if (owned.data?.user_id === userId && refreshed?.user_id === userId) {
+    data = refreshed;
+  } else {
+    const { data: row, error } = await supabase.from("credit_accounts").select("*").eq("user_id", userId).maybeSingle();
+    if (error) throw new Error(`Could not read credits: ${error.message}`);
+    data = row;
+  }
   // Retain legacy metadata in the DB, but do not present it as a verified subscription.
   return data && !data.credit_period_id
     ? { ...data, plan_id: null, billing_interval: null }
