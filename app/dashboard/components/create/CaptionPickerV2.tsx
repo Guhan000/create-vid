@@ -28,20 +28,13 @@ import { loadCaptionFont, loadLatinCaptionFont } from "@/remotion/caption-font";
 import { Ban, Check, Pipette } from "lucide-react";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { PICKER_FOOTER_CLASS } from "@/app/dashboard/components/faceless/PickerModal";
+import { CAPTION_PLACEMENTS_V2, CAPTION_SIZES_V2, captionSettingsSummaryV2 } from "./caption-summary-v2";
 
 const FPS = 30;
 /** Frames per sample word in the live preview (~0.43s, a natural speaking pace). */
 const WORD_FRAMES = 13;
-const PLACEMENTS: { id: CaptionPlacement; label: string }[] = [
-  { id: "top", label: "Top" },
-  { id: "center", label: "Middle" },
-  { id: "bottom", label: "Bottom" },
-];
-const SIZES: { id: CaptionSize; label: string }[] = [
-  { id: "small", label: "Small" },
-  { id: "standard", label: "Medium" },
-  { id: "large", label: "Large" },
-];
+const PLACEMENTS: { id: CaptionPlacement; label: string }[] = CAPTION_PLACEMENTS_V2;
+const SIZES: { id: CaptionSize; label: string }[] = CAPTION_SIZES_V2;
 const HIGHLIGHT_MODES: { id: CaptionHighlightMode; label: string; hint: string }[] = [
   { id: "off", label: "Off", hint: "Every word looks the same." },
   { id: "color", label: "Text", hint: "The word being spoken changes color." },
@@ -443,10 +436,5 @@ export function CaptionPickerV2({ styleId, onStyleChange, settings, onSettingsCh
   );
 }
 
-/** Settings line for the form's caption row (v2). */
-export function captionSettingsSummaryV2(settings: CaptionSettings): string {
-  const place = PLACEMENTS.find((p) => p.id === settings.placement)?.label ?? "Bottom";
-  const size = SIZES.find((s) => s.id === settings.size)?.label ?? "Small";
-  const mode = settings.highlightMode ?? "color";
-  return `${place} · ${size} · ${mode === "off" ? "no highlight" : mode === "background" ? "box highlight" : "text highlight"}`;
-}
+/** Moved to caption-summary-v2 (no Remotion import); re-exported for existing callers. */
+export { captionSettingsSummaryV2 };

@@ -105,6 +105,17 @@ export function buildGameplayPreviewPath(clipId: string): string {
   return `/api/gameplay/clips/${encodeURIComponent(clipId)}`;
 }
 
+/**
+ * Picker tile preview: a 5s, 360x640 loop (~0.3-1MB) and its first-frame
+ * poster, stored as `gameplay-preview/<name>.mp4|.webp` under the dashboard
+ * asset base. Renders always use the full clip (objectKey).
+ * gameplay/subway/subway_1_9-16.mp4 -> subway_1
+ */
+export function gameplayPreviewName(clip: GameplayClip): string {
+  const file = clip.objectKey.split("/").pop() ?? clip.id;
+  return file.replace(/_9-16\.mp4$/, "");
+}
+
 export function resolveGameplayClipUrl(clip: GameplayClip): string {
   const publicBaseUrl = process.env.R2_PUBLIC_BASE_URL;
   if (!publicBaseUrl) {

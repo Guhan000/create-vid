@@ -41,6 +41,8 @@ import {
   DEFAULT_GAMEPLAY_CLIP_ID,
   DEFAULT_GAMEPLAY_GAME_ID,
   GAMEPLAY_GAMES,
+  gameplayPreviewName,
+  getGameplayClipById,
   getGameplayGameById,
   type GameplayGameId,
 } from "@/lib/gameplay/catalog";
@@ -55,7 +57,8 @@ import { VOICE_DELIVERY_STYLES, type VoiceDeliveryStyle } from "@/lib/elevenlabs
 import { MusicDirectionFields } from "./MusicDirectionFields";
 import { availableVoiceChoice } from "@/lib/elevenlabs/voice-catalog-choice";
 import { CaptionPickerContent } from "@/app/dashboard/components/create/CaptionPickerContent";
-import { CaptionPickerV2, captionSettingsSummaryV2 } from "@/app/dashboard/components/create/CaptionPickerV2";
+import { captionSettingsSummaryV2 } from "@/app/dashboard/components/create/caption-summary-v2";
+import { CaptionPickerV2Lazy, usePreloadCaptionPickerV2 } from "@/app/dashboard/components/create/CaptionPickerV2Lazy";
 import { DEFAULT_CAPTION_SETTINGS_V2, DEFAULT_CAPTION_STYLE_V2 } from "@/lib/captions/styles";
 import { PICKER_FOOTER_CLASS, PickerModal } from "./PickerModal";
 import { Composer, ComposerCounter, ComposerToolButton } from "@/app/dashboard/components/create/Composer";
@@ -325,6 +328,7 @@ export function FacelessVideoForm({
   const [styleId, setStyleId] = useState<string | null>(VIDEO_STYLES[0]?.id ?? null);
   const pipelineVersion = usePipelineVersion();
   const isPipelineV2 = pipelineVersion === 2;
+  usePreloadCaptionPickerV2(isPipelineV2);
   const [transitionPreset, setTransitionPreset] =
     useState<TransitionSelectionId>(() => (isPipelineV2 ? "auto" : "whip_slide"));
   const [transitionSound, setTransitionSound] = useState(true);
@@ -1953,7 +1957,7 @@ export function FacelessVideoForm({
         title="Captions"
       >
         {isPipelineV2 ? (
-          <CaptionPickerV2
+          <CaptionPickerV2Lazy
             styleId={captionId}
             onStyleChange={setCaptionId}
             settings={captionSettings}
@@ -2162,6 +2166,9 @@ export function FacelessVideoForm({
   );
 }
 
+/** Bump after re-uploading gameplay-preview files so browsers refetch them. */
+const GAMEPLAY_PREVIEW_VERSION = 1;
+
 function GameplayClipPreview({
   clipId,
   previewClassName = "aspect-[9/16]",
@@ -2170,6 +2177,19 @@ function GameplayClipPreview({
   previewClassName?: string;
 }): React.ReactElement {
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  // Tiles play a small 5s preview loop (gameplay-preview/*, ~0.3-1MB) instead
+  // of the 50-70MB render clip. If the preview can't load, this tile falls back
+  // to the full clip through the API redirect, as before.
+  const [failedClipId, setFailedClipId] = useState<string | null>(null);
+  const clip = getGameplayClipById(clipId);
+  const previewName = clip ? gameplayPreviewName(clip) : null;
+  const usePreview = previewName !== null && failedClipId !== clipId;
+  const src = usePreview
+    ? `${dashboardAssetUrl(`gameplay-preview/${previewName}.mp4`)}?v=${GAMEPLAY_PREVIEW_VERSION}`
+    : buildGameplayPreviewPath(clipId);
+  const poster = usePreview
+    ? `${dashboardAssetUrl(`gameplay-preview/${previewName}.webp`)}?v=${GAMEPLAY_PREVIEW_VERSION}`
+    : undefined;
 
   useEffect(() => {
     const video = videoRef.current;
@@ -2177,21 +2197,36 @@ function GameplayClipPreview({
 
     video.currentTime = 0;
     video.muted = true;
-    void video.play().catch(() => undefined);
+    const play = (): void => {
+      void video.play().catch(() => undefined);
+    };
 
     const onTimeUpdate = () => {
       if (video.currentTime >= 5) {
         video.currentTime = 0;
-        void video.play().catch(() => undefined);
+        play();
       }
     };
-
     video.addEventListener("timeupdate", onTimeUpdate);
+
+    // Only tiles on screen play (the rails scroll sideways on narrow screens).
+    let observer: IntersectionObserver | null = null;
+    if (typeof IntersectionObserver === "function") {
+      observer = new IntersectionObserver(([entry]) => {
+        if (entry?.isIntersecting) play();
+        else video.pause();
+      });
+      observer.observe(video);
+    } else {
+      play();
+    }
+
     return () => {
+      observer?.disconnect();
       video.removeEventListener("timeupdate", onTimeUpdate);
       video.pause();
     };
-  }, [clipId]);
+  }, [src]);
 
   return (
     <span
@@ -2201,14 +2236,19 @@ function GameplayClipPreview({
       )}
     >
       <video
-        key={clipId}
+        key={src}
         ref={videoRef}
-        src={buildGameplayPreviewPath(clipId)}
+        src={src}
+        poster={poster}
         className="h-full w-full object-cover"
         muted
+        loop
         playsInline
         preload="metadata"
         aria-hidden
+        onError={() => {
+          if (usePreview) setFailedClipId(clipId);
+        }}
       />
       <span className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/45 to-transparent" />
     </span>

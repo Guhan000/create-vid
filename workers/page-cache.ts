@@ -50,6 +50,18 @@ function isStorable(response: Response): boolean {
   );
 }
 
+/** Requests this isolate has handled; the first one paid the Worker's cold start. */
+let isolateRequests = 0;
+
+/**
+ * Speed measurement only: the browser exposes Server-Timing on the page's
+ * navigation entry (x-edge-cache is not readable from JS), so the
+ * page_load_timing event can split slow first bytes into cache miss vs cold start.
+ */
+function serverTiming(edge: "HIT" | "MISS", cold: boolean): string {
+  return `edge;desc="${edge}", isolate;desc="${cold ? "cold" : "warm"}"`;
+}
+
 export async function withPageCache(
   request: Request,
   env: Env,
@@ -57,6 +69,7 @@ export async function withPageCache(
   next: () => Promise<Response>,
 ): Promise<Response> {
   const key = isCacheablePageRequest(request) ? cacheKey(request, env) : null;
+  const cold = isolateRequests++ === 0;
   if (!key) return next();
 
   const cache = (caches as unknown as { default: Cache }).default;
@@ -64,6 +77,7 @@ export async function withPageCache(
   if (hit) {
     const res = new Response(hit.body, hit);
     res.headers.set("x-edge-cache", "HIT");
+    res.headers.append("server-timing", serverTiming("HIT", cold));
     return res;
   }
 
@@ -77,5 +91,6 @@ export async function withPageCache(
 
   const res = new Response(response.body, response);
   res.headers.set("x-edge-cache", "MISS");
+  res.headers.append("server-timing", serverTiming("MISS", cold));
   return res;
 }

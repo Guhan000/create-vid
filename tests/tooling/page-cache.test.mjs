@@ -56,9 +56,13 @@ let r = await run("https://creatvid.com/tools/hook-generator", env("v1"), () => 
 assert.equal(r.calls, 1);
 assert.equal(r.res.headers.get("x-edge-cache"), "MISS");
 assert.equal(r.res.headers.get("cache-control"), "s-maxage=31536000");
+// Server-Timing for the page_load_timing event: first request in the isolate is cold.
+assert.equal(r.res.headers.get("server-timing"), 'edge;desc="MISS", isolate;desc="cold"');
+assert.equal(store.get([...store.keys()][0]).headers.get("server-timing"), null, "stored copy has no per-request timing");
 r = await run("https://creatvid.com/tools/hook-generator?utm_source=reddit", env("v1"), () => page());
 assert.equal(r.calls, 0);
 assert.equal(r.res.headers.get("x-edge-cache"), "HIT");
+assert.equal(r.res.headers.get("server-timing"), 'edge;desc="HIT", isolate;desc="warm"');
 assert.equal(await r.res.text(), "<html>page</html>");
 
 // A new deploy version misses instead of serving the old build's page.

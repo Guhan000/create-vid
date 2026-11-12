@@ -1,12 +1,15 @@
 "use client";
 
 import { FullLogo } from "./BrandLogo";
-import { createClient } from "@/lib/supabase/client";
+import { loadSupabaseClient, preloadSupabaseClient } from "@/lib/supabase/lazy-client";
 import { cn } from "@/lib/utils";
 import { X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+
+/** Only if the on-demand auth client can't download (offline, blocked). */
+const LOAD_FAILED_MESSAGE = "Couldn't start sign-in. Check your connection and try again.";
 
 type LoginPopupProps = {
   open: boolean;
@@ -59,6 +62,8 @@ export function LoginPopup({
 
   useEffect(() => {
     if (!open) return;
+    // The auth client loads on demand; start fetching it as the dialog opens.
+    preloadSupabaseClient();
     const onKey = (e: KeyboardEvent): void => {
       if (e.key === "Escape") onClose();
     };
@@ -84,7 +89,14 @@ export function LoginPopup({
     setLoadingGoogle(true);
     setError(null);
     setNotice(null);
-    const supabase = createClient();
+    let supabase: Awaited<ReturnType<typeof loadSupabaseClient>>;
+    try {
+      supabase = await loadSupabaseClient();
+    } catch {
+      setError(LOAD_FAILED_MESSAGE);
+      setLoadingGoogle(false);
+      return;
+    }
     const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPath)}`;
     const { error: err } = await supabase.auth.signInWithOAuth({
       provider: "google",
@@ -111,7 +123,14 @@ export function LoginPopup({
     setError(null);
     setNotice(null);
 
-    const supabase = createClient();
+    let supabase: Awaited<ReturnType<typeof loadSupabaseClient>>;
+    try {
+      supabase = await loadSupabaseClient();
+    } catch {
+      setError(LOAD_FAILED_MESSAGE);
+      setSendingEmail(false);
+      return;
+    }
     const emailRedirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPath)}`;
     const { error: err } = await supabase.auth.signInWithOtp({
       email: email.trim(),

@@ -29,9 +29,14 @@ export default async function DashboardLayout({
     [metadata.avatar_url, metadata.picture].find(
       (value): value is string => typeof value === "string" && value.trim() !== "",
     ) ?? null;
-  const account = user ? await timer.step("credits", () => getCreditAccount(supabase, user.id)) : null;
+  // Independent reads (billing access never reads credit_accounts), so they run together.
+  const [account, access] = user
+    ? await Promise.all([
+        timer.step("credits", () => getCreditAccount(supabase, user.id)),
+        timer.step("billing_access", () => getBillingAccess(user.id)),
+      ])
+    : [null, { blocked: false }];
   const credits = account?.balance ?? 0;
-  const access = user ? await timer.step("billing_access", () => getBillingAccess(user.id)) : { blocked: false };
 
   return (
     <DashboardShell
