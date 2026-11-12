@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { preload } from "react-dom";
 import { ArrowRight, ChevronLeft, ChevronRight, Pause, Play, TrendingUp, Volume2, VolumeX } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { LoginButton } from "../LoginButton";
@@ -62,6 +63,9 @@ function offsetOf(i: number, center: number, n: number): number {
 }
 
 export function HeroCarousel(): React.ReactElement {
+  // The first slide's poster is the page's largest paint (LCP): fetch it first.
+  // The side phones' posters load at low priority behind it.
+  preload(SLIDES[0].sample.poster, { as: "image", fetchPriority: "high" });
   const n = SLIDES.length;
   const [index, setIndex] = useState(0);
   const [muted, setMuted] = useState(true);
@@ -235,6 +239,7 @@ export function HeroCarousel(): React.ReactElement {
                   width={360}
                   height={640}
                   loading={dist <= 1 ? "eager" : "lazy"}
+                  fetchPriority="low"
                   decoding="async"
                   className="absolute inset-0 h-full w-full object-cover"
                 />

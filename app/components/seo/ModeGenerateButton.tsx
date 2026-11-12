@@ -2,7 +2,7 @@
 
 import { useLoginPopupContext } from "../LoginPopupProvider";
 import { Button, type ButtonSize, type ButtonVariant } from "../ui/Button";
-import { createClient } from "@/lib/supabase/client";
+import { loadSupabaseClient, preloadSupabaseClient } from "@/lib/supabase/lazy-client";
 import { ArrowRight } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -31,9 +31,10 @@ export function ModeGenerateButton({
   async function handleClick(): Promise<void> {
     setChecking(true);
     try {
+      const supabase = await loadSupabaseClient();
       const {
         data: { user },
-      } = await createClient().auth.getUser();
+      } = await supabase.auth.getUser();
       if (user) {
         router.push(href);
         return;
@@ -55,6 +56,10 @@ export function ModeGenerateButton({
       onClick={() => {
         void handleClick();
       }}
+      // Start downloading the auth client as soon as a click looks likely.
+      onPointerEnter={preloadSupabaseClient}
+      onPointerDown={preloadSupabaseClient}
+      onFocus={preloadSupabaseClient}
     >
       {children}
       {checking ? null : <ArrowRight aria-hidden />}

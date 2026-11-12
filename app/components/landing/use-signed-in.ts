@@ -1,6 +1,6 @@
 "use client";
 
-import { createClient } from "@/lib/supabase/client";
+import { hasSupabaseSessionCookie, loadSupabaseClient } from "@/lib/supabase/lazy-client";
 import { useEffect, useState } from "react";
 
 /**
@@ -17,10 +17,13 @@ export function useSignedIn(): boolean | null {
   useEffect(() => {
     let active = true;
     let unsubscribe = (): void => {};
+    let started = false;
 
-    void (async () => {
+    const check = async (): Promise<void> => {
+      started = true;
       try {
-        const supabase = createClient();
+        const supabase = await loadSupabaseClient();
+        if (!active) return;
         // Sign-in or sign-out in this or another tab updates the header.
         const {
           data: { subscription },
@@ -38,11 +41,29 @@ export function useSignedIn(): boolean | null {
         // Missing config or network failure: show Login. Its click re-checks.
         if (active) setSignedIn(false);
       }
-    })();
+    };
+
+    // Without a session cookie the visitor is signed out, and the Supabase
+    // client (~200KB) isn't loaded at all. A sign-in from another tab adds the
+    // cookie, so the full check runs when this tab is focused or shown again.
+    const onReturn = (): void => {
+      if (!started && document.visibilityState === "visible" && hasSupabaseSessionCookie()) void check();
+    };
+    if (hasSupabaseSessionCookie()) {
+      void check();
+    } else {
+      queueMicrotask(() => {
+        if (active) setSignedIn(false);
+      });
+    }
+    window.addEventListener("focus", onReturn);
+    document.addEventListener("visibilitychange", onReturn);
 
     return () => {
       active = false;
       unsubscribe();
+      window.removeEventListener("focus", onReturn);
+      document.removeEventListener("visibilitychange", onReturn);
     };
   }, []);
 

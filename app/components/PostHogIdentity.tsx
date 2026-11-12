@@ -1,6 +1,7 @@
 "use client";
 
 import { withPostHog } from "@/lib/analytics/posthog-client";
+import { hasSupabaseSessionCookie } from "@/lib/supabase/lazy-client";
 import type { User } from "@supabase/supabase-js";
 import { useEffect } from "react";
 
@@ -25,6 +26,10 @@ export function PostHogIdentity(): null {
     let unsubscribe: (() => void) | undefined;
 
     withPostHog((posthog) => {
+      // No session cookie: signed out, nobody to identify, so the Supabase
+      // client (~200KB) isn't downloaded. Signing in reloads the page through
+      // /auth/callback, and that next page load identifies the user.
+      if (!hasSupabaseSessionCookie()) return;
       void import("@/lib/supabase/client")
         .then(({ createClient }) => {
           if (cancelled) return;

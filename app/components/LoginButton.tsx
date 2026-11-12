@@ -1,7 +1,7 @@
 "use client";
 
 import { safeRedirectPath } from "@/lib/auth/safe-redirect";
-import { createClient } from "@/lib/supabase/client";
+import { loadSupabaseClient, preloadSupabaseClient } from "@/lib/supabase/lazy-client";
 import { cn } from "@/lib/utils";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -32,9 +32,10 @@ export function LoginButton({
     if (checkingAuth) return;
     setCheckingAuth(true);
     try {
+      const supabase = await loadSupabaseClient();
       const {
         data: { user },
-      } = await createClient().auth.getUser();
+      } = await supabase.auth.getUser();
 
       // Already signed in: go where the login would have led (e.g. checkout).
       if (user) {
@@ -62,6 +63,10 @@ export function LoginButton({
         onClick={() => {
           void handleClick();
         }}
+        // Start downloading the auth client as soon as a click looks likely.
+        onPointerEnter={preloadSupabaseClient}
+        onPointerDown={preloadSupabaseClient}
+        onFocus={preloadSupabaseClient}
         disabled={checkingAuth}
         className={cn(
           "flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent  md:w-[158px]",
