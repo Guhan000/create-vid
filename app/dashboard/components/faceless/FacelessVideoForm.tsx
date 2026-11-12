@@ -320,7 +320,7 @@ export function FacelessVideoForm({
   usePreloadCaptionPickerV2(isPipelineV2);
   const [transitionPreset, setTransitionPreset] =
     useState<TransitionSelectionId>(() => (isPipelineV2 ? "auto" : "whip_slide"));
-  const [transitionSound, setTransitionSound] = useState(true);
+  const [transitionSound, setTransitionSound] = useState(false);
   const [sceneSound, setSceneSound] = useState(true);
   const [genre, setGenre] = useState<VideoGenreChoice>("auto");
   const suggestedStyles = new Set(getVideoGenre(genre)?.suggestedStyles ?? []);

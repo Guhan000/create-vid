@@ -9,7 +9,7 @@ import { Film } from "lucide-react";
 export default async function AiClipCreatePage({
   searchParams,
 }: {
-  searchParams: Promise<{ from?: string; as?: string }>;
+  searchParams: Promise<{ from?: string; as?: string; prompt?: string | string[] }>;
 }): Promise<React.ReactElement> {
   const { user } = await getRequestAuth();
   if (!user || !aiModesEnabledFor(user.id)) {
@@ -24,8 +24,10 @@ export default async function AiClipCreatePage({
       </div>
     );
   }
-  const { from, as } = await searchParams;
+  const { from, as, prompt } = await searchParams;
   const prefill = await loadAiClipPrefill(user.id, from, as);
+  // ?prompt= from the free AI video prompt generator (ignored when a source prefill exists).
+  const initialPrompt = !prefill && typeof prompt === "string" ? prompt.trim() || undefined : undefined;
   // Remount when the source changes, so "Start fresh" fully resets the form.
-  return <AiClipForm key={prefill ? `${prefill.mode}-${prefill.sourceId}` : "new"} prefill={prefill} />;
+  return <AiClipForm key={prefill ? `${prefill.mode}-${prefill.sourceId}` : initialPrompt ? "prompt" : "new"} prefill={prefill} initialPrompt={initialPrompt} />;
 }

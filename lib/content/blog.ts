@@ -38,6 +38,58 @@ export type BlogPost = {
 
 export const POSTS: BlogPost[] = [
   {
+    slug: "how-to-make-ai-videos",
+    title: "How to Make AI Videos: Every Kind, Step by Step",
+    shortTitle: "How to make AI videos",
+    description:
+      "How to make AI videos in 2026: pick the right kind first, then write the script or prompt, make the visuals, add voice, caption and post. With real costs.",
+    dek: "Most guides start with a list of tools. This one starts with the decision that matters more: which of the six kinds of AI video you're making. Then it walks through the script, the prompt, the visuals, the voice and the export, with the mistakes that make AI video look fake and what each kind really costs.",
+    category: "How-to",
+    keywords: [
+      "how to make ai videos",
+      "how to make ai video",
+      "how to create ai videos",
+      "make ai videos",
+      "ai video tutorial",
+      "how to make an ai video for youtube",
+    ],
+    author: "author",
+    publishedAt: "2026-11-12",
+    updatedAt: "2026-11-12",
+    readingMinutes: 9,
+    cover: {
+      video: contentAssetUrl("blog/how-to-make-ai-videos/cover.mp4"),
+      poster: contentAssetUrl("blog/how-to-make-ai-videos/cover.webp"),
+      alt: "A phone playing real CreatVid renders of each kind of AI video, next to the six kinds: narrated faceless, AI presenter, 3D character, story over gameplay, AI film and AI clip",
+    },
+    ogImage: "blog-how-to-make-ai-videos.jpg",
+    tools: ["ai-video-prompt-generator", "youtube-shorts-script-generator", "hook-generator", "words-to-minutes-calculator"],
+    modePath: "/faceless-videos",
+    faqs: [
+      {
+        q: "Can I make AI videos for free?",
+        a: "You can make parts of one for free: scripts, hooks and prompts with free tools, and short clips on most video models' free tiers, which usually cap length or add a watermark. A finished video with narration, scenes, captions and music generally needs a paid tool or several free ones stitched together in an editor.",
+      },
+      {
+        q: "How long does it take to make an AI video?",
+        a: "Writing the idea and script takes the longest, often 10 to 20 minutes for a good one-minute Short. Generating a narrated video with scenes, voice and captions takes minutes in an all-in-one tool. Building the same video by hand across a chatbot, an image model, a voice tool and an editor usually takes an hour or more.",
+      },
+      {
+        q: "Can you make money with AI videos?",
+        a: "Yes, as long as the videos are original and each one is clearly different. YouTube's rules target mass-produced, repetitive content, not AI itself. Channels get turned down when every video is the same template with the words swapped, or when they reuse other people's stories or footage.",
+      },
+      {
+        q: "What's the best AI video generator for beginners?",
+        a: "The one built for the kind of video you're making. For a faceless channel, a tool that goes from a topic to a narrated, captioned video in one step is the easiest start. For single cinematic shots, a model like Seedance 2.0 or Kling 4.0 with a well-structured prompt.",
+      },
+    ],
+    cta: {
+      title: "Make your first AI video",
+      lead: "Type a topic or paste a script, pick a voice and a look, and CreatVid writes, generates, narrates and captions it.",
+      href: "/dashboard/create/faceless",
+    },
+  },
+  {
     slug: "reddit-story-ideas",
     title: "48 Reddit Story Ideas for TikTok & Shorts (Original)",
     shortTitle: "Reddit story ideas",

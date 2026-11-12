@@ -217,9 +217,9 @@ export const AI_CLIP_PAGE: ModePageContent = {
         note: "Narrated videos with Animated AI Scenes, captions and music, built from a topic.",
       },
       {
-        href: "/tools/hook-generator",
-        label: "Viral hook generator",
-        note: "Opening lines for your topic. A strong one makes a strong first shot. Free.",
+        href: "/tools/ai-video-prompt-generator",
+        label: "AI video prompt generator",
+        note: "Three prompts for your shot with camera, light and sound, tuned for each model here. Free.",
       },
     ],
   },

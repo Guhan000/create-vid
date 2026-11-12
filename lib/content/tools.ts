@@ -18,7 +18,7 @@ export type ToolEntry = {
   /** Last material change to the page (YYYY-MM-DD), used as the sitemap lastmod. Live tools only. */
   updatedAt?: string;
   /** Lucide icon name used by ToolIcon. */
-  icon: "reddit" | "script" | "hook" | "calculator" | "message" | "idea" | "title" | "timer" | "moon" | "hash" | "film" | "caption" | "pulse" | "align" | "user" | "frame" | "image" | "split" | "play" | "book";
+  icon: "reddit" | "script" | "hook" | "calculator" | "message" | "idea" | "title" | "timer" | "moon" | "hash" | "film" | "caption" | "pulse" | "align" | "user" | "frame" | "image" | "split" | "play" | "book" | "wand";
 };
 
 export const TOOLS: ToolEntry[] = [
@@ -222,6 +222,16 @@ export const TOOLS: ToolEntry[] = [
     status: "live",
     runsOnServer: true,
     icon: "book",
+  },
+  {
+    slug: "ai-video-prompt-generator",
+    updatedAt: "2026-11-12",
+    name: "AI Video Prompt Generator",
+    summary: "Three shot-ready prompts from one idea, with camera, light and sound, tuned for Seedance, Kling, Wan, Grok or P-Video.",
+    category: "Video tools",
+    status: "live",
+    runsOnServer: true,
+    icon: "wand",
   },
 ];
 

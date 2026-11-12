@@ -74,7 +74,7 @@ export function resolveCreationRenderOptions(params: {
       pipelineVersion,
       durationMode: pipelineVersion === 2 ? durationMode : "fixed",
       transitionPreset,
-      transitionSound: params.transitionSound ?? true,
+      transitionSound: params.transitionSound ?? false,
       // The opening hook title card was retired (2026-11-02): never stored on.
       hookOverlay: false,
     },

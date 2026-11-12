@@ -19,6 +19,7 @@ import { ThumbnailPreview } from "../tools/thumbnail/ThumbnailPreview";
 import { DescriptionPreview } from "../tools/descriptions/DescriptionPreview";
 import { BioPreview } from "../tools/bios/BioPreview";
 import { WyrPreview } from "../tools/would-you-rather/WyrPreview";
+import { VideoPromptPreview } from "../tools/video-prompts/VideoPromptPreview";
 import { buttonClasses } from "../ui/Button";
 import { getTool, toolPath } from "@/lib/content/tools";
 import { cn } from "@/lib/utils";
@@ -183,6 +184,14 @@ export function TextMeme({ lines, alt }: { lines: { who: string; says: string }[
 
 /** Preview art and button label per tool. */
 const EMBEDS: Record<string, { preview: React.ReactNode; action: string }> = {
+  "ai-video-prompt-generator": {
+    preview: (
+      <div className="flex justify-center bg-cv-bg-elevated px-4 py-8 sm:px-8">
+        <VideoPromptPreview />
+      </div>
+    ),
+    action: "Write my prompts",
+  },
   "reddit-post-generator": {
     preview: (
       <div className="cv-checker flex justify-center px-4 py-8 sm:px-8">

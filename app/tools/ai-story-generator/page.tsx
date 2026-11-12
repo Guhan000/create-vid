@@ -356,6 +356,10 @@ export default function AiStoryGeneratorPage(): React.ReactElement {
           >
             <p className="mt-6 text-label text-cv-text-tertiary">
               Or start from a format:{" "}
+              <Link href={nichePath("ai-story")} className="text-cv-text-secondary underline-offset-4 hover:text-cv-text-primary hover:underline">
+                AI story video generator
+              </Link>
+              {" · "}
               <Link href={HORROR_HREF} className="text-cv-text-secondary underline-offset-4 hover:text-cv-text-primary hover:underline">
                 {HORROR?.status === "live" ? "Horror story video generator" : "Faceless video generator"}
               </Link>

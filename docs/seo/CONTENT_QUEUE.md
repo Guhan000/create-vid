@@ -88,6 +88,11 @@ Check here before you create any page. Add the row **when you start writing**, n
 | would you rather generator | would you rather question generator, random would you rather, would you rather maker, would you rather card maker | `/tools/would-you-rather-generator` | live |
 | would you rather video maker | would you rather video generator, would you rather shorts, ai would you rather video, would you rather tiktok maker | `/videos/would-you-rather` | live |
 | how to make talking object videos | talking object videos, talking fruit videos, talking food videos ai | `/blog/how-to-make-talking-object-videos` | live |
+| ai story video generator | story video maker, ai story video maker, story to video ai, animated story video generator, ai storytelling video | `/videos/ai-story` | live |
+| ai video prompt generator | video prompt generator, text to video prompt generator, seedance prompt generator, kling prompt generator, ai video prompts, veo 3 prompt generator | `/tools/ai-video-prompt-generator` | live |
+| how to make ai videos | how to make ai video, how to create ai videos, make ai videos, ai video tutorial, how to make an ai video for youtube | `/blog/how-to-make-ai-videos` | live |
+
+> Generic AI-video keywords (added 2026-11-12, broad trio): "ai shorts generator" stays with `/for/youtube-shorts` (P2), so the broad niche page took "ai story video generator" instead. N32 (`/videos/ai-story`) owns the **video** intent for stories of any genre: the genre picker, the six story formats, the Tuesday Tip script and its hooks. Genre niches keep their own genre ("horror story video" → N1, kids/bedtime → N11, Bible → N7, mystery → N12); N32 only reuses their four samples, side by side. T27 keeps "ai story generator" (text); N32 links to it as its tool. T31 (`/tools/ai-video-prompt-generator`) owns "video prompt" intent: the seven-part prompt, per-model rules (from `lib/content/video-prompts.ts`, model facts from `lib/ai-clip/models.ts`), the camera-move glossary; its "Make this clip" hands off to `/dashboard/create/ai-clip?prompt=`. `/ai-clip` keeps "AI video clip generator / text to video AI". B31 (`/blog/how-to-make-ai-videos`) owns the broad how-to across all six kinds; B4 keeps the faceless-Shorts how-to, B6 the disclosure/monetization explainer (B31 only summarizes in one section and links). A future "best text to video ai" (BX6) or "how to write ai video prompts" post must not re-teach T31's seven parts: link to T31.
 
 > Shorts-earnings keywords: the calculator owns "calculator" intent, the B5 post owns "how much / per 1000 views" intent. B18 (TikTok vs Shorts vs Reels) must stay a cross-platform comparison and link to both, not re-explain the Shorts pool.
 
@@ -194,6 +199,7 @@ Template is live (`lib/content/niches.ts`, one file per niche in `lib/content/ni
 | N29 | relationship | relationship advice video maker | dating advice shorts | | — | needs-assets |
 | N30 | travel | travel video generator | travel shorts maker | Destination facts, stock | P-pages | needs-assets |
 | N31 | product-ads | ai product video generator | product video maker | Faceless/stock only; `/ugc-videos` owns UGC ads, A4 owns the ecommerce audience | /ugc-videos | needs-assets |
+| N32 | ai-story | ai story video generator | story video maker, story to video ai | Moving image/Animated AI Scenes · genre picker · Cinematic/Digital Art · George · Subtitle box · Slow Tension; reuses the N1/N12/N7/N11 samples | B31, T27 | live (4 reused samples) |
 
 ### Audience pages: `/for/<slug>`
 
@@ -250,7 +256,7 @@ No template work needed. Write these while the niche and audience templates are 
 | B28 | tiktok-algorithm | tiktok algorithm | How-to | T3, T8, T10, T12, T15, B22, B24, B25, B27, /faceless-videos | live |
 | B29 | vertical-video-size | vertical video size | How-to | T16, T8, T12, B18, B8, B4, /faceless-videos | live |
 | B30 | youtube-thumbnail-size | youtube thumbnail size | How-to | T17, T6, B26, B22, B29, /faceless-videos | live |
-| B31 | how-to-make-ai-videos | how to make ai videos | How-to | all modes, T1 | todo (broad hub how-to; B4 keeps faceless Shorts) |
+| B31 | how-to-make-ai-videos | how to make ai videos | How-to | all modes, T31, T1, T3, T8, B4, B6, N32 | live (broad hub how-to; B4 keeps faceless Shorts) |
 | B32 | youtube-monetization-requirements | youtube monetization requirements | Money | B5, T2, T18 | todo (YPP tiers; B5 keeps pay rates) |
 | B33 | how-much-does-youtube-pay | how much does youtube pay per view | Money | T18, B5 | todo (long-form only; B5 keeps Shorts) |
 | B34 | tiktok-creator-rewards-requirements | tiktok creator rewards program requirements | Money | T7, B18 | todo (T7 keeps calculator depth) |
@@ -310,6 +316,7 @@ Registry: `lib/content/tools.ts` (entries with `status: "soon"` already show on 
 | T28 | aspect-ratio-calculator | aspect ratio calculator | Client-only resize math + presets; B29 keeps per-app specs | todo |
 | T29 | retention-calculator | audience retention calculator | Client-only: average % viewed, swipe rate | todo |
 | T30 | youtube-tag-generator | youtube tag generator | LLM; only if B26's tags section is grown to point to it, otherwise skip | todo (check B26) |
+| T31 | ai-video-prompt-generator | ai video prompt generator | LLM via `/api/tools/video-prompts` (5 per 5 min + 10/day per visitor, 2,000/day global, `TOOLS_VIDEO_PROMPTS_DAILY_CAP`; model override `OPENAI_VIDEO_PROMPTS_MODEL`); 3 prompts per run, targets/looks/lengths in `lib/content/video-prompts.ts`; `?idea=`/`?model=` prefill; hands off to AI Clip via `?prompt=` | live |
 
 ### Setup for the new layers (build in order, ask before each)
 
@@ -512,3 +519,6 @@ If a day's niche page lacks samples, swap in the next `todo` blog post. Never pu
 | 2026-11-10 | `/blog/how-to-make-reddit-story-videos`, `/blog/how-to-make-minecraft-parkour-videos` | Copy fix | CreatVid schedules to YouTube **and TikTok** (was YouTube-only); `updatedAt` unchanged (one-line fix) |
 | 2026-11-11 | `/tools/youtube-money-calculator` | Tool | youtube money calculator (T18; linked from T2's "leaves out" list and B5's storefront section) |
 | 2026-11-11 | `/tools/ai-story-generator` | Tool | ai story generator (T27; linked from B9, B53 and T9's CTA) |
+| 2026-11-12 | `/videos/ai-story` | Niche | ai story video generator (N32; broad niche, 4 reused samples; linked from T27's CTA, B4 and B31) |
+| 2026-11-12 | `/tools/ai-video-prompt-generator` | Tool | ai video prompt generator (T31; linked from `/ai-clip` guides, B31 embed and /tools "Video tools") |
+| 2026-11-12 | `/blog/how-to-make-ai-videos` | Blog | how to make ai videos (B31; linked from B4 and T31) |

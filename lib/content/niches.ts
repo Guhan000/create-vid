@@ -1,3 +1,4 @@
+import { AI_STORY } from "./niches/ai-story";
 import { BIBLE_STORIES } from "./niches/bible-stories";
 import { FUN_FACTS } from "./niches/fun-facts";
 import { HISTORY } from "./niches/history";
@@ -57,7 +58,7 @@ export type NicheEntry = {
   related: { blog?: string; tool?: string; mode: string };
 };
 
-export const NICHES: NicheEntry[] = [HORROR_STORY, MOTIVATION, HISTORY, FUN_FACTS, TRUE_CRIME, BIBLE_STORIES, SPACE, KIDS_STORIES, MYSTERY, WOULD_YOU_RATHER];
+export const NICHES: NicheEntry[] = [AI_STORY, HORROR_STORY, MOTIVATION, HISTORY, FUN_FACTS, TRUE_CRIME, BIBLE_STORIES, SPACE, KIDS_STORIES, MYSTERY, WOULD_YOU_RATHER];
 
 export const LIVE_NICHES = NICHES.filter((n) => n.status === "live");
 

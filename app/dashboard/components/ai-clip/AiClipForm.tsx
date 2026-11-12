@@ -46,14 +46,18 @@ function isZeroCreditError(message: string): boolean {
 const toUploaded = (ref: { objectKey: string; url: string } | null): UploadedImage | null =>
   ref ? { objectKey: ref.objectKey, url: ref.url, width: 0, height: 0 } : null;
 
-export function AiClipForm({ prefill }: { prefill: AiClipPrefill | null }): React.ReactElement {
+/**
+ * `initialPrompt`: the free AI video prompt generator hands off with
+ * ?prompt=..., read by the page. A retry or next-episode prefill wins over it.
+ */
+export function AiClipForm({ prefill, initialPrompt }: { prefill: AiClipPrefill | null; initialPrompt?: string }): React.ReactElement {
   const router = useRouter();
   const promptId = useId();
   const promptRef = useRef<HTMLTextAreaElement>(null);
   const promptHintId = useId();
   const lengthId = useId();
   const creditBalance = useCreditBalance();
-  const [prompt, setPrompt] = useState(prefill?.prompt ?? "");
+  const [prompt, setPrompt] = useState(prefill?.prompt ?? initialPrompt?.slice(0, AI_CLIP_PROMPT_MAX) ?? "");
   const [modelId, setModelId] = useState(prefill?.modelId ?? DEFAULT_AI_CLIP_MODEL_ID);
   const model = getAiClipModel(modelId) ?? AI_CLIP_MODELS[0];
   const [seconds, setSeconds] = useState(prefill?.durationSeconds ?? 5);

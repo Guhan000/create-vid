@@ -4,7 +4,7 @@
 # lib/content/assets.ts). Output goes to remotion/blog/out/ (git-ignored);
 # upload its contents to R2 as-is.
 #
-# Usage: bash remotion/blog/render.sh [all|reddit|horror|shorts|hooks|faceless|motivation|niches-2|channel-ideas|ideas-posts|oct-11|true-crime|tiktok|oct-15|oct-16|oct-17|oct-18|oct-21|oct-22|oct-23|oct-25|oct-27|vertical-video|thumbnails|oct-29|oct-30|nov-08|nov-10|nov-11]   (default: all)
+# Usage: bash remotion/blog/render.sh [all|reddit|horror|shorts|hooks|faceless|motivation|niches-2|channel-ideas|ideas-posts|oct-11|true-crime|tiktok|oct-15|oct-16|oct-17|oct-18|oct-21|oct-22|oct-23|oct-25|oct-27|vertical-video|thumbnails|oct-29|oct-30|nov-08|nov-10|nov-11|nov-12]   (default: all)
 # Needs internet (fonts, the R2 gameplay clip) and ImageMagick `convert`.
 set -euo pipefail
 
@@ -289,6 +289,17 @@ if [[ "$WHAT" == all || "$WHAT" == nov-11 ]]; then
   convert "$TMP/yt-money-og.png" -quality 85 "$DEST/og/tool-youtube-money-calculator.jpg"
   npx remotion still "$ENTRY" StoryToolOg "$TMP/story-og.png"
   convert "$TMP/story-og.png" -quality 85 "$DEST/og/tool-ai-story-generator.jpg"
+fi
+
+if [[ "$WHAT" == all || "$WHAT" == nov-12 ]]; then
+  # Cover loop: real showcase clips from R2 (needs internet). Poster and OG are frame 0.
+  video AiVideosCover "$DEST/blog/how-to-make-ai-videos/cover.mp4"
+  poster AiVideosCover 0 "$DEST/blog/how-to-make-ai-videos/cover.webp"
+  og_from_cover AiVideosCover 0 "$DEST/og/blog-how-to-make-ai-videos.jpg"
+  npx remotion still "$ENTRY" AiStoryOg "$TMP/ai-story-og.png"
+  convert "$TMP/ai-story-og.png" -quality 85 "$DEST/og/niche-ai-story.jpg"
+  npx remotion still "$ENTRY" VideoPromptOg "$TMP/video-prompt-og.png"
+  convert "$TMP/video-prompt-og.png" -quality 85 "$DEST/og/tool-ai-video-prompt-generator.jpg"
 fi
 
 find "$DEST" -type f -newer "$ENTRY" -exec ls -lh {} \; 2>/dev/null || find "$DEST" -type f -exec ls -lh {} \;

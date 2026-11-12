@@ -39,6 +39,7 @@ import { THUMB_FPS, THUMB_FRAMES, ThumbnailSizeCover, ThumbnailToolOg, type Thum
 import { AlternativesOg, STATS_FPS, STATS_FRAMES, ShortsPlatformOg, StatsCover, VsOg, type AlternativesOgProps, type OgProps, type ShortsOgProps, type VsOgProps } from "./Oct29Covers";
 import { REDDIT_IDEAS_FPS, REDDIT_IDEAS_FRAMES, RedditIdeasCover } from "./Nov10Covers";
 import { StoryToolOg, YouTubeMoneyOg, type ToolOgProps as Nov11OgProps } from "./Nov11Covers";
+import { AI_VIDEOS_FPS, AI_VIDEOS_FRAMES, AiStoryOg, AiVideosCover, VideoPromptOg, type Nov12OgProps } from "./Nov12Covers";
 import { CRAYO, CREATVID } from "../../lib/content/competitors";
 import { CRAYO_ALTERNATIVES } from "../../lib/content/compare/crayo-alternatives";
 import { WYR_FPS, WYR_FRAMES, WouldYouRatherCover, WyrNicheOg, WyrToolOg, type WyrOgProps } from "./WouldYouRatherCover";
@@ -276,6 +277,20 @@ const STORY_TOOL_OG: Nov11OgProps = {
   subtitle: "Original short stories in 10 genres, from a 1-minute narration to a 1,500-word read.",
 };
 
+const AI_STORY_OG: Nov12OgProps = {
+  eyebrow: "Video generator · Any genre",
+  title: "AI story video generator",
+  accent: "story",
+  subtitle: "One line of idea becomes a narrated Short: a script with a turn, a scene for every line and captions.",
+};
+
+const VIDEO_PROMPT_OG: Nov12OgProps = {
+  eyebrow: "Free tool · No sign-up",
+  title: "AI video prompt generator",
+  accent: "prompt",
+  subtitle: "Three shot-ready prompts with camera, light and sound for Seedance, Kling, Wan and more.",
+};
+
 const WORDS_TIMER_OG: WordsTimerOgProps = {
   eyebrow: "Free tool · No sign-up",
   title: "Words to minutes calculator",
@@ -399,6 +414,9 @@ const BlogRoot: React.FC = () => (
     <Still id="WyrNicheOg" component={WyrNicheOg} width={1200} height={630} defaultProps={WYR_NICHE_OG} />
     <Still id="YouTubeMoneyOg" component={YouTubeMoneyOg} width={1200} height={630} defaultProps={YOUTUBE_MONEY_OG} />
     <Still id="StoryToolOg" component={StoryToolOg} width={1200} height={630} defaultProps={STORY_TOOL_OG} />
+    <Composition id="AiVideosCover" component={AiVideosCover} fps={AI_VIDEOS_FPS} width={1280} height={720} durationInFrames={AI_VIDEOS_FRAMES} />
+    <Still id="AiStoryOg" component={AiStoryOg} width={1200} height={630} defaultProps={AI_STORY_OG} />
+    <Still id="VideoPromptOg" component={VideoPromptOg} width={1200} height={630} defaultProps={VIDEO_PROMPT_OG} />
   </>
 );
 

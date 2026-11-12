@@ -20,9 +20,10 @@ import { BioPreview } from "./bios/BioPreview";
 import { SafeZonePreview } from "./safe-zone/SafeZonePreview";
 import { ThumbnailPreview } from "./thumbnail/ThumbnailPreview";
 import { WyrPreview } from "./would-you-rather/WyrPreview";
+import { VideoPromptPreview } from "./video-prompts/VideoPromptPreview";
 import { DEFAULT_POST } from "./reddit-post/presets";
 import { toolPath, type ToolEntry } from "@/lib/content/tools";
-import { Activity, AlignLeft, ArrowUpRight, BookOpen, Calculator, CirclePlay, Clapperboard, FileText, Frame, Hash, Heading, ImageIcon, Lightbulb, MessageSquareText, MessagesSquare, Moon, Split, TextQuote, Timer, UserRound, Zap } from "lucide-react";
+import { Activity, AlignLeft, ArrowUpRight, BookOpen, Calculator, CirclePlay, Clapperboard, FileText, Frame, Hash, Heading, ImageIcon, Lightbulb, MessageSquareText, MessagesSquare, Moon, Split, TextQuote, Timer, UserRound, WandSparkles, Zap } from "lucide-react";
 import Link from "next/link";
 
 const ICONS = {
@@ -46,6 +47,7 @@ const ICONS = {
   split: Split,
   play: CirclePlay,
   book: BookOpen,
+  wand: WandSparkles,
 } as const;
 
 export function ToolIcon({ icon }: { icon: ToolEntry["icon"] }): React.ReactElement {
@@ -91,6 +93,15 @@ function ToolPreview({ tool }: { tool: ToolEntry }): React.ReactElement | null {
       <div className="flex h-full items-center justify-center overflow-hidden bg-cv-bg-elevated p-6 sm:p-10">
         <div className="w-full max-w-[400px] transition-transform duration-slow ease-cv group-hover:-translate-y-1 motion-reduce:transition-none">
           <SafeZonePreview />
+        </div>
+      </div>
+    );
+  }
+  if (tool.slug === "ai-video-prompt-generator") {
+    return (
+      <div className="flex h-full items-center justify-center overflow-hidden bg-cv-bg-elevated p-6 sm:p-10">
+        <div className="w-full max-w-[460px] transition-transform duration-slow ease-cv group-hover:-translate-y-1 motion-reduce:transition-none">
+          <VideoPromptPreview />
         </div>
       </div>
     );

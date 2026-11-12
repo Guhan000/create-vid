@@ -1,3 +1,4 @@
+import { AiVideoCosts, AiVideoKinds } from "@/app/components/blog/AiVideoBlocks";
 import { AlgoTimeline, ShortsDiagnosis, ShortsFunnel } from "@/app/components/blog/AlgorithmBlocks";
 import { Callout, Figure, KeyTakeaways, Meme, Step, Steps, TextMeme, ToolEmbed } from "@/app/components/blog/ArticleBlocks";
 import { FormatCosts, IdeaList, MotivationShape, NicheCard, TensionCurve } from "@/app/components/blog/IdeaBlocks";
@@ -66,6 +67,8 @@ const components: MDXComponents = {
     </div>
   ),
   AiVerdicts,
+  AiVideoCosts,
+  AiVideoKinds,
   BitTimeline,
   AlgoTimeline,
   BenchmarkSpread,

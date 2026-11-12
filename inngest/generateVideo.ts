@@ -639,7 +639,7 @@ export default inngest.createFunction(
       transformPreset = null,
       aspect,
       pipelineVersion = 1,
-      transitionSound = true,
+      transitionSound = false,
       hookOverlay = true,
       voiceEngine = "elevenlabs",
       prunaVoice = null,

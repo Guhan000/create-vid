@@ -43,7 +43,7 @@ const CATEGORIES: { id: string; name: ToolEntry["category"]; title: string; lead
   { id: "writing", name: "Writing", title: "Write the words", lead: "Scripts, hooks, titles, captions and descriptions for every part of a post." },
   { id: "story", name: "Story tools", title: "Story video assets", lead: "Reddit posts and text conversations ready to drop into a story video." },
   { id: "growth", name: "Channel growth", title: "Plan and grow a channel", lead: "Ideas to post next and calculators for what your views can earn." },
-  { id: "video", name: "Video tools", title: "Check the frame", lead: "See what the app UI covers and how your thumbnail looks before you post." },
+  { id: "video", name: "Video tools", title: "Plan the shot, check the frame", lead: "Prompts for AI video models, what the app UI covers and how your thumbnail looks before you post." },
 ];
 
 const CHIP =

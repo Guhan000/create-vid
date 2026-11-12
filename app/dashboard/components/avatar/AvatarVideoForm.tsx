@@ -236,7 +236,7 @@ export function AvatarVideoForm({
   const [prunaVoice, setPrunaVoice] = useState(DEFAULT_PRUNA_VOICE);
   const transitionMode = isTalkingCharacter ? "talking_character" : "avatar";
   const [transitionPreset, setTransitionPreset] = useState<TransitionSelectionId>("auto");
-  const [transitionSound, setTransitionSound] = useState(true);
+  const [transitionSound, setTransitionSound] = useState(false);
   // v2: "auto" lets the brief decide the target; confirmed before charging.
   const [durationChoice, setDurationChoice] = useState<DurationChoiceId>(() => (isPipelineV2 ? "auto" : 30));
   const [autoDurationConfirm, setAutoDurationConfirm] = useState<DurationSecondsId | null>(null);
