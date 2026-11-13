@@ -7,7 +7,7 @@ import { CAPTION_LOOK_COUNT } from "@/lib/captions/styles";
 
 export const GAMEPLAY_PAGE: ModePageContent = {
   path: "/gameplay-videos",
-  updatedAt: "2026-11-07",
+  updatedAt: "2026-11-13",
   dashboardHref: "/dashboard/create/gameplay",
   breadcrumb: "Gameplay videos",
   gradientClass: "bg-cv-mode-gameplay",
@@ -135,7 +135,7 @@ export const GAMEPLAY_PAGE: ModePageContent = {
       { icon: "music", title: "Background music", body: "Energetic tracks mixed low under the narration." },
       { icon: "format", title: "Native 9:16", body: "Built vertical for TikTok, YouTube Shorts and Instagram Reels." },
       { icon: "quality", title: "Clean exports", body: "No watermark, ready to upload." },
-      { icon: "schedule", title: "Schedule to YouTube", body: "Batch a week of stories and CreatVid uploads them to YouTube on time. Download them for TikTok and Reels." },
+      { icon: "schedule", title: "Auto-post to 5 platforms", body: "Batch a week of stories and CreatVid posts them to YouTube, TikTok, Instagram, Facebook and Threads on time." },
     ],
   },
   steps: {
@@ -145,7 +145,7 @@ export const GAMEPLAY_PAGE: ModePageContent = {
     items: [
       { title: "Type or paste the story", body: "A one-line idea, a post you've rewritten, or your own script." },
       { title: "Pick the game and voice", body: "Choose the gameplay clip, a narrator, captions and length." },
-      { title: "Generate and post", body: "Get a captioned 9:16 video, then download it or schedule it to YouTube." },
+      { title: "Generate and post", body: "Get a captioned 9:16 video, then download it or schedule it to YouTube, TikTok, Instagram, Facebook or Threads." },
     ],
   },
   niches: {

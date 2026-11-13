@@ -7,7 +7,7 @@ import { CAPTION_LOOK_COUNT } from "@/lib/captions/styles";
 
 export const FACELESS_PAGE: ModePageContent = {
   path: "/faceless-videos",
-  updatedAt: "2026-11-07",
+  updatedAt: "2026-11-13",
   dashboardHref: "/dashboard/create/faceless",
   gradientClass: "bg-cv-mode-faceless",
   ogImage: "faceless.jpg",
@@ -140,7 +140,7 @@ export const FACELESS_PAGE: ModePageContent = {
       { icon: "motion", title: "Motion & transitions", body: "Camera moves and scene transitions applied for you, so stills never sit still." },
       { icon: "music", title: "24 music tracks", body: "Sorted by mood, from suspense to upbeat, mixed under the voice at the right level." },
       { icon: "format", title: "Every format", body: "Export 9:16 for Shorts, TikTok and Reels, 16:9 for YouTube, or 1:1 for feeds and ads." },
-      { icon: "schedule", title: "Schedule to YouTube", body: "Connect your channel and CreatVid uploads finished videos at the time you pick. For TikTok and Reels, download the MP4." },
+      { icon: "schedule", title: "Auto-post to 5 platforms", body: "Connect your accounts and CreatVid posts finished videos to YouTube, TikTok, Instagram, Facebook and Threads at the time you pick." },
     ],
   },
   steps: {
@@ -150,7 +150,7 @@ export const FACELESS_PAGE: ModePageContent = {
     items: [
       { title: "Write a one-line brief", body: "A topic, an angle, or a full script. Add tone and audience if you like." },
       { title: "Pick the look and voice", body: "Choose stock, moving image or Animated AI Scenes, a visual style, a voice and a length." },
-      { title: "Generate and post", body: "Get a captioned video, then download it or schedule it to YouTube." },
+      { title: "Generate and post", body: "Get a captioned video, then download it or schedule it to YouTube, TikTok, Instagram, Facebook or Threads." },
     ],
   },
   niches: {

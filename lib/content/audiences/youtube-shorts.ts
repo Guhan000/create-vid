@@ -137,7 +137,7 @@ export const YOUTUBE_SHORTS: AudienceEntry = {
       { title: "Check the script and the cost", body: "Read the script, choose a voice, visual style and caption style. The credit cost shows before you render." },
       { title: "Render", body: "CreatVid writes the scenes, makes the visuals, narrates and times the captions. Most videos take 2 to 10 minutes." },
       { title: "Schedule it to YouTube", body: "Connect your channel once, add a title and description and pick a time. CreatVid uploads it as a private video set to go public at that time." },
-      { title: "Post the same Short to TikTok", body: "Put it on the TikTok calendar too, or download the MP4 for Instagram Reels." },
+      { title: "Post the same Short everywhere", body: "Pick TikTok, Instagram, Facebook and Threads in the same schedule and CreatVid posts it there too." },
     ],
   },
   faqs: [
@@ -147,7 +147,7 @@ export const YOUTUBE_SHORTS: AudienceEntry = {
     },
     {
       q: "Can CreatVid upload Shorts to YouTube automatically?",
-      a: "It uploads at the time you pick. Connect your YouTube channel, add the title and description, choose a date and time, and CreatVid sends it to YouTube as a scheduled video that goes public then. It also posts to TikTok the same way.",
+      a: "It uploads at the time you pick. Connect your YouTube channel, add the title and description, choose a date and time, and CreatVid sends it to YouTube as a scheduled video that goes public then. It also posts to TikTok, Instagram, Facebook and Threads the same way.",
     },
     {
       q: "Can I monetize AI-made Shorts?",

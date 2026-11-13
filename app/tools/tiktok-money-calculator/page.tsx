@@ -321,7 +321,7 @@ export default async function TikTokMoneyCalculatorPage({ searchParams }: { sear
         <div className="mx-auto max-w-content">
           <ContentCTA
             title="Videos that clear the one-minute bar"
-            lead="Give CreatVid a topic, pick 90 seconds, and get a scripted, voiced, captioned vertical video back in minutes. Download it for TikTok, or schedule it straight to YouTube."
+            lead="Give CreatVid a topic, pick 90 seconds, and get a scripted, voiced, captioned vertical video back in minutes. Schedule it straight to TikTok, YouTube, Instagram, Facebook or Threads, or download the MP4."
             href="/dashboard/create/faceless"
           >
             <p className="mt-6 text-label text-cv-text-tertiary">

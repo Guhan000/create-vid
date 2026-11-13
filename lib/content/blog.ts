@@ -297,7 +297,7 @@ export const POSTS: BlogPost[] = [
     ],
     cta: {
       title: "Turn the numbers into Shorts",
-      lead: "Type a topic and CreatVid writes, narrates, captions and renders it in 9:16, then schedules it to YouTube or TikTok.",
+      lead: "Type a topic and CreatVid writes, narrates, captions and renders it in 9:16, then schedules it to YouTube, TikTok, Instagram, Facebook or Threads.",
       href: "/dashboard/create/faceless",
     },
   },
@@ -1082,7 +1082,7 @@ export const POSTS: BlogPost[] = [
     ],
     cta: {
       title: "One video, every platform",
-      lead: "CreatVid turns a topic into a finished vertical video: script, voice, visuals and word-by-word captions. Pick 90 seconds so it qualifies for TikTok's Creator Rewards, schedule it to YouTube and download it for TikTok and Reels.",
+      lead: "CreatVid turns a topic into a finished vertical video: script, voice, visuals and word-by-word captions. Pick 90 seconds so it qualifies for TikTok's Creator Rewards, then schedule it to TikTok, YouTube, Instagram, Facebook and Threads from one calendar.",
       href: "/dashboard/create/faceless",
     },
   },

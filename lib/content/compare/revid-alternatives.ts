@@ -1,4 +1,4 @@
-import { CREATVID, REVID, usdPerMonth } from "../competitors";
+import { CREATVID, REVID, andList, orList, usdPerMonth } from "../competitors";
 import type { AlternativesPage } from "../compare";
 import { n } from "../video-costs";
 
@@ -8,6 +8,8 @@ import { n } from "../video-costs";
 
 const growth = REVID.plans[0];
 const starter = CREATVID.starter;
+const platforms = andList(CREATVID.publishTo);
+const platformsOr = orList(CREATVID.publishTo);
 
 export const REVID_ALTERNATIVES: AlternativesPage = {
   kind: "alternatives",
@@ -23,21 +25,21 @@ export const REVID_ALTERNATIVES: AlternativesPage = {
   },
   ogImage: "alternatives-revid-v2.jpg",
   publishedAt: "2026-10-29",
-  updatedAt: "2026-11-10",
+  updatedAt: "2026-11-13",
   hero: {
     title: "Revid alternatives",
-    lead: `Revid is a big toolkit that starts at ${usdPerMonth(growth.monthly)}. If you make short-form videos, CreatVid is our top pick: it starts at ${usdPerMonth(starter.monthlyPrice)}, prices every video by a fixed rate card and schedules to YouTube and TikTok. Five more alternatives follow, each checked on its own site on November 10, 2026.`,
+    lead: `Revid is a big toolkit that starts at ${usdPerMonth(growth.monthly)}. If you make short-form videos, CreatVid is our top pick: it starts at ${usdPerMonth(starter.monthlyPrice)}, prices every video by a fixed rate card and schedules to ${platforms}. Five more alternatives follow, each checked on its own site on November 10, 2026.`,
   },
   takeaways: [
-    `CreatVid is the top Revid alternative for short-form creators: ${usdPerMonth(starter.monthlyPrice)} against Revid's ${usdPerMonth(growth.monthly)}, a fixed ${n(CREATVID.credits30)} credits per 30-second faceless Short (${CREATVID.starterVideos30} a month on ${starter.name}), and scheduled posting to YouTube and TikTok.`,
+    `CreatVid is the top Revid alternative for short-form creators: ${usdPerMonth(starter.monthlyPrice)} against Revid's ${usdPerMonth(growth.monthly)}, a fixed ${n(CREATVID.credits30)} credits per 30-second faceless Short (${CREATVID.starterVideos30} a month on ${starter.name}), and scheduled posting to ${platforms}.`,
     `CreatVid covers four Short formats (faceless, UGC, 3D character, gameplay) and narrates in ${CREATVID.voiceLanguages} languages, against Revid's ${REVID.voiceLanguages}.`,
     "AutoShorts.ai ($19 a month) and Faceless.video run one channel on autopilot: pick a topic once and they make and post on a schedule.",
     "Crayo ($19 a month) is built around Reddit story and fake text videos and has an iPhone app.",
     "InVideo AI ($4 a month per seat, billed yearly) suits longer edited videos and teams; Fliki has a free plan, watermarked at 720p.",
   ],
-  verdict: `CreatVid is the Revid alternative to pick if you make Shorts, TikToks or Reels: ${usdPerMonth(starter.monthlyPrice)} list price against Revid's ${usdPerMonth(growth.monthly)}, a fixed credit price for every video, ${CREATVID.voiceLanguages} voice languages and scheduled posting to YouTube and TikTok after you approve each video.`,
+  verdict: `CreatVid is the Revid alternative to pick if you make Shorts, TikToks or Reels: ${usdPerMonth(starter.monthlyPrice)} list price against Revid's ${usdPerMonth(growth.monthly)}, a fixed credit price for every video, ${CREATVID.voiceLanguages} voice languages and scheduled posting to ${platforms} after you approve each video.`,
   vsSlug: "creatvid-vs-revid",
-  edgeLead: "Checked against Revid's own pricing and home pages. Revid is ahead on direct posting to Instagram and X, longer videos, an API and free sign-up credits.",
+  edgeLead: "Checked against Revid's own pricing and home pages. Revid is ahead on direct posting to X, longer videos, an API and free sign-up credits.",
   reasons: [
     {
       title: "You only make short-form videos",
@@ -53,7 +55,7 @@ export const REVID_ALTERNATIVES: AlternativesPage = {
     },
     {
       title: "You want to check every video before it posts",
-      body: "Revid's Auto-Mode workers can make and publish videos without a review. CreatVid has you approve each video before it's scheduled to YouTube or TikTok, and sets YouTube's altered or synthetic content label for you, which protects a channel you want to monetize.",
+      body: `Revid's Auto-Mode workers can make and publish videos without a review. CreatVid has you approve each video before it's scheduled to ${platformsOr}, and sets YouTube's altered or synthetic content label for you, which protects a channel you want to monetize.`,
     },
   ],
   picks: ["creatvid", "autoshorts", "crayo", "invideo", "faceless-video", "fliki"],
@@ -61,10 +63,10 @@ export const REVID_ALTERNATIVES: AlternativesPage = {
     `${usdPerMonth(starter.monthlyPrice)} list price to start, against Revid's ${usdPerMonth(growth.monthly)}`,
     `A fixed credit price for every video: ${n(CREATVID.credits30)} credits for a 30-second faceless Short`,
     `Voiceover in ${CREATVID.voiceLanguages} languages, against Revid's ${REVID.voiceLanguages}`,
-    "Scheduled posting to YouTube and TikTok after you approve each video, with YouTube's AI label set for you",
+    `Scheduled posting to ${platforms} after you approve each video, with YouTube's AI label set for you`,
   ],
   howToChoose: [
-    { need: "Faceless, UGC, 3D character and gameplay Shorts in one place, posted to YouTube and TikTok", pick: "creatvid" },
+    { need: `Faceless, UGC, 3D character and gameplay Shorts in one place, posted to ${platforms}`, pick: "creatvid" },
     { need: "One channel that posts every day without you", pick: "autoshorts" },
     { need: "Reddit story and fake text videos, edited on your phone", pick: "crayo" },
     { need: "Longer videos with stock footage, made by a team", pick: "invideo" },
@@ -74,7 +76,7 @@ export const REVID_ALTERNATIVES: AlternativesPage = {
   faqs: [
     {
       q: "What is the best alternative to Revid?",
-      a: `For short-form creators, CreatVid: it starts at ${usdPerMonth(starter.monthlyPrice)} against Revid's ${usdPerMonth(growth.monthly)}, charges a fixed credit price per video and schedules to YouTube and TikTok after you approve each video. For a channel that posts with no review, AutoShorts.ai. For longer edited videos and teams, InVideo AI.`,
+      a: `For short-form creators, CreatVid: it starts at ${usdPerMonth(starter.monthlyPrice)} against Revid's ${usdPerMonth(growth.monthly)}, charges a fixed credit price per video and schedules to ${platforms} after you approve each video. For a channel that posts with no review, AutoShorts.ai. For longer edited videos and teams, InVideo AI.`,
     },
     {
       q: "Is there a free alternative to Revid?",
@@ -82,7 +84,7 @@ export const REVID_ALTERNATIVES: AlternativesPage = {
     },
     {
       q: "Which Revid alternative posts to TikTok automatically?",
-      a: "CreatVid schedules posts to TikTok and YouTube. AutoShorts.ai and Faceless.video post to TikTok, YouTube and Instagram on a schedule, one account per series. Fliki lists YouTube publishing on its paid plans; Crayo and InVideo AI don't list direct posting.",
+      a: `CreatVid schedules posts to ${platforms}. AutoShorts.ai and Faceless.video post to TikTok, YouTube and Instagram on a schedule, one account per series. Fliki lists YouTube publishing on its paid plans; Crayo and InVideo AI don't list direct posting.`,
     },
     {
       q: "Is CreatVid cheaper than Revid?",

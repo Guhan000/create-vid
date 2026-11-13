@@ -383,7 +383,7 @@ Same template as the audience pages (S-3). One real sample video each.
 | # | Slug | Primary keyword | Unique elements | Status |
 |---|---|---|---|---|
 | P1 | tiktok | ai video generator for tiktok | TikTok settings, Creator Rewards fit (T7 data), workflow; B28/B29/B24 only linked | todo |
-| P2 | youtube-shorts | ai shorts generator | Shorts settings, auto-post (YouTube + TikTok), YPP path; B22/B5 only linked | live |
+| P2 | youtube-shorts | ai shorts generator | Shorts settings, auto-post (YouTube, TikTok, Instagram, Facebook, Threads), YPP path; B22/B5 only linked | live |
 | P3 | instagram-reels | ai reels generator | Reels settings, 3:4 grid crop | todo |
 | P4 | youtube | ai youtube video generator | 16:9 output, long-form fit; only what the product supports | todo |
 | P5 | facebook-reels | facebook reels maker | Check demand first | todo |
