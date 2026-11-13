@@ -11,7 +11,7 @@ const CREATVID_VOICE_LANGUAGES = new Set(PRUNA_VOICE_LANGUAGES.map((l) => l.repl
 // Generator family "talking_character", shown to users as 3D character videos (renamed 2026-10-21).
 export const TALKING_CHARACTER_PAGE: ModePageContent = {
   path: "/3d-character-videos",
-  updatedAt: "2026-11-08",
+  updatedAt: "2026-11-13",
   dashboardHref: "/dashboard/create/3d-character",
   breadcrumb: "3D character videos",
   gradientClass: "bg-cv-mode-talking-character",
@@ -147,7 +147,7 @@ export const TALKING_CHARACTER_PAGE: ModePageContent = {
       { icon: "lipsync", title: "Expressive lip-sync", body: "Mouth, eyes and body language animated to match the delivery." },
       { icon: "music", title: "Background music", body: "Pick a track or let CreatVid match the mood under the voice." },
       { icon: "format", title: "Every format", body: "9:16 for Shorts, TikTok and Reels; 16:9 and 1:1 when you need them." },
-      { icon: "schedule", title: "Schedule to YouTube", body: "Line up a week of character Shorts and CreatVid uploads them to YouTube on time. Download them for TikTok and Reels." },
+      { icon: "schedule", title: "Auto-post to 5 platforms", body: "Line up a week of character shorts and CreatVid posts them to YouTube, TikTok, Instagram, Facebook and Threads on time." },
     ],
   },
   steps: {
@@ -157,7 +157,7 @@ export const TALKING_CHARACTER_PAGE: ModePageContent = {
     items: [
       { title: "Describe the character", body: "Who they are, how they look and what they say - or paste the exact script." },
       { title: "Choose format, voice and quality", body: "Talking to camera or Story, the CreatVid voice or an ElevenLabs voice, plus captions, music and length." },
-      { title: "Generate and post", body: "Get a captioned character short, then download it or schedule it to YouTube." },
+      { title: "Generate and post", body: "Get a captioned character short, then download it or schedule it to YouTube, TikTok, Instagram, Facebook or Threads." },
     ],
   },
   niches: {

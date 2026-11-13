@@ -3,7 +3,7 @@ import { PUBLIC_BILLING_PLANS } from "@/lib/billing/credits";
 import { LIVE_AUDIENCES, audiencePath } from "@/lib/content/audiences";
 import { postPath, sortedPosts, type BlogCategory, type BlogPost } from "@/lib/content/blog";
 import { LIVE_ALTERNATIVES_PAGES, LIVE_VS_PAGES, alternativesPath, vsPath } from "@/lib/content/compare";
-import { COMPETITORS_CHECKED, CREATVID } from "@/lib/content/competitors";
+import { COMPETITORS_CHECKED, CREATVID, andList } from "@/lib/content/competitors";
 import { LIVE_NICHES, nichePath } from "@/lib/content/niches";
 import { STATS_BY_POST } from "@/lib/content/stats";
 import { LIVE_TOOLS, toolPath } from "@/lib/content/tools";
@@ -23,7 +23,7 @@ const MODE_PAGES = [FACELESS_PAGE, AVATAR_PAGE, TALKING_CHARACTER_PAGE, GAMEPLAY
  * One-line summary. Built here rather than reusing SITE_DESCRIPTION so the
  * posting platforms always match CREATVID.publishTo, the source of truth.
  */
-const SUMMARY = `${SITE_NAME} creates faceless, UGC, 3D character, gameplay, AI Film and AI Clip short videos with AI: script, voiceover, visuals and captions in one studio, ready for YouTube Shorts, TikTok and Reels, with scheduled posting to ${CREATVID.publishTo.join(" and ")}.`;
+const SUMMARY = `${SITE_NAME} creates faceless, UGC, 3D character, gameplay, AI Film and AI Clip short videos with AI: script, voiceover, visuals and captions in one studio, ready for YouTube Shorts, TikTok and Reels, with scheduled posting to ${andList(CREATVID.publishTo)}.`;
 
 /** Plan names as the pricing card shows them (lib/billing names the agency tier "Ultra Meter 1"). */
 const planName = (p: (typeof PUBLIC_BILLING_PLANS)[number]): string => (p.id === "ultra_meter_1" ? "Ultra Meter" : p.name);
@@ -42,7 +42,7 @@ function productFacts(): string[] {
     "- Formats: faceless (stock footage, moving AI images or Animated AI Scenes), UGC (a lip-synced AI presenter), 3D character (a talking animal, object or mascot), gameplay (a narrated story over Minecraft or Subway Surfers footage), AI Film (a multi-shot short film whose characters speak their own lines, with sound from the video model, no narrator) and AI Clip (one clip with sound from Seedance 2.0, Kling 4.0, Wan 3, Grok Imagine or P-Video 2).",
     `- Output: ${CREATVID.lengths}; ${CREATVID.aspects}; 1080p; no watermark; commercial use on paid plans.`,
     `- Voiceover languages: ${CREATVID.voiceLanguages}.`,
-    `- Auto-posting: scheduled publishing to ${CREATVID.publishTo.join(" and ")}. Other apps: download the MP4.`,
+    `- Auto-posting: scheduled publishing to ${andList(CREATVID.publishTo)}. Other apps: download the MP4.`,
     "- YouTube uploads made by CreatVid set YouTube's altered or synthetic content disclosure automatically.",
     `- Plans: ${plans.join("; ")}. Yearly plans add all 12 months of credits at once. No free plan.`,
     `- Credits per 60-second 9:16 video with voice, music and captions: faceless stock ${n(COST_60.stock)}, faceless Animated AI Scenes ${n(COST_60.fullAiHigh)}–${n(COST_60.fullAiUltra)}, gameplay ${n(COST_60.gameplay)}, UGC ${n(COST_60.avatarHigh)}–${n(COST_60.avatarUltra)}, 3D character ${n(COST_60.characterHigh)}–${n(COST_60.characterUltra)}, AI Film ${n(AI_FILM_COST.high60)}–${n(AI_FILM_COST.ultra60)} (captions on). AI Clip is priced by model, resolution and length. A 30-second faceless stock video is ${n(COST_30.stock)} credits.`,

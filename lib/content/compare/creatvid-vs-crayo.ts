@@ -1,4 +1,4 @@
-import { CRAYO, CREATVID, usdPerMonth } from "../competitors";
+import { CRAYO, CREATVID, andList, usdPerMonth } from "../competitors";
 import type { VsPage } from "../compare";
 import { LIVE_TOOLS } from "../tools";
 import { n } from "../video-costs";
@@ -14,6 +14,7 @@ import { n } from "../video-costs";
 const hobby = CRAYO.plans[0];
 const starter = CREATVID.starter;
 const games = CREATVID.games.join(", ");
+const platforms = andList(CREATVID.publishTo);
 const checkedDay = "November 10, 2026";
 
 export const CREATVID_VS_CRAYO: VsPage = {
@@ -23,7 +24,7 @@ export const CREATVID_VS_CRAYO: VsPage = {
   competitor: CRAYO.name,
   competitorUrl: CRAYO.url,
   shortTitle: "CreatVid vs Crayo",
-  summary: "Why Reddit story creators choose CreatVid over Crayo: AI writes the story from one line, licensed gameplay from five named games, and posting to YouTube and TikTok.",
+  summary: `Why Reddit story creators choose CreatVid over Crayo: AI writes the story from one line, licensed gameplay from five named games, and posting to ${CREATVID.publishTo.length} platforms.`,
   meta: {
     title: "Crayo vs CreatVid: Reddit Story Video Makers (2026) | CreatVid",
     description: "Crayo vs CreatVid, checked November 2026: who writes the story, gameplay, posting, languages and price per video. Why story channels pick CreatVid.",
@@ -31,20 +32,20 @@ export const CREATVID_VS_CRAYO: VsPage = {
   },
   ogImage: "compare-creatvid-vs-crayo.jpg",
   publishedAt: "2026-11-10",
-  updatedAt: "2026-11-10",
+  updatedAt: "2026-11-13",
   checkedAt: CRAYO.checkedAt,
   ctaHref: "/dashboard/create/gameplay",
   hero: {
     title: "CreatVid vs Crayo",
-    lead: `Both turn a story into a narrated, captioned gameplay video. The difference is how much is left to you. In CreatVid you type a one-line idea: it writes the story, narrates it, captions it over licensed ${games} footage and schedules it to YouTube and TikTok. Crayo's Reddit Story tool narrates a story you paste or write, and you upload the export yourself.`,
+    lead: `Both turn a story into a narrated, captioned gameplay video. The difference is how much is left to you. In CreatVid you type a one-line idea: it writes the story, narrates it, captions it over licensed ${games} footage and schedules it to ${platforms}. Crayo's Reddit Story tool narrates a story you paste or write, and you upload the export yourself.`,
   },
   verdict: {
-    creatvid: `Choose CreatVid if you want Reddit story videos done for you, start to finish: AI writes the story from one line, narrates it in ${CREATVID.voiceLanguages} languages, captions it over ${CREATVID.gameplayClips} licensed gameplay clips and schedules it to YouTube and TikTok after you approve it. The same plan also makes faceless, UGC and 3D character videos.`,
+    creatvid: `Choose CreatVid if you want Reddit story videos done for you, start to finish: AI writes the story from one line, narrates it in ${CREATVID.voiceLanguages} languages, captions it over ${CREATVID.gameplayClips} licensed gameplay clips and schedules it to ${platforms} after you approve it. The same plan also makes faceless, UGC and 3D character videos.`,
     them: `Choose Crayo if you write every story yourself and want the most videos for the money, or you need fake text videos, clips cut from long uploads or an iPhone app.`,
   },
   takeaways: [
     `CreatVid writes a Reddit-style story from a one-line idea, then narrates and captions it over one of ${CREATVID.gameplayClips} licensed gameplay clips from ${CREATVID.games.length} games (${games}). Crayo's Reddit Story tool turns a story you paste or write into a narrated video (checked ${checkedDay}).`,
-    "CreatVid schedules finished videos to YouTube and TikTok after you approve them, and sets YouTube's altered or synthetic content label. Crayo's pages describe exports sized for each app, not direct posting.",
+    `CreatVid schedules finished videos to ${platforms} after you approve them, and sets YouTube's altered or synthetic content label. Crayo's pages describe exports sized for each app, not direct posting.`,
     `CreatVid starts at ${usdPerMonth(starter.monthlyPrice)} (${usdPerMonth(starter.annualMonthlyPrice)} billed yearly); a 60-second gameplay story is ${n(CREATVID.gameplay60)} credits, so the ${starter.name} plan makes ${CREATVID.starterGameplay60} a month. Crayo's ${hobby.name} plan is ${usdPerMonth(hobby.perMonth)} billed quarterly, with ${n(hobby.workflowCredits)} videos and ${hobby.voiceoverMinutes} voiceover minutes.`,
     "One CreatVid plan also makes faceless videos with AI scenes, UGC presenter videos and lip-synced 3D characters. Crayo adds clipping tools, fake text videos and AI images.",
     `CreatVid writes, narrates and captions stories in ${CREATVID.voiceLanguages} languages. Crayo narrates text you supply in what it calls "most languages".`,
@@ -59,7 +60,7 @@ export const CREATVID_VS_CRAYO: VsPage = {
     },
     {
       label: "Posting",
-      creatvid: `Scheduled to ${CREATVID.publishTo.join(" and ")} from one calendar, after you approve each video, with YouTube's AI label set`,
+      creatvid: `Scheduled to ${platforms} from one calendar, after you approve each video, with YouTube's AI label set`,
       them: "Export and upload it yourself; its pages describe export sizing, not direct posting",
       edge: "creatvid",
     },
@@ -134,7 +135,7 @@ export const CREATVID_VS_CRAYO: VsPage = {
   ],
   pickCreatvid: [
     "You want to type a one-line idea and get a finished story, not write every script yourself.",
-    "You want videos scheduled to YouTube and TikTok after you approve them, with YouTube's AI label set for you.",
+    `You want videos scheduled to ${platforms} after you approve them, with YouTube's AI label set for you.`,
     `You want licensed footage from games you can name: ${games}.`,
     `You run channels in more than one language: CreatVid writes and narrates in ${CREATVID.voiceLanguages}.`,
     "You want faceless, UGC and 3D character videos from the same plan, not only gameplay stories.",
@@ -161,17 +162,17 @@ export const CREATVID_VS_CRAYO: VsPage = {
       ],
     },
     {
-      title: "Can Crayo post to TikTok and YouTube for you?",
+      title: "Can Crayo post to TikTok, YouTube and Instagram for you?",
       body: [
         "Crayo's pricing, feature and app pages don't list direct posting. They describe exports sized for TikTok, Reels and Shorts, a downloader and a view tracker for public accounts. You save the video and upload it in each app.",
-        `CreatVid connects to your YouTube channel and TikTok account. Pick a date and time on the calendar, and CreatVid publishes the video then, after you've watched it, and marks YouTube uploads as altered or synthetic content. For Reels, download the 9:16 MP4 and upload it in Instagram.`,
+        `CreatVid connects to your ${platforms} accounts. Pick a date and time on the calendar, and CreatVid publishes the video to each one then, after you've watched it, and marks YouTube uploads as altered or synthetic content.`,
       ],
     },
   ],
   faqs: [
     {
       q: "Is CreatVid better than Crayo?",
-      a: `For creators who want Reddit story videos made for them, yes. CreatVid writes the story from a one-line idea, narrates it in ${CREATVID.voiceLanguages} languages, captions it over licensed gameplay from ${CREATVID.games.length} named games and schedules it to YouTube and TikTok. Crayo is the better fit if you write your own stories and want the most videos per dollar, or need fake text videos, clipping or an iPhone app.`,
+      a: `For creators who want Reddit story videos made for them, yes. CreatVid writes the story from a one-line idea, narrates it in ${CREATVID.voiceLanguages} languages, captions it over licensed gameplay from ${CREATVID.games.length} named games and schedules it to ${platforms}. Crayo is the better fit if you write your own stories and want the most videos per dollar, or need fake text videos, clipping or an iPhone app.`,
     },
     {
       q: "How much does Crayo cost in 2026?",

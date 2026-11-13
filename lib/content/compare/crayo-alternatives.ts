@@ -1,4 +1,4 @@
-import { CRAYO, CREATVID, otherTool, usdPerMonth } from "../competitors";
+import { CRAYO, CREATVID, andList, otherTool, usdPerMonth } from "../competitors";
 import type { AlternativesPage } from "../compare";
 import { n } from "../video-costs";
 
@@ -10,6 +10,7 @@ import { n } from "../video-costs";
 const hobby = CRAYO.plans[0];
 const starter = CREATVID.starter;
 const games = CREATVID.games.join(", ");
+const platforms = andList(CREATVID.publishTo);
 const revid = otherTool("revid");
 const autoshorts = otherTool("autoshorts");
 const facelessVideo = otherTool("faceless-video");
@@ -28,22 +29,22 @@ export const CRAYO_ALTERNATIVES: AlternativesPage = {
   },
   ogImage: "alternatives-crayo.jpg",
   publishedAt: "2026-11-10",
-  updatedAt: "2026-11-10",
+  updatedAt: "2026-11-13",
   checkedAt: CRAYO.checkedAt,
   ctaHref: "/dashboard/create/gameplay",
   creatvidPath: "/gameplay-videos",
   hero: {
     title: "Crayo alternatives",
-    lead: `Crayo narrates a story you bring and leaves the upload to you. If you'd rather start from a one-line idea and have the video posted for you, CreatVid is our top pick: it writes the story, narrates it over licensed ${games} gameplay and schedules it to YouTube and TikTok. Four more alternatives follow, each checked on its own site on November 10, 2026.`,
+    lead: `Crayo narrates a story you bring and leaves the upload to you. If you'd rather start from a one-line idea and have the video posted for you, CreatVid is our top pick: it writes the story, narrates it over licensed ${games} gameplay and schedules it to ${platforms}. Four more alternatives follow, each checked on its own site on November 10, 2026.`,
   },
   takeaways: [
-    `CreatVid is the top Crayo alternative for Reddit story channels: it writes the story from a one-line idea, narrates and captions it over ${CREATVID.gameplayClips} licensed clips from ${CREATVID.games.length} games, and schedules it to YouTube and TikTok after you approve it. Plans start at ${usdPerMonth(starter.monthlyPrice)}.`,
+    `CreatVid is the top Crayo alternative for Reddit story channels: it writes the story from a one-line idea, narrates and captions it over ${CREATVID.gameplayClips} licensed clips from ${CREATVID.games.length} games, and schedules it to ${platforms} after you approve it. Plans start at ${usdPerMonth(starter.monthlyPrice)}.`,
     `Crayo's ${hobby.name} plan is ${usdPerMonth(hobby.perMonth)} billed quarterly, with ${n(hobby.workflowCredits)} videos and ${hobby.voiceoverMinutes} voiceover minutes a month, and its pages don't list direct posting (checked November 10, 2026).`,
     `Revid (${revid.startingPrice?.label}) has Subway Surfers, Minecraft parkour and Temple Run video tools and posts to TikTok, Instagram, YouTube and X.`,
     `AutoShorts.ai (${autoshorts.startingPrice?.label}) and Faceless.video (${facelessVideo.startingPrice?.label}) run one faceless series on autopilot, posting on a schedule.`,
     "CapCut has free text to speech with 200+ voices and free AI captions on the web, but you write, time and edit every video yourself.",
   ],
-  verdict: `CreatVid is the Crayo alternative to pick if you don't want to write and upload every story yourself: type a one-line idea, and CreatVid writes the story, narrates it in ${CREATVID.voiceLanguages} languages, captions it over licensed gameplay and schedules it to YouTube and TikTok. The same plan makes faceless, UGC and 3D character videos too.`,
+  verdict: `CreatVid is the Crayo alternative to pick if you don't want to write and upload every story yourself: type a one-line idea, and CreatVid writes the story, narrates it in ${CREATVID.voiceLanguages} languages, captions it over licensed gameplay and schedules it to ${platforms}. The same plan makes faceless, UGC and 3D character videos too.`,
   vsSlug: "creatvid-vs-crayo",
   edgeLead: "Checked against Crayo's own pricing, feature and app pages on November 10, 2026. Crayo is ahead on entry price, videos per plan, fake text videos, clipping long uploads and its iPhone app.",
   reasons: [
@@ -53,7 +54,7 @@ export const CRAYO_ALTERNATIVES: AlternativesPage = {
     },
     {
       title: "You want videos posted for you",
-      body: `Crayo's pages describe exports sized for TikTok, Reels and Shorts, not direct posting. CreatVid schedules each video to ${CREATVID.publishTo.join(" and ")} after you approve it, and sets YouTube's altered or synthetic content label.`,
+      body: `Crayo's pages describe exports sized for TikTok, Reels and Shorts, not direct posting. CreatVid schedules each video to ${platforms} after you approve it, and sets YouTube's altered or synthetic content label.`,
     },
     {
       title: "You keep hitting the voiceover cap",
@@ -68,12 +69,12 @@ export const CRAYO_ALTERNATIVES: AlternativesPage = {
   creatvidHighlights: [
     "AI writes the Reddit-style story from a one-line idea, or tightens yours",
     `${CREATVID.gameplayClips} licensed gameplay clips from ${games}`,
-    "Scheduled posting to YouTube and TikTok after you approve each video",
+    `Scheduled posting to ${platforms} after you approve each video`,
     `Narration and captions in ${CREATVID.voiceLanguages} languages, from one credit balance`,
   ],
   howToChoose: [
-    { need: "Reddit story videos written, narrated and posted to YouTube and TikTok for you", pick: "creatvid" },
-    { need: "Many AI video types in one plan, posted to Instagram and X too", pick: "revid" },
+    { need: `Reddit story videos written, narrated and posted to ${platforms} for you`, pick: "creatvid" },
+    { need: "Many AI video types in one plan, posted to X too", pick: "revid" },
     { need: "One faceless channel that posts on a fixed schedule with no review", pick: "autoshorts" },
     { need: "Drafts made for you to approve, then posted to one account", pick: "faceless-video" },
     { need: "Editing every video by hand at no cost", pick: "capcut" },
@@ -81,7 +82,7 @@ export const CRAYO_ALTERNATIVES: AlternativesPage = {
   faqs: [
     {
       q: "What is the best alternative to Crayo?",
-      a: `For Reddit story channels, CreatVid: it writes the story from a one-line idea, narrates it over licensed ${games} gameplay and schedules it to YouTube and TikTok after you approve it. For posting to Instagram and X as well, Revid. For one channel on autopilot, AutoShorts.ai or Faceless.video.`,
+      a: `For Reddit story channels, CreatVid: it writes the story from a one-line idea, narrates it over licensed ${games} gameplay and schedules it to ${platforms} after you approve it. For posting to X as well, Revid. For one channel on autopilot, AutoShorts.ai or Faceless.video.`,
     },
     {
       q: "Is there a free alternative to Crayo?",
@@ -89,7 +90,7 @@ export const CRAYO_ALTERNATIVES: AlternativesPage = {
     },
     {
       q: "Which Crayo alternative posts to TikTok automatically?",
-      a: "CreatVid schedules posts to TikTok and YouTube. Revid publishes to TikTok, Instagram, YouTube and X. AutoShorts.ai and Faceless.video post to TikTok, YouTube or Instagram on a schedule, one account per series. CapCut and Crayo don't list direct posting on the pages we checked.",
+      a: `CreatVid schedules posts to ${platforms}. Revid publishes to TikTok, Instagram, YouTube and X. AutoShorts.ai and Faceless.video post to TikTok, YouTube or Instagram on a schedule, one account per series. CapCut and Crayo don't list direct posting on the pages we checked.`,
     },
     {
       q: "Can CreatVid make fake text videos like Crayo?",

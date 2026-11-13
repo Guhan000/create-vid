@@ -124,6 +124,17 @@ export const CRAYO = {
 
 /* ── CreatVid (from the product code, never typed by hand) ───────────── */
 
+/** "A, B and C": the list style every CreatVid page uses (no Oxford comma). */
+export function andList(items: readonly string[], conjunction: "and" | "or" = "and"): string {
+  if (items.length <= 1) return items.join("");
+  return `${items.slice(0, -1).join(", ")} ${conjunction} ${items[items.length - 1]}`;
+}
+
+/** "A, B or C". */
+export function orList(items: readonly string[]): string {
+  return andList(items, "or");
+}
+
 const STARTER = STARTER_PLAN;
 const TOP_PLAN = PUBLIC_BILLING_PLANS[PUBLIC_BILLING_PLANS.length - 1];
 
@@ -146,7 +157,9 @@ export const CREATVID = {
    *  imported here: it uses the "@/" alias the blog Remotion bundle lacks. Update both. */
   games: ["Minecraft", "Subway Surfer", "Temple Run", "GTA 5", "Steep Surfing"],
   gameplayClips: 25,
-  publishTo: ["YouTube", "TikTok"],
+  /** Platforms CreatVid auto-posts to for every user. Mirrors VISIBLE_PLATFORMS in
+   *  app/dashboard/schedule-post/components/schedule-ui.tsx (X stays off). Update both. */
+  publishTo: ["YouTube", "TikTok", "Instagram", "Facebook", "Threads"],
   voiceLanguages: NARRATION_LANGUAGE_COUNT_LABEL,
   lengths: "30, 60 or 90 seconds",
   aspects: "9:16, 16:9 or 1:1",
@@ -230,7 +243,7 @@ export const OTHER_TOOLS: Competitor[] = [
     startingPrice: { label: "$39/month", note: "Growth: 2,000 credits, shown as a discount from $99" },
     freePlan: "No free plan; new accounts get free credits with no card (amount not stated)",
     autoPost: ["TikTok", "Instagram", "YouTube", "X"],
-    bestFor: "Creators who want many video types in one subscription, posted to Instagram and X as well.",
+    bestFor: "Creators who want many video types in one subscription, posted to X as well.",
     watchOut: "Each render's credit cost is an estimate that depends on the visuals you pick.",
     sources: [
       { label: "Revid tools page (checked Nov 10, 2026)", href: "https://www.revid.ai/tools" },

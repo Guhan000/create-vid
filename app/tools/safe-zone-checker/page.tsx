@@ -336,7 +336,7 @@ export default function SafeZoneCheckerPage(): React.ReactElement {
         <div className="mx-auto max-w-content">
           <ContentCTA
             title="Vertical videos, made for you."
-            lead="Give CreatVid a topic and get a scripted, voiced 1080 × 1920 video with word-by-word captions in minutes. Download it for TikTok and Reels, or schedule it straight to YouTube."
+            lead="Give CreatVid a topic and get a scripted, voiced 1080 × 1920 video with word-by-word captions in minutes. Schedule it straight to TikTok, Instagram, YouTube, Facebook or Threads, or download the MP4."
             href="/dashboard/create/faceless"
           >
             <p className="mt-6 text-label text-cv-text-tertiary">

@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   description: "Terms for using CreatVid's AI video generation and social scheduling features.",
 };
 
-const lastUpdated = "October 13, 2026";
+const lastUpdated = "November 13, 2026";
 
 export default function TermsPage(): React.ReactElement {
   return (
@@ -59,7 +59,7 @@ export default function TermsPage(): React.ReactElement {
           title: "Connected Platforms",
           body: (
             <p>
-              If you connect YouTube, Facebook, Instagram, Threads, TikTok, or X, you authorize CreatVid to use the granted permissions to perform actions you request, such as scheduling and publishing videos. You are also bound by the applicable <a href="https://www.youtube.com/t/terms" className="text-cv-accent underline underline-offset-2">YouTube Terms</a>, <a href="https://www.facebook.com/terms.php" className="text-cv-accent underline underline-offset-2">Facebook Terms</a>, <a href="https://help.instagram.com/581066165581870" className="text-cv-accent underline underline-offset-2">Instagram Terms</a>, <a href="https://help.instagram.com/769983657850450" className="text-cv-accent underline underline-offset-2">Threads Terms</a>, <a href="https://www.tiktok.com/legal/terms-of-service" className="text-cv-accent underline underline-offset-2">TikTok Terms</a>, and <a href="https://x.com/en/tos" className="text-cv-accent underline underline-offset-2">X Terms</a>. You can disconnect accounts from the dashboard or revoke access through the provider.
+              If you connect YouTube, Facebook, Instagram, Threads, or TikTok, you authorize CreatVid to use the granted permissions to perform actions you request, such as scheduling and publishing videos. You are also bound by the applicable <a href="https://www.youtube.com/t/terms" className="text-cv-accent underline underline-offset-2">YouTube Terms</a>, <a href="https://www.facebook.com/terms.php" className="text-cv-accent underline underline-offset-2">Facebook Terms</a>, <a href="https://help.instagram.com/581066165581870" className="text-cv-accent underline underline-offset-2">Instagram Terms</a>, <a href="https://help.instagram.com/769983657850450" className="text-cv-accent underline underline-offset-2">Threads Terms</a>, and <a href="https://www.tiktok.com/legal/terms-of-service" className="text-cv-accent underline underline-offset-2">TikTok Terms</a>. You can disconnect accounts from the dashboard or revoke access through the provider.
             </p>
           ),
         },

@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import { Plus, Unplug } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { ConnectedSocialAccount, SchedulePageData } from "../actions";
-import { PLATFORM_LABEL, PlatformTile, VISIBLE_PLATFORMS } from "./schedule-ui";
+import { CONNECT_HINT, PLATFORM_LABEL, PlatformTile, VISIBLE_PLATFORMS } from "./schedule-ui";
 
 export function ConnectedApps({ data, pending, busyKey, onDisconnect, className }: {
   data: SchedulePageData;
@@ -27,7 +27,7 @@ export function ConnectedApps({ data, pending, busyKey, onDisconnect, className 
     return () => window.removeEventListener("pageshow", reset);
   }, []);
   const connectedCount = VISIBLE_PLATFORMS.filter((platform) => data.accounts.some((account) => account.platform === platform && account.status === "connected")).length;
-  // Live platforms first, private-beta ones after.
+  // Live platforms first; any platform switched off by its env flag sorts last.
   const platforms = [...VISIBLE_PLATFORMS].sort((a, b) => Number(data.availability[b]) - Number(data.availability[a]));
 
   return <section aria-labelledby="connected-apps-title" className={cn("min-w-0", className)}>
@@ -43,9 +43,9 @@ export function ConnectedApps({ data, pending, busyKey, onDisconnect, className 
           <span className={cn(!enabled && "opacity-55")}><PlatformTile platform={platform} size="sm" /></span>
           <div className="min-w-0 flex-1">
             <p className={cn("truncate text-body font-semibold", enabled ? "text-cv-text-primary" : "text-cv-text-secondary")}>{PLATFORM_LABEL[platform]}</p>
-            <p className="truncate text-caption text-cv-text-tertiary">
-              {!enabled ? "Private beta · after platform approval"
-                : accounts.length === 0 ? "Not connected"
+            <p className="text-caption text-cv-text-tertiary [text-wrap:pretty]">
+              {!enabled ? "Coming soon"
+                : accounts.length === 0 ? (CONNECT_HINT[platform] ? `Not connected · ${CONNECT_HINT[platform]}` : "Not connected")
                 : <span className="inline-flex items-center gap-1.5"><span aria-hidden className="size-1.5 rounded-full bg-cv-success" />{accounts.length} {accounts.length === 1 ? "account" : "accounts"} live</span>}
             </p>
           </div>

@@ -526,7 +526,7 @@ function DetailsForm(props: DetailsProps): React.ReactElement {
           <PlatformTile platform={platform} size="sm" />
           <span className="min-w-0 flex-1">
             <span className="block truncate font-medium">{PLATFORM_LABEL[platform]}</span>
-            <span className="block truncate text-caption text-cv-text-tertiary">{!available ? "Private beta" : accounts.length === 0 ? "Not connected" : `${accounts.length} ${accounts.length === 1 ? "account" : "accounts"}`}</span>
+            <span className="block truncate text-caption text-cv-text-tertiary">{!available ? "Coming soon" : accounts.length === 0 ? "Not connected" : `${accounts.length} ${accounts.length === 1 ? "account" : "accounts"}`}</span>
           </span>
           <span aria-hidden className={cn("flex size-5 shrink-0 items-center justify-center rounded-full border", selected ? "border-transparent bg-cv-accent text-cv-accent-ink" : "border-cv-border-strong")}>
             {selected ? <CheckIcon className="size-3" /> : null}

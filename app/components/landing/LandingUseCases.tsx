@@ -47,7 +47,7 @@ const USE_CASES: Record<UseCaseId, UseCase> = {
     bullets: [
       "A finished short from one topic: script, voice, visuals and captions",
       "The same voice and caption style on every video, so the channel feels like a brand",
-      "Batch a week on Sunday and let YouTube and TikTok posts go out on their own",
+      "Batch a week on Sunday and let posts go out on their own to YouTube, TikTok, Instagram, Facebook and Threads",
     ],
     modes: ["AI Scenes", "Moving image", "Stock footage", "Gameplay"],
     cta: "Start a faceless video",

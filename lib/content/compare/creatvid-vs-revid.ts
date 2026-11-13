@@ -1,4 +1,4 @@
-import { CREATVID, REVID, usdPerMonth } from "../competitors";
+import { CREATVID, REVID, andList, orList, usdPerMonth } from "../competitors";
 import type { VsPage } from "../compare";
 import { LIVE_TOOLS } from "../tools";
 import { n } from "../video-costs";
@@ -14,6 +14,8 @@ import { n } from "../video-costs";
 const growth = REVID.plans[0];
 const starter = CREATVID.starter;
 const ladder = CREATVID.plans.map((p) => `$${p.monthly}`).join(", ");
+const platforms = andList(CREATVID.publishTo);
+const platformsOr = orList(CREATVID.publishTo);
 
 export const CREATVID_VS_REVID: VsPage = {
   kind: "vs",
@@ -22,7 +24,7 @@ export const CREATVID_VS_REVID: VsPage = {
   competitor: REVID.name,
   competitorUrl: REVID.url,
   shortTitle: "CreatVid vs Revid",
-  summary: `Why short-form creators choose CreatVid over Revid: a lower list price, a fixed credit cost per video and review-first posting to YouTube and TikTok.`,
+  summary: `Why short-form creators choose CreatVid over Revid: a lower list price, a fixed credit cost per video and review-first posting to ${CREATVID.publishTo.length} platforms.`,
   meta: {
     title: "Revid vs CreatVid: Pricing & Features (2026) | CreatVid",
     description: `Revid vs CreatVid, checked November 2026: entry prices, Shorts per plan, cost per video, posting and AI labels. Why Shorts creators pick CreatVid.`,
@@ -30,20 +32,20 @@ export const CREATVID_VS_REVID: VsPage = {
   },
   ogImage: "compare-creatvid-vs-revid-v2.jpg",
   publishedAt: "2026-10-29",
-  updatedAt: "2026-11-10",
+  updatedAt: "2026-11-13",
   hero: {
     title: "CreatVid vs Revid",
     lead: `Both turn a topic into a finished, captioned short video. CreatVid is built only for short-form: four formats, each with its own create flow, a fixed credit price for every video and plans from ${usdPerMonth(starter.monthlyPrice)}. Revid is a broad toolkit of 100+ AI video tools starting at ${usdPerMonth(growth.monthly)}. If Shorts, TikToks and Reels are what you make, CreatVid gets you there for less.`,
   },
   verdict: {
-    creatvid: `Choose CreatVid if you make Shorts, TikToks or Reels: it costs less to start (${usdPerMonth(starter.monthlyPrice)} list price), charges a fixed credit price per video, narrates in ${CREATVID.voiceLanguages} languages and schedules to YouTube and TikTok after you approve each video.`,
-    them: `Choose Revid only if you need what CreatVid doesn't do: music videos, podcasts, face swaps, videos longer than 90 seconds, posting to Instagram and X, or an API.`,
+    creatvid: `Choose CreatVid if you make Shorts, TikToks or Reels: it costs less to start (${usdPerMonth(starter.monthlyPrice)} list price), charges a fixed credit price per video, narrates in ${CREATVID.voiceLanguages} languages and schedules to ${platforms} after you approve each video.`,
+    them: `Choose Revid only if you need what CreatVid doesn't do: music videos, podcasts, face swaps, videos longer than 90 seconds, posting to X, or an API.`,
   },
   takeaways: [
     `CreatVid starts at ${usdPerMonth(starter.monthlyPrice)} (${usdPerMonth(starter.annualMonthlyPrice)} billed yearly); Revid starts at ${usdPerMonth(growth.monthly)} (${usdPerMonth(growth.yearly)} billed yearly), shown as a discount from $99 (prices checked on November 10, 2026).`,
     `Every CreatVid video has a fixed credit price from its rate card: a 30-second faceless Short with voice, music and captions is ${n(CREATVID.credits30)} credits, so the ${starter.name} plan makes ${CREATVID.starterVideos30} of them a month.`,
     `CreatVid narrates in ${CREATVID.voiceLanguages} languages; Revid lists ${REVID.voiceLanguages}.`,
-    `CreatVid schedules videos to YouTube and TikTok after you approve them, and sets YouTube's altered or synthetic content label on every upload.`,
+    `CreatVid schedules videos to ${platforms} after you approve them, ${CREATVID.publishTo.length} platforms to Revid's ${REVID.publishTo.length}, and sets YouTube's altered or synthetic content label on every upload.`,
     `CreatVid has ${CREATVID.plans.length} plans (${ladder} a month), so you can grow in smaller steps than Revid's $39, $89 and $199.`,
   ],
   rows: [
@@ -106,6 +108,13 @@ export const CREATVID_VS_REVID: VsPage = {
       edge: "creatvid",
     },
     {
+      label: "Posts directly to",
+      creatvid: `${platforms}, from one calendar`,
+      them: `${REVID.publishTo.join(", ")}, with post stats`,
+      edge: "creatvid",
+      note: "CreatVid adds Facebook and Threads; Revid adds X and post stats.",
+    },
+    {
       label: "Output for Shorts",
       creatvid: `1080p in ${CREATVID.aspects}, no watermark`,
       them: "Models up to 4K",
@@ -118,12 +127,6 @@ export const CREATVID_VS_REVID: VsPage = {
       them: `${REVID.growthVideos.low}–${REVID.growthVideos.high} a month for ${usdPerMonth(growth.monthly)} (Revid's estimate)`,
       edge: "depends",
       note: "Revid's range depends on the visuals you pick; CreatVid's number is fixed.",
-    },
-    {
-      label: "Posts directly to",
-      creatvid: `${CREATVID.publishTo.join(" and ")}, from one calendar`,
-      them: `${REVID.publishTo.join(", ")}, with post stats`,
-      edge: "them",
     },
     {
       label: "Video length",
@@ -148,13 +151,13 @@ export const CREATVID_VS_REVID: VsPage = {
     `You want the lower entry price: ${usdPerMonth(starter.monthlyPrice)}, or ${usdPerMonth(starter.annualMonthlyPrice)} billed yearly, as a list price rather than a promotion.`,
     "You make faceless, UGC, 3D character or gameplay Shorts and want a form built for that format, not a menu of 100 tools.",
     "You want a fixed credit price for every video, so a month of posting costs what you planned.",
-    "You want to watch every video before it's scheduled to YouTube or TikTok, with YouTube's AI label set for you.",
+    `You want to watch every video before it's scheduled to ${platformsOr}, with YouTube's AI label set for you.`,
     `You narrate in more than one language: CreatVid offers ${CREATVID.voiceLanguages}.`,
     `You want to grow in small steps: ${ladder} a month.`,
   ],
   pickThem: [
     "You need music videos, podcasts or face swaps, or videos longer than 90 seconds.",
-    "You publish to Instagram and X directly as well.",
+    "You need to post to X directly.",
     "You need an API, MCP server or CLI to automate production.",
   ],
   sections: [
@@ -175,7 +178,7 @@ export const CREATVID_VS_REVID: VsPage = {
     {
       title: "Does Revid or CreatVid post for you?",
       body: [
-        `Both post directly. CreatVid schedules to YouTube and TikTok at the time you choose, from one calendar, after you've watched the video, and marks every YouTube upload as altered or synthetic content. Revid publishes to ${REVID.publishTo.join(", ")} and can run Auto-Mode workers that make and publish videos without a review.`,
+        `Both post directly. CreatVid schedules to ${platforms} at the time you choose, from one calendar, after you've watched the video, and marks every YouTube upload as altered or synthetic content. Revid publishes to ${REVID.publishTo.join(", ")} and can run Auto-Mode workers that make and publish videos without a review.`,
         "Posting without review is quicker, but YouTube's monetization rules target mass-produced, repetitive uploads. A human check on every video is the safer way to grow a channel you want to monetize. Our guide to YouTube's AI rules explains what gets channels demonetized.",
       ],
     },
@@ -183,7 +186,7 @@ export const CREATVID_VS_REVID: VsPage = {
   faqs: [
     {
       q: "Is CreatVid better than Revid?",
-      a: `For short-form creators, yes. CreatVid starts at ${usdPerMonth(starter.monthlyPrice)} against Revid's ${usdPerMonth(growth.monthly)}, prices every video by a fixed rate card, narrates in ${CREATVID.voiceLanguages} languages and schedules to YouTube and TikTok after you approve each video. Revid is the better fit only if you need music videos, multi-minute videos, Instagram and X posting or an API.`,
+      a: `For short-form creators, yes. CreatVid starts at ${usdPerMonth(starter.monthlyPrice)} against Revid's ${usdPerMonth(growth.monthly)}, prices every video by a fixed rate card, narrates in ${CREATVID.voiceLanguages} languages and schedules to ${platforms} after you approve each video. Revid is the better fit only if you need music videos, multi-minute videos, X posting or an API.`,
     },
     {
       q: "How much does Revid cost in 2026?",
@@ -194,8 +197,8 @@ export const CREATVID_VS_REVID: VsPage = {
       a: `Revid has no free paid tier, but a free account, made without a card, gets some free credits to try video generation and can search viral videos. The amount isn't stated on its pricing page. CreatVid has no free plan or trial; its plans start at ${usdPerMonth(starter.monthlyPrice)}, and its ${LIVE_TOOLS.length} free tools need no sign-up.`,
     },
     {
-      q: "Can CreatVid post to TikTok and YouTube automatically?",
-      a: "Yes. Connect your YouTube channel and TikTok account, pick a date and time on the calendar, and CreatVid publishes the finished video then. For Instagram Reels, download the MP4, which is already 9:16 and 1080p, and upload it in the app.",
+      q: "Can CreatVid post to TikTok, YouTube and Instagram automatically?",
+      a: `Yes. Connect your ${platforms} accounts, pick a date and time on the calendar, and CreatVid publishes the finished video to each one then. Instagram needs a Business or Creator account, and Facebook posts go to a Page you manage.`,
     },
     {
       q: "Which one is better for Reddit story videos?",

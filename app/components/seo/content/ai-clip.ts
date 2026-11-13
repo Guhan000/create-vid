@@ -28,7 +28,7 @@ const MODEL_NAMES = AI_CLIP_MODELS.map((m) => m.label);
 // Generator family "ai_clip": one shot from a top video model, with its own sound.
 export const AI_CLIP_PAGE: ModePageContent = {
   path: "/ai-clip",
-  updatedAt: "2026-11-07",
+  updatedAt: "2026-11-13",
   dashboardHref: "/dashboard/create/ai-clip",
   breadcrumb: "AI Clip",
   gradientClass: "bg-cv-mode-ai-clip",
@@ -177,7 +177,7 @@ export const AI_CLIP_PAGE: ModePageContent = {
       { icon: "presenters", title: "Start, end and references", body: `Animate a photo from its first frame, set a last frame, or add up to ${AI_MAX_REFERENCES} reference images, depending on the model.` },
       { icon: "music", title: "Sound included", body: "Each clip comes with sound from the model: ambience, effects and, on some models, speech." },
       { icon: "format", title: "Any length 1-15s", body: "Pick the exact length. If a model's minimum is longer, CreatVid trims the clip to your length." },
-      { icon: "schedule", title: "Schedule or download", body: "Download the clip or schedule it to YouTube from your calendar." },
+      { icon: "schedule", title: "Schedule or download", body: "Download the clip or schedule it to YouTube, TikTok, Instagram, Facebook or Threads from your calendar." },
     ],
   },
   steps: {
@@ -187,7 +187,7 @@ export const AI_CLIP_PAGE: ModePageContent = {
     items: [
       { title: "Pick a model", body: "Each model card says what it's best at and what it costs before you generate." },
       { title: "Write the shot or add a photo", body: "Describe the camera, the motion and the sound, or start from your own image." },
-      { title: "Generate and use it", body: "Download the clip, cut it into an edit or schedule it to YouTube." },
+      { title: "Generate and use it", body: "Download the clip, cut it into an edit or schedule it to YouTube, TikTok, Instagram, Facebook or Threads." },
     ],
   },
   niches: {

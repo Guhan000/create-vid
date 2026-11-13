@@ -9,10 +9,16 @@ import { browserTimeZone, formatInZone } from "@/lib/time/zone";
 import { useSyncExternalStore } from "react";
 import type { SchedulableVideo, ScheduledPostItem } from "../actions";
 
-// X publishing remains implemented, but is not currently offered in the scheduling UI.
+// The five live platforms. X publishing code remains, but X is not offered
+// (lib/social/platforms.ts keeps it off). Mirrors CREATVID.publishTo in lib/content/competitors.ts.
 export const VISIBLE_PLATFORMS: SocialPlatformId[] = ["youtube", "instagram", "facebook", "threads", "tiktok"];
 export const PLATFORM_LABEL: Record<SocialPlatformId, string> = {
   youtube: "YouTube", instagram: "Instagram", facebook: "Facebook", threads: "Threads", tiktok: "TikTok", x: "X",
+};
+/** What a platform needs before it can connect, shown until an account is connected. */
+export const CONNECT_HINT: Partial<Record<SocialPlatformId, string>> = {
+  instagram: "Business or Creator account",
+  facebook: "Posts to a Page you manage",
 };
 export const PLATFORM_DOT: Record<SocialPlatformId, string> = {
   youtube: "bg-cv-channel-youtube", instagram: "bg-cv-channel-instagram", facebook: "bg-cv-channel-facebook",

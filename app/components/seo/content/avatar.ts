@@ -7,7 +7,7 @@ import { CAPTION_LOOK_COUNT } from "@/lib/captions/styles";
 // Generator family "avatar", shown to users as UGC videos (renamed 2026-10-21).
 export const AVATAR_PAGE: ModePageContent = {
   path: "/ugc-videos",
-  updatedAt: "2026-11-07",
+  updatedAt: "2026-11-13",
   dashboardHref: "/dashboard/create/ugc",
   breadcrumb: "UGC videos",
   gradientClass: "bg-cv-mode-avatar",
@@ -135,7 +135,7 @@ export const AVATAR_PAGE: ModePageContent = {
       { icon: "lipsync", title: "One continuous take", body: "The whole script in one take: lip-sync, blinks, gestures and natural camera changes, with no visible cuts between lines." },
       { icon: "quality", title: "Up to 1080p", body: "High (768p HD) for social clips, Ultra High (1080p) for the sharpest lips, eyes and detail." },
       { icon: "format", title: "Every format", body: "9:16 for Reels and TikTok, 16:9 for YouTube and sites, 1:1 for feeds." },
-      { icon: "schedule", title: "Schedule to YouTube", body: "Queue finished videos on the calendar and CreatVid uploads them to your YouTube channel. Download for every other platform." },
+      { icon: "schedule", title: "Auto-post to 5 platforms", body: "Queue finished videos on the calendar and CreatVid posts them to YouTube, TikTok, Instagram, Facebook and Threads for you." },
     ],
   },
   steps: {
@@ -145,7 +145,7 @@ export const AVATAR_PAGE: ModePageContent = {
     items: [
       { title: "Write or paste a script", body: "Use your exact words, or describe the video and let AI draft it." },
       { title: "Pick a creator and voice", body: "Choose an AI creator, a UGC voice, captions, music and quality." },
-      { title: "Generate and publish", body: "Get a lip-synced, captioned video, then download it or schedule it to YouTube." },
+      { title: "Generate and publish", body: "Get a lip-synced, captioned video, then download it or schedule it to YouTube, TikTok, Instagram, Facebook or Threads." },
     ],
   },
   niches: {

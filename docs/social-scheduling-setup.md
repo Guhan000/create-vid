@@ -189,19 +189,21 @@ X_CLIENT_ID=...
 X_CLIENT_SECRET=...
 X_REDIRECT_URI=https://creatvid.com/api/social/x/callback
 
-# Keep global flags false during review.
-SOCIAL_INSTAGRAM_ENABLED=false
-SOCIAL_FACEBOOK_ENABLED=false
-SOCIAL_THREADS_ENABLED=false
-SOCIAL_TIKTOK_ENABLED=false
-SOCIAL_X_ENABLED=false
+# Production (since 2026-11-13): all five platforms live for every user.
+# Set these as Worker secrets, not plaintext dashboard vars, so a git deploy
+# doesn't drop them. YouTube needs no flag. X is never offered:
+# lib/social/platforms.ts keeps it off whatever SOCIAL_X_ENABLED says.
+SOCIAL_INSTAGRAM_ENABLED=true
+SOCIAL_FACEBOOK_ENABLED=true
+SOCIAL_THREADS_ENABLED=true
+SOCIAL_TIKTOK_ENABLED=true
 
-# Comma-separated Supabase user UUIDs for testers.
+# Staging / provider review: set the flags above to false and allow-list
+# testers instead. Comma-separated Supabase user UUIDs.
 SOCIAL_INSTAGRAM_BETA_USER_IDS=uuid-1,uuid-2
 SOCIAL_FACEBOOK_BETA_USER_IDS=uuid-1,uuid-2
 SOCIAL_THREADS_BETA_USER_IDS=uuid-1,uuid-2
 SOCIAL_TIKTOK_BETA_USER_IDS=uuid-1,uuid-2
-SOCIAL_X_BETA_USER_IDS=uuid-1,uuid-2
 ```
 
 The existing `SOCIAL_TOKEN_ENCRYPTION_KEY` must remain identical in the Next.js

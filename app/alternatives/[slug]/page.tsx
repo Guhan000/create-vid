@@ -6,7 +6,7 @@ import { SourcesList, formatDay } from "../../components/content/SourcesList";
 import { breadcrumbLd, faqLd, publisherLd, serialize, type Crumb } from "../../components/content/json-ld";
 import { Reveal } from "../../components/landing/Reveal";
 import { contentAssetUrl, contentOgImage } from "@/lib/content/assets";
-import { COMPETITORS_CHECKED, CREATVID, otherTool, usdPerMonth, type Competitor } from "@/lib/content/competitors";
+import { COMPETITORS_CHECKED, CREATVID, orList, otherTool, usdPerMonth, type Competitor } from "@/lib/content/competitors";
 import { ALTERNATIVES_PAGES, DEFAULT_COMPARE_CTA, alternativesPath, getAlternativesPage, getVsPage, vsPath, type AlternativesPage } from "@/lib/content/compare";
 import { ModeGenerateButton } from "../../components/seo/ModeGenerateButton";
 import { SITE_NAME, SITE_URL, isoDateTime } from "@/lib/seo/site";
@@ -353,7 +353,7 @@ export default async function AlternativesPageView({ params }: Props): Promise<R
 
           <ContentCTA
             title="Try the CreatVid way"
-            lead="Pick a format, type a topic and see the credit cost before you render. Schedule it to YouTube or TikTok when it's ready."
+            lead={`Pick a format, type a topic and see the credit cost before you render. Schedule it to ${orList(CREATVID.publishTo)} when it's ready.`}
             href={cta}
           />
         </div>
