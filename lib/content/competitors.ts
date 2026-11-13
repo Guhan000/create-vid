@@ -124,6 +124,12 @@ export const CRAYO = {
 
 /* ── CreatVid (from the product code, never typed by hand) ───────────── */
 
+/** "A, B and C": the list style every CreatVid page uses (no Oxford comma). */
+export function andList(items: readonly string[]): string {
+  if (items.length <= 1) return items.join("");
+  return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+}
+
 const STARTER = STARTER_PLAN;
 const TOP_PLAN = PUBLIC_BILLING_PLANS[PUBLIC_BILLING_PLANS.length - 1];
 
@@ -146,7 +152,9 @@ export const CREATVID = {
    *  imported here: it uses the "@/" alias the blog Remotion bundle lacks. Update both. */
   games: ["Minecraft", "Subway Surfer", "Temple Run", "GTA 5", "Steep Surfing"],
   gameplayClips: 25,
-  publishTo: ["YouTube", "TikTok"],
+  /** Platforms CreatVid auto-posts to for every user. Mirrors VISIBLE_PLATFORMS in
+   *  app/dashboard/schedule-post/components/schedule-ui.tsx (X stays off). Update both. */
+  publishTo: ["YouTube", "TikTok", "Instagram", "Facebook", "Threads"],
   voiceLanguages: NARRATION_LANGUAGE_COUNT_LABEL,
   lengths: "30, 60 or 90 seconds",
   aspects: "9:16, 16:9 or 1:1",

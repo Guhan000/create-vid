@@ -1,6 +1,10 @@
 import { Reveal } from "./Reveal";
 import { Plus } from "lucide-react";
+import { CREATVID, andList } from "@/lib/content/competitors";
 import { NARRATION_LANGUAGE_COUNT_LABEL } from "@/lib/video-script/language-display";
+
+/** "YouTube, TikTok, Instagram, Facebook and Threads", from the one list of live platforms. */
+const LIVE_PLATFORMS = andList(CREATVID.publishTo);
 
 const faqs = [
   {
@@ -33,7 +37,7 @@ const faqs = [
   },
   {
     q: "Which platforms can I post to?",
-    a: "Videos export in 9:16, 16:9 or 1:1, ready for TikTok, Instagram Reels and YouTube Shorts, Facebook, Threads and X as well. You can download the file or schedule posts straight from the dashboard calendar.",
+    a: `CreatVid posts straight to ${LIVE_PLATFORMS}. Videos export in 9:16, 16:9 or 1:1, so you can also download the MP4 and upload it anywhere else.`,
   },
   {
     q: "Is Refund available?",
@@ -41,7 +45,7 @@ const faqs = [
   },
   {
     q: "Can CreatVid post for me?",
-    a: "You can schedule finished videos on the dashboard calendar and CreatVid publishes them at the time you pick. YouTube and TikTok are live today; Instagram auto-posting is on the way.",
+    a: `Yes. Connect your accounts once, put finished videos on the dashboard calendar and CreatVid publishes them at the time you pick. Auto-posting is live for every plan on ${LIVE_PLATFORMS}.`,
   },
   {
     q: "Who owns the videos I make?",

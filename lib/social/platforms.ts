@@ -18,12 +18,13 @@ export function isSocialPlatformEnabled(
   userId?: string,
 ): boolean {
   if (platform === "youtube") return true;
-  const prefix: Record<Exclude<SocialPlatformId, "youtube">, string> = {
+  // X publishing code is kept, but X is not offered: it stays off regardless of env flags.
+  if (platform === "x") return false;
+  const prefix: Record<Exclude<SocialPlatformId, "youtube" | "x">, string> = {
     instagram: "INSTAGRAM",
     facebook: "FACEBOOK",
     threads: "THREADS",
     tiktok: "TIKTOK",
-    x: "X",
   };
   if (enabled(`SOCIAL_${prefix[platform]}_ENABLED`)) return true;
   return Boolean(userId && betaUsers(`SOCIAL_${prefix[platform]}_BETA_USER_IDS`).has(userId));
@@ -36,6 +37,6 @@ export function socialPlatformAvailability(userId?: string): Record<SocialPlatfo
     facebook: isSocialPlatformEnabled("facebook", userId),
     threads: isSocialPlatformEnabled("threads", userId),
     tiktok: isSocialPlatformEnabled("tiktok", userId),
-    x: isSocialPlatformEnabled("x", userId),
+    x: false,
   };
 }

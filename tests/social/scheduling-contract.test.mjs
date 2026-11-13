@@ -70,6 +70,10 @@ test("server action enforces flags and uses the atomic RPC", async () => {
   assert.match(actions, /count: "exact", head: true/);
   assert.match(actions, /revokeXConnection/);
   assert.match(actions, /madeWithAi: true/);
+  // X stays off for everyone, whatever SOCIAL_X_ENABLED says.
+  const platforms = await read("lib/social/platforms.ts");
+  assert.match(platforms, /if \(platform === "x"\) return false;/);
+  assert.match(platforms, /x: false,/);
 });
 
 test("public legal pages disclose every connected publishing platform", async () => {
@@ -78,11 +82,13 @@ test("public legal pages disclose every connected publishing platform", async ()
     read("app/data-deletion/page.tsx"),
     read("app/terms/page.tsx"),
   ]);
-  for (const platform of ["YouTube", "Facebook", "Instagram", "Threads", "TikTok", "X"]) {
+  for (const platform of ["YouTube", "Facebook", "Instagram", "Threads", "TikTok"]) {
     assert.match(privacy, new RegExp(platform));
     assert.match(deletion, new RegExp(platform));
     assert.match(terms, new RegExp(platform));
   }
+  // X is not offered, so the legal pages no longer list it.
+  for (const page of [privacy, deletion, terms]) assert.doesNotMatch(page, /\bX\b/);
   assert.match(privacy, /encrypted Page and user access tokens/);
   assert.match(deletion, /disconnecting the final Page/);
 });

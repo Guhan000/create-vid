@@ -6,31 +6,40 @@ import { ArrowRight, CalendarClock, Check } from "lucide-react";
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
 const TODAY = 3;
 
-type Channel = "youtube" | "tiktok" | "instagram";
+type Channel = "youtube" | "tiktok" | "instagram" | "facebook" | "threads";
 
 const channelDot: Record<Channel, string> = {
   youtube: "bg-cv-channel-youtube",
   tiktok: "bg-cv-channel-tiktok",
   instagram: "bg-cv-channel-instagram",
+  facebook: "bg-cv-channel-facebook",
+  threads: "bg-cv-text-primary",
 };
 
 // [day, channel, time, title] - chips pop in one after another, then loop.
 const events: Array<[number, Channel, string, string]> = [
   [0, "youtube", "9:00", "Ocean glow"],
+  [0, "threads", "20:00", "Moon myths"],
   [1, "tiktok", "18:00", "3 brain habits"],
   [1, "youtube", "12:30", "Europa find"],
   [2, "instagram", "17:00", "$12 gadget"],
+  [2, "facebook", "13:00", "Tiny homes"],
   [3, "youtube", "18:00", "Sleep science"],
   [4, "tiktok", "11:00", "Coffee works"],
   [4, "instagram", "19:30", "Car-free city"],
   [5, "youtube", "10:00", "AI tools"],
+  [5, "facebook", "15:00", "Old recipes"],
   [6, "tiktok", "16:00", "Math trick"],
+  [6, "threads", "19:00", "Deep sea"],
 ];
 
-const channels: Array<{ id: Channel; label: string; soon?: boolean }> = [
+// Same five as the pricing card and CREATVID.publishTo; all live.
+const channels: Array<{ id: Channel; label: string }> = [
   { id: "youtube", label: "YouTube" },
-  { id: "tiktok", label: "TikTok", soon: true },
-  { id: "instagram", label: "Instagram", soon: true },
+  { id: "tiktok", label: "TikTok" },
+  { id: "instagram", label: "Instagram" },
+  { id: "facebook", label: "Facebook" },
+  { id: "threads", label: "Threads" },
 ];
 
 function WeekCalendar(): React.ReactElement {
@@ -137,11 +146,7 @@ export function LandingAutopilot(): React.ReactElement {
               >
                 <span className={cn("size-2 rounded-full", channelDot[c.id])} aria-hidden />
                 {c.label}
-                {c.soon ? (
-                  <span className="font-mono font-medium text-cv-text-tertiary">soon</span>
-                ) : (
-                  <span className="font-mono font-medium text-cv-success">live</span>
-                )}
+                <span className="font-mono font-medium text-cv-success">live</span>
               </span>
             ))}
           </div>
