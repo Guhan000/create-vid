@@ -195,7 +195,7 @@ export function RelatedCards({ cards }: { cards: { href: string; kicker: string;
       <h2 id="related-heading" className="text-section font-semibold text-cv-text-primary">
         Keep going
       </h2>
-      <ul className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-3">
+      <ul className={`mt-6 grid grid-cols-1 gap-4 ${cards.length === 4 ? "sm:grid-cols-2 lg:grid-cols-4" : "md:grid-cols-3"}`}>
         {cards.map((c) => (
           <li key={c.href}>
             <Link

@@ -326,6 +326,10 @@ export default async function TikTokMoneyCalculatorPage({ searchParams }: { sear
           >
             <p className="mt-6 text-label text-cv-text-tertiary">
               Or see how it works:{" "}
+              <Link href="/for/tiktok" className="text-cv-text-secondary underline-offset-4 hover:text-cv-text-primary hover:underline">
+                AI TikTok video generator
+              </Link>
+              {" · "}
               <Link href="/faceless-videos" className="text-cv-text-secondary underline-offset-4 hover:text-cv-text-primary hover:underline">
                 Faceless video generator
               </Link>

@@ -91,8 +91,12 @@ Check here before you create any page. Add the row **when you start writing**, n
 | ai story video generator | story video maker, ai story video maker, story to video ai, animated story video generator, ai storytelling video | `/videos/ai-story` | live |
 | ai video prompt generator | video prompt generator, text to video prompt generator, seedance prompt generator, kling prompt generator, ai video prompts, veo 3 prompt generator | `/tools/ai-video-prompt-generator` | live |
 | how to make ai videos | how to make ai video, how to create ai videos, make ai videos, ai video tutorial, how to make an ai video for youtube | `/blog/how-to-make-ai-videos` | live |
+| ai tiktok video generator | ai video generator for tiktok, tiktok video generator, ai tiktok generator, tiktok video maker, faceless tiktok generator, auto post to tiktok | `/for/tiktok` | live |
+| ai cartoon video generator | cartoon video maker, ai animation video generator, ai animated video maker, text to animation ai, ai cartoon maker | `/videos/ai-cartoon` | live |
 
 > Generic AI-video keywords (added 2026-11-12, broad trio): "ai shorts generator" stays with `/for/youtube-shorts` (P2), so the broad niche page took "ai story video generator" instead. N32 (`/videos/ai-story`) owns the **video** intent for stories of any genre: the genre picker, the six story formats, the Tuesday Tip script and its hooks. Genre niches keep their own genre ("horror story video" → N1, kids/bedtime → N11, Bible → N7, mystery → N12); N32 only reuses their four samples, side by side. T27 keeps "ai story generator" (text); N32 links to it as its tool. T31 (`/tools/ai-video-prompt-generator`) owns "video prompt" intent: the seven-part prompt, per-model rules (from `lib/content/video-prompts.ts`, model facts from `lib/ai-clip/models.ts`), the camera-move glossary; its "Make this clip" hands off to `/dashboard/create/ai-clip?prompt=`. `/ai-clip` keeps "AI video clip generator / text to video AI". B31 (`/blog/how-to-make-ai-videos`) owns the broad how-to across all six kinds; B4 keeps the faceless-Shorts how-to, B6 the disclosure/monetization explainer (B31 only summarizes in one section and links). A future "best text to video ai" (BX6) or "how to write ai video prompts" post must not re-teach T31's seven parts: link to T31.
+
+> Generic platform + style keywords (added 2026-11-14, AI-search pair): P1 (`/for/tiktok`) owns "ai tiktok video generator" for every format: TikTok settings with reasons (90s for Creator Rewards, Center captions vs the 34% bottom band, AI label), six dated TikTok rules, the five-format table and how CreatVid posts (Direct Post, AI disclosure on, visibility/comments/Duet/Stitch, commercial toggles). Pay detail stays with T7/B18, the algorithm with B28, safe-zone math with T16, sizes with B29: P1 states one line each and links. N33 (`/videos/ai-cartoon`) owns "ai cartoon video generator / ai animation video generator": the eight cartoon styles, Comedy/Kids education genre presets, the Biscuit script, six cartoon formats. `/3d-character-videos` keeps "talking character / ai cartoon character video" (N33's talking-character format links there); N32 keeps "animated story video generator"; N11 keeps kids' bedtime. A future "ai anime video generator" page would overlap N33's Anime format: grow N33 or give anime its own page with its own samples, never both. P3 (Reels) must not reuse P1's rule cards or FAQ answers.
 
 > Shorts-earnings keywords: the calculator owns "calculator" intent, the B5 post owns "how much / per 1000 views" intent. B18 (TikTok vs Shorts vs Reels) must stay a cross-platform comparison and link to both, not re-explain the Shorts pool.
 
@@ -200,6 +204,7 @@ Template is live (`lib/content/niches.ts`, one file per niche in `lib/content/ni
 | N30 | travel | travel video generator | travel shorts maker | Destination facts, stock | P-pages | needs-assets |
 | N31 | product-ads | ai product video generator | product video maker | Faceless/stock only; `/ugc-videos` owns UGC ads, A4 owns the ecommerce audience | /ugc-videos | needs-assets |
 | N32 | ai-story | ai story video generator | story video maker, story to video ai | Moving image/Animated AI Scenes · genre picker · Cinematic/Digital Art · George · Subtitle box · Slow Tension; reuses the N1/N12/N7/N11 samples | B31, T27 | live (4 reused samples) |
+| N33 | ai-cartoon | ai cartoon video generator | ai animation video generator, cartoon video maker, text to animation ai | Moving image/Animated AI Scenes · 3D Animated/Claymotion (+ Anime, Comic Book, Pixel Art, Watercolor, Paper Cutout) · Comedy genre · Will · Karaoke highlight · Tiny Bounce; samples: hero-3d + home-faceless web copies, N20 + N11 reused | B51, P1 | live (4 samples) |
 
 ### Audience pages: `/for/<slug>`
 
@@ -382,7 +387,7 @@ Same template as the audience pages (S-3). One real sample video each.
 
 | # | Slug | Primary keyword | Unique elements | Status |
 |---|---|---|---|---|
-| P1 | tiktok | ai video generator for tiktok | TikTok settings, Creator Rewards fit (T7 data), workflow; B28/B29/B24 only linked | todo |
+| P1 | tiktok | ai tiktok video generator | TikTok settings, Creator Rewards fit (T7 data), six dated TikTok rules, posting with the AI label; T7/B18/B28/T16 only linked | live |
 | P2 | youtube-shorts | ai shorts generator | Shorts settings, auto-post (YouTube, TikTok, Instagram, Facebook, Threads), YPP path; B22/B5 only linked | live |
 | P3 | instagram-reels | ai reels generator | Reels settings, 3:4 grid crop | todo |
 | P4 | youtube | ai youtube video generator | 16:9 output, long-form fit; only what the product supports | todo |
@@ -522,3 +527,5 @@ If a day's niche page lacks samples, swap in the next `todo` blog post. Never pu
 | 2026-11-12 | `/videos/ai-story` | Niche | ai story video generator (N32; broad niche, 4 reused samples; linked from T27's CTA, B4 and B31) |
 | 2026-11-12 | `/tools/ai-video-prompt-generator` | Tool | ai video prompt generator (T31; linked from `/ai-clip` guides, B31 embed and /tools "Video tools") |
 | 2026-11-12 | `/blog/how-to-make-ai-videos` | Blog | how to make ai videos (B31; linked from B4 and T31) |
+| 2026-11-14 | `/for/tiktok` | Platform | ai tiktok video generator (P1; 3 showcase web copies; linked from `/for/youtube-shorts`, T7's CTA, B28 and N33) |
+| 2026-11-14 | `/videos/ai-cartoon` | Niche | ai cartoon video generator (N33; 2 showcase web copies + N20/N11 samples; linked from `/3d-character-videos` guides, B51 `NicheCard`, N11 and P1) |

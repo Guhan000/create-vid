@@ -55,3 +55,4 @@ next-env.d.ts
 .posthog
 # Owner-run script output (test clips, voice previews)
 /tmp/
+/competitor-vid/

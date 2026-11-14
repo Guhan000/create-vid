@@ -40,6 +40,7 @@ import { AlternativesOg, STATS_FPS, STATS_FRAMES, ShortsPlatformOg, StatsCover, 
 import { REDDIT_IDEAS_FPS, REDDIT_IDEAS_FRAMES, RedditIdeasCover } from "./Nov10Covers";
 import { StoryToolOg, YouTubeMoneyOg, type ToolOgProps as Nov11OgProps } from "./Nov11Covers";
 import { AI_VIDEOS_FPS, AI_VIDEOS_FRAMES, AiStoryOg, AiVideosCover, VideoPromptOg, type Nov12OgProps } from "./Nov12Covers";
+import { AiCartoonOg, TikTokPlatformOg, type Nov14OgProps } from "./Nov14Covers";
 import { CRAYO, CREATVID } from "../../lib/content/competitors";
 import { CRAYO_ALTERNATIVES } from "../../lib/content/compare/crayo-alternatives";
 import { WYR_FPS, WYR_FRAMES, WouldYouRatherCover, WyrNicheOg, WyrToolOg, type WyrOgProps } from "./WouldYouRatherCover";
@@ -291,6 +292,20 @@ const VIDEO_PROMPT_OG: Nov12OgProps = {
   subtitle: "Three shot-ready prompts with camera, light and sound for Seedance, Kling, Wan and more.",
 };
 
+const TIKTOK_PLATFORM_OG: Nov14OgProps = {
+  eyebrow: "Video generator · Posts to TikTok",
+  title: "AI TikTok video generator",
+  accent: "TikTok",
+  subtitle: "Idea to a finished 9:16 TikTok with voice, visuals and captions, posted on schedule with the AI label set.",
+};
+
+const AI_CARTOON_OG: Nov14OgProps = {
+  eyebrow: "Video generator · 8 cartoon styles",
+  title: "AI cartoon video generator",
+  accent: "cartoon",
+  subtitle: "A one-line idea becomes a narrated cartoon: 3D animated, anime, claymation, comic book or pixel art.",
+};
+
 const WORDS_TIMER_OG: WordsTimerOgProps = {
   eyebrow: "Free tool · No sign-up",
   title: "Words to minutes calculator",
@@ -417,6 +432,8 @@ const BlogRoot: React.FC = () => (
     <Composition id="AiVideosCover" component={AiVideosCover} fps={AI_VIDEOS_FPS} width={1280} height={720} durationInFrames={AI_VIDEOS_FRAMES} />
     <Still id="AiStoryOg" component={AiStoryOg} width={1200} height={630} defaultProps={AI_STORY_OG} />
     <Still id="VideoPromptOg" component={VideoPromptOg} width={1200} height={630} defaultProps={VIDEO_PROMPT_OG} />
+    <Still id="TikTokPlatformOg" component={TikTokPlatformOg} width={1200} height={630} defaultProps={TIKTOK_PLATFORM_OG} />
+    <Still id="AiCartoonOg" component={AiCartoonOg} width={1200} height={630} defaultProps={AI_CARTOON_OG} />
   </>
 );
 

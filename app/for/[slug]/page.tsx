@@ -131,7 +131,7 @@ export default async function AudiencePage({ params }: Props): Promise<React.Rea
               ))}
             </ul>
             <div className="mt-8">
-              <ModeGenerateButton href={page.cta.href}>Make a Short</ModeGenerateButton>
+              <ModeGenerateButton href={page.cta.href}>{page.heroCta ?? "Make a Short"}</ModeGenerateButton>
             </div>
           </div>
           {/* Two real renders side by side; the third shows further down. */}
