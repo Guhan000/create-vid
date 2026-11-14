@@ -1,3 +1,4 @@
+import { AI_CARTOON } from "./niches/ai-cartoon";
 import { AI_STORY } from "./niches/ai-story";
 import { BIBLE_STORIES } from "./niches/bible-stories";
 import { FUN_FACTS } from "./niches/fun-facts";
@@ -55,10 +56,16 @@ export type NicheEntry = {
   subgenres: { title: string; lead: string; items: { name: string; what: string; look: string; hook: string }[] };
   craft: { title: string; lead: string; items: { title: string; body: string }[] };
   faqs: { q: string; a: string }[];
-  related: { blog?: string; tool?: string; mode: string };
+  related: {
+    blog?: string;
+    tool?: string;
+    mode: string;
+    /** Optional fourth card, e.g. the platform page a niche is paired with. */
+    extra?: { href: string; kicker: string; title: string; body: string };
+  };
 };
 
-export const NICHES: NicheEntry[] = [AI_STORY, HORROR_STORY, MOTIVATION, HISTORY, FUN_FACTS, TRUE_CRIME, BIBLE_STORIES, SPACE, KIDS_STORIES, MYSTERY, WOULD_YOU_RATHER];
+export const NICHES: NicheEntry[] = [AI_CARTOON, AI_STORY, HORROR_STORY, MOTIVATION, HISTORY, FUN_FACTS, TRUE_CRIME, BIBLE_STORIES, SPACE, KIDS_STORIES, MYSTERY, WOULD_YOU_RATHER];
 
 export const LIVE_NICHES = NICHES.filter((n) => n.status === "live");
 

@@ -1,5 +1,6 @@
 import type { Source } from "./competitors";
 import type { NicheSample } from "./niches";
+import { TIKTOK } from "./audiences/tiktok";
 import { YOUTUBE_SHORTS } from "./audiences/youtube-shorts";
 
 // Registry of /for/<slug> pages: platform pages ("AI video generator for
@@ -31,6 +32,8 @@ export type AudienceEntry = {
   /** Date the platform rules on the page were last checked against their sources. */
   checkedAt: string;
   hero: { title: string; accent: string; lead: string; points: string[] };
+  /** Label of the hero button (defaults to "Make a Short"). */
+  heroCta?: string;
   takeaways: string[];
   samples: NicheSample[];
   /** Settings CreatVid uses for this platform, each with the reason. */
@@ -46,7 +49,7 @@ export type AudienceEntry = {
   cta: { title: string; lead: string; href: string };
 };
 
-export const AUDIENCES: AudienceEntry[] = [YOUTUBE_SHORTS];
+export const AUDIENCES: AudienceEntry[] = [YOUTUBE_SHORTS, TIKTOK];
 
 export const LIVE_AUDIENCES = AUDIENCES.filter((a) => a.status === "live");
 

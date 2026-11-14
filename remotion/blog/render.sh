@@ -4,7 +4,7 @@
 # lib/content/assets.ts). Output goes to remotion/blog/out/ (git-ignored);
 # upload its contents to R2 as-is.
 #
-# Usage: bash remotion/blog/render.sh [all|reddit|horror|shorts|hooks|faceless|motivation|niches-2|channel-ideas|ideas-posts|oct-11|true-crime|tiktok|oct-15|oct-16|oct-17|oct-18|oct-21|oct-22|oct-23|oct-25|oct-27|vertical-video|thumbnails|oct-29|oct-30|nov-08|nov-10|nov-11|nov-12]   (default: all)
+# Usage: bash remotion/blog/render.sh [all|reddit|horror|shorts|hooks|faceless|motivation|niches-2|channel-ideas|ideas-posts|oct-11|true-crime|tiktok|oct-15|oct-16|oct-17|oct-18|oct-21|oct-22|oct-23|oct-25|oct-27|vertical-video|thumbnails|oct-29|oct-30|nov-08|nov-10|nov-11|nov-12|nov-14]   (default: all)
 # Needs internet (fonts, the R2 gameplay clip) and ImageMagick `convert`.
 set -euo pipefail
 
@@ -300,6 +300,30 @@ if [[ "$WHAT" == all || "$WHAT" == nov-12 ]]; then
   convert "$TMP/ai-story-og.png" -quality 85 "$DEST/og/niche-ai-story.jpg"
   npx remotion still "$ENTRY" VideoPromptOg "$TMP/video-prompt-og.png"
   convert "$TMP/video-prompt-og.png" -quality 85 "$DEST/og/tool-ai-video-prompt-generator.jpg"
+fi
+
+if [[ "$WHAT" == all || "$WHAT" == nov-14 ]]; then
+  # /for/tiktok and /videos/ai-cartoon reuse live showcase clips (2-3.6 MB, with
+  # sound). Cut light page copies: 540px wide, muted, faststart, starting past
+  # the clips' 0.2s fade-in so frame 0 (the poster) is a full picture.
+  web_copy() { # <showcase path without extension> <tools-assets path without extension>
+    local src="$1" out="$DEST/$2"
+    mkdir -p "$(dirname "$out")"
+    curl -sSfL "https://media.creatvid.com/assets/showcase/$src.mp4?v=1" -o "$TMP/raw.mp4"
+    npx remotion ffmpeg -y -loglevel error -ss 0.4 -i "$TMP/raw.mp4" -vf scale=540:-2 -an \
+      -c:v libx264 -crf 26 -preset slow -pix_fmt yuv420p -movflags +faststart "$out-web.mp4"
+    npx remotion ffmpeg -y -loglevel error -i "$out-web.mp4" -frames:v 1 "$TMP/poster.png"
+    convert "$TMP/poster.png" -quality 72 "$out.webp"
+  }
+  web_copy landing/use-cases/uc-stores for/tiktok/ugc-product-ad
+  web_copy landing/modes/modes-gameplay for/tiktok/gameplay-reddit-story
+  web_copy landing/use-cases/uc-coaches for/tiktok/3d-piggy-bank
+  web_copy landing/hero/hero-3d niche/ai-cartoon/3d-talking-cat
+  web_copy dashboard/home/home-faceless niche/ai-cartoon/3d-glass-planet
+  npx remotion still "$ENTRY" TikTokPlatformOg "$TMP/tiktok-og.png"
+  convert "$TMP/tiktok-og.png" -quality 85 "$DEST/og/for-tiktok.jpg"
+  npx remotion still "$ENTRY" AiCartoonOg "$TMP/cartoon-og.png"
+  convert "$TMP/cartoon-og.png" -quality 85 "$DEST/og/niche-ai-cartoon.jpg"
 fi
 
 find "$DEST" -type f -newer "$ENTRY" -exec ls -lh {} \; 2>/dev/null || find "$DEST" -type f -exec ls -lh {} \;

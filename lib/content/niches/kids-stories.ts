@@ -245,5 +245,10 @@ export const KIDS_STORIES: NicheEntry = {
       a: "Both, for different jobs. Most young children watch on a TV or a tablet held sideways, so a 16:9 video is the one the channel is built on. Short 9:16 versions work as Shorts that bring parents to the channel. CreatVid renders either; pick the aspect ratio before you generate, because the scenes are composed for it.",
     },
   ],
-  related: { blog: "how-to-start-kids-story-channel", tool: "bedtime-story-generator", mode: "/faceless-videos" },
+  related: {
+    blog: "how-to-start-kids-story-channel",
+    tool: "bedtime-story-generator",
+    mode: "/faceless-videos",
+    extra: { href: "/videos/ai-cartoon", kicker: "Video type", title: "AI cartoon video generator", body: "Comedy, learning and storybook cartoons in 3D animated, claymation or watercolor style." },
+  },
 };
