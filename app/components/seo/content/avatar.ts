@@ -175,6 +175,11 @@ export const AVATAR_PAGE: ModePageContent = {
         note: "Eight opening lines for your topic, one per pattern, to try before you render. Free.",
       },
       {
+        href: "/videos/ai-product-video",
+        label: "AI product video generator",
+        note: "Pair the creator's pitch with a shot of your real product, made from your photo, and keep ad claims FTC-safe.",
+      },
+      {
         href: "/blog/viral-hooks-for-shorts",
         label: "Viral hooks for Shorts",
         note: "Eight hook patterns with examples. The stakes and callout patterns suit UGC videos best.",

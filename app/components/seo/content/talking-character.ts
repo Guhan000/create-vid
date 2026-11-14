@@ -187,6 +187,11 @@ export const TALKING_CHARACTER_PAGE: ModePageContent = {
         note: `When the story needs a narrator instead of a talking character: 3D animated, anime, claymation or comic-book scenes from ${n(COST_60.movingLow)} credits a minute.`,
       },
       {
+        href: "/videos/ai-animal",
+        label: "AI animal video generator",
+        note: "When the animal doesn't need to talk: realistic pet and wildlife clips with sound, or narrated animal facts.",
+      },
+      {
         href: "/tools/hook-generator",
         label: "Viral hook generator",
         note: "Eight first lines for your character's topic, one per pattern. The cold open and contrarian patterns suit characters best. Free.",

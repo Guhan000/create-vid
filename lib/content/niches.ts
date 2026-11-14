@@ -1,4 +1,6 @@
+import { AI_ANIMAL } from "./niches/ai-animal";
 import { AI_CARTOON } from "./niches/ai-cartoon";
+import { AI_PRODUCT_VIDEO } from "./niches/ai-product-video";
 import { AI_STORY } from "./niches/ai-story";
 import { BIBLE_STORIES } from "./niches/bible-stories";
 import { FUN_FACTS } from "./niches/fun-facts";
@@ -38,11 +40,15 @@ export type NicheEntry = {
   publishedAt: string;
   updatedAt: string;
   hero: { title: string; accent: string; lead: string; points: string[] };
-  /** Create flow the CTA opens; it receives ?brief=. */
-  createPath: "/dashboard/create/faceless" | "/dashboard/create/gameplay";
+  /** Create flow the CTA opens; faceless and gameplay read ?brief=, AI Clip reads ?prompt=. */
+  createPath: "/dashboard/create/faceless" | "/dashboard/create/gameplay" | "/dashboard/create/ai-clip";
   brief: { label: string; value: string; ideas: string[] };
   /** Recommended settings shown in the hero card (must exist in the product). */
   studio: { voice: string; captions: string; music: string };
+  /** AI Clip pages: model, quality and sound shown in the hero card instead of voice, captions and music. */
+  clip?: { model: string; quality: string; sound: string; spec: string };
+  /** Lead under the FAQ heading (defaults to "What creators ask before starting a … channel."). */
+  faqLead?: string;
   samples: NicheSample[];
   hooks: { title: string; lead: string; items: string[] };
   script: {
@@ -65,7 +71,7 @@ export type NicheEntry = {
   };
 };
 
-export const NICHES: NicheEntry[] = [AI_CARTOON, AI_STORY, HORROR_STORY, MOTIVATION, HISTORY, FUN_FACTS, TRUE_CRIME, BIBLE_STORIES, SPACE, KIDS_STORIES, MYSTERY, WOULD_YOU_RATHER];
+export const NICHES: NicheEntry[] = [AI_PRODUCT_VIDEO, AI_ANIMAL, AI_CARTOON, AI_STORY, HORROR_STORY, MOTIVATION, HISTORY, FUN_FACTS, TRUE_CRIME, BIBLE_STORIES, SPACE, KIDS_STORIES, MYSTERY, WOULD_YOU_RATHER];
 
 export const LIVE_NICHES = NICHES.filter((n) => n.status === "live");
 
@@ -82,6 +88,12 @@ export function nicheNoun(niche: NicheEntry): string {
 export function nicheLabel(niche: NicheEntry): string {
   const noun = nicheNoun(niche);
   return noun.charAt(0).toUpperCase() + noun.slice(1);
+}
+
+/** The create-flow link with the brief carried over in the query param that flow reads. */
+export function nicheCreateHref(niche: NicheEntry, brief: string): string {
+  const param = niche.createPath === "/dashboard/create/ai-clip" ? "prompt" : "brief";
+  return `${niche.createPath}?${param}=${encodeURIComponent(brief)}`;
 }
 
 export function nichePath(slug: string): string {

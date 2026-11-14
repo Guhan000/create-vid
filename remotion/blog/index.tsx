@@ -40,7 +40,7 @@ import { AlternativesOg, STATS_FPS, STATS_FRAMES, ShortsPlatformOg, StatsCover, 
 import { REDDIT_IDEAS_FPS, REDDIT_IDEAS_FRAMES, RedditIdeasCover } from "./Nov10Covers";
 import { StoryToolOg, YouTubeMoneyOg, type ToolOgProps as Nov11OgProps } from "./Nov11Covers";
 import { AI_VIDEOS_FPS, AI_VIDEOS_FRAMES, AiStoryOg, AiVideosCover, VideoPromptOg, type Nov12OgProps } from "./Nov12Covers";
-import { AiCartoonOg, TikTokPlatformOg, type Nov14OgProps } from "./Nov14Covers";
+import { AiAnimalOg, AiCartoonOg, ProductVideoOg, TikTokPlatformOg, type Nov14OgProps } from "./Nov14Covers";
 import { CRAYO, CREATVID } from "../../lib/content/competitors";
 import { CRAYO_ALTERNATIVES } from "../../lib/content/compare/crayo-alternatives";
 import { WYR_FPS, WYR_FRAMES, WouldYouRatherCover, WyrNicheOg, WyrToolOg, type WyrOgProps } from "./WouldYouRatherCover";
@@ -306,6 +306,20 @@ const AI_CARTOON_OG: Nov14OgProps = {
   subtitle: "A one-line idea becomes a narrated cartoon: 3D animated, anime, claymation, comic book or pixel art.",
 };
 
+const PRODUCT_VIDEO_OG: Nov14OgProps = {
+  eyebrow: "Video generator · For sellers",
+  title: "AI product video generator",
+  accent: "product",
+  subtitle: "Your product photo becomes a commercial-style clip with sound, a 30-second ad or a talking mascot.",
+};
+
+const AI_ANIMAL_OG: Nov14OgProps = {
+  eyebrow: "Video generator · Pets and wildlife",
+  title: "AI animal video generator",
+  accent: "animal",
+  subtitle: "Funny pet clips and wildlife shots with real sound, talking animals and narrated animal facts.",
+};
+
 const WORDS_TIMER_OG: WordsTimerOgProps = {
   eyebrow: "Free tool · No sign-up",
   title: "Words to minutes calculator",
@@ -434,6 +448,8 @@ const BlogRoot: React.FC = () => (
     <Still id="VideoPromptOg" component={VideoPromptOg} width={1200} height={630} defaultProps={VIDEO_PROMPT_OG} />
     <Still id="TikTokPlatformOg" component={TikTokPlatformOg} width={1200} height={630} defaultProps={TIKTOK_PLATFORM_OG} />
     <Still id="AiCartoonOg" component={AiCartoonOg} width={1200} height={630} defaultProps={AI_CARTOON_OG} />
+    <Still id="ProductVideoOg" component={ProductVideoOg} width={1200} height={630} defaultProps={PRODUCT_VIDEO_OG} />
+    <Still id="AiAnimalOg" component={AiAnimalOg} width={1200} height={630} defaultProps={AI_ANIMAL_OG} />
   </>
 );
 

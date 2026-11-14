@@ -5,6 +5,8 @@
 //   TikTok (time, visibility, the AI-generated disclosure). No TikTok logo.
 // - AiCartoonOg: OG card for /videos/ai-cartoon, with the four cartoon samples
 //   the page shows, each tagged with its look.
+// - ProductVideoOg / AiAnimalOg: OG cards for /videos/ai-product-video and
+//   /videos/ai-animal (render.sh nov-14b), same layout with their samples.
 // Posters are the live originals on R2 (the web copies render.sh nov-14 makes
 // aren't uploaded yet when the cards render), so this needs internet.
 // Relative imports only.
@@ -167,5 +169,50 @@ export const AiCartoonOg: React.FC<Nov14OgProps> = (props) => (
         </div>
       ))}
     </div>
+  </AbsoluteFill>
+);
+
+/* ------------------------------------------------------------------ */
+/* Niche OGs: AI product video, AI animal video                        */
+/* ------------------------------------------------------------------ */
+
+function PosterRow({ posters }: { posters: { src: string; label: string }[] }): React.ReactElement {
+  return (
+    <div style={{ position: "absolute", right: 56, top: 0, bottom: 0, display: "flex", alignItems: "center", gap: 14 }}>
+      {posters.map((p, i) => (
+        <div key={p.src} style={{ transform: `translateY(${i % 2 === 0 ? 18 : -18}px)` }}>
+          <Phone src={p.src} w={posters.length > 3 ? 130 : 150} h={posters.length > 3 ? 231 : 267} gold={i === 0} label={p.label} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const PRODUCT_POSTERS = [
+  { src: `${MEDIA}/showcase/landing/hero/hero-product-ad.webp?v=1`, label: "Product shot" },
+  { src: `${MEDIA}/showcase/landing/modes/modes-3d.webp?v=1`, label: "Brand mascot" },
+  { src: `${MEDIA}/tools-assets/for/tiktok/3d-piggy-bank.webp`, label: "App mascot" },
+];
+
+export const ProductVideoOg: React.FC<Nov14OgProps> = (props) => (
+  <AbsoluteFill>
+    <Backdrop at="76% 50%" />
+    <OgCopy {...props} width={500} />
+    <PosterRow posters={PRODUCT_POSTERS} />
+  </AbsoluteFill>
+);
+
+const ANIMAL_POSTERS = [
+  { src: `${MEDIA}/showcase/landing/modes/modes-ai-clip.webp?v=1`, label: "Wildlife" },
+  { src: `${MEDIA}/showcase/landing/hero/hero-ai-clip.webp?v=1`, label: "Fantasy" },
+  { src: `${MEDIA}/tools-assets/niche/ai-cartoon/3d-talking-cat.webp`, label: "Talking pet" },
+  { src: `${MEDIA}/tools-assets/niche/fun-facts/sample-1.webp`, label: "Animal facts" },
+];
+
+export const AiAnimalOg: React.FC<Nov14OgProps> = (props) => (
+  <AbsoluteFill>
+    <Backdrop at="76% 50%" />
+    <OgCopy {...props} width={470} />
+    <PosterRow posters={ANIMAL_POSTERS} />
   </AbsoluteFill>
 );
