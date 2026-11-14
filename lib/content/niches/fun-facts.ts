@@ -246,5 +246,10 @@ export const FUN_FACTS: NicheEntry = {
       a: "For animals, space, science and the body, yes: an illustrated scene is often clearer than a loosely matched stock clip. Avoid realistic AI images of real people, places or events that could pass for genuine photos, or tick YouTube's altered or synthetic content box when you upload.",
     },
   ],
-  related: { blog: "fun-facts-video-ideas", tool: "hook-generator", mode: "/faceless-videos" },
+  related: {
+    blog: "fun-facts-video-ideas",
+    tool: "hook-generator",
+    mode: "/faceless-videos",
+    extra: { href: "/videos/ai-animal", kicker: "Video type", title: "AI animal video generator", body: "Animal facts, pet clips and wildlife shots with sound, from one line." },
+  },
 };

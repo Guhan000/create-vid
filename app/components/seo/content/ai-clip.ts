@@ -217,6 +217,16 @@ export const AI_CLIP_PAGE: ModePageContent = {
         note: "Narrated videos with Animated AI Scenes, captions and music, built from a topic.",
       },
       {
+        href: "/videos/ai-product-video",
+        label: "AI product video generator",
+        note: "Your product photo as the start frame: hero shots, before-and-after clips and the settings that keep the label right.",
+      },
+      {
+        href: "/videos/ai-animal",
+        label: "AI animal video generator",
+        note: "Pet and wildlife clips that look filmed: which model for fur and physics, eye-level camera, and animating your own pet.",
+      },
+      {
         href: "/tools/ai-video-prompt-generator",
         label: "AI video prompt generator",
         note: "Three prompts for your shot with camera, light and sound, tuned for each model here. Free.",

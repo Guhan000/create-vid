@@ -3,25 +3,31 @@
 import { ModeGenerateButton } from "../seo/ModeGenerateButton";
 import { Field } from "../ui/Field";
 import { Textarea } from "../ui/Input";
-import type { NicheEntry } from "@/lib/content/niches";
+import { nicheCreateHref, type NicheEntry } from "@/lib/content/niches";
 import { trackGoal } from "@/lib/analytics/track";
 import { cn } from "@/lib/utils";
-import { Captions, Mic, Music } from "lucide-react";
+import { AudioLines, Captions, Clapperboard, Mic, MonitorPlay, Music } from "lucide-react";
 import { useState } from "react";
 
 /**
  * Hero card on a niche page: the brief comes pre-filled for the niche, the
- * idea chips swap it, and Generate opens the create flow with ?brief= so the
- * text carries over (FacelessVideoForm reads it on mount).
+ * idea chips swap it, and Generate opens the create flow with the text
+ * carried over (?brief= for FacelessVideoForm, ?prompt= for AiClipForm).
  */
 export function NicheBriefCard({ niche }: { niche: NicheEntry }): React.ReactElement {
   const [brief, setBrief] = useState(niche.brief.value);
-  const summary = [
-    { Icon: Mic, label: "Voice", value: niche.studio.voice },
-    { Icon: Captions, label: "Captions", value: niche.studio.captions },
-    { Icon: Music, label: "Music", value: niche.studio.music },
-  ];
-  const href = `${niche.createPath}?brief=${encodeURIComponent(brief.trim() || niche.brief.value)}`;
+  const summary = niche.clip
+    ? [
+        { Icon: Clapperboard, label: "Model", value: niche.clip.model },
+        { Icon: MonitorPlay, label: "Quality", value: niche.clip.quality },
+        { Icon: AudioLines, label: "Sound", value: niche.clip.sound },
+      ]
+    : [
+        { Icon: Mic, label: "Voice", value: niche.studio.voice },
+        { Icon: Captions, label: "Captions", value: niche.studio.captions },
+        { Icon: Music, label: "Music", value: niche.studio.music },
+      ];
+  const href = nicheCreateHref(niche, brief.trim() || niche.brief.value);
 
   return (
     <div className="overflow-hidden rounded-xl border border-cv-border-strong bg-cv-bg-surface text-left shadow-[0_24px_60px_rgba(0,0,0,0.55)]">
@@ -33,7 +39,7 @@ export function NicheBriefCard({ niche }: { niche: NicheEntry }): React.ReactEle
           <span className="size-2.5 rounded-full bg-[#28c840]" /> {/* design-tokens-ignore */}
         </div>
         <p className="flex-1 truncate text-center text-label font-semibold text-cv-text-primary">New {niche.noun ?? niche.name.toLowerCase()} video</p>
-        <span className="font-mono text-caption text-cv-text-tertiary">9:16 · 60s</span>
+        <span className="font-mono text-caption text-cv-text-tertiary">{niche.clip?.spec ?? "9:16 · 60s"}</span>
       </div>
 
       <div className="flex flex-col gap-5 p-5 sm:p-6">
@@ -46,7 +52,7 @@ export function NicheBriefCard({ niche }: { niche: NicheEntry }): React.ReactEle
             onChange={(e) => setBrief(e.target.value)}
             className="min-h-28 resize-none"
           />
-          <div className="flex flex-wrap gap-2" aria-label="Story ideas">
+          <div className="flex flex-wrap gap-2" aria-label="Ideas">
             {niche.brief.ideas.map((idea, i) => (
               <button
                 key={idea}

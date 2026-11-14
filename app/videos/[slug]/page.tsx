@@ -7,7 +7,7 @@ import { NicheCraft, NicheHooks, NicheSamples, NicheScript, NicheSettings, Niche
 import { MODE_PAGE_LINKS } from "../../components/seo/mode-pages";
 import { contentOgImage } from "@/lib/content/assets";
 import { getPost, postPath } from "@/lib/content/blog";
-import { NICHES, getNiche, nicheNoun, nichePath, type NicheEntry } from "@/lib/content/niches";
+import { NICHES, getNiche, nicheCreateHref, nicheNoun, nichePath, type NicheEntry } from "@/lib/content/niches";
 import { getTool, toolPath } from "@/lib/content/tools";
 import { SITE_NAME, SITE_URL, isoDateTime } from "@/lib/seo/site";
 import { ArrowUpRight, Check } from "lucide-react";
@@ -174,7 +174,7 @@ export default async function NichePage({ params }: Props): Promise<React.ReactE
 
       <div className="px-4 sm:px-6 lg:px-10">
         <div className="mx-auto max-w-content py-16 lg:py-28">
-          <FaqList faqs={niche.faqs} lead={`What creators ask before starting a ${nicheNoun(niche)} channel.`} />
+          <FaqList faqs={niche.faqs} lead={niche.faqLead ?? `What creators ask before starting a ${nicheNoun(niche)} channel.`} />
         </div>
         <div className="mx-auto max-w-content pb-16 lg:pb-24">
           <Related niche={niche} />
@@ -183,7 +183,7 @@ export default async function NichePage({ params }: Props): Promise<React.ReactE
           <ContentCTA
             title={`Make your first ${nicheNoun(niche)} video`}
             lead="Paste an idea, keep the suggested settings or change them, and render. Your first video is a few minutes away."
-            href={`${niche.createPath}?brief=${encodeURIComponent(niche.brief.value)}`}
+            href={nicheCreateHref(niche, niche.brief.value)}
           />
         </div>
       </div>

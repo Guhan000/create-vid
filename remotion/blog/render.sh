@@ -4,7 +4,7 @@
 # lib/content/assets.ts). Output goes to remotion/blog/out/ (git-ignored);
 # upload its contents to R2 as-is.
 #
-# Usage: bash remotion/blog/render.sh [all|reddit|horror|shorts|hooks|faceless|motivation|niches-2|channel-ideas|ideas-posts|oct-11|true-crime|tiktok|oct-15|oct-16|oct-17|oct-18|oct-21|oct-22|oct-23|oct-25|oct-27|vertical-video|thumbnails|oct-29|oct-30|nov-08|nov-10|nov-11|nov-12|nov-14]   (default: all)
+# Usage: bash remotion/blog/render.sh [all|reddit|horror|shorts|hooks|faceless|motivation|niches-2|channel-ideas|ideas-posts|oct-11|true-crime|tiktok|oct-15|oct-16|oct-17|oct-18|oct-21|oct-22|oct-23|oct-25|oct-27|vertical-video|thumbnails|oct-29|oct-30|nov-08|nov-10|nov-11|nov-12|nov-14|nov-14b]   (default: all)
 # Needs internet (fonts, the R2 gameplay clip) and ImageMagick `convert`.
 set -euo pipefail
 
@@ -324,6 +324,33 @@ if [[ "$WHAT" == all || "$WHAT" == nov-14 ]]; then
   convert "$TMP/tiktok-og.png" -quality 85 "$DEST/og/for-tiktok.jpg"
   npx remotion still "$ENTRY" AiCartoonOg "$TMP/cartoon-og.png"
   convert "$TMP/cartoon-og.png" -quality 85 "$DEST/og/niche-ai-cartoon.jpg"
+fi
+
+if [[ "$WHAT" == all || "$WHAT" == nov-14b ]]; then
+  # /videos/ai-product-video and /videos/ai-animal reuse live showcase clips.
+  # Same light page copies as nov-14; the 1:1 clips are centered on a blurred,
+  # darkened copy of themselves to fill a 9:16 frame, so the sample tiles
+  # (9:16, object-cover) show the whole square instead of cropping it.
+  web_copy_b() { # <showcase path without extension> <tools-assets path without extension> [square]
+    local src="$1" out="$DEST/$2" vf="scale=540:-2"
+    [[ "${3:-}" == square ]] && vf="split[a][b];[a]scale=540:960:force_original_aspect_ratio=increase,crop=540:960,boxblur=24:2,eq=brightness=-0.18[bg];[b]scale=540:-2[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2"
+    mkdir -p "$(dirname "$out")"
+    curl -sSfL "https://media.creatvid.com/assets/showcase/$src.mp4?v=1" -o "$TMP/raw.mp4"
+    # System ffmpeg: Remotion's bundled build has no blur/overlay filters.
+    ffmpeg -y -loglevel error -ss 0.4 -i "$TMP/raw.mp4" -vf "$vf" -an \
+      -c:v libx264 -crf 26 -preset slow -pix_fmt yuv420p -movflags +faststart "$out-web.mp4"
+    ffmpeg -y -loglevel error -i "$out-web.mp4" -frames:v 1 "$TMP/poster.png"
+    convert "$TMP/poster.png" -quality 72 "$out.webp"
+  }
+  command -v ffmpeg >/dev/null || { echo "nov-14b needs ffmpeg on PATH (sudo apt install ffmpeg)"; exit 1; }
+  web_copy_b landing/hero/hero-product-ad niche/ai-product-video/perfume-commercial
+  web_copy_b landing/modes/modes-3d niche/ai-product-video/3d-avocado-mascot square
+  web_copy_b landing/hero/hero-ai-clip niche/ai-animal/koi-dragon
+  web_copy_b landing/modes/modes-ai-clip niche/ai-animal/fox-snow square
+  npx remotion still "$ENTRY" ProductVideoOg "$TMP/product-og.png"
+  convert "$TMP/product-og.png" -quality 85 "$DEST/og/niche-ai-product-video.jpg"
+  npx remotion still "$ENTRY" AiAnimalOg "$TMP/animal-og.png"
+  convert "$TMP/animal-og.png" -quality 85 "$DEST/og/niche-ai-animal.jpg"
 fi
 
 find "$DEST" -type f -newer "$ENTRY" -exec ls -lh {} \; 2>/dev/null || find "$DEST" -type f -exec ls -lh {} \;
