@@ -7,6 +7,7 @@ import {
   aiFilmImageModel,
   aiFilmKeyframePrompt,
   aiFilmKeyframeReferences,
+  aiFilmRenderExtras,
   aiFilmScriptPack,
   EMPTY_TRANSCRIPT,
 } from "../lib/ai-film/plan-helpers";
@@ -1455,7 +1456,8 @@ function assertRunnablePayload(payload: VideoGenerationWorkflowPayload): void {
 
 /**
  * AI Film: plan → keyframes → shots (own dialogue and sound, audio-checked)
- * → stitched render at exactly the planned length. No voice, no music.
+ * → stitched render: exactly the planned length with no music, or (quality v2)
+ * natural length with trimmed lead-ins and a ducked library score.
  */
 async function runAiFilm(params: {
   step: WorkflowStep;
@@ -1546,6 +1548,8 @@ async function runAiFilm(params: {
     aiFilm: true,
     // Captions in the dialogue language (English films: unchanged).
     ...(captionLocale ? { narrationLocale: captionLocale } : {}),
+    // Quality v2 films only: natural length and the plan's score (older plans: nothing).
+    ...aiFilmRenderExtras(plan),
   };
   if (payload.captionStyleId && payload.captionStyleId !== "off") {
     // Captions follow what the characters actually say in the final clips.

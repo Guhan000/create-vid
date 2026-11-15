@@ -49,6 +49,16 @@ export type RenderScene = {
    * the window, so its lips stay on the narration.
    */
   videoLeadFrames?: number;
+  /**
+   * AI Film quality v2: start the clip this many frames in (its silent
+   * lead-in is cut). Absent = from the start, as before.
+   */
+  videoTrimStartFrames?: number;
+  /**
+   * AI Film quality v2: fade the clip's own audio in and out over this many
+   * frames at its cuts (no clicks or hard jumps). Absent = no fade, as before.
+   */
+  audioFadeFrames?: number;
 };
 
 export type RenderSceneTransition = {

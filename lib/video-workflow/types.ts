@@ -402,6 +402,8 @@ export type VideoWorkflowExecutorRequest =
         aiFilm?: boolean;
         /** AI Clip trim: exact output seconds (with aiFilm). */
         exactSeconds?: number;
+        /** AI Film quality v2: natural length, trimmed lead-ins, ducked score. */
+        aiFilmNatural?: boolean;
       };
     }
   | {

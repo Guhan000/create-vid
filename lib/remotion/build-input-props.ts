@@ -126,9 +126,35 @@ export type BuildInputPropsInput = {
    * a clip generated at the model's minimum down to the picked 1-15s).
    */
   exactSeconds?: number;
+  /**
+   * AI Film quality v2 (with `aiFilm`): natural length.
+   * - Dialogue clips play only their `playWindow`, so the silent lead-in is cut.
+   * - Other clips play their planned seconds.
+   * - The film is the sum, never padded to the target.
+   * - Clip audio fades briefly at cuts, and the score ducks under each line.
+   * Absent: the exact-length AI Film render, unchanged.
+   */
+  aiFilmNatural?: boolean;
 };
 
 const HOOK_SECONDS = 2.2;
+/** AI Film v2: audio fade at each cut (no clicks, no hard jumps between shots). */
+const AI_FILM_AUDIO_FADE_SECONDS = 0.12;
+/** AI Film v2: share of the score kept under a line (it ducks while someone speaks). */
+const AI_FILM_MUSIC_SPEECH_GAIN = 0.35;
+
+/** Seconds one shot plays in a natural (quality v2) AI Film. */
+export function aiFilmNaturalSeconds(scene: Pick<VideoGenerationScene, "video">): number {
+  const video = scene.video;
+  const window = video?.playWindow;
+  if (window && Number.isFinite(window.startSec) && Number.isFinite(window.endSec) && window.endSec > window.startSec) {
+    return window.endSec - window.startSec;
+  }
+  const planned = video?.durationSeconds ?? 0;
+  const source = video?.sourceDurationSeconds;
+  const seconds = source && source > 0 && planned > 0 ? Math.min(planned, source) : planned || source || 0;
+  return seconds > 0 ? seconds : 5;
+}
 const MUSIC_FADE_IN_SECONDS = 0.5;
 const MUSIC_FADE_OUT_SECONDS = 1.5;
 
@@ -221,10 +247,13 @@ function alignScenesToSceneDurations(
   totalSeconds: number,
   /** AI Film: windows follow the planned shot lengths, not the returned clips. */
   plannedLengths = false,
+  /** AI Film quality v2: windows follow each shot's natural play length. */
+  naturalLengths = false,
 ): AlignedScene[] {
   const sorted = [...scenes].sort((a, b) => a.index - b.index);
   const fallbackSegment = totalSeconds / Math.max(1, sorted.length);
   const rawDurations = sorted.map((scene) => {
+    if (naturalLengths) return aiFilmNaturalSeconds(scene);
     const duration = plannedLengths
       ? scene.video?.durationSeconds ?? fallbackSegment
       : scene.video?.sourceDurationSeconds ??
@@ -265,6 +294,11 @@ function alignScenesToSceneDurations(
  */
 function naturalRenderSeconds(input: BuildInputPropsInput): number {
   if (input.aiFilm) {
+    if (input.aiFilmNatural) {
+      // Natural length: the sum of what each shot plays (never padded).
+      const total = input.scenes.reduce((sum, scene) => sum + aiFilmNaturalSeconds(scene), 0);
+      return Math.round(total * 100) / 100;
+    }
     return input.exactSeconds && Number.isFinite(input.exactSeconds) && input.exactSeconds > 0
       ? input.exactSeconds : input.targetDurationSeconds;
   }
@@ -328,6 +362,8 @@ type V2Segment = {
   reframe?: { scale: number; focalX: number; focalY: number };
   /** 3D Story speaking clip: 1× playback anchored to its window (lip sync). */
   lipSync?: boolean;
+  /** AI Film v2: seconds of the clip skipped at its start (silent lead-in). */
+  trimStartSec?: number;
 };
 
 /**
@@ -366,9 +402,14 @@ function buildV2RenderScenes(args: {
     const clips = input.preferSceneVideo && persisted?.video
       ? [persisted.video, ...(persisted.videoParts ?? [])] : [];
     if (clips.length <= 1) {
+      // AI Film v2: a dialogue clip starts at its play window (lead-in cut).
+      const trimStartSec = input.aiFilm && input.aiFilmNatural ? persisted?.video?.playWindow?.startSec ?? 0 : 0;
       segments.push({ scene, sceneOrdinal: i, part: 0, startFrame, endFrame,
-        clipSeconds: scene.videoDurationSeconds, videoUrl: scene.videoUrl, muted: scene.videoMuted,
+        clipSeconds: trimStartSec > 0 && scene.videoDurationSeconds
+          ? Math.max(0.1, scene.videoDurationSeconds - trimStartSec) : scene.videoDurationSeconds,
+        videoUrl: scene.videoUrl, muted: scene.videoMuted,
         ambient: Boolean(persisted?.video?.ambientAudio),
+        ...(trimStartSec > 0 ? { trimStartSec } : {}),
         ...(input.preferSceneVideo && persisted?.video?.windowSeconds ? { lipSync: true } : {}) });
       return;
     }
@@ -446,7 +487,27 @@ function buildV2RenderScenes(args: {
       transitionIn: transitions[k],
       ...(segment.ambient && input.sceneSound !== false ? { ambientVolume: AMBIENT_SCENE_VOLUME } : {}),
       ...(segment.continuousTake ? { continuousTake: true, reframe: segment.reframe } : {}),
+      ...(segment.trimStartSec ? { videoTrimStartFrames: Math.round(segment.trimStartSec * fps) } : {}),
+      ...(input.aiFilm && input.aiFilmNatural
+        ? { audioFadeFrames: Math.max(1, Math.round(AI_FILM_AUDIO_FADE_SECONDS * fps)) } : {}),
     };
+  });
+}
+
+/**
+ * AI Film v2: when each line is spoken on the film's timeline (frames), from
+ * the shots' play windows. The score ducks under these spans, so ducking
+ * works with captions on or off.
+ */
+export function aiFilmSpeechSpans(renderScenes: RenderScene[], scenes: VideoGenerationScene[], fps: number): { start: number; end: number; type: string }[] {
+  const byIndex = new Map(scenes.map((scene) => [scene.index, scene]));
+  return renderScenes.flatMap((renderScene) => {
+    const window = byIndex.get(renderScene.index)?.video?.playWindow;
+    if (!window) return [];
+    const offset = renderScene.startFrame / fps - (renderScene.videoTrimStartFrames ?? 0) / fps;
+    const start = Math.max(renderScene.startFrame / fps, offset + window.speechStartSec);
+    const end = Math.min(renderScene.endFrame / fps, offset + window.speechEndSec);
+    return end > start ? [{ start, end, type: "word" }] : [];
   });
 }
 
@@ -484,7 +545,7 @@ export function buildMainVideoInputProps(
   })) : sceneTimingMode === "equal"
       ? alignScenesEqually(input.scenes, totalSec)
       : sceneTimingMode === "scene_duration"
-        ? alignScenesToSceneDurations(input.scenes, totalSec, Boolean(input.aiFilm))
+        ? alignScenesToSceneDurations(input.scenes, totalSec, Boolean(input.aiFilm), Boolean(input.aiFilm && input.aiFilmNatural))
       : alignScenesToTranscript(input.scenes, {
           ...input.transcript,
           audioDurationSecs: transcriptDurationSeconds(input.transcript) || totalSec,
@@ -597,7 +658,13 @@ export function buildMainVideoInputProps(
     : applyCaptionSettings(resolvedStyle.render, normalizedCaptionSettings);
   const captionMetrics = captionLayout(input.aspect, normalizedCaptionSettings.size);
 
-  if (backgroundMusic && process.env.VIDEO_MUSIC_DUCKING_ENABLED === "true") {
+  if (backgroundMusic && input.aiFilm && input.aiFilmNatural) {
+    // AI Film v2: the score always ducks under the characters' lines.
+    backgroundMusic.envelope = {
+      ...buildMusicEnvelope(aiFilmSpeechSpans(renderScenes, input.scenes, fps), fps, 1, false),
+      speechGain: AI_FILM_MUSIC_SPEECH_GAIN,
+    };
+  } else if (backgroundMusic && process.env.VIDEO_MUSIC_DUCKING_ENABLED === "true") {
     const track = getMusicTrackById(input.musicTrackId);
     backgroundMusic.envelope = buildMusicEnvelope(input.transcript.words, fps, timingScale,
       track?.intensity === "high" || Boolean(track?.tags.some((tag) => /bass|808|trap/.test(tag))));

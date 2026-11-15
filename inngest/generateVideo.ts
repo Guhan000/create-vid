@@ -116,6 +116,7 @@ import {
   aiFilmImageModel,
   aiFilmKeyframePrompt,
   aiFilmKeyframeReferences,
+  aiFilmRenderExtras,
   aiFilmScriptPack,
   EMPTY_TRANSCRIPT,
 } from "@/lib/ai-film/plan-helpers";
@@ -474,6 +475,8 @@ async function runAiFilmWithInngest(payload: AiFilmWorkflowPayload, step: GetSte
     aiFilm: true,
     // Captions in the dialogue language (English films: unchanged).
     ...(captionLocale ? { narrationLocale: captionLocale } : {}),
+    // Quality v2 films only: natural length and the plan's score (older plans: nothing).
+    ...aiFilmRenderExtras(plan),
   };
   if (payload.captionStyleId && payload.captionStyleId !== "off") {
     const preliminary = await step.run("build-preliminary-ai-film-input", async () => buildMainVideoInputProps(renderInput));

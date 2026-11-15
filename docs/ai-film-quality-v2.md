@@ -22,9 +22,9 @@ The phases below fix these issues **for AI Film only**.
 | Phase | What | Status |
 |---|---|---|
 | A0 | Baseline: audit script, test briefs, kill switch + plan stamp | done |
-| A1 | Cut dead air: trim each clip's silent head/tail from the shot's word timings | — |
-| A2 | Sound bed: ducked music, audio fades and early sound at cuts | — |
-| A3 | Planner v2: script-sized shots, merged/split lines, structure, emotion + action logic | — |
+| A1 | Cut dead air: trim each clip's silent head/tail from the shot's word timings | built (uncommitted) |
+| A2 | Sound bed: ducked library score + short audio fades at cuts | built (uncommitted) |
+| A3 | Planner v2: script-sized shots, long lines split not cut, structure, emotion + action logic, mood | built (uncommitted) |
 | A4 | Text + endings rendered by Remotion: hook, message cards, end card over the last frame | — |
 | A5 | Visual continuity: location plates, prop images, wardrobe lock, chained keyframes | — |
 | A6 | Form: script-length hint, music toggle; Expressive vs Natural A/B | — |
@@ -37,6 +37,42 @@ The phases below fix these issues **for AI Film only**.
 4. Merge to `main`.
 
 Test all phases on dev before the prod deploy.
+
+## What A1–A3 change (v2 films only)
+### A1: cut dead air
+After a dialogue shot is generated, the shot's existing transcription gives word timings.
+- The clip plays from 0.3s before the first word to 0.7s after the last word. The final shot keeps 1.5s, and no shot plays shorter than 2.5s (`lib/ai-film/natural-timing.ts`). The window is stored on the scene as `video.playWindow`.
+- No usable words means the clip plays untrimmed.
+- Sound-only shots are never trimmed.
+- The v2 shot prompt also asks the speaker to start within the first second, so there is less lead-in to cut.
+
+The render (`aiFilmNatural`) does three things:
+- Each clip starts at its window (`videoTrimStartFrames`).
+- The film length is the sum of the windows.
+- Captions shift with the trim.
+
+### A2: score
+The planner picks a `mood`. `prepareAiFilmPlan` then stores a free library track of that mood on the plan, as `plan.music` (`lib/ai-film/music.ts`), using the existing `R2_PUBLIC_BASE_URL` / `MUSIC_LIBRARY_BASE_URL`.
+- The score plays at 0.18 and ducks to 35% under each line, using the play windows (so it works with captions on or off).
+- Each clip's own audio fades over 3 frames at cuts.
+- **No music when:** `ai_film_settings.music === false` (the form toggle comes in A6), the voice style is Expressive (the model may add its own music), or no public music URL is configured. A missing score never fails a film.
+
+### A3: planner v2
+- **Shot sizing.** Each shot is sized to its line using the existing rate of 1.6 words/s − 1.5s, between 5 and 15s.
+- **Natural length.** The 30/60/90 pick is a ceiling and the story sets the length. Silent beats shrink first if the plan runs over.
+- **Lines are kept whole.** The brief's lines are kept word for word. A line too long for one 15s shot continues in the next shot instead of being cut. (Previously, 5s shots cut lines to about 5 words.)
+- **New prompt rules:** a hook in the first 2s, then escalation, then the climax at the end. Emotion and props must fit the moment (no smiling at an emergency; the phone at the ear on a call). Framing varies, and places, outfits and objects are described the same way in every shot.
+
+### Deploy (A1 + A2 change render props, so order matters)
+1. **Remotion site first** (`npm run remotion:lambda:deploy-site`). The new optional props are ignored by other modes. An old bundle would ignore the trim, and v2 films would then play their lead-ins.
+2. `npm run video-executor:deploy`
+3. `npm run video-workflow:deploy`
+4. Merge to `main` (app/Inngest).
+
+### Dev checks before prod
+- `npm run test:ai-film-quality`, `npm run test:ai-modes`, and `npm run test:ai-film-render`. The last one is a real Chromium + FFmpeg render of a trimmed clip.
+- Generate T1–T4 on dev, then run `npm run ai-film:audit -- <film url>` on each. Expect dead air ≤ 20% and no silent shot openings. T1/T2 should have a score under the lines; T4 has music too unless the score is switched off.
+- Watch at least one film end to end. Lines should be complete (T2's long German lines are not cut), the cuts snappy, and the ending on the climax.
 
 ## Audit
 ```bash

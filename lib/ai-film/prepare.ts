@@ -11,6 +11,7 @@ import { getVideoStyleLabel } from "@/lib/video-styles/catalog";
 import { narratedDuration } from "@/lib/video-generations/duration";
 import { planAiFilm, type AiFilmPreviousEpisode } from "./plan";
 import type { AiFilmPlan, AiFilmSheet } from "./plan-types";
+import { aiFilmMusicFor } from "./music";
 import { aiFilmQualityV2Enabled, stampQualityVersion } from "./quality";
 import { normalizeAiFilmSettings } from "./settings";
 
@@ -28,6 +29,8 @@ export async function prepareAiFilmPlan(params: { generationId: string }): Promi
   if (!plan?.shots?.length) {
     // "Make next episode": continue the user's own completed film with the same cast.
     const series = settings.seriesFromId ? await loadSeriesCast(db, settings.seriesFromId, data.user_id) : null;
+    // Quality v2 is decided once, here, for the whole life of this film.
+    const qualityV2 = aiFilmQualityV2Enabled();
     let fresh = await planAiFilm({
       prompt: data.prompt,
       durationSeconds: narratedDuration(data.duration_seconds),
@@ -35,10 +38,16 @@ export async function prepareAiFilmPlan(params: { generationId: string }): Promi
       settings,
       styleLabel,
       previous: series?.previous ?? null,
+      ...(qualityV2 ? { qualityV2: true } : {}),
     });
     if (series && settings.seriesFromId) fresh = withSeriesContinuity(fresh, series, settings.seriesFromId, settings.references.length > 0);
     // Quality v2 opt-in: only a brand-new plan is stamped (first writer wins below).
-    fresh = stampQualityVersion(fresh, aiFilmQualityV2Enabled());
+    fresh = stampQualityVersion(fresh, qualityV2);
+    // v2 score: a free library track for the film's mood (null = no music).
+    if (qualityV2) {
+      fresh = { ...fresh, music: aiFilmMusicFor({ mood: fresh.mood, seedKey: params.generationId,
+        musicOn: settings.music !== false, voiceStyle: settings.voiceStyle }) };
+    }
     const { error: writeError } = await db.from("video_generations")
       .update({ ai_film_plan: fresh, title: fresh.title, current_step: "imaging" })
       .eq("id", params.generationId).is("ai_film_plan", null);

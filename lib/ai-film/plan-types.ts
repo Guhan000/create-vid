@@ -55,6 +55,10 @@ export type AiFilmPlan = {
    * Absent on older plans, which keep the original behaviour.
    */
   quality?: "v2";
+  /** Quality v2: the film's emotional tone, which picks its score (lib/ai-film/music.ts). */
+  mood?: import("./music").AiFilmMusicMood;
+  /** Quality v2: the library score under the film; null = no music. Absent on older plans. */
+  music?: import("./music").AiFilmMusic | null;
 };
 
 export type AiFilmSheet = {

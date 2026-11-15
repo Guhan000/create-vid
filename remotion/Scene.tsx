@@ -50,6 +50,8 @@ export const Scene: React.FC<{
   reframe?: { scale: number; focalX: number; focalY: number };
   /** v2 3D Story speaking clip: hold frame 0 this long, then play in real time. */
   videoLeadFrames?: number;
+  /** AI Film quality v2: fade the clip's own audio in/out over this many frames. */
+  audioFadeFrames?: number;
 }> = ({
   directedMotion,
   sourceType,
@@ -70,6 +72,7 @@ export const Scene: React.FC<{
   videoStartFrom,
   reframe,
   videoLeadFrames,
+  audioFadeFrames,
 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -105,6 +108,10 @@ export const Scene: React.FC<{
   );
 
   const punch = emphasisPunchScale(frame, emphasisFrames);
+  // AI Film v2: short audio fades at the cuts. Without them it's the plain level, as before.
+  const clipVolume = audioFadeFrames && audioFadeFrames > 0
+    ? (f: number) => (ambientVolume ?? 1) * clipFadeGain(f, durationInFrames, audioFadeFrames)
+    : ambientVolume;
 
   return (
     <AbsoluteFill style={{ backgroundColor: "#000000", overflow: "hidden" }}>
@@ -139,7 +146,7 @@ export const Scene: React.FC<{
                 fallbackImageUrl={imageUrl}
                 src={videoUrl}
                 muted={ambientVolume ? false : videoMuted}
-                volume={ambientVolume}
+                volume={clipVolume}
                 playbackRate={videoPlaybackRate}
                 startFrom={videoStartFrom}
                 reframe={reframe}
@@ -172,6 +179,13 @@ export const Scene: React.FC<{
   );
 };
 
+/** Linear fade in over the first `fade` frames and out over the last `fade` (0–1). */
+export function clipFadeGain(frame: number, durationInFrames: number, fade: number): number {
+  if (!(fade > 0) || !(durationInFrames > 0)) return 1;
+  const gain = Math.min((frame + 1) / fade, (durationInFrames - frame) / fade, 1);
+  return Math.max(0, gain);
+}
+
 const PUNCH_ATTACK_FRAMES = 3;
 const PUNCH_RELEASE_FRAMES = 9;
 const PUNCH_DEPTH = 0.05;
@@ -202,7 +216,7 @@ function SceneVideo({
 }: {
   src: string;
   muted: boolean;
-  volume?: number;
+  volume?: number | ((frame: number) => number);
   playbackRate: number;
   fallbackImageUrl?: string;
   startFrom?: number;

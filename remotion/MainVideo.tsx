@@ -321,9 +321,10 @@ function MainVideoV2(props: MainVideoInputProps) {
                   refined
                   emphasisFrames={scene.emphasisFrames?.map((frame) => frame - from)}
                   ambientVolume={scene.ambientVolume}
-                  videoStartFrom={scene.continuousTake ? from : undefined}
+                  videoStartFrom={scene.continuousTake ? from : scene.videoTrimStartFrames}
                   reframe={scene.reframe}
                   videoLeadFrames={scene.videoLeadFrames}
+                  audioFadeFrames={scene.audioFadeFrames}
                 />
               </PairedTransitionFrame>
             </Sequence>

@@ -52,6 +52,8 @@ export type SceneVideoResult = {
   windowSeconds?: number;
   /** Pipeline v2 continuity: billed reference images (first/last frames included). */
   referenceImages?: number;
+  /** AI Film quality v2: the part of the clip that plays (dialogue shots; lead-in trimmed). */
+  playWindow?: import("@/lib/ai-film/natural-timing").AiFilmPlayWindow;
   provider?: "pexels" | "pixabay";
   sourceId?: string;
   sourceUrl?: string;

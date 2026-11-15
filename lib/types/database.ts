@@ -217,6 +217,11 @@ export type VideoGenerationSceneVideo = {
   windowSeconds?: number;
   /** Pipeline v2 continuity: billed reference images for this clip. */
   referenceImages?: number;
+  /**
+   * AI Film quality v2: the part of the clip that plays (seconds into the
+   * clip), so the model's silent lead-in is cut. Absent everywhere else.
+   */
+  playWindow?: import("@/lib/ai-film/natural-timing").AiFilmPlayWindow;
   provider?: VideoGenerationStockProviderId;
   sourceId?: string;
   sourceUrl?: string;

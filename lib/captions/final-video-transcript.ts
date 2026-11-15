@@ -27,10 +27,13 @@ export function mapFinalClipTranscript(
     }
     const sceneStart = scene.startFrame / fps;
     const sceneEnd = Math.min(scene.endFrame, durationInFrames) / fps;
+    // AI Film v2: the clip starts this far in (silent lead-in cut); 0 everywhere else.
+    const trim = (scene.videoTrimStartFrames ?? 0) / fps;
     const mappedBefore = words.length;
     for (const word of sourceWords) {
-      const start = sceneStart + word.start / rate;
-      const end = Math.min(sceneEnd, sceneStart + word.end / rate);
+      if (word.end - trim <= 0) continue;
+      const start = sceneStart + Math.max(0, word.start - trim) / rate;
+      const end = Math.min(sceneEnd, sceneStart + (word.end - trim) / rate);
       if (start < sceneEnd && end > start) words.push({ ...word, start, end });
     }
     if (words.length === mappedBefore) {

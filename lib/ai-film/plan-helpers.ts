@@ -6,6 +6,7 @@ import type { VideoScriptPack } from "@/lib/video-script/types";
 import { isEnglish } from "./language";
 import type { AiFilmPlan, AiFilmShot } from "./plan-types";
 import type { AiFilmSettings } from "./settings";
+import { isQualityV2Plan } from "./quality";
 
 /** The plan as a script pack, so the shared scene persistence can store it. */
 export function aiFilmScriptPack(plan: AiFilmPlan): VideoScriptPack {
@@ -81,6 +82,27 @@ export function aiFilmCaptionLocale(language: string | null | undefined): string
 /** Image model for keyframes and the sheet by quality. */
 export function aiFilmImageModel(quality: AiFilmSettings["quality"]): "black-forest-labs/flux-2-pro" | "black-forest-labs/flux-2-max" {
   return quality === "ultra_high" ? "black-forest-labs/flux-2-max" : "black-forest-labs/flux-2-pro";
+}
+
+/**
+ * Quality v2 render inputs: natural length plus the plan's score. Older plans
+ * get nothing, so their render input stays exactly as before. Spread it after
+ * the base fields in both orchestrators.
+ */
+export function aiFilmRenderExtras(plan: Pick<AiFilmPlan, "quality" | "music">): {
+  aiFilmNatural?: true;
+  musicTrackId?: string;
+  musicAudioUrl?: string;
+  musicSettings?: { volume: number; source: "library" };
+} {
+  if (!isQualityV2Plan(plan)) return {};
+  const music = plan.music;
+  return {
+    aiFilmNatural: true,
+    ...(music?.trackId && music.url?.startsWith("https://")
+      ? { musicTrackId: music.trackId, musicAudioUrl: music.url, musicSettings: { volume: music.volume, source: "library" as const } }
+      : {}),
+  };
 }
 
 /** An empty transcript (the film has no narration; captions come from the clips). */

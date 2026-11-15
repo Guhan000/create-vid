@@ -288,6 +288,35 @@ test("generate: Ultra upscales; Expressive sends upsampler off on the dialogue s
   await assert.rejects(shots.generateAndPersistAiFilmShot({ userId: "u", generationId: "g", shotIndex: 2, keyframeUrl: "" }), /keyframe/);
 });
 
+// ---------- quality v2 (A1): play windows only for v2 dialogue shots ----------
+const timed = (pairs) => ({ text: pairs.map(([word]) => word).join(" "),
+  words: pairs.map(([word, start, end]) => ({ text: word, type: "word", start, end })) });
+const BONES_LINE = [["Nobody", 2.1, 2.4], ["believed", 2.4, 2.8], ["me.", 2.8, 3.0], ["But", 3.3, 3.5], ["I", 3.5, 3.6],
+  ["kept", 3.6, 3.9], ["every", 3.9, 4.2], ["map.", 4.2, 4.6]];
+const v2Row = { ai_film_plan: { quality: "v2", voiceCards: { "ref-1": "deep raspy" }, shots: [dialogueShot, quietShot, crowdShot] } };
+
+test("generate v2: a dialogue shot plays from just before its first word; the prompt asks for a quick start", async () => {
+  resetShot([timed(BONES_LINE)], v2Row);
+  const result = await run(2);
+  assert.equal(globalThis.__shot.runs.length, 1);
+  assert.deepEqual(result.playWindow, { startSec: 1.8, endSec: 5.3, speechStartSec: 2.1, speechEndSec: 4.6 });
+  assert.match(globalThis.__shot.runs[0].input.prompt, /Bones starts speaking within the first second of the shot\./);
+  assert.equal(result.durationSeconds, 7, "billing/planned seconds unchanged");
+});
+
+test("generate v2: older plans, sound-only shots and shots with no usable words get no play window", async () => {
+  resetShot([timed(BONES_LINE)]);
+  const older = await run(2);
+  assert.equal("playWindow" in older, false, "v1 plan: untouched");
+  assert.doesNotMatch(globalThis.__shot.runs[0].input.prompt, /first second/);
+  resetShot([new Error("No speech detected in audio")], v2Row);
+  assert.equal("playWindow" in (await run(3)), false, "sound-only shot");
+  resetShot([said("aaah aaah aaah")], v2Row);
+  assert.equal("playWindow" in (await run(4)), false, "crowd shot");
+  resetShot([said("Nobody believed me. But I kept every map.")], v2Row);
+  assert.equal("playWindow" in (await run(2)), false, "zero-length word timings: play untrimmed");
+});
+
 // ---------- orchestration helpers ----------
 test("helpers: script pack, keyframe references (refs, else the sheet) and keyframe prompt", () => {
   const plan = { title: "T", synopsis: "S", voiceCards: {}, recurringSubject: "a red robot", source: "model",
@@ -420,6 +449,32 @@ test("workflow: an AI Film runs only its own steps, in order, with hard-cut exac
   assert.deepEqual(sleeps.filter((name) => name.startsWith("pace-ai-film")), ["pace-ai-film-shot-after-01"]);
 });
 
+test("workflow v2: a quality-v2 plan renders at natural length with its score; an older plan's render input has neither", async () => {
+  const v2Plan = { ...filmPlan, quality: "v2", music: { trackId: "susp-whisper", url: "https://music.test/music/quiet-clue.mp3", volume: 0.18 } };
+  const fresh = fakeWorkflow((request) => (request.action === "prepare_ai_film" ? v2Plan : happy(request)));
+  await fresh.workflow.run({ payload: filmPayload() }, fresh.step);
+  const render = fresh.actions.find((a) => a.action === "build_remotion_input").payload;
+  assert.equal(render.aiFilmNatural, true);
+  assert.equal(render.musicTrackId, "susp-whisper");
+  assert.equal(render.musicAudioUrl, "https://music.test/music/quiet-clue.mp3");
+  assert.deepEqual(render.musicSettings, { volume: 0.18, source: "library" });
+  assert.equal(render.aiFilm, true);
+  assert.equal(render.transitionPreset, "off");
+
+  const silent = fakeWorkflow((request) => (request.action === "prepare_ai_film" ? { ...v2Plan, music: null } : happy(request)));
+  await silent.workflow.run({ payload: filmPayload() }, silent.step);
+  const quietRender = silent.actions.find((a) => a.action === "build_remotion_input").payload;
+  assert.equal(quietRender.aiFilmNatural, true);
+  assert.equal(quietRender.musicAudioUrl, null, "music off: no score");
+
+  const older = fakeWorkflow(happy);
+  await older.workflow.run({ payload: filmPayload() }, older.step);
+  const oldRender = older.actions.find((a) => a.action === "build_remotion_input").payload;
+  assert.equal("aiFilmNatural" in oldRender, false);
+  assert.equal(oldRender.musicTrackId, null);
+  assert.equal(oldRender.musicSettings, null);
+});
+
 test("workflow: captions transcribe the final clips before the render", async () => {
   const { workflow, step, actions } = fakeWorkflow(happy);
   await workflow.run({ payload: filmPayload({ captionStyleId: "spotlight" }) }, step);
@@ -506,6 +561,28 @@ test("prepare: quality v2 is stamped on new plans only, and the kill switch leav
     globalThis.__prep = { updates: [], sheetCalls: 0, row: prepRow };
     const off = await prep.prepareAiFilmPlan({ generationId: "g" });
     assert.equal("quality" in off, false);
+
+    assert.equal(globalThis.__prep.planInput.qualityV2, undefined, "switch off: the original planner");
+    assert.equal("music" in off, false);
+
+    // v2: the planner gets qualityV2 and the plan stores its score (or null when music is off).
+    const savedMusic = process.env.MUSIC_LIBRARY_BASE_URL;
+    process.env.MUSIC_LIBRARY_BASE_URL = "https://music.test";
+    try {
+      delete process.env.AI_FILM_QUALITY_V2;
+      globalThis.__prep = { updates: [], sheetCalls: 0, row: prepRow };
+      const scored = await prep.prepareAiFilmPlan({ generationId: "g" });
+      assert.equal(globalThis.__prep.planInput.qualityV2, true);
+      assert.match(scored.music.url, /^https:\/\/music\.test\/music\//);
+      assert.equal(scored.music.volume, 0.18);
+      assert.deepEqual(globalThis.__prep.updates[0].ai_film_plan.music, scored.music, "stored with the first write");
+      globalThis.__prep = { updates: [], sheetCalls: 0,
+        row: () => ({ ...prepRow(), ai_film_settings: { references: [], music: false } }) };
+      assert.equal((await prep.prepareAiFilmPlan({ generationId: "g" })).music, null, "music switched off");
+    } finally {
+      if (savedMusic === undefined) delete process.env.MUSIC_LIBRARY_BASE_URL;
+      else process.env.MUSIC_LIBRARY_BASE_URL = savedMusic;
+    }
 
     // An existing (older) plan is never re-stamped, even with the switch on.
     delete process.env.AI_FILM_QUALITY_V2;

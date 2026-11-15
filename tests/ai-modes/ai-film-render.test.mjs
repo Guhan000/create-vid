@@ -1,0 +1,92 @@
+import assert from "node:assert/strict";
+import { access, mkdtemp, mkdir, readFile, rm } from "node:fs/promises";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { execFileSync, spawnSync } from "node:child_process";
+import { bundle } from "@remotion/bundler";
+import { renderMedia, renderStill } from "@remotion/renderer";
+import sharp from "sharp";
+import { loadScriptModule } from "../../scripts/load-script-module.mjs";
+
+// AI Film quality v2 (A1/A2), real Chromium + FFmpeg with synthetic assets
+// only. No provider calls. The test clip is red and silent for 2s (the
+// model's lead-in), then green with a tone (the line). A natural render with
+// the play window must open on green with sound, at the window's length.
+const browserExecutable = process.env.REMOTION_BROWSER_EXECUTABLE
+  ?? resolve("node_modules/.remotion/chrome-headless-shell/linux64/chrome-headless-shell-linux64/chrome-headless-shell");
+await access(browserExecutable);
+const ffmpeg = process.env.VIDEO_QA_FFMPEG_PATH || "ffmpeg";
+const directory = await mkdtemp(join(tmpdir(), "creatvid-ai-film-render-"));
+const { buildMainVideoInputProps } = await loadScriptModule("lib/remotion/build-input-props.ts");
+const { EMPTY_TRANSCRIPT } = await loadScriptModule("lib/ai-film/plan-helpers.ts");
+const { DEFAULT_INPUT_PROPS } = await loadScriptModule("lib/remotion/types.ts");
+
+let server;
+try {
+  const clipPath = join(directory, "clip.mp4");
+  execFileSync(ffmpeg, ["-hide_banner", "-loglevel", "error", "-y",
+    "-f", "lavfi", "-i", "color=c=red:s=320x180:r=24:d=2",
+    "-f", "lavfi", "-i", "color=c=green:s=320x180:r=24:d=2",
+    "-f", "lavfi", "-i", "anullsrc=r=48000:cl=mono:d=2",
+    "-f", "lavfi", "-i", "sine=f=440:r=48000:d=2",
+    "-filter_complex", "[0:v][2:a][1:v][3:a]concat=n=2:v=1:a=1[v][a]",
+    "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", clipPath]);
+  const clip = await readFile(clipPath);
+  server = createServer((_request, response) => {
+    response.writeHead(200, { "Content-Type": "video/mp4", "Content-Length": clip.length });
+    response.end(clip);
+  });
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  const clipUrl = `http://127.0.0.1:${server.address().port}/clip.mp4`;
+
+  const inputProps = buildMainVideoInputProps({
+    aspect: "16:9", title: "T", voiceAudioUrl: "", targetDurationSeconds: 30, transcript: EMPTY_TRANSCRIPT,
+    scenes: [{ index: 1, voiceover: "", imagePrompt: "", image: null,
+      video: { url: clipUrl, objectKey: "k", predictionId: "p", modelId: "m", contentType: "video/mp4", resolution: "768p",
+        durationSeconds: 4, sourceDurationSeconds: 4, muted: false,
+        playWindow: { startSec: 2, endSec: 4, speechStartSec: 2, speechEndSec: 4 } } }],
+    musicTrackId: null, musicAudioUrl: null, musicSettings: null, captionStyleId: "off", captionSettings: null,
+    pipelineVersion: 2, fps: 24, hookText: null, emphasisPhrases: [], transitionSound: false, grade: null,
+    transitionPreset: "off", preferSceneVideo: true, sceneTimingMode: "scene_duration", sceneSound: true,
+    aiFilm: true, aiFilmNatural: true,
+  });
+  assert.equal(inputProps.durationInFrames, 48, "natural length = the 2s play window");
+  assert.equal(inputProps.scenes[0].videoTrimStartFrames, 48);
+
+  await mkdir(join(directory, "public"));
+  const serveUrl = await bundle({ entryPoint: resolve("remotion/index.tsx"), outDir: join(directory, "bundle"),
+    publicDir: join(directory, "public"), enableCaching: false });
+  const composition = { id: "VideoFromScenes", width: 320, height: 180, fps: 24, durationInFrames: 48,
+    defaultProps: DEFAULT_INPUT_PROPS, props: inputProps };
+
+  const centre = async (frame) => {
+    const still = await renderStill({ serveUrl, browserExecutable, composition, inputProps, frame, imageFormat: "png", logLevel: "error" });
+    const { data } = await sharp(still.buffer).removeAlpha().extract({ left: 150, top: 80, width: 20, height: 20 }).raw().toBuffer({ resolveWithObject: true });
+    let r = 0, g = 0;
+    for (let i = 0; i < data.length; i += 3) { r += data[i]; g += data[i + 1]; }
+    const pixels = data.length / 3;
+    return { r: r / pixels, g: g / pixels };
+  };
+  for (const frame of [0, 24, 47]) {
+    const colour = await centre(frame);
+    assert.ok(colour.g > 90 && colour.r < 60, `frame ${frame} should show the line (green), got ${JSON.stringify(colour)}`);
+  }
+  console.log("PASS real frames: the trimmed clip opens on the line, never on the silent lead-in");
+
+  const output = join(directory, "film.mp4");
+  await renderMedia({ serveUrl, browserExecutable, composition, inputProps, codec: "h264", outputLocation: output, concurrency: 1, logLevel: "error" });
+  // ffmpeg writes volumedetect to stderr; spawnSync captures it without a shell.
+  const meanDb = (from, seconds) => {
+    const { stderr } = spawnSync(ffmpeg, ["-hide_banner", "-ss", String(from), "-t", String(seconds), "-i", output,
+      "-af", "volumedetect", "-f", "null", "-"], { encoding: "utf8" });
+    return Number(String(stderr).match(/mean_volume:\s*(-?[\d.]+) dB/)?.[1] ?? -120);
+  };
+  const opening = meanDb(0.2, 0.5);
+  assert.ok(opening > -35, `the film should open with sound (no dead air), mean ${opening} dB`);
+  console.log(`PASS real audio: the film opens on the line's sound (mean ${opening} dB, no silent lead-in)`);
+  console.log("AI Film render (quality v2) checks passed.");
+} finally {
+  server?.close();
+  await rm(directory, { recursive: true, force: true });
+}
