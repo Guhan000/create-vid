@@ -109,8 +109,10 @@ export const Scene: React.FC<{
 
   const punch = emphasisPunchScale(frame, emphasisFrames);
   // AI Film v2: short audio fades at the cuts. Without them it's the plain level, as before.
+  // A held (frozen) tail is silent: the fade ends where playback stops.
+  const audibleFrames = videoHoldFrames ? Math.min(durationInFrames, videoPlayFrames ?? durationInFrames) : durationInFrames;
   const clipVolume = audioFadeFrames && audioFadeFrames > 0
-    ? (f: number) => (ambientVolume ?? 1) * clipFadeGain(f, durationInFrames, audioFadeFrames)
+    ? (f: number) => (ambientVolume ?? 1) * clipFadeGain(f, audibleFrames, audioFadeFrames)
     : ambientVolume;
 
   return (

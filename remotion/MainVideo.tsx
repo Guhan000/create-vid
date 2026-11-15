@@ -13,6 +13,7 @@ import { transitionPairAt, type TransitionLayerStyle } from "../lib/remotion/pre
 import type { RenderGrade, RenderScene } from "../lib/remotion/types";
 import { CaptionTrack } from "./CaptionTrack";
 import { HookOverlay } from "./HookOverlay";
+import { TextCards } from "./TextCards";
 import { Scene } from "./Scene";
 
 /**
@@ -337,6 +338,8 @@ function MainVideoV2(props: MainVideoInputProps) {
       {props.hook ? (
         <HookOverlay hook={props.hook} fontFamily={props.captions.render.fontFamily} />
       ) : null}
+
+      {props.textCards?.length ? <TextCards cards={props.textCards} locale={props.textCardLocale} /> : null}
 
       <CaptionTrack
         chunks={props.captions.chunks}

@@ -25,10 +25,10 @@ The phases below fix these issues **for AI Film only**.
 | A1 | Cut dead air: trim each clip's silent head/tail from the shot's word timings | built (uncommitted) |
 | A2 | Sound bed: ducked library score + short audio fades at cuts | built (uncommitted) |
 | A3 | Planner v2: script-sized shots, long lines split not cut, structure, emotion + action logic, mood | built (uncommitted) |
-| A4 | Text + endings rendered by Remotion: hook, message cards, end card over the last frame | — |
-| A5 | Visual continuity: location plates, prop images, wardrobe lock, chained keyframes | — |
-| A6 | Form: script-length hint, music toggle; Expressive vs Natural A/B | — |
-| A7 | Quality metrics to PostHog, rollout, win-back re-renders | — |
+| A4 | Text + endings rendered by Remotion: hook, message cards, end card over the frozen last frame | built (uncommitted) |
+| A5 | Visual continuity: cast sheets, location plates, object images, fixed looks in every keyframe | built (uncommitted) |
+| A6 | Form: music toggle, short-script hint; Expressive vs Natural A/B (owner test) | built (uncommitted) |
+| A7 | `ai_film_quality` PostHog event, rollout, win-back re-renders | built (uncommitted) |
 
 **Deploy order** for any phase that changes render props:
 1. `npm run remotion:lambda:deploy-site`
@@ -63,14 +63,54 @@ The planner picks a `mood`. `prepareAiFilmPlan` then stores a free library track
 - **Lines are kept whole.** The brief's lines are kept word for word. A line too long for one 15s shot continues in the next shot instead of being cut. (Previously, 5s shots cut lines to about 5 words.)
 - **New prompt rules:** a hook in the first 2s, then escalation, then the climax at the end. Emotion and props must fit the moment (no smiling at an emergency; the phone at the ear on a call). Framing varies, and places, outfits and objects are described the same way in every shot.
 
-### Deploy (A1 + A2 change render props, so order matters)
+### A4: on-screen text and endings
+The planner fills in three kinds of text:
+- `hookText`, only when the brief asks for opening text.
+- `endCardText`, only when it asks for closing text.
+- A shot's `onScreenText`, for words the viewer must read there (a phone message, a sign).
+
+Image and video models never draw text. Remotion draws all of it:
+- The hook uses the existing v2 hook card.
+- A message card sits near the top over its shot (`remotion/TextCards.tsx`).
+- The end card freezes the last frame for 2.5s, dimmed, with the text centred. The clip's audio is silent during the hold, and the film never ends on black.
+- Script fonts load per dialogue language, the same way captions do.
+
+### A5: visual continuity
+The planner writes a continuity bible (`cast` with fixed looks, `locations`, `props`), plus which of them each shot shows. At planning time, `prepareAiFilmPlan` draws up to **4** reference images (`plan.anchors`) for whatever appears in 2 or more shots, taking a character, then a place, then an object in turn. Each has its own job key, so a retry doesn't pay twice, and a flagged image is skipped, never fatal.
+- **Cast sheets** are drawn only for films without the user's own references and that aren't a next episode. They replace the old single-subject sheet.
+- **Keyframes** get the shot's references plus its anchors (at most 4 images), with each image described. The prompt also states the fixed looks of the cast, place and objects in that shot.
+
+Keyframes still run in parallel with unchanged step ids. The chained "previous keyframe" idea was dropped: location plates give the same consistency without making keyframes run one at a time.
+
+### A6: form
+- **Background music On/Off** (default On). It's stored as `ai_film_settings.music` and carried into next episodes.
+- **Short-script hint.** With a fixed length, if the quoted dialogue fills under 60% of it, the form says the film may end early and suggests Auto. This works for space-separated languages only.
+- **Expressive vs Natural.** Not changed in code. The owner A/B-tests it: generate T1 twice (Natural / Expressive) and compare delivery. Change the default only if Expressive clearly wins.
+
+### A7: quality event
+When a v2 film completes, PostHog gets one `ai_film_quality` event. It's sent after the film is saved, never throws, and waits at most 3s. Properties:
+- **Lengths:** `film_seconds` vs `target_seconds`, `shots`, `dialogue_shots`, `trimmed_shots`.
+- **Speech:** `lead_in_cut_seconds`, `speech_seconds`, `speech_coverage_pct`, `longest_quiet_seconds`.
+- **What the film used:** `music`, `mood`, `hook_text`, `end_card`, `message_cards`, `anchors`, `cast`, `locations`, `props`.
+- **Settings:** `voice_style`, `language`, `references`.
+
+Suggested insight: weekly median `speech_coverage_pct` and `longest_quiet_seconds`. Compare it with AI Film churn and repeat generations.
+
+### Rollout
+1. Deploy to dev in the order below, then generate T1–T4. Run `npm run ai-film:audit -- <url>` on each and watch them.
+2. Check PostHog dev for `ai_film_quality` events.
+3. Prod: deploy in the same order, then merge. `AI_FILM_QUALITY_V2` is unset, which means on.
+4. If anything looks wrong, set `AI_FILM_QUALITY_V2=false` on the executor (and the app env for Inngest). New films then plan the old way, and films already planned v2 keep v2.
+5. Win-back: re-render the two churned customers' prompts on prod. Only after you've watched them and they're clearly better, send each customer their own film with a short note.
+
+### Deploy (A1, A2 and A4 change render props, so order matters)
 1. **Remotion site first** (`npm run remotion:lambda:deploy-site`). The new optional props are ignored by other modes. An old bundle would ignore the trim, and v2 films would then play their lead-ins.
 2. `npm run video-executor:deploy`
 3. `npm run video-workflow:deploy`
 4. Merge to `main` (app/Inngest).
 
 ### Dev checks before prod
-- `npm run test:ai-film-quality`, `npm run test:ai-modes`, and `npm run test:ai-film-render`. The last one is a real Chromium + FFmpeg render of a trimmed clip.
+- `npm run test:ai-film-quality`, `npm run test:ai-modes`, and `npm run test:ai-film-render`. The last one is a real Chromium + FFmpeg render that checks the trim, the message card, the dimmed end card and the silent hold.
 - Generate T1–T4 on dev, then run `npm run ai-film:audit -- <film url>` on each. Expect dead air ≤ 20% and no silent shot openings. T1/T2 should have a score under the lines; T4 has music too unless the score is switched off.
 - Watch at least one film end to end. Lines should be complete (T2's long German lines are not cut), the cuts snappy, and the ending on the climax.
 

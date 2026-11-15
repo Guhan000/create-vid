@@ -46,6 +46,8 @@ export type AiFilmRequest = {
   durationMode?: "fixed" | "auto";
   /** Dialogue language (BCP-47); English when omitted. */
   language?: string | null;
+  /** Quality v2 background score; only `false` turns it off (default on). */
+  music?: boolean;
 };
 
 export type AiFilmCreateResult = { ok: true; generationId: string } | { ok: false; error: string };
@@ -74,6 +76,7 @@ export async function createAiFilmGeneration(userId: string, input: AiFilmReques
   const normalized = normalizeAiFilmSettings({
     quality: input.quality, sound: input.sound, voiceStyle: input.voiceStyle,
     references: requested, seriesFromId: input.seriesFromId ?? null, language: input.language ?? null,
+    music: input.music,
   });
   if (normalized.references.length !== requested.length) {
     return { ok: false, error: "One of your images couldn't be verified. Remove it and upload it again." };

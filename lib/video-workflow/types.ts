@@ -404,6 +404,8 @@ export type VideoWorkflowExecutorRequest =
         exactSeconds?: number;
         /** AI Film quality v2: natural length, trimmed lead-ins, ducked score. */
         aiFilmNatural?: boolean;
+        /** AI Film quality v2 (A4): message cards and the end card. */
+        aiFilmText?: { endCard?: string | null; messages?: Array<{ shotIndex: number; text: string }> } | null;
       };
     }
   | {
@@ -433,6 +435,8 @@ export type VideoWorkflowExecutorRequest =
         generationId: string;
         renderResult: LambdaRenderResult;
         durationSecs: number;
+        /** AI Film quality v2 (A7): a product event sent after completion (never affects it). */
+        qualityEvent?: { distinctId: string; properties: Record<string, string | number | boolean | null> };
       };
     }
   | {

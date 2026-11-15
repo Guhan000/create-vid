@@ -85,6 +85,47 @@ try {
   const opening = meanDb(0.2, 0.5);
   assert.ok(opening > -35, `the film should open with sound (no dead air), mean ${opening} dB`);
   console.log(`PASS real audio: the film opens on the line's sound (mean ${opening} dB, no silent lead-in)`);
+
+  // A4: the end card holds the last frame (dimmed, silent) under its text; a message card sits over the shot.
+  // The window ends at 3.4s while the clip's tone runs to 4s: a held tail that kept playing would be loud.
+  const carded = buildMainVideoInputProps({
+    aspect: "16:9", title: "T", voiceAudioUrl: "", targetDurationSeconds: 30, transcript: EMPTY_TRANSCRIPT,
+    scenes: [{ index: 1, voiceover: "", imagePrompt: "", image: null,
+      video: { url: clipUrl, objectKey: "k", predictionId: "p", modelId: "m", contentType: "video/mp4", resolution: "768p",
+        durationSeconds: 4, sourceDurationSeconds: 4, muted: false,
+        playWindow: { startSec: 2, endSec: 3.4, speechStartSec: 2, speechEndSec: 3.4 } } }],
+    musicTrackId: null, musicAudioUrl: null, musicSettings: null, captionStyleId: "off", captionSettings: null,
+    pipelineVersion: 2, fps: 24, hookText: null, emphasisPhrases: [], transitionSound: false, grade: null,
+    transitionPreset: "off", preferSceneVideo: true, sceneTimingMode: "scene_duration", sceneSound: true,
+    aiFilm: true, aiFilmNatural: true, aiFilmText: { endCard: "THE END", messages: [{ shotIndex: 1, text: "Message card" }] },
+  });
+  assert.equal(carded.durationInFrames, 94, "1.4s of the line + 2.5s end-card hold");
+  const cardedComposition = { ...composition, durationInFrames: 94, props: carded };
+  const region = async (frame, box) => {
+    const still = await renderStill({ serveUrl, browserExecutable, composition: cardedComposition, inputProps: carded, frame, imageFormat: "png", logLevel: "error" });
+    const { data } = await sharp(still.buffer).removeAlpha().extract(box).raw().toBuffer({ resolveWithObject: true });
+    let g = 0, bright = 0;
+    for (let i = 0; i < data.length; i += 3) {
+      g += data[i + 1];
+      if (data[i] > 200 && data[i + 1] > 200 && data[i + 2] > 200) bright += 1;
+    }
+    return { g: g / (data.length / 3), bright };
+  };
+  const messageArea = await region(14, { left: 60, top: 14, width: 200, height: 24 });
+  assert.ok(messageArea.bright > 100, `the message card shows near the top (${messageArea.bright} bright pixels)`);
+  const corner = await region(90, { left: 4, top: 150, width: 24, height: 24 });
+  assert.ok(corner.g > 20 && corner.g < 75, `the frozen last frame is dimmed, not black (green ${corner.g})`);
+  const endText = await region(90, { left: 100, top: 70, width: 120, height: 40 });
+  assert.ok(endText.bright > 40, `the end card text is drawn (${endText.bright} bright pixels)`);
+  console.log("PASS real frames: message card over the shot; end card over the dimmed, frozen last frame (never black)");
+  const cardedOutput = join(directory, "carded.mp4");
+  await renderMedia({ serveUrl, browserExecutable, composition: cardedComposition, inputProps: carded, codec: "h264", outputLocation: cardedOutput, concurrency: 1, logLevel: "error" });
+  const holdDb = (() => {
+    const { stderr } = spawnSync(ffmpeg, ["-hide_banner", "-ss", "1.8", "-t", "1.8", "-i", cardedOutput, "-af", "volumedetect", "-f", "null", "-"], { encoding: "utf8" });
+    return Number(String(stderr).match(/mean_volume:\s*(-?[\d.]+) dB/)?.[1] ?? -120);
+  })();
+  assert.ok(holdDb < -50, `the held tail is silent, mean ${holdDb} dB`);
+  console.log(`PASS real audio: the end-card hold is silent (mean ${holdDb} dB) though the source clip still has sound there`);
   console.log("AI Film render (quality v2) checks passed.");
 } finally {
   server?.close();

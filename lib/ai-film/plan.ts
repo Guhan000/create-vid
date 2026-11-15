@@ -10,7 +10,7 @@
 import { createObservedOpenAI } from "@/lib/analytics/ai-observability";
 import { textModel, textRequestOptions, workloadReasoning } from "@/lib/video-script/model-config";
 import type { AiFilmReference, AiFilmSettings } from "./settings";
-import type { AiFilmDialogue, AiFilmPlan, AiFilmShot } from "./plan-types";
+import type { AiFilmCastMember, AiFilmDialogue, AiFilmPlace, AiFilmPlan, AiFilmShot } from "./plan-types";
 import { aiFilmLanguageName, aiFilmLanguageNativeName, dialogueBudget, dialogueUnitsPerSecond, fitLineForLanguage, isEnglish } from "./language";
 import { defaultShotCount, dialogueWordBudget, evenShotDurations, fitShotDurations, shotCountRange } from "./timing";
 import { AI_FILM_MUSIC_MOODS, normalizeAiFilmMood } from "./music";
@@ -225,14 +225,39 @@ const PLAN_SCHEMA = {
   },
 } as const;
 
-/** Quality v2: the same plan plus the film's mood (it picks the score). */
+const PLACE_LIST = { type: "array", items: { type: "object", additionalProperties: false, required: ["id", "description"],
+  properties: { id: { type: "string" }, description: { type: "string" } } } } as const;
+
+/**
+ * Quality v2: the same plan plus the film's mood (it picks the score), the
+ * on-screen texts (A4) and the continuity bible (A5).
+ */
 const PLAN_SCHEMA_V2 = {
   ...PLAN_SCHEMA,
-  required: [...PLAN_SCHEMA.required, "mood"],
-  properties: { ...PLAN_SCHEMA.properties, mood: { type: "string", enum: [...AI_FILM_MUSIC_MOODS] } },
+  required: [...PLAN_SCHEMA.required, "mood", "hookText", "endCardText", "cast", "locations", "props"],
+  properties: {
+    ...PLAN_SCHEMA.properties,
+    mood: { type: "string", enum: [...AI_FILM_MUSIC_MOODS] },
+    hookText: { type: "string" },
+    endCardText: { type: "string" },
+    cast: { type: "array", items: { type: "object", additionalProperties: false, required: ["name", "look"],
+      properties: { name: { type: "string" }, look: { type: "string" } } } },
+    locations: PLACE_LIST,
+    props: PLACE_LIST,
+    shots: { type: "array", items: { type: "object", additionalProperties: false,
+      required: [...PLAN_SCHEMA.properties.shots.items.required, "onScreenText", "castNames", "locationId", "propIds"],
+      properties: {
+        ...PLAN_SCHEMA.properties.shots.items.properties,
+        onScreenText: { type: "string" },
+        castNames: { type: "array", items: { type: "string" } },
+        locationId: { type: "string" },
+        propIds: { type: "array", items: { type: "string" } },
+      } } },
+  },
 } as const;
 
-type RawShot = Partial<Record<"durationSeconds" | "refIds" | "keyframePrompt" | "motionPrompt" | "camera" | "speaker" | "line" | "delivery" | "sound", unknown>>;
+type RawShot = Partial<Record<"durationSeconds" | "refIds" | "keyframePrompt" | "motionPrompt" | "camera" | "speaker" | "line" | "delivery" | "sound"
+  | "onScreenText" | "castNames" | "locationId" | "propIds", unknown>>;
 
 const text = (value: unknown, fallback: string, max = MAX_TEXT) =>
   typeof value === "string" && value.trim() ? value.replace(/\s+/g, " ").trim().slice(0, max) : fallback;
@@ -257,9 +282,65 @@ export function expandLongLines(rawShots: RawShot[], language: string | null | u
       ...shot,
       line: part,
       motionPrompt: `${text(shot.motionPrompt, "")} ${speaker} keeps talking, continuing the same moment.`.trim(),
+      // The same text card isn't shown twice.
+      onScreenText: "",
     }));
   }
   return out.length <= maxShots ? out : rawShots;
+}
+
+// ---------- quality v2: on-screen text (A4) and continuity bible (A5) ----------
+const MAX_HOOK_TEXT = 70;
+const MAX_CARD_TEXT = 120;
+const MAX_LOOK = 300;
+
+/** A short, stable id ("Kitchen Table" → "kitchen-table"). */
+export function bibleId(value: unknown): string {
+  return typeof value === "string"
+    ? value.normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40)
+    : "";
+}
+
+type Bible = { cast: AiFilmCastMember[]; locations: AiFilmPlace[]; props: AiFilmPlace[] };
+
+/** The planner's cast / places / objects, cleaned and capped (3 cast, 4 places, 3 objects). */
+export function parseBible(raw: { cast?: unknown; locations?: unknown; props?: unknown }): Bible {
+  const cast: AiFilmCastMember[] = [];
+  for (const item of Array.isArray(raw.cast) ? raw.cast : []) {
+    const entry = (item ?? {}) as { name?: unknown; look?: unknown };
+    const name = text(entry.name, "", 60);
+    const look = text(entry.look, "", MAX_LOOK);
+    if (name && look && !cast.some((member) => member.name.toLowerCase() === name.toLowerCase())) cast.push({ name, look });
+  }
+  const places = (value: unknown, max: number): AiFilmPlace[] => {
+    const out: AiFilmPlace[] = [];
+    for (const item of Array.isArray(value) ? value : []) {
+      const entry = (item ?? {}) as { id?: unknown; description?: unknown };
+      const id = bibleId(entry.id);
+      const description = text(entry.description, "", MAX_LOOK);
+      if (id && description && !out.some((place) => place.id === id)) out.push({ id, description });
+    }
+    return out.slice(0, max);
+  };
+  return { cast: cast.slice(0, 3), locations: places(raw.locations, 4), props: places(raw.props, 3) };
+}
+
+/** A shot's v2 fields, kept only when they point at the bible (unknown names/ids are dropped). */
+function shotBibleFields(shot: RawShot, bible: Bible): Pick<AiFilmShot, "onScreenText" | "castNames" | "locationId" | "propIds"> {
+  const byName = new Map(bible.cast.map((member) => [member.name.toLowerCase(), member.name]));
+  const castNames = [...new Set((Array.isArray(shot.castNames) ? shot.castNames : [])
+    .map((name) => (typeof name === "string" ? byName.get(name.trim().toLowerCase()) : undefined))
+    .filter((name): name is string => Boolean(name)))];
+  const locationId = bibleId(shot.locationId);
+  const propIds = [...new Set((Array.isArray(shot.propIds) ? shot.propIds : []).map(bibleId)
+    .filter((id) => bible.props.some((prop) => prop.id === id)))];
+  const onScreenText = text(shot.onScreenText, "", MAX_CARD_TEXT);
+  return {
+    ...(onScreenText ? { onScreenText } : {}),
+    ...(castNames.length ? { castNames } : {}),
+    ...(locationId && bible.locations.some((place) => place.id === locationId) ? { locationId } : {}),
+    ...(propIds.length ? { propIds } : {}),
+  };
 }
 
 /**
@@ -292,6 +373,7 @@ export function reconcileAiFilmPlan(model: unknown, input: AiFilmPlanInput): AiF
   }
   const refIds = new Set(input.settings.references.map((ref) => ref.id));
   const counts = countPhrases(input.prompt);
+  const bible = v2 ? parseBible(raw as { cast?: unknown; locations?: unknown; props?: unknown }) : null;
   const voiceCards: Record<string, string> = {};
   for (const card of Array.isArray(raw.voiceCards) ? raw.voiceCards : []) {
     const speaker = text(card.speaker, "", 60);
@@ -318,6 +400,7 @@ export function reconcileAiFilmPlan(model: unknown, input: AiFilmPlanInput): AiF
       camera: text(shot.camera, base.camera, 120),
       dialogue,
       sound: text(shot.sound, base.sound, 300),
+      ...(bible ? shotBibleFields(shot, bible) : {}),
     };
   });
   // Only keep voice cards for people who actually speak.
@@ -333,7 +416,14 @@ export function reconcileAiFilmPlan(model: unknown, input: AiFilmPlanInput): AiF
     sheet: null,
     shots,
     source: "model",
-    ...(v2 ? { mood: normalizeAiFilmMood((raw as { mood?: unknown }).mood) } : {}),
+    ...(v2 && bible ? {
+      mood: normalizeAiFilmMood((raw as { mood?: unknown }).mood),
+      hookText: text((raw as { hookText?: unknown }).hookText, "", MAX_HOOK_TEXT) || null,
+      endCardText: text((raw as { endCardText?: unknown }).endCardText, "", MAX_CARD_TEXT) || null,
+      cast: bible.cast,
+      locations: bible.locations,
+      props: bible.props,
+    } : {}),
   }, input);
   return { ...plan, voiceCards: voiceCardsForLanguage(plan.voiceCards, input.settings.language) };
 }
@@ -369,6 +459,9 @@ export const V2_DIRECTION_RULES: readonly string[] = [
   "Acting: in keyframePrompt and motionPrompt, give every visible character a facial expression and body language that fit the moment and the line (fear and urgency in danger; never a smile during an emergency or bad news). Props are used the way the story needs (a phone call: the phone held to the ear while talking, not looked at or typed on).",
   "Shots: vary the framing between wide, medium, close-up, over-the-shoulder and inserts (hands, an object, a screen); never alternate the same two framings for the whole film. Keep each place, outfit and important object looking the same in every shot it appears in, and describe it the same way each time.",
   `mood: the film's emotional tone, for a quiet background score added later, exactly one of: ${AI_FILM_MUSIC_MOODS.join(", ")}.`,
+  "On-screen text (added on top of the film later; images and video never draw text): hookText only when the brief asks for opening text, else empty. endCardText only when the brief asks for closing text (a question, \"follow for part 2\"), else empty. A shot's onScreenText only for words the viewer must read in that shot (a phone message, a sign), exactly as the brief writes them, else empty. Never repeat spoken dialogue as text. Keep the brief's language for these texts.",
+  "Ending: the film never ends on black or an empty frame. The final shot holds the climax; any closing text appears over its last frame.",
+  "Continuity: cast lists each recurring character (at most 3) with one fixed look (age, face, hair, build, outfit, accessories) that never changes during the film; for a character from a reference image, describe the same outfit the reference shows. locations lists each place (id such as \"kitchen\") with its fixed layout, furniture, colors and light. props lists each story-critical object (id such as \"photo\", at most 3) with its exact look. Every shot names its castNames, locationId and propIds, and its keyframePrompt describes them with the same words.",
 ];
 
 /** Plan the film with the shot-planner model; returns the deterministic plan on any problem. */

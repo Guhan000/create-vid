@@ -3,10 +3,12 @@
  * database, provider or Node-only imports.
  */
 import type { VideoScriptPack } from "@/lib/video-script/types";
+import type { VideoGenerationScene } from "@/lib/types/database";
 import { isEnglish } from "./language";
 import type { AiFilmPlan, AiFilmShot } from "./plan-types";
 import type { AiFilmSettings } from "./settings";
 import { isQualityV2Plan } from "./quality";
+import { aiFilmV2ContinuityText, aiFilmV2KeyframeImages } from "./continuity";
 
 /** The plan as a script pack, so the shared scene persistence can store it. */
 export function aiFilmScriptPack(plan: AiFilmPlan): VideoScriptPack {
@@ -37,6 +39,9 @@ function seriesImages(plan: AiFilmPlan): string[] {
  * recurring-subject sheet, then (next episode) frames of the returning cast.
  */
 export function aiFilmKeyframeReferences(shot: AiFilmShot, plan: AiFilmPlan, settings: AiFilmSettings): string[] {
+  // Quality v2: references + the shot's cast/place/object anchors (null = original logic).
+  const v2Images = aiFilmV2KeyframeImages(shot, plan, settings);
+  if (v2Images) return v2Images.map((image) => image.url);
   const refs = aiFilmShotReferenceUrls(shot, settings);
   if (refs.length) return refs;
   return [...new Set([...(plan.sheet?.imageUrl ? [plan.sheet.imageUrl] : []), ...seriesImages(plan)])];
@@ -46,7 +51,10 @@ export function aiFilmKeyframeReferences(shot: AiFilmShot, plan: AiFilmPlan, set
 export function aiFilmKeyframePrompt(shot: AiFilmShot, plan: AiFilmPlan, settings: AiFilmSettings): string {
   const refs = settings.references.filter((ref) => shot.refIds.includes(ref.id));
   const lines = [shot.keyframePrompt];
-  if (refs.length) {
+  const v2Images = aiFilmV2KeyframeImages(shot, plan, settings);
+  if (v2Images) {
+    lines.push(`Reference images, in order: ${v2Images.map((image, i) => `image ${i + 1} is ${image.label}`).join("; ")}. Keep each one's exact look: faces, outfits, materials, layout and colors. Use them for identity and setting, not pose or composition.`);
+  } else if (refs.length) {
     lines.push(`Reference images, in order: ${refs.map((ref, i) =>
       `image ${i + 1} is ${ref.name || `the ${ref.role}`} (${ref.role})`).join("; ")}. Keep each one's exact look: shape, face, colors, clothing, materials and props. Use them for identity, not pose or composition.`);
   } else {
@@ -65,6 +73,9 @@ export function aiFilmKeyframePrompt(shot: AiFilmShot, plan: AiFilmPlan, setting
       ].filter(Boolean).join(" "));
     }
   }
+  // Quality v2: the fixed looks of who/where/what is in this shot ("" for older plans).
+  const continuity = aiFilmV2ContinuityText(shot, plan);
+  if (continuity) lines.push(continuity);
   if (shot.dialogue) lines.push("The speaker is clearly visible, face toward the camera or the listener, mouth closed and about to speak.");
   return lines.join("\n");
 }
@@ -89,19 +100,99 @@ export function aiFilmImageModel(quality: AiFilmSettings["quality"]): "black-for
  * get nothing, so their render input stays exactly as before. Spread it after
  * the base fields in both orchestrators.
  */
-export function aiFilmRenderExtras(plan: Pick<AiFilmPlan, "quality" | "music">): {
+export function aiFilmRenderExtras(plan: Pick<AiFilmPlan, "quality" | "music" | "shots" | "hookText" | "endCardText">): {
   aiFilmNatural?: true;
   musicTrackId?: string;
   musicAudioUrl?: string;
   musicSettings?: { volume: number; source: "library" };
+  hookText?: string;
+  aiFilmText?: { endCard: string | null; messages: Array<{ shotIndex: number; text: string }> };
 } {
   if (!isQualityV2Plan(plan)) return {};
   const music = plan.music;
+  const messages = (plan.shots ?? []).flatMap((shot) => (shot.onScreenText?.trim() ? [{ shotIndex: shot.index, text: shot.onScreenText.trim() }] : []));
+  const endCard = plan.endCardText?.trim() || null;
   return {
     aiFilmNatural: true,
     ...(music?.trackId && music.url?.startsWith("https://")
       ? { musicTrackId: music.trackId, musicAudioUrl: music.url, musicSettings: { volume: music.volume, source: "library" as const } }
       : {}),
+    // A4: the opening card (the existing v2 hook card) and the message / end cards.
+    ...(plan.hookText?.trim() ? { hookText: plan.hookText.trim() } : {}),
+    ...(messages.length || endCard ? { aiFilmText: { endCard, messages } } : {}),
+  };
+}
+
+export type AiFilmQualityProperties = Record<string, string | number | boolean | null>;
+
+/**
+ * A7: how a finished quality-v2 film came out, for the `ai_film_quality`
+ * PostHog event. Pure; it reads only the plan, settings and stored scenes.
+ * Timeline maths match the natural render: trimmed windows back to back,
+ * then the end-card hold.
+ */
+export function aiFilmQualityMetrics(params: {
+  generationId: string;
+  plan: AiFilmPlan;
+  settings: Pick<AiFilmSettings, "voiceStyle" | "language" | "references" | "sound">;
+  scenes: ReadonlyArray<Pick<VideoGenerationScene, "index" | "video">>;
+  filmSeconds: number;
+  targetSeconds: number;
+}): AiFilmQualityProperties {
+  const { plan, scenes } = params;
+  const round1 = (value: number) => Math.round(value * 10) / 10;
+  let cursor = 0;
+  let lastSpeechEnd = 0;
+  let longestQuiet = 0;
+  let speech = 0;
+  let leadInCut = 0;
+  let trimmed = 0;
+  for (const scene of [...scenes].sort((a, b) => a.index - b.index)) {
+    const video = scene.video;
+    const window = video?.playWindow;
+    const planned = video?.durationSeconds ?? 0;
+    const source = video?.sourceDurationSeconds;
+    const plays = window && window.endSec > window.startSec
+      ? window.endSec - window.startSec
+      : source && source > 0 && planned > 0 ? Math.min(planned, source) : planned || 5;
+    if (window) {
+      trimmed += 1;
+      leadInCut += window.startSec;
+      const start = cursor + Math.max(0, window.speechStartSec - window.startSec);
+      const end = cursor + Math.max(0, window.speechEndSec - window.startSec);
+      longestQuiet = Math.max(longestQuiet, start - lastSpeechEnd);
+      lastSpeechEnd = Math.max(lastSpeechEnd, end);
+      speech += Math.max(0, end - start);
+    }
+    cursor += plays;
+  }
+  const film = Math.max(0.1, params.filmSeconds);
+  longestQuiet = Math.max(longestQuiet, film - lastSpeechEnd);
+  return {
+    generation_id: params.generationId,
+    quality_version: plan.quality ?? null,
+    target_seconds: params.targetSeconds,
+    film_seconds: round1(film),
+    shots: plan.shots.length,
+    dialogue_shots: plan.shots.filter((shot) => shot.dialogue).length,
+    trimmed_shots: trimmed,
+    lead_in_cut_seconds: round1(leadInCut),
+    speech_seconds: round1(speech),
+    speech_coverage_pct: Math.round((speech / film) * 100),
+    longest_quiet_seconds: round1(longestQuiet),
+    music: Boolean(plan.music),
+    mood: plan.mood ?? null,
+    hook_text: Boolean(plan.hookText),
+    end_card: Boolean(plan.endCardText),
+    message_cards: plan.shots.filter((shot) => shot.onScreenText).length,
+    anchors: plan.anchors?.length ?? 0,
+    cast: plan.cast?.length ?? 0,
+    locations: plan.locations?.length ?? 0,
+    props: plan.props?.length ?? 0,
+    sound: params.settings.sound,
+    voice_style: params.settings.voiceStyle,
+    language: params.settings.language,
+    references: params.settings.references.length,
   };
 }
 

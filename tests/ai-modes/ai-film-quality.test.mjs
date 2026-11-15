@@ -378,6 +378,209 @@ test("A3 ambient films: no dialogue rule changes; silent shots keep their planne
   assert.match(globalThis.__openai.calls[0].messages[0].content, /No dialogue in this film/);
 });
 
+// =====================================================================
+// A4: on-screen text (planner parse, render cards, end-card hold)
+// =====================================================================
+const bibleModelPlan = (extra = {}) => JSON.stringify({ title: "Late Call", synopsis: "s", recurringSubject: "", mood: "Suspense",
+  hookText: "One sentence changed everything.", endCardText: "Who is at the door? Comment for part 2.",
+  cast: [{ name: "Lena", look: "dark brown bun, gold earrings, cream knit sweater" }, { name: "Lena", look: "duplicate" }, { name: "Emir", look: "short black hair, beard, dark green shirt" }],
+  locations: [{ id: "Kitchen Table", description: "warm kitchen, oak table, string lights" }],
+  props: [{ id: "photo", description: "printed photo of a small hall with string lights" }],
+  voiceCards: [{ speaker: "Lena", voice: "warm" }, { speaker: "Emir", voice: "calm" }],
+  shots: [
+    SHOT({ speaker: "Lena", line: "That's exactly how I pictured our wedding.", castNames: ["Lena", "emir", "Ghost"], locationId: "kitchen-table", propIds: ["photo", "ring"], onScreenText: "" }),
+    SHOT({ speaker: "", line: "", castNames: ["Lena"], locationId: "nowhere", propIds: [], onScreenText: "Mira: You deserve more." }),
+    SHOT({ speaker: "Emir", line: LONG_THEO, castNames: ["Emir"], locationId: "kitchen-table", propIds: ["photo"], onScreenText: "A sign" }),
+  ], ...extra });
+
+test("A4/A5 planner v2: texts and the continuity bible are parsed, cleaned and tied to known names/ids", async () => {
+  globalThis.__openai = { content: bibleModelPlan(), calls: [] };
+  const plan = await plannerModule.planAiFilm(planInput({ qualityV2: true }));
+  assert.equal(plan.hookText, "One sentence changed everything.");
+  assert.equal(plan.endCardText, "Who is at the door? Comment for part 2.");
+  assert.deepEqual(plan.cast.map((member) => member.name), ["Lena", "Emir"], "duplicates dropped");
+  assert.deepEqual(plan.locations, [{ id: "kitchen-table", description: "warm kitchen, oak table, string lights" }]);
+  assert.deepEqual(plan.shots[0].castNames, ["Lena", "Emir"], "unknown cast dropped, names canonical");
+  assert.equal(plan.shots[0].locationId, "kitchen-table");
+  assert.deepEqual(plan.shots[0].propIds, ["photo"], "unknown prop dropped");
+  assert.equal("onScreenText" in plan.shots[0], false);
+  assert.equal("locationId" in plan.shots[1], false, "unknown place dropped");
+  assert.equal(plan.shots[1].onScreenText, "Mira: You deserve more.");
+  // The long line split into two shots: the text card isn't repeated on the continuation.
+  assert.equal(plan.shots[2].onScreenText, "A sign");
+  assert.equal("onScreenText" in plan.shots[3], false);
+  assert.deepEqual(plan.shots[3].castNames, ["Emir"]);
+  const request = globalThis.__openai.calls[0];
+  const schema = request.response_format.json_schema.schema;
+  for (const key of ["hookText", "endCardText", "cast", "locations", "props"]) assert.ok(schema.required.includes(key), key);
+  for (const key of ["onScreenText", "castNames", "locationId", "propIds"]) assert.ok(schema.properties.shots.items.required.includes(key), key);
+  assert.match(request.messages[0].content, /^On-screen text/m);
+  assert.match(request.messages[0].content, /^Ending: the film never ends on black/m);
+  assert.match(request.messages[0].content, /^Continuity: /m);
+});
+
+test("A4 guard: the v1 planner has none of the new fields or rules", async () => {
+  globalThis.__openai = { content: bibleModelPlan(), calls: [] };
+  const plan = await plannerModule.planAiFilm(planInput({ durationSeconds: 30 }));
+  for (const key of ["hookText", "endCardText", "cast", "locations", "props"]) assert.equal(key in plan, false, key);
+  assert.ok(plan.shots.every((shot) => !("castNames" in shot) && !("onScreenText" in shot)));
+  const request = globalThis.__openai.calls[0];
+  assert.equal("hookText" in request.response_format.json_schema.schema.properties, false);
+  assert.doesNotMatch(request.messages[0].content, /On-screen text|^Continuity: /m);
+});
+
+test("A4 render extras: hook, message and end-card texts only for v2 plans", () => {
+  const shots = [{ index: 1, onScreenText: "Hi" }, { index: 2 }, { index: 3, onScreenText: "  " }];
+  assert.deepEqual(helpers.aiFilmRenderExtras({ quality: "v2", music: null, shots, hookText: " Hook ", endCardText: "Part 2?" }),
+    { aiFilmNatural: true, hookText: "Hook", aiFilmText: { endCard: "Part 2?", messages: [{ shotIndex: 1, text: "Hi" }] } });
+  assert.deepEqual(helpers.aiFilmRenderExtras({ quality: "v2", music: null, shots: [{ index: 1 }], hookText: null, endCardText: null }), { aiFilmNatural: true });
+  assert.deepEqual(helpers.aiFilmRenderExtras({ shots, hookText: "Hook", endCardText: "End" }), {}, "older plan: nothing");
+});
+
+test("A4 render: the end card freezes the last frame for 2.5s (silent clip, dimmed), message cards sit over their shot", () => {
+  const out = props.buildMainVideoInputProps(filmRender({ aiFilmNatural: true, hookText: "One call changed everything",
+    aiFilmText: { endCard: "Who was calling?", messages: [{ shotIndex: 2, text: "Unknown: I see you" }, { shotIndex: 9, text: "no shot" }] } }));
+  assert.equal(out.durationInFrames, Math.round((13.5 + 2.5) * 24));
+  const last = out.scenes.at(-1);
+  assert.deepEqual([last.startFrame, last.endFrame], [228, 384]);
+  assert.equal(last.videoHoldFrames, 60);
+  assert.equal(last.videoPlayFrames, 96, "plays its 4s, then holds");
+  assert.equal(last.videoPlaybackRate, 1, "never slowed down to fill the hold");
+  assert.deepEqual(out.textCards, [
+    { kind: "message", text: "Unknown: I see you", startFrame: 84 + 6, endFrame: 228 },
+    { kind: "end", text: "Who was calling?", startFrame: 384 - 60, endFrame: 384 },
+  ]);
+  assert.equal(out.hook.text, "One call changed everything");
+  assert.equal("textCardLocale" in out, false);
+  const german = props.buildMainVideoInputProps(filmRender({ aiFilmNatural: true, narrationLocale: "de-DE", aiFilmText: { endCard: "Teil 2?", messages: [] } }));
+  assert.equal(german.textCardLocale, "de-DE");
+});
+
+test("A4 render guard: texts are ignored without aiFilmNatural, and no card/hold without text", () => {
+  const older = props.buildMainVideoInputProps(filmRender({ aiFilmText: { endCard: "End", messages: [{ shotIndex: 1, text: "Hi" }] } }));
+  assert.equal(older.durationInFrames, 30 * 24);
+  assert.equal("textCards" in older, false);
+  const plain = props.buildMainVideoInputProps(filmRender({ aiFilmNatural: true, aiFilmText: { endCard: "   ", messages: [] } }));
+  assert.equal(plain.durationInFrames, Math.round(13.5 * 24));
+  assert.equal("textCards" in plain, false);
+  assert.ok(!("videoHoldFrames" in plain.scenes.at(-1)));
+});
+
+test("A4 Remotion: a held tail is silent (the fade ends where playback stops)", () => {
+  assert.equal(scene.clipFadeGain(95, 96, 3), 1 / 3);
+  assert.equal(scene.clipFadeGain(96, 96, 3), 0);
+  assert.equal(scene.clipFadeGain(140, 96, 3), 0);
+});
+
+// =====================================================================
+// A5: continuity anchors and keyframe references
+// =====================================================================
+const continuity = await loadScriptModule("lib/ai-film/continuity.ts");
+const v2Shot = (index, extra = {}) => ({ index, durationSeconds: 7, refIds: [], keyframePrompt: `frame ${index}`, motionPrompt: "m", camera: "c", dialogue: null, sound: "s", ...extra });
+const bible = (extra = {}) => ({ version: 1, title: "T", synopsis: "S", voiceCards: {}, recurringSubject: null, sheet: null, source: "model", quality: "v2",
+  cast: [{ name: "Dana", look: "navy blazer, headset" }, { name: "Lily", look: "pink floral pajamas" }, { name: "Cop", look: "uniform" }],
+  locations: [{ id: "desk", description: "call centre desk" }, { id: "hall", description: "dark hallway" }],
+  props: [{ id: "phone", description: "black smartphone" }, { id: "photo", description: "wedding photo" }],
+  shots: [
+    v2Shot(1, { castNames: ["Dana"], locationId: "desk", propIds: ["phone"] }),
+    v2Shot(2, { castNames: ["Lily"], locationId: "hall", propIds: ["phone"] }),
+    v2Shot(3, { castNames: ["Dana"], locationId: "desk" }),
+    v2Shot(4, { castNames: ["Lily", "Cop"], locationId: "hall", propIds: ["photo"] }),
+  ], ...extra });
+const NO_REFS = { ...SETTINGS_V2(), references: [] };
+function SETTINGS_V2() { return { version: 1, quality: "high", sound: "dialogue", voiceStyle: "natural", references: [], seriesFromId: null, language: "en-US" }; }
+
+test("A5 candidates: only what recurs (2+ shots), taken in turn (cast, place, object), capped at 4", () => {
+  const picked = continuity.aiFilmAnchorCandidates(bible(), NO_REFS, "9:16");
+  assert.deepEqual(picked.map((item) => `${item.kind}:${item.id}`), ["cast:Dana", "location:desk", "prop:phone", "cast:Lily"]);
+  assert.ok(!picked.some((item) => item.id === "Cop" || item.id === "photo"), "single-shot items are not drawn");
+  assert.deepEqual(picked.map((item) => item.aspect), ["16:9", "9:16", "1:1", "16:9"]);
+  assert.ok(picked.every((item) => /No text|No people|Nobody/.test(item.prompt)));
+  assert.equal(new Set(picked.map((item) => item.jobLabel)).size, 4, "unique job keys");
+});
+
+test("A5 candidates: no cast sheets with the user's references or in a next episode; nothing for older plans", () => {
+  const withRefs = continuity.aiFilmAnchorCandidates(bible(), { ...NO_REFS, references: [REF_V2(1)] }, "9:16");
+  assert.ok(withRefs.every((item) => item.kind !== "cast"));
+  const episode = continuity.aiFilmAnchorCandidates(bible(), { ...NO_REFS, seriesFromId: "00000000-0000-4000-8000-000000000000" }, "9:16");
+  assert.ok(episode.every((item) => item.kind !== "cast"));
+  assert.deepEqual(continuity.aiFilmAnchorCandidates({ ...bible(), quality: undefined }, NO_REFS, "9:16"), []);
+});
+function REF_V2(n) { return { id: `ref-${n}`, role: "character", name: "Dana", objectKey: `references/u/${n}.png`, url: `https://cdn.test/${n}.png` }; }
+
+test("A5 keyframes: the shot's references, then cast sheet, place plate and object image, described in order (max 4)", () => {
+  const anchors = [
+    { kind: "cast", id: "Dana", imageUrl: "https://a/dana.png" }, { kind: "location", id: "desk", imageUrl: "https://a/desk.png" },
+    { kind: "prop", id: "phone", imageUrl: "https://a/phone.png" }, { kind: "cast", id: "Lily", imageUrl: "https://a/lily.png" },
+  ].map((anchor) => ({ ...anchor, objectKey: "k", predictionId: "p", modelId: "m", contentType: "image/png" }));
+  const plan = bible({ anchors });
+  assert.deepEqual(helpers.aiFilmKeyframeReferences(plan.shots[0], plan, NO_REFS), ["https://a/dana.png", "https://a/desk.png", "https://a/phone.png"]);
+  const prompt = helpers.aiFilmKeyframePrompt(plan.shots[0], plan, NO_REFS);
+  assert.match(prompt, /image 1 is Dana's character sheet; image 2 is the desk location .*; image 3 is the phone/);
+  assert.match(prompt, /Exact looks, the same in every shot: Dana: navy blazer, headset\./);
+  assert.match(prompt, /Place, unchanged between shots: call centre desk\./);
+  assert.match(prompt, /Objects, unchanged between shots: black smartphone\./);
+  // User reference first; capped at 4.
+  const withRef = { ...NO_REFS, references: [REF_V2(1)] };
+  const crowded = { ...plan.shots[1], refIds: ["ref-1"], castNames: ["Lily", "Dana"], propIds: ["phone"] };
+  const refs = helpers.aiFilmKeyframeReferences(crowded, plan, withRef);
+  assert.equal(refs.length, 4);
+  assert.equal(refs[0], "https://cdn.test/1.png");
+});
+
+test("A5 guard: older plans and v2 shots with nothing recurring keep the original keyframe inputs exactly", () => {
+  const anchorsless = bible();
+  const shot = { ...anchorsless.shots[0] };
+  assert.equal(continuity.aiFilmV2KeyframeImages(shot, anchorsless, NO_REFS), null);
+  const older = { ...bible(), quality: undefined, anchors: [{ kind: "cast", id: "Dana", imageUrl: "https://a/dana.png" }] };
+  assert.equal(continuity.aiFilmV2KeyframeImages(shot, older, NO_REFS), null);
+  assert.equal(continuity.aiFilmV2ContinuityText(shot, older), "");
+  assert.equal(helpers.aiFilmKeyframePrompt(shot, older, NO_REFS), "frame 1", "identical to the original prompt");
+  assert.deepEqual(helpers.aiFilmKeyframeReferences(shot, older, NO_REFS), []);
+});
+
+// =====================================================================
+// A6: short-script hint
+// =====================================================================
+const estimate = await loadScriptModule("lib/ai-film/script-estimate.ts");
+
+test("A6 estimate: quoted lines in any common quote style; spaced languages only; hint below 60% of the pick", () => {
+  const english = `Dana: "You're live, Theo. What kept you up tonight?" Theo: “Someone keeps calling me.”`;
+  assert.deepEqual(estimate.quotedLines(english), ["You're live, Theo. What kept you up tonight?", "Someone keeps calling me."]);
+  assert.equal(estimate.estimateDialogueSeconds(english, "en-US"), Math.round(8 / 1.6 + 1 + 4 / 1.6 + 1));
+  assert.equal(estimate.quotedLines("Lena: „Genau so hab ich mir unsere Hochzeit vorgestellt.“").length, 1);
+  assert.equal(estimate.estimateDialogueSeconds("No quotes here at all", "en-US"), null);
+  assert.equal(estimate.estimateDialogueSeconds("「こんにちは」", "ja-JP"), null, "unspaced language: no estimate");
+  assert.equal(estimate.shortScriptHint(12, 60), true);
+  assert.equal(estimate.shortScriptHint(40, 60), false);
+  assert.equal(estimate.shortScriptHint(null, 60), false);
+});
+
+// =====================================================================
+// A7: quality metrics
+// =====================================================================
+test("A7 metrics: film length, speech coverage, longest quiet stretch and what the film used", () => {
+  const plan = { ...bible({ music: { trackId: "t", url: "https://m", volume: 0.18 }, mood: "Suspense", hookText: "Hook", endCardText: null,
+    anchors: [{ kind: "cast", id: "Dana" }] }), shots: [v2Shot(1, { dialogue: { speaker: "Dana", line: "x", delivery: "d" } }), v2Shot(2), v2Shot(3, { dialogue: { speaker: "Dana", line: "y", delivery: "d" }, onScreenText: "Hi" })] };
+  const metrics = helpers.aiFilmQualityMetrics({ generationId: "g", plan, settings: { ...NO_REFS }, scenes: filmScenes(), filmSeconds: 13.5, targetSeconds: 60 });
+  // Timeline: shot 1 plays 1.8→5.3 (speech 0.3→2.8), shot 2 plays 6s (3.5→9.5), shot 3 from 9.5 (speech 9.7→12.8).
+  assert.equal(metrics.film_seconds, 13.5);
+  assert.equal(metrics.trimmed_shots, 2);
+  assert.equal(metrics.lead_in_cut_seconds, 1.8);
+  assert.equal(metrics.speech_seconds, 5.6);
+  assert.equal(metrics.speech_coverage_pct, 41);
+  assert.equal(metrics.longest_quiet_seconds, 6.9);
+  assert.equal(metrics.dialogue_shots, 2);
+  assert.equal(metrics.music, true);
+  assert.equal(metrics.mood, "Suspense");
+  assert.equal(metrics.hook_text, true);
+  assert.equal(metrics.end_card, false);
+  assert.equal(metrics.message_cards, 1);
+  assert.equal(metrics.anchors, 1);
+  assert.equal(metrics.target_seconds, 60);
+  assert.ok(Object.values(metrics).every((value) => value === null || ["string", "number", "boolean"].includes(typeof value)));
+});
+
 let failed = 0;
 for (const { name, run } of cases) {
   try {

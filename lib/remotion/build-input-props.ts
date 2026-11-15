@@ -39,6 +39,7 @@ import type {
   RenderCaptionChunk,
   RenderGrade,
   RenderScene,
+  RenderTextCard,
   SceneAnimation,
 } from "@/lib/remotion/types";
 import { leadingSilenceTrimSeconds, naturalOutputSeconds, shiftTranscript } from "@/lib/video-workflow/natural-timing";
@@ -135,6 +136,16 @@ export type BuildInputPropsInput = {
    * Absent: the exact-length AI Film render, unchanged.
    */
   aiFilmNatural?: boolean;
+  /**
+   * AI Film quality v2 (A4, with `aiFilmNatural`): text the film needs read.
+   * - Message cards sit over their shot.
+   * - An end card holds the last frame, dimmed, for a few seconds under the
+   *   closing text (never a black screen).
+   */
+  aiFilmText?: {
+    endCard?: string | null;
+    messages?: Array<{ shotIndex: number; text: string }>;
+  } | null;
 };
 
 const HOOK_SECONDS = 2.2;
@@ -142,6 +153,18 @@ const HOOK_SECONDS = 2.2;
 const AI_FILM_AUDIO_FADE_SECONDS = 0.12;
 /** AI Film v2: share of the score kept under a line (it ducks while someone speaks). */
 const AI_FILM_MUSIC_SPEECH_GAIN = 0.35;
+/** AI Film v2 (A4): the last frame holds this long under the end card. */
+export const AI_FILM_END_CARD_SECONDS = 2.5;
+const AI_FILM_CARD_TEXT_MAX = 120;
+
+function cardText(value: string | null | undefined): string {
+  return (value ?? "").replace(/[ \t]+/g, " ").trim().slice(0, AI_FILM_CARD_TEXT_MAX);
+}
+
+/** Seconds the film's last frame holds under its end card (0 without one, and for every other render). */
+function aiFilmEndHoldSeconds(input: BuildInputPropsInput): number {
+  return input.aiFilm && input.aiFilmNatural && cardText(input.aiFilmText?.endCard) ? AI_FILM_END_CARD_SECONDS : 0;
+}
 
 /** Seconds one shot plays in a natural (quality v2) AI Film. */
 export function aiFilmNaturalSeconds(scene: Pick<VideoGenerationScene, "video">): number {
@@ -249,11 +272,13 @@ function alignScenesToSceneDurations(
   plannedLengths = false,
   /** AI Film quality v2: windows follow each shot's natural play length. */
   naturalLengths = false,
+  /** AI Film quality v2: the last shot also holds its final frame this long (end card). */
+  endHoldSeconds = 0,
 ): AlignedScene[] {
   const sorted = [...scenes].sort((a, b) => a.index - b.index);
   const fallbackSegment = totalSeconds / Math.max(1, sorted.length);
-  const rawDurations = sorted.map((scene) => {
-    if (naturalLengths) return aiFilmNaturalSeconds(scene);
+  const rawDurations = sorted.map((scene, i) => {
+    if (naturalLengths) return aiFilmNaturalSeconds(scene) + (i === sorted.length - 1 ? endHoldSeconds : 0);
     const duration = plannedLengths
       ? scene.video?.durationSeconds ?? fallbackSegment
       : scene.video?.sourceDurationSeconds ??
@@ -295,8 +320,8 @@ function alignScenesToSceneDurations(
 function naturalRenderSeconds(input: BuildInputPropsInput): number {
   if (input.aiFilm) {
     if (input.aiFilmNatural) {
-      // Natural length: the sum of what each shot plays (never padded).
-      const total = input.scenes.reduce((sum, scene) => sum + aiFilmNaturalSeconds(scene), 0);
+      // Natural length: the sum of what each shot plays (never padded), plus the end-card hold.
+      const total = input.scenes.reduce((sum, scene) => sum + aiFilmNaturalSeconds(scene), 0) + aiFilmEndHoldSeconds(input);
       return Math.round(total * 100) / 100;
     }
     return input.exactSeconds && Number.isFinite(input.exactSeconds) && input.exactSeconds > 0
@@ -449,17 +474,21 @@ function buildV2RenderScenes(args: {
     }, fps);
   });
 
+  // AI Film v2 (A4): the last shot freezes on its final frame under the end card.
+  const endHoldFrames = Math.round(aiFilmEndHoldSeconds(input) * fps);
   return segments.map((segment, k) => {
     const window = segment.endFrame - segment.startFrame;
     const rendered = window + (transitions[k]?.frames ?? 0) / 2 + (transitions[k + 1]?.frames ?? 0) / 2;
+    const heldTail = endHoldFrames > 0 && k === segments.length - 1 && rendered > endHoldFrames
+      ? { rate: 1, playFrames: rendered - endHoldFrames, holdFrames: endHoldFrames } : null;
     // Speaking clips never change speed: hold the first frame through the
     // transition lead-in (the sequence starts half a transition early), play
     // at 1× from the window start, and hold the last frame if they run short.
     const lead = segment.lipSync ? Math.min(segment.startFrame, (transitions[k]?.frames ?? 0) / 2) : 0;
-    const fit = segment.lipSync
+    const fit = heldTail ?? (segment.lipSync
       ? fitLipSyncClip(segment.clipSeconds, rendered, lead, fps)
       : input.preferSceneVideo && !input.loopSceneVideo && !segment.continuousTake
-        ? fitNaturalClip(segment.clipSeconds, rendered, fps) : null;
+        ? fitNaturalClip(segment.clipSeconds, rendered, fps) : null);
     const edit = edits?.shots[segment.sceneOrdinal];
     const persisted = persistedByIndex.get(segment.scene.index);
     return {
@@ -492,6 +521,28 @@ function buildV2RenderScenes(args: {
         ? { audioFadeFrames: Math.max(1, Math.round(AI_FILM_AUDIO_FADE_SECONDS * fps)) } : {}),
     };
   });
+}
+
+/**
+ * AI Film v2 (A4): message cards over their shots and the end card over the
+ * frozen last frame. Nothing for any other render.
+ */
+export function aiFilmTextCards(input: BuildInputPropsInput, renderScenes: RenderScene[], fps: number, durationInFrames: number): RenderTextCard[] {
+  if (!input.aiFilm || !input.aiFilmNatural || !input.aiFilmText) return [];
+  const holdFrames = Math.round(aiFilmEndHoldSeconds(input) * fps);
+  const lastIndex = renderScenes.at(-1)?.index;
+  const cards: RenderTextCard[] = [];
+  for (const message of input.aiFilmText.messages ?? []) {
+    const text = cardText(message.text);
+    const scene = renderScenes.find((item) => item.index === message.shotIndex);
+    if (!text || !scene) continue;
+    const startFrame = scene.startFrame + Math.round(fps * 0.25);
+    const endFrame = scene.endFrame - (scene.index === lastIndex ? holdFrames : 0);
+    if (endFrame - startFrame >= Math.round(fps * 0.8)) cards.push({ kind: "message", text, startFrame, endFrame });
+  }
+  const endCard = cardText(input.aiFilmText.endCard);
+  if (endCard && holdFrames > 0) cards.push({ kind: "end", text: endCard, startFrame: durationInFrames - holdFrames, endFrame: durationInFrames });
+  return cards;
 }
 
 /**
@@ -545,7 +596,7 @@ export function buildMainVideoInputProps(
   })) : sceneTimingMode === "equal"
       ? alignScenesEqually(input.scenes, totalSec)
       : sceneTimingMode === "scene_duration"
-        ? alignScenesToSceneDurations(input.scenes, totalSec, Boolean(input.aiFilm), Boolean(input.aiFilm && input.aiFilmNatural))
+        ? alignScenesToSceneDurations(input.scenes, totalSec, Boolean(input.aiFilm), Boolean(input.aiFilm && input.aiFilmNatural), aiFilmEndHoldSeconds(input))
       : alignScenesToTranscript(input.scenes, {
           ...input.transcript,
           audioDurationSecs: transcriptDurationSeconds(input.transcript) || totalSec,
@@ -761,6 +812,11 @@ export function buildMainVideoInputProps(
         .map((word) => ({ startFrame: Math.floor(word.start * timingScale * fps), endFrame: Math.ceil(word.end * timingScale * fps) })),
     });
     v2Extras.grade = input.grade ?? null;
+    const textCards = aiFilmTextCards(input, renderScenes, fps, durationInFrames);
+    if (textCards.length) {
+      v2Extras.textCards = textCards;
+      if (input.narrationLocale) v2Extras.textCardLocale = input.narrationLocale;
+    }
     v2Extras.musicFade = backgroundMusic && !backgroundMusic.envelope
       ? {
           inFrames: Math.round(MUSIC_FADE_IN_SECONDS * fps),

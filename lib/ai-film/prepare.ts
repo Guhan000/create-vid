@@ -10,7 +10,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getVideoStyleLabel } from "@/lib/video-styles/catalog";
 import { narratedDuration } from "@/lib/video-generations/duration";
 import { planAiFilm, type AiFilmPreviousEpisode } from "./plan";
-import type { AiFilmPlan, AiFilmSheet } from "./plan-types";
+import type { AiFilmAnchor, AiFilmPlan, AiFilmSheet } from "./plan-types";
+import { aiFilmAnchorCandidates } from "./continuity";
+import { aiFilmImageModel } from "./plan-helpers";
 import { aiFilmMusicFor } from "./music";
 import { aiFilmQualityV2Enabled, stampQualityVersion } from "./quality";
 import { normalizeAiFilmSettings } from "./settings";
@@ -59,7 +61,12 @@ export async function prepareAiFilmPlan(params: { generationId: string }): Promi
     plan = stored.ai_film_plan;
   }
 
-  if (plan.recurringSubject && !plan.sheet?.imageUrl && !settings.references.length) {
+  // Quality v2 (A5): reference images for the recurring cast, places and objects.
+  const anchorCandidates = aiFilmAnchorCandidates(plan, settings, data.aspect);
+  // v2 cast sheets replace the single subject sheet (no paying twice for one character).
+  const castSheets = anchorCandidates.some((candidate) => candidate.kind === "cast");
+
+  if (plan.recurringSubject && !plan.sheet?.imageUrl && !settings.references.length && !castSheets) {
     // The sheet only improves consistency: if it can't be drawn (e.g. the
     // image model flags it), the film continues without it instead of failing.
     try {
@@ -87,6 +94,37 @@ export async function prepareAiFilmPlan(params: { generationId: string }): Promi
         message: error instanceof Error ? error.message : String(error),
       });
     }
+  }
+
+  if (anchorCandidates.length && plan.anchors === undefined) {
+    // One at a time (the step's capacity lease is a few images). Each has its own
+    // job key, so a retried step resumes paid images instead of paying again;
+    // like the sheet, an anchor that can't be drawn is skipped, never fatal.
+    const anchors: AiFilmAnchor[] = [];
+    for (const candidate of anchorCandidates) {
+      try {
+        const image = await generateAndPersistSceneImage({
+          userId: data.user_id,
+          generationId: params.generationId,
+          sceneIndex: 1,
+          prompt: composeStyledImagePrompt(styleLabel ? `${candidate.prompt} ${styleLabel} style.` : candidate.prompt, data.video_style),
+          aspectRatio: candidate.aspect,
+          imageModelId: aiFilmImageModel(settings.quality),
+          assetRole: "continuity_anchor",
+          jobLabel: candidate.jobLabel,
+        });
+        anchors.push({ kind: candidate.kind, id: candidate.id, imageUrl: image.imageUrl, objectKey: image.objectKey,
+          predictionId: image.predictionId, modelId: image.modelId, contentType: image.contentType });
+      } catch (error) {
+        console.warn("AI Film continuity image skipped; keyframes continue without it", {
+          generationId: params.generationId, kind: candidate.kind, id: candidate.id,
+          message: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
+    plan = { ...plan, anchors };
+    const { error: anchorError } = await db.from("video_generations").update({ ai_film_plan: plan }).eq("id", params.generationId);
+    if (anchorError) throw new Error("Could not save the AI Film continuity images.");
   }
   return plan;
 }

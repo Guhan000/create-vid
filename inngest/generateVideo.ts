@@ -116,10 +116,13 @@ import {
   aiFilmImageModel,
   aiFilmKeyframePrompt,
   aiFilmKeyframeReferences,
+  aiFilmQualityMetrics,
   aiFilmRenderExtras,
   aiFilmScriptPack,
   EMPTY_TRANSCRIPT,
 } from "@/lib/ai-film/plan-helpers";
+import { isQualityV2Plan } from "@/lib/ai-film/quality";
+import { captureServerEvent } from "@/lib/analytics/server-capture";
 import {
   markGenerationFailed,
   persistAvatarVideoAndStartRendering,
@@ -509,8 +512,15 @@ async function runAiFilmWithInngest(payload: AiFilmWorkflowPayload, step: GetSte
     else await step.sleep(`pause-before-ai-film-render-attempt-${attempt + 1}`, "45s");
   }
   const finalRender = renderResult;
-  await step.run("persist-ai-film-and-complete", () =>
-    persistVideoAndComplete(generationId, finalRender, inputProps.durationInFrames / (inputProps.fps || VIDEO_FPS)));
+  await step.run("persist-ai-film-and-complete", async () => {
+    const filmSeconds = inputProps.durationInFrames / (inputProps.fps || VIDEO_FPS);
+    await persistVideoAndComplete(generationId, finalRender, filmSeconds);
+    // Quality v2 films only (A7): how the film came out. Never throws, at most a few seconds.
+    if (isQualityV2Plan(plan)) {
+      await captureServerEvent({ distinctId: userId, event: "ai_film_quality", properties: aiFilmQualityMetrics({
+        generationId, plan, settings, scenes, filmSeconds, targetSeconds: payload.durationSeconds }) });
+    }
+  });
   return { ok: true as const, generationId, videoUrl: finalRender.outputUrl };
 }
 

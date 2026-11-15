@@ -31,6 +31,7 @@ import { ASPECT_RATIOS, CAPTION_OPTIONS, VIDEO_STYLES, type AspectRatioId } from
 import { PickerModal } from "@/app/dashboard/components/faceless/PickerModal";
 import { AI_FILM_DEFAULT_LANGUAGE, AI_FILM_LANGUAGES } from "@/lib/ai-film/language";
 import type { AiFilmPrefill } from "@/lib/ai-film/prefill";
+import { estimateDialogueSeconds, shortScriptHint } from "@/lib/ai-film/script-estimate";
 import { captureEvent } from "@/lib/analytics/track";
 import { cn } from "@/lib/utils";
 import { estimateVideoCredits } from "@/lib/billing/credits";
@@ -95,6 +96,8 @@ export function AiFilmForm({ prefill }: { prefill: AiFilmPrefill | null }): Reac
   const [uploading, setUploading] = useState(false);
   const [sound, setSound] = useState<"dialogue" | "ambient">(prefill?.sound ?? "dialogue");
   const [voiceStyle, setVoiceStyle] = useState<"natural" | "expressive">(prefill?.voiceStyle ?? "natural");
+  // Background score: on by default (owner decision 2026-11-15).
+  const [music, setMusic] = useState<boolean>(prefill?.music ?? true);
   // An episode keeps the series' language.
   const [language, setLanguage] = useState<string>(prefill?.language ?? AI_FILM_DEFAULT_LANGUAGE);
   const [styleId, setStyleId] = useState<string | null>(prefill?.videoStyle ?? null);
@@ -113,6 +116,9 @@ export function AiFilmForm({ prefill }: { prefill: AiFilmPrefill | null }): Reac
   const [pending, startTransition] = useTransition();
 
   const trimmed = prompt.trim();
+  // Films follow their script: warn when the quoted dialogue fills much less than a fixed length.
+  const dialogueSeconds = useMemo(() => estimateDialogueSeconds(trimmed, language), [trimmed, language]);
+  const showShortScriptHint = durationChoice !== "auto" && sound === "dialogue" && shortScriptHint(dialogueSeconds, duration);
   const caption = CAPTION_OPTIONS.find((option) => option.id === captionId) ?? CAPTION_OPTIONS[0];
   const captionsOn = captionId !== "off";
   const captionPreviewBackground = getCaptionStyleById(captionId)?.preview.background ?? null;
@@ -175,6 +181,7 @@ export function AiFilmForm({ prefill }: { prefill: AiFilmPrefill | null }): Reac
         sound,
         voiceStyle,
         language,
+        music,
         references: references.map(({ objectKey, url, role, name }) => ({ objectKey, url, role, name })),
         videoStyle: styleId,
         captionStyleId: captionId,
@@ -191,6 +198,7 @@ export function AiFilmForm({ prefill }: { prefill: AiFilmPrefill | null }): Reac
           sound,
           voice_style: voiceStyle,
           language,
+          music,
           references: references.length,
           next_episode: prefill?.mode === "episode",
           captions_enabled: captionsOn,
@@ -268,6 +276,11 @@ export function AiFilmForm({ prefill }: { prefill: AiFilmPrefill | null }): Reac
               <p id={promptHintId} className="mt-2 text-caption text-cv-text-tertiary">
                 Put dialogue in quotes. Counts like &ldquo;10 skeletons&rdquo; are kept exactly.
               </p>
+              <p aria-live="polite" className="text-pretty text-caption text-cv-text-tertiary">
+                {showShortScriptHint
+                  ? `Your dialogue runs about ${dialogueSeconds}s. Films follow the script, so this one may end before ${duration}s. Add more of the story, or pick Auto.`
+                  : null}
+              </p>
               {prefill?.mode !== "episode" ? (
                 <div className="mt-3">
                   <ComposerIdeas
@@ -330,6 +343,25 @@ export function AiFilmForm({ prefill }: { prefill: AiFilmPrefill | null }): Reac
                       </p>
                     </div>
                   ) : null}
+                  <div className="mt-4">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                      <span className="text-label font-medium text-cv-text-primary">Background music</span>
+                      <SegmentedControl
+                        size="sm"
+                        ariaLabel="Background music"
+                        options={[{ id: "on", label: "On" }, { id: "off", label: "Off" }]}
+                        value={music ? "on" : "off"}
+                        onChange={(next: "on" | "off") => setMusic(next === "on")}
+                      />
+                    </div>
+                    <p className="mt-2 text-pretty text-caption text-cv-text-tertiary">
+                      {!music
+                        ? "Only the film's own voices and sound effects."
+                        : sound === "dialogue" && voiceStyle === "expressive"
+                          ? "Expressive voices can bring their own music, so no extra score is added."
+                          : "A quiet score that matches the mood, dipping whenever someone speaks."}
+                    </p>
+                  </div>
                 </div>
               </div>
             </section>

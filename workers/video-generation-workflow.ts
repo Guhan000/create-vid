@@ -7,11 +7,13 @@ import {
   aiFilmImageModel,
   aiFilmKeyframePrompt,
   aiFilmKeyframeReferences,
+  aiFilmQualityMetrics,
   aiFilmRenderExtras,
   aiFilmScriptPack,
   EMPTY_TRANSCRIPT,
 } from "../lib/ai-film/plan-helpers";
 import type { AiFilmPlan } from "../lib/ai-film/plan-types";
+import { isQualityV2Plan } from "../lib/ai-film/quality";
 import {
   isAiWorkflowPayload,
   type AiClipWorkflowPayload,
@@ -1568,12 +1570,16 @@ async function runAiFilm(params: {
   const inputProps = await executorStep<MainVideoInputProps>(step, env, "build-ai-film-remotion-input",
     { action: "build_remotion_input", payload: renderInput }, PERSIST_RETRY);
   const renderResult = await renderWithFreshAttempts({ step, env, generationId, inputProps });
+  const filmSeconds = inputProps.durationInFrames / (inputProps.fps || VIDEO_FPS);
   await executorStep(step, env, "persist-ai-film-and-complete", {
     action: "persist_complete",
     payload: {
       generationId,
       renderResult,
-      durationSecs: inputProps.durationInFrames / (inputProps.fps || VIDEO_FPS),
+      durationSecs: filmSeconds,
+      // Quality v2 films only: how the film came out (PostHog, after completion).
+      ...(isQualityV2Plan(plan) ? { qualityEvent: { distinctId: userId, properties: aiFilmQualityMetrics({
+        generationId, plan, settings, scenes, filmSeconds, targetSeconds: payload.durationSeconds }) } } : {}),
     },
   }, PERSIST_RETRY);
   return { ok: true, generationId, videoUrl: renderResult.outputUrl };

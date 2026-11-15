@@ -75,6 +75,19 @@ export type RenderSoundEffect = {
   volume: number;
 };
 
+/**
+ * AI Film quality v2 (A4): text drawn over the film, never by the image or
+ * video model. "message" is a phone/notification card over one shot. "end"
+ * is closing text over the dimmed, frozen last frame.
+ */
+export type RenderTextCard = {
+  kind: "message" | "end";
+  text: string;
+  startFrame: number;
+  /** Exclusive. */
+  endFrame: number;
+};
+
 export type RenderHookOverlay = {
   text: string;
   /** Exclusive last frame of the card (it animates out before this). */
@@ -142,6 +155,10 @@ export type MainVideoInputProps = {
   /** 2 = quality pipeline. Absent on legacy renders, which must stay unchanged. */
   pipelineVersion?: 2;
   hook?: RenderHookOverlay | null;
+  /** AI Film quality v2: message and end cards (absent everywhere else). */
+  textCards?: RenderTextCard[];
+  /** Language of the text cards' words, so the right script font loads (absent = Latin). */
+  textCardLocale?: string;
   soundEffects?: RenderSoundEffect[];
   grade?: RenderGrade | null;
   /** Music fade lengths used when no ducking envelope is present (v2). */
