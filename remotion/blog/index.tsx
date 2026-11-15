@@ -41,6 +41,7 @@ import { REDDIT_IDEAS_FPS, REDDIT_IDEAS_FRAMES, RedditIdeasCover } from "./Nov10
 import { StoryToolOg, YouTubeMoneyOg, type ToolOgProps as Nov11OgProps } from "./Nov11Covers";
 import { AI_VIDEOS_FPS, AI_VIDEOS_FRAMES, AiStoryOg, AiVideosCover, VideoPromptOg, type Nov12OgProps } from "./Nov12Covers";
 import { AiAnimalOg, AiCartoonOg, ProductVideoOg, TikTokPlatformOg, type Nov14OgProps } from "./Nov14Covers";
+import { AiFunnyOg, AiTravelOg } from "./Nov15Covers";
 import { CRAYO, CREATVID } from "../../lib/content/competitors";
 import { CRAYO_ALTERNATIVES } from "../../lib/content/compare/crayo-alternatives";
 import { WYR_FPS, WYR_FRAMES, WouldYouRatherCover, WyrNicheOg, WyrToolOg, type WyrOgProps } from "./WouldYouRatherCover";
@@ -320,6 +321,20 @@ const AI_ANIMAL_OG: Nov14OgProps = {
   subtitle: "Funny pet clips and wildlife shots with real sound, talking animals and narrated animal facts.",
 };
 
+const AI_TRAVEL_OG: Nov14OgProps = {
+  eyebrow: "Video generator · Real places",
+  title: "AI travel video generator",
+  accent: "travel",
+  subtitle: "Name a place and get a narrated travel video on real stock footage, with captions and acoustic music.",
+};
+
+const AI_FUNNY_OG: Nov14OgProps = {
+  eyebrow: "Video generator · Comedy",
+  title: "AI funny video generator",
+  accent: "funny",
+  subtitle: "Skits where characters speak their own lines, deadpan mock documentaries and talking-object rants.",
+};
+
 const WORDS_TIMER_OG: WordsTimerOgProps = {
   eyebrow: "Free tool · No sign-up",
   title: "Words to minutes calculator",
@@ -450,6 +465,8 @@ const BlogRoot: React.FC = () => (
     <Still id="AiCartoonOg" component={AiCartoonOg} width={1200} height={630} defaultProps={AI_CARTOON_OG} />
     <Still id="ProductVideoOg" component={ProductVideoOg} width={1200} height={630} defaultProps={PRODUCT_VIDEO_OG} />
     <Still id="AiAnimalOg" component={AiAnimalOg} width={1200} height={630} defaultProps={AI_ANIMAL_OG} />
+    <Still id="AiTravelOg" component={AiTravelOg} width={1200} height={630} defaultProps={AI_TRAVEL_OG} />
+    <Still id="AiFunnyOg" component={AiFunnyOg} width={1200} height={630} defaultProps={AI_FUNNY_OG} />
   </>
 );
 

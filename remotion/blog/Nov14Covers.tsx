@@ -18,7 +18,7 @@ const MONO = "JetBrains Mono, monospace";
 
 export type Nov14OgProps = { eyebrow: string; title: string; accent: string; subtitle: string };
 
-function Backdrop({ at }: { at: string }): React.ReactElement {
+export function Backdrop({ at }: { at: string }): React.ReactElement {
   return (
     <>
       <AbsoluteFill style={{ background: C.bg }} />
@@ -34,7 +34,7 @@ function Backdrop({ at }: { at: string }): React.ReactElement {
   );
 }
 
-function OgCopy({ eyebrow, title, accent, subtitle, width }: Nov14OgProps & { width: number }): React.ReactElement {
+export function OgCopy({ eyebrow, title, accent, subtitle, width }: Nov14OgProps & { width: number }): React.ReactElement {
   const at = title.indexOf(accent);
   return (
     <div style={{ position: "absolute", left: 80, top: 0, bottom: 0, width, display: "flex", flexDirection: "column", justifyContent: "center", gap: 18 }}>
@@ -176,7 +176,7 @@ export const AiCartoonOg: React.FC<Nov14OgProps> = (props) => (
 /* Niche OGs: AI product video, AI animal video                        */
 /* ------------------------------------------------------------------ */
 
-function PosterRow({ posters }: { posters: { src: string; label: string }[] }): React.ReactElement {
+export function PosterRow({ posters }: { posters: { src: string; label: string }[] }): React.ReactElement {
   return (
     <div style={{ position: "absolute", right: 56, top: 0, bottom: 0, display: "flex", alignItems: "center", gap: 14 }}>
       {posters.map((p, i) => (

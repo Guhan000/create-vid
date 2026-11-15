@@ -220,6 +220,11 @@ export const FACELESS_PAGE: ModePageContent = {
         note: "14 faceless faith formats with a first video for each, which passages fit a Short and which Bible translations you can read on camera.",
       },
       {
+        href: "/videos/ai-travel",
+        label: "AI travel video generator",
+        note: "Destination videos on real stock footage: why Stock suits real places, the Savannah script, and keeping prices and park rules from going stale.",
+      },
+      {
         href: "/blog/fun-facts-video-ideas",
         label: "Fun facts video ideas",
         note: "40 facts in eight lanes, from space to word origins, each with an opening line and its source, plus five viral facts that need rewording.",

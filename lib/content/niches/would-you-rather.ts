@@ -252,5 +252,10 @@ export const WOULD_YOU_RATHER: NicheEntry = {
       a: `A 30-second video in Moving image costs ${n(COST_30.movingLow)} credits, and a 60-second one ${n(COST_60.movingLow)}. Stock costs the same and works well for food and travel themes. A 30-second video every day comes to about ${n(COST_30.movingLow * 30)} credits a month.`,
     },
   ],
-  related: { blog: "would-you-rather-questions", tool: "would-you-rather-generator", mode: "/faceless-videos" },
+  related: {
+    blog: "would-you-rather-questions",
+    tool: "would-you-rather-generator",
+    mode: "/faceless-videos",
+    extra: { href: "/videos/ai-funny", kicker: "Video type", title: "AI funny video generator", body: "Skits where characters speak their own lines, mock documentaries and talking-object rants." },
+  },
 };

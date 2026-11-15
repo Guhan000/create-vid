@@ -202,6 +202,11 @@ export const AI_FILM_PAGE: ModePageContent = {
         label: "Viral hooks for Shorts",
         note: "Hook patterns with examples. The curiosity and stakes patterns suit AI films best.",
       },
+      {
+        href: "/videos/ai-funny",
+        label: "AI funny video generator",
+        note: "Comedy skits that land: about eight words a line, the punch word last, and a 30-second structure built on three beats.",
+      },
     ],
   },
   faqLead: "What to know before you make your first AI film. Still stuck? Email support@creatvid.com.",
