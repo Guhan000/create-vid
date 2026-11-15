@@ -78,7 +78,7 @@ export function NicheScript({ niche }: { niche: NicheEntry }): React.ReactElemen
         <ol className="relative flex flex-col gap-4">
           <span className="absolute bottom-6 left-[19px] top-6 w-px bg-cv-border-strong" aria-hidden />
           {script.beats.map((b, i) => (
-            <li key={b.label} className="relative flex gap-4">
+            <li key={b.time} className="relative flex gap-4">
               <span className="relative flex size-10 shrink-0 items-center justify-center rounded-full border border-cv-border-strong bg-cv-bg-elevated font-mono text-label font-bold text-cv-text-primary">
                 {i + 1}
               </span>

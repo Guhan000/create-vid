@@ -243,5 +243,10 @@ export const HISTORY: NicheEntry = {
       a: "Eras viewers half know: Rome, the Middle Ages, the 1800s, the World Wars. Viewers bring enough context that you can skip the setup and go straight to the surprising part. Obscure periods need more explaining than 60 seconds allows.",
     },
   ],
-  related: { blog: "history-video-ideas", tool: "youtube-shorts-script-generator", mode: "/faceless-videos" },
+  related: {
+    blog: "history-video-ideas",
+    tool: "youtube-shorts-script-generator",
+    mode: "/faceless-videos",
+    extra: { href: "/videos/ai-travel", kicker: "Video type", title: "AI travel video generator", body: "Present-day places on real stock footage: weekend guides, hidden gems and road trips." },
+  },
 };

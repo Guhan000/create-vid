@@ -4,7 +4,7 @@
 # lib/content/assets.ts). Output goes to remotion/blog/out/ (git-ignored);
 # upload its contents to R2 as-is.
 #
-# Usage: bash remotion/blog/render.sh [all|reddit|horror|shorts|hooks|faceless|motivation|niches-2|channel-ideas|ideas-posts|oct-11|true-crime|tiktok|oct-15|oct-16|oct-17|oct-18|oct-21|oct-22|oct-23|oct-25|oct-27|vertical-video|thumbnails|oct-29|oct-30|nov-08|nov-10|nov-11|nov-12|nov-14|nov-14b]   (default: all)
+# Usage: bash remotion/blog/render.sh [all|reddit|horror|shorts|hooks|faceless|motivation|niches-2|channel-ideas|ideas-posts|oct-11|true-crime|tiktok|oct-15|oct-16|oct-17|oct-18|oct-21|oct-22|oct-23|oct-25|oct-27|vertical-video|thumbnails|oct-29|oct-30|nov-08|nov-10|nov-11|nov-12|nov-14|nov-14b|nov-15]   (default: all)
 # Needs internet (fonts, the R2 gameplay clip) and ImageMagick `convert`.
 set -euo pipefail
 
@@ -351,6 +351,46 @@ if [[ "$WHAT" == all || "$WHAT" == nov-14b ]]; then
   convert "$TMP/product-og.png" -quality 85 "$DEST/og/niche-ai-product-video.jpg"
   npx remotion still "$ENTRY" AiAnimalOg "$TMP/animal-og.png"
   convert "$TMP/animal-og.png" -quality 85 "$DEST/og/niche-ai-animal.jpg"
+fi
+
+if [[ "$WHAT" == all || "$WHAT" == nov-15 ]]; then
+  # /videos/ai-travel and /videos/ai-funny reuse live showcase clips. Same
+  # light page copies as nov-14b, with a per-clip start: the Swiss train starts
+  # at 1.5s, past a caption slip in its first line ("this canned train ride"),
+  # and the noir parrot at 0.9s, once its first caption is fully in. Clips that
+  # aren't 9:16 (the 16:9 cowboy duel, the 4:5 skeleton) are centered on a
+  # blurred, darkened copy of themselves, so the 9:16 tiles show the whole shot.
+  web_copy_c() { # <showcase path without extension> <tools-assets path without extension> <start seconds> [pad]
+    local src="$1" out="$DEST/$2" ss="$3" vf="scale=540:-2"
+    [[ "${4:-}" == pad ]] && vf="split[a][b];[a]scale=540:960:force_original_aspect_ratio=increase,crop=540:960,boxblur=24:2,eq=brightness=-0.18[bg];[b]scale=540:-2[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2"
+    mkdir -p "$(dirname "$out")"
+    curl -sSfL "https://media.creatvid.com/assets/showcase/$src.mp4?v=1" -o "$TMP/raw.mp4"
+    # System ffmpeg: Remotion's bundled build has no blur/overlay filters.
+    ffmpeg -y -loglevel error -ss "$ss" -i "$TMP/raw.mp4" -vf "$vf" -an \
+      -c:v libx264 -crf 26 -preset slow -pix_fmt yuv420p -movflags +faststart "$out-web.mp4"
+    ffmpeg -y -loglevel error -i "$out-web.mp4" -frames:v 1 "$TMP/poster.png"
+    # Posters stay under 60 KB (playbook §6): step the quality down, then the
+    # size (the tiles show at most 260px wide), until it fits.
+    local q size
+    for size in 540 432; do
+      for q in 72 62 52; do
+        convert "$TMP/poster.png" -resize "${size}x" -quality "$q" "$out.webp"
+        if (( $(stat -c%s "$out.webp") <= 61440 )); then return 0; fi
+      done
+    done
+    echo "warning: $out.webp is still over 60 KB"
+  }
+  command -v ffmpeg >/dev/null || { echo "nov-15 needs ffmpeg on PATH (sudo apt install ffmpeg)"; exit 1; }
+  web_copy_c landing/hero/hero-stock niche/ai-travel/swiss-alps-train 1.5
+  web_copy_c landing/modes/modes-moving-portrait niche/ai-travel/great-pyramid 0.4
+  web_copy_c landing/hero/hero-ai-film niche/ai-funny/noir-parrot 0.9
+  web_copy_c landing/modes/modes-ai-film niche/ai-funny/cowboy-selfie-duel 0.4 pad
+  web_copy_c landing/results/res-film niche/ai-funny/skeleton-guest-list 0.4 pad
+  # The OG cards read the posters just cut above (--public-dir), not the R2 originals.
+  npx remotion still "$ENTRY" AiTravelOg "$TMP/travel-og.png" --public-dir="$DEST"
+  convert "$TMP/travel-og.png" -quality 85 "$DEST/og/niche-ai-travel.jpg"
+  npx remotion still "$ENTRY" AiFunnyOg "$TMP/funny-og.png" --public-dir="$DEST"
+  convert "$TMP/funny-og.png" -quality 85 "$DEST/og/niche-ai-funny.jpg"
 fi
 
 find "$DEST" -type f -newer "$ENTRY" -exec ls -lh {} \; 2>/dev/null || find "$DEST" -type f -exec ls -lh {} \;

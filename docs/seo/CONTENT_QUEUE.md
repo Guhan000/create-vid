@@ -95,6 +95,8 @@ Check here before you create any page. Add the row **when you start writing**, n
 | ai cartoon video generator | cartoon video maker, ai animation video generator, ai animated video maker, text to animation ai, ai cartoon maker | `/videos/ai-cartoon` | live |
 | ai product video generator | product video maker, ai product ad generator, product photo to video ai, ai commercial generator, ecommerce video maker | `/videos/ai-product-video` | live |
 | ai animal video generator | animal video maker, ai animal videos, ai pet video generator, ai cat video generator, funny animal video maker | `/videos/ai-animal` | live |
+| ai travel video generator | travel video maker, ai travel video maker, travel video generator, destination video maker, travel shorts maker | `/videos/ai-travel` | live |
+| ai funny video generator | funny video maker, ai comedy video generator, funny ai video maker, ai funny video maker, comedy shorts maker | `/videos/ai-funny` | live |
 
 > Generic AI-video keywords (added 2026-11-12, broad trio): "ai shorts generator" stays with `/for/youtube-shorts` (P2), so the broad niche page took "ai story video generator" instead. N32 (`/videos/ai-story`) owns the **video** intent for stories of any genre: the genre picker, the six story formats, the Tuesday Tip script and its hooks. Genre niches keep their own genre ("horror story video" → N1, kids/bedtime → N11, Bible → N7, mystery → N12); N32 only reuses their four samples, side by side. T27 keeps "ai story generator" (text); N32 links to it as its tool. T31 (`/tools/ai-video-prompt-generator`) owns "video prompt" intent: the seven-part prompt, per-model rules (from `lib/content/video-prompts.ts`, model facts from `lib/ai-clip/models.ts`), the camera-move glossary; its "Make this clip" hands off to `/dashboard/create/ai-clip?prompt=`. `/ai-clip` keeps "AI video clip generator / text to video AI". B31 (`/blog/how-to-make-ai-videos`) owns the broad how-to across all six kinds; B4 keeps the faceless-Shorts how-to, B6 the disclosure/monetization explainer (B31 only summarizes in one section and links). A future "best text to video ai" (BX6) or "how to write ai video prompts" post must not re-teach T31's seven parts: link to T31.
 
@@ -168,6 +170,8 @@ Check here before you create any page. Add the row **when you start writing**, n
 
 ---
 
+> Broad travel and comedy keywords (added 2026-11-15, user asked for generic whole-niche pages): N30 (`/videos/ai-travel`, planned as `/videos/travel`) owns "ai travel video generator" for every travel format: Stock for real places and why, the Travel genre (Auto detects it in Stock; the Genre row only shows for Moving image / AI Scenes), the Savannah script (facts checked 2026-11-15), the no-prices/nps.gov rules and six travel formats. N3 (`/videos/history`) keeps history; N30's "places with a past" format links there. N35 (`/videos/ai-funny`) owns "ai funny / ai comedy video generator": the narrated-vs-AI-Film split, the ~8-word AI Film line budget (`lib/ai-film/timing.ts`), the Thanksgiving carver mock-documentary script, Calm delivery for deadpan and six comedy formats. `/ai-film` keeps "ai skit generator"; N33 keeps cartoon comedy and the Comedy-genre Biscuit script; N20 keeps would-you-rather; B-talking-objects keeps the talking-object how-to. N35's CTA opens Faceless (`?brief=`) because the AI Film form reads no URL brief. Both reuse showcase clips as web copies (`render.sh nov-15`; the Swiss train copy starts at 1.5 s to skip a caption slip), uploaded with `bash scripts/upload-nov-15-assets.sh`.
+
 ## 2. Queues
 
 ### Niche generators: `/videos/<slug>`
@@ -205,11 +209,12 @@ Template is live (`lib/content/niches.ts`, one file per niche in `lib/content/ni
 | N27 | life-hacks | life hacks video maker | life hack shorts | | — | needs-assets |
 | N28 | health-tips | health tips video generator | health shorts maker | YMYL: disclaimer section required | — | needs-assets |
 | N29 | relationship | relationship advice video maker | dating advice shorts | | — | needs-assets |
-| N30 | travel | travel video generator | travel shorts maker | Destination facts, stock | P-pages | needs-assets |
+| N30 | ai-travel | ai travel video generator | travel video maker, destination video maker, travel shorts maker | Stock · Travel genre (Auto) · Jordan - Warm US · Social label · Window Light; places with a past → Moving image, Oil Painting; samples: hero-stock (from 1.5 s) + modes-moving-portrait web copies | YouTube Shorts ideas, N3 | live (2 reused samples) |
 | N31 | ai-product-video | ai product video generator | product video maker, ai product ad generator, product photo to video ai | AI Clip (start frame / references) · Seedance 2.0 / Kling 4.0 · AI Film tumbler script · 3D mascots; UGC only as a linked route; samples: hero-product-ad + modes-3d web copies, P1's piggy bank | /ugc-videos, /ai-clip, T31 | live (3 samples) |
 | N32 | ai-story | ai story video generator | story video maker, story to video ai | Moving image/Animated AI Scenes · genre picker · Cinematic/Digital Art · George · Subtitle box · Slow Tension; reuses the N1/N12/N7/N11 samples | B31, T27 | live (4 reused samples) |
 | N34 | ai-animal | ai animal video generator | ai pet video generator, animal video maker | AI Clip · Kling 4.0 · eye-level camera · own-pet start frame · raccoon facts script (Faceless, Facts genre); samples: hero-ai-clip + modes-ai-clip web copies, N33's cat, N5's octopus | /ai-clip, /3d-character-videos, B13 | live (4 samples) |
 | N33 | ai-cartoon | ai cartoon video generator | ai animation video generator, cartoon video maker, text to animation ai | Moving image/Animated AI Scenes · 3D Animated/Claymotion (+ Anime, Comic Book, Pixel Art, Watercolor, Paper Cutout) · Comedy genre · Will · Karaoke highlight · Tiny Bounce; samples: hero-3d + home-faceless web copies, N20 + N11 reused | B51, P1 | live (4 samples) |
+| N35 | ai-funny | ai funny video generator | ai comedy video generator, funny video maker, comedy shorts maker | Faceless · Moving image · Comedy genre · Documentary style · Callum - Steady UK (Calm) · Comic captions · Tap Dance; skits → AI Film (~8 words a line); samples: hero-ai-film, modes-ai-film, res-film web copies + N33's talking cat | /ai-film, N20, talking-objects post | live (4 reused samples) |
 
 ### Audience pages: `/for/<slug>`
 
@@ -536,3 +541,5 @@ If a day's niche page lacks samples, swap in the next `todo` blog post. Never pu
 | 2026-11-14 | `/videos/ai-cartoon` | Niche | ai cartoon video generator (N33; 2 showcase web copies + N20/N11 samples; linked from `/3d-character-videos` guides, B51 `NicheCard`, N11 and P1) |
 | 2026-11-14 | `/videos/ai-product-video` | Niche | ai product video generator (N31; AI Clip hand-off; linked from `/ai-clip` and `/ugc-videos` guides and N34) |
 | 2026-11-14 | `/videos/ai-animal` | Niche | ai animal video generator (N34; AI Clip hand-off; linked from `/ai-clip` and `/3d-character-videos` guides, N5, B13 `NicheCard` and N31) |
+| 2026-11-15 | `/videos/ai-travel` | Niche | ai travel video generator (N30; 2 showcase web copies; linked from `/faceless-videos` guides and N3) |
+| 2026-11-15 | `/videos/ai-funny` | Niche | ai funny video generator (N35; 3 AI Film showcase web copies + N33's talking cat; linked from `/ai-film` guides and N20) |
