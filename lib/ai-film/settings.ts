@@ -1,7 +1,8 @@
 /**
  * AI Film inputs (generator family `ai_film`): a prompt plus 0-3 reference
  * images becomes one stitched 30/60/90s film whose dialogue and sound all
- * come from the video model. No voiceover, no music. Stored in
+ * come from the video model. No voiceover; quality v2 films add a quiet library
+ * score under the dialogue (lib/ai-film/music.ts). Stored in
  * `video_generations.ai_film_settings`.
  */
 import {
@@ -48,6 +49,12 @@ export type AiFilmSettings = {
    * language support have none and normalize to English.
    */
   language: string;
+  /**
+   * Quality v2 background score (owner decision 2026-11-15: on by default).
+   * Only `false` turns it off; absent means on. Older plans never get music
+   * whatever this says, because music is decided when a v2 plan is made.
+   */
+  music?: boolean;
 };
 
 export const AI_FILM_QUALITIES: readonly AiFilmQuality[] = ["high", "ultra_high"];
@@ -100,5 +107,7 @@ export function normalizeAiFilmSettings(input: unknown): AiFilmSettings {
     references,
     seriesFromId,
     language: normalizeAiFilmLanguage(raw.language),
+    // Only an explicit "off" is stored, so existing settings stay identical.
+    ...(raw.music === false ? { music: false } : {}),
   };
 }

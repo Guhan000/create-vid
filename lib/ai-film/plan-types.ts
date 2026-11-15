@@ -27,7 +27,22 @@ export type AiFilmShot = {
   dialogue: AiFilmDialogue | null;
   /** Ambience, effects and group vocals for this shot. */
   sound: string;
+  /** Quality v2: text the viewer reads over this shot (a phone message, a sign); drawn by Remotion. */
+  onScreenText?: string;
+  /** Quality v2: recurring cast in this shot (names from `plan.cast`). */
+  castNames?: string[];
+  /** Quality v2: where the shot happens (an id from `plan.locations`). */
+  locationId?: string;
+  /** Quality v2: story-critical objects in the shot (ids from `plan.props`). */
+  propIds?: string[];
 };
+
+/** Quality v2: a recurring character's fixed look, an id'd place, or an id'd object. */
+export type AiFilmCastMember = { name: string; look: string };
+export type AiFilmPlace = { id: string; description: string };
+
+/** Quality v2: a reference image drawn once so a character, place or object looks the same in every shot. */
+export type AiFilmAnchor = AiFilmSheet & { kind: "cast" | "location" | "prop"; id: string };
 
 export type AiFilmPlan = {
   version: 1;
@@ -50,6 +65,25 @@ export type AiFilmPlan = {
   shots: AiFilmShot[];
   /** "model" = planned by the LLM; "fallback" = deterministic plan. */
   source: "model" | "fallback";
+  /**
+   * Quality v2 opt-in, stamped once at planning time (lib/ai-film/quality.ts).
+   * Absent on older plans, which keep the original behaviour.
+   */
+  quality?: "v2";
+  /** Quality v2: the film's emotional tone, which picks its score (lib/ai-film/music.ts). */
+  mood?: import("./music").AiFilmMusicMood;
+  /** Quality v2: the library score under the film; null = no music. Absent on older plans. */
+  music?: import("./music").AiFilmMusic | null;
+  /** Quality v2 (A4): opening text card, only when the brief asks for one. */
+  hookText?: string | null;
+  /** Quality v2 (A4): closing text over the frozen last frame, only when the brief asks for one. */
+  endCardText?: string | null;
+  /** Quality v2 (A5): continuity bible. */
+  cast?: AiFilmCastMember[];
+  locations?: AiFilmPlace[];
+  props?: AiFilmPlace[];
+  /** Quality v2 (A5): reference images drawn at planning time; [] = none drawn; absent = not tried yet. */
+  anchors?: AiFilmAnchor[];
 };
 
 export type AiFilmSheet = {

@@ -43,6 +43,7 @@ import { generateAndPersistStockSceneVideo } from "@/lib/stock-video/persist-sto
 import { prepareStoryPlan } from "@/lib/character-story/prepare";
 import { generateAndPersistStoryShot } from "@/lib/character-story/shot-video";
 import { prepareAiFilmPlan } from "@/lib/ai-film/prepare";
+import { captureServerEvent } from "@/lib/analytics/server-capture";
 import { generateAndPersistAiFilmShot } from "@/lib/ai-film/shot";
 import { generateAndStoreAiClip, persistAiClip } from "@/lib/ai-clip/generate";
 import { generateVideoScriptForGeneration as generateVideoScriptPack } from "@/lib/video-generations/generate-script";
@@ -523,6 +524,11 @@ async function runAction(request: VideoWorkflowExecutorRequest): Promise<unknown
         request.payload.renderResult,
         request.payload.durationSecs,
       );
+      // AI Film v2 quality metrics: sent only after the film is saved; never throws, at most a few seconds.
+      if (request.payload.qualityEvent) {
+        await captureServerEvent({ distinctId: request.payload.qualityEvent.distinctId, event: "ai_film_quality",
+          properties: request.payload.qualityEvent.properties });
+      }
       return { ok: true };
 
     case "get_capacity_profile":

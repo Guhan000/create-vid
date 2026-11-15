@@ -28,6 +28,8 @@ import type { AiFilmPlan, AiFilmShot } from "./plan-types";
 import { normalizeAiFilmSettings, type AiFilmSettings } from "./settings";
 import { aiFilmLanguageName, aiFilmLanguageNativeName, isEnglish } from "./language";
 import { containsSpeech, DIALOGUE_MATCH_THRESHOLD, lineMatchPercent, plansGroupVocals } from "./verify";
+import { shotPlayWindow } from "./natural-timing";
+import { isQualityV2Plan } from "./quality";
 
 /** Executor time kept for the clip transfer once the prediction finishes. */
 const TRANSFER_RESERVE_MS = 180_000;
@@ -41,7 +43,7 @@ function speakerName(speaker: string, settings: AiFilmSettings): string {
 /** The video prompt for one shot (pure; tested). */
 export function buildAiFilmShotPrompt(params: {
   shot: AiFilmShot;
-  plan: Pick<AiFilmPlan, "voiceCards">;
+  plan: Pick<AiFilmPlan, "voiceCards" | "quality">;
   settings: AiFilmSettings;
   styleLabel: string | null;
   hasReferences: boolean;
@@ -63,6 +65,8 @@ export function buildAiFilmShotPrompt(params: {
       `${name}${voice ? ` (voice: ${voice})` : ""} says${spokenIn}, ${shot.dialogue.delivery}: "${shot.dialogue.line}"`,
       ...(english ? [] : [`Spoken language: ${languageName}${nativeName ? ` (${nativeName})` : ""}. ${name} says this exact ${languageName} line word for word with native pronunciation and natural rhythm: not translated, not in English.`]),
       `The mouth moves in exact sync with the spoken words; only ${name} speaks, and says nothing else.`,
+      // Quality v2: less silent lead-in to trim (the render trims what's left).
+      ...(isQualityV2Plan(params.plan) ? [`${name} starts speaking within the first second of the shot.`] : []),
       `Sound: ${shot.sound}`,
     );
   } else {
@@ -201,8 +205,9 @@ export async function generateAndPersistAiFilmShot(params: {
       fileStem: `film-shot-${shotId}${roll ? `-r${roll}` : ""}`, jobStem: `film-shot-${shotId}:r${roll}`,
       generated, resolution,
     });
-    const verdict = judgeShotAudio(shot, await hear(stored.videoUrl, settings.language), settings.language);
-    return { request, generated, stored, verdict };
+    const heard = await hear(stored.videoUrl, settings.language);
+    const verdict = judgeShotAudio(shot, heard, settings.language);
+    return { request, generated, stored, verdict, heard };
   };
 
   let chosen = await attempt(0);
@@ -214,9 +219,16 @@ export async function generateAndPersistAiFilmShot(params: {
     if (betterAttempt(chosen.verdict, retry.verdict) === 1) chosen = retry;
   }
 
-  const { request, generated, stored, verdict } = chosen;
+  const { request, generated, stored, verdict, heard } = chosen;
   // A sound-only shot that still carries a stray voice plays at ambient level.
   const quiet = verdict.strayVoice;
+  // Quality v2: a dialogue clip plays from just before its first word to just
+  // after its last, so the model's silent lead-in never reaches the film.
+  const lastIndex = Math.max(...plan.shots.map((item) => item.index));
+  const playWindow = isQualityV2Plan(plan) && shot.dialogue && !quiet
+    // Unknown clip length: the clip is never shorter than its planned seconds.
+    ? shotPlayWindow({ clipSeconds: stored.seconds ?? shot.durationSeconds, words: heard.words, finalShot: shot.index === lastIndex })
+    : null;
   const providerMode = generated.input.mode === "speed" ? "speed" as const : undefined;
   return {
     sceneIndex: shot.index,
@@ -236,5 +248,6 @@ export async function generateAndPersistAiFilmShot(params: {
     // The film's sound IS the clips' sound: play it at full level.
     muted: quiet,
     ...(quiet ? { ambientAudio: true } : {}),
+    ...(playWindow ? { playWindow } : {}),
   };
 }

@@ -288,6 +288,35 @@ test("generate: Ultra upscales; Expressive sends upsampler off on the dialogue s
   await assert.rejects(shots.generateAndPersistAiFilmShot({ userId: "u", generationId: "g", shotIndex: 2, keyframeUrl: "" }), /keyframe/);
 });
 
+// ---------- quality v2 (A1): play windows only for v2 dialogue shots ----------
+const timed = (pairs) => ({ text: pairs.map(([word]) => word).join(" "),
+  words: pairs.map(([word, start, end]) => ({ text: word, type: "word", start, end })) });
+const BONES_LINE = [["Nobody", 2.1, 2.4], ["believed", 2.4, 2.8], ["me.", 2.8, 3.0], ["But", 3.3, 3.5], ["I", 3.5, 3.6],
+  ["kept", 3.6, 3.9], ["every", 3.9, 4.2], ["map.", 4.2, 4.6]];
+const v2Row = { ai_film_plan: { quality: "v2", voiceCards: { "ref-1": "deep raspy" }, shots: [dialogueShot, quietShot, crowdShot] } };
+
+test("generate v2: a dialogue shot plays from just before its first word; the prompt asks for a quick start", async () => {
+  resetShot([timed(BONES_LINE)], v2Row);
+  const result = await run(2);
+  assert.equal(globalThis.__shot.runs.length, 1);
+  assert.deepEqual(result.playWindow, { startSec: 1.8, endSec: 5.3, speechStartSec: 2.1, speechEndSec: 4.6 });
+  assert.match(globalThis.__shot.runs[0].input.prompt, /Bones starts speaking within the first second of the shot\./);
+  assert.equal(result.durationSeconds, 7, "billing/planned seconds unchanged");
+});
+
+test("generate v2: older plans, sound-only shots and shots with no usable words get no play window", async () => {
+  resetShot([timed(BONES_LINE)]);
+  const older = await run(2);
+  assert.equal("playWindow" in older, false, "v1 plan: untouched");
+  assert.doesNotMatch(globalThis.__shot.runs[0].input.prompt, /first second/);
+  resetShot([new Error("No speech detected in audio")], v2Row);
+  assert.equal("playWindow" in (await run(3)), false, "sound-only shot");
+  resetShot([said("aaah aaah aaah")], v2Row);
+  assert.equal("playWindow" in (await run(4)), false, "crowd shot");
+  resetShot([said("Nobody believed me. But I kept every map.")], v2Row);
+  assert.equal("playWindow" in (await run(2)), false, "zero-length word timings: play untrimmed");
+});
+
 // ---------- orchestration helpers ----------
 test("helpers: script pack, keyframe references (refs, else the sheet) and keyframe prompt", () => {
   const plan = { title: "T", synopsis: "S", voiceCards: {}, recurringSubject: "a red robot", source: "model",
@@ -420,6 +449,54 @@ test("workflow: an AI Film runs only its own steps, in order, with hard-cut exac
   assert.deepEqual(sleeps.filter((name) => name.startsWith("pace-ai-film")), ["pace-ai-film-shot-after-01"]);
 });
 
+test("workflow v2: a quality-v2 plan renders at natural length with its score; an older plan's render input has neither", async () => {
+  const v2Plan = { ...filmPlan, quality: "v2", music: { trackId: "susp-whisper", url: "https://music.test/music/quiet-clue.mp3", volume: 0.18 } };
+  const fresh = fakeWorkflow((request) => (request.action === "prepare_ai_film" ? v2Plan : happy(request)));
+  await fresh.workflow.run({ payload: filmPayload() }, fresh.step);
+  const render = fresh.actions.find((a) => a.action === "build_remotion_input").payload;
+  assert.equal(render.aiFilmNatural, true);
+  assert.equal(render.musicTrackId, "susp-whisper");
+  assert.equal(render.musicAudioUrl, "https://music.test/music/quiet-clue.mp3");
+  assert.deepEqual(render.musicSettings, { volume: 0.18, source: "library" });
+  assert.equal(render.aiFilm, true);
+  assert.equal(render.transitionPreset, "off");
+
+  const silent = fakeWorkflow((request) => (request.action === "prepare_ai_film" ? { ...v2Plan, music: null } : happy(request)));
+  await silent.workflow.run({ payload: filmPayload() }, silent.step);
+  const quietRender = silent.actions.find((a) => a.action === "build_remotion_input").payload;
+  assert.equal(quietRender.aiFilmNatural, true);
+  assert.equal(quietRender.musicAudioUrl, null, "music off: no score");
+
+  const older = fakeWorkflow(happy);
+  await older.workflow.run({ payload: filmPayload() }, older.step);
+  const oldRender = older.actions.find((a) => a.action === "build_remotion_input").payload;
+  assert.equal("aiFilmNatural" in oldRender, false);
+  assert.equal(oldRender.musicTrackId, null);
+  assert.equal(oldRender.musicSettings, null);
+});
+
+test("workflow v2 (A4/A7): texts reach the render; completion carries the quality event; older plans send neither", async () => {
+  const v2Plan = { ...filmPlan, quality: "v2", music: null, hookText: "One call changed everything", endCardText: "Who was calling? Part 2 soon",
+    shots: filmPlan.shots.map((shot, i) => (i === 1 ? { ...shot, onScreenText: "Unknown: I see you" } : shot)) };
+  const fresh = fakeWorkflow((request) => (request.action === "prepare_ai_film" ? v2Plan : happy(request)));
+  await fresh.workflow.run({ payload: filmPayload() }, fresh.step);
+  const render = fresh.actions.find((a) => a.action === "build_remotion_input").payload;
+  assert.equal(render.hookText, "One call changed everything");
+  assert.deepEqual(render.aiFilmText, { endCard: "Who was calling? Part 2 soon", messages: [{ shotIndex: 2, text: "Unknown: I see you" }] });
+  const complete = fresh.actions.find((a) => a.action === "persist_complete").payload;
+  assert.equal(complete.qualityEvent.distinctId, "u1");
+  assert.equal(complete.qualityEvent.properties.generation_id, "g1");
+  assert.equal(complete.qualityEvent.properties.quality_version, "v2");
+  assert.equal(complete.qualityEvent.properties.end_card, true);
+  assert.equal(complete.qualityEvent.properties.message_cards, 1);
+
+  const older = fakeWorkflow(happy);
+  await older.workflow.run({ payload: filmPayload() }, older.step);
+  assert.equal(older.actions.find((a) => a.action === "build_remotion_input").payload.hookText, null);
+  assert.equal("aiFilmText" in older.actions.find((a) => a.action === "build_remotion_input").payload, false);
+  assert.equal("qualityEvent" in older.actions.find((a) => a.action === "persist_complete").payload, false);
+});
+
 test("workflow: captions transcribe the final clips before the render", async () => {
   const { workflow, step, actions } = fakeWorkflow(happy);
   await workflow.run({ payload: filmPayload({ captionStyleId: "spotlight" }) }, step);
@@ -464,10 +541,15 @@ const prepMocks = {
           then(resolve) { resolve({ error: null }); } };
         return { from() { return q; } }; }`,
       "@/lib/scene-images/persist-scene-image": `export const composeStyledImagePrompt = (p) => p;
-        export async function generateAndPersistSceneImage() { globalThis.__prep.sheetCalls += 1;
+        export async function generateAndPersistSceneImage(p) { globalThis.__prep.sheetCalls += 1;
+          (globalThis.__prep.images ??= []).push(p);
           if (globalThis.__prep.sheetFails) throw new Error("Image flagged by moderation");
-          return { imageUrl: "https://sheet.png", objectKey: "s", predictionId: "p", modelId: "black-forest-labs/flux-2-max", contentType: "image/png" }; }`,
-      "./plan": `export async function planAiFilm(input) { globalThis.__prep.planInput = input; return { version: 1, title: "T", synopsis: "S", voiceCards: {},
+          if ((globalThis.__prep.failLabels ?? []).includes(p.jobLabel)) throw new Error("Image flagged by moderation");
+          const imageUrl = p.jobLabel && p.jobLabel !== "ai-film-sheet" ? "https://img.test/" + p.jobLabel + ".png" : "https://sheet.png";
+          return { imageUrl, objectKey: "s", predictionId: "p", modelId: "black-forest-labs/flux-2-max", contentType: "image/png" }; }`,
+      "./plan": `export async function planAiFilm(input) { globalThis.__prep.planInput = input;
+        if (globalThis.__prep.plan) return JSON.parse(JSON.stringify(globalThis.__prep.plan));
+        return { version: 1, title: "T", synopsis: "S", voiceCards: {},
         recurringSubject: "a red robot", sheet: null, source: "model",
         shots: [{ index: 1, durationSeconds: 15, refIds: [], keyframePrompt: "k", motionPrompt: "m", camera: "c", dialogue: null, sound: "s" },
                 { index: 2, durationSeconds: 15, refIds: [], keyframePrompt: "k", motionPrompt: "m", camera: "c", dialogue: null, sound: "s" }] }; }`,
@@ -492,6 +574,106 @@ test("prepare: plans once, draws the subject sheet, and continues without it if 
   assert.equal(globalThis.__prep.sheetCalls, 1);
   assert.equal(without.sheet, null, "film continues with no sheet");
   assert.equal(without.shots.length, 2);
+});
+
+test("prepare: quality v2 is stamped on new plans only, and the kill switch leaves them unstamped", async () => {
+  const saved = process.env.AI_FILM_QUALITY_V2;
+  try {
+    delete process.env.AI_FILM_QUALITY_V2;
+    globalThis.__prep = { updates: [], sheetCalls: 0, row: prepRow };
+    assert.equal((await prep.prepareAiFilmPlan({ generationId: "g" })).quality, "v2");
+    assert.equal(globalThis.__prep.updates[0].ai_film_plan.quality, "v2");
+
+    process.env.AI_FILM_QUALITY_V2 = "false";
+    globalThis.__prep = { updates: [], sheetCalls: 0, row: prepRow };
+    const off = await prep.prepareAiFilmPlan({ generationId: "g" });
+    assert.equal("quality" in off, false);
+
+    assert.equal(globalThis.__prep.planInput.qualityV2, undefined, "switch off: the original planner");
+    assert.equal("music" in off, false);
+
+    // v2: the planner gets qualityV2 and the plan stores its score (or null when music is off).
+    const savedMusic = process.env.MUSIC_LIBRARY_BASE_URL;
+    process.env.MUSIC_LIBRARY_BASE_URL = "https://music.test";
+    try {
+      delete process.env.AI_FILM_QUALITY_V2;
+      globalThis.__prep = { updates: [], sheetCalls: 0, row: prepRow };
+      const scored = await prep.prepareAiFilmPlan({ generationId: "g" });
+      assert.equal(globalThis.__prep.planInput.qualityV2, true);
+      assert.match(scored.music.url, /^https:\/\/music\.test\/music\//);
+      assert.equal(scored.music.volume, 0.18);
+      assert.deepEqual(globalThis.__prep.updates[0].ai_film_plan.music, scored.music, "stored with the first write");
+      globalThis.__prep = { updates: [], sheetCalls: 0,
+        row: () => ({ ...prepRow(), ai_film_settings: { references: [], music: false } }) };
+      assert.equal((await prep.prepareAiFilmPlan({ generationId: "g" })).music, null, "music switched off");
+    } finally {
+      if (savedMusic === undefined) delete process.env.MUSIC_LIBRARY_BASE_URL;
+      else process.env.MUSIC_LIBRARY_BASE_URL = savedMusic;
+    }
+
+    // An existing (older) plan is never re-stamped, even with the switch on.
+    delete process.env.AI_FILM_QUALITY_V2;
+    const older = { version: 1, title: "Old", synopsis: "S", voiceCards: {}, recurringSubject: null, sheet: null, source: "model",
+      shots: [{ index: 1, durationSeconds: 30, refIds: [], keyframePrompt: "k", motionPrompt: "m", camera: "c", dialogue: null, sound: "s" }] };
+    globalThis.__prep = { updates: [], sheetCalls: 0, stored: older, row: prepRow };
+    const kept = await prep.prepareAiFilmPlan({ generationId: "g" });
+    assert.equal("quality" in kept, false);
+    assert.equal(globalThis.__prep.updates.length, 0, "an existing plan is not rewritten");
+  } finally {
+    if (saved === undefined) delete process.env.AI_FILM_QUALITY_V2;
+    else process.env.AI_FILM_QUALITY_V2 = saved;
+  }
+});
+
+// ---------- quality v2 (A5): continuity images drawn once at planning ----------
+const biblePlan = () => ({ version: 1, title: "T", synopsis: "S", voiceCards: {}, recurringSubject: "a girl in pajamas", sheet: null, source: "model",
+  cast: [{ name: "Dana", look: "40s dispatcher, curly dark hair, navy blazer, headset" }, { name: "Lily", look: "8-year-old girl, long dark hair, pink floral pajamas" }],
+  locations: [{ id: "call-center", description: "a dim 911 call centre with blue monitors" }, { id: "hallway", description: "a dark hallway" }],
+  props: [{ id: "phone", description: "a black smartphone" }],
+  shots: [1, 2, 3, 4].map((index) => ({ index, durationSeconds: 7, refIds: [], keyframePrompt: "k", motionPrompt: "m", camera: "c", dialogue: null, sound: "s",
+    castNames: index % 2 ? ["Dana"] : ["Lily"], locationId: index % 2 ? "call-center" : "hallway", ...(index % 2 ? {} : { propIds: ["phone"] }) })) });
+
+test("prepare v2: draws cast/place/object images once (max 4), skips the old single sheet, and a failed one never fails the film", async () => {
+  const saved = process.env.AI_FILM_QUALITY_V2;
+  delete process.env.AI_FILM_QUALITY_V2;
+  try {
+    globalThis.__prep = { updates: [], sheetCalls: 0, images: [], plan: biblePlan(), failLabels: ["ai-film-anchor-prop-phone"], row: prepRow };
+    const plan = await prep.prepareAiFilmPlan({ generationId: "g" });
+    const labels = globalThis.__prep.images.map((image) => image.jobLabel);
+    assert.deepEqual(labels, ["ai-film-anchor-cast-dana", "ai-film-anchor-location-call-center", "ai-film-anchor-prop-phone", "ai-film-anchor-cast-lily"]);
+    assert.ok(!labels.includes("ai-film-sheet"), "cast sheets replace the single subject sheet");
+    assert.ok(globalThis.__prep.images.every((image) => image.assetRole === "continuity_anchor"));
+    assert.equal(globalThis.__prep.images.find((image) => image.jobLabel === "ai-film-anchor-prop-phone").aspectRatio, "1:1");
+    assert.deepEqual(plan.anchors.map((anchor) => `${anchor.kind}:${anchor.id}`), ["cast:Dana", "location:call-center", "cast:Lily"], "the flagged object is skipped");
+    assert.equal(plan.sheet, null);
+    // A retried step with the anchors already stored draws nothing again.
+    globalThis.__prep = { updates: [], sheetCalls: 0, images: [], stored: plan, row: prepRow };
+    await prep.prepareAiFilmPlan({ generationId: "g" });
+    assert.equal(globalThis.__prep.images.length, 0);
+  } finally {
+    if (saved === undefined) delete process.env.AI_FILM_QUALITY_V2;
+    else process.env.AI_FILM_QUALITY_V2 = saved;
+  }
+});
+
+test("prepare v2: user references keep identity (no cast sheets); older plans never draw anchors", async () => {
+  const saved = process.env.AI_FILM_QUALITY_V2;
+  delete process.env.AI_FILM_QUALITY_V2;
+  try {
+    globalThis.__prep = { updates: [], sheetCalls: 0, images: [], plan: biblePlan(),
+      row: () => ({ ...prepRow(), ai_film_settings: { references: [{ objectKey: "references/u/1.png", url: "https://cdn.test/1.png", role: "character", name: "Dana" }] } }) };
+    await prep.prepareAiFilmPlan({ generationId: "g" });
+    assert.ok(globalThis.__prep.images.every((image) => !image.jobLabel.startsWith("ai-film-anchor-cast")));
+    assert.ok(globalThis.__prep.images.some((image) => image.jobLabel === "ai-film-anchor-location-call-center"));
+    process.env.AI_FILM_QUALITY_V2 = "false";
+    globalThis.__prep = { updates: [], sheetCalls: 0, images: [], plan: biblePlan(), row: prepRow };
+    const older = await prep.prepareAiFilmPlan({ generationId: "g" });
+    assert.deepEqual(globalThis.__prep.images.map((image) => image.jobLabel), ["ai-film-sheet"], "switch off: only the original sheet");
+    assert.equal("anchors" in older, false);
+  } finally {
+    if (saved === undefined) delete process.env.AI_FILM_QUALITY_V2;
+    else process.env.AI_FILM_QUALITY_V2 = saved;
+  }
 });
 
 // ---------- dialogue language ----------

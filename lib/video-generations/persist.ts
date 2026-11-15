@@ -248,6 +248,7 @@ function toSceneVideo(video: SceneVideoResult): NonNullable<VideoGenerationScene
     ...(video.providerMode ? { providerMode: video.providerMode } : {}),
     ...(video.windowSeconds ? { windowSeconds: video.windowSeconds } : {}),
     ...(video.referenceImages ? { referenceImages: video.referenceImages } : {}),
+    ...(video.playWindow ? { playWindow: video.playWindow } : {}),
   };
 }
 
