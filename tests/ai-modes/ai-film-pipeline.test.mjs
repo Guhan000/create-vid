@@ -494,6 +494,33 @@ test("prepare: plans once, draws the subject sheet, and continues without it if 
   assert.equal(without.shots.length, 2);
 });
 
+test("prepare: quality v2 is stamped on new plans only, and the kill switch leaves them unstamped", async () => {
+  const saved = process.env.AI_FILM_QUALITY_V2;
+  try {
+    delete process.env.AI_FILM_QUALITY_V2;
+    globalThis.__prep = { updates: [], sheetCalls: 0, row: prepRow };
+    assert.equal((await prep.prepareAiFilmPlan({ generationId: "g" })).quality, "v2");
+    assert.equal(globalThis.__prep.updates[0].ai_film_plan.quality, "v2");
+
+    process.env.AI_FILM_QUALITY_V2 = "false";
+    globalThis.__prep = { updates: [], sheetCalls: 0, row: prepRow };
+    const off = await prep.prepareAiFilmPlan({ generationId: "g" });
+    assert.equal("quality" in off, false);
+
+    // An existing (older) plan is never re-stamped, even with the switch on.
+    delete process.env.AI_FILM_QUALITY_V2;
+    const older = { version: 1, title: "Old", synopsis: "S", voiceCards: {}, recurringSubject: null, sheet: null, source: "model",
+      shots: [{ index: 1, durationSeconds: 30, refIds: [], keyframePrompt: "k", motionPrompt: "m", camera: "c", dialogue: null, sound: "s" }] };
+    globalThis.__prep = { updates: [], sheetCalls: 0, stored: older, row: prepRow };
+    const kept = await prep.prepareAiFilmPlan({ generationId: "g" });
+    assert.equal("quality" in kept, false);
+    assert.equal(globalThis.__prep.updates.length, 0, "an existing plan is not rewritten");
+  } finally {
+    if (saved === undefined) delete process.env.AI_FILM_QUALITY_V2;
+    else process.env.AI_FILM_QUALITY_V2 = saved;
+  }
+});
+
 // ---------- dialogue language ----------
 const language = await loadScriptModule("lib/ai-film/language.ts");
 

@@ -11,6 +11,7 @@ import { getVideoStyleLabel } from "@/lib/video-styles/catalog";
 import { narratedDuration } from "@/lib/video-generations/duration";
 import { planAiFilm, type AiFilmPreviousEpisode } from "./plan";
 import type { AiFilmPlan, AiFilmSheet } from "./plan-types";
+import { aiFilmQualityV2Enabled, stampQualityVersion } from "./quality";
 import { normalizeAiFilmSettings } from "./settings";
 
 export async function prepareAiFilmPlan(params: { generationId: string }): Promise<AiFilmPlan> {
@@ -36,6 +37,8 @@ export async function prepareAiFilmPlan(params: { generationId: string }): Promi
       previous: series?.previous ?? null,
     });
     if (series && settings.seriesFromId) fresh = withSeriesContinuity(fresh, series, settings.seriesFromId, settings.references.length > 0);
+    // Quality v2 opt-in: only a brand-new plan is stamped (first writer wins below).
+    fresh = stampQualityVersion(fresh, aiFilmQualityV2Enabled());
     const { error: writeError } = await db.from("video_generations")
       .update({ ai_film_plan: fresh, title: fresh.title, current_step: "imaging" })
       .eq("id", params.generationId).is("ai_film_plan", null);

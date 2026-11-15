@@ -50,6 +50,11 @@ export type AiFilmPlan = {
   shots: AiFilmShot[];
   /** "model" = planned by the LLM; "fallback" = deterministic plan. */
   source: "model" | "fallback";
+  /**
+   * Quality v2 opt-in, stamped once at planning time (lib/ai-film/quality.ts).
+   * Absent on older plans, which keep the original behaviour.
+   */
+  quality?: "v2";
 };
 
 export type AiFilmSheet = {
