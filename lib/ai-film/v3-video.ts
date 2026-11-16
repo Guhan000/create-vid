@@ -3,7 +3,7 @@
  * tested. Only v3 plans use it.
  *
  * - **Prompt** (D1, owner 2026-11-16: one format for every clip): Pruna's own
- *   directed p-video-2-pro format, with their upsampler off:
+ *   directed p-video-2-pro format, with the turbo upsampler (owner 2026-11-16):
  *   1. "Use the provided image as the exact first frame."
  *   2. Who's who in the references.
  *   3. "One continuous shot, no cuts." and a timed timeline: the opening
@@ -43,10 +43,12 @@ function sentence(text: string): string {
 }
 
 /**
- * Every v3 clip uses Pruna's directed format (owner 2026-11-16), which is
- * already the full brief, so Pruna's own upsampler is off.
+ * Pruna's prompt upsampler for every v3 clip: turbo (owner 2026-11-16). It
+ * may reword the directed prompt; the line check after each clip catches a
+ * changed line and re-rolls once. Never "max" (it timed out at 99s in
+ * Pruna's own examples).
  */
-export const AI_FILM_V3_UPSAMPLER = "off" as const;
+export const AI_FILM_V3_UPSAMPLER = "turbo" as const;
 
 type PromptParams = {
   shot: AiFilmShot;

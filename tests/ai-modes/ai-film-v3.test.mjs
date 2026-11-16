@@ -663,8 +663,8 @@ const clipShot = (extra = {}) => ({ index: 1, durationSeconds: 10, refIds: [], k
 const clipPrompt = (extra = {}) => video.buildAiFilmV3ShotPrompt({ shot: clipShot(), plan: { voiceCards: { Sam: "gravelly male voice" }, score: "Noir jazz, muted trumpet" },
   settings: C4_SETTINGS, styleLabel: "Cinematic", referenceIds: [], speakerName: (speaker) => speaker, ...extra });
 
-test("D1 style: every v3 clip is directed with Pruna's upsampler off; silent clips too", () => {
-  assert.equal(video.AI_FILM_V3_UPSAMPLER, "off");
+test("D1 style: every v3 clip is directed with the turbo upsampler; silent clips too", () => {
+  assert.equal(video.AI_FILM_V3_UPSAMPLER, "turbo");
   const silent = clipPrompt({ shot: clipShot({ lines: undefined, dialogue: null }) });
   assert.ok(silent.split("\n").includes("One continuous shot, no cuts."));
   assert.match(silent, /Nobody speaks\./);
