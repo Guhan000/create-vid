@@ -28,7 +28,7 @@ Plan: [`../ugc-product-reference-plan.md`](../ugc-product-reference-plan.md). Al
 ```bash
 npx tsc --noEmit
 npm run lint                    # 13 design-token warnings in CaptionPickerContent.tsx / PricingPlans.tsx predate this work
-npm run test:ugc-product        # 83 product tests (6 files)
+npm run test:ugc-product        # 84 product tests (6 files)
 npm run test:video-render       # real Chromium render (product card/end card changed the composition)
 npm run test:video-script && npm run test:video-quality && npm run test:video-audio && npm run test:tooling
 for f in natural-duration presenter-pro continuity-genre v2-migrations deviation-fixes character-story captions-v2; do node tests/video-script/$f.test.mjs || break; done
@@ -151,14 +151,11 @@ npm run video-workflow:deploy
 Instances already running finish on their old steps. New steps only run for payloads with a `product`.
 
 ### 2e. Next app
-Commit on a branch, open a PR to `main` and merge. The Cloudflare git build deploys it.
+The code is pushed on branch `ugc-product-reference`. Open the PR and merge it only after 2a–2d. Merging deploys the app via the Cloudflare git build.
 ```bash
-git checkout -b ugc-product-reference
-git add -A && git commit -m "UGC product reference: creator holds or stands beside the user's product, 3D product shots"
-git push -u origin ugc-product-reference
-gh pr create --base main --title "UGC product reference" --body "See docs/ugc-product-reference-plan.md and docs/ugc-product/runbook.md"
-# after review:
-gh pr merge --merge
+gh pr create --base main --head ugc-product-reference --title "UGC product reference" \
+  --body "See docs/ugc-product-reference-plan.md and docs/ugc-product/runbook.md"
+gh pr merge ugc-product-reference --merge
 ```
 
 ### 2f. Smoke checks right after
