@@ -195,7 +195,7 @@ export async function generateAndPersistAiFilmShot(params: {
   // v3 (C4/C5): Pruna-style prompt with the film's own music, turbo always, speed/quality mode.
   const v3 = isQualityV3Plan(plan);
   const referenceIds = settings.references.filter((ref) => shot.refIds.includes(ref.id)).map((ref) => ref.id);
-  // v3: Pruna's directed (timed) format for every clip, with their upsampler off.
+  // v3: Pruna's directed (timed) format for every clip, with the turbo upsampler.
   const prompt = v3
     ? buildAiFilmV3ShotPrompt({ shot, plan, settings, styleLabel, referenceIds, speakerName: (speaker) => speakerName(speaker, settings) })
     : buildAiFilmShotPrompt({ shot, plan, settings, styleLabel, hasReferences: referenceUrls.length > 0 });

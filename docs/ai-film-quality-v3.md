@@ -18,7 +18,7 @@ The plans are in `~/.claude/plans/ai-film-quality-v3.md` (C1–C7) and `~/.claud
 | C2 | Rich FLUX.2 JSON keyframes at 2 MP, clean cutout/plate anchors, max 3 refs | built |
 | C3 | Full-length clips, end card overlay (loudness evening deferred, see below) | built |
 | C4 | Pruna-native video prompts, the model's own music (`plan.score`), `<d>[Language]` lines | built |
-| C5 | Speed (High) / quality (Ultra) mode, upsampler off (directed prompts, D1), cost tracking | built |
+| C5 | Speed (High) / quality (Ultra) mode, turbo upsampler, cost tracking | built |
 | C6 | Scene-clip experiment (flag) | replaced by D1 |
 | D1 | Scene clips: ~1 clip per 10s, 8–14s, 0–3 line exchange, never cut or drop a line, directed prompt for every clip | built |
 | D2 | Identity lock: chained keyframes, FLUX 2 Max, an anchor for every recurring character (max 8), one film look | built |
@@ -48,7 +48,7 @@ v3 is ready for an owner test on dev (V0, C1–C5, D1–D3). Turn it on in prod 
     - "6 scenes" is not treated as six objects to draw.
     - Without a count in the brief, the default applies: about one clip per 10s.
   - **No line is ever dropped or interrupted** (owner, 2026-11-16). Beyond that allowance the film simply runs longer, and each clip gets the time its lines need (still 5–14s). The story writer's word budget normally keeps it within the allowance. For a user's own long script, the form's long-script confirm lets them choose first.
-  - **Prompt format** (`lib/ai-film/v3-video.ts`, owner 2026-11-16: one format, no env switch): every v3 clip uses Pruna's timed **directed** format with their upsampler off. It runs: "0.0–0.8 seconds: opening…", each line as `Name, voice, says, delivery: <d>[Language] line</d>` plus its action, then the reaction, then camera, motion priority, visual consistency, sound design and music. The times are computed from how long each line takes to say.
+  - **Prompt format** (`lib/ai-film/v3-video.ts`, owner 2026-11-16: one format, no env switch): every v3 clip uses Pruna's timed **directed** format with the **turbo** upsampler (owner 2026-11-16). It runs: "0.0–0.8 seconds: opening…", each line as `Name, voice, says, delivery: <d>[Language] line</d>` plus its action, then the reaction, then camera, motion priority, visual consistency, sound design and music. The times are computed from how long each line takes to say.
   - **Line check:** the clip's whole exchange, in order (60% match, one re-roll as before). The script pack voiceover joins all of a clip's lines.
 - **D2, identity and look:**
   - **Chained keyframes:** first frames are drawn one after another (step ids unchanged).
@@ -83,7 +83,7 @@ v3 is ready for an owner test on dev (V0, C1–C5, D1–D3). Turn it on in prod 
   - Expressive only adds stronger delivery words.
 - **C5, mode:**
   - High is `speed` on both models. Ultra is `quality` on p-video-2-pro and `speed` on the reference model (it has no quality mode), then the usual 1080p upscale.
-  - The upsampler is `off` for every v3 clip, because the directed prompt is already the full brief (D1). There's no env override.
+  - The upsampler is `turbo` for every v3 clip (owner 2026-11-16). It may reword the prompt; the line check after each clip catches a changed line and re-rolls once. Never `max` (it timed out in Pruna's examples). There's no env override.
   - **Cost tracking (reporting only, credits unchanged):** clips record `providerMode` speed/quality; prices `768p-quality` $0.075 and `1080p-quality` $0.095; reference images at speed are priced at $0.01.
 
 **Deliberately not done:**
