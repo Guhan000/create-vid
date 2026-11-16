@@ -40,6 +40,13 @@ v3 is ready for an owner test on dev (V0, C1–C5, D1–D3). Turn it on in prod 
     - A single over-long line splits into two lines by the same speaker.
     - Too many clips merge with neighbours in the same place. Too few gain a silent reaction clip.
   - **Length:** the exact target when possible. To keep lines whole, a film may run up to +20% (at least +5s; 30s → up to 36s).
+  - **The user's own scene count is kept exactly, but only when the brief gives one.** That's a phrase ("6 scenes", "in six clips", "a 3-scene story", "4 Szenen"), scene labels ("Scene 1 … Scene 4"), or 2+ timed sections ("0–10 seconds: …").
+    - It's kept within what the length allows (every clip is 5–14s): 30s holds 3–6 scenes, 60s 5–12, 90s 7–18. Asking for 10 scenes at 30s gives 6.
+    - Both planner passes are told "EXACTLY N", and the deterministic step never merges or drops a scene to fit the default count.
+    - Too few clips back from the planner: a clip with 2+ lines splits at a line break, else a reaction clip is added.
+    - The one exception: a single scene whose lines alone need more than 14s (the video model's limit) becomes two clips.
+    - "6 scenes" is not treated as six objects to draw.
+    - Without a count in the brief, the default applies: about one clip per 10s.
   - **No line is ever dropped or interrupted** (owner, 2026-11-16). Beyond that allowance the film simply runs longer, and each clip gets the time its lines need (still 5–14s). The story writer's word budget normally keeps it within the allowance. For a user's own long script, the form's long-script confirm lets them choose first.
   - **Prompt format** (`lib/ai-film/v3-video.ts`, owner 2026-11-16: one format, no env switch): every v3 clip uses Pruna's timed **directed** format with their upsampler off. It runs: "0.0–0.8 seconds: opening…", each line as `Name, voice, says, delivery: <d>[Language] line</d>` plus its action, then the reaction, then camera, motion priority, visual consistency, sound design and music. The times are computed from how long each line takes to say.
   - **Line check:** the clip's whole exchange, in order (60% match, one re-roll as before). The script pack voiceover joins all of a clip's lines.
@@ -158,8 +165,8 @@ For each prompt, check:
 Look at `ai_film_plan.story` (the screenplay) and `shots[].keyframe` in the database.
 
 ## Tests
-- `npm run test:ai-film-v3`: 38 tests (D1 planner, never-cut, count, safety net, timing, split/merge, chain, anchors, story, prompt styles).
+- `npm run test:ai-film-v3`: 41 tests (D1 planner, never-cut, count, safety net, timing, split/merge, chain, anchors, story, prompt styles).
 - The v3 cases in `npm run test:ai-modes` (shot generation, workflow).
 - `npm run test:ai-film-render`: a real render, including the v3 full clip, the end-card overlay, and sound continuing under it.
 
-The AI suites went from 149 to 176 tests (batch 2), then 189 (D batch), with the same 7 old UI-markup failures as main. Billing (68), video, audio, render and tooling suites all pass.
+The AI suites went from 149 to 176 tests (batch 2), then 192 (D batch), with the same 7 old UI-markup failures as main. Billing (68), video, audio, render and tooling suites all pass.

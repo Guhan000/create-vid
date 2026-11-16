@@ -257,6 +257,49 @@ test("D1 sound-only films: no lines anywhere, even if the model writes some", as
   assert.match(globalThis.__openai.calls[0].messages[0].content, /NO DIALOGUE/);
 });
 
+test("Scene count: read only when the user asks (phrase, labels, timed sections); story numbers and shots-of are ignored", () => {
+  assert.equal(v3.requestedSceneCount("Make it 6 scenes: a heist gone wrong."), 6);
+  assert.equal(v3.requestedSceneCount("A heist story in six clips."), 6);
+  assert.equal(v3.requestedSceneCount("a 3-scene comedy about a dog"), 3);
+  assert.equal(v3.requestedSceneCount("Eine Geschichte in 4 Szenen."), 4);
+  assert.equal(v3.requestedSceneCount("Scene 1: the kitchen. Scene 2: the hall. Scene 3: the roof."), 3);
+  assert.equal(v3.requestedSceneCount("A 40-second horror short.\n0-10 seconds: a call.\n10-20 seconds: a whisper.\n20-30 seconds: lights.\n30-40 seconds: he turns."), 4);
+  for (const none of ["A grumpy cat becomes mayor.", "Ten skeletons dance.", "He takes two shots of whiskey.", "Three shots fired in the night.",
+    "Part 2 of the story.", "In the first 2 seconds, a hook.", "The 1990s scene was wild."]) {
+    assert.equal(v3.requestedSceneCount(none), null, none);
+  }
+  assert.equal(v3.sceneCountFor(6, 30), 6);
+  assert.equal(v3.sceneCountFor(10, 30), 6, "30s holds at most 6 scenes of 5s");
+  assert.equal(v3.sceneCountFor(2, 30), 3, "two 14s clips can't fill 30s");
+  assert.equal(v3.sceneCountFor(12, 60), 12);
+  assert.equal(v3.sceneCountFor(null, 60), null);
+});
+
+test("Scene count kept exactly: 6 scenes at 30s → 6 clips of 5s; nothing merged or dropped; prompts say EXACTLY", async () => {
+  globalThis.__openai = { calls: [], queue: [STORY(), CLIPS(Array.from({ length: 6 }, (_, i) => CLIP({ durationSeconds: 10, lines: i % 2 ? [] : [LINE("Dana", `Go ${i}.`)] })))] };
+  const plan = await v3.planAiFilmV3(input({ prompt: "A radio horror in 6 scenes.", durationSeconds: 30 }));
+  assert.equal(plan.shots.length, 6, "the default would merge to ≤ 4");
+  assert.deepEqual(plan.shots.map((shot) => shot.durationSeconds), [5, 5, 5, 5, 5, 5]);
+  assert.deepEqual(ALL_LINES(plan), ["Go 0.", "Go 2.", "Go 4."]);
+  assert.match(globalThis.__openai.calls[0].messages[0].content, /write EXACTLY 6 beats/);
+  assert.match(globalThis.__openai.calls[1].messages[0].content, /EXACTLY 6 clips/);
+  assert.deepEqual(JSON.parse(globalThis.__openai.calls[0].messages[1].content).mustKeepExactly, [], "\"6 scenes\" is structure, not six things to draw");
+  // The planner returned too few: a multi-line clip is split at a line break, then a reaction clip fills in.
+  globalThis.__openai = { calls: [], queue: [STORY(), CLIPS([CLIP({ lines: [LINE("Dana", "One."), LINE("Theo", "Two."), LINE("Dana", "Three."), LINE("Theo", "Four.")] }), CLIP()])] };
+  const few = await v3.planAiFilmV3(input({ prompt: "Scene 1: call. Scene 2: whisper. Scene 3: shadow. Scene 4: turn.", durationSeconds: 40 }));
+  assert.equal(few.shots.length, 4);
+  assert.deepEqual(ALL_LINES(few), ["One.", "Two.", "Three.", "Four."]);
+  assert.equal(sum(few.shots), 40);
+});
+
+test("Scene count default unchanged: without a count in the brief, the same clips still merge to about one per 10s", async () => {
+  globalThis.__openai = { calls: [], queue: [STORY(), CLIPS(Array.from({ length: 6 }, (_, i) => CLIP({ durationSeconds: 5, lines: i % 2 ? [] : [LINE("Dana", `Go ${i}.`)] })))] };
+  const plan = await v3.planAiFilmV3(input({ prompt: "A radio horror.", durationSeconds: 30 }));
+  assert.ok(plan.shots.length <= 4);
+  assert.deepEqual(ALL_LINES(plan), ["Go 0.", "Go 2.", "Go 4."]);
+  assert.match(globalThis.__openai.calls[0].messages[0].content, /Write 3 beats/);
+});
+
 test("D1 timing: ~1 clip per 10s; a clip's need covers every line, pauses, opening and reaction; never past +5s", () => {
   assert.deepEqual(timing.clipCountRange(30), { min: 3, max: 4, suggested: 3 });
   assert.deepEqual(timing.clipCountRange(60), { min: 5, max: 9, suggested: 6 });
