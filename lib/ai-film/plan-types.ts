@@ -11,6 +11,8 @@ export type AiFilmDialogue = {
   line: string;
   /** Delivery cue appended to the prompt ("whispered, tense"). */
   delivery: string;
+  /** Quality v3 scene clips (D1): what the speaker does while or right after saying it. */
+  action?: string;
 };
 
 export type AiFilmShot = {
@@ -41,6 +43,16 @@ export type AiFilmShot = {
    * logs and older readers.
    */
   keyframe?: AiFilmKeyframeSpec;
+  /**
+   * Quality v3 scene clips (D1): the whole exchange in this clip, in order.
+   * Several speakers may talk in one clip. `dialogue` keeps the first line
+   * for older readers. Absent on one-line shots.
+   */
+  lines?: AiFilmDialogue[];
+  /** Quality v3 scene clips (D1): what happens before the first line. */
+  opening?: string;
+  /** Quality v3 scene clips (D1): the visible reaction that ends the clip. */
+  closing?: string;
 };
 
 /** Quality v3 (C2): a FLUX.2 structured still, "grand and rich, never minimal". */
@@ -117,6 +129,8 @@ export type AiFilmPlan = {
   score?: string;
   /** Quality v3 (C2): the chosen visual style's image direction, added to every keyframe (from the style catalog). */
   styleDirection?: string;
+  /** Quality v3 (D2): ONE film look (style, palette, lens, light) used word for word in every keyframe. */
+  look?: string;
 };
 
 /** Quality v3 (C1): the story writer's output (pass 1 of planning). */
@@ -130,6 +144,8 @@ export type AiFilmStory = {
     /** Spoken lines in order; the user's own lines are kept word for word. */
     lines: Array<{ speaker: string; line: string; delivery: string }>;
     onScreenText: string;
+    /** D3: the visible reaction that closes the beat. */
+    reaction?: string;
   }>;
 };
 

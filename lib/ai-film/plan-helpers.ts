@@ -5,19 +5,25 @@
 import type { VideoScriptPack } from "@/lib/video-script/types";
 import type { VideoGenerationScene } from "@/lib/types/database";
 import { isEnglish } from "./language";
-import type { AiFilmPlan, AiFilmShot } from "./plan-types";
+import type { AiFilmDialogue, AiFilmPlan, AiFilmShot } from "./plan-types";
 import type { AiFilmSettings } from "./settings";
 import { isQualityV2Plan, isQualityV3Plan } from "./quality";
-import { aiFilmV2ContinuityText, aiFilmV2KeyframeImages, aiFilmV3KeyframeImages } from "./continuity";
+import { aiFilmV2ContinuityText, aiFilmV2KeyframeImages, aiFilmV3KeyframeImages, type AiFilmKeyframeChain } from "./continuity";
+
+/** Every line spoken in a shot, in order: a v3 scene clip's exchange, else its one line (older plans). */
+export function aiFilmShotLines(shot: Pick<AiFilmShot, "lines" | "dialogue">): AiFilmDialogue[] {
+  if (shot.lines?.length) return shot.lines;
+  return shot.dialogue ? [shot.dialogue] : [];
+}
 
 /** The plan as a script pack, so the shared scene persistence can store it. */
 export function aiFilmScriptPack(plan: AiFilmPlan): VideoScriptPack {
   return {
     title: plan.title,
-    fullVoiceoverScript: plan.shots.flatMap((shot) => (shot.dialogue ? [shot.dialogue.line] : [])).join(" "),
+    fullVoiceoverScript: plan.shots.flatMap((shot) => aiFilmShotLines(shot).map((line) => line.line)).join(" "),
     scenes: plan.shots.map((shot) => ({
       index: shot.index,
-      voiceover: shot.dialogue?.line ?? "",
+      voiceover: aiFilmShotLines(shot).map((line) => line.line).join(" "),
       imagePrompt: shot.keyframePrompt,
       videoPrompt: shot.motionPrompt,
     })),
@@ -38,9 +44,9 @@ function seriesImages(plan: AiFilmPlan): string[] {
  * Images that condition a shot's keyframe: its references; else the
  * recurring-subject sheet, then (next episode) frames of the returning cast.
  */
-export function aiFilmKeyframeReferences(shot: AiFilmShot, plan: AiFilmPlan, settings: AiFilmSettings): string[] {
-  // Quality v3: the shot's references + cast/place/object images (at most 3).
-  if (isQualityV3Plan(plan)) return aiFilmV3KeyframeImages(shot, plan, settings).map((image) => image.url);
+export function aiFilmKeyframeReferences(shot: AiFilmShot, plan: AiFilmPlan, settings: AiFilmSettings, chain?: AiFilmKeyframeChain): string[] {
+  // Quality v3: the previous frame (D2 chain) + references + cast/place/object images (at most 4).
+  if (isQualityV3Plan(plan)) return aiFilmV3KeyframeImages(shot, plan, settings, chain).map((image) => image.url);
   // Quality v2: references + the shot's cast/place/object anchors (null = original logic).
   const v2Images = aiFilmV2KeyframeImages(shot, plan, settings);
   if (v2Images) return v2Images.map((image) => image.url);
@@ -50,8 +56,8 @@ export function aiFilmKeyframeReferences(shot: AiFilmShot, plan: AiFilmPlan, set
 }
 
 /** Keyframe image prompt: the planned frame plus who the reference images are. */
-export function aiFilmKeyframePrompt(shot: AiFilmShot, plan: AiFilmPlan, settings: AiFilmSettings): string {
-  if (isQualityV3Plan(plan)) return aiFilmV3KeyframePrompt(shot, plan, settings);
+export function aiFilmKeyframePrompt(shot: AiFilmShot, plan: AiFilmPlan, settings: AiFilmSettings, chain?: AiFilmKeyframeChain): string {
+  if (isQualityV3Plan(plan)) return aiFilmV3KeyframePrompt(shot, plan, settings, chain);
   const refs = settings.references.filter((ref) => shot.refIds.includes(ref.id));
   const lines = [shot.keyframePrompt];
   const v2Images = aiFilmV2KeyframeImages(shot, plan, settings);
@@ -84,8 +90,16 @@ export function aiFilmKeyframePrompt(shot: AiFilmShot, plan: AiFilmPlan, setting
 }
 
 // ---------- quality v3 (C2): rich structured keyframes ----------
+/** D6: the quality line every v3 first frame carries (from the parrot showcase still). */
+export const AI_FILM_V3_IMAGE_QUALITY = "ultra-detailed and razor sharp, well exposed, one clear subject in focus, cinematic depth";
+
 /** FLUX 2 output size for v3 keyframes (Pruna's example first frames are ~2.4 MP). */
 export const AI_FILM_V3_KEYFRAME_RESOLUTION = "2 MP";
+
+/** Image model for a film's first frames and anchors: FLUX 2 Max for v3 (owner 2026-11-16), else by quality as before. */
+export function aiFilmKeyframeModel(plan: Pick<AiFilmPlan, "quality">, quality: AiFilmSettings["quality"]): "black-forest-labs/flux-2-pro" | "black-forest-labs/flux-2-max" {
+  return isQualityV3Plan(plan) ? "black-forest-labs/flux-2-max" : aiFilmImageModel(quality);
+}
 
 /**
  * The v3 keyframe prompt: the planner's structured still as FLUX.2 JSON
@@ -94,9 +108,16 @@ export const AI_FILM_V3_KEYFRAME_RESOLUTION = "2 MP";
  * It's sent as-is: the generic wrapper (minimal frames, caption room,
  * "bright, vivid") is not added for v3.
  */
-export function aiFilmV3KeyframePrompt(shot: AiFilmShot, plan: AiFilmPlan, settings: AiFilmSettings): string {
+export function aiFilmV3KeyframePrompt(shot: AiFilmShot, plan: AiFilmPlan, settings: AiFilmSettings, chain: AiFilmKeyframeChain = {}): string {
   const body: Record<string, unknown> = shot.keyframe ? { ...shot.keyframe } : { scene: shot.keyframePrompt };
-  const images = aiFilmV3KeyframeImages(shot, plan, settings);
+  // D2: one film look, word for word, in every frame.
+  if (plan.look) body.style = plan.look;
+  // D6: the parrot frame's quality line: sharp, well exposed, one clear focus.
+  body.image_quality = AI_FILM_V3_IMAGE_QUALITY;
+  const images = aiFilmV3KeyframeImages(shot, plan, settings, chain);
+  if (chain.previousKeyframeUrl) {
+    body.edit_from_image_1 = "Image 1 is the previous shot of this same scene. Keep the exact place, set dressing, lighting, every person's face, hair, body and clothing, and the art style. Change only the camera framing, poses, expressions and action to match this description.";
+  }
   if (images.length) {
     body.reference_images = `${images.map((image, i) => `image ${i + 1} is ${image.label}`).join("; ")}. Keep each one's exact look (face, hair, outfit, materials, layout and colors); take pose, action and composition from this description.`;
   }

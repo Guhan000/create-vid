@@ -19,6 +19,8 @@ import type { AiFilmSettings } from "./settings";
 
 /** Most anchors drawn per film (owner approved ~2-4 extra images). */
 export const MAX_AI_FILM_ANCHORS = 4;
+/** v3 (D2): every recurring character gets an anchor (no character cap), plus places and objects. */
+export const MAX_V3_ANCHORS = 8;
 /** Most reference images per keyframe (FLUX 2 accepts 8; fewer keep identity sharp). */
 export const MAX_KEYFRAME_REFERENCES = 4;
 
@@ -82,6 +84,9 @@ export function aiFilmAnchorCandidates(plan: Pick<AiFilmPlan, "quality" | "shots
       : `Reference photo of ${item.description}. The whole object is centered and sharp on a plain neutral background with soft, even light. No people, no text, labels or logos.`,
   }));
 
+  // v3 (D2): every recurring character first (never capped out by a place or
+  // object), then places, then objects, up to 8 images.
+  if (v3) return [...cast, ...locations, ...props].slice(0, MAX_V3_ANCHORS);
   const picked: AiFilmAnchorCandidate[] = [];
   for (let round = 0; picked.length < MAX_AI_FILM_ANCHORS; round += 1) {
     const row: Array<AiFilmAnchorCandidate | undefined> = [cast[round], locations[round], props[round]];
@@ -137,8 +142,29 @@ export function aiFilmV2ContinuityText(shot: AiFilmShot, plan: AiFilmPlan): stri
 }
 
 // ---------- quality v3 (C2) ----------
-/** Most reference images per v3 keyframe (identity stays sharp with fewer). */
-export const MAX_V3_KEYFRAME_REFERENCES = 3;
+/** Most reference images per v3 keyframe (identity stays sharp with few; D2 allows the chained shot + 3). */
+export const MAX_V3_KEYFRAME_REFERENCES = 4;
+
+/**
+ * D2 keyframe chaining: a clip in the same place as the one before is made by
+ * EDITING that clip's first frame, so the room, the light and the people
+ * carry over. A clip in a new place takes the film's first frame only as a
+ * style reference (its look, not its content).
+ */
+export type AiFilmKeyframeChain = { previousKeyframeUrl?: string | null; styleReferenceUrl?: string | null };
+
+/** The chain for clip i, given the first frames already made for the clips before it (pure; tested). */
+export function aiFilmKeyframeChain(shots: ReadonlyArray<Pick<AiFilmShot, "locationId">>, index: number,
+  madeUrls: ReadonlyArray<string | null | undefined>): AiFilmKeyframeChain {
+  if (index <= 0) return {};
+  const previous = shots[index - 1];
+  const current = shots[index];
+  const samePlace = !current.locationId || !previous.locationId || current.locationId === previous.locationId;
+  const previousUrl = madeUrls[index - 1];
+  if (samePlace && previousUrl?.startsWith("https://")) return { previousKeyframeUrl: previousUrl };
+  const first = madeUrls[0];
+  return first?.startsWith("https://") ? { styleReferenceUrl: first } : {};
+}
 
 /**
  * The reference images for a v3 keyframe, in order, with what each one is:
@@ -147,12 +173,15 @@ export const MAX_V3_KEYFRAME_REFERENCES = 3;
  * - the shot's cast cutouts, location plate and object images.
  * At most 3. Empty when there is nothing to use.
  */
-export function aiFilmV3KeyframeImages(shot: AiFilmShot, plan: AiFilmPlan, settings: AiFilmSettings): AiFilmKeyframeImage[] {
+export function aiFilmV3KeyframeImages(shot: AiFilmShot, plan: AiFilmPlan, settings: AiFilmSettings,
+  chain: AiFilmKeyframeChain = {}): AiFilmKeyframeImage[] {
   if (!isQualityV3Plan(plan)) return [];
   const images: AiFilmKeyframeImage[] = [];
   const add = (url: string | undefined | null, label: string) => {
     if (url && url.startsWith("https://") && !images.some((image) => image.url === url)) images.push({ url, label });
   };
+  // D2: the previous clip's first frame comes first: this frame is an edit of it.
+  if (chain.previousKeyframeUrl) add(chain.previousKeyframeUrl, "the previous shot of this same scene (same place, light, people, faces, clothing and art style)");
   const anchorFor = (kind: AiFilmAnchor["kind"], id: string) => (plan.anchors ?? []).find((anchor) => anchor.kind === kind && anchor.id === id)?.imageUrl;
   const refs = settings.references.filter((ref) => shot.refIds.includes(ref.id));
   for (const ref of refs) add(ref.url, `${ref.name || `the ${ref.role}`} (${ref.role})`);
@@ -160,7 +189,9 @@ export function aiFilmV3KeyframeImages(shot: AiFilmShot, plan: AiFilmPlan, setti
     for (const url of (plan.series?.images ?? []).slice(0, 2)) add(url, "a returning character from the previous episode (same face, body, colors and clothing)");
   }
   for (const name of shot.castNames ?? []) add(anchorFor("cast", name), `${name} (full-body reference)`);
-  if (shot.locationId) add(anchorFor("location", shot.locationId), `the ${shot.locationId} location (same layout, set dressing, colors and light)`);
+  // A chained frame already carries the place; a new place gets its plate and the film's look.
+  if (!chain.previousKeyframeUrl && shot.locationId) add(anchorFor("location", shot.locationId), `the ${shot.locationId} location (same layout, set dressing, colors and light)`);
+  if (!chain.previousKeyframeUrl && chain.styleReferenceUrl) add(chain.styleReferenceUrl, "the film's look: match its art style, color palette and lighting, not its content");
   for (const id of shot.propIds ?? []) add(anchorFor("prop", id), `the ${id} (exactly this object)`);
   return images.slice(0, MAX_V3_KEYFRAME_REFERENCES);
 }

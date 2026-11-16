@@ -1,6 +1,6 @@
 # AI Film quality v3: runbook
 
-The plan is in `~/.claude/plans/ai-film-quality-v3.md`, and v2's runbook is `docs/ai-film-quality-v2.md`. This covers AI Film only. Other modes, credits and the database are unchanged.
+The plans are in `~/.claude/plans/ai-film-quality-v3.md` (C1–C7) and `~/.claude/plans/ai-film-quality-d.md` (D1–D7), and v2's runbook is `docs/ai-film-quality-v2.md`. This covers AI Film only. Other modes, credits and the database are unchanged.
 
 ## Switch and safety
 - **`AI_FILM_QUALITY_V3=true`** plans NEW films as v3. It's off by default (unset means off). With it off, new films plan as v2 exactly as in prod today.
@@ -18,11 +18,45 @@ The plan is in `~/.claude/plans/ai-film-quality-v3.md`, and v2's runbook is `doc
 | C2 | Rich FLUX.2 JSON keyframes at 2 MP, clean cutout/plate anchors, max 3 refs | built |
 | C3 | Full-length clips, end card overlay (loudness evening deferred, see below) | built |
 | C4 | Pruna-native video prompts, the model's own music (`plan.score`), `<d>[Language]` lines | built |
-| C5 | Speed (High) / quality (Ultra) mode, turbo always, cost tracking | built |
-| C6 | Scene-clip experiment (flag) | later |
-| C7 | Full verification + owner checks + deploy | after C3–C5 |
+| C5 | Speed (High) / quality (Ultra) mode, upsampler off (directed prompts, D1), cost tracking | built |
+| C6 | Scene-clip experiment (flag) | replaced by D1 |
+| D1 | Scene clips: ~1 clip per 10s, 8–14s, 0–3 line exchange, never cut or drop a line, directed prompt for every clip | built |
+| D2 | Identity lock: chained keyframes, FLUX 2 Max, an anchor for every recurring character (max 8), one film look | built |
+| D3 | Story size: places by length, cast up to 6, timed sections → clips, no meta text in the story | built |
+| D4 | Motion line in every clip prompt; camera/sound stated once; production notes stripped from action | built |
+| D5 | Native 1080p clips | not built: owner kept High at speed @768p, Ultra at quality + upscale |
+| D6 | Readable frames: ≤ 2 detailed people (extras folded into the background), quality line, FLUX 2 Max | built |
+| D7 | Keyframe vision QA | later, if needed |
+| C7 | Full verification + owner checks + deploy | next |
 
-v3 is complete for an owner test on dev (V0, C1–C5). Turn it on in prod only after the dev check in C7.
+v3 is ready for an owner test on dev (V0, C1–C5, D1–D3). Turn it on in prod only after the dev check in C7.
+
+## What the D batch does (v3 films only)
+- **D1, scene clips** (`lib/ai-film/v3-plan.ts`, `v3-timing.ts`):
+  - **Story writer:** about one beat per 10s (30s → 3, 60s → 6, 90s → 9). Each beat is a mini-scene: an opening action, 0–3 lines, and a visible reaction.
+  - **Clip planner:** one clip per beat. Each clip is one continuous shot of 8–14s carrying the whole exchange, with several speakers allowed. The planner writes `opening`, `lines[]` (each with speaker, delivery and action) and `closing`. `dialogue` is kept as `lines[0]` for older readers.
+  - **Lines are never cut mid-sentence.**
+    - A clip whose lines can't fit 14s splits at a line break.
+    - A single over-long line splits into two lines by the same speaker.
+    - Too many clips merge with neighbours in the same place. Too few gain a silent reaction clip.
+  - **Length:** the exact target when possible. To keep lines whole, a film may run up to +20% (at least +5s; 30s → up to 36s).
+  - **No line is ever dropped or interrupted** (owner, 2026-11-16). Beyond that allowance the film simply runs longer, and each clip gets the time its lines need (still 5–14s). The story writer's word budget normally keeps it within the allowance. For a user's own long script, the form's long-script confirm lets them choose first.
+  - **Prompt format** (`lib/ai-film/v3-video.ts`, owner 2026-11-16: one format, no env switch): every v3 clip uses Pruna's timed **directed** format with their upsampler off. It runs: "0.0–0.8 seconds: opening…", each line as `Name, voice, says, delivery: <d>[Language] line</d>` plus its action, then the reaction, then camera, motion priority, visual consistency, sound design and music. The times are computed from how long each line takes to say.
+  - **Line check:** the clip's whole exchange, in order (60% match, one re-roll as before). The script pack voiceover joins all of a clip's lines.
+- **D2, identity and look:**
+  - **Chained keyframes:** first frames are drawn one after another (step ids unchanged).
+    - Same place as the previous clip, or no place given: image 1 is the previous frame, with an "edit from image 1" instruction. The location plate is skipped.
+    - New place: the location plate plus the film's first frame as a style reference.
+    - Up to 4 references per keyframe. A missing frame never breaks the film; that clip is drawn without the chain.
+  - **FLUX 2 Max** for v3 keyframes and anchors on both tiers. Older plans keep Pro for High and Max for Ultra.
+  - **Anchors:** every recurring character first, never capped out by a place or object, then places, then objects, up to 8 images. They're drawn two at a time to stay inside the 10-minute prepare step. v2 keeps its cap of 4.
+  - **One look:** the story writer picks `plan.look` (style, palette, lens, light). It's used word for word as every keyframe's `style` and in anchor prompts.
+- **D3, story size and shape:**
+  - Places: 30s → 1, 60s → up to 2, 90s → up to 3.
+  - Cast: every character who is seen or heard, including late reveals, up to 6.
+  - Timed sections in a brief ("0–7 seconds…") become one beat each.
+  - Production notes (subtitles, durations, style, format) are never copied into actions or lines.
+  - Each keyframe describes at most 2 people in detail; anyone else appears briefly in the background.
 
 ## What batch 2 does (v3 films only)
 - **C3, full clips:**
@@ -42,8 +76,7 @@ v3 is complete for an owner test on dev (V0, C1–C5). Turn it on in prod only a
   - Expressive only adds stronger delivery words.
 - **C5, mode:**
   - High is `speed` on both models. Ultra is `quality` on p-video-2-pro and `speed` on the reference model (it has no quality mode), then the usual 1080p upscale.
-  - `AI_FILM_VIDEO_MODE` (cost|speed|quality) overrides it for testing.
-  - The upsampler is `turbo` for every v3 shot.
+  - The upsampler is `off` for every v3 clip, because the directed prompt is already the full brief (D1). There's no env override.
   - **Cost tracking (reporting only, credits unchanged):** clips record `providerMode` speed/quality; prices `768p-quality` $0.075 and `1080p-quality` $0.095; reference images at speed are priced at $0.01.
 
 **Deliberately not done:**
@@ -76,6 +109,19 @@ v3 is complete for an owner test on dev (V0, C1–C5). Turn it on in prod only a
   - v2's "may end early" hint is hidden.
 - **Auto length** reads lengths in many languages (60 Sekunden, 90 segundos, une minute…) for AI Film only. It ignores story time ("first 2 seconds") and decades ("1990s"), and the longest length wins.
 
+## What D4 and D6 add (v3 films only)
+- **D4, motion and clean prompts:**
+  - Every clip prompt carries one positive motion line: "Lively, natural movement throughout: full-body gestures, expressive faces, the characters keep reacting and moving between lines." In the directed format it's the "Motion priority" section.
+  - Camera and sound are stated once, by the builder. "Camera: …" or "Sound: …" sentences inside a shot's action are left out.
+  - Production notes are removed from the story and the clip text, so they never reach a frame or a clip:
+    - subtitle and caption instructions
+    - "Duration: 7 seconds"
+    - camera, sound, music and style lines
+  - A timecode prefix such as "0–7 seconds:" is dropped, and the story after it stays.
+- **D6, readable frames:**
+  - Each first frame keeps at most 2 detailed subjects. Anyone else is still in the frame, as a brief "also present, further back" mention in the background.
+  - Every v3 frame has `image_quality`: "ultra-detailed and razor sharp, well exposed, one clear subject in focus, cinematic depth" (the parrot still's line).
+
 ## Deploy for a dev test (batches 1 + 2)
 Order matters: the Remotion bundle must know the new end-card overlay before any v3 film renders.
 1. `npm run remotion:lambda:deploy-site`
@@ -84,7 +130,16 @@ Order matters: the Remotion bundle must know the new end-card overlay before any
 4. Deploy the app.
 5. Set `AI_FILM_QUALITY_V3=true` on the dev executor and the dev app.
 
-Optional: `AI_FILM_VIDEO_MODE=cost|speed|quality` to compare modes on one prompt.
+The only switch is `AI_FILM_QUALITY_V3`; there are no other v3 env settings.
+
+D-batch re-test: the same three prompts (Behind the Closet 30s, Forty-Three Unsent 30s, Mayor Whiskers 60s). Compare side by side:
+- the number and length of clips (30s → ~3 clips of ~10s)
+- every line whole (no "…")
+- Emma and Mr. Bell keeping one face
+- the cat keeping its color
+- no subtitle or duration text in the story
+
+Note: keyframes now run one after another, so the imaging stage takes longer (about 30–60s per clip, with fewer clips).
 
 ## Dev checks
 For each prompt, check:
@@ -103,8 +158,8 @@ For each prompt, check:
 Look at `ai_film_plan.story` (the screenplay) and `shots[].keyframe` in the database.
 
 ## Tests
-- `npm run test:ai-film-v3`: 25 tests.
+- `npm run test:ai-film-v3`: 38 tests (D1 planner, never-cut, count, safety net, timing, split/merge, chain, anchors, story, prompt styles).
 - The v3 cases in `npm run test:ai-modes` (shot generation, workflow).
 - `npm run test:ai-film-render`: a real render, including the v3 full clip, the end-card overlay, and sound continuing under it.
 
-The AI suites went from 149 to 176 tests, with the same 7 old UI-markup failures as main. Billing (68), video, audio, render and tooling suites all pass.
+The AI suites went from 149 to 176 tests (batch 2), then 189 (D batch), with the same 7 old UI-markup failures as main. Billing (68), video, audio, render and tooling suites all pass.

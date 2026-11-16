@@ -113,7 +113,7 @@ import { prepareAiFilmPlan } from "@/lib/ai-film/prepare";
 import { generateAndPersistAiFilmShot } from "@/lib/ai-film/shot";
 import {
   aiFilmCaptionLocale,
-  aiFilmImageModel,
+  aiFilmKeyframeModel,
   aiFilmKeyframePrompt,
   aiFilmPlanLanguage,
   AI_FILM_V3_KEYFRAME_RESOLUTION,
@@ -124,6 +124,7 @@ import {
   EMPTY_TRANSCRIPT,
 } from "@/lib/ai-film/plan-helpers";
 import { aiFilmQualityVersion, isQualityV3Plan } from "@/lib/ai-film/quality";
+import { aiFilmKeyframeChain, type AiFilmKeyframeChain } from "@/lib/ai-film/continuity";
 import { captureServerEvent } from "@/lib/analytics/server-capture";
 import {
   markGenerationFailed,
@@ -424,8 +425,8 @@ async function runAiFilmWithInngest(payload: AiFilmWorkflowPayload, step: GetSte
     if (!shot) throw new NonRetriableError(`AI Film shot ${index} is missing from the plan.`);
     return shot;
   };
-  const images: SceneImageResult[] = await inReplicateBatches(script.scenes, (scene) => {
-    const shot = shotFor(scene.index);
+  const keyframeStep = (index: number, chain?: AiFilmKeyframeChain) => {
+    const shot = shotFor(index);
     return step.run(`generate-ai-film-keyframe-shot-${String(shot.index).padStart(2, "0")}`,
       (): Promise<SceneImageResult> => guard(() => generateAndPersistSceneImage({
         userId,
@@ -433,15 +434,25 @@ async function runAiFilmWithInngest(payload: AiFilmWorkflowPayload, step: GetSte
         sceneIndex: shot.index,
         // v3: the structured keyframe is sent as-is, at 2 MP; older plans unchanged.
         prompt: isQualityV3Plan(plan)
-          ? aiFilmKeyframePrompt(shot, plan, settings)
+          ? aiFilmKeyframePrompt(shot, plan, settings, chain)
           : composeStyledImagePrompt(aiFilmKeyframePrompt(shot, plan, settings), payload.videoStyle),
         aspectRatio: aspect,
-        imageModelId: aiFilmImageModel(settings.quality),
-        referenceImages: aiFilmKeyframeReferences(shot, plan, settings),
+        imageModelId: aiFilmKeyframeModel(plan, settings.quality),
+        referenceImages: aiFilmKeyframeReferences(shot, plan, settings, chain),
         pipelineVersion: 2,
         ...(isQualityV3Plan(plan) ? { fluxResolution: AI_FILM_V3_KEYFRAME_RESOLUTION } : {}),
       }), toNonRetriableImageError));
-  });
+  };
+  let images: SceneImageResult[];
+  if (isQualityV3Plan(plan)) {
+    // v3 (D2): one after another, each frame edited from the previous one in the same place.
+    images = [];
+    for (const [i, scene] of script.scenes.entries()) {
+      images.push(await keyframeStep(scene.index, aiFilmKeyframeChain(plan.shots, i, images.map((image) => image.imageUrl))));
+    }
+  } else {
+    images = await inReplicateBatches(script.scenes, (scene) => keyframeStep(scene.index));
+  }
   await step.run("persist-ai-film-keyframes-and-mark-videoing", () =>
     persistImagesAndStartVideoing(generationId, script, images));
 

@@ -304,7 +304,8 @@ export function bibleId(value: unknown): string {
 export type Bible = { cast: AiFilmCastMember[]; locations: AiFilmPlace[]; props: AiFilmPlace[] };
 
 /** The planner's cast / places / objects, cleaned and capped (3 cast, 4 places, 3 objects). */
-export function parseBible(raw: { cast?: unknown; locations?: unknown; props?: unknown }): Bible {
+export function parseBible(raw: { cast?: unknown; locations?: unknown; props?: unknown },
+  limits: { cast: number; locations: number; props: number } = { cast: 3, locations: 4, props: 3 }): Bible {
   const cast: AiFilmCastMember[] = [];
   for (const item of Array.isArray(raw.cast) ? raw.cast : []) {
     const entry = (item ?? {}) as { name?: unknown; look?: unknown };
@@ -322,7 +323,7 @@ export function parseBible(raw: { cast?: unknown; locations?: unknown; props?: u
     }
     return out.slice(0, max);
   };
-  return { cast: cast.slice(0, 3), locations: places(raw.locations, 4), props: places(raw.props, 3) };
+  return { cast: cast.slice(0, limits.cast), locations: places(raw.locations, limits.locations), props: places(raw.props, limits.props) };
 }
 
 /** A shot's v2 fields, kept only when they point at the bible (unknown names/ids are dropped). */

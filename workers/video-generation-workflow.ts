@@ -4,7 +4,7 @@ import { storyCastLine, storySheetUrls, storyShotFor } from "../lib/character-st
 import type { PersistedStoryPlan } from "../lib/character-story/prepare";
 import {
   aiFilmCaptionLocale,
-  aiFilmImageModel,
+  aiFilmKeyframeModel,
   aiFilmKeyframePrompt,
   aiFilmPlanLanguage,
   AI_FILM_V3_KEYFRAME_RESOLUTION,
@@ -16,6 +16,7 @@ import {
 } from "../lib/ai-film/plan-helpers";
 import type { AiFilmPlan } from "../lib/ai-film/plan-types";
 import { aiFilmQualityVersion, isQualityV3Plan } from "../lib/ai-film/quality";
+import { aiFilmKeyframeChain, type AiFilmKeyframeChain } from "../lib/ai-film/continuity";
 import {
   isAiWorkflowPayload,
   type AiClipWorkflowPayload,
@@ -1482,8 +1483,8 @@ async function runAiFilm(params: {
     return shot;
   };
 
-  const images = await inReplicateBatches(script.scenes, (scene) => {
-    const shot = shotFor(scene.index);
+  const keyframeStep = (index: number, chain?: AiFilmKeyframeChain) => {
+    const shot = shotFor(index);
     return executorStep<SceneImageResult>(step, env,
       `generate-ai-film-keyframe-shot-${String(shot.index).padStart(2, "0")}`, {
         action: "generate_scene_image",
@@ -1491,18 +1492,28 @@ async function runAiFilm(params: {
           userId,
           generationId,
           sceneIndex: shot.index,
-          prompt: aiFilmKeyframePrompt(shot, plan, settings),
+          prompt: aiFilmKeyframePrompt(shot, plan, settings, chain),
           // v3: the structured keyframe is sent as-is, at 2 MP; older plans unchanged.
           promptMode: isQualityV3Plan(plan) ? "raw" : "styled",
           videoStyle: payload.videoStyle,
           aspect,
-          imageModelId: aiFilmImageModel(settings.quality),
-          referenceImages: aiFilmKeyframeReferences(shot, plan, settings),
+          imageModelId: aiFilmKeyframeModel(plan, settings.quality),
+          referenceImages: aiFilmKeyframeReferences(shot, plan, settings, chain),
           pipelineVersion: 2,
           ...(isQualityV3Plan(plan) ? { fluxResolution: AI_FILM_V3_KEYFRAME_RESOLUTION } : {}),
         },
       });
-  });
+  };
+  let images: SceneImageResult[];
+  if (isQualityV3Plan(plan)) {
+    // v3 (D2): one after another, each frame edited from the previous one in the same place.
+    images = [];
+    for (const [i, scene] of script.scenes.entries()) {
+      images.push(await keyframeStep(scene.index, aiFilmKeyframeChain(plan.shots, i, images.map((image) => image.imageUrl))));
+    }
+  } else {
+    images = await inReplicateBatches(script.scenes, (scene) => keyframeStep(scene.index));
+  }
   await executorStep(step, env, "persist-ai-film-keyframes-and-mark-videoing", {
     action: "persist_images_start_videoing",
     payload: { generationId, script, images },

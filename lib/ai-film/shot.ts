@@ -31,7 +31,7 @@ import { containsSpeech, DIALOGUE_MATCH_THRESHOLD, lineMatchPercent, plansGroupV
 import { shotPlayWindow } from "./natural-timing";
 import { aiFilmPlanLanguage } from "./plan-helpers";
 import { isQualityV2Plan, isQualityV3Plan } from "./quality";
-import { aiFilmV3VideoMode, buildAiFilmV3ShotPrompt, type AiFilmVideoMode } from "./v3-video";
+import { AI_FILM_V3_UPSAMPLER, aiFilmV3VideoMode, buildAiFilmV3ShotPrompt, type AiFilmVideoMode } from "./v3-video";
 
 /** Executor time kept for the clip transfer once the prediction finishes. */
 const TRANSFER_RESERVE_MS = 180_000;
@@ -144,7 +144,9 @@ export type ShotAudioVerdict = {
 /** Judge one clip's audio against its plan (pure; tested). */
 export function judgeShotAudio(shot: AiFilmShot, heard: Pick<TranscriptionStepResult, "text" | "words">, language?: string | null): ShotAudioVerdict {
   if (shot.dialogue) {
-    const lineMatch = lineMatchPercent(shot.dialogue.line, heard.text, language);
+    // A v3 scene clip is checked on its whole exchange, in order; older shots on their one line, as before.
+    const planned = shot.lines?.length ? shot.lines.map((line) => line.line).join(" ") : shot.dialogue.line;
+    const lineMatch = lineMatchPercent(planned, heard.text, language);
     return { lineMatch, strayVoice: false, ok: lineMatch >= DIALOGUE_MATCH_THRESHOLD };
   }
   const strayVoice = !plansGroupVocals(shot.sound, shot.motionPrompt) && containsSpeech(heard);
@@ -193,10 +195,11 @@ export async function generateAndPersistAiFilmShot(params: {
   // v3 (C4/C5): Pruna-style prompt with the film's own music, turbo always, speed/quality mode.
   const v3 = isQualityV3Plan(plan);
   const referenceIds = settings.references.filter((ref) => shot.refIds.includes(ref.id)).map((ref) => ref.id);
+  // v3: Pruna's directed (timed) format for every clip, with their upsampler off.
   const prompt = v3
     ? buildAiFilmV3ShotPrompt({ shot, plan, settings, styleLabel, referenceIds, speakerName: (speaker) => speakerName(speaker, settings) })
     : buildAiFilmShotPrompt({ shot, plan, settings, styleLabel, hasReferences: referenceUrls.length > 0 });
-  const promptUpsampler: PromptUpsampler | undefined = v3 ? "turbo" : aiFilmShotUpsampler(shot, settings);
+  const promptUpsampler: PromptUpsampler | undefined = v3 ? AI_FILM_V3_UPSAMPLER : aiFilmShotUpsampler(shot, settings);
   const mode = v3 ? aiFilmV3VideoMode(settings.quality, referenceUrls.length ? "reference" : "pro") : undefined;
   const shotId = String(shot.index).padStart(2, "0");
   const resolution = settings.quality === "ultra_high" ? "1080p" as const : "768p" as const;

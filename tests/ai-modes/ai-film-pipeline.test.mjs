@@ -289,7 +289,7 @@ test("generate: Ultra upscales; Expressive sends upsampler off on the dialogue s
 });
 
 // ---------- quality v3 (C4/C5): Pruna-style prompt, turbo, speed/quality mode ----------
-test("generate v3: speed mode + turbo + Pruna prompt on High; Ultra uses quality on Pro and speed on Reference; older plans unchanged", async () => {
+test("generate v3: speed mode + directed prompt (upsampler off) on High; Ultra uses quality on Pro and speed on Reference; older plans unchanged", async () => {
   const v3Row = (extra = {}) => ({ ai_film_plan: { quality: "v3", language: "en-US", score: "Low synth drone", voiceCards: { "ref-1": "deep raspy" },
     shots: [dialogueShot, quietShot, crowdShot] }, ...extra });
   resetShot([new Error("No speech detected in audio")], v3Row());
@@ -297,7 +297,7 @@ test("generate v3: speed mode + turbo + Pruna prompt on High; Ultra uses quality
   const input = globalThis.__shot.runs[0].input;
   assert.equal(globalThis.__shot.runs[0].modelId, "prunaai/p-video-2-pro");
   assert.equal(input.mode, "speed");
-  assert.equal(input.prompt_upsampler, "turbo");
+  assert.equal(input.prompt_upsampler, "off", "directed prompt: Pruna upsampler off");
   assert.match(input.prompt, /^Use the provided image as the exact first frame\./);
   assert.match(input.prompt, /Music: Low synth drone\./);
   assert.doesNotMatch(input.prompt, /No background music/);
@@ -315,7 +315,7 @@ test("generate v3: speed mode + turbo + Pruna prompt on High; Ultra uses quality
   resetShot([said("hey")], v3Row({ ai_film_settings: { ...filmSettings, quality: "ultra_high", voiceStyle: "expressive" } }));
   await run(3);
   assert.equal(globalThis.__shot.runs[0].input.mode, "quality", "Ultra on Pro");
-  assert.equal(globalThis.__shot.runs[0].input.prompt_upsampler, "turbo", "Expressive no longer turns the upsampler off in v3");
+  assert.equal(globalThis.__shot.runs[0].input.prompt_upsampler, "off", "v3: always directed, upsampler off (Expressive changes delivery words only)");
   resetShot([said("Nobody believed me. But I kept every map.")], v3Row({ ai_film_settings: { ...filmSettings, quality: "ultra_high" } }));
   await run(2);
   assert.equal(globalThis.__shot.runs[0].input.mode, "speed", "Ultra on Reference: no quality mode");
