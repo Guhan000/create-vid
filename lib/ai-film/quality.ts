@@ -32,3 +32,33 @@ export function isQualityV2Plan(plan: Pick<AiFilmPlan, "quality"> | null | undef
 export function stampQualityVersion<T extends AiFilmPlan>(plan: T, enabled: boolean): T {
   return enabled ? { ...plan, quality: AI_FILM_QUALITY_V2 } : plan;
 }
+
+// ---------- quality v3 (2026-11-16): ~/.claude/plans/ai-film-quality-v3.md ----------
+// v2 is live in prod, so v3 is a separate stamp, opt-in until the owner turns
+// it on. `isQualityV2Plan` stays strictly "v2". v3 films start from the
+// original behaviour and switch on each v3 feature explicitly, so nothing a
+// v2 film does can change by accident.
+
+export const AI_FILM_QUALITY_V3 = "v3" as const;
+
+/** Whether new AI Film plans are planned as v3 (off unless AI_FILM_QUALITY_V3=true). */
+export function aiFilmQualityV3Enabled(env: Record<string, string | undefined> = process.env): boolean {
+  return env.AI_FILM_QUALITY_V3 === "true";
+}
+
+/** The version a NEW plan gets: v3 when its switch is on, else v2 when on, else the original. */
+export function plannedQualityVersion(env: Record<string, string | undefined> = process.env): 1 | 2 | 3 {
+  if (aiFilmQualityV3Enabled(env)) return 3;
+  return aiFilmQualityV2Enabled(env) ? 2 : 1;
+}
+
+/** The version a plan was made with: 3, 2, or 1 (original / unknown). */
+export function aiFilmQualityVersion(plan: Pick<AiFilmPlan, "quality"> | null | undefined): 1 | 2 | 3 {
+  const quality = plan?.quality as string | undefined;
+  return quality === AI_FILM_QUALITY_V3 ? 3 : quality === AI_FILM_QUALITY_V2 ? 2 : 1;
+}
+
+/** True only for plans stamped v3 at planning time. */
+export function isQualityV3Plan(plan: Pick<AiFilmPlan, "quality"> | null | undefined): boolean {
+  return aiFilmQualityVersion(plan) === 3;
+}

@@ -1,5 +1,6 @@
 import { createObservedOpenAI } from "@/lib/analytics/ai-observability";
 import { textModel, textRequestOptions } from "./model-config";
+import { aiFilmExplicitDurationTier } from "@/lib/ai-film/duration-text";
 
 export type DurationTier = 30 | 60 | 90;
 const TIERS: DurationTier[] = [30, 60, 90];
@@ -48,7 +49,8 @@ export async function estimateVideoDuration(params: {
   scriptMode: boolean;
   mode: string;
 }): Promise<DurationEstimate> {
-  const explicit = explicitDurationTier(params.prompt);
+  // AI Film reads lengths in many languages ("60 Sekunden"); every other mode is unchanged.
+  const explicit = params.mode === "ai_film" ? aiFilmExplicitDurationTier(params.prompt) : explicitDurationTier(params.prompt);
   if (explicit) return { durationSeconds: explicit, source: "explicit" };
   if (params.scriptMode) return { durationSeconds: narrationLengthTier(params.prompt), source: "narration" };
   try {

@@ -32,6 +32,8 @@ import { PickerModal } from "@/app/dashboard/components/faceless/PickerModal";
 import { AI_FILM_DEFAULT_LANGUAGE, AI_FILM_LANGUAGES } from "@/lib/ai-film/language";
 import type { AiFilmPrefill } from "@/lib/ai-film/prefill";
 import { estimateDialogueSeconds, shortScriptHint } from "@/lib/ai-film/script-estimate";
+import { aiFilmExplicitDurationTier } from "@/lib/ai-film/duration-text";
+import { LongScriptConfirm } from "@/app/dashboard/components/ai-film/LongScriptConfirm";
 import { captureEvent } from "@/lib/analytics/track";
 import { cn } from "@/lib/utils";
 import { estimateVideoCredits } from "@/lib/billing/credits";
@@ -82,7 +84,11 @@ function isZeroCreditError(message: string): boolean {
   return message.includes("you have 0");
 }
 
-export function AiFilmForm({ prefill }: { prefill: AiFilmPrefill | null }): React.ReactElement {
+export function AiFilmForm({ prefill, storyEngine = false }: {
+  prefill: AiFilmPrefill | null;
+  /** AI Film quality v3 (C1): films fill the picked length, so the length hint and long-script confirm show. */
+  storyEngine?: boolean;
+}): React.ReactElement {
   const router = useRouter();
   const promptId = useId();
   const promptRef = useRef<HTMLTextAreaElement>(null);
@@ -118,7 +124,12 @@ export function AiFilmForm({ prefill }: { prefill: AiFilmPrefill | null }): Reac
   const trimmed = prompt.trim();
   // Films follow their script: warn when the quoted dialogue fills much less than a fixed length.
   const dialogueSeconds = useMemo(() => estimateDialogueSeconds(trimmed, language), [trimmed, language]);
-  const showShortScriptHint = durationChoice !== "auto" && sound === "dialogue" && shortScriptHint(dialogueSeconds, duration);
+  // v2 films follow the script's own length; v3 films are developed to fill the picked length, so no warning there.
+  const showShortScriptHint = !storyEngine && durationChoice !== "auto" && sound === "dialogue" && shortScriptHint(dialogueSeconds, duration);
+  // v3: the prompt names a length that differs from the picked one; one tap switches.
+  const promptDuration = useMemo(() => (storyEngine ? aiFilmExplicitDurationTier(trimmed) : null), [storyEngine, trimmed]);
+  const showPromptLengthHint = durationChoice !== "auto" && promptDuration !== null && promptDuration !== duration;
+  const [longScript, setLongScript] = useState<number | null>(null);
   const caption = CAPTION_OPTIONS.find((option) => option.id === captionId) ?? CAPTION_OPTIONS[0];
   const captionsOn = captionId !== "off";
   const captionPreviewBackground = getCaptionStyleById(captionId)?.preview.background ?? null;
@@ -145,6 +156,11 @@ export function AiFilmForm({ prefill }: { prefill: AiFilmPrefill | null }): Reac
     }
     if (durationChoice === "auto") {
       void requestAutoDuration();
+      return;
+    }
+    // v3: dialogue clearly longer than the picked length: ask before fitting it in.
+    if (storyEngine && sound === "dialogue" && dialogueSeconds !== null && dialogueSeconds > duration * 1.1) {
+      setLongScript(dialogueSeconds);
       return;
     }
     submit(duration, "fixed");
@@ -199,6 +215,7 @@ export function AiFilmForm({ prefill }: { prefill: AiFilmPrefill | null }): Reac
           voice_style: voiceStyle,
           language,
           music,
+          story_engine: storyEngine,
           references: references.length,
           next_episode: prefill?.mode === "episode",
           captions_enabled: captionsOn,
@@ -277,7 +294,22 @@ export function AiFilmForm({ prefill }: { prefill: AiFilmPrefill | null }): Reac
                 Put dialogue in quotes. Counts like &ldquo;10 skeletons&rdquo; are kept exactly.
               </p>
               <p aria-live="polite" className="text-pretty text-caption text-cv-text-tertiary">
-                {showShortScriptHint
+                {showPromptLengthHint ? (
+                  <>
+                    Your prompt asks for {promptDuration}s, but {duration}s is picked.{" "}
+                    <button
+                      type="button"
+                      className="font-medium text-cv-text-primary underline underline-offset-2 transition-colors duration-fast hover:text-cv-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent"
+                      onClick={() => {
+                        if (promptDuration === null) return;
+                        setDurationChoice(promptDuration);
+                        setDuration(promptDuration);
+                      }}
+                    >
+                      Use {promptDuration}s
+                    </button>
+                  </>
+                ) : showShortScriptHint
                   ? `Your dialogue runs about ${dialogueSeconds}s. Films follow the script, so this one may end before ${duration}s. Add more of the story, or pick Auto.`
                   : null}
               </p>
@@ -339,7 +371,9 @@ export function AiFilmForm({ prefill }: { prefill: AiFilmPrefill | null }): Reac
                       <p className="mt-2 text-pretty text-caption text-cv-text-tertiary">
                         {voiceStyle === "natural"
                           ? "Clear, steady voices and clean cuts between shots."
-                          : "Livelier, more emotional voices. Some shots may add background music."}
+                          : storyEngine
+                            ? "Livelier, more emotional voices."
+                            : "Livelier, more emotional voices. Some shots may add background music."}
                       </p>
                     </div>
                   ) : null}
@@ -357,9 +391,11 @@ export function AiFilmForm({ prefill }: { prefill: AiFilmPrefill | null }): Reac
                     <p className="mt-2 text-pretty text-caption text-cv-text-tertiary">
                       {!music
                         ? "Only the film's own voices and sound effects."
-                        : sound === "dialogue" && voiceStyle === "expressive"
-                          ? "Expressive voices can bring their own music, so no extra score is added."
-                          : "A quiet score that matches the mood, dipping whenever someone speaks."}
+                        : storyEngine
+                          ? "The film's own score, matched to the mood of every scene."
+                          : sound === "dialogue" && voiceStyle === "expressive"
+                            ? "Expressive voices can bring their own music, so no extra score is added."
+                            : "A quiet score that matches the mood, dipping whenever someone speaks."}
                     </p>
                   </div>
                 </div>
@@ -466,6 +502,22 @@ export function AiFilmForm({ prefill }: { prefill: AiFilmPrefill | null }): Reac
           <SampleRail aspect={aspect} exampleKey="ai-film" label="AI Film" />
         </div>
       </div>
+
+      <LongScriptConfirm
+        scriptSeconds={longScript}
+        pickedSeconds={duration}
+        onClose={() => setLongScript(null)}
+        onFit={() => {
+          setLongScript(null);
+          submit(duration, "fixed");
+        }}
+        onLonger={(seconds) => {
+          setLongScript(null);
+          setDurationChoice(seconds);
+          setDuration(seconds);
+          submit(seconds, "fixed");
+        }}
+      />
 
       <AutoDurationConfirm
         durationSeconds={autoDurationConfirm}

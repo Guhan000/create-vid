@@ -46,8 +46,8 @@ export type SceneVideoResult = {
   ambientAudio?: boolean;
   /** Pipeline v2: the clip was upscaled after generation. */
   upscaled?: boolean;
-  /** Set when Pro ran in "speed" mode (schema fallback); priced accordingly. */
-  providerMode?: "speed";
+  /** Set when Pro ran in "speed" (schema fallback or AI Film v3 High) or "quality" (AI Film v3 Ultra); priced accordingly. */
+  providerMode?: "speed" | "quality";
   /** 3D Story speaking clip: seconds it covers on the timeline. */
   windowSeconds?: number;
   /** Pipeline v2 continuity: billed reference images (first/last frames included). */
@@ -391,7 +391,7 @@ async function generateAndPersistProSceneVideo(params: Parameters<typeof generat
     // Pruna documents mode "cost"; if Replicate's schema rejects it, run "speed" once.
     validationFallback: PRUNA_PRO_FALLBACK_RULES,
   });
-  const providerMode = generated.input.mode === "speed" ? "speed" as const : undefined;
+  const providerMode = generated.input.mode === "speed" || generated.input.mode === "quality" ? generated.input.mode : undefined;
   const stored = await storeProClip({
     userId: params.userId, generationId: params.generationId,
     fileStem: `scene-${sceneIdPadded}${partName}`, jobStem: `scene-${sceneIdPadded}${partKey}`,

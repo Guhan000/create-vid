@@ -14,7 +14,7 @@
  * reach this code.
  */
 import type { AiFilmAnchor, AiFilmPlan, AiFilmShot } from "./plan-types";
-import { isQualityV2Plan } from "./quality";
+import { isQualityV2Plan, isQualityV3Plan } from "./quality";
 import type { AiFilmSettings } from "./settings";
 
 /** Most anchors drawn per film (owner approved ~2-4 extra images). */
@@ -42,7 +42,10 @@ const slug = (value: string) => value.normalize("NFKD").toLowerCase().replace(/[
  */
 export function aiFilmAnchorCandidates(plan: Pick<AiFilmPlan, "quality" | "shots" | "cast" | "locations" | "props">,
   settings: Pick<AiFilmSettings, "references" | "seriesFromId">, aspect: "16:9" | "9:16" | "1:1"): AiFilmAnchorCandidate[] {
-  if (!isQualityV2Plan(plan)) return [];
+  // v3 draws clean single-view cutouts and rich location plates (Pruna's
+  // reference examples); v2 keeps its original prompts exactly.
+  const v3 = isQualityV3Plan(plan);
+  if (!isQualityV2Plan(plan) && !v3) return [];
   const count = (match: (shot: AiFilmShot) => boolean) => plan.shots.filter(match).length;
   const recurring = <T>(items: T[], uses: (item: T) => number) => items
     .map((item) => ({ item, uses: uses(item) }))
@@ -52,8 +55,13 @@ export function aiFilmAnchorCandidates(plan: Pick<AiFilmPlan, "quality" | "shots
   const castAllowed = !settings.references.length && !settings.seriesFromId;
   const cast = castAllowed
     ? recurring(plan.cast ?? [], (member) => count((shot) => Boolean(shot.castNames?.includes(member.name)))).map(({ item, uses }) => ({
-      kind: "cast" as const, id: item.name, uses, aspect: "16:9" as const, jobLabel: `ai-film-anchor-cast-${slug(item.name)}`,
-      prompt: [
+      kind: "cast" as const, id: item.name, uses, aspect: v3 ? "9:16" as const : "16:9" as const, jobLabel: `ai-film-anchor-cast-${slug(item.name)}`,
+      prompt: v3 ? [
+        `Full-body reference photo of ${item.name}: ${item.look}.`,
+        "One person only, standing front-facing in a natural relaxed pose, the whole body from head to shoes visible and centered.",
+        "Plain light-grey seamless studio background, soft even light, sharp detail on face, hair, clothing, colors and materials.",
+        "No other people, no text, labels or logos.",
+      ].join(" ") : [
         `Character reference sheet of ${item.name}: ${item.look}.`,
         "Show the same character twice side by side: a front view and a three-quarter view, full figure, neutral pose.",
         "Plain light-grey studio background, even soft lighting, sharp detail on face, hair, clothing, colors and materials.",
@@ -63,11 +71,15 @@ export function aiFilmAnchorCandidates(plan: Pick<AiFilmPlan, "quality" | "shots
     : [];
   const locations = recurring(plan.locations ?? [], (place) => count((shot) => shot.locationId === place.id)).map(({ item, uses }) => ({
     kind: "location" as const, id: item.id, uses, aspect, jobLabel: `ai-film-anchor-location-${slug(item.id)}`,
-    prompt: `Establishing view of ${item.description}. The whole space is visible at eye level with its layout, furniture, colors and light exactly as described. Nobody in the frame. No text, labels or logos.`,
+    prompt: v3
+      ? `Wide establishing view of ${item.description}. Rich, detailed and lived-in: layered foreground, midground and background, full set dressing, practical light sources and atmosphere exactly as described. Nobody in the frame. No text, labels or logos.`
+      : `Establishing view of ${item.description}. The whole space is visible at eye level with its layout, furniture, colors and light exactly as described. Nobody in the frame. No text, labels or logos.`,
   }));
   const props = recurring(plan.props ?? [], (prop) => count((shot) => Boolean(shot.propIds?.includes(prop.id)))).map(({ item, uses }) => ({
     kind: "prop" as const, id: item.id, uses, aspect: "1:1" as const, jobLabel: `ai-film-anchor-prop-${slug(item.id)}`,
-    prompt: `Reference photo of ${item.description}. The whole object is centered and sharp on a plain neutral background with soft, even light. No people, no text, labels or logos.`,
+    prompt: v3
+      ? `Studio reference photo of ${item.description}: the whole object, centered and sharp, on a plain light-grey seamless background, soft even light, true colors and materials. No people, no text, labels or logos.`
+      : `Reference photo of ${item.description}. The whole object is centered and sharp on a plain neutral background with soft, even light. No people, no text, labels or logos.`,
   }));
 
   const picked: AiFilmAnchorCandidate[] = [];
@@ -122,4 +134,33 @@ export function aiFilmV2ContinuityText(shot: AiFilmShot, plan: AiFilmPlan): stri
   const props = (plan.props ?? []).filter((prop) => shot.propIds?.includes(prop.id));
   if (props.length) lines.push(`Objects, unchanged between shots: ${props.map((prop) => prop.description).join("; ")}.`);
   return lines.join(" ");
+}
+
+// ---------- quality v3 (C2) ----------
+/** Most reference images per v3 keyframe (identity stays sharp with fewer). */
+export const MAX_V3_KEYFRAME_REFERENCES = 3;
+
+/**
+ * The reference images for a v3 keyframe, in order, with what each one is:
+ * - the user's references in the shot;
+ * - the previous episode's cast frames (next episode, no references);
+ * - the shot's cast cutouts, location plate and object images.
+ * At most 3. Empty when there is nothing to use.
+ */
+export function aiFilmV3KeyframeImages(shot: AiFilmShot, plan: AiFilmPlan, settings: AiFilmSettings): AiFilmKeyframeImage[] {
+  if (!isQualityV3Plan(plan)) return [];
+  const images: AiFilmKeyframeImage[] = [];
+  const add = (url: string | undefined | null, label: string) => {
+    if (url && url.startsWith("https://") && !images.some((image) => image.url === url)) images.push({ url, label });
+  };
+  const anchorFor = (kind: AiFilmAnchor["kind"], id: string) => (plan.anchors ?? []).find((anchor) => anchor.kind === kind && anchor.id === id)?.imageUrl;
+  const refs = settings.references.filter((ref) => shot.refIds.includes(ref.id));
+  for (const ref of refs) add(ref.url, `${ref.name || `the ${ref.role}`} (${ref.role})`);
+  if (!refs.length) {
+    for (const url of (plan.series?.images ?? []).slice(0, 2)) add(url, "a returning character from the previous episode (same face, body, colors and clothing)");
+  }
+  for (const name of shot.castNames ?? []) add(anchorFor("cast", name), `${name} (full-body reference)`);
+  if (shot.locationId) add(anchorFor("location", shot.locationId), `the ${shot.locationId} location (same layout, set dressing, colors and light)`);
+  for (const id of shot.propIds ?? []) add(anchorFor("prop", id), `the ${id} (exactly this object)`);
+  return images.slice(0, MAX_V3_KEYFRAME_REFERENCES);
 }

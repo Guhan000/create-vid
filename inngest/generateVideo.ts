@@ -115,13 +115,15 @@ import {
   aiFilmCaptionLocale,
   aiFilmImageModel,
   aiFilmKeyframePrompt,
+  aiFilmPlanLanguage,
+  AI_FILM_V3_KEYFRAME_RESOLUTION,
   aiFilmKeyframeReferences,
   aiFilmQualityMetrics,
   aiFilmRenderExtras,
   aiFilmScriptPack,
   EMPTY_TRANSCRIPT,
 } from "@/lib/ai-film/plan-helpers";
-import { isQualityV2Plan } from "@/lib/ai-film/quality";
+import { aiFilmQualityVersion, isQualityV3Plan } from "@/lib/ai-film/quality";
 import { captureServerEvent } from "@/lib/analytics/server-capture";
 import {
   markGenerationFailed,
@@ -429,11 +431,15 @@ async function runAiFilmWithInngest(payload: AiFilmWorkflowPayload, step: GetSte
         userId,
         generationId,
         sceneIndex: shot.index,
-        prompt: composeStyledImagePrompt(aiFilmKeyframePrompt(shot, plan, settings), payload.videoStyle),
+        // v3: the structured keyframe is sent as-is, at 2 MP; older plans unchanged.
+        prompt: isQualityV3Plan(plan)
+          ? aiFilmKeyframePrompt(shot, plan, settings)
+          : composeStyledImagePrompt(aiFilmKeyframePrompt(shot, plan, settings), payload.videoStyle),
         aspectRatio: aspect,
         imageModelId: aiFilmImageModel(settings.quality),
         referenceImages: aiFilmKeyframeReferences(shot, plan, settings),
         pipelineVersion: 2,
+        ...(isQualityV3Plan(plan) ? { fluxResolution: AI_FILM_V3_KEYFRAME_RESOLUTION } : {}),
       }), toNonRetriableImageError));
   });
   await step.run("persist-ai-film-keyframes-and-mark-videoing", () =>
@@ -452,7 +458,8 @@ async function runAiFilmWithInngest(payload: AiFilmWorkflowPayload, step: GetSte
   const scenes = await step.run("persist-ai-film-scenes-and-mark-rendering", () =>
     persistImagesAndStartRendering(generationId, script, images, videos));
 
-  const captionLocale = aiFilmCaptionLocale(settings.language);
+  // v3: captions in the language the film actually speaks (older plans: the settings' language).
+  const captionLocale = aiFilmCaptionLocale(aiFilmPlanLanguage(plan, settings));
   const renderInput: BuildInputPropsInput = {
     aspect,
     title: plan.title,
@@ -516,7 +523,7 @@ async function runAiFilmWithInngest(payload: AiFilmWorkflowPayload, step: GetSte
     const filmSeconds = inputProps.durationInFrames / (inputProps.fps || VIDEO_FPS);
     await persistVideoAndComplete(generationId, finalRender, filmSeconds);
     // Quality v2 films only (A7): how the film came out. Never throws, at most a few seconds.
-    if (isQualityV2Plan(plan)) {
+    if (aiFilmQualityVersion(plan) >= 2) {
       await captureServerEvent({ distinctId: userId, event: "ai_film_quality", properties: aiFilmQualityMetrics({
         generationId, plan, settings, scenes, filmSeconds, targetSeconds: payload.durationSeconds }) });
     }

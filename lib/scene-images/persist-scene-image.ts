@@ -132,6 +132,8 @@ export async function generateAndPersistSceneImage(params: {
   pipelineVersion?: 1 | 2;
   /** Overrides the job-key label (e.g. one key per 3D Story character sheet). */
   jobLabel?: string;
+  /** FLUX 2 output size for this image (AI Film v3 keyframes: "2 MP"); absent = unchanged default. */
+  fluxResolution?: string;
 }, qualityAttempt = 0): Promise<SceneImageResult> {
   const outputFormat = params.outputFormat ?? DEFAULT_OUTPUT_FORMAT;
   let modelId =
@@ -179,6 +181,7 @@ export async function generateAndPersistSceneImage(params: {
   const jobKey = `image:${sceneJobLabel}:q${qualityAttempt}`;
   const safeJob = { generationId: params.generationId, jobKey: `${jobKey}:safe` };
   const runFlux = (job: { generationId: string; jobKey: string }, text: string) => generateFluxImageUrl({
+    ...(params.fluxResolution ? { resolution: params.fluxResolution } : {}),
     job,
     modelId,
     prompt: text,
@@ -220,6 +223,7 @@ export async function generateAndPersistSceneImage(params: {
           prompt: safePrompt,
           ...(stage.dropReferences ? {} : { referenceImages: references }),
           ...(stage.safetyTolerance ? { safetyTolerance: stage.safetyTolerance } : {}),
+          ...(params.fluxResolution ? { resolution: params.fluxResolution } : {}),
           aspectRatio: params.aspectRatio,
           outputFormat,
         });

@@ -7,8 +7,8 @@ import type { VideoGenerationScene } from "@/lib/types/database";
 import { isEnglish } from "./language";
 import type { AiFilmPlan, AiFilmShot } from "./plan-types";
 import type { AiFilmSettings } from "./settings";
-import { isQualityV2Plan } from "./quality";
-import { aiFilmV2ContinuityText, aiFilmV2KeyframeImages } from "./continuity";
+import { isQualityV2Plan, isQualityV3Plan } from "./quality";
+import { aiFilmV2ContinuityText, aiFilmV2KeyframeImages, aiFilmV3KeyframeImages } from "./continuity";
 
 /** The plan as a script pack, so the shared scene persistence can store it. */
 export function aiFilmScriptPack(plan: AiFilmPlan): VideoScriptPack {
@@ -39,6 +39,8 @@ function seriesImages(plan: AiFilmPlan): string[] {
  * recurring-subject sheet, then (next episode) frames of the returning cast.
  */
 export function aiFilmKeyframeReferences(shot: AiFilmShot, plan: AiFilmPlan, settings: AiFilmSettings): string[] {
+  // Quality v3: the shot's references + cast/place/object images (at most 3).
+  if (isQualityV3Plan(plan)) return aiFilmV3KeyframeImages(shot, plan, settings).map((image) => image.url);
   // Quality v2: references + the shot's cast/place/object anchors (null = original logic).
   const v2Images = aiFilmV2KeyframeImages(shot, plan, settings);
   if (v2Images) return v2Images.map((image) => image.url);
@@ -49,6 +51,7 @@ export function aiFilmKeyframeReferences(shot: AiFilmShot, plan: AiFilmPlan, set
 
 /** Keyframe image prompt: the planned frame plus who the reference images are. */
 export function aiFilmKeyframePrompt(shot: AiFilmShot, plan: AiFilmPlan, settings: AiFilmSettings): string {
+  if (isQualityV3Plan(plan)) return aiFilmV3KeyframePrompt(shot, plan, settings);
   const refs = settings.references.filter((ref) => shot.refIds.includes(ref.id));
   const lines = [shot.keyframePrompt];
   const v2Images = aiFilmV2KeyframeImages(shot, plan, settings);
@@ -80,6 +83,33 @@ export function aiFilmKeyframePrompt(shot: AiFilmShot, plan: AiFilmPlan, setting
   return lines.join("\n");
 }
 
+// ---------- quality v3 (C2): rich structured keyframes ----------
+/** FLUX 2 output size for v3 keyframes (Pruna's example first frames are ~2.4 MP). */
+export const AI_FILM_V3_KEYFRAME_RESOLUTION = "2 MP";
+
+/**
+ * The v3 keyframe prompt: the planner's structured still as FLUX.2 JSON
+ * (scene, subjects, background, lighting, palette, mood, style, composition,
+ * camera), plus the reference images in order and the style's direction.
+ * It's sent as-is: the generic wrapper (minimal frames, caption room,
+ * "bright, vivid") is not added for v3.
+ */
+export function aiFilmV3KeyframePrompt(shot: AiFilmShot, plan: AiFilmPlan, settings: AiFilmSettings): string {
+  const body: Record<string, unknown> = shot.keyframe ? { ...shot.keyframe } : { scene: shot.keyframePrompt };
+  const images = aiFilmV3KeyframeImages(shot, plan, settings);
+  if (images.length) {
+    body.reference_images = `${images.map((image, i) => `image ${i + 1} is ${image.label}`).join("; ")}. Keep each one's exact look (face, hair, outfit, materials, layout and colors); take pose, action and composition from this description.`;
+  }
+  if (plan.styleDirection) body.style_direction = plan.styleDirection;
+  body.text_in_image = "none: no captions, subtitles, labels, logos or watermarks";
+  return JSON.stringify(body, null, 2);
+}
+
+/** The dialogue language a film speaks: the plan's own (v3) or the settings' (older plans). */
+export function aiFilmPlanLanguage(plan: Pick<AiFilmPlan, "language">, settings: Pick<AiFilmSettings, "language">): string {
+  return plan.language || settings.language;
+}
+
 /**
  * Caption / transcription locale for a film: its dialogue language, or
  * undefined for English (and for films started before language support), so
@@ -107,7 +137,18 @@ export function aiFilmRenderExtras(plan: Pick<AiFilmPlan, "quality" | "music" | 
   musicSettings?: { volume: number; source: "library" };
   hookText?: string;
   aiFilmText?: { endCard: string | null; messages: Array<{ shotIndex: number; text: string }> };
+  aiFilmFullClips?: true;
 } {
+  if (isQualityV3Plan(plan)) {
+    // v3 (C3): full clips, no library score (the clips carry the model's own music), the plan's texts.
+    const messages = (plan.shots ?? []).flatMap((shot) => (shot.onScreenText?.trim() ? [{ shotIndex: shot.index, text: shot.onScreenText.trim() }] : []));
+    const endCard = plan.endCardText?.trim() || null;
+    return {
+      aiFilmFullClips: true,
+      ...(plan.hookText?.trim() ? { hookText: plan.hookText.trim() } : {}),
+      ...(messages.length || endCard ? { aiFilmText: { endCard, messages } } : {}),
+    };
+  }
   if (!isQualityV2Plan(plan)) return {};
   const music = plan.music;
   const messages = (plan.shots ?? []).flatMap((shot) => (shot.onScreenText?.trim() ? [{ shotIndex: shot.index, text: shot.onScreenText.trim() }] : []));

@@ -197,6 +197,8 @@ export type VideoWorkflowExecutorRequest =
         imageQuality?: VideoGenerationImageQualityId | null;
         imageModelId?: VideoWorkflowImageModelId;
         referenceImages?: string[];
+        /** FLUX 2 output size for this image (AI Film v3 keyframes: "2 MP"); absent = unchanged default. */
+        fluxResolution?: string;
         /** v2 3D single take: frame with room for closer crops. */
         singleTake?: boolean;
         /** v2 faceless: condition on the continuity character sheet. */
@@ -404,6 +406,8 @@ export type VideoWorkflowExecutorRequest =
         exactSeconds?: number;
         /** AI Film quality v2: natural length, trimmed lead-ins, ducked score. */
         aiFilmNatural?: boolean;
+        /** AI Film quality v3 (C3): every clip in full; the end card overlays the final clip. */
+        aiFilmFullClips?: boolean;
         /** AI Film quality v2 (A4): message cards and the end card. */
         aiFilmText?: { endCard?: string | null; messages?: Array<{ shotIndex: number; text: string }> } | null;
       };
