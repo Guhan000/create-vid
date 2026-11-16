@@ -78,6 +78,10 @@ export type CreditEstimateInput = CreditEstimateOptions & (
       hasVoiceover: boolean;
       hasMusic: boolean;
       hasCaptions: boolean;
+      /** v2 only: the creator presents the user's product (+ 3D product shots). */
+      hasProduct?: boolean;
+      /** With hasProduct: 3D product shots (default on); off = the product frame only. */
+      productShots?: boolean;
     }
   | {
       family: "talking_character";
@@ -234,6 +238,25 @@ const VISUAL_CREDITS_V2 = {
     ultra_high: { 30: 850, 60: 1725, 90: 2600 },
   },
 } as const;
+
+/**
+ * UGC product add-on (v2, 2026-11-16): two FLUX 2 Max composite candidates +
+ * vision judge, and 2/3/4 product shots (FLUX 2 Max still + 5s P-Video 2 Pro
+ * Reference clip; Ultra upscales them to 1080p). Provider cost ≈ $0.73 / $0.98
+ * / $1.23 (High) and $0.93 / $1.28 / $1.63 (Ultra) → ~56–63% margin at
+ * $0.0083 per credit. docs/ugc-product-reference-plan.md §9.
+ */
+export const UGC_PRODUCT_CREDITS: Record<VideoGenerationAvatarQualityId, Record<VideoGenerationDuration, number>> = {
+  high: { 30: 200, 60: 300, 90: 400 },
+  ultra_high: { 30: 275, 60: 400, 90: 525 },
+};
+
+/**
+ * Product shots off: only the creator-with-product frame (≤ 3 FLUX 2 Max
+ * images + judge, ≈ $0.30 worst case; the length doesn't change it) → flat,
+ * ~64% margin at $0.0083 per credit.
+ */
+export const UGC_PRODUCT_FRAME_ONLY_CREDITS = 100;
 
 /**
  * AI Film totals before captions (2026-11-02). 30s High ≈ $1.2 provider cost
@@ -397,6 +420,19 @@ export function estimateVideoCredits(input: CreditEstimateInput): CreditEstimate
           : "Pruna P-Video Avatar 1080p.",
       (v2 ? VISUAL_CREDITS_V2 : VISUAL_CREDITS).avatar[input.avatarQuality][input.durationSeconds],
     );
+    if (v2 && input.hasProduct) {
+      const shots = input.productShots !== false;
+      lines.push({
+        key: "ugc_product",
+        label: shots ? "Product placement + 3D product shots" : "Product placement",
+        detail: !shots
+          ? "FLUX 2 Max creator-with-product frame."
+          : input.avatarQuality === "high"
+            ? "FLUX 2 Max creator-with-product frame and Pruna P-Video 2 Pro Reference product shots at 768p."
+            : "FLUX 2 Max creator-with-product frame and Pruna P-Video 2 Pro Reference product shots upscaled to 1080p.",
+        credits: shots ? UGC_PRODUCT_CREDITS[input.avatarQuality][input.durationSeconds] : UGC_PRODUCT_FRAME_ONLY_CREDITS,
+      });
+    }
   }
 
   if (input.family === "talking_character") {

@@ -3,6 +3,7 @@ import { directedStillStyle, type DirectedStillMotion } from "../lib/remotion/st
 import type { VisualTransformPresetId } from "../lib/remotion/transforms";
 import { normalizeVisualTransformPreset } from "../lib/remotion/transforms";
 import { useState } from "react";
+import { ProductCard } from "./ProductCard";
 import {
   AbsoluteFill,
   cancelRender,
@@ -52,6 +53,8 @@ export const Scene: React.FC<{
   videoLeadFrames?: number;
   /** AI Film quality v2: fade the clip's own audio in/out over this many frames. */
   audioFadeFrames?: number;
+  /** UGC product: draw the 2.5D product card from imageUrl instead of the scene. */
+  productCard?: { name: string };
 }> = ({
   directedMotion,
   sourceType,
@@ -73,6 +76,7 @@ export const Scene: React.FC<{
   reframe,
   videoLeadFrames,
   audioFadeFrames,
+  productCard,
 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -114,6 +118,8 @@ export const Scene: React.FC<{
   const clipVolume = audioFadeFrames && audioFadeFrames > 0
     ? (f: number) => (ambientVolume ?? 1) * clipFadeGain(f, audibleFrames, audioFadeFrames)
     : ambientVolume;
+
+  if (productCard && imageUrl) return <ProductCard imageUrl={imageUrl} durationInFrames={durationInFrames} />;
 
   return (
     <AbsoluteFill style={{ backgroundColor: "#000000", overflow: "hidden" }}>

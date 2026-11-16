@@ -5,11 +5,14 @@ import { buildReferenceKey } from "@/lib/references/keys";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { aiModesEnabledFor } from "@/lib/video-workflow/ai-modes";
+import { photoSizeIssues } from "@/lib/ugc-product/photo-rules";
 
-// Image uploads for AI Film references and AI Clip frames/references.
-// Signed-in users only (middleware returns 401 otherwise; checked again here),
-// same-origin only, behind the AI modes rollout flag, and rate limited per user
-// through the shared Supabase limiter so it holds across Worker isolates.
+// Image uploads for AI Film references, AI Clip frames/references and UGC
+// product photos (`?purpose=product`). Signed-in users only (middleware returns
+// 401 otherwise; checked again here), same-origin only, and rate limited per
+// user through the shared Supabase limiter so it holds across Worker isolates.
+// AI Film / AI Clip uploads stay behind the AI modes rollout flag; product
+// photos are open to every UGC user and must be at least 512 px on each side.
 
 const BURST = { limit: 12, windowSeconds: 60 };
 const DAILY = 150;
@@ -47,7 +50,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return error("Sign in to upload images.", 401);
-  if (!aiModesEnabledFor(user.id)) return error("Image uploads aren't available on your account yet.", 403);
+  const productPhoto = request.nextUrl.searchParams.get("purpose") === "product";
+  if (!productPhoto && !aiModesEnabledFor(user.id)) return error("Image uploads aren't available on your account yet.", 403);
 
   const declared = Number(request.headers.get("content-length") ?? 0);
   if (declared > MAX_REQUEST_BYTES) return error("Images must be 10 MB or smaller.", 413);
@@ -67,6 +71,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   const check = checkReferenceImage(bytes);
   // Validate before counting, so a wrong file never costs one of the user's uploads.
   if (!check.ok) return error(check.error, 415);
+  const sizeIssue = productPhoto ? photoSizeIssues(check.info).find((issue) => issue.severity === "blocking") : undefined;
+  if (sizeIssue) return error(sizeIssue.message, 415);
 
   let limit: Awaited<ReturnType<typeof consumeUploadLimit>>;
   try {

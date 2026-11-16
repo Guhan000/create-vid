@@ -52,6 +52,7 @@
     "test:ai-film-quality": "node tests/ai-modes/ai-film-quality.test.mjs",
     "test:ai-film-v3": "node tests/ai-modes/ai-film-v3.test.mjs",
     "test:ai-film-render": "node tests/ai-modes/ai-film-render.test.mjs",
+    "test:ugc-product": "node tests/ugc-product/foundation.test.mjs && node tests/ugc-product/analysis.test.mjs && node tests/ugc-product/migration.test.mjs && node tests/ugc-product/create-compose.test.mjs && node tests/ugc-product/script-shots.test.mjs && node tests/ugc-product/render.test.mjs",
     "ai-film:audit": "node scripts/ai-film-audit.mjs",
     "test:social": "node tests/social/scheduling-contract.test.mjs && node --experimental-strip-types tests/social/timezone-display.test.mjs",
     "test:video-queue": "node tests/video-queue/queue-state.test.mjs && node tests/video-queue/capacity.test.mjs && node tests/video-queue/queue-ui.test.mjs",

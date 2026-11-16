@@ -59,6 +59,10 @@ export type RenderScene = {
    * frames at its cuts (no clicks or hard jumps). Absent = no fade, as before.
    */
   audioFadeFrames?: number;
+  /** UGC product: a 3D product shot cut in over the take (muted; the take's voice continues). */
+  productShot?: boolean;
+  /** UGC product: render the 2.5D product card from `imageUrl` instead of a clip. */
+  productCard?: { name: string };
 };
 
 export type RenderSceneTransition = {
@@ -166,6 +170,16 @@ export type MainVideoInputProps = {
   musicFade?: { inFrames: number; outFrames: number } | null;
   /** v2: skip this many frames of leading silence in the narration audio. */
   voiceTrimBeforeFrames?: number;
+  /** UGC product (optional): product photo + name card over the final seconds. */
+  productEndCard?: RenderProductEndCard | null;
+};
+
+export type RenderProductEndCard = {
+  imageUrl: string;
+  name: string;
+  startFrame: number;
+  /** Exclusive. */
+  endFrame: number;
 };
 
 export const DEFAULT_INPUT_PROPS: MainVideoInputProps = {

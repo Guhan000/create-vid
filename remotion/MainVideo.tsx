@@ -14,6 +14,7 @@ import type { RenderGrade, RenderScene } from "../lib/remotion/types";
 import { CaptionTrack } from "./CaptionTrack";
 import { HookOverlay } from "./HookOverlay";
 import { TextCards } from "./TextCards";
+import { ProductEndCard } from "./ProductCard";
 import { Scene } from "./Scene";
 
 /**
@@ -326,6 +327,7 @@ function MainVideoV2(props: MainVideoInputProps) {
                   reframe={scene.reframe}
                   videoLeadFrames={scene.videoLeadFrames}
                   audioFadeFrames={scene.audioFadeFrames}
+                  productCard={scene.productCard}
                 />
               </PairedTransitionFrame>
             </Sequence>
@@ -340,6 +342,8 @@ function MainVideoV2(props: MainVideoInputProps) {
       ) : null}
 
       {props.textCards?.length ? <TextCards cards={props.textCards} locale={props.textCardLocale} /> : null}
+
+      {props.productEndCard ? <ProductEndCard card={props.productEndCard} fontFamily={props.captions.render.fontFamily} /> : null}
 
       <CaptionTrack
         chunks={props.captions.chunks}

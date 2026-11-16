@@ -84,6 +84,27 @@ function webpInfo(b: Uint8Array): { width: number; height: number } | null {
   return null;
 }
 
+/**
+ * Type and pixel size from the first bytes of an image (header only), or null
+ * when they can't be read. Used to re-measure a stored upload from a short
+ * range read; `width: -1` marks an animated image.
+ */
+export function readImageHeader(bytes: Uint8Array): ReferenceImageInfo | null {
+  if (bytes.length >= 8 && bytes[0] === 0x89 && ascii(bytes, 1, 3) === "PNG") {
+    const size = pngInfo(bytes);
+    return size ? { contentType: "image/png", extension: "png", ...size } : null;
+  }
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    const size = jpegInfo(bytes);
+    return size ? { contentType: "image/jpeg", extension: "jpg", ...size } : null;
+  }
+  if (bytes.length >= 12 && ascii(bytes, 0, 4) === "RIFF" && ascii(bytes, 8, 4) === "WEBP") {
+    const size = webpInfo(bytes);
+    return size ? { contentType: "image/webp", extension: "webp", ...size } : null;
+  }
+  return null;
+}
+
 /** Identify and size-check an uploaded image from its bytes. */
 export function checkReferenceImage(bytes: Uint8Array): ReferenceImageCheck {
   if (bytes.byteLength === 0) return { ok: false, error: "That file is empty." };

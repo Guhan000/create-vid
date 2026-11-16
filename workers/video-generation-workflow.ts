@@ -59,6 +59,8 @@ import {
 } from "../lib/video-workflow/natural-timing";
 import { getGameplayClipById, getGameplayGameById } from "../lib/gameplay/catalog";
 import { presenterTakeSpeech } from "../lib/scene-videos/presenter-speech";
+import type { ProductFrameResult } from "../lib/ugc-product/composite";
+import type { PlannedProductShot } from "../lib/ugc-product/shots";
 import { genreDeliveryStyle } from "../lib/video-genres/catalog";
 import {
   capacityGateFor,
@@ -1107,14 +1109,57 @@ async function generateVideos(params: {
     if (!prunaSpeaks(payload) && !voice?.audioUrl) {
       throw new Error("The presenter take requires a public voiceover URL.");
     }
-    return [
-      await executorStep<SceneVideoResult>(step, env, "generate-presenter-take", {
+    // UGC product: the creator-with-product first frame (never fails the
+    // video: its fallback is the unchanged preset).
+    const productFrame = generationMode === "avatar" && payload.product && payload.avatarPresetId
+      ? await executorStep<ProductFrameResult>(step, env, "compose-product-frame", {
+          action: "compose_product_frame",
+          payload: { userId, generationId, avatarPresetId: payload.avatarPresetId, aspect },
+        })
+      : null;
+    // UGC product: 3D product shots run next to the take (one at a time, so at
+    // most two Replicate jobs are in flight). A shot that fails for good becomes
+    // the renderer's 2.5D product card; shots never fail the video. Shots off:
+    // nothing runs, unless the creator-with-product frame failed; then free
+    // 2.5D cards (the user's own photo) keep the product in the video.
+    const shotsOn = payload.product?.shots !== false;
+    const runShots = generationMode === "avatar" && payload.product && (shotsOn || productFrame?.usedComposite === false);
+    const productShots = runShots
+      ? (async () => {
+          const plan = await executorStep<PlannedProductShot[]>(step, env, "plan-product-shots", {
+            action: "plan_product_shots",
+            payload: { userId, generationId, durationSeconds,
+              scenes: script.scenes.map((scene) => ({ index: scene.index, voiceover: scene.voiceover, productBeat: scene.productBeat ?? null })) },
+          }, PERSIST_RETRY).catch(() => [] as PlannedProductShot[]);
+          const resolution = payload.avatarQuality === "ultra_high" ? "1080p" as const : "768p" as const;
+          for (const shot of plan) {
+            const stepName = `generate-product-shot-scene-${String(shot.sceneIndex).padStart(2, "0")}`;
+            if (!shotsOn) {
+              await executorStep(step, env, `${stepName}-card`, {
+                action: "generate_product_shot",
+                payload: { userId, generationId, shot, aspect, resolution, fallbackReason: "shots_off_no_composite" },
+              }, PERSIST_RETRY).catch(() => undefined);
+              continue;
+            }
+            await executorStep(step, env, stepName, {
+              action: "generate_product_shot",
+              payload: { userId, generationId, shot, aspect, resolution },
+            }).catch((error: unknown) => executorStep(step, env, `${stepName}-card`, {
+              action: "generate_product_shot",
+              payload: { userId, generationId, shot, aspect, resolution,
+                fallbackReason: `step_failed: ${error instanceof Error ? error.message.slice(0, 160) : "unknown"}` },
+            }, PERSIST_RETRY).catch(() => undefined));
+          }
+        })()
+      : Promise.resolve();
+    const takeStep = executorStep<SceneVideoResult>(step, env, "generate-presenter-take", {
         action: "generate_presenter_take",
         payload: {
           userId,
           generationId,
           kind: generationMode === "avatar" ? "ugc" : "3d",
           ...(generationMode === "avatar" ? { avatarPresetId: payload.avatarPresetId } : { imageUrl }),
+          ...(productFrame?.usedComposite ? { imageUrl: productFrame.imageUrl, productClause: productFrame.takeClause } : {}),
           speech: presenterTakeSpeech({
             voiceEngine: payload.voiceEngine ?? "elevenlabs",
             script: script.fullVoiceoverScript,
@@ -1131,8 +1176,20 @@ async function generateVideos(params: {
           targetSeconds: durationSeconds,
           narrationLocale: script.narrationLocale ?? payload.narrationLocale,
         },
-      }),
-    ];
+      });
+    // The take decides the video; shot outcomes are already caught above. Both
+    // settle before continuing so no step is left in flight.
+    const [takeResult] = await Promise.allSettled([takeStep, productShots]);
+    if (takeResult.status === "rejected") throw takeResult.reason;
+    const take = takeResult.value;
+    if (productFrame?.usedComposite && payload.product) {
+      // Log-only product consistency check; a QA outage never fails the video.
+      await executorStep(step, env, "check-product-take", {
+        action: "check_product_take",
+        payload: { generationId, takeUrl: take.videoUrl, productUrl: payload.product.imageUrl },
+      }, PERSIST_RETRY).catch(() => undefined);
+    }
+    return [take];
   }
 
   if (generationMode === "avatar") {
@@ -1967,6 +2024,7 @@ export class VideoGenerationWorkflow extends WorkflowEntrypoint<
               payload.durationSeconds > 30,
             transitionBetweenParts: payload.generationMode === "gameplay",
             presenterTake: presenterTakeV2,
+            ...(presenterTakeV2 && payload.generationMode === "avatar" && payload.product ? { productGenerationId: payload.generationId } : {}),
             sceneSound: payload.sceneSound !== false,
             ...(characterStory ? { characterStory: true } : {}),
             sceneTimingMode: presenterTakeV2

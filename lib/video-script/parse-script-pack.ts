@@ -60,6 +60,9 @@ export function parseVideoScriptPack(
         typeof stockSearchQuery === "string" && stockSearchQuery.trim()
           ? stockSearchQuery.trim().slice(0, 100)
           : null,
+      // Only product videos ask for it; any other value (incl. "none") is dropped.
+      ...(item.productBeat === "hero" || item.productBeat === "detail" || item.productBeat === "in_use" || item.productBeat === "lifestyle"
+        ? { productBeat: item.productBeat } : {}),
     });
   }
 

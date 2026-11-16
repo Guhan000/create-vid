@@ -4,6 +4,7 @@ import { scriptRollout, type ScriptRollout } from "@/lib/video-script/rollout";
 import type { ScriptModelObservation } from "@/lib/video-script/telemetry";
 import { permanentStepError } from "@/lib/video-workflow/errors";
 import { normalizeStorySettings, storyScriptBrief } from "@/lib/character-story/settings";
+import { scriptProductBrief } from "@/lib/ugc-product/script";
 
 /** Both orchestrators read the persisted locale, including legacy queued payloads. */
 export async function generateVideoScriptForGeneration(
@@ -16,6 +17,15 @@ export async function generateVideoScriptForGeneration(
     .eq("id", params.generationId)
     .single();
   if (error || !data) throw new Error("Could not load narration settings for this generation.");
+  // v2 UGC only: the attached product, read separately so every other video
+  // keeps the exact query it had (and works even before the product migration).
+  let productReference: import("@/lib/ugc-product/types").GenerationProductReference | null = null;
+  if (data.pipeline_version === 2 && data.generator_family === "avatar") {
+    const { data: productRow, error: productError } = await db.from("video_generations")
+      .select("product_reference").eq("id", params.generationId).single();
+    if (productError && productError.code !== "42703") throw new Error("Could not load the product for this generation.");
+    productReference = productRow?.product_reference ?? null;
+  }
   // Faceless narration goes through the voice director and speaks slower.
   const input = { ...params, narrationLocale: data.narration_locale,
     narrationPace: data.generator_family === "faceless" ? "directed" as const : "standard" as const,
@@ -24,7 +34,9 @@ export async function generateVideoScriptForGeneration(
     // reasoning and the hook check.
     naturalDuration: data.pipeline_version === 2,
     pipelineVersion: data.pipeline_version === 2 ? 2 as const : 1 as const,
-    genre: data.pipeline_version === 2 ? data.genre ?? "auto" : null };
+    genre: data.pipeline_version === 2 ? data.genre ?? "auto" : null,
+    // v2 UGC with a product: ad structure, product beats, claims guard.
+    ...(productReference ? { product: scriptProductBrief(productReference) } : {}) };
   // v2 3D Story: scenes are written like a Full AI story (vivid visual beats
   // narrated by the main character); the cast joins a written brief only.
   if (data.pipeline_version === 2 && data.generator_family === "talking_character" && data.character_format === "story") {
