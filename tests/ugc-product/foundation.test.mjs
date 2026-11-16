@@ -106,7 +106,7 @@ test("verdict thresholds: face and mouth need 4; product, hands, realism, size n
   assert.equal(judge.compositeVerdict(judge.validateCompositeJudgement(reply())).status, "approved");
   assert.equal(judge.compositeVerdict(judge.validateCompositeJudgement(reply({ scale: 3, hands: 3, realism: 3, productFidelity: 3 }))).status, "approved");
   assert.equal(judge.compositeVerdict(judge.validateCompositeJudgement(reply({ labelFidelity: 1 }))).status, "approved", "garbled small print never rejects");
-  for (const [key, value] of [["identity", 3], ["mouthClear", 3], ["anatomy", 3], ["productFidelity", 2], ["hands", 2], ["realism", 2], ["scale", 2]]) {
+  for (const [key, value] of [["identity", 3], ["mouthClear", 3], ["anatomy", 2], ["productFidelity", 2], ["hands", 2], ["realism", 2], ["scale", 2]]) {
     const v = judge.compositeVerdict(judge.validateCompositeJudgement(reply({ [key]: value })));
     assert.equal(v.status, "rejected", key);
     assert.deepEqual(v.failed, [key]);
@@ -119,6 +119,9 @@ test("verdict thresholds: face and mouth need 4; product, hands, realism, size n
   assert.equal(judge.softAcceptable({ scores: scores({ identity: 3 }) }), false);
   assert.equal(judge.softAcceptable({ scores: scores({ productFidelity: 2 }) }), false);
   assert.equal(judge.softAcceptable({ scores: scores({ anatomy: 2 }) }), false, "a missing arm is never soft-accepted");
+  assert.equal(judge.compositeVerdict(judge.validateCompositeJudgement(reply({ anatomy: 3 }))).status, "approved",
+    "a hand resting just past the frame edge is natural framing, not a broken body");
+  assert.equal(judge.softAcceptable({ scores: scores({ anatomy: 3, hands: 2 }) }), true);
 });
 
 test("best pick: approved beats a higher-scoring rejected; ties keep the first", () => {

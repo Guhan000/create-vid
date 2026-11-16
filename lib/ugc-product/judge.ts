@@ -55,8 +55,9 @@ export const COMPOSITE_MIN_SCORE: Record<CompositeDimension, number> = {
   productFidelity: 3,
   labelFidelity: 1,
   hands: 3,
-  // A missing or extra arm/hand in frame 0 becomes a hand popping in and out of the video.
-  anatomy: 4,
+  // A missing or extra arm/hand in frame 0 becomes a hand popping in and out of
+  // the video; those score ≤ 2. 3 = natural framing (a hand just past the edge).
+  anatomy: 3,
   scale: 3,
   mouthClear: 4,
   realism: 3,
@@ -69,7 +70,7 @@ export const COMPOSITE_MIN_SCORE: Record<CompositeDimension, number> = {
  */
 export function softAcceptable(verdict: Pick<CompositeVerdict, "scores">): boolean {
   return verdict.scores.identity >= 4 && verdict.scores.mouthClear >= 4 && verdict.scores.productFidelity >= 3
-    && verdict.scores.anatomy >= 4;
+    && verdict.scores.anatomy >= 3;
 }
 
 const WEIGHT: Record<CompositeDimension, number> = {
@@ -116,7 +117,7 @@ export const COMPOSITE_JUDGE_SYSTEM = [
   "productFidelity: the product matches image 2 in shape, proportions, colours, materials and parts.",
   "labelFidelity: logo and printed text match image 2 (legible, not garbled, not mirrored). Score 5 if the product has no printed text.",
   "hands: hands touching or near the product are anatomically correct (finger count, joints, natural grip, no fusion with the product). Score 5 if no hands are involved.",
-  "anatomy: the creator's whole body is complete: exactly two arms and two hands, both attached and visible where they naturally would be (including the free hand), five fingers each, nothing missing, cut off, merged, blurred away or extra. A missing or extra arm or hand scores 2 or lower.",
+  "anatomy: the creator's body is complete and believable: exactly two arms and two hands, both attached at the shoulders, five fingers each. A hand resting just outside the frame edge is fine when its arm clearly continues out of frame (score 4). A shoulder with no arm, a hand that vanishes into the body or clothing, merged, melted or extra arms, hands or fingers score 2 or lower.",
   "scale: the product's size relative to the person is realistic.",
   "mouthClear: mouth and chin fully visible and unobstructed (required for lip sync).",
   "realism: photorealistic, coherent lighting and shadows, no artifacts, no extra objects, no added text or watermarks.",
