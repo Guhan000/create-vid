@@ -18,6 +18,7 @@ import {
 } from "@/lib/music/catalog";
 import { secondsToFrames, VIDEO_FPS } from "@/lib/remotion/composition-config";
 import { contiguousFrameWindows } from "./frame-windows";
+import { keepInFrameBox, planProductCutaways, reframeKeeping, spliceCutaways, type ProductRenderInput } from "./product-edit";
 import { narrationSourceDuration } from "./narration-alignment";
 import { inferStillMotion } from "./still-motion";
 import { fitEditedClip, validateEditDecisionList, type EditDecisionList } from "./edit-decisions";
@@ -67,6 +68,9 @@ const SCENE_ANIMATIONS: SceneAnimation[] = [
   "slideDown",
 ];
 
+/** UGC product end card length (overlaid on the take's last line). */
+export const PRODUCT_END_CARD_SECONDS = 2.5;
+
 function pickSceneAnimation(index: number): SceneAnimation {
   return SCENE_ANIMATIONS[index % SCENE_ANIMATIONS.length];
 }
@@ -109,6 +113,8 @@ export type BuildInputPropsInput = {
    * into reframed shots and its own audio becomes the voice track.
    */
   presenterTake?: boolean;
+  /** v2 UGC with a product (presenter take only): reframes, cutaways, end card. */
+  product?: ProductRenderInput | null;
   /**
    * v2 3D Story: speaking clips lip-sync to narration slices cut at exact
    * timeline positions, so the narration is never trimmed or shifted.
@@ -417,6 +423,8 @@ type V2Segment = {
   lipSync?: boolean;
   /** AI Film v2: seconds of the clip skipped at its start (silent lead-in). */
   trimStartSec?: number;
+  /** UGC product: a 3D product shot ("clip") or the 2.5D product card over the take. */
+  productCut?: "clip" | "card";
 };
 
 /**
@@ -440,7 +448,21 @@ function buildV2RenderScenes(args: {
   const partReserve = joinPreset && joinPreset !== "off" ? Math.ceil(presetFramesAt(joinPreset, fps) / 2) : 0;
   const segments: V2Segment[] = [];
   const takeScene = input.presenterTake && aligned.length === 1 ? persistedByIndex.get(aligned[0].index) : undefined;
-  if (takeScene?.video) {
+  if (takeScene?.video && input.product) {
+    // UGC product: crops keep face + product in frame; product shots cut in
+    // over the take's picture while its voice keeps playing.
+    const keep = keepInFrameBox(input.product);
+    const shots = presenterShots({ words: input.transcript.words, totalFrames: windows[0].endFrame, fps })
+      .map((shot) => (keep ? { ...shot, reframe: reframeKeeping(keep, shot.reframe.scale) } : shot));
+    const cutaways = planProductCutaways({ product: input.product, words: input.transcript.words, totalFrames: windows[0].endFrame, fps });
+    for (const [part, piece] of spliceCutaways(shots, cutaways, minPartFrames).entries()) {
+      segments.push(piece.kind === "take"
+        ? { scene: aligned[0], sceneOrdinal: 0, part, startFrame: piece.startFrame, endFrame: piece.endFrame,
+            clipSeconds: null, videoUrl: takeScene.video.url, muted: true, continuousTake: true, reframe: piece.reframe }
+        : { scene: aligned[0], sceneOrdinal: 0, part, startFrame: piece.startFrame, endFrame: piece.endFrame,
+            clipSeconds: piece.clipSeconds, videoUrl: piece.videoUrl, muted: true, productCut: piece.card ? "card" : "clip" });
+    }
+  } else if (takeScene?.video) {
     // One continuous take, cut into camera shots; its audio is the voice track.
     for (const [part, shot] of presenterShots({
       words: input.transcript.words, totalFrames: windows[0].endFrame, fps,
@@ -487,6 +509,8 @@ function buildV2RenderScenes(args: {
   const transitions = segments.map((segment, k) => {
     if (k === 0) return null;
     const previous = segments[k - 1];
+    // Product cutaways are hard cuts in and out (classic UGC B-roll).
+    if (segment.productCut || previous.productCut) return null;
     const sameScene = previous.sceneOrdinal === segment.sceneOrdinal;
     // Presenter shots are camera changes inside one take: they transition too.
     if (sameScene && !input.transitionBetweenParts && !segment.continuousTake) return null;
@@ -528,8 +552,8 @@ function buildV2RenderScenes(args: {
       ...(fit?.holdFrames ? { videoPlayFrames: fit.playFrames, videoHoldFrames: fit.holdFrames } : {}),
       ...(lead > 0 ? { videoLeadFrames: lead } : {}),
       index: segment.scene.index,
-      sourceType: input.preferSceneVideo ? "video" as const : "image" as const,
-      imageUrl: segment.scene.imageUrl ?? "",
+      sourceType: segment.productCut === "card" ? "image" as const : input.preferSceneVideo ? "video" as const : "image" as const,
+      imageUrl: segment.productCut === "card" ? input.product?.imageUrl ?? "" : segment.scene.imageUrl ?? "",
       videoUrl: segment.videoUrl,
       videoDurationSeconds: segment.clipSeconds,
       videoPlaybackRate: fit?.rate ?? 1,
@@ -544,6 +568,7 @@ function buildV2RenderScenes(args: {
       transitionIn: transitions[k],
       ...(segment.ambient && input.sceneSound !== false ? { ambientVolume: AMBIENT_SCENE_VOLUME } : {}),
       ...(segment.continuousTake ? { continuousTake: true, reframe: segment.reframe } : {}),
+      ...(segment.productCut === "card" ? { productCard: { name: input.product?.name ?? "" } } : segment.productCut === "clip" ? { productShot: true } : {}),
       ...(segment.trimStartSec ? { videoTrimStartFrames: Math.round(segment.trimStartSec * fps) } : {}),
       ...(input.aiFilm && (input.aiFilmNatural || input.aiFilmFullClips)
         ? { audioFadeFrames: Math.max(1, Math.round(AI_FILM_AUDIO_FADE_SECONDS * fps)) } : {}),
@@ -844,6 +869,7 @@ export function buildMainVideoInputProps(
       cutFrames,
     });
     for (const scene of renderScenes) {
+      if (scene.productCard || scene.productShot) continue;
       const frames = punchFrames.filter((frame) => frame >= scene.startFrame && frame < scene.endFrame);
       if (frames.length) scene.emphasisFrames = frames;
     }
@@ -864,6 +890,15 @@ export function buildMainVideoInputProps(
         .map((word) => ({ startFrame: Math.floor(word.start * timingScale * fps), endFrame: Math.ceil(word.end * timingScale * fps) })),
     });
     v2Extras.grade = input.grade ?? null;
+    // UGC product end card (optional): the product photo + name over the last 2.5s.
+    if (input.presenterTake && input.product?.endCard && input.product.imageUrl) {
+      v2Extras.productEndCard = {
+        imageUrl: input.product.imageUrl,
+        name: input.product.name,
+        startFrame: Math.max(0, durationInFrames - Math.round(PRODUCT_END_CARD_SECONDS * fps)),
+        endFrame: durationInFrames,
+      };
+    }
     const textCards = aiFilmTextCards(input, renderScenes, fps, durationInFrames);
     if (textCards.length) {
       v2Extras.textCards = textCards;

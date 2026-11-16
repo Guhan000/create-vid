@@ -9,6 +9,8 @@ export type VideoScriptScene = {
   localizedStockSearchQuery?: string | null;
   /** Measured edit span including incoming transition handle; absent on legacy scenes. */
   editDurationSeconds?: number;
+  /** UGC product videos only: where a 3D product shot cuts in (lib/ugc-product/script.ts). */
+  productBeat?: "hero" | "detail" | "in_use" | "lifestyle" | null;
 };
 
 /**

@@ -21,6 +21,8 @@ import { prepareVisualAnchor } from "@/lib/scene-images/visual-anchor";
 import { reviewScriptBeforeSynthesis, reviewBeforeComplete } from "@/lib/video-quality/gates";
 import { qaPolicy } from "@/lib/video-quality/gate-contract";
 import { userFacingFailureMessage } from "@/lib/video-workflow/user-facing-error";
+import { mergeGenerationProduct, type GenerationProductPatch } from "@/lib/ugc-product/generation";
+import type { GenerationProductReference } from "@/lib/ugc-product/types";
 
 /** Convert the OpenAI script pack into the JSONB scene array we store. */
 function scenesFromScript(script: VideoScriptPack): VideoGenerationScene[] {
@@ -495,4 +497,30 @@ export async function clearQueueState(generationId: string): Promise<void> {
   if (error) {
     throw new Error(`Failed to clear queue state for ${generationId}: ${error.message}`);
   }
+}
+
+/**
+ * UGC product reference: merge one step's result into
+ * video_generations.product_reference (throws when the video has no product). Read-merge-write is safe here: product steps of one video run in
+ * a single workflow and each patch only adds its own fields.
+ */
+export async function saveGenerationProduct(
+  generationId: string,
+  patch: GenerationProductPatch,
+): Promise<GenerationProductReference> {
+  const supabase = createAdminClient();
+  const { data, error } = await supabase
+    .from("video_generations")
+    .select("product_reference")
+    .eq("id", generationId)
+    .single();
+  if (error || !data) throw new Error(`Failed to read product state for ${generationId}: ${error?.message ?? "no row"}`);
+  if (!data.product_reference) throw new Error(`Generation ${generationId} has no product reference.`);
+  const next = mergeGenerationProduct(data.product_reference, patch);
+  const { error: updateError } = await supabase
+    .from("video_generations")
+    .update({ product_reference: next })
+    .eq("id", generationId);
+  if (updateError) throw new Error(`Failed to save product state for ${generationId}: ${updateError.message}`);
+  return next;
 }

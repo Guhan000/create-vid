@@ -36,6 +36,7 @@ import { markGenerationFailed } from "@/lib/video-generations/persist";
 import { DEFAULT_STOCK_SETTINGS } from "@/lib/stock-video/types";
 import { MAX_VIDEO_PROMPT_LENGTH } from "@/lib/video-script/limits";
 import { avatarPresetFromObjectKey, isAvatarObjectKey } from "@/lib/avatar/presets";
+import { prepareGenerationProduct, type ProductCreateInput, type PreparedProduct } from "@/lib/ugc-product/create";
 
 export type AvatarQualityId = "high" | "ultra_high";
 
@@ -69,6 +70,8 @@ export async function requestAvatarVideoGeneration(input: {
   /** v2: "pruna" lets the Pro avatar model speak the script with its own voice. */
   voiceEngine?: "elevenlabs" | "pruna";
   prunaVoice?: string | null;
+  /** v2: the creator presents this product (from analyzeProductPhoto). */
+  product?: ProductCreateInput | null;
 }): Promise<{ ok: true; generationId: string } | { ok: false; error: string }> {
   const usesPrunaVoice = input.voiceEngine === "pruna";
   const trimmed = input.prompt.trim();
@@ -170,6 +173,17 @@ export async function requestAvatarVideoGeneration(input: {
   }
   const voiceEngine = pipelineVersion === 2 ? (usesPrunaVoice ? "pruna" as const : "elevenlabs" as const) : null;
 
+  // Product: checked against the owner's stored row before anything is charged.
+  let product: Extract<PreparedProduct, { ok: true }> | null = null;
+  if (input.product) {
+    if (pipelineVersion !== 2) {
+      return { ok: false, error: "Products aren't available on your account yet. Remove the product to continue." };
+    }
+    const prepared = await prepareGenerationProduct(user.id, input.product);
+    if (!prepared.ok) return prepared;
+    product = prepared;
+  }
+
   const generationId = crypto.randomUUID();
   const creditEstimate = estimateVideoCredits({
     family: "avatar",
@@ -181,6 +195,7 @@ export async function requestAvatarVideoGeneration(input: {
     hasCaptions: Boolean(captionStyleId && captionStyleId !== CAPTION_OFF_ID),
     pipelineVersion,
     ...(pipelineVersion === 2 ? { musicSource: musicSettings.source } : {}),
+    ...(product ? { hasProduct: true, productShots: product.payload.shots } : {}),
   });
   const charge = await createGenerationWithCredits({
     userId: user.id,
@@ -218,6 +233,7 @@ export async function requestAvatarVideoGeneration(input: {
       pruna_voice_language: prunaVoiceLanguage,
       transition_sound: transitionSound,
       hook_overlay: hookOverlay,
+      ...(product ? { product_reference: product.generationProduct } : {}),
     },
   });
   if (!charge.ok) return { ok: false, error: charge.error };
@@ -249,6 +265,7 @@ export async function requestAvatarVideoGeneration(input: {
       pipelineVersion,
       transitionSound,
       hookOverlay,
+      ...(product ? { product: product.payload } : {}),
     });
     return { ok: true, generationId };
   } catch (err) {

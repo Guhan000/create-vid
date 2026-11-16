@@ -78,6 +78,7 @@ import {
 import { estimateAutoDuration } from "@/app/dashboard/create/shared/estimate-duration";
 import { PrunaVoicePicker } from "@/app/dashboard/components/create/PrunaVoicePicker";
 import { DEFAULT_STORY_FORM, StoryFields, storyFormToSettings, type StoryFormState } from "./StoryFields";
+import { ProductFields, resolvedPose, type ProductSelection } from "./ProductFields";
 import {
   DEFAULT_PRUNA_VOICE,
   PRUNA_VOICES,
@@ -234,6 +235,11 @@ export function AvatarVideoForm({
   const [characterFormat, setCharacterFormat] = useState<"story" | "talking">("story");
   const [storyForm, setStoryForm] = useState<StoryFormState>(DEFAULT_STORY_FORM);
   const [prunaVoice, setPrunaVoice] = useState(DEFAULT_PRUNA_VOICE);
+  // v2 UGC: optional product the creator holds or stands beside.
+  const [productSelection, setProductSelection] = useState<ProductSelection | null>(null);
+  const [productBusy, setProductBusy] = useState(false);
+  const showProduct = isPipelineV2 && !isTalkingCharacter;
+  const activeProduct = showProduct ? productSelection : null;
   const transitionMode = isTalkingCharacter ? "talking_character" : "avatar";
   const [transitionPreset, setTransitionPreset] = useState<TransitionSelectionId>("auto");
   const [transitionSound, setTransitionSound] = useState(false);
@@ -503,8 +509,10 @@ export function AvatarVideoForm({
             hasCaptions: Boolean(captionId && captionId !== "off"),
             pipelineVersion: isPipelineV2 ? 2 : 1,
             ...(isPipelineV2 ? { musicSource: musicSettings.source ?? "ai" } : {}),
+            ...(activeProduct ? { hasProduct: true, productShots: activeProduct.shots } : {}),
           }),
     [
+      activeProduct,
       isPipelineV2,
       musicSettings.source,
       aspect,
@@ -533,7 +541,7 @@ export function AvatarVideoForm({
     brief.trim().length >= 8 &&
     (isTalkingCharacter
       ? effectiveVoiceSource === "video" || hasVoice
-      : Boolean(avatarPresetId) && hasVoice);
+      : Boolean(avatarPresetId) && hasVoice && !(activeProduct?.product.blocked || (showProduct && productBusy)));
   // Only status and errors show in the Generate bar (no "why it's disabled" hints, like Faceless).
   const generateHint = generateMessage;
   const generateHintTone =
@@ -733,6 +741,15 @@ export function AvatarVideoForm({
               captionStyleId: captionId,
               captionSettings,
               ...(isPipelineV2 ? { transitionPreset, transitionSound, durationMode } : {}),
+              ...(activeProduct ? {
+                product: {
+                  productId: activeProduct.product.id,
+                  interaction: activeProduct.pose === "auto" ? null : activeProduct.pose,
+                  name: activeProduct.name,
+                  endCard: activeProduct.endCard,
+                  shots: activeProduct.shots,
+                },
+              } : {}),
             });
         if (result.ok) {
           captureEvent("video_generation_requested", {
@@ -745,6 +762,7 @@ export function AvatarVideoForm({
             voice_source: isPipelineV2 ? (usesPrunaVoice ? "pruna" : "elevenlabs") : isTalkingCharacter ? voiceSource : "manual",
             captions_enabled: captionId !== "off",
             music_enabled: Boolean(musicId && musicId !== MUSIC_NONE_ID),
+            ...(activeProduct ? { product_attached: true, product_pose: resolvedPose(activeProduct), product_shots: activeProduct.shots } : {}),
           });
           window.dispatchEvent(new Event("cv:credits-refresh"));
           router.push(`/dashboard/history?highlight=${result.generationId}`);
@@ -831,6 +849,16 @@ export function AvatarVideoForm({
                 Describe the video in at least 8 characters.
               </span>
             </section>
+
+            {showProduct ? (
+              <FormSection
+                title="Product"
+                hint="Optional"
+                description="Add a product photo and your creator holds it, or stands next to it, with 3D product shots."
+              >
+                <ProductFields value={productSelection} onChange={setProductSelection} onBusyChange={setProductBusy} />
+              </FormSection>
+            ) : null}
 
             {isTalkingCharacter && isPipelineV2 ? (
               <FormSection title="Video type">

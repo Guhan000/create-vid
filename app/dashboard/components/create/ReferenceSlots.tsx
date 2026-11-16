@@ -54,12 +54,12 @@ function precheck(file: File): string | null {
 }
 
 /** XHR (not fetch) so the user sees real upload progress; `signal` cancels it. */
-function uploadImage(file: File, onProgress: (fraction: number) => void, signal: AbortSignal): Promise<UploadedImage> {
+function uploadImage(file: File, onProgress: (fraction: number) => void, signal: AbortSignal, path = "/api/references"): Promise<UploadedImage> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     signal.addEventListener("abort", () => xhr.abort(), { once: true });
     xhr.onabort = () => reject(new DOMException("Upload cancelled.", "AbortError"));
-    xhr.open("POST", "/api/references");
+    xhr.open("POST", path);
     xhr.responseType = "json";
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable) onProgress(event.loaded / event.total);
@@ -80,7 +80,7 @@ function uploadImage(file: File, onProgress: (fraction: number) => void, signal:
 }
 
 /** Shared upload state: in-flight items with progress, errors and retry. */
-function useUploads(onUploaded: (image: UploadedImage, key: string) => void, onBusyChange?: (busy: boolean) => void) {
+function useUploads(onUploaded: (image: UploadedImage, key: string) => void, onBusyChange?: (busy: boolean) => void, path?: string) {
   const [pending, setPending] = useState<PendingUpload[]>([]);
   const onUploadedRef = useRef(onUploaded);
   useEffect(() => {
@@ -110,7 +110,7 @@ function useUploads(onUploaded: (image: UploadedImage, key: string) => void, onB
     const controller = new AbortController();
     controllers.current.set(item.key, controller);
     patch({ progress: 0, error: null });
-    uploadImage(item.file, (fraction) => patch({ progress: fraction }), controller.signal)
+    uploadImage(item.file, (fraction) => patch({ progress: fraction }), controller.signal, path)
       .then((image) => {
         // Cancelled while the last bytes were in flight: drop the late result.
         if (controller.signal.aborted) return;
@@ -125,7 +125,7 @@ function useUploads(onUploaded: (image: UploadedImage, key: string) => void, onB
       .finally(() => {
         if (controllers.current.get(item.key) === controller) controllers.current.delete(item.key);
       });
-  }, []);
+  }, [path]);
 
   const start = useCallback((file: File, key: string): string | null => {
     const problem = precheck(file);
@@ -506,6 +506,7 @@ export function FrameSlot({
   disabled = false,
   disabledReason,
   onBusyChange,
+  uploadPath,
 }: {
   label: string;
   hint: string;
@@ -515,9 +516,11 @@ export function FrameSlot({
   /** Shown instead of the hint when the slot can't be used with the current choices. */
   disabledReason?: string;
   onBusyChange?: (busy: boolean) => void;
+  /** Upload endpoint; default /api/references (UGC product photos add ?purpose=product). */
+  uploadPath?: string;
 }): React.ReactElement {
   const [notice, setNotice] = useState<string | null>(null);
-  const { pending, start, retry, discard } = useUploads((image) => onChange(image), onBusyChange);
+  const { pending, start, retry, discard } = useUploads((image) => onChange(image), onBusyChange, uploadPath);
   const item = pending[0];
   return (
     <div className={cn(TILE_CLASS, "flex flex-col gap-1.5")}>

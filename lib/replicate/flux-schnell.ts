@@ -134,11 +134,16 @@ export async function generateFluxImageUrl(params: {
   safetyTolerance?: number;
   /** FLUX 2 only: output size (e.g. "2 MP") for this call; absent = the env default, as before. */
   resolution?: string;
+  /**
+   * Per-call wait budget (queue + run). Absent = the model default (90s; 180s
+   * for Flux 3), unchanged. UGC product frames (2 MP, 3–4 references) need more.
+   */
+  maxWaitMs?: number;
 }): Promise<{ imageUrl: string; predictionId: string; modelId: FluxImageModelId }> {
   const token = getApiToken();
   const outputFormat: FluxOutputFormat = params.outputFormat ?? "webp";
   const endpoint = FLUX_MODEL_ENDPOINTS[params.modelId];
-  const timeoutMs = params.modelId === "black-forest-labs/flux-3-image" ? 180_000 : MAX_TOTAL_WAIT_MS;
+  const timeoutMs = params.maxWaitMs ?? (params.modelId === "black-forest-labs/flux-3-image" ? 180_000 : MAX_TOTAL_WAIT_MS);
   const deadline = AbortSignal.timeout(timeoutMs);
   const signal = params.signal ? AbortSignal.any([params.signal, deadline]) : deadline;
 

@@ -23,6 +23,30 @@ type CostRow = Pick<
 
 type JobRow = { job_key: string; model_id: string | null; provider: string };
 
+/** UGC product images (composite frames, shot stills) are always made at 2 MP. */
+const PRODUCT_IMAGE_MEGAPIXELS = 2;
+/** UGC product shots: 5s P-Video 2 Pro Reference clips with ~3 billed reference images. */
+const PRODUCT_SHOT_SECONDS = 5;
+const PRODUCT_SHOT_REFERENCE_IMAGES = 3;
+
+/**
+ * UGC product shot clips live in product_reference, not in scenes, so they
+ * are counted from their recorded jobs (an upscale job = billed at 1080p).
+ */
+export function productShotClipsFromJobs(jobs: JobRow[]): { clips: ProviderCostInput["videoClips"]; referenceImages: number } {
+  const upscaled = new Set(jobs.filter((job) => job.job_key.startsWith("upscale:product-shot:"))
+    .map((job) => job.job_key.slice("upscale:product-shot:".length)));
+  const shots = jobs.filter((job) => job.provider === "replicate" && /^product:shot:s\d+:a\d+:video$/.test(job.job_key) && job.model_id);
+  return {
+    clips: shots.map((job) => ({
+      modelId: job.model_id!,
+      resolution: upscaled.has(job.job_key.slice("product:shot:".length, -":video".length)) ? "1080p" : "768p",
+      billedSeconds: PRODUCT_SHOT_SECONDS,
+    })),
+    referenceImages: shots.length * PRODUCT_SHOT_REFERENCE_IMAGES,
+  };
+}
+
 /** FLUX 2 at the opt-in resolution is billed by megapixel. */
 function fluxMegapixels(modelId: string): number {
   if (!modelId.startsWith("black-forest-labs/flux-2")) return 1;
@@ -51,7 +75,8 @@ export function providerCostInputFromRow(row: CostRow, jobs: JobRow[]): Provider
   const imageJobs = jobs.filter((job) => job.provider === "replicate"
     && job.model_id?.startsWith("black-forest-labs/"));
   const images = imageJobs.length
-    ? imageJobs.map((job) => ({ modelId: job.model_id!, megapixels: fluxMegapixels(job.model_id!) }))
+    ? imageJobs.map((job) => ({ modelId: job.model_id!,
+        megapixels: job.job_key.startsWith("product:") ? PRODUCT_IMAGE_MEGAPIXELS : fluxMegapixels(job.model_id!) }))
     : [...new Map(scenes.flatMap((scene) => scene.image?.modelId
         ? [[scene.image.predictionId, scene.image.modelId] as const] : [])).values()]
         .map((modelId) => ({ modelId, megapixels: fluxMegapixels(modelId) }));
@@ -60,10 +85,11 @@ export function providerCostInputFromRow(row: CostRow, jobs: JobRow[]): Provider
     + [scene.video, ...(scene.videoParts ?? [])].reduce((n, clip) => n + (clip && !clip.providerMode ? clip.referenceImages ?? 0 : 0), 0), 0);
   const referenceImagesSpeed = scenes.reduce((sum, scene) => sum
     + [scene.video, ...(scene.videoParts ?? [])].reduce((n, clip) => n + (clip?.providerMode ? clip.referenceImages ?? 0 : 0), 0), 0);
+  const product = productShotClipsFromJobs(jobs);
   return {
-    videoClips,
+    videoClips: [...videoClips, ...product.clips],
     images,
-    referenceImages,
+    referenceImages: referenceImages + product.referenceImages,
     ...(referenceImagesSpeed ? { referenceImagesSpeed } : {}),
     voice: row.voice_character_count
       ? { characters: row.voice_character_count, modelId: row.voice_tts_model }
@@ -73,6 +99,32 @@ export function providerCostInputFromRow(row: CostRow, jobs: JobRow[]): Provider
     musicSeconds: row.music_audio_url && row.music_generation !== null ? row.music_duration_secs ?? 0 : 0,
     outputSeconds: row.video_duration_secs ?? 0,
   };
+}
+
+/**
+ * UGC product outcome for the lifecycle events (analytics only). Read
+ * separately and swallowed on any error, so it can never affect a video or
+ * the cost record (works before the product migration too).
+ */
+async function productEventProperties(generationId: string): Promise<Record<string, string | number | boolean | null>> {
+  try {
+    const { data, error } = await createAdminClient().from("video_generations").select("product_reference").eq("id", generationId).single();
+    const product = error ? null : data?.product_reference;
+    if (!product) return {};
+    return {
+      product_attached: true,
+      product_pose: product.composite?.interaction ?? product.interaction,
+      product_composite: Boolean(product.composite),
+      product_composite_attempt: product.composite?.attempt ?? null,
+      product_shots: product.shots.filter((shot) => shot.videoUrl).length,
+      product_cards: product.shots.filter((shot) => shot.fallback === "card").length,
+      product_take_warped: product.takeCheck ? product.takeCheck.warped.length : null,
+      product_fallbacks: product.fallbacks.map((f) => f.stage).join(",") || null,
+      product_end_card: product.endCard,
+    };
+  } catch {
+    return {};
+  }
 }
 
 /**
@@ -118,6 +170,7 @@ export async function recordGenerationProviderCost(
     duration_seconds: costRow.duration_seconds,
     credit_cost: costRow.credit_cost,
     pipeline_version: costRow.pipeline_version ?? 1,
+    ...(costRow.generator_family === "avatar" ? await productEventProperties(generationId) : {}),
   };
   // Never throws and waits at most a few seconds.
   await captureServerEvents({

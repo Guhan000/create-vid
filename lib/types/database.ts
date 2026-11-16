@@ -335,6 +335,8 @@ export type VideoGenerationRow = {
   ai_film_plan: import("@/lib/ai-film/plan-types").AiFilmPlan | null;
   /** AI Clip inputs (family "ai_clip"); null for every other family. */
   ai_clip_settings: import("@/lib/ai-clip/settings").AiClipSettings | null;
+  /** UGC product reference (null when no product is attached). */
+  product_reference: import("@/lib/ugc-product/types").GenerationProductReference | null;
   transition_sound: boolean;
   hook_overlay: boolean;
 
@@ -424,6 +426,7 @@ export type VideoGenerationInsert = Pick<
       | "story_settings"
       | "ai_film_settings"
       | "ai_clip_settings"
+      | "product_reference"
       | "transition_sound"
       | "hook_overlay"
       | "credit_cost"
@@ -644,6 +647,21 @@ export type VideoGenerationJobRow = {
   data: Record<string, unknown> | null;
   created_at: string;
 };
+/** UGC product library: one row per uploaded main product photo (service role only). */
+export type ProductReferenceRow = {
+  id: string;
+  user_id: string;
+  object_key: string;
+  angle_object_keys: string[];
+  name: string | null;
+  interaction: import("@/lib/ugc-product/types").ProductInteraction | null;
+  analysis: import("@/lib/ugc-product/types").ProductAnalysis | null;
+  analysis_model: string | null;
+  status: import("@/lib/ugc-product/types").ProductReferenceStatus;
+  created_at: string;
+  last_used_at: string;
+};
+
 type BillingTable<T, K extends keyof T> = { Row: T; Insert: Omit<T, K> & Partial<Pick<T, K>>; Update: Partial<T>; Relationships: [] };
 
 /** Fixed-window counters for the public LLM tools (service role only). */
@@ -723,6 +741,7 @@ export type Database = {
         Relationships: [];
       };
       tool_rate_limits: BillingTable<ToolRateLimitRow, "hits">;
+      product_references: BillingTable<ProductReferenceRow, "id" | "angle_object_keys" | "name" | "interaction" | "analysis" | "analysis_model" | "status" | "created_at" | "last_used_at">;
     };
     Views: Record<never, never>;
     Functions: {

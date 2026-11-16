@@ -92,6 +92,8 @@ export type VideoGenerationWorkflowPayload = {
   sceneSound?: boolean;
   /** v2 3D: "story" = shot-based animated story; absent/"talking" = single take. */
   characterFormat?: import("@/lib/character-story/settings").CharacterFormat | null;
+  /** v2 UGC: the creator presents this product (lib/ugc-product). Absent = no product. */
+  product?: import("@/lib/ugc-product/types").WorkflowProductPayload | null;
 };
 
 export type VideoWorkflowStepCategory =
@@ -211,7 +213,29 @@ export type VideoWorkflowExecutorRequest =
       payload: Omit<Parameters<typeof import("@/lib/scene-videos/persist-presenter-take").generateAndPersistPresenterTake>[0], "imageUrl"> & {
         imageUrl?: string;
         avatarPresetId?: string | null;
+        /** UGC product: how the creator handles the product, appended to the preset direction. */
+        productClause?: string | null;
       };
+    }
+  | {
+      /** UGC product: the creator-with-product first frame (FLUX 2 Max × 2 + judge + fallbacks). */
+      action: "compose_product_frame";
+      payload: Parameters<typeof import("@/lib/ugc-product/composite").composeProductFrame>[0];
+    }
+  | {
+      /** UGC product: log-only product consistency check of the finished take. */
+      action: "check_product_take";
+      payload: Parameters<typeof import("@/lib/ugc-product/take-check").checkProductTake>[0];
+    }
+  | {
+      /** UGC product: which 3D product shots to make (from the script's product beats). */
+      action: "plan_product_shots";
+      payload: Parameters<typeof import("@/lib/ugc-product/shot-video").planGenerationProductShots>[0];
+    }
+  | {
+      /** UGC product: one 3D product shot (FLUX 2 Max still → Pro Reference 5s), or its card fallback. */
+      action: "generate_product_shot";
+      payload: Parameters<typeof import("@/lib/ugc-product/shot-video").generateAndPersistProductShot>[0];
     }
   | {
       action: "transcribe_presenter_take";
@@ -410,6 +434,8 @@ export type VideoWorkflowExecutorRequest =
         aiFilmFullClips?: boolean;
         /** AI Film quality v2 (A4): message cards and the end card. */
         aiFilmText?: { endCard?: string | null; messages?: Array<{ shotIndex: number; text: string }> } | null;
+        /** UGC product video: the executor loads its shots/boxes/end card from this generation. */
+        productGenerationId?: string;
       };
     }
   | {

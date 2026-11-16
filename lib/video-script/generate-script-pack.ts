@@ -14,6 +14,7 @@ import { analyzeVideoInput, type VideoInputAnalysis } from "./analyze-input";
 import { genreScriptDirection, resolveVideoGenre, type VideoGenreChoice } from "@/lib/video-genres/catalog";
 import { strengthenHook } from "./hook-pass";
 import { workloadReasoning } from "./model-config";
+import { applyProductBeats, claimsRevisionNote, productScriptDirection, unsupportedClaims, type ProductBeat, type ScriptProductBrief } from "@/lib/ugc-product/script";
 
 type SpokenWordBudget = {
   min: number;
@@ -613,6 +614,8 @@ export async function generateVideoScriptPack(params: {
   pipelineVersion?: 1 | 2;
   /** User genre choice (v2); "auto" uses the detected genre. */
   genre?: VideoGenreChoice | null;
+  /** v2 UGC with a product: ad structure, product beats and the claims guard. */
+  product?: ScriptProductBrief | null;
 }): Promise<VideoScriptPack> {
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey?.trim()) {
@@ -646,7 +649,8 @@ export async function generateVideoScriptPack(params: {
       ? await strengthenHook({ script: draft, locale: profile.locale, genre: resolvedGenre, observe: params.observe })
       : draft;
     const result = { ...script, narrationLocale: profile.locale, scriptModel: model,
-      ...(quality ? { genre: resolvedGenre, recurringSubject } : {}) };
+      ...(quality ? { genre: resolvedGenre, recurringSubject } : {}),
+      ...(params.product ? { scenes: applyProductBeats(script.scenes, latestBeats, params.durationSeconds) } : {}) };
     if (!planningEnabled) return result;
     if (!storyOutline) return { ...result, planningStatus: "failed" as const, productionPlan: null };
     return attachProductionPlan(result,
@@ -662,6 +666,8 @@ export async function generateVideoScriptPack(params: {
   let lastParsed: VideoScriptPack | null = null;
   const localizedDrafts: VideoScriptPack[] = [];
   let lastError: Error | null = null;
+  const productLines = params.product ? productScriptDirection(params.product, sceneCount, params.durationSeconds) : null;
+  let latestBeats = new Map<number, ProductBeat>();
 
   for (let attempt = 0; attempt < 3; attempt++) {
     const userPrompt = [
@@ -674,6 +680,7 @@ export async function generateVideoScriptPack(params: {
       }),
       storyOutline ? `STORY OUTLINE (creative direction, not spoken text; preserve its arc and continuity):\n${JSON.stringify(storyOutline)}` : null,
       genreDirection.length ? ["", "GENRE DIRECTION (structure and tone; the brief stays the source of truth):", ...genreDirection].join("\n") : null,
+      productLines ? productLines.join("\n") : null,
       revisionNote
         ? [
             "",
@@ -697,7 +704,7 @@ export async function generateVideoScriptPack(params: {
           : attempt === 0 ? 0.62 : 0.3,
       ),
       store: false,
-      response_format: scriptResponseFormat(visualMode === "stock"),
+      response_format: scriptResponseFormat(visualMode === "stock", Boolean(params.product)),
       messages: [
         {
           role: "system",
@@ -739,7 +746,11 @@ export async function generateVideoScriptPack(params: {
 
     let script: VideoScriptPack;
     try {
-      script = normalizeScriptNarration(parseVideoScriptPack(parsed, sceneCount));
+      const pack = parseVideoScriptPack(parsed, sceneCount);
+      if (params.product) {
+        latestBeats = new Map(pack.scenes.flatMap((scene) => (scene.productBeat ? [[scene.index, scene.productBeat] as const] : [])));
+      }
+      script = normalizeScriptNarration(pack);
     } catch {
       lastError = new Error("OpenAI returned an invalid script structure.");
       revisionNote = "Follow the required schema with non-empty scenes indexed sequentially from 1.";
@@ -747,6 +758,16 @@ export async function generateVideoScriptPack(params: {
     }
     const mismatch = scriptBudgetMismatch(script, params.durationSeconds, visualMode, profile.locale, pace, natural);
     if (!mismatch) {
+      if (params.product) {
+        const claims = unsupportedClaims(`${script.title}\n${script.fullVoiceoverScript}`,
+          [params.prompt, params.product.printedText, params.product.name]);
+        if (claims.length && attempt < 2) {
+          lastParsed = script;
+          revisionNote = claimsRevisionNote(claims);
+          continue;
+        }
+        if (claims.length) console.warn("Product script kept unsupported claims after revisions", { generationId: params.generationId, kinds: claims.map((c) => c.kind) });
+      }
       return finish(script);
     }
     lastParsed = script;

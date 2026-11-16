@@ -14,6 +14,10 @@ import {
 import { getGameplayClipById } from "@/lib/gameplay/catalog";
 import { gameplaySceneVideo } from "@/lib/gameplay/scene-video";
 import { generateAndPersistPresenterTake } from "@/lib/scene-videos/persist-presenter-take";
+import { composeProductFrame } from "@/lib/ugc-product/composite";
+import { checkProductTake } from "@/lib/ugc-product/take-check";
+import { generateAndPersistProductShot, planGenerationProductShots } from "@/lib/ugc-product/shot-video";
+import { withProductRender } from "@/lib/ugc-product/render-input";
 import { generateAndPersistBackgroundMusic } from "@/lib/music/persist-background-music";
 import { buildMainVideoInputProps } from "@/lib/remotion/build-input-props";
 import { prepareGenerationEdit } from "@/lib/video-generations/prepare-edit";
@@ -404,19 +408,34 @@ async function runAction(request: VideoWorkflowExecutorRequest): Promise<unknown
       });
 
     case "generate_presenter_take": {
-      const { avatarPresetId, imageUrl, ...take } = request.payload;
+      const { avatarPresetId, imageUrl, productClause, ...take } = request.payload;
       const preset = avatarPresetId ? avatarPresetFromObjectKey(avatarPresetId) : null;
       if (avatarPresetId && !preset) throw new Error("Invalid avatar preset selected.");
-      const portrait = preset?.imageUrl ?? imageUrl;
+      // UGC with a product passes the composite frame as imageUrl next to its
+      // preset; without a product exactly one of the two is set (unchanged).
+      const portrait = (preset && imageUrl ? imageUrl : null) ?? preset?.imageUrl ?? imageUrl;
       if (!portrait) throw new Error("The presenter take is missing its portrait image.");
+      const presetPrompt = take.presetPrompt ?? preset?.videoPrompt ?? null;
       return await generateAndPersistPresenterTake({
         ...take,
         imageUrl: portrait,
-        presetPrompt: take.presetPrompt ?? preset?.videoPrompt ?? null,
+        presetPrompt: productClause?.trim() ? [presetPrompt, productClause.trim()].filter(Boolean).join(" ") : presetPrompt,
         sourceId: take.sourceId ?? preset?.id,
         searchQuery: take.searchQuery ?? preset?.label,
       });
     }
+
+    case "compose_product_frame":
+      return await composeProductFrame(request.payload);
+
+    case "check_product_take":
+      return await checkProductTake(request.payload);
+
+    case "plan_product_shots":
+      return await planGenerationProductShots(request.payload);
+
+    case "generate_product_shot":
+      return await generateAndPersistProductShot(request.payload);
 
     case "transcribe_presenter_take":
       return await transcribePresenterTake(request.payload.takeUrl, request.payload.languageCode);
@@ -491,7 +510,8 @@ async function runAction(request: VideoWorkflowExecutorRequest): Promise<unknown
     case "prepare_edit":
       return prepareGenerationEdit(request.payload.generationId, request.payload.script);
     case "build_remotion_input":
-      return buildMainVideoInputProps(request.payload);
+      return buildMainVideoInputProps(request.payload.productGenerationId
+        ? await withProductRender(request.payload) : request.payload);
 
     case "transcribe_final_scene_videos":
       return await transcribeFinalSceneVideos(request.payload.inputProps, request.payload.languageCode);
