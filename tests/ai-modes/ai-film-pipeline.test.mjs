@@ -288,6 +288,45 @@ test("generate: Ultra upscales; Expressive sends upsampler off on the dialogue s
   await assert.rejects(shots.generateAndPersistAiFilmShot({ userId: "u", generationId: "g", shotIndex: 2, keyframeUrl: "" }), /keyframe/);
 });
 
+// ---------- quality v3 (C4/C5): Pruna-style prompt, turbo, speed/quality mode ----------
+test("generate v3: speed mode + directed prompt (upsampler off) on High; Ultra uses quality on Pro and speed on Reference; older plans unchanged", async () => {
+  const v3Row = (extra = {}) => ({ ai_film_plan: { quality: "v3", language: "en-US", score: "Low synth drone", voiceCards: { "ref-1": "deep raspy" },
+    shots: [dialogueShot, quietShot, crowdShot] }, ...extra });
+  resetShot([new Error("No speech detected in audio")], v3Row());
+  const high = await run(3);
+  const input = globalThis.__shot.runs[0].input;
+  assert.equal(globalThis.__shot.runs[0].modelId, "prunaai/p-video-2-pro");
+  assert.equal(input.mode, "speed");
+  assert.equal(input.prompt_upsampler, "off", "directed prompt: Pruna upsampler off");
+  assert.match(input.prompt, /^Use the provided image as the exact first frame\./);
+  assert.match(input.prompt, /Music: Low synth drone\./);
+  assert.doesNotMatch(input.prompt, /No background music/);
+  assert.equal(high.providerMode, "speed", "tracked at the speed price");
+  assert.equal("playWindow" in high, false, "v3 never trims");
+
+  resetShot([said("Nobody believed me. But I kept every map.")], v3Row());
+  await run(2);
+  const spoken = globalThis.__shot.runs[0].input;
+  assert.equal(globalThis.__shot.runs[0].modelId, "prunaai/p-video-2-pro-reference");
+  assert.equal(spoken.mode, "speed");
+  assert.match(spoken.prompt, /Bones is the character from the first image/);
+  assert.match(spoken.prompt, /<d>\[English\] Nobody believed me\. But I kept every map\.<\/d>/);
+
+  resetShot([said("hey")], v3Row({ ai_film_settings: { ...filmSettings, quality: "ultra_high", voiceStyle: "expressive" } }));
+  await run(3);
+  assert.equal(globalThis.__shot.runs[0].input.mode, "quality", "Ultra on Pro");
+  assert.equal(globalThis.__shot.runs[0].input.prompt_upsampler, "off", "v3: always directed, upsampler off (Expressive changes delivery words only)");
+  resetShot([said("Nobody believed me. But I kept every map.")], v3Row({ ai_film_settings: { ...filmSettings, quality: "ultra_high" } }));
+  await run(2);
+  assert.equal(globalThis.__shot.runs[0].input.mode, "speed", "Ultra on Reference: no quality mode");
+
+  resetShot([said("Nobody believed me. But I kept every map.")]);
+  await run(2);
+  const older = globalThis.__shot.runs[0].input;
+  assert.equal(older.mode, "cost", "older plans: unchanged");
+  assert.match(older.prompt, /No background music\./);
+});
+
 // ---------- quality v2 (A1): play windows only for v2 dialogue shots ----------
 const timed = (pairs) => ({ text: pairs.map(([word]) => word).join(" "),
   words: pairs.map(([word, start, end]) => ({ text: word, type: "word", start, end })) });
@@ -495,6 +534,29 @@ test("workflow v2 (A4/A7): texts reach the render; completion carries the qualit
   assert.equal(older.actions.find((a) => a.action === "build_remotion_input").payload.hookText, null);
   assert.equal("aiFilmText" in older.actions.find((a) => a.action === "build_remotion_input").payload, false);
   assert.equal("qualityEvent" in older.actions.find((a) => a.action === "persist_complete").payload, false);
+});
+
+test("workflow v3: keyframes raw at 2 MP; captions in the plan's language; full-clip render; quality event; v2 keyframes unchanged", async () => {
+  const v3Plan = { ...filmPlan, quality: "v3", language: "de-DE", targetSeconds: 30,
+    shots: filmPlan.shots.map((shot) => ({ ...shot, keyframe: { scene: `scene ${shot.index}`, subjects: [], background: "rich", lighting: "warm",
+      color_palette: [], mood: "tense", style: "photoreal", composition: "vertical", camera: { angle: "low", distance: "medium", lens_mm: 35, f_number: "f/2", iso: 400, focus: "eyes" } } })) };
+  const fresh = fakeWorkflow((request) => (request.action === "prepare_ai_film" ? v3Plan : happy(request)));
+  await fresh.workflow.run({ payload: filmPayload({ captionStyleId: "spotlight" }) }, fresh.step);
+  const keyframes = fresh.actions.filter((a) => a.action === "generate_scene_image").map((a) => a.payload);
+  assert.ok(keyframes.every((payload) => payload.promptMode === "raw" && payload.fluxResolution === "2 MP"));
+  assert.equal(JSON.parse(keyframes[0].prompt).scene, "scene 1");
+  assert.equal(fresh.actions.find((a) => a.action === "transcribe_final_scene_videos").payload.languageCode, "de-DE");
+  assert.equal(fresh.actions.find((a) => a.action === "persist_complete").payload.qualityEvent.properties.quality_version, "v3");
+  const v3Render = fresh.actions.find((a) => a.action === "build_remotion_input").payload;
+  assert.equal("aiFilmNatural" in v3Render, false, "v3 never uses the v2 trimmed path");
+  assert.equal(v3Render.aiFilmFullClips, true, "v3: every clip in full");
+  assert.equal(v3Render.musicAudioUrl, null, "v3: the model's own music, no library score");
+
+  const older = fakeWorkflow(happy);
+  await older.workflow.run({ payload: filmPayload() }, older.step);
+  const v1Keyframe = older.actions.find((a) => a.action === "generate_scene_image").payload;
+  assert.equal(v1Keyframe.promptMode, "styled");
+  assert.equal("fluxResolution" in v1Keyframe, false);
 });
 
 test("workflow: captions transcribe the final clips before the render", async () => {

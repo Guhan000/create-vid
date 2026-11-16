@@ -9,6 +9,12 @@ export const P_VIDEO_2_PRO_AVATAR_MODEL_ID = "prunaai/p-video-2-pro-avatar" as c
 export const P_VIDEO_UPSCALE_MODEL_ID = "prunaai/p-video-upscale" as const;
 
 export type PromptUpsampler = "off" | "turbo" | "max";
+/**
+ * Pruna Pro generation mode. "cost" is the default for every caller. AI Film
+ * v3 asks for "speed" (High) or "quality" (Ultra, p-video-2-pro only; the
+ * reference model has no quality mode).
+ */
+export type PrunaProMode = "cost" | "speed" | "quality";
 
 /** Pro family prompt rewriting; on by default, never affects price. */
 export function promptUpsampler(env: Record<string, string | undefined> = process.env): PromptUpsampler {
@@ -40,6 +46,8 @@ export function buildPVideo2ProInput(params: {
   env?: Record<string, string | undefined>;
   /** Per-call override (AI Film "Expressive" dialogue turns it off); default from env. */
   promptUpsampler?: PromptUpsampler;
+  /** Generation mode; default "cost" (unchanged for every caller that doesn't ask). */
+  mode?: PrunaProMode;
 }): Record<string, unknown> {
   const duration = Math.round(params.durationSeconds);
   if (!Number.isFinite(duration) || duration < PRO_MIN_CLIP_SECONDS || duration > PRO_MAX_CLIP_SECONDS) {
@@ -52,7 +60,7 @@ export function buildPVideo2ProInput(params: {
     ...(params.lastFrameImageUrl ? { last_frame_image: params.lastFrameImageUrl } : {}),
     duration,
     resolution: "768p",
-    mode: "cost",
+    mode: params.mode ?? "cost",
     aspect_ratio: params.aspect,
     prompt_upsampler: params.promptUpsampler ?? promptUpsampler(params.env),
     ...(typeof params.seed === "number" ? { seed: params.seed } : {}),
@@ -135,6 +143,8 @@ export function buildPVideo2ProReferenceInput(params: {
   soundtrackUrl?: string | null;
   /** Per-call override (AI Film "Expressive" dialogue turns it off); default from env. */
   promptUpsampler?: PromptUpsampler;
+  /** Generation mode; default "cost". The reference model has no "quality" mode. */
+  mode?: Exclude<PrunaProMode, "quality">;
 }): Record<string, unknown> {
   const duration = Math.round(params.durationSeconds);
   if (!Number.isFinite(duration) || duration < PRO_MIN_CLIP_SECONDS || duration > PRO_MAX_CLIP_SECONDS) {
@@ -153,7 +163,7 @@ export function buildPVideo2ProReferenceInput(params: {
     ...(params.lastFrameUrl ? { last_frame_image: params.lastFrameUrl } : {}),
     duration,
     resolution: "768p",
-    mode: "cost",
+    mode: params.mode ?? "cost",
     aspect_ratio: params.aspect,
     prompt_upsampler: params.promptUpsampler ?? promptUpsampler(params.env),
     ...(typeof params.seed === "number" ? { seed: params.seed } : {}),

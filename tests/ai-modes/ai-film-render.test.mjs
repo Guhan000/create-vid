@@ -126,7 +126,49 @@ try {
   })();
   assert.ok(holdDb < -50, `the held tail is silent, mean ${holdDb} dB`);
   console.log(`PASS real audio: the end-card hold is silent (mean ${holdDb} dB) though the source clip still has sound there`);
-  console.log("AI Film render (quality v2) checks passed.");
+
+  // v3 (C3): the whole clip plays from its first frame (no trim), the end card
+  // overlays the still-playing final seconds, and the sound keeps going under it.
+  const full = buildMainVideoInputProps({
+    aspect: "16:9", title: "T", voiceAudioUrl: "", targetDurationSeconds: 30, transcript: EMPTY_TRANSCRIPT,
+    scenes: [{ index: 1, voiceover: "", imagePrompt: "", image: null,
+      video: { url: clipUrl, objectKey: "k", predictionId: "p", modelId: "m", contentType: "video/mp4", resolution: "768p",
+        durationSeconds: 4, sourceDurationSeconds: 4, muted: false,
+        playWindow: { startSec: 2, endSec: 3.4, speechStartSec: 2, speechEndSec: 3.4 } } }],
+    musicTrackId: null, musicAudioUrl: null, musicSettings: null, captionStyleId: "off", captionSettings: null,
+    pipelineVersion: 2, fps: 24, hookText: null, emphasisPhrases: [], transitionSound: false, grade: null,
+    transitionPreset: "off", preferSceneVideo: true, sceneTimingMode: "scene_duration", sceneSound: true,
+    aiFilm: true, aiFilmFullClips: true, aiFilmText: { endCard: "THE END", messages: [] },
+  });
+  assert.equal(full.durationInFrames, 96, "the whole 4s clip, nothing trimmed or added");
+  const fullComposition = { ...composition, durationInFrames: 96, props: full };
+  const fullRegion = async (frame, box) => {
+    const still = await renderStill({ serveUrl, browserExecutable, composition: fullComposition, inputProps: full, frame, imageFormat: "png", logLevel: "error" });
+    const { data } = await sharp(still.buffer).removeAlpha().extract(box).raw().toBuffer({ resolveWithObject: true });
+    let r = 0, g = 0, bright = 0;
+    for (let i = 0; i < data.length; i += 3) {
+      r += data[i]; g += data[i + 1];
+      if (data[i] > 200 && data[i + 1] > 200 && data[i + 2] > 200) bright += 1;
+    }
+    const pixels = data.length / 3;
+    return { r: r / pixels, g: g / pixels, bright };
+  };
+  const firstFrame = await fullRegion(10, { left: 150, top: 20, width: 20, height: 20 });
+  assert.ok(firstFrame.r > 150 && firstFrame.g < 60, `v3 starts at the clip first frame, not a trimmed one (${JSON.stringify(firstFrame)})`);
+  const pictureUnderCard = await fullRegion(90, { left: 150, top: 10, width: 20, height: 20 });
+  assert.ok(pictureUnderCard.g > 90, `the picture stays visible above the gradient (${JSON.stringify(pictureUnderCard)})`);
+  const cardText = await fullRegion(90, { left: 90, top: 85, width: 140, height: 40 });
+  assert.ok(cardText.bright > 30, `the end card text is drawn (${cardText.bright} bright pixels)`);
+  console.log("PASS real frames (v3): the whole clip plays from frame 0; the end card overlays the still-visible picture");
+  const fullOutput = join(directory, "full.mp4");
+  await renderMedia({ serveUrl, browserExecutable, composition: fullComposition, inputProps: full, codec: "h264", outputLocation: fullOutput, concurrency: 1, logLevel: "error" });
+  const underCard = (() => {
+    const { stderr } = spawnSync(ffmpeg, ["-hide_banner", "-ss", "2.9", "-t", "0.9", "-i", fullOutput, "-af", "volumedetect", "-f", "null", "-"], { encoding: "utf8" });
+    return Number(String(stderr).match(/mean_volume:\s*(-?[\d.]+) dB/)?.[1] ?? -120);
+  })();
+  assert.ok(underCard > -35, `the sound keeps playing under the v3 end card, mean ${underCard} dB`);
+  console.log(`PASS real audio (v3): the clip's sound continues under the end card (mean ${underCard} dB)`);
+  console.log("AI Film render (quality v2 + v3) checks passed.");
 } finally {
   server?.close();
   await rm(directory, { recursive: true, force: true });

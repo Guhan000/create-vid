@@ -29,7 +29,9 @@ import { normalizeAiFilmSettings, type AiFilmSettings } from "./settings";
 import { aiFilmLanguageName, aiFilmLanguageNativeName, isEnglish } from "./language";
 import { containsSpeech, DIALOGUE_MATCH_THRESHOLD, lineMatchPercent, plansGroupVocals } from "./verify";
 import { shotPlayWindow } from "./natural-timing";
-import { isQualityV2Plan } from "./quality";
+import { aiFilmPlanLanguage } from "./plan-helpers";
+import { isQualityV2Plan, isQualityV3Plan } from "./quality";
+import { AI_FILM_V3_UPSAMPLER, aiFilmV3VideoMode, buildAiFilmV3ShotPrompt, type AiFilmVideoMode } from "./v3-video";
 
 /** Executor time kept for the clip transfer once the prediction finishes. */
 const TRANSFER_RESERVE_MS = 180_000;
@@ -97,6 +99,8 @@ export function buildAiFilmShotRequest(params: {
   aspect: VideoGenerationAspectId;
   seed: number;
   promptUpsampler?: PromptUpsampler;
+  /** Pruna mode (AI Film v3); absent = the builders' default ("cost"), as before. */
+  mode?: AiFilmVideoMode;
 }): { modelId: string; input: Record<string, unknown> } {
   if (params.referenceUrls.length) {
     return {
@@ -109,6 +113,8 @@ export function buildAiFilmShotRequest(params: {
         aspect: params.aspect,
         seed: params.seed,
         ...(params.promptUpsampler ? { promptUpsampler: params.promptUpsampler } : {}),
+        // The reference model has no quality mode.
+        ...(params.mode ? { mode: params.mode === "quality" ? "speed" as const : params.mode } : {}),
       }),
     };
   }
@@ -121,6 +127,7 @@ export function buildAiFilmShotRequest(params: {
       aspect: params.aspect,
       seed: params.seed,
       ...(params.promptUpsampler ? { promptUpsampler: params.promptUpsampler } : {}),
+      ...(params.mode ? { mode: params.mode } : {}),
     }),
   };
 }
@@ -137,7 +144,9 @@ export type ShotAudioVerdict = {
 /** Judge one clip's audio against its plan (pure; tested). */
 export function judgeShotAudio(shot: AiFilmShot, heard: Pick<TranscriptionStepResult, "text" | "words">, language?: string | null): ShotAudioVerdict {
   if (shot.dialogue) {
-    const lineMatch = lineMatchPercent(shot.dialogue.line, heard.text, language);
+    // A v3 scene clip is checked on its whole exchange, in order; older shots on their one line, as before.
+    const planned = shot.lines?.length ? shot.lines.map((line) => line.line).join(" ") : shot.dialogue.line;
+    const lineMatch = lineMatchPercent(planned, heard.text, language);
     return { lineMatch, strayVoice: false, ok: lineMatch >= DIALOGUE_MATCH_THRESHOLD };
   }
   const strayVoice = !plansGroupVocals(shot.sound, shot.motionPrompt) && containsSpeech(heard);
@@ -174,15 +183,24 @@ export async function generateAndPersistAiFilmShot(params: {
     .eq("id", params.generationId).eq("user_id", params.userId).single();
   if (error || !data?.ai_film_plan) throw new Error("Could not load the AI Film plan.");
   const plan = data.ai_film_plan;
-  const settings = normalizeAiFilmSettings(data.ai_film_settings);
+  const normalized = normalizeAiFilmSettings(data.ai_film_settings);
+  // v3: the language the story writer chose (the prompt's, else the picker's). Older plans: unchanged.
+  const settings = { ...normalized, language: aiFilmPlanLanguage(plan, normalized) };
   const shot = plan.shots.find((item) => item.index === params.shotIndex);
   if (!shot) throw new Error(`AI Film shot ${params.shotIndex} is missing from the plan.`);
   if (!params.keyframeUrl.startsWith("https://")) throw new Error(`AI Film shot ${params.shotIndex} is missing its keyframe.`);
 
   const referenceUrls = settings.references.filter((ref) => shot.refIds.includes(ref.id)).map((ref) => ref.url);
   const styleLabel = getVideoStyleLabel(data.video_style) ?? null;
-  const prompt = buildAiFilmShotPrompt({ shot, plan, settings, styleLabel, hasReferences: referenceUrls.length > 0 });
-  const promptUpsampler = aiFilmShotUpsampler(shot, settings);
+  // v3 (C4/C5): Pruna-style prompt with the film's own music, turbo always, speed/quality mode.
+  const v3 = isQualityV3Plan(plan);
+  const referenceIds = settings.references.filter((ref) => shot.refIds.includes(ref.id)).map((ref) => ref.id);
+  // v3: Pruna's directed (timed) format for every clip, with their upsampler off.
+  const prompt = v3
+    ? buildAiFilmV3ShotPrompt({ shot, plan, settings, styleLabel, referenceIds, speakerName: (speaker) => speakerName(speaker, settings) })
+    : buildAiFilmShotPrompt({ shot, plan, settings, styleLabel, hasReferences: referenceUrls.length > 0 });
+  const promptUpsampler: PromptUpsampler | undefined = v3 ? AI_FILM_V3_UPSAMPLER : aiFilmShotUpsampler(shot, settings);
+  const mode = v3 ? aiFilmV3VideoMode(settings.quality, referenceUrls.length ? "reference" : "pro") : undefined;
   const shotId = String(shot.index).padStart(2, "0");
   const resolution = settings.quality === "ultra_high" ? "1080p" as const : "768p" as const;
 
@@ -190,6 +208,7 @@ export async function generateAndPersistAiFilmShot(params: {
     const request = buildAiFilmShotRequest({
       prompt, keyframeUrl: params.keyframeUrl, referenceUrls, durationSeconds: shot.durationSeconds,
       aspect: data.aspect, seed: stableSeed(`${params.generationId}:ai-film:${shot.index}:${roll}`), promptUpsampler,
+      ...(mode ? { mode } : {}),
     });
     const generated = await runReplicateVideoModel({
       modelId: request.modelId,

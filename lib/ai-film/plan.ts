@@ -256,7 +256,7 @@ const PLAN_SCHEMA_V2 = {
   },
 } as const;
 
-type RawShot = Partial<Record<"durationSeconds" | "refIds" | "keyframePrompt" | "motionPrompt" | "camera" | "speaker" | "line" | "delivery" | "sound"
+export type RawShot = Partial<Record<"durationSeconds" | "refIds" | "keyframePrompt" | "motionPrompt" | "camera" | "speaker" | "line" | "delivery" | "sound"
   | "onScreenText" | "castNames" | "locationId" | "propIds", unknown>>;
 
 const text = (value: unknown, fallback: string, max = MAX_TEXT) =>
@@ -301,10 +301,11 @@ export function bibleId(value: unknown): string {
     : "";
 }
 
-type Bible = { cast: AiFilmCastMember[]; locations: AiFilmPlace[]; props: AiFilmPlace[] };
+export type Bible = { cast: AiFilmCastMember[]; locations: AiFilmPlace[]; props: AiFilmPlace[] };
 
 /** The planner's cast / places / objects, cleaned and capped (3 cast, 4 places, 3 objects). */
-export function parseBible(raw: { cast?: unknown; locations?: unknown; props?: unknown }): Bible {
+export function parseBible(raw: { cast?: unknown; locations?: unknown; props?: unknown },
+  limits: { cast: number; locations: number; props: number } = { cast: 3, locations: 4, props: 3 }): Bible {
   const cast: AiFilmCastMember[] = [];
   for (const item of Array.isArray(raw.cast) ? raw.cast : []) {
     const entry = (item ?? {}) as { name?: unknown; look?: unknown };
@@ -322,11 +323,11 @@ export function parseBible(raw: { cast?: unknown; locations?: unknown; props?: u
     }
     return out.slice(0, max);
   };
-  return { cast: cast.slice(0, 3), locations: places(raw.locations, 4), props: places(raw.props, 3) };
+  return { cast: cast.slice(0, limits.cast), locations: places(raw.locations, limits.locations), props: places(raw.props, limits.props) };
 }
 
 /** A shot's v2 fields, kept only when they point at the bible (unknown names/ids are dropped). */
-function shotBibleFields(shot: RawShot, bible: Bible): Pick<AiFilmShot, "onScreenText" | "castNames" | "locationId" | "propIds"> {
+export function shotBibleFields(shot: RawShot, bible: Bible): Pick<AiFilmShot, "onScreenText" | "castNames" | "locationId" | "propIds"> {
   const byName = new Map(bible.cast.map((member) => [member.name.toLowerCase(), member.name]));
   const castNames = [...new Set((Array.isArray(shot.castNames) ? shot.castNames : [])
     .map((name) => (typeof name === "string" ? byName.get(name.trim().toLowerCase()) : undefined))

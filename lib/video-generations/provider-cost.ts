@@ -42,7 +42,7 @@ export function providerCostInputFromRow(row: CostRow, jobs: JobRow[]): Provider
       if (!video.modelId.startsWith("prunaai/") && !(video.modelId in VIDEO_PRICE_PER_SECOND)) return [];
       return [{
         modelId: video.modelId,
-        resolution: video.providerMode === "speed" ? `${video.resolution}-speed` : video.resolution,
+        resolution: video.providerMode ? `${video.resolution}-${video.providerMode}` : video.resolution,
         billedSeconds: video.sourceDurationSeconds ?? video.durationSeconds,
       }];
     }));
@@ -55,12 +55,16 @@ export function providerCostInputFromRow(row: CostRow, jobs: JobRow[]): Provider
     : [...new Map(scenes.flatMap((scene) => scene.image?.modelId
         ? [[scene.image.predictionId, scene.image.modelId] as const] : [])).values()]
         .map((modelId) => ({ modelId, megapixels: fluxMegapixels(modelId) }));
+  // Reference images are billed per image at the clip's mode rate (cost vs speed).
   const referenceImages = scenes.reduce((sum, scene) => sum
-    + [scene.video, ...(scene.videoParts ?? [])].reduce((n, clip) => n + (clip?.referenceImages ?? 0), 0), 0);
+    + [scene.video, ...(scene.videoParts ?? [])].reduce((n, clip) => n + (clip && !clip.providerMode ? clip.referenceImages ?? 0 : 0), 0), 0);
+  const referenceImagesSpeed = scenes.reduce((sum, scene) => sum
+    + [scene.video, ...(scene.videoParts ?? [])].reduce((n, clip) => n + (clip?.providerMode ? clip.referenceImages ?? 0 : 0), 0), 0);
   return {
     videoClips,
     images,
     referenceImages,
+    ...(referenceImagesSpeed ? { referenceImagesSpeed } : {}),
     voice: row.voice_character_count
       ? { characters: row.voice_character_count, modelId: row.voice_tts_model }
       : null,

@@ -1,6 +1,7 @@
 import {
   ELEVENLABS_PRICE,
   PRO_REFERENCE_IMAGE_PRICE,
+  PRO_REFERENCE_IMAGE_PRICE_SPEED,
   IMAGE_PRICE,
   PROVIDER_PRICE_VERSION,
   RENDER_ALLOWANCE,
@@ -36,8 +37,10 @@ export type ProviderCostInput = {
   transcribedSeconds: number;
   musicSeconds: number;
   outputSeconds: number;
-  /** Pipeline v2 continuity: total billed reference images across clips. */
+  /** Pipeline v2 continuity: total billed reference images across clips (cost mode). */
   referenceImages?: number;
+  /** Reference images on clips that ran in speed mode (billed at the speed rate). */
+  referenceImagesSpeed?: number;
 };
 
 function money(value: number): number {
@@ -90,11 +93,15 @@ export function computeProviderCost(input: ProviderCostInput): ProviderCostRepor
     });
   }
 
-  if (input.referenceImages && input.referenceImages > 0) {
+  // One line for all reference images, each billed at its clip's mode rate (cost $0.005, speed $0.01).
+  const costImages = input.referenceImages ?? 0;
+  const speedImages = input.referenceImagesSpeed ?? 0;
+  if (costImages + speedImages > 0) {
+    const costUsd = costImages * PRO_REFERENCE_IMAGE_PRICE + speedImages * PRO_REFERENCE_IMAGE_PRICE_SPEED;
     lines.push({
-      key: "reference_images", model: "prunaai/p-video-2-pro-reference", quantity: input.referenceImages,
-      unit: "image", unitPrice: PRO_REFERENCE_IMAGE_PRICE,
-      costUsd: money(input.referenceImages * PRO_REFERENCE_IMAGE_PRICE), estimated: false,
+      key: "reference_images", model: "prunaai/p-video-2-pro-reference", quantity: costImages + speedImages,
+      unit: "image", unitPrice: speedImages ? money(costUsd / (costImages + speedImages)) : PRO_REFERENCE_IMAGE_PRICE,
+      costUsd: money(costUsd), estimated: false,
     });
   }
 

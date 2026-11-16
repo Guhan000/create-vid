@@ -132,6 +132,8 @@ export async function generateFluxImageUrl(params: {
   resumeReserveMs?: number;
   /** FLUX 2 only: provider safety strictness, 1 (strict) to 5 (permissive). */
   safetyTolerance?: number;
+  /** FLUX 2 only: output size (e.g. "2 MP") for this call; absent = the env default, as before. */
+  resolution?: string;
 }): Promise<{ imageUrl: string; predictionId: string; modelId: FluxImageModelId }> {
   const token = getApiToken();
   const outputFormat: FluxOutputFormat = params.outputFormat ?? "webp";
@@ -168,6 +170,7 @@ export async function generateFluxImageUrl(params: {
         seed: params.seed,
         referenceImages: params.referenceImages,
         safetyTolerance: params.safetyTolerance,
+        ...(params.resolution ? { resolution: params.resolution } : {}),
       });
       let createRes = await post(input);
       if (createRes.status === 422 && params.modelId.startsWith("black-forest-labs/flux-2-")) {
@@ -251,6 +254,8 @@ export function buildFluxInput(params: {
   referenceImages?: string[];
   /** FLUX 2 only: provider safety strictness, 1 (strict) to 5 (permissive); omitted = model default. */
   safetyTolerance?: number;
+  /** FLUX 2 only: per-call output size (e.g. "2 MP"); absent = VIDEO_FLUX2_RESOLUTION or the model default, as before. */
+  resolution?: string;
   env?: Record<string, string | undefined>;
 }): Record<string, unknown> {
   if ((params.referenceImages?.length ?? 0) > 10) throw new Error("Flux supports at most ten reference images.");
@@ -277,7 +282,7 @@ export function buildFluxInput(params: {
     // Pipeline v2 sharpness: FLUX 2 Pro/Max at ~2MP. Opt-in because the exact
     // enum string must match the model's Replicate schema (check its API tab,
     // e.g. "2 MP"); a wrong value would fail paid image calls.
-    const resolution = (params.env ?? process.env).VIDEO_FLUX2_RESOLUTION?.trim();
+    const resolution = params.resolution?.trim() || (params.env ?? process.env).VIDEO_FLUX2_RESOLUTION?.trim();
     const references = flux2ReferenceParam && params.referenceImages?.length
       ? { [flux2ReferenceParam]: params.referenceImages } : {};
     const tolerance = typeof params.safetyTolerance === "number" && params.modelId.startsWith("black-forest-labs/flux-2-")

@@ -17,7 +17,8 @@ export const VIDEO_PRICE_PER_SECOND: Record<string, Record<string, number>> = {
   "prunaai/p-video-avatar": { "720p": 0.025, "1080p": 0.045 },
   // Pipeline v2 models (phases 3-5). mode=cost prices for Pro/reference.
   // "-speed" keys: the schema-fallback mode (Pruna docs: 768p $0.035, +upscale for 1080p).
-  "prunaai/p-video-2-pro": { "480p": 0.01, "768p": 0.025, "1080p": 0.045, "768p-speed": 0.035, "1080p-speed": 0.055 },
+  // "-quality" keys: AI Film v3 Ultra (Pruna docs: 768p $0.075; 1080p = + upscale $0.02).
+  "prunaai/p-video-2-pro": { "480p": 0.01, "768p": 0.025, "1080p": 0.045, "768p-speed": 0.035, "1080p-speed": 0.055, "768p-quality": 0.075, "1080p-quality": 0.095 },
   "prunaai/p-video-2-pro-reference": { "480p": 0.015, "768p": 0.025, "1080p": 0.045, "768p-speed": 0.035, "1080p-speed": 0.055 },
   "prunaai/p-video-2-pro-avatar": { "480p": 0.02, "768p": 0.04, "1080p": 0.06, "2k": 0.08 },
   "prunaai/p-video-upscale": { "720p": 0.01, "1080p": 0.02, "2k": 0.04 },
@@ -32,6 +33,8 @@ export const VIDEO_PRICE_PER_SECOND: Record<string, Record<string, number>> = {
 
 /** p-video-2-pro-reference, cost mode: USD per reference image (first/last frames count). */
 export const PRO_REFERENCE_IMAGE_PRICE = 0.005;
+/** p-video-2-pro-reference, speed mode: USD per reference image (Pruna docs). */
+export const PRO_REFERENCE_IMAGE_PRICE_SPEED = 0.01;
 
 /** USD per image at ~1MP; `perExtraMegapixel` applies above 1MP. */
 export const IMAGE_PRICE: Record<string, { base: number; perExtraMegapixel: number }> = {

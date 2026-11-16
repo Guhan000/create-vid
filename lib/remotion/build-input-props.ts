@@ -146,6 +146,14 @@ export type BuildInputPropsInput = {
     endCard?: string | null;
     messages?: Array<{ shotIndex: number; text: string }>;
   } | null;
+  /**
+   * AI Film quality v3 (C3, with `aiFilm`): every clip plays its full returned
+   * length, with no trims and no freeze. The film is the sum of the clips (the
+   * planned length plus the model's small tail). Short audio fades at cuts.
+   * Message cards over their shot, and the end card as an overlay on the final
+   * clip's last seconds (`aiFilmText`). Absent: unchanged.
+   */
+  aiFilmFullClips?: boolean;
 };
 
 const HOOK_SECONDS = 2.2;
@@ -165,6 +173,18 @@ function cardText(value: string | null | undefined): string {
 function aiFilmEndHoldSeconds(input: BuildInputPropsInput): number {
   return input.aiFilm && input.aiFilmNatural && cardText(input.aiFilmText?.endCard) ? AI_FILM_END_CARD_SECONDS : 0;
 }
+
+/** Seconds one shot plays in a v3 AI Film: the whole clip Replicate returned (planned seconds when unknown). */
+export function aiFilmFullClipSeconds(scene: Pick<VideoGenerationScene, "video">): number {
+  const video = scene.video;
+  const source = video?.sourceDurationSeconds;
+  if (source && Number.isFinite(source) && source > 0) return source;
+  const planned = video?.durationSeconds;
+  return planned && Number.isFinite(planned) && planned > 0 ? planned : 5;
+}
+
+/** v3 end card: overlay on the final clip's last seconds (no hold, no added time). */
+export const AI_FILM_END_CARD_OVERLAY_SECONDS = 2.5;
 
 /** Seconds one shot plays in a natural (quality v2) AI Film. */
 export function aiFilmNaturalSeconds(scene: Pick<VideoGenerationScene, "video">): number {
@@ -274,10 +294,13 @@ function alignScenesToSceneDurations(
   naturalLengths = false,
   /** AI Film quality v2: the last shot also holds its final frame this long (end card). */
   endHoldSeconds = 0,
+  /** AI Film quality v3: windows are each clip's full returned length. */
+  fullLengths = false,
 ): AlignedScene[] {
   const sorted = [...scenes].sort((a, b) => a.index - b.index);
   const fallbackSegment = totalSeconds / Math.max(1, sorted.length);
   const rawDurations = sorted.map((scene, i) => {
+    if (fullLengths) return aiFilmFullClipSeconds(scene);
     if (naturalLengths) return aiFilmNaturalSeconds(scene) + (i === sorted.length - 1 ? endHoldSeconds : 0);
     const duration = plannedLengths
       ? scene.video?.durationSeconds ?? fallbackSegment
@@ -319,6 +342,11 @@ function alignScenesToSceneDurations(
  */
 function naturalRenderSeconds(input: BuildInputPropsInput): number {
   if (input.aiFilm) {
+    if (input.aiFilmFullClips) {
+      // v3: every clip in full; the film is their sum (the planned length + the model's tail).
+      const total = input.scenes.reduce((sum, scene) => sum + aiFilmFullClipSeconds(scene), 0);
+      return Math.round(total * 100) / 100;
+    }
     if (input.aiFilmNatural) {
       // Natural length: the sum of what each shot plays (never padded), plus the end-card hold.
       const total = input.scenes.reduce((sum, scene) => sum + aiFilmNaturalSeconds(scene), 0) + aiFilmEndHoldSeconds(input);
@@ -517,7 +545,7 @@ function buildV2RenderScenes(args: {
       ...(segment.ambient && input.sceneSound !== false ? { ambientVolume: AMBIENT_SCENE_VOLUME } : {}),
       ...(segment.continuousTake ? { continuousTake: true, reframe: segment.reframe } : {}),
       ...(segment.trimStartSec ? { videoTrimStartFrames: Math.round(segment.trimStartSec * fps) } : {}),
-      ...(input.aiFilm && input.aiFilmNatural
+      ...(input.aiFilm && (input.aiFilmNatural || input.aiFilmFullClips)
         ? { audioFadeFrames: Math.max(1, Math.round(AI_FILM_AUDIO_FADE_SECONDS * fps)) } : {}),
     };
   });
@@ -528,6 +556,7 @@ function buildV2RenderScenes(args: {
  * frozen last frame. Nothing for any other render.
  */
 export function aiFilmTextCards(input: BuildInputPropsInput, renderScenes: RenderScene[], fps: number, durationInFrames: number): RenderTextCard[] {
+  if (input.aiFilm && input.aiFilmFullClips && input.aiFilmText) return aiFilmV3TextCards(input, renderScenes, fps, durationInFrames);
   if (!input.aiFilm || !input.aiFilmNatural || !input.aiFilmText) return [];
   const holdFrames = Math.round(aiFilmEndHoldSeconds(input) * fps);
   const lastIndex = renderScenes.at(-1)?.index;
@@ -542,6 +571,28 @@ export function aiFilmTextCards(input: BuildInputPropsInput, renderScenes: Rende
   }
   const endCard = cardText(input.aiFilmText.endCard);
   if (endCard && holdFrames > 0) cards.push({ kind: "end", text: endCard, startFrame: durationInFrames - holdFrames, endFrame: durationInFrames });
+  return cards;
+}
+
+/**
+ * AI Film v3 (C3): message cards over their shots, and the end card overlaid
+ * on the final clip's last ~2.5s (the clip keeps playing underneath; nothing
+ * freezes, nothing is added).
+ */
+function aiFilmV3TextCards(input: BuildInputPropsInput, renderScenes: RenderScene[], fps: number, durationInFrames: number): RenderTextCard[] {
+  const cards: RenderTextCard[] = [];
+  const endCard = cardText(input.aiFilmText?.endCard);
+  const overlayFrames = endCard ? Math.min(durationInFrames, Math.round(AI_FILM_END_CARD_OVERLAY_SECONDS * fps)) : 0;
+  const endStart = durationInFrames - overlayFrames;
+  for (const message of input.aiFilmText?.messages ?? []) {
+    const text = cardText(message.text);
+    const scene = renderScenes.find((item) => item.index === message.shotIndex);
+    if (!text || !scene) continue;
+    const startFrame = scene.startFrame + Math.round(fps * 0.25);
+    const endFrame = Math.min(scene.endFrame, endStart);
+    if (endFrame - startFrame >= Math.round(fps * 0.8)) cards.push({ kind: "message", text, startFrame, endFrame });
+  }
+  if (endCard && overlayFrames > 0) cards.push({ kind: "endOverlay", text: endCard, startFrame: endStart, endFrame: durationInFrames });
   return cards;
 }
 
@@ -596,7 +647,8 @@ export function buildMainVideoInputProps(
   })) : sceneTimingMode === "equal"
       ? alignScenesEqually(input.scenes, totalSec)
       : sceneTimingMode === "scene_duration"
-        ? alignScenesToSceneDurations(input.scenes, totalSec, Boolean(input.aiFilm), Boolean(input.aiFilm && input.aiFilmNatural), aiFilmEndHoldSeconds(input))
+        ? alignScenesToSceneDurations(input.scenes, totalSec, Boolean(input.aiFilm), Boolean(input.aiFilm && input.aiFilmNatural), aiFilmEndHoldSeconds(input),
+          Boolean(input.aiFilm && input.aiFilmFullClips))
       : alignScenesToTranscript(input.scenes, {
           ...input.transcript,
           audioDurationSecs: transcriptDurationSeconds(input.transcript) || totalSec,

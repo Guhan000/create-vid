@@ -81,7 +81,8 @@ export type RenderSoundEffect = {
  * is closing text over the dimmed, frozen last frame.
  */
 export type RenderTextCard = {
-  kind: "message" | "end";
+  /** "endOverlay" (v3): closing text over the still-playing final clip, on a bottom gradient. */
+  kind: "message" | "end" | "endOverlay";
   text: string;
   startFrame: number;
   /** Exclusive. */

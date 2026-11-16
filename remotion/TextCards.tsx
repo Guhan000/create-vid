@@ -44,12 +44,32 @@ export const TextCards: React.FC<{ cards: RenderTextCard[]; locale?: string }> =
   return (
     <AbsoluteFill style={{ pointerEvents: "none", zIndex: 950 }}>
       {visible.map((card) => {
-        const fadeFrames = Math.max(1, Math.round(fps * (card.kind === "end" ? 0.4 : 0.2)));
+        const closing = card.kind === "end" || card.kind === "endOverlay";
+        const fadeFrames = Math.max(1, Math.round(fps * (closing ? 0.4 : 0.2)));
         const enter = interpolate(frame, [card.startFrame, card.startFrame + fadeFrames], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-        const exit = card.kind === "end"
+        // Closing text stays until the film's last frame.
+        const exit = closing
           ? 0
           : interpolate(frame, [card.endFrame - fadeFrames, card.endFrame], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
         const opacity = enter * (1 - exit);
+        if (card.kind === "endOverlay") {
+          // v3: closing text over the still-playing final clip. A bottom-weighted
+          // gradient keeps the picture visible; the text sits above the caption band.
+          const rise = interpolate(frame, [card.startFrame, card.startFrame + Math.round(fps * 0.5)], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+          const fontSize = Math.round(base * (card.text.length > 60 ? 0.058 : card.text.length > 30 ? 0.066 : 0.078));
+          return (
+            <AbsoluteFill key={`endOverlay-${card.startFrame}`} style={{ alignItems: "center" }}>
+              <AbsoluteFill style={{ background: "linear-gradient(to bottom, rgba(0,0,0,0) 35%, rgba(0,0,0,0.55) 62%, rgba(0,0,0,0.82) 100%)", opacity: enter }} />
+              <div style={{
+                position: "absolute", top: portrait ? "56%" : "50%", maxWidth: "84%", color: "#FFFFFF", fontFamily, fontWeight: 800, fontSize,
+                lineHeight: 1.16, textAlign: "center", letterSpacing: "-0.015em", textShadow: "0 6px 28px rgba(0, 0, 0, 0.7)",
+                opacity: rise, transform: `translateY(${(1 - rise) * 22}px)`, whiteSpace: "pre-wrap", overflowWrap: "anywhere",
+              }}>
+                {card.text}
+              </div>
+            </AbsoluteFill>
+          );
+        }
         if (card.kind === "end") {
           const fontSize = Math.round(base * (card.text.length > 60 ? 0.056 : 0.066));
           return (

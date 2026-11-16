@@ -212,7 +212,7 @@ export type VideoGenerationSceneVideo = {
   ambientAudio?: boolean;
   upscaled?: boolean;
   /** Pro ran in "speed" mode after the schema rejected "cost" (priced higher). */
-  providerMode?: "speed";
+  providerMode?: "speed" | "quality";
   /** 3D Story speaking clip: seconds it covers on the timeline (its narration slice). */
   windowSeconds?: number;
   /** Pipeline v2 continuity: billed reference images for this clip. */
