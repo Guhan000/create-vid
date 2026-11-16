@@ -42,6 +42,7 @@ import { StoryToolOg, YouTubeMoneyOg, type ToolOgProps as Nov11OgProps } from ".
 import { AI_VIDEOS_FPS, AI_VIDEOS_FRAMES, AiStoryOg, AiVideosCover, VideoPromptOg, type Nov12OgProps } from "./Nov12Covers";
 import { AiAnimalOg, AiCartoonOg, ProductVideoOg, TikTokPlatformOg, type Nov14OgProps } from "./Nov14Covers";
 import { AiFunnyOg, AiTravelOg } from "./Nov15Covers";
+import { AiPromoVideoOg, AiVideoAdsOg } from "./Nov16Covers";
 import { CRAYO, CREATVID } from "../../lib/content/competitors";
 import { CRAYO_ALTERNATIVES } from "../../lib/content/compare/crayo-alternatives";
 import { WYR_FPS, WYR_FRAMES, WouldYouRatherCover, WyrNicheOg, WyrToolOg, type WyrOgProps } from "./WouldYouRatherCover";
@@ -335,6 +336,20 @@ const AI_FUNNY_OG: Nov14OgProps = {
   subtitle: "Skits where characters speak their own lines, deadpan mock documentaries and talking-object rants.",
 };
 
+const AI_VIDEO_ADS_OG: Nov14OgProps = {
+  eyebrow: "Video generator · Ads",
+  title: "AI video ad generator",
+  accent: "ad",
+  subtitle: "An AI creator holds your real product and pitches it, with 3D product shots cut in. Test hooks without a reshoot.",
+};
+
+const AI_PROMO_VIDEO_OG: Nov14OgProps = {
+  eyebrow: "Video generator · Business",
+  title: "AI promo video generator",
+  accent: "promo",
+  subtitle: "Sales, launches and events: a narrated promo or a scene in your own shop, scheduled to five platforms.",
+};
+
 const WORDS_TIMER_OG: WordsTimerOgProps = {
   eyebrow: "Free tool · No sign-up",
   title: "Words to minutes calculator",
@@ -467,6 +482,8 @@ const BlogRoot: React.FC = () => (
     <Still id="AiAnimalOg" component={AiAnimalOg} width={1200} height={630} defaultProps={AI_ANIMAL_OG} />
     <Still id="AiTravelOg" component={AiTravelOg} width={1200} height={630} defaultProps={AI_TRAVEL_OG} />
     <Still id="AiFunnyOg" component={AiFunnyOg} width={1200} height={630} defaultProps={AI_FUNNY_OG} />
+    <Still id="AiVideoAdsOg" component={AiVideoAdsOg} width={1200} height={630} defaultProps={AI_VIDEO_ADS_OG} />
+    <Still id="AiPromoVideoOg" component={AiPromoVideoOg} width={1200} height={630} defaultProps={AI_PROMO_VIDEO_OG} />
   </>
 );
 

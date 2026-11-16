@@ -19,7 +19,7 @@ export function NicheSamples({ niche }: { niche: NicheEntry }): React.ReactEleme
           {niche.samples.map((s, i) => (
             <li key={s.video} className="w-[min(100%,260px)]">
               <Reveal delay={i * 0.08}>
-                <VideoLoop src={s.video} poster={s.poster} label={s.label} aspect="9/16" className="rounded-xl" />
+                <VideoLoop src={s.video} poster={s.poster} label={s.label} aspect="9/16" sound={s.sound} className="rounded-xl" />
                 <p className="mt-3 text-center text-caption text-cv-text-tertiary">{s.label}</p>
               </Reveal>
             </li>

@@ -7,7 +7,7 @@ import { CAPTION_LOOK_COUNT } from "@/lib/captions/styles";
 // Generator family "avatar", shown to users as UGC videos (renamed 2026-10-21).
 export const AVATAR_PAGE: ModePageContent = {
   path: "/ugc-videos",
-  updatedAt: "2026-11-13",
+  updatedAt: "2026-11-16",
   dashboardHref: "/dashboard/create/ugc",
   breadcrumb: "UGC videos",
   gradientClass: "bg-cv-mode-avatar",
@@ -175,9 +175,14 @@ export const AVATAR_PAGE: ModePageContent = {
         note: "Eight opening lines for your topic, one per pattern, to try before you render. Free.",
       },
       {
+        href: "/videos/ai-video-ads",
+        label: "AI video ad generator",
+        note: "Six ad angles, hooks to test and the settings for UGC ads where the creator holds your real product, with 3D product shots cut in.",
+      },
+      {
         href: "/videos/ai-product-video",
         label: "AI product video generator",
-        note: "Pair the creator's pitch with a shot of your real product, made from your photo, and keep ad claims FTC-safe.",
+        note: "Cinematic shots of your product from one photo, 30-second ads with dialogue and 3D brand mascots.",
       },
       {
         href: "/blog/viral-hooks-for-shorts",
@@ -194,7 +199,7 @@ export const AVATAR_PAGE: ModePageContent = {
     },
     {
       q: "How is the creator animated, and what can't it do?",
-      a: "Each creator starts from a single photo. The video model animates the face, lip-sync, blinks and small head movements to your voiceover and keeps the photo's framing, outfit, lighting and background. So the creator can't walk around, change clothes, point at a screen or hold your product.",
+      a: "Each creator starts from a single photo. The video model animates the face, lip-sync, blinks and small head movements to your voiceover and keeps the photo's framing, outfit, lighting and background. So the creator can't walk around, change clothes or point at a screen. To show your product, upload a photo of it: the creator holds it, sets it on a table or stands beside it, and 3D shots of the product cut in.",
     },
     {
       q: "Can I use AI UGC videos for ads?",

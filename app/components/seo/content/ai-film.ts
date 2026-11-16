@@ -207,6 +207,11 @@ export const AI_FILM_PAGE: ModePageContent = {
         label: "AI funny video generator",
         note: "Comedy skits that land: about eight words a line, the punch word last, and a 30-second structure built on three beats.",
       },
+      {
+        href: "/videos/ai-promo-video",
+        label: "AI promo video generator",
+        note: "Grand openings and brand stories set in your own shop: add your storefront as a Place reference. Plus narrated sale promos on stock footage.",
+      },
     ],
   },
   faqLead: "What to know before you make your first AI film. Still stuck? Email support@creatvid.com.",

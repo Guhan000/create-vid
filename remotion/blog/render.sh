@@ -4,7 +4,7 @@
 # lib/content/assets.ts). Output goes to remotion/blog/out/ (git-ignored);
 # upload its contents to R2 as-is.
 #
-# Usage: bash remotion/blog/render.sh [all|reddit|horror|shorts|hooks|faceless|motivation|niches-2|channel-ideas|ideas-posts|oct-11|true-crime|tiktok|oct-15|oct-16|oct-17|oct-18|oct-21|oct-22|oct-23|oct-25|oct-27|vertical-video|thumbnails|oct-29|oct-30|nov-08|nov-10|nov-11|nov-12|nov-14|nov-14b|nov-15]   (default: all)
+# Usage: bash remotion/blog/render.sh [all|reddit|horror|shorts|hooks|faceless|motivation|niches-2|channel-ideas|ideas-posts|oct-11|true-crime|tiktok|oct-15|oct-16|oct-17|oct-18|oct-21|oct-22|oct-23|oct-25|oct-27|vertical-video|thumbnails|oct-29|oct-30|nov-08|nov-10|nov-11|nov-12|nov-14|nov-14b|nov-15|nov-16]   (default: all)
 # Needs internet (fonts, the R2 gameplay clip) and ImageMagick `convert`.
 set -euo pipefail
 
@@ -391,6 +391,58 @@ if [[ "$WHAT" == all || "$WHAT" == nov-15 ]]; then
   convert "$TMP/travel-og.png" -quality 85 "$DEST/og/niche-ai-travel.jpg"
   npx remotion still "$ENTRY" AiFunnyOg "$TMP/funny-og.png" --public-dir="$DEST"
   convert "$TMP/funny-og.png" -quality 85 "$DEST/og/niche-ai-funny.jpg"
+fi
+
+if [[ "$WHAT" == all || "$WHAT" == nov-16 ]]; then
+  # /videos/ai-video-ads and /videos/ai-promo-video. No paid API calls: ffmpeg
+  # cuts from the owner's UGC product ad (a local CreatVid render, 1080x1920,
+  # 31 s, with voice) and from showcase clips already on R2.
+  #  - The full ad keeps its audio (the page tile has a "Sound on" button):
+  #    540px, AAC 96 kbps, loudness-normalized so it isn't louder than the site.
+  #  - Shot cuts were found with ffmpeg's scene filter: creator 0-4.5 s, macro
+  #    sole shot 4.5-7.5 s, creator, gym-floor shot 10.625-13.625 s, creator.
+  #  - The 9:14 street-food clip (AI Clip) is centered on a blurred, darkened
+  #    copy of itself to fill the 9:16 tile, like nov-14b/nov-15.
+  # Source: UGC_SRC=/path/to/ad.mp4, default the first .mp4 in tmp/ugc-test/.
+  UGC_SRC="${UGC_SRC:-$(ls "$REPO"/tmp/ugc-test/*.mp4 2>/dev/null | head -n 1)}"
+  [[ -f "$UGC_SRC" ]] || { echo "nov-16 needs the UGC ad: put it in tmp/ugc-test/ or set UGC_SRC"; exit 1; }
+  command -v ffmpeg >/dev/null || { echo "nov-16 needs ffmpeg on PATH (sudo apt install ffmpeg)"; exit 1; }
+  PAD="split[a][b];[a]scale=540:960:force_original_aspect_ratio=increase,crop=540:960,boxblur=24:2,eq=brightness=-0.18[bg];[b]scale=540:-2[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2"
+  poster16() { # <web mp4> <out.webp> [seconds]  (≤ 60 KB, playbook §6)
+    ffmpeg -y -loglevel error -ss "${3:-0}" -i "$1" -frames:v 1 "$TMP/poster.png"
+    local q size
+    for size in 540 432; do
+      for q in 72 62 52; do
+        convert "$TMP/poster.png" -resize "${size}x" -quality "$q" "$2"
+        if (( $(stat -c%s "$2") <= 61440 )); then return 0; fi
+      done
+    done
+    echo "warning: $2 is still over 60 KB"
+  }
+  cut16() { # <source mp4> <tools-assets path without extension> <start s> <duration s|full> <sound|mute> [pad|-] [poster s]
+    local src="$1" out="$DEST/$2" ss="$3" dur="$4" audio="$5" vf="scale=540:-2,fps=24" at="${7:-0}"
+    [[ "${6:-}" == pad ]] && vf="$PAD,fps=24"
+    local len=(); [[ "$dur" != full ]] && len=(-t "$dur")
+    local a=(-an); [[ "$audio" == sound ]] && a=(-af "loudnorm=I=-16:TP=-1.5:LRA=11" -c:a aac -b:a 96k -ar 48000)
+    mkdir -p "$(dirname "$out")"
+    ffmpeg -y -loglevel error -ss "$ss" -i "$src" "${len[@]}" -vf "$vf" "${a[@]}" \
+      -c:v libx264 -crf 27 -preset slow -pix_fmt yuv420p -movflags +faststart "$out-web.mp4"
+    poster16 "$out-web.mp4" "$out.webp" "$at"
+  }
+  fetch16() { curl -sSfL "https://media.creatvid.com/assets/showcase/$1.mp4?v=1" -o "$TMP/$(basename "$1").mp4"; echo "$TMP/$(basename "$1").mp4"; }
+
+  cut16 "$UGC_SRC" niche/ai-video-ads/sneaker-ugc-ad 0 full sound
+  cut16 "$UGC_SRC" niche/ai-video-ads/sneaker-3d-shot 4.55 2.9 mute
+  # Its first frames fade up from black, so the poster comes from 1.5 s in.
+  cut16 "$(fetch16 landing/use-cases/uc-agencies)" niche/ai-promo-video/bakery-brand-story 0 full sound - 1.5
+  # Fades up from black too: poster from 1 s in.
+  cut16 "$(fetch16 dashboard/home/home-ai-clip)" niche/ai-promo-video/street-food-teaser 0 full mute pad 1
+  cut16 "$UGC_SRC" niche/ai-promo-video/sneaker-launch-shot 10.67 2.9 mute
+  # The OG cards read the posters just cut above (--public-dir), not R2.
+  npx remotion still "$ENTRY" AiVideoAdsOg "$TMP/ads-og.png" --public-dir="$DEST"
+  convert "$TMP/ads-og.png" -quality 85 "$DEST/og/niche-ai-video-ads.jpg"
+  npx remotion still "$ENTRY" AiPromoVideoOg "$TMP/promo-og.png" --public-dir="$DEST"
+  convert "$TMP/promo-og.png" -quality 85 "$DEST/og/niche-ai-promo-video.jpg"
 fi
 
 find "$DEST" -type f -newer "$ENTRY" -exec ls -lh {} \; 2>/dev/null || find "$DEST" -type f -exec ls -lh {} \;

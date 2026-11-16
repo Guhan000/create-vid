@@ -29,6 +29,21 @@ export const AI_FILM_COST = {
   ultra60: estimateVideoCredits({ family: "ai_film", durationSeconds: 60, aspect: "9:16", aiFilmQuality: "ultra_high", hasCaptions: true }).total,
 };
 
+/**
+ * UGC with the seller's product (pipeline v2, 2026-11-16): the creator holds,
+ * sets down or stands beside the uploaded product. `shots` = 3D product shots
+ * on (the form's default), `frameOnly` = product in the creator's frame only.
+ */
+const UGC_AD = { ...FULL, family: "avatar", avatarQuality: "high", durationSeconds: 30 } as const;
+export const UGC_PRODUCT_COST = {
+  high30: estimateVideoCredits({ ...UGC_AD, hasProduct: true }).total,
+  high30FrameOnly: estimateVideoCredits({ ...UGC_AD, hasProduct: true, productShots: false }).total,
+  ultra30: estimateVideoCredits({ ...UGC_AD, avatarQuality: "ultra_high", hasProduct: true }).total,
+  high60: estimateVideoCredits({ ...UGC_AD, durationSeconds: 60, hasProduct: true }).total,
+  /** A 30-second UGC ad with no product, for the "what the product adds" math. */
+  plain30: estimateVideoCredits({ ...UGC_AD }).total,
+};
+
 /** The entry plan the FAQs quote. */
 export const STARTER_PLAN = PUBLIC_BILLING_PLANS[0];
 

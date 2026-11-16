@@ -2,8 +2,10 @@ import { AI_ANIMAL } from "./niches/ai-animal";
 import { AI_CARTOON } from "./niches/ai-cartoon";
 import { AI_FUNNY } from "./niches/ai-funny";
 import { AI_PRODUCT_VIDEO } from "./niches/ai-product-video";
+import { AI_PROMO_VIDEO } from "./niches/ai-promo-video";
 import { AI_STORY } from "./niches/ai-story";
 import { AI_TRAVEL } from "./niches/ai-travel";
+import { AI_VIDEO_ADS } from "./niches/ai-video-ads";
 import { BIBLE_STORIES } from "./niches/bible-stories";
 import { FUN_FACTS } from "./niches/fun-facts";
 import { HISTORY } from "./niches/history";
@@ -25,7 +27,8 @@ import { WOULD_YOU_RATHER } from "./niches/would-you-rather";
 
 export type NicheStatus = "live" | "draft";
 
-export type NicheSample = { video: string; poster?: string; label: string };
+/** `sound`: the web copy keeps its audio track; the tile shows a mute/unmute button (starts muted). */
+export type NicheSample = { video: string; poster?: string; label: string; sound?: boolean };
 
 export type NicheEntry = {
   slug: string;
@@ -42,11 +45,11 @@ export type NicheEntry = {
   publishedAt: string;
   updatedAt: string;
   hero: { title: string; accent: string; lead: string; points: string[] };
-  /** Create flow the CTA opens; faceless and gameplay read ?brief=, AI Clip reads ?prompt=. */
-  createPath: "/dashboard/create/faceless" | "/dashboard/create/gameplay" | "/dashboard/create/ai-clip";
+  /** Create flow the CTA opens; faceless, gameplay and UGC read ?brief=, AI Clip reads ?prompt=. */
+  createPath: "/dashboard/create/faceless" | "/dashboard/create/gameplay" | "/dashboard/create/ugc" | "/dashboard/create/ai-clip";
   brief: { label: string; value: string; ideas: string[] };
   /** Recommended settings shown in the hero card (must exist in the product). */
-  studio: { voice: string; captions: string; music: string };
+  studio: { voice: string; captions: string; music: string; /** Shape and length in the card header (defaults to "9:16 · 60s"). */ spec?: string };
   /** AI Clip pages: model, quality and sound shown in the hero card instead of voice, captions and music. */
   clip?: { model: string; quality: string; sound: string; spec: string };
   /** Lead under the FAQ heading (defaults to "What creators ask before starting a … channel."). */
@@ -73,7 +76,7 @@ export type NicheEntry = {
   };
 };
 
-export const NICHES: NicheEntry[] = [AI_FUNNY, AI_TRAVEL, AI_PRODUCT_VIDEO, AI_ANIMAL, AI_CARTOON, AI_STORY, HORROR_STORY, MOTIVATION, HISTORY, FUN_FACTS, TRUE_CRIME, BIBLE_STORIES, SPACE, KIDS_STORIES, MYSTERY, WOULD_YOU_RATHER];
+export const NICHES: NicheEntry[] = [AI_VIDEO_ADS, AI_PROMO_VIDEO, AI_FUNNY, AI_TRAVEL, AI_PRODUCT_VIDEO, AI_ANIMAL, AI_CARTOON, AI_STORY, HORROR_STORY, MOTIVATION, HISTORY, FUN_FACTS, TRUE_CRIME, BIBLE_STORIES, SPACE, KIDS_STORIES, MYSTERY, WOULD_YOU_RATHER];
 
 export const LIVE_NICHES = NICHES.filter((n) => n.status === "live");
 

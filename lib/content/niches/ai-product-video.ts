@@ -1,7 +1,7 @@
 import type { NicheEntry } from "../niches";
 import { CLIP_COST } from "../ai-clip-costs";
 import { contentAssetUrl } from "../assets";
-import { AI_FILM_COST, COST_60, n } from "../video-costs";
+import { AI_FILM_COST, COST_60, UGC_PRODUCT_COST, n } from "../video-costs";
 
 // /videos/ai-product-video: the broad "AI product video generator" page for
 // sellers (Shopify, Amazon, Etsy, TikTok Shop). Every claim is product fact:
@@ -11,8 +11,9 @@ import { AI_FILM_COST, COST_60, n } from "../video-costs";
 //    frame the clip keeps the photo's aspect ratio; every model makes its own
 //    sound; 1-15 s. The form reads ?prompt= (app/dashboard/create/ai-clip).
 //  - AI Film: up to 3 references, each tagged character / object / place.
-//  - UGC: one of 19 library creators reads the script (AvatarVideoForm), so a
-//    creator never holds the seller's real package. The page says so.
+//  - UGC: one of 19 library creators reads the script (AvatarVideoForm). Since
+//    2026-11-16 (pipeline v2) the creator can hold, set down or stand beside
+//    the seller's uploaded product; the ad angle lives on /videos/ai-video-ads.
 // Costs come from the live rate cards (ai-clip-costs.ts, video-costs.ts).
 // Samples: the landing product-ad clip (AI Clip) and two 3D Character clips,
 // as 540px muted web copies (remotion/blog/render.sh nov-14b).
@@ -40,7 +41,7 @@ export const AI_PRODUCT_VIDEO: NicheEntry = {
   },
   ogImage: "niche-ai-product-video.jpg",
   publishedAt: "2026-11-14",
-  updatedAt: "2026-11-14",
+  updatedAt: "2026-11-16",
   hero: {
     title: "AI Product Video Generator",
     accent: "Product",
@@ -201,8 +202,8 @@ export const AI_PRODUCT_VIDEO: NicheEntry = {
       },
       {
         name: "The creator-style pitch",
-        what: "An AI creator talks to camera about what the product does. Creators come from a library of 19, so pair the pitch with a hero shot of your real product.",
-        look: `UGC mode, ${n(COST_60.avatarHigh)} credits a minute at High, 9:16.`,
+        what: "An AI creator holds your real product, from your photo, and talks to camera about what it does, with 3D shots of the product cut in.",
+        look: `UGC mode with a product photo, ${n(UGC_PRODUCT_COST.high30)} credits for 30 seconds at High.`,
         hook: "\"Three reasons I'd buy this again.\"",
       },
       {
@@ -254,7 +255,7 @@ export const AI_PRODUCT_VIDEO: NicheEntry = {
     },
     {
       q: "Can an AI creator hold my product?",
-      a: "Not your exact product. UGC creators come from a library of 19 fixed photos and read your script to camera, so they describe the product rather than hold it. To show the real thing, put your photo into AI Clip or AI Film and cut the creator's pitch and the product shot together.",
+      a: "Yes. Upload your product photo in UGC mode and the creator holds it, sets it on a table or stands beside it if it's large, then pitches it to camera while 3D shots of your product cut in. The ad side, hooks and settings, is covered on the AI video ad generator page.",
     },
     {
       q: "Is it legal to use AI people in product ads?",

@@ -12,7 +12,7 @@ import { useState } from "react";
 /**
  * Hero card on a niche page: the brief comes pre-filled for the niche, the
  * idea chips swap it, and Generate opens the create flow with the text
- * carried over (?brief= for FacelessVideoForm, ?prompt= for AiClipForm).
+ * carried over (?brief= for FacelessVideoForm and AvatarVideoForm, ?prompt= for AiClipForm).
  */
 export function NicheBriefCard({ niche }: { niche: NicheEntry }): React.ReactElement {
   const [brief, setBrief] = useState(niche.brief.value);
@@ -39,7 +39,7 @@ export function NicheBriefCard({ niche }: { niche: NicheEntry }): React.ReactEle
           <span className="size-2.5 rounded-full bg-[#28c840]" /> {/* design-tokens-ignore */}
         </div>
         <p className="flex-1 truncate text-center text-label font-semibold text-cv-text-primary">New {niche.noun ?? niche.name.toLowerCase()} video</p>
-        <span className="font-mono text-caption text-cv-text-tertiary">{niche.clip?.spec ?? "9:16 · 60s"}</span>
+        <span className="font-mono text-caption text-cv-text-tertiary">{niche.clip?.spec ?? niche.studio.spec ?? "9:16 · 60s"}</span>
       </div>
 
       <div className="flex flex-col gap-5 p-5 sm:p-6">

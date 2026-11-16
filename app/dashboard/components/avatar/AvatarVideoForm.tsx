@@ -265,6 +265,13 @@ export function AvatarVideoForm({
   const [musicPreviewError, setMusicPreviewError] = useState<string | null>(null);
   const musicPreviewAudioRef = useRef<HTMLAudioElement | null>(null);
 
+  // SEO pages (e.g. /videos/ai-video-ads) hand off with ?brief=... Read it once
+  // on mount; the field stays editable as usual.
+  useEffect(() => {
+    const incoming = new URLSearchParams(window.location.search).get("brief")?.trim();
+    if (incoming) setBrief(incoming.slice(0, MAX_VIDEO_PROMPT_LENGTH));
+  }, []);
+
   useEffect(() => {
     if (isTalkingCharacter) {
       setIsAvatarOptionsLoading(false);
