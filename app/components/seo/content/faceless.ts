@@ -225,6 +225,16 @@ export const FACELESS_PAGE: ModePageContent = {
         note: "Destination videos on real stock footage: why Stock suits real places, the Savannah script, and keeping prices and park rules from going stale.",
       },
       {
+        href: "/videos/ai-educational-video",
+        label: "AI educational video generator",
+        note: "Lessons for any grade: the Kids education genre, 16:9 for class, read-along captions, and the made-for-kids and caption rules schools follow.",
+      },
+      {
+        href: "/videos/ai-documentary",
+        label: "AI documentary video generator",
+        note: "Mini-docs about real events: the cold-open structure, a look for each era, sourcing, and why a recreation must never pass as archive footage.",
+      },
+      {
         href: "/blog/fun-facts-video-ideas",
         label: "Fun facts video ideas",
         note: "40 facts in eight lanes, from space to word origins, each with an opening line and its source, plus five viral facts that need rewording.",

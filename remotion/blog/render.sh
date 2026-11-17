@@ -4,7 +4,7 @@
 # lib/content/assets.ts). Output goes to remotion/blog/out/ (git-ignored);
 # upload its contents to R2 as-is.
 #
-# Usage: bash remotion/blog/render.sh [all|reddit|horror|shorts|hooks|faceless|motivation|niches-2|channel-ideas|ideas-posts|oct-11|true-crime|tiktok|oct-15|oct-16|oct-17|oct-18|oct-21|oct-22|oct-23|oct-25|oct-27|vertical-video|thumbnails|oct-29|oct-30|nov-08|nov-10|nov-11|nov-12|nov-14|nov-14b|nov-15|nov-16]   (default: all)
+# Usage: bash remotion/blog/render.sh [all|reddit|horror|shorts|hooks|faceless|motivation|niches-2|channel-ideas|ideas-posts|oct-11|true-crime|tiktok|oct-15|oct-16|oct-17|oct-18|oct-21|oct-22|oct-23|oct-25|oct-27|vertical-video|thumbnails|oct-29|oct-30|nov-08|nov-10|nov-11|nov-12|nov-14|nov-14b|nov-15|nov-16|nov-17]   (default: all)
 # Needs internet (fonts, the R2 gameplay clip) and ImageMagick `convert`.
 set -euo pipefail
 
@@ -443,6 +443,56 @@ if [[ "$WHAT" == all || "$WHAT" == nov-16 ]]; then
   convert "$TMP/ads-og.png" -quality 85 "$DEST/og/niche-ai-video-ads.jpg"
   npx remotion still "$ENTRY" AiPromoVideoOg "$TMP/promo-og.png" --public-dir="$DEST"
   convert "$TMP/promo-og.png" -quality 85 "$DEST/og/niche-ai-promo-video.jpg"
+fi
+
+if [[ "$WHAT" == all || "$WHAT" == nov-17 ]]; then
+  # /videos/ai-educational-video and /videos/ai-documentary. No paid API calls:
+  # ffmpeg cuts from showcase clips already on R2 (frame-checked 2026-11-17).
+  #  - Every clip fades up from black over its first ~0.2 s, so cuts start at 0.3 s.
+  #  - Pompeii (hero-ai-scenes) stops at 3.1 s: its next caption ("By sunset,
+  #    Pompeii was buried under six meters of ash") overstates how fast the
+  #    town was buried, so the copy keeps only "At noon, the mountain exploded."
+  #  - Alexandria (hero-moving) keeps its narration; the tile has Sound on.
+  #  - The 1:1 volcano and the 4:5 Trojan Horse are centered on a blurred,
+  #    darkened copy of themselves to fill the 9:16 tile (like nov-14b/15/16);
+  #    the 9:14 cactus is center-cropped to 9:16 instead (only its sides go).
+  command -v ffmpeg >/dev/null || { echo "nov-17 needs ffmpeg on PATH (sudo apt install ffmpeg)"; exit 1; }
+  PAD17="split[a][b];[a]scale=540:960:force_original_aspect_ratio=increase,crop=540:960,boxblur=24:2,eq=brightness=-0.18[bg];[b]scale=540:-2[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2"
+  poster17() { # <web mp4> <out.webp>  (≤ 60 KB, playbook §6)
+    ffmpeg -y -loglevel error -i "$1" -frames:v 1 "$TMP/poster.png"
+    local q size
+    for size in 540 432; do
+      for q in 72 62 52; do
+        convert "$TMP/poster.png" -resize "${size}x" -quality "$q" "$2"
+        if (( $(stat -c%s "$2") <= 61440 )); then return 0; fi
+      done
+    done
+    echo "warning: $2 is still over 60 KB"
+  }
+  cut17() { # <showcase path> <tools-assets path without extension> <end s|full> <sound|mute> <pad|crop|->
+    local src="$TMP/$(basename "$1").mp4" out="$DEST/$2" end="$3" audio="$4" vf="scale=540:-2,fps=24"
+    curl -sSfL "https://media.creatvid.com/assets/showcase/$1.mp4?v=1" -o "$src"
+    [[ "$5" == pad ]] && vf="$PAD17,fps=24"
+    [[ "$5" == crop ]] && vf="crop=ih*9/16:ih,scale=540:960,fps=24"
+    local len=(); [[ "$end" != full ]] && len=(-to "$end")
+    local a=(-an); [[ "$audio" == sound ]] && a=(-af "loudnorm=I=-16:TP=-1.5:LRA=11" -c:a aac -b:a 96k -ar 48000)
+    mkdir -p "$(dirname "$out")"
+    ffmpeg -y -loglevel error -ss 0.3 -i "$src" "${len[@]}" -vf "$vf" "${a[@]}" \
+      -c:v libx264 -crf 27 -preset slow -pix_fmt yuv420p -movflags +faststart "$out-web.mp4"
+    poster17 "$out-web.mp4" "$out.webp"
+  }
+  # -to is measured from the cut start (input seeking resets timestamps), so 2.8 = source 3.1 s.
+  cut17 landing/results/res-kids niche/ai-educational-video/volcano-lesson full mute pad
+  cut17 landing/hero/hero-ai-scenes niche/ai-educational-video/pompeii-opener 2.8 mute -
+  cut17 dashboard/home/home-3d niche/ai-educational-video/desert-climate full mute crop
+  cut17 landing/hero/hero-moving niche/ai-documentary/library-alexandria full sound -
+  cut17 landing/modes/modes-ai-scenes niche/ai-documentary/atlantis-legend full mute -
+  cut17 landing/results/res-history niche/ai-documentary/trojan-horse full mute pad
+  # The OG cards read the posters just cut above (--public-dir), not R2.
+  npx remotion still "$ENTRY" AiEducationalVideoOg "$TMP/edu-og.png" --public-dir="$DEST"
+  convert "$TMP/edu-og.png" -quality 85 "$DEST/og/niche-ai-educational-video.jpg"
+  npx remotion still "$ENTRY" AiDocumentaryOg "$TMP/doc-og.png" --public-dir="$DEST"
+  convert "$TMP/doc-og.png" -quality 85 "$DEST/og/niche-ai-documentary.jpg"
 fi
 
 find "$DEST" -type f -newer "$ENTRY" -exec ls -lh {} \; 2>/dev/null || find "$DEST" -type f -exec ls -lh {} \;

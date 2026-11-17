@@ -212,6 +212,11 @@ export const AI_FILM_PAGE: ModePageContent = {
         label: "AI promo video generator",
         note: "Grand openings and brand stories set in your own shop: add your storefront as a Place reference. Plus narrated sale promos on stock footage.",
       },
+      {
+        href: "/videos/ai-documentary",
+        label: "AI documentary video generator",
+        note: "Dramatized reenactments with words only from the record, plus narrated mini-docs about real events in an archival or photojournalism look.",
+      },
     ],
   },
   faqLead: "What to know before you make your first AI film. Still stuck? Email support@creatvid.com.",

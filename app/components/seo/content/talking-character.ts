@@ -192,6 +192,11 @@ export const TALKING_CHARACTER_PAGE: ModePageContent = {
         note: "When the animal doesn't need to talk: realistic pet and wildlife clips with sound, or narrated animal facts.",
       },
       {
+        href: "/videos/ai-educational-video",
+        label: "AI educational video generator",
+        note: "When the character is the teacher: a volcano or a cell explains itself to the class. Plus narrated lessons, settings for each grade and accessibility rules.",
+      },
+      {
         href: "/tools/hook-generator",
         label: "Viral hook generator",
         note: "Eight first lines for your character's topic, one per pattern. The cold open and contrarian patterns suit characters best. Free.",

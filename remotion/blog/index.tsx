@@ -43,6 +43,7 @@ import { AI_VIDEOS_FPS, AI_VIDEOS_FRAMES, AiStoryOg, AiVideosCover, VideoPromptO
 import { AiAnimalOg, AiCartoonOg, ProductVideoOg, TikTokPlatformOg, type Nov14OgProps } from "./Nov14Covers";
 import { AiFunnyOg, AiTravelOg } from "./Nov15Covers";
 import { AiPromoVideoOg, AiVideoAdsOg } from "./Nov16Covers";
+import { AiDocumentaryOg, AiEducationalVideoOg } from "./Nov17Covers";
 import { CRAYO, CREATVID } from "../../lib/content/competitors";
 import { CRAYO_ALTERNATIVES } from "../../lib/content/compare/crayo-alternatives";
 import { WYR_FPS, WYR_FRAMES, WouldYouRatherCover, WyrNicheOg, WyrToolOg, type WyrOgProps } from "./WouldYouRatherCover";
@@ -350,6 +351,20 @@ const AI_PROMO_VIDEO_OG: Nov14OgProps = {
   subtitle: "Sales, launches and events: a narrated promo or a scene in your own shop, scheduled to five platforms.",
 };
 
+const AI_EDUCATIONAL_VIDEO_OG: Nov14OgProps = {
+  eyebrow: "Video generator · Education",
+  title: "AI educational video generator",
+  accent: "educational",
+  subtitle: "A topic and a grade level in, a narrated lesson out: a scene for every idea and captions on every word.",
+};
+
+const AI_DOCUMENTARY_OG: Nov14OgProps = {
+  eyebrow: "Video generator · Mini-docs",
+  title: "AI documentary video generator",
+  accent: "documentary",
+  subtitle: "Real events told like a documentary: a cold open, the turn and the aftermath, in an archival or painted look.",
+};
+
 const WORDS_TIMER_OG: WordsTimerOgProps = {
   eyebrow: "Free tool · No sign-up",
   title: "Words to minutes calculator",
@@ -484,6 +499,8 @@ const BlogRoot: React.FC = () => (
     <Still id="AiFunnyOg" component={AiFunnyOg} width={1200} height={630} defaultProps={AI_FUNNY_OG} />
     <Still id="AiVideoAdsOg" component={AiVideoAdsOg} width={1200} height={630} defaultProps={AI_VIDEO_ADS_OG} />
     <Still id="AiPromoVideoOg" component={AiPromoVideoOg} width={1200} height={630} defaultProps={AI_PROMO_VIDEO_OG} />
+    <Still id="AiEducationalVideoOg" component={AiEducationalVideoOg} width={1200} height={630} defaultProps={AI_EDUCATIONAL_VIDEO_OG} />
+    <Still id="AiDocumentaryOg" component={AiDocumentaryOg} width={1200} height={630} defaultProps={AI_DOCUMENTARY_OG} />
   </>
 );
 
