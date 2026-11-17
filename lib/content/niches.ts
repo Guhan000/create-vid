@@ -2,6 +2,7 @@ import { AI_ANIMAL } from "./niches/ai-animal";
 import { AI_CARTOON } from "./niches/ai-cartoon";
 import { AI_DOCUMENTARY } from "./niches/ai-documentary";
 import { AI_EDUCATIONAL_VIDEO } from "./niches/ai-educational-video";
+import { AI_FINANCE } from "./niches/ai-finance";
 import { AI_FUNNY } from "./niches/ai-funny";
 import { AI_PRODUCT_VIDEO } from "./niches/ai-product-video";
 import { AI_PROMO_VIDEO } from "./niches/ai-promo-video";
@@ -78,7 +79,7 @@ export type NicheEntry = {
   };
 };
 
-export const NICHES: NicheEntry[] = [AI_EDUCATIONAL_VIDEO, AI_DOCUMENTARY, AI_VIDEO_ADS, AI_PROMO_VIDEO, AI_FUNNY, AI_TRAVEL, AI_PRODUCT_VIDEO, AI_ANIMAL, AI_CARTOON, AI_STORY, HORROR_STORY, MOTIVATION, HISTORY, FUN_FACTS, TRUE_CRIME, BIBLE_STORIES, SPACE, KIDS_STORIES, MYSTERY, WOULD_YOU_RATHER];
+export const NICHES: NicheEntry[] = [AI_FINANCE, AI_EDUCATIONAL_VIDEO, AI_DOCUMENTARY, AI_VIDEO_ADS, AI_PROMO_VIDEO, AI_FUNNY, AI_TRAVEL, AI_PRODUCT_VIDEO, AI_ANIMAL, AI_CARTOON, AI_STORY, HORROR_STORY, MOTIVATION, HISTORY, FUN_FACTS, TRUE_CRIME, BIBLE_STORIES, SPACE, KIDS_STORIES, MYSTERY, WOULD_YOU_RATHER];
 
 export const LIVE_NICHES = NICHES.filter((n) => n.status === "live");
 

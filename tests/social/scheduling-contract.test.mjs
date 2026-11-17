@@ -134,6 +134,13 @@ test("Worker publishes all platforms with durable target state", async () => {
   assert.match(worker, /readBoundedResponseText/);
   assert.match(worker, /threads_publish/);
   assert.match(worker, /is_aigc: true/);
+  // Instagram's AI info label goes on every Reel container; only a rejection that
+  // names the flag itself falls back to posting without it.
+  assert.match(worker, /INSTAGRAM_AI_LABEL_PARAM = "is_ai_generated"/);
+  assert.match(worker, /body\.set\(INSTAGRAM_AI_LABEL_PARAM, "true"\)/);
+  assert.match(worker, /let created = await createContainer\(true\)/);
+  assert.match(worker, /isRejectedInstagramAiLabel\(created\.message\)[\s\S]{0,400}createContainer\(false\)/);
+  assert.match(worker, /includes\(INSTAGRAM_AI_LABEL_PARAM\)/);
   assert.match(worker, /creator_info\/query/);
   assert.match(worker, /privacy_level_options/);
   assert.match(worker, /commercial-content|brand_content_toggle/);

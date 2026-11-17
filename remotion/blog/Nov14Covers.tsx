@@ -69,7 +69,7 @@ export function OgCopy({ eyebrow, title, accent, subtitle, width }: Nov14OgProps
   );
 }
 
-function Phone({ src, w, h, gold, label }: { src: string; w: number; h: number; gold?: boolean; label?: string }): React.ReactElement {
+export function Phone({ src, w, h, gold, label }: { src: string; w: number; h: number; gold?: boolean; label?: string }): React.ReactElement {
   return (
     <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
       <div

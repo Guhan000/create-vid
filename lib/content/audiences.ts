@@ -1,5 +1,6 @@
 import type { Source } from "./competitors";
 import type { NicheSample } from "./niches";
+import { INSTAGRAM_REELS } from "./audiences/instagram-reels";
 import { TIKTOK } from "./audiences/tiktok";
 import { YOUTUBE_SHORTS } from "./audiences/youtube-shorts";
 
@@ -49,7 +50,7 @@ export type AudienceEntry = {
   cta: { title: string; lead: string; href: string };
 };
 
-export const AUDIENCES: AudienceEntry[] = [YOUTUBE_SHORTS, TIKTOK];
+export const AUDIENCES: AudienceEntry[] = [YOUTUBE_SHORTS, TIKTOK, INSTAGRAM_REELS];
 
 export const LIVE_AUDIENCES = AUDIENCES.filter((a) => a.status === "live");
 

@@ -216,7 +216,7 @@ export const TIKTOK: AudienceEntry = {
     { href: "/tools/tiktok-money-calculator", kicker: "Free tool", title: "TikTok money calculator", body: "What your views pay from Creator Rewards, by country, niche and video length." },
     { href: "/videos/ai-cartoon", kicker: "Video type", title: "AI cartoon video generator", body: "3D animated, anime, claymation and comic-book cartoons from a one-line idea." },
     { href: "/for/youtube-shorts", kicker: "Platform", title: "AI Shorts generator", body: "The same videos tuned for YouTube Shorts, scheduled to your channel." },
-    { href: "/blog/vertical-video-size", kicker: "Guide", title: "Vertical video sizes", body: "TikTok, Reels and Shorts sizes, lengths and file limits side by side, with the dates they changed." },
+    { href: "/for/instagram-reels", kicker: "Platform", title: "AI Reels generator", body: "The same videos tuned for Instagram: captions above the 35% bottom band and covers framed for the 3:4 grid." },
   ],
   cta: {
     title: "Make your first TikTok",

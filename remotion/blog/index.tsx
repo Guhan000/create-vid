@@ -44,6 +44,7 @@ import { AiAnimalOg, AiCartoonOg, ProductVideoOg, TikTokPlatformOg, type Nov14Og
 import { AiFunnyOg, AiTravelOg } from "./Nov15Covers";
 import { AiPromoVideoOg, AiVideoAdsOg } from "./Nov16Covers";
 import { AiDocumentaryOg, AiEducationalVideoOg } from "./Nov17Covers";
+import { AiFinanceOg, ReelsPlatformOg } from "./Nov17cCovers";
 import { AspectRatioOg, REFRAME_FPS, REFRAME_FRAMES, ReframeCover, YPP_FPS, YPP_FRAMES, YppCover } from "./Nov17bCovers";
 import { CRAYO, CREATVID } from "../../lib/content/competitors";
 import { CRAYO_ALTERNATIVES } from "../../lib/content/compare/crayo-alternatives";
@@ -373,6 +374,20 @@ const AI_DOCUMENTARY_OG: Nov14OgProps = {
   subtitle: "Real events told like a documentary: a cold open, the turn and the aftermath, in an archival or painted look.",
 };
 
+const REELS_PLATFORM_OG: Nov14OgProps = {
+  eyebrow: "Video generator · Posts to Instagram",
+  title: "AI Reels generator for Instagram",
+  accent: "Reels",
+  subtitle: "Idea to a finished 9:16 Reel with voice, visuals and captions, framed for the 3:4 grid and posted on schedule.",
+};
+
+const AI_FINANCE_OG: Nov14OgProps = {
+  eyebrow: "Video generator · Money tips",
+  title: "AI finance video generator",
+  accent: "finance",
+  subtitle: "Money tips for US viewers with the math worked out in dollars, a calm narrator and no get-rich promises.",
+};
+
 const WORDS_TIMER_OG: WordsTimerOgProps = {
   eyebrow: "Free tool · No sign-up",
   title: "Words to minutes calculator",
@@ -509,6 +524,8 @@ const BlogRoot: React.FC = () => (
     <Still id="AiPromoVideoOg" component={AiPromoVideoOg} width={1200} height={630} defaultProps={AI_PROMO_VIDEO_OG} />
     <Still id="AiEducationalVideoOg" component={AiEducationalVideoOg} width={1200} height={630} defaultProps={AI_EDUCATIONAL_VIDEO_OG} />
     <Still id="AiDocumentaryOg" component={AiDocumentaryOg} width={1200} height={630} defaultProps={AI_DOCUMENTARY_OG} />
+    <Still id="ReelsPlatformOg" component={ReelsPlatformOg} width={1200} height={630} defaultProps={REELS_PLATFORM_OG} />
+    <Still id="AiFinanceOg" component={AiFinanceOg} width={1200} height={630} defaultProps={AI_FINANCE_OG} />
     <Composition id="ReframeCover" component={ReframeCover} fps={REFRAME_FPS} width={1280} height={720} durationInFrames={REFRAME_FRAMES} />
     <Composition id="YppCover" component={YppCover} fps={YPP_FPS} width={1280} height={720} durationInFrames={YPP_FRAMES} />
     <Still id="AspectRatioOg" component={AspectRatioOg} width={1200} height={630} defaultProps={ASPECT_RATIO_OG} />

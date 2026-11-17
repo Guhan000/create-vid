@@ -171,7 +171,7 @@ export const YOUTUBE_SHORTS: AudienceEntry = {
     { label: "YouTube Help: Disclosing use of GenAI content", href: "https://support.google.com/youtube/answer/14328491" },
   ],
   related: [
-    { href: "/blog/short-form-video-statistics", kicker: "Stats", title: "Short-form video statistics 2026", body: "Sourced numbers on Shorts, TikTok and Reels: audience, growth, pay and engagement." },
+    { href: "/for/instagram-reels", kicker: "Platform", title: "AI Reels generator", body: "The same videos tuned for Instagram Reels: grid-safe covers, Center captions, posted to your account on schedule." },
     { href: "/tools/youtube-shorts-script-generator", kicker: "Free tool", title: "Shorts script generator", body: "A timed script for a 30, 60 or 90-second Short, free and without sign-up." },
     { href: "/compare/creatvid-vs-revid", kicker: "Compare", title: "CreatVid vs Revid", body: "Prices, Shorts per plan, formats and posting, row by row." },
     { href: "/for/tiktok", kicker: "Platform", title: "AI TikTok video generator", body: "The same videos tuned for TikTok: 90-second Creator Rewards length, safe-zone captions, AI label on." },

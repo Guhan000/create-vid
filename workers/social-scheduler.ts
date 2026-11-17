@@ -77,6 +77,8 @@ type PublishResult = {
 const YOUTUBE_TOKEN_URL = "https://oauth2.googleapis.com/token";
 const GOOGLE_USERINFO_URL = "https://www.googleapis.com/oauth2/v2/userinfo";
 const INSTAGRAM_GRAPH_URL = "https://graph.instagram.com";
+/** Content Publishing API flag that applies Instagram's "AI info" label to a media container. */
+const INSTAGRAM_AI_LABEL_PARAM = "is_ai_generated";
 const FACEBOOK_GRAPH_URL = "https://graph.facebook.com";
 const THREADS_GRAPH_URL = "https://graph.threads.net";
 const TIKTOK_API_URL = "https://open.tiktokapis.com/v2";
@@ -747,6 +749,15 @@ async function ensurePublishableMedia(
   return publishableMediaUrl;
 }
 
+/**
+ * True only when Instagram's error names the AI label parameter, i.e. Meta refused
+ * the flag itself. Any other container error (bad video, expired token) is not
+ * retried here, so a failing Reel still fails the normal way.
+ */
+function isRejectedInstagramAiLabel(message: string | null): boolean {
+  return typeof message === "string" && message.toLowerCase().includes(INSTAGRAM_AI_LABEL_PARAM);
+}
+
 async function publishToInstagram(
   client: SupabaseClient<Database>,
   job: LoadedPublishJob,
@@ -756,26 +767,44 @@ async function publishToInstagram(
   const settings = instagramSettings(job.target);
   const metadata = jsonRecord(job.target.metadata);
   let containerId = typeof metadata.containerId === "string" ? metadata.containerId : null;
+  // Whether the container was created with Meta's AI info label (null for containers made before the flag).
+  let aiLabel: boolean | null = typeof metadata.aiLabel === "boolean" ? metadata.aiLabel : null;
   if (!containerId) {
     const videoUrl = await ensurePublishableMedia(job, env);
-    const body = new URLSearchParams({
-      media_type: "REELS",
-      video_url: videoUrl,
-      caption: settings.caption,
-      share_to_feed: String(settings.shareToFeed),
-      access_token: accessToken,
-    });
-    const response = await fetch(
-      `${INSTAGRAM_GRAPH_URL}/${env.INSTAGRAM_GRAPH_VERSION ?? "v24.0"}/${job.account.platform_account_id}/media`,
-      { method: "POST", body },
-    );
-    const data = await response.json().catch(() => null) as
-      | { id?: string; error?: { message?: string } }
-      | null;
-    if (!response.ok || !data?.id) throw new Error(data?.error?.message || "Instagram container creation failed.");
-    containerId = data.id;
+    const createContainer = async (withAiLabel: boolean) => {
+      const body = new URLSearchParams({
+        media_type: "REELS",
+        video_url: videoUrl,
+        caption: settings.caption,
+        share_to_feed: String(settings.shareToFeed),
+        access_token: accessToken,
+      });
+      // Every CreatVid video is AI-generated: apply Instagram's "AI info" label
+      // (Instagram Platform changelog, June 22, 2026), like is_aigc on TikTok.
+      if (withAiLabel) body.set(INSTAGRAM_AI_LABEL_PARAM, "true");
+      const response = await fetch(
+        `${INSTAGRAM_GRAPH_URL}/${env.INSTAGRAM_GRAPH_VERSION ?? "v24.0"}/${job.account.platform_account_id}/media`,
+        { method: "POST", body },
+      );
+      const data = await response.json().catch(() => null) as
+        | { id?: string; error?: { message?: string } }
+        | null;
+      return { id: response.ok ? data?.id ?? null : null, message: data?.error?.message ?? null };
+    };
+    let created = await createContainer(true);
+    aiLabel = true;
+    if (!created.id && isRejectedInstagramAiLabel(created.message)) {
+      // Meta rejected the label parameter itself (e.g. an API version without it). Post
+      // without the label rather than fail the Reel; the log shows it needs attention.
+      console.warn(JSON.stringify({ event: "instagram_ai_label_rejected", targetId: job.target.id,
+        error: (created.message ?? "").slice(0, MAX_ERROR_LENGTH) }));
+      created = await createContainer(false);
+      aiLabel = false;
+    }
+    if (!created.id) throw new Error(created.message || "Instagram container creation failed.");
+    containerId = created.id;
     const { error } = await client.from("scheduled_post_targets").update({
-      metadata: { ...metadata, containerId },
+      metadata: { ...metadata, containerId, aiLabel },
     }).eq("id", job.target.id);
     if (error) throw new Error(error.message);
   }
@@ -812,7 +841,7 @@ async function publishToInstagram(
   const permalinkResponse = await fetch(permalinkUrl, { cache: "no-store" });
   const permalink = await permalinkResponse.json().catch(() => null) as { permalink?: string } | null;
   return { externalPostId: published.id, externalUrl: permalink?.permalink ?? null,
-    metadata: { ...metadata, containerId, uploadedBy: "cloudflare-queue" } };
+    metadata: { ...metadata, containerId, ...(aiLabel === null ? {} : { aiLabel }), uploadedBy: "cloudflare-queue" } };
 }
 
 type FacebookVideoStatus = {

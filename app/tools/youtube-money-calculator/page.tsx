@@ -443,6 +443,10 @@ export default function YouTubeMoneyCalculatorPage(): React.ReactElement {
               <Link href={AI_POST} className="text-cv-text-secondary underline-offset-4 hover:text-cv-text-primary hover:underline">
                 Can you monetize AI videos?
               </Link>
+              {" · "}
+              <Link href="/videos/ai-finance" className="text-cv-text-secondary underline-offset-4 hover:text-cv-text-primary hover:underline">
+                AI finance video generator
+              </Link>
             </p>
           </ContentCTA>
         </div>

@@ -235,6 +235,11 @@ export const FACELESS_PAGE: ModePageContent = {
         note: "Mini-docs about real events: the cold-open structure, a look for each era, sourcing, and why a recreation must never pass as archive footage.",
       },
       {
+        href: "/videos/ai-finance",
+        label: "AI finance video generator",
+        note: "Money tips for US viewers: the Finance genre, a 401(k)-match script worked out in dollars, six finance formats and the rules that keep a money channel trusted.",
+      },
+      {
         href: "/blog/fun-facts-video-ideas",
         label: "Fun facts video ideas",
         note: "40 facts in eight lanes, from space to word origins, each with an opening line and its source, plus five viral facts that need rewording.",

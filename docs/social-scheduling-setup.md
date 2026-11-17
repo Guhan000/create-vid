@@ -294,7 +294,10 @@ first publish tests.
 Run these publish cases at least two minutes in the future:
 
 1. Instagram only: verify caption, Reel appearance, Feed sharing choice, link,
-   and published status.
+   published status, and the "AI info" label on the Reel (the Worker sends
+   `is_ai_generated=true`; the target's `metadata.aiLabel` is `true`). If it's
+   `false`, Meta rejected the flag: look for `instagram_ai_label_rejected` in the
+   Worker logs. The Reel still posts, just without the label.
 2. Facebook only: use a 9:16, 4–60 second video and verify the selected Page,
    title, description, Reel appearance, final link, and status.
 3. Threads only: verify the selected profile, text, video, final permalink,
