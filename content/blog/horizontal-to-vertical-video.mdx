@@ -1,0 +1,179 @@
+To convert a horizontal video to vertical, change the frame from **16:9 to 9:16** and decide what happens to the two-thirds of the picture that no longer fits: crop it away, move the crop to follow the subject, shrink the whole picture onto a blurred copy of itself, or stack two crops on top of each other. Then export at **1080 × 1920**. Which of those is right depends on what's in the shot, and every editor does them differently. Below are all five methods with what each one costs, the steps in CapCut, Premiere Pro, Final Cut Pro, DaVinci Resolve and ffmpeg, and how to turn a long YouTube video into a Short.
+
+<KeyTakeaways
+  items={[
+    "Turning 16:9 into 9:16 always loses about two-thirds of something: a crop keeps 31.7% of the picture at full screen size, and a fit keeps the whole picture on 31.7% of the screen.",
+    "A 9:16 crop from 1080p footage is 608 × 1080 pixels and has to be enlarged 1.78 times to reach 1080 × 1920, so it looks softer. The same crop from 4K footage is 1216 × 2160 and stays sharp.",
+    "Premiere Pro (Auto Reframe), Final Cut Pro (Smart Conform) and DaVinci Resolve Studio (Smart Reframe) can move the crop to follow the subject automatically. In CapCut, Auto Reframe needs a Pro plan.",
+    "ffmpeg converts 16:9 to 9:16 for free with one command: crop=608:1080:656:0 cuts the center 9:16 window from a 1920 × 1080 video, then scale=1080:1920 sizes it for TikTok, Reels and Shorts.",
+    "On YouTube, a horizontal upload is published as a regular video, not a Short. Only vertical or square videos up to three minutes count as Shorts.",
+  ]}
+/>
+
+## The five ways to turn a horizontal video vertical
+
+Every method answers the same question differently: the phone screen is now taller than it is wide, so what fills it?
+
+<ReframeMethods />
+
+**Center crop** is the default in most apps, and it works when the important thing sits in the middle of the frame and stays there. A single person talking to the camera usually does. A walk-and-talk, a guest on the right or a ball crossing the frame doesn't.
+
+**Reframing** is a crop that moves. The window slides left or right, shot by shot or second by second, to keep the subject inside it. You can do it by hand with position keyframes in any editor, or let Premiere Pro, Final Cut Pro or DaVinci Resolve Studio track the subject for you.
+
+**Fitting** keeps the entire frame and shrinks it until it fits the width of the phone. The rest of the screen is either black bars or an enlarged, blurred copy of the same video. Nothing is cut, but everything is a third of the size. YouTube's own advice for Shorts is to avoid adding padding or black bars, because the player sizes itself to the video, so treat fitting as the fallback for shots that really can't be cut.
+
+**Stacking** cuts two windows out of the same frame and puts one on top of the other: the host in the top half and the guest in the bottom, or the gameplay below and the facecam above. Each half is wider than a full crop, so more of the scene survives, at the cost of building a layout.
+
+**Rebuilding** means making a vertical version on purpose: re-editing from the original files with vertical framing, re-rendering graphics at 1080 × 1920, or shooting vertical next time. It's the most work and the best result, and it's the only good answer for slides, charts and on-screen text.
+
+## What you give up either way
+
+Here's the trade in numbers, for the most common case, a 1920 × 1080 video going to a 1080 × 1920 screen:
+
+<KeepOrScreen />
+
+The two numbers are the same because the shapes are mirror images: 9:16 is about 32% of the width of a 16:9 frame, and a 16:9 picture is about 32% of the height of a 9:16 screen. No method beats that math. Reframing and stacking just choose more carefully which third you keep.
+
+Resolution is the second cost. A 9:16 window cut from 1080p footage is only 608 pixels wide, so it has to be enlarged 1.78 times to fill a 1080 × 1920 export, and it looks soft next to native vertical video. From 1440p footage the window is 810 × 1440, which holds up much better. From 4K it's 1216 × 2160 and gets shrunk to fit, so it stays sharp. If you know a video will be cut vertical later, record it in 4K. Our [Minecraft parkour guide](/blog/how-to-make-minecraft-parkour-videos) shows the same math for recording gameplay.
+
+To get the exact crop window, scale factor and bar sizes for your own footage, and a ready-made ffmpeg command, put its size in the calculator:
+
+<ToolEmbed slug="aspect-ratio-calculator" />
+
+## Which method fits your video
+
+The shot decides the method more than the editor does. Six common kinds of video, and what works for each:
+
+<ReframeChooser />
+
+Mixed videos can mix methods. A podcast clip can be a center crop while one person talks, then a stack when both laugh at the same time. Most editors let you change the framing per clip, so cut first, then frame each clip.
+
+## How to do it in CapCut
+
+CapCut is free on phones and computers, and the manual method works on the free plan. Its **Auto Reframe**, which tracks the subject for you, needs a Pro plan.
+
+<Steps>
+  <Step n={1} title="Add the video and change the ratio">
+    Put the clip on the timeline, then set the project ratio to 9:16. On the computer the ratio menu sits above the preview; on the phone it's the Ratio button in the bottom toolbar. The video now sits as a band across the middle of a tall frame.
+  </Step>
+  <Step n={2} title="Crop by scaling up">
+    Select the clip and scale it up until it fills the frame top to bottom, then drag it sideways until the subject is in view. That's a center crop, positioned by hand.
+  </Step>
+  <Step n={3} title="Follow the subject with keyframes">
+    If the subject moves, add a position keyframe where it starts, move the playhead to where it ends up, and drag the clip so it's back in view. CapCut animates between the two. Add more keyframes for every move.
+  </Step>
+  <Step n={4} title="Or fit it on a blurred background">
+    Leave the clip at its original size and turn on a blurred background (the canvas blur option) to fill the bars with a soft copy of the video.
+  </Step>
+  <Step n={5} title="Export at 1080p">
+    Export at 1080p. With a 9:16 project, that's a 1080 × 1920 file.
+  </Step>
+</Steps>
+
+## How to do it in Premiere Pro (Auto Reframe)
+
+Premiere Pro's Auto Reframe tracks the subject in each clip and keyframes the crop for you.
+
+<Steps>
+  <Step n={1} title="Duplicate the sequence as vertical">
+    With the edited 16:9 sequence open, choose **Sequence › Auto Reframe Sequence**. Pick the 9:16 aspect ratio.
+  </Step>
+  <Step n={2} title="Pick the motion setting">
+    Choose slower motion for interviews and talking heads, faster motion for sports and action. The faster setting moves the window more often to keep up.
+  </Step>
+  <Step n={3} title="Let it build a new sequence">
+    Premiere creates a new vertical sequence with Auto Reframe applied to each clip. The original 16:9 edit isn't touched.
+  </Step>
+  <Step n={4} title="Fix the clips it got wrong">
+    Play it through. Where it follows the wrong person or drifts off a face, adjust that clip's position in Effect Controls, or turn Auto Reframe off for it and frame it by hand.
+  </Step>
+</Steps>
+
+## How to do it in Final Cut Pro (Smart Conform)
+
+Final Cut Pro's version is called Smart Conform, and it works on clips you've placed in a vertical project.
+
+<Steps>
+  <Step n={1} title="Make a vertical copy of the project">
+    Duplicate the project and set the copy's video format to vertical, 1080 × 1920. Your edit carries over, shown small in the middle of a tall frame.
+  </Step>
+  <Step n={2} title="Run Smart Conform">
+    Select the clips in the timeline and choose **Modify › Smart Conform**. Final Cut analyzes each clip and positions it to keep the action in frame.
+  </Step>
+  <Step n={3} title="Check each clip">
+    Review the result and nudge any clip that's off with the Transform controls in the viewer. Titles and graphics usually need repositioning by hand.
+  </Step>
+</Steps>
+
+## How to do it in DaVinci Resolve
+
+The free version of Resolve does vertical timelines and manual reframing. **Smart Reframe**, the automatic subject tracking, is a DaVinci Resolve Studio (paid) feature.
+
+<Steps>
+  <Step n={1} title="Set a vertical timeline">
+    In the timeline's settings, stop using the project settings and set the resolution to 1080 × 1920 (there's a vertical resolution option). Set mismatched resolution files to **Scale full frame with crop**, so 16:9 clips fill the frame as a center crop.
+  </Step>
+  <Step n={2} title="Reframe by hand">
+    Select a clip, open the Inspector and keyframe **Position X** under Transform to slide the picture as the subject moves.
+  </Step>
+  <Step n={3} title="Or use Smart Reframe in Studio">
+    In Resolve Studio, Smart Reframe in the clip's Inspector analyzes the shot and keyframes the position for you. Check the result the same way as any automatic reframe.
+  </Step>
+</Steps>
+
+## How to do it free with ffmpeg
+
+[ffmpeg](https://ffmpeg.org/) is a free command-line tool that runs on Windows, Mac and Linux. These commands turn a 1920 × 1080 file called `input.mp4` into a 1080 × 1920 `output.mp4`, re-encode the video at high quality and copy the audio as it is. We tested each one; for other sizes, the [aspect ratio calculator](/tools/aspect-ratio-calculator) writes them with your numbers.
+
+**Center crop.** Cuts the middle 608 × 1080 window and scales it to 1080 × 1920. Change the third number (656) to move the window: 0 is the left edge, 1312 the right.
+
+```bash
+ffmpeg -i input.mp4 -vf "crop=608:1080:656:0,scale=1080:1920,setsar=1" -c:v libx264 -crf 18 -preset slow -pix_fmt yuv420p -c:a copy output.mp4
+```
+
+**Fit on a blurred copy.** The whole picture across the middle, with an enlarged, blurred copy behind it instead of black bars.
+
+```bash
+ffmpeg -i input.mp4 -filter_complex "[0:v]split=2[a][b];[a]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=20:2[bg];[b]scale=1080:1920:force_original_aspect_ratio=decrease:force_divisible_by=2[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2,setsar=1" -c:v libx264 -crf 18 -preset slow -pix_fmt yuv420p -c:a copy output.mp4
+```
+
+**Stack.** The left part of the frame on top and the right part below, each 1080 × 960. Change the crop numbers (width, height, x, y) to pick the two regions, for example a facecam and the game.
+
+```bash
+ffmpeg -i input.mp4 -filter_complex "[0:v]split=2[a][b];[a]crop=1214:1080:0:0,scale=1080:960[top];[b]crop=1214:1080:706:0,scale=1080:960[bottom];[top][bottom]vstack,setsar=1" -c:v libx264 -crf 18 -preset slow -pix_fmt yuv420p -c:a copy output.mp4
+```
+
+<Callout type="note" title="Why the sizes are even">
+  Almost all video stores color for each 2 × 2 block of pixels, so H.264 needs widths and heights that divide by 2. That's why the crop is 608 pixels wide, not the 607.5 the math gives.
+</Callout>
+
+## How to turn a long YouTube video into a Short
+
+YouTube has a built-in route for your own videos. In the YouTube app, open one of your public videos, tap **Remix**, then **Edit into a Short**. Pick a section of up to 60 seconds, adjust the framing, add text or music if you like, and upload. It's the quickest way to post a highlight, but the framing tools are basic, so a clip with two people or text on screen is better cut in an editor.
+
+Whichever way you make it, the result has to be vertical or square to count. Since October 15, 2024, any vertical or square upload up to three minutes is a Short; a horizontal one goes out as a regular video. Our [vertical video size guide](/blog/vertical-video-size) has the length limits for all three apps.
+
+One rule about where the footage comes from: turning a clip vertical doesn't make it yours. YouTube's Shorts policies say unedited clips of movies or TV and re-uploads of other creators' videos don't earn from Shorts, so stick to footage you own or have permission to use. The full list is in our guide to [YouTube monetization requirements](/blog/youtube-monetization-requirements).
+
+## Before you post the vertical version
+
+<Steps>
+  <Step n={1} title="Export 1080 × 1920, H.264">
+    The size and codec all three apps expect. A 4K vertical file adds nothing on Shorts, which plays at 1080p at most.
+  </Step>
+  <Step n={2} title="Move captions and titles into the safe area">
+    Text that sat at the bottom of the 16:9 version now lands under the app's buttons and captions. Check it with the [safe zone checker](/tools/safe-zone-checker) and move it toward the middle.
+  </Step>
+  <Step n={3} title="Watch the first two seconds on a phone">
+    A crop that looked fine on a laptop can cut off a face or a punchline on a phone. The opening is where viewers decide to stay.
+  </Step>
+  <Step n={4} title="Write a new opening line if needed">
+    A clip lifted from the middle of a long video usually starts mid-thought. Add a one-line text hook so it makes sense on its own; the [hook generator](/tools/hook-generator) writes eight options for any topic.
+  </Step>
+</Steps>
+
+## Skip the conversion: make it vertical from the start
+
+Converting is a repair job. If a video is going to live on TikTok, Reels and Shorts, it's better made for the phone in the first place, with the subject framed for a tall screen and text placed where the apps don't cover it.
+
+That's how CreatVid works. Give it a topic or a script and it writes, voices and captions the video and renders it at 9:16, 16:9 or 1:1, so nothing is cropped away. Need both shapes? The same idea renders once per shape, each framed for its screen. See how it works on the [faceless video generator](/faceless-videos) page, or [gameplay videos](/gameplay-videos) for a narrated story over gameplay footage, made in 9:16 from the first frame.

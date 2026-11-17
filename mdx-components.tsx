@@ -23,10 +23,13 @@ import { TimeZoneShift } from "@/app/components/blog/PostingTimeZone";
 import { StatBars, StatGrid, StatSources } from "@/app/components/blog/StatsBlocks";
 import { StoryFormatTable, StoryIdeaList } from "@/app/components/blog/RedditIdeaBlocks";
 import { StoryPipeline } from "@/app/components/blog/StoryPipeline";
+import { CopyButton } from "@/app/components/niche/CopyButton";
 import { ChatScript, ChatShapes, ChatTimer } from "@/app/components/blog/TextStoryBlocks";
 import { BitTimeline, ObjectExamples } from "@/app/components/blog/TalkingObjectBlocks";
 import { VideoLoop } from "@/app/components/blog/VideoLoop";
 import { WyrBalance, WyrFixes, WyrGames, WyrJump, WyrList, WyrTests } from "@/app/components/blog/WouldYouRatherBlocks";
+import { KeepOrScreen, ReframeChooser, ReframeMethods } from "@/app/components/blog/ReframeBlocks";
+import { ApplySteps, HoursMath, YppBasics, YppCounts, YppSources, YppTiers, YppTimeline } from "@/app/components/blog/YppBlocks";
 import type { MDXComponents } from "mdx/types";
 import Link from "next/link";
 import { isValidElement } from "react";
@@ -61,6 +64,16 @@ const components: MDXComponents = {
         {children}
       </a>
     ),
+  // Code blocks (ffmpeg commands): long lines wrap instead of widening the page, with a copy button.
+  pre: ({ children }) => {
+    const text = isValidElement<{ children?: unknown }>(children) && typeof children.props.children === "string" ? children.props.children.trim() : "";
+    return (
+      <div className="relative rounded-lg border border-cv-border bg-cv-bg-surface">
+        <pre className="m-0 whitespace-pre-wrap break-all p-4 pr-14 font-mono text-caption leading-relaxed text-cv-text-secondary">{children}</pre>
+        {text ? <CopyButton text={text} label="Copy command" className="absolute right-3 top-3 bg-cv-bg-surface" /> : null}
+      </div>
+    );
+  },
   table: ({ children }) => (
     <div className="cv-scroll-fade-x rounded-lg border border-cv-border">
       <table>{children}</table>
@@ -165,6 +178,16 @@ const components: MDXComponents = {
   WyrJump,
   WyrList,
   WyrTests,
+  ApplySteps,
+  HoursMath,
+  KeepOrScreen,
+  ReframeChooser,
+  ReframeMethods,
+  YppBasics,
+  YppCounts,
+  YppSources,
+  YppTiers,
+  YppTimeline,
   WhereToLook,
   WordBudget,
 };

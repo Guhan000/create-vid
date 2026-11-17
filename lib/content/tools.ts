@@ -18,7 +18,7 @@ export type ToolEntry = {
   /** Last material change to the page (YYYY-MM-DD), used as the sitemap lastmod. Live tools only. */
   updatedAt?: string;
   /** Lucide icon name used by ToolIcon. */
-  icon: "reddit" | "script" | "hook" | "calculator" | "message" | "idea" | "title" | "timer" | "moon" | "hash" | "film" | "caption" | "pulse" | "align" | "user" | "frame" | "image" | "split" | "play" | "book" | "wand";
+  icon: "reddit" | "script" | "hook" | "calculator" | "message" | "idea" | "title" | "timer" | "moon" | "hash" | "film" | "caption" | "pulse" | "align" | "user" | "frame" | "image" | "split" | "play" | "book" | "wand" | "ratio";
 };
 
 export const TOOLS: ToolEntry[] = [
@@ -193,6 +193,15 @@ export const TOOLS: ToolEntry[] = [
     category: "Video tools",
     status: "live",
     icon: "image",
+  },
+  {
+    slug: "aspect-ratio-calculator",
+    updatedAt: "2026-11-17",
+    name: "Aspect Ratio Calculator",
+    summary: "Find any size's aspect ratio, resize without stretching, and see what a 16:9 to 9:16 crop or fit keeps, with the ffmpeg command for it.",
+    category: "Video tools",
+    status: "live",
+    icon: "ratio",
   },
   {
     slug: "would-you-rather-generator",

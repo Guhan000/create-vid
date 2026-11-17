@@ -44,6 +44,7 @@ import { AiAnimalOg, AiCartoonOg, ProductVideoOg, TikTokPlatformOg, type Nov14Og
 import { AiFunnyOg, AiTravelOg } from "./Nov15Covers";
 import { AiPromoVideoOg, AiVideoAdsOg } from "./Nov16Covers";
 import { AiDocumentaryOg, AiEducationalVideoOg } from "./Nov17Covers";
+import { AspectRatioOg, REFRAME_FPS, REFRAME_FRAMES, ReframeCover, YPP_FPS, YPP_FRAMES, YppCover } from "./Nov17bCovers";
 import { CRAYO, CREATVID } from "../../lib/content/competitors";
 import { CRAYO_ALTERNATIVES } from "../../lib/content/compare/crayo-alternatives";
 import { WYR_FPS, WYR_FRAMES, WouldYouRatherCover, WyrNicheOg, WyrToolOg, type WyrOgProps } from "./WouldYouRatherCover";
@@ -358,6 +359,13 @@ const AI_EDUCATIONAL_VIDEO_OG: Nov14OgProps = {
   subtitle: "A topic and a grade level in, a narrated lesson out: a scene for every idea and captions on every word.",
 };
 
+const ASPECT_RATIO_OG: Nov14OgProps = {
+  eyebrow: "Free tool · No sign-up",
+  title: "Aspect ratio calculator",
+  accent: "Aspect ratio",
+  subtitle: "Any size's exact ratio, resizing without stretching, and what a 16:9 to 9:16 crop or fit keeps, with the ffmpeg command.",
+};
+
 const AI_DOCUMENTARY_OG: Nov14OgProps = {
   eyebrow: "Video generator · Mini-docs",
   title: "AI documentary video generator",
@@ -501,6 +509,9 @@ const BlogRoot: React.FC = () => (
     <Still id="AiPromoVideoOg" component={AiPromoVideoOg} width={1200} height={630} defaultProps={AI_PROMO_VIDEO_OG} />
     <Still id="AiEducationalVideoOg" component={AiEducationalVideoOg} width={1200} height={630} defaultProps={AI_EDUCATIONAL_VIDEO_OG} />
     <Still id="AiDocumentaryOg" component={AiDocumentaryOg} width={1200} height={630} defaultProps={AI_DOCUMENTARY_OG} />
+    <Composition id="ReframeCover" component={ReframeCover} fps={REFRAME_FPS} width={1280} height={720} durationInFrames={REFRAME_FRAMES} />
+    <Composition id="YppCover" component={YppCover} fps={YPP_FPS} width={1280} height={720} durationInFrames={YPP_FRAMES} />
+    <Still id="AspectRatioOg" component={AspectRatioOg} width={1200} height={630} defaultProps={ASPECT_RATIO_OG} />
   </>
 );
 

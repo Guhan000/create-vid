@@ -38,6 +38,114 @@ export type BlogPost = {
 
 export const POSTS: BlogPost[] = [
   {
+    slug: "youtube-monetization-requirements",
+    title: "YouTube Monetization Requirements 2026 (and 2027)",
+    shortTitle: "YouTube monetization requirements",
+    description:
+      "YouTube monetization requirements: 1,000 subscribers plus 4,000 watch hours or 10M Shorts views, what counts, how to apply, and the 2027 change.",
+    dek: "Two tiers, two routes into each, six basics most guides skip, and a bar that doubles for new channels on February 1, 2027. Every requirement for the YouTube Partner Program, copied from YouTube's own help pages, with what counts toward each number, how long it really takes to qualify, and how to stay monetized once you're in.",
+    category: "Money",
+    keywords: [
+      "youtube monetization requirements",
+      "youtube partner program requirements",
+      "how to get monetized on youtube",
+      "how many subscribers to get paid on youtube",
+      "youtube monetization requirements 2027",
+      "ypp requirements",
+    ],
+    author: "author",
+    publishedAt: "2026-11-17",
+    updatedAt: "2026-11-17",
+    readingMinutes: 10,
+    cover: {
+      video: contentAssetUrl("blog/youtube-monetization-requirements/cover.mp4"),
+      poster: contentAssetUrl("blog/youtube-monetization-requirements/cover.webp"),
+      alt: "The YouTube Partner Program bars: 500 subscribers for fan funding, 1,000 subscribers plus 4,000 watch hours or 10M Shorts views for ads, and 8,000 hours or 20M Shorts views for new creators from February 1, 2027",
+    },
+    ogImage: "blog-youtube-monetization-requirements.jpg",
+    tools: ["youtube-money-calculator", "youtube-shorts-money-calculator"],
+    modePath: "/faceless-videos",
+    faqs: [
+      {
+        q: "How many subscribers do you need to get paid on YouTube?",
+        a: "500 subscribers to earn from memberships, Super Chat, Super Thanks and Shopping, and 1,000 subscribers to earn from ads. Subscribers alone aren't enough: you also need watch hours on long videos or Shorts views, plus 3 public uploads in 90 days for the 500-subscriber tier.",
+      },
+      {
+        q: "How many views do you need to get monetized on YouTube?",
+        a: "For long videos there's no views target, only watch time: 4,000 public watch hours in 12 months, which is about 75,000 views of an 8-minute video watched for 40%. For Shorts it's 10 million views of public Shorts in the last 90 days, or 3 million for the fan funding tier.",
+      },
+      {
+        q: "Do YouTube Shorts count toward the 4,000 watch hours?",
+        a: "No. Watch time from Shorts in the Shorts feed never counts toward the 4,000-hour bar. Shorts have their own route instead: 10 million Shorts views in 90 days. Private, unlisted and deleted videos don't count toward watch hours either.",
+      },
+      {
+        q: "How long does YouTube take to review a monetization application?",
+        a: "About a month, YouTube says, though it can take longer when many channels apply at once or a channel needs more than one review. Applications are handled in the order they arrive, and dropping below the numbers while you wait doesn't count against you.",
+      },
+      {
+        q: "Will I lose monetization in 2027 if I'm already in the Partner Program?",
+        a: "No. The higher 8,000-hour and 20-million-view bars only apply to new creators from February 1, 2027. But you need to accept the updated terms in YouTube Studio by January 31, 2027 to keep earning, and Shorts ad earnings will need 10 million Shorts views over the last 90 days each month.",
+      },
+    ],
+    cta: {
+      title: "Post often enough to stay active",
+      lead: "Turn a topic into a scripted, voiced, captioned video in minutes, and schedule it to YouTube, TikTok, Instagram, Facebook and Threads.",
+      href: "/dashboard/create/faceless",
+    },
+  },
+  {
+    slug: "horizontal-to-vertical-video",
+    title: "How to Convert Horizontal Video to Vertical",
+    shortTitle: "Horizontal video to vertical",
+    description:
+      "How to convert horizontal video to vertical (16:9 to 9:16): crop, reframe, fit or stack, with steps for CapCut, Premiere, Final Cut, Resolve and ffmpeg.",
+    dek: "Turning a 16:9 video into a 9:16 one always throws away about two-thirds of something. The skill is choosing which two-thirds. Here are the five ways to do it, what each one costs, which suits your kind of video, and the exact steps in five editors, including free ffmpeg commands we tested.",
+    category: "How-to",
+    keywords: [
+      "how to convert horizontal video to vertical",
+      "horizontal to vertical video",
+      "convert 16:9 to 9:16",
+      "landscape to portrait video",
+      "how to make a video vertical",
+      "turn youtube video into short",
+    ],
+    author: "author",
+    publishedAt: "2026-11-17",
+    updatedAt: "2026-11-17",
+    readingMinutes: 11,
+    cover: {
+      video: contentAssetUrl("blog/horizontal-to-vertical-video/cover.mp4"),
+      poster: contentAssetUrl("blog/horizontal-to-vertical-video/cover.webp"),
+      alt: "A 1920 by 1080 shot with the 9:16 window a crop keeps, panning across the frame, next to a phone showing what the window sees",
+    },
+    ogImage: "blog-horizontal-to-vertical-video.jpg",
+    tools: ["aspect-ratio-calculator", "safe-zone-checker", "hook-generator"],
+    modePath: "/faceless-videos",
+    faqs: [
+      {
+        q: "Can I convert a horizontal video to vertical without cropping?",
+        a: "Yes, by fitting it: the whole 16:9 picture sits across the middle of a 9:16 frame, with black bars or a blurred copy of the video above and below. Nothing is cut, but the picture fills only about a third of the screen, so faces and text get small.",
+      },
+      {
+        q: "Does converting a video to vertical lower the quality?",
+        a: "Cropping does if the footage is 1080p. The 9:16 window is 608 × 1080 pixels and has to be enlarged 1.78 times to fill 1080 × 1920, which looks softer. From 4K footage the window is 1216 × 2160 and is shrunk instead, so it stays sharp.",
+      },
+      {
+        q: "What's the best free way to convert horizontal video to vertical?",
+        a: "CapCut's free plan for manual cropping and keyframed panning, DaVinci Resolve's free version for a vertical timeline with manual reframing, or ffmpeg for one-command crops on any computer. Automatic subject tracking is a paid feature in CapCut, Premiere Pro, Final Cut Pro and Resolve Studio.",
+      },
+      {
+        q: "How do I turn a YouTube video into a Short?",
+        a: "In the YouTube app, open one of your public videos, tap Remix, then Edit into a Short, and pick a section of up to 60 seconds. For more control, cut the clip in an editor, reframe it to 9:16 and upload it as a vertical video of up to three minutes.",
+      },
+    ],
+    cta: {
+      title: "Make it vertical from the start",
+      lead: "Give CreatVid a topic and get a scripted, voiced video with word-by-word captions, rendered at 9:16, 16:9 or 1:1, so nothing gets cropped away.",
+      href: "/dashboard/create/faceless",
+    },
+  },
+  {
     slug: "how-to-make-ai-videos",
     title: "How to Make AI Videos: Every Kind, Step by Step",
     shortTitle: "How to make AI videos",

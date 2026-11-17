@@ -348,6 +348,10 @@ export default function SafeZoneCheckerPage(): React.ReactElement {
               <Link href={CAPTIONS} className="text-cv-text-secondary underline-offset-4 hover:text-cv-text-primary hover:underline">
                 Caption generator
               </Link>
+              {" · "}
+              <Link href={toolPath("aspect-ratio-calculator")} className="text-cv-text-secondary underline-offset-4 hover:text-cv-text-primary hover:underline">
+                Aspect ratio calculator
+              </Link>
             </p>
           </ContentCTA>
         </div>

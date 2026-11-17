@@ -336,7 +336,11 @@ export default function YouTubeMoneyCalculatorPage(): React.ReactElement {
               When YouTube starts paying you
             </h2>
             <p className={LEAD}>
-              Ads switch on when you join the YouTube Partner Program: {n(YPP.subs)} subscribers and {n(YPP.watchHours)} public watch hours in 12 months today. From {CHANGE_DATE}, new applicants need {n(YPP.watchHours2027)} hours. Views before you join never pay, so the calculator shows how long your current pace takes to qualify.
+              Ads switch on when you join the YouTube Partner Program: {n(YPP.subs)} subscribers and {n(YPP.watchHours)} public watch hours in 12 months today. From {CHANGE_DATE}, new applicants need {n(YPP.watchHours2027)} hours. Views before you join never pay, so the calculator shows how long your current pace takes to qualify. Every requirement, what counts toward each number and how to apply are in our{" "}
+              <Link href={postPath("youtube-monetization-requirements")} className="text-cv-text-primary underline decoration-cv-border-strong underline-offset-4 hover:decoration-cv-text-primary">
+                guide to YouTube monetization requirements
+              </Link>
+              .
             </p>
           </Reveal>
           <Reveal delay={0.06} className="mt-10">

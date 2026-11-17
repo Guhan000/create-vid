@@ -4,7 +4,7 @@
 # lib/content/assets.ts). Output goes to remotion/blog/out/ (git-ignored);
 # upload its contents to R2 as-is.
 #
-# Usage: bash remotion/blog/render.sh [all|reddit|horror|shorts|hooks|faceless|motivation|niches-2|channel-ideas|ideas-posts|oct-11|true-crime|tiktok|oct-15|oct-16|oct-17|oct-18|oct-21|oct-22|oct-23|oct-25|oct-27|vertical-video|thumbnails|oct-29|oct-30|nov-08|nov-10|nov-11|nov-12|nov-14|nov-14b|nov-15|nov-16|nov-17]   (default: all)
+# Usage: bash remotion/blog/render.sh [all|reddit|horror|shorts|hooks|faceless|motivation|niches-2|channel-ideas|ideas-posts|oct-11|true-crime|tiktok|oct-15|oct-16|oct-17|oct-18|oct-21|oct-22|oct-23|oct-25|oct-27|vertical-video|thumbnails|oct-29|oct-30|nov-08|nov-10|nov-11|nov-12|nov-14|nov-14b|nov-15|nov-16|nov-17|nov-17b]   (default: all)
 # Needs internet (fonts, the R2 gameplay clip) and ImageMagick `convert`.
 set -euo pipefail
 
@@ -493,6 +493,20 @@ if [[ "$WHAT" == all || "$WHAT" == nov-17 ]]; then
   convert "$TMP/edu-og.png" -quality 85 "$DEST/og/niche-ai-educational-video.jpg"
   npx remotion still "$ENTRY" AiDocumentaryOg "$TMP/doc-og.png" --public-dir="$DEST"
   convert "$TMP/doc-og.png" -quality 85 "$DEST/og/niche-ai-documentary.jpg"
+fi
+
+if [[ "$WHAT" == all || "$WHAT" == nov-17b ]]; then
+  # /blog/horizontal-to-vertical-video, /blog/youtube-monetization-requirements
+  # and /tools/aspect-ratio-calculator. Drawn entirely by Remotion (no clips,
+  # no API calls). Covers loop with frame 0 complete; poster and OG are frame 0.
+  video ReframeCover "$DEST/blog/horizontal-to-vertical-video/cover.mp4"
+  poster ReframeCover 0 "$DEST/blog/horizontal-to-vertical-video/cover.webp"
+  og_from_cover ReframeCover 0 "$DEST/og/blog-horizontal-to-vertical-video.jpg"
+  video YppCover "$DEST/blog/youtube-monetization-requirements/cover.mp4"
+  poster YppCover 0 "$DEST/blog/youtube-monetization-requirements/cover.webp"
+  og_from_cover YppCover 0 "$DEST/og/blog-youtube-monetization-requirements.jpg"
+  npx remotion still "$ENTRY" AspectRatioOg "$TMP/aspect-og.png"
+  convert "$TMP/aspect-og.png" -quality 85 "$DEST/og/tool-aspect-ratio-calculator.jpg"
 fi
 
 find "$DEST" -type f -newer "$ENTRY" -exec ls -lh {} \; 2>/dev/null || find "$DEST" -type f -exec ls -lh {} \;
