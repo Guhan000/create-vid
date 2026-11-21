@@ -42,7 +42,7 @@ const CREATVID_PICK: Competitor & { internal: string } = {
   freePlan: "No free plan",
   autoPost: [...CREATVID.publishTo],
   bestFor: "Short-form creators who want faceless, UGC, 3D character or gameplay Shorts at a lower price, with a fixed credit cost per video.",
-  watchOut: `Videos run ${CREATVID.lengths}, and Instagram posting isn't direct yet: you download the file.`,
+  watchOut: `Videos run ${CREATVID.lengths}, and there's no free plan to try it before you pay.`,
   sources: [],
 };
 
@@ -51,7 +51,15 @@ type Pick = Competitor & { internal?: string; highlights?: string[] };
 /** A pick's card data; CreatVid's card also gets the page's reasons it beats the competitor. */
 function pickFor(slug: string, page?: AlternativesPage): Pick {
   if (slug !== "creatvid") return otherTool(slug);
-  return { ...CREATVID_PICK, internal: page?.creatvidPath ?? CREATVID_PICK.internal, highlights: page?.creatvidHighlights };
+  const card = page?.creatvidCard;
+  return {
+    ...CREATVID_PICK,
+    what: card?.what ?? CREATVID_PICK.what,
+    bestFor: card?.bestFor ?? CREATVID_PICK.bestFor,
+    startingPrice: CREATVID_PICK.startingPrice && card?.priceNote ? { ...CREATVID_PICK.startingPrice, note: card.priceNote } : CREATVID_PICK.startingPrice,
+    internal: page?.creatvidPath ?? CREATVID_PICK.internal,
+    highlights: page?.creatvidHighlights,
+  };
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -193,8 +201,8 @@ export default async function AlternativesPageView({ params }: Props): Promise<R
   const page = getAlternativesPage((await params).slug);
   if (!page) notFound();
   const picks = page.picks.map((slug) => pickFor(slug, page));
-  const vs = vsPath(page.vsSlug);
-  const vsPage = getVsPage(page.vsSlug);
+  const vsPage = page.vsSlug ? getVsPage(page.vsSlug) : undefined;
+  const vs = vsPage ? vsPath(vsPage.slug) : null;
   const checked = page.checkedAt ?? COMPETITORS_CHECKED;
   const cta = page.ctaHref ?? DEFAULT_COMPARE_CTA;
   const others = picks.length - 1;
@@ -224,10 +232,12 @@ export default async function AlternativesPageView({ params }: Props): Promise<R
               <ModeGenerateButton href={cta} size="md">
                 Try CreatVid
               </ModeGenerateButton>
-              <Link href={vs} className="inline-flex items-center gap-1 text-label font-medium text-cv-text-primary underline-offset-4 hover:underline">
-                CreatVid vs {page.competitor}, row by row
-                <ArrowUpRight className="size-4" aria-hidden />
-              </Link>
+              {vs ? (
+                <Link href={vs} className="inline-flex items-center gap-1 text-label font-medium text-cv-text-primary underline-offset-4 hover:underline">
+                  CreatVid vs {page.competitor}, row by row
+                  <ArrowUpRight className="size-4" aria-hidden />
+                </Link>
+              ) : null}
             </div>
           </div>
         </div>
@@ -237,7 +247,7 @@ export default async function AlternativesPageView({ params }: Props): Promise<R
         <div className="mx-auto flex max-w-content flex-col gap-16 pb-16 lg:gap-24 lg:pb-24">
           <Takeaways items={page.takeaways} />
 
-          {vsPage ? (
+          {vsPage && vs ? (
             <section aria-labelledby="edge-heading">
               <BlockHead
                 id="edge-heading"
@@ -336,13 +346,15 @@ export default async function AlternativesPageView({ params }: Props): Promise<R
                 </li>
               ))}
             </ul>
-            <p className="mt-4 text-body text-cv-text-secondary">
-              Weighing {page.competitor} against CreatVid in detail?{" "}
-              <Link href={vs} className="font-medium text-cv-text-primary underline-offset-4 hover:underline">
-                Read CreatVid vs {page.competitor}
-              </Link>
-              .
-            </p>
+            {vs ? (
+              <p className="mt-4 text-body text-cv-text-secondary">
+                Weighing {page.competitor} against CreatVid in detail?{" "}
+                <Link href={vs} className="font-medium text-cv-text-primary underline-offset-4 hover:underline">
+                  Read CreatVid vs {page.competitor}
+                </Link>
+                .
+              </p>
+            ) : null}
           </section>
 
           <FaqList faqs={page.faqs} lead={`What people ask when they look for a ${page.competitor} alternative.`} />

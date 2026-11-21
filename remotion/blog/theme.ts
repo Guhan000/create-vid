@@ -22,3 +22,12 @@ export const C = {
   goldWash: "rgba(229,184,58,0.12)",
   grid: "rgba(201,162,39,0.05)",
 };
+
+/** Illustration colors for fruit characters (AI fruit drama cover): what the fruit looks like, not UI color. */
+export const FRUIT = {
+  strawberry: "#E2474F",
+  avocado: "#5C7F2E",
+  lemon: "#F2D13A",
+  plum: "#7B3F8C",
+  leaf: "#3E8E3A",
+};

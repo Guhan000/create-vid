@@ -65,7 +65,7 @@ Owner: `/gameplay-videos` ("reddit story video generator", "minecraft parkour / 
 
 | # | Page | Type | Answers |
 |---|---|---|---|
-| B-1 | **BX3** `/blog/best-reddit-story-video-generators` (queued; S-2 compare layer is now done, check whether it's unblocked) | Best-X | "best reddit story video maker". Needs user approval |
+| B-1 | **BX3** `/blog/best-reddit-story-video-generators` (**built 2026-11-21**, user asked) | Best-X | "best reddit story video generator"; answers P4 and P13 |
 | B-2 | `/blog/split-screen-gameplay-videos` | How-to | "how to make split-screen gameplay videos for TikTok" (layout, crop, what goes on top) |
 | B-3 | Refresh `/gameplay-videos` | Refresh | See §3 |
 | B-4 | **V2** `/compare/creatvid-vs-crayo` + **AL2** `/alternatives/crayo` (**live 2026-11-10**) | Compare | prompt P13 "Crayo alternative for Reddit story videos" |

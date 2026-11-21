@@ -196,5 +196,6 @@ export const CREATVID_VS_CRAYO: VsPage = {
     { href: "/alternatives/crayo", kicker: "Compare", title: "Crayo alternatives", body: "Five tools to use instead of Crayo, with CreatVid as our top pick." },
     { href: "/gameplay-videos", kicker: "Video mode", title: "Reddit story video generator", body: "Narrated stories over licensed gameplay, captioned and ready to post." },
     { href: "/blog/reddit-story-ideas", kicker: "Ideas", title: "48 Reddit story ideas", body: "Original AITA, revenge and confession premises with opening lines." },
+    { href: "/blog/best-reddit-story-video-generators", kicker: "Ranked", title: "Best Reddit story video generators", body: "Five tools ranked on price per video, gameplay, voices and where they post." },
   ],
 };

@@ -122,6 +122,48 @@ export const CRAYO = {
   ],
 } as const;
 
+/* ── Arcads ───────────────────────────────────────────────────────────── */
+
+/**
+ * Arcads, from its help center (pricing article + FAQ, dated Oct 14, 2026) and
+ * home page, read 2026-11-21. arcads.ai/pricing returns 404; the help center
+ * says "Current prices are on the pricing page in the app", so no dollar price
+ * is public. Never quote one.
+ */
+export const ARCADS = {
+  name: "Arcads",
+  url: "https://www.arcads.ai",
+  checkedAt: "2026-11-21",
+  plans: [
+    { name: "Starter", credits: 8_000, unused: "reset each cycle" },
+    { name: "Creator", credits: 16_000, unused: "reset each cycle" },
+    { name: "Pro", credits: 48_000, unused: "roll over" },
+    { name: "Scale", credits: 96_000, unused: "roll over" },
+    { name: "Business", credits: 192_000, unused: "roll over" },
+  ],
+  /** "Arcads 1.0 talking-actor video (up to 2 minutes)". */
+  talkingActorCredits: 800,
+  talkingActorMaxMinutes: 2,
+  yearlyDiscount: "20%",
+  actors: "1,000+",
+  /** FAQ: "Talking actors speak 74 languages with accents." */
+  talkingLanguages: 74,
+  /** FAQ: "Translate Video offers 176 language and accent options." */
+  translateOptions: 176,
+  trial: "72 hours with 1,000 credits; a card is required, and Starter starts automatically unless you cancel",
+  cancel: "Cancelling takes effect at the end of the billing cycle, and unused credits are lost",
+  refunds: "No self-serve refunds: requests go to support",
+  publishTo: [] as string[],
+  sources: [
+    { label: "Arcads help center: How does Arcads pricing work? (checked Nov 21, 2026)", href: "https://help.arcads.ai/en/articles/17595066-how-does-arcads-pricing-work" },
+    { label: "Arcads help center: Arcads FAQ (checked Nov 21, 2026)", href: "https://help.arcads.ai/en/articles/17350051-arcads-faq" },
+    { label: "Arcads home page (checked Nov 21, 2026)", href: "https://www.arcads.ai" },
+  ],
+} as const;
+
+/** Talking-actor videos Arcads' Starter credits cover at the standard rate. */
+export const ARCADS_STARTER_VIDEOS = Math.floor(ARCADS.plans[0].credits / ARCADS.talkingActorCredits);
+
 /* ── CreatVid (from the product code, never typed by hand) ───────────── */
 
 /** "A, B and C": the list style every CreatVid page uses (no Oxford comma). */
@@ -264,6 +306,60 @@ export const OTHER_TOOLS: Competitor[] = [
       { label: "CapCut text to speech (checked Nov 10, 2026)", href: "https://www.capcut.com/tools/text-to-speech" },
       { label: "CapCut AI caption generator (checked Nov 10, 2026)", href: "https://www.capcut.com/tools/ai-caption-generator" },
     ],
+  },
+  /* UGC tools, for /alternatives/arcads (checked 2026-11-21). creatify.ai,
+     heygen.com and billo.app refuse automated reads, so their figures come
+     from search's copy of their own pages, and the labels say so. */
+  {
+    slug: "makeugc",
+    name: "MakeUGC",
+    url: "https://www.makeugc.ai",
+    what: "AI UGC ads from a library of 1,000+ AI actors who can hold your product, in 50+ languages, exported in HD, 2K or 4K.",
+    startingPrice: { label: "$59/month", note: "Starter: 500 credits a month and 300+ AI actors; billed yearly it's $29.50/month in its Black Friday sale" },
+    freePlan: "No free plan: a $1 trial that renews at the plan price unless you cancel",
+    autoPost: [],
+    bestFor: "Product-in-hand UGC ads with a big actor library, exported up to 4K.",
+    watchOut: "Its pricing page doesn't say how many credits a video uses, and the $1 trial renews at the full plan price.",
+    sources: [
+      { label: "MakeUGC pricing (checked Nov 21, 2026)", href: "https://makeugc.ai/pricing" },
+      { label: "MakeUGC home page (checked Nov 21, 2026)", href: "https://makeugc.ai/" },
+    ],
+  },
+  {
+    slug: "creatify",
+    name: "Creatify",
+    url: "https://creatify.ai",
+    what: "AI ad videos from a product page link, AI avatars and several video models, with team plans and an API.",
+    startingPrice: { label: "$15/month", note: "Standard: 55 credits a month, or $10/month billed yearly" },
+    freePlan: "Free plan: 10 credits a month, with watermarked exports",
+    autoPost: [],
+    bestFor: "Turning a product page link into ad variations, and trying it free before paying.",
+    watchOut: "A credit buys very different amounts per model, so the number of videos a month depends on the model you pick.",
+    sources: [{ label: "Creatify pricing page (Nov 21, 2026, read through search: the site blocks automated reads)", href: "https://creatify.ai/pricing" }],
+  },
+  {
+    slug: "heygen",
+    name: "HeyGen",
+    url: "https://www.heygen.com",
+    what: "AI avatar videos and video translation, including an avatar made from your own footage.",
+    startingPrice: { label: "$29/month", note: "Creator, per its FAQ: $24/month billed yearly" },
+    freePlan: "Free plan: 3 videos a month up to 1 minute each, watermarked",
+    autoPost: [],
+    bestFor: "An avatar of yourself, and translating a finished ad into other languages.",
+    watchOut: "Its pricing and FAQ pages block automated reads, so check these prices on its site before you buy.",
+    sources: [{ label: "HeyGen FAQ (Nov 21, 2026, read through search: the site blocks automated reads)", href: "https://www.heygen.com/faq" }],
+  },
+  {
+    slug: "billo",
+    name: "Billo",
+    url: "https://billo.app",
+    what: "A marketplace of real people who film your product and deliver UGC videos, paid per video.",
+    startingPrice: { label: "$99/video", note: "Per Billo's own blog, bought as prepaid packs with the creator's pay included" },
+    freePlan: "No free plan: you pay per video",
+    autoPost: [],
+    bestFor: "Real creators who actually use your product, when an ad needs a genuine testimonial.",
+    watchOut: "Each video waits on a person to film and deliver it, and Billo's pages quote more than one starting price.",
+    sources: [{ label: "Billo blog: What are UGC ads? (Nov 21, 2026, read through search: the site blocks automated reads)", href: "https://billo.app/blog/what-are-ugc-ads/" }],
   },
 ];
 

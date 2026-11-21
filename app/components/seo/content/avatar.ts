@@ -165,6 +165,11 @@ export const AVATAR_PAGE: ModePageContent = {
     lead: "UGC videos live or die on the first line and the length of the script. These free tools help with both.",
     links: [
       {
+        href: "/alternatives/arcads",
+        label: "Arcads alternatives",
+        note: "Five AI UGC ad makers compared on public prices, free plans and product-in-hand ads, with CreatVid as our pick.",
+      },
+      {
         href: "/tools/youtube-shorts-script-generator",
         label: "Shorts script generator",
         note: "A script sized to 30, 60 or 90 seconds, so the creator never has to rush. Paste it as their lines. Free.",

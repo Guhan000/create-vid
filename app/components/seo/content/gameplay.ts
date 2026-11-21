@@ -185,6 +185,11 @@ export const GAMEPLAY_PAGE: ModePageContent = {
         note: "What to put over the parkour, recording footage you're allowed to use, 9:16 crop math and the three layouts.",
       },
       {
+        href: "/blog/best-reddit-story-video-generators",
+        label: "Best Reddit story video generators",
+        note: "CreatVid, Revid, Crayo, Hooked and Zebracat ranked on price per video, gameplay, voices and auto-posting.",
+      },
+      {
         href: "/blog/reddit-story-ideas",
         label: "48 Reddit story ideas",
         note: "Original AITA, revenge, TIFU and confession premises with opening lines, each one click from a video.",

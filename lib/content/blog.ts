@@ -1,4 +1,7 @@
 import { contentAssetUrl } from "./assets";
+import { BEST_REDDIT_STORY } from "./best-lists";
+import { CREATVID, andList } from "./competitors";
+import { STARTER_PLAN } from "./video-costs";
 import type { AuthorId } from "./authors";
 
 // Registry of blog posts. Each entry's body lives in content/blog/<slug>.mdx;
@@ -36,7 +39,185 @@ export type BlogPost = {
   cta?: { title: string; lead: string; href: string };
 };
 
+const STARTER_PRICE = STARTER_PLAN.monthlyPrice;
+
+/** "$1.46" */
+function usd2(value: number): string {
+  return `$${value.toFixed(2)}`;
+}
+
+/** A pick on the Reddit story list, for the FAQ answers that quote its numbers. */
+function pick(slug: string): (typeof BEST_REDDIT_STORY.picks)[number] {
+  const p = BEST_REDDIT_STORY.picks.find((x) => x.slug === slug);
+  if (!p) throw new Error(`Unknown pick: ${slug}`);
+  return p;
+}
+
 export const POSTS: BlogPost[] = [
+  {
+    slug: "best-faceless-video-generators",
+    title: "Best Faceless Video Generators (2026, Ranked)",
+    shortTitle: "Best faceless video generators",
+    description:
+      "The 6 best faceless video generators in 2026, ranked: CreatVid, Revid, InVideo AI, AutoShorts.ai, Faceless.video and Fliki on price, visuals and posting.",
+    dek: "Six AI tools that turn a topic into a narrated, captioned video nobody has to appear in, ranked for creators posting Shorts, TikToks and Reels. Each competitor fact was copied from the tool's own site on November 21, 2026, with the cost of one video worked out for every plan that says what it makes.",
+    category: "Comparisons",
+    keywords: [
+      "best faceless video generator",
+      "best ai faceless video generator",
+      "best faceless video generator 2026",
+      "best faceless video generator for youtube shorts",
+      "faceless video generator that posts automatically",
+      "best ai faceless video generator for tiktok",
+    ],
+    author: "author",
+    publishedAt: "2026-11-21",
+    updatedAt: "2026-11-21",
+    readingMinutes: 10,
+    cover: {
+      video: contentAssetUrl("blog/best-faceless-video-generators/cover.mp4"),
+      poster: contentAssetUrl("blog/best-faceless-video-generators/cover.webp"),
+      alt: "The six best faceless video generators ranked: CreatVid first as the top pick, then Revid, InVideo AI, AutoShorts.ai, Faceless.video and Fliki, each with what it does best",
+    },
+    ogImage: "blog-best-faceless-video-generators.jpg",
+    tools: ["faceless-channel-ideas", "youtube-shorts-script-generator"],
+    modePath: "/faceless-videos",
+    faqs: [
+      {
+        q: "What is the best faceless video generator?",
+        a: `CreatVid, for most Shorts and TikTok creators: it writes the script from a one-line brief, narrates it in ${CREATVID.voiceLanguages} languages, builds the visuals from stock footage, moving AI images or animated AI scenes, and schedules the video to ${andList(CREATVID.publishTo)}. AutoShorts.ai is the pick for one channel fully on autopilot, Fliki for a free plan.`,
+      },
+      {
+        q: "Is there a free faceless video generator?",
+        a: "Fliki has a free-forever plan with 3 credits a month, 720p exports and a watermark. Revid gives new accounts some free credits. AutoShorts.ai lists a free plan but marks it paused, and CreatVid, InVideo AI and Faceless.video show no free plan. For more than a test video a month, expect to pay.",
+      },
+      {
+        q: "Which faceless video generator posts to YouTube and TikTok automatically?",
+        a: `CreatVid schedules to ${andList(CREATVID.publishTo)}; Revid publishes to TikTok, Instagram, YouTube and X. AutoShorts.ai and Faceless.video post on autopilot to TikTok, YouTube or Instagram, one account per series. InVideo AI's pricing page doesn't mention direct posting.`,
+      },
+      {
+        q: "Can you monetize videos from a faceless video generator?",
+        a: "Yes, if the channel adds something of its own. YouTube pays faceless channels like any other, but its inauthentic content rules exclude mass-produced videos that only swap a keyword. Pick your own topics and angles, keep one narrator and style, and watch each video before it posts.",
+      },
+      {
+        q: "How much does a faceless video cost to make?",
+        a: `On each tool's entry plan: about ${usd2(20 / 15)} on Faceless.video and ${usd2(19 / 13)} on AutoShorts.ai at their posting pace, ${usd2(39 / 50)} to ${usd2(39 / 25)} per 30-second video on Revid by its own estimate, and ${usd2(STARTER_PRICE / CREATVID.starterVideos60)} per one-minute stock video on CreatVid, with the script and posting to five platforms included.`,
+      },
+    ],
+    cta: {
+      title: "Make your first faceless video",
+      lead: "Type a one-line brief, pick stock, moving images or Animated AI Scenes and a narrator, and schedule it to five platforms when it's ready.",
+      href: "/dashboard/create/faceless",
+    },
+  },
+  {
+    slug: "ai-fruit-drama",
+    title: "How to Make AI Fruit Drama Videos (2026 Guide)",
+    shortTitle: "AI fruit drama videos",
+    description:
+      "Make AI fruit drama videos like Fruit Love Island: a cast sheet, the 30-second episode shape, 12 storylines, a full script, and how to post the series.",
+    dek: "Strawberries cheating with eggplants, a banana breaking hearts in a reality-show villa: AI fruit soap operas took over TikTok in 2026. This guide covers the part most copycats skip, a cast that stays the same and episodes with one clear twist, plus a full script, twelve original storylines and how to post the series.",
+    category: "How-to",
+    keywords: [
+      "ai fruit drama",
+      "how to make ai fruit drama videos",
+      "fruit love island ai",
+      "cheating fruit ai video",
+      "ai fruit drama generator",
+      "ai fruit story video",
+    ],
+    author: "author",
+    publishedAt: "2026-11-21",
+    updatedAt: "2026-11-21",
+    readingMinutes: 9,
+    cover: {
+      video: contentAssetUrl("blog/ai-fruit-drama/cover-v2.mp4"),
+      poster: contentAssetUrl("blog/ai-fruit-drama/cover-v2.webp"),
+      alt: "A fruit drama episode laid out as three beats, cold open, build and cliffhanger, next to a cast of four fruit characters",
+    },
+    ogImage: "blog-ai-fruit-drama.jpg",
+    tools: ["ai-story-generator", "hook-generator"],
+    modePath: "/ai-film",
+    faqs: [
+      {
+        q: "What is the AI fruit drama trend?",
+        a: "Short AI-generated soap operas starring fruit characters: affairs, breakups and Love Island-style villa drama, posted as numbered episodes. It started on TikTok in February 2026 with trombonechef's videos about a strawberry's affair with her eggplant boss, and AI.Cinema021's Fruit Love Island passed 3.3 million followers in about 10 days.",
+      },
+      {
+        q: "What app do people use to make AI fruit videos?",
+        a: "Any AI video tool that keeps characters consistent and can voice their lines. In CreatVid, AI Film turns a scene description into shots where the fruit characters speak their own lines with sound, in a 3D animated look, and Next episode continues the story with the same cast.",
+      },
+      {
+        q: "How long should an AI fruit drama episode be?",
+        a: "30 seconds suits most episodes: a 3-second cold open, one reveal, and a cliffhanger line. Use 60 seconds for a season premiere or finale with two reveals. Anything longer tends to drift, which is where the trend's choppy, nonsensical episodes come from.",
+      },
+      {
+        q: "Can you make money from AI fruit drama videos?",
+        a: "On YouTube Shorts, yes, if the stories and characters are your own and you post consistently. TikTok's Creator Rewards Program only counts videos longer than one minute, so 30- and 60-second episodes don't earn from it. Never copy another channel's characters or names.",
+      },
+    ],
+    cta: {
+      title: "Film your first episode",
+      lead: "Describe the scene and your fruit cast, pick 3D animated and 30 seconds, and CreatVid voices every line. Next episode keeps the cast for Part 2.",
+      href: "/dashboard/create/ai-film",
+    },
+  },
+  {
+    slug: "best-reddit-story-video-generators",
+    title: "Best Reddit Story Video Generators (2026, Ranked)",
+    shortTitle: "Best Reddit story video generators",
+    description:
+      "The 5 best Reddit story video generators in 2026, ranked: CreatVid, Revid, Crayo, Hooked and Zebracat compared on price, gameplay, voices and auto-posting.",
+    dek: "Five tools that turn a story into a narrated, captioned gameplay video, ranked by what a story channel actually needs: a good story, gameplay that holds attention, a clear narrator, and a video that gets posted. Every competitor fact was copied from the tool's own site on November 21, 2026, with the cost of one video worked out for each.",
+    category: "Comparisons",
+    keywords: [
+      "best reddit story video generator",
+      "best reddit story video maker",
+      "best reddit story video generator 2026",
+      "ai reddit story video generator comparison",
+      "best minecraft parkour video generator",
+      "crayo vs revid",
+    ],
+    author: "author",
+    publishedAt: "2026-11-21",
+    updatedAt: "2026-11-21",
+    readingMinutes: 9,
+    cover: {
+      video: contentAssetUrl("blog/best-reddit-story-video-generators/cover.mp4"),
+      poster: contentAssetUrl("blog/best-reddit-story-video-generators/cover.webp"),
+      alt: "The five best Reddit story video generators ranked: CreatVid first as the top pick, then Revid, Crayo, Hooked and Zebracat, each with what it does best",
+    },
+    ogImage: "blog-best-reddit-story-video-generators.jpg",
+    tools: ["reddit-post-generator", "ai-story-generator"],
+    modePath: "/gameplay-videos",
+    faqs: [
+      {
+        q: "What is the best Reddit story video generator?",
+        a: `CreatVid, for most story channels: it writes the story from a pasted post or a one-line premise, narrates it in ${CREATVID.voiceLanguages} languages, lays word-by-word captions over licensed gameplay, and schedules it to ${andList(CREATVID.publishTo)}. Crayo is the pick for a built-in Reddit intro card, Hooked for the most gameplay choices.`,
+      },
+      {
+        q: "Is there a free Reddit story video generator?",
+        a: "Not a full one. Of the five tools here, Revid gives new accounts some free credits and Zebracat lets you sign up with no card, but neither states an ongoing free plan. CreatVid, Crayo and Hooked list no free plan. The free route is editing by hand: free text to speech, auto captions, and gameplay footage you're allowed to use.",
+      },
+      {
+        q: "Which Reddit story generator posts straight to TikTok?",
+        a: `CreatVid, Revid, Hooked and Zebracat all list direct posting to TikTok, Instagram and YouTube. CreatVid adds Facebook and Threads, for ${CREATVID.publishTo.length} platforms; Revid adds X. Crayo lists no direct posting, so you download each video and upload it yourself.`,
+      },
+      {
+        q: "Is it OK to use a real Reddit post if the tool fetches it for me?",
+        a: "A tool fetching the post doesn't make it yours. Reading someone's post and comments word for word is what YouTube's reused content rules target, whichever app did the fetching. Use the post as a premise, then change the names, places and details and tell it in your own words.",
+      },
+      {
+        q: "How much does one Reddit story video cost to make?",
+        a: `On each tool's entry plan: ${pick("crayo").perVideo.replace(/, since.*/, "")} on Crayo (quarterly price, with voiceover minutes as the limit), ${pick("revid").perVideo.replace(/, from.*/, "")} on Revid by its own estimate, ${pick("creatvid").perVideo.replace(/, .*/, "")} on CreatVid with writing and posting included, and ${pick("zebracat").perVideo} on Zebracat.`,
+      },
+    ],
+    cta: {
+      title: "Make your first story video",
+      lead: "Paste a story or type a one-line premise, pick the gameplay and a narrator, and schedule it to five platforms when it's ready.",
+      href: "/dashboard/create/gameplay",
+    },
+  },
   {
     slug: "youtube-monetization-requirements",
     title: "YouTube Monetization Requirements 2026 (and 2027)",

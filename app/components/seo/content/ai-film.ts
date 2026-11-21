@@ -188,6 +188,11 @@ export const AI_FILM_PAGE: ModePageContent = {
     lead: "A good AI film is one clear scene with a line worth waiting for. These free tools help with the line.",
     links: [
       {
+        href: "/blog/ai-fruit-drama",
+        label: "How to make AI fruit drama videos",
+        note: "A fixed fruit cast, the 30-second episode in three beats, 12 storylines and a full shot-by-shot script for AI Film.",
+      },
+      {
         href: "/tools/hook-generator",
         label: "Viral hook generator",
         note: "Eight opening lines for your idea. The best ones make a great first line of dialogue. Free.",

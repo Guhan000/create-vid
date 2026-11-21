@@ -4,7 +4,7 @@
 # lib/content/assets.ts). Output goes to remotion/blog/out/ (git-ignored);
 # upload its contents to R2 as-is.
 #
-# Usage: bash remotion/blog/render.sh [all|reddit|horror|shorts|hooks|faceless|motivation|niches-2|channel-ideas|ideas-posts|oct-11|true-crime|tiktok|oct-15|oct-16|oct-17|oct-18|oct-21|oct-22|oct-23|oct-25|oct-27|vertical-video|thumbnails|oct-29|oct-30|nov-08|nov-10|nov-11|nov-12|nov-14|nov-14b|nov-15|nov-16|nov-17|nov-17b|nov-17c]   (default: all)
+# Usage: bash remotion/blog/render.sh [all|reddit|horror|shorts|hooks|faceless|motivation|niches-2|channel-ideas|ideas-posts|oct-11|true-crime|tiktok|oct-15|oct-16|oct-17|oct-18|oct-21|oct-22|oct-23|oct-25|oct-27|vertical-video|thumbnails|oct-29|oct-30|nov-08|nov-10|nov-11|nov-12|nov-14|nov-14b|nov-15|nov-16|nov-17|nov-17b|nov-17c|nov-21]   (default: all)
 # Needs internet (fonts, the R2 gameplay clip) and ImageMagick `convert`.
 set -euo pipefail
 
@@ -550,6 +550,37 @@ if [[ "$WHAT" == all || "$WHAT" == nov-17b ]]; then
   og_from_cover YppCover 0 "$DEST/og/blog-youtube-monetization-requirements.jpg"
   npx remotion still "$ENTRY" AspectRatioOg "$TMP/aspect-og.png"
   convert "$TMP/aspect-og.png" -quality 85 "$DEST/og/tool-aspect-ratio-calculator.jpg"
+fi
+
+if [[ "$WHAT" == all || "$WHAT" == nov-21 ]]; then
+  # /blog/best-reddit-story-video-generators, /blog/best-faceless-video-generators,
+  # /blog/ai-fruit-drama and /alternatives/arcads. Cover loops and OG cards are
+  # drawn by Remotion (lists from lib/content/best-lists.ts; frame 0 complete).
+  # CreatVid's pick card shows a muted 540px web copy of the landing gameplay
+  # sample (a real render: a tech story over Minecraft parkour, frame-checked
+  # 2026-11-21; it starts on "For years,"). No paid API calls.
+  command -v ffmpeg >/dev/null || { echo "nov-21 needs ffmpeg on PATH (sudo apt install ffmpeg)"; exit 1; }
+  video BestRedditCover "$DEST/blog/best-reddit-story-video-generators/cover.mp4"
+  poster BestRedditCover 0 "$DEST/blog/best-reddit-story-video-generators/cover.webp"
+  og_from_cover BestRedditCover 0 "$DEST/og/blog-best-reddit-story-video-generators.jpg"
+  video BestFacelessCover "$DEST/blog/best-faceless-video-generators/cover.mp4"
+  poster BestFacelessCover 0 "$DEST/blog/best-faceless-video-generators/cover.webp"
+  og_from_cover BestFacelessCover 0 "$DEST/og/blog-best-faceless-video-generators.jpg"
+  # cover-v2: v1 went live with an older cold-open line (2026-11-21); files are immutable.
+  video FruitDramaCover "$DEST/blog/ai-fruit-drama/cover-v2.mp4"
+  poster FruitDramaCover 0 "$DEST/blog/ai-fruit-drama/cover-v2.webp"
+  og_from_cover FruitDramaCover 150 "$DEST/og/blog-ai-fruit-drama.jpg"
+  npx remotion still "$ENTRY" ArcadsAlternativesOg "$TMP/alt-arcads-og.png"
+  convert "$TMP/alt-arcads-og.png" -quality 85 "$DEST/og/alternatives-arcads.jpg"
+  B21="$DEST/blog/best-reddit-story-video-generators"
+  curl -sSfL "https://media.creatvid.com/assets/landing-sample/gameplay-sample.mp4" -o "$TMP/gameplay-sample.mp4"
+  ffmpeg -y -loglevel error -i "$TMP/gameplay-sample.mp4" -vf "scale=540:-2,fps=24" -an \
+    -c:v libx264 -crf 27 -preset slow -pix_fmt yuv420p -movflags +faststart "$B21/creatvid-gameplay.mp4"
+  ffmpeg -y -loglevel error -ss 0.6 -i "$B21/creatvid-gameplay.mp4" -frames:v 1 "$TMP/g21.png"  # first caption on screen
+  for q in 72 62 52; do
+    convert "$TMP/g21.png" -resize 540x -quality "$q" "$B21/creatvid-gameplay.webp"
+    if (( $(stat -c%s "$B21/creatvid-gameplay.webp") <= 61440 )); then break; fi
+  done
 fi
 
 find "$DEST" -type f -newer "$ENTRY" -exec ls -lh {} \; 2>/dev/null || find "$DEST" -type f -exec ls -lh {} \;
