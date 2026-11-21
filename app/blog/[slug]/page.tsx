@@ -7,6 +7,7 @@ import { ContentShell } from "../../components/content/ContentShell";
 import { breadcrumbLd, faqLd, publisherLd, serialize, type Crumb } from "../../components/content/json-ld";
 import { MODE_PAGE_LINKS } from "../../components/seo/mode-pages";
 import { AUTHORS } from "@/lib/content/authors";
+import { BEST_LISTS, bestListSources } from "@/lib/content/best-lists";
 import { getPost, postPath, relatedPosts, sortedPosts, type BlogPost } from "@/lib/content/blog";
 import { STATS_BY_POST } from "@/lib/content/stats";
 import { getTool, toolPath } from "@/lib/content/tools";
@@ -89,11 +90,42 @@ function postLd(post: BlogPost): string {
         contentUrl: post.cover.video,
         uploadDate: isoDateTime(post.publishedAt),
       },
+      ...bestListCitation(post),
     },
     breadcrumbLd(crumbsFor(post)),
     faqLd(post.faqs),
     ...datasetLd(post, url),
+    ...bestListLd(post, url),
   ]);
+}
+
+/** Ranked "best X" posts also list their picks, in rank order. */
+function bestListLd(post: BlogPost, url: string): object[] {
+  const list = post.category === "Comparisons" ? BEST_LISTS[post.slug] : undefined;
+  if (!list) return [];
+  return [
+    {
+      "@type": "ItemList",
+      "@id": `${url}#list`,
+      name: list.name,
+      itemListOrder: "https://schema.org/ItemListOrderAscending",
+      numberOfItems: list.picks.length,
+      itemListElement: list.picks.map((p, i) => ({
+        "@type": "ListItem",
+        position: i + 1,
+        item: { "@type": "SoftwareApplication", name: p.name, url: p.ours ? SITE_URL : p.url, applicationCategory: "MultimediaApplication", operatingSystem: "Web browser" },
+      })),
+    },
+  ];
+}
+
+/** The pages a "best X" post's facts came from, for the BlogPosting's `citation`. */
+function bestListCitation(post: BlogPost): object {
+  const list = post.category === "Comparisons" ? BEST_LISTS[post.slug] : undefined;
+  if (!list) return {};
+  return {
+    citation: bestListSources(list).map((s) => ({ "@type": "CreativeWork", name: s.label, url: s.href.startsWith("/") ? `${SITE_URL}${s.href}` : s.href })),
+  };
 }
 
 /** Stats posts also describe their figures as a Dataset, with every source as a citation. */

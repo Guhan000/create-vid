@@ -4,10 +4,18 @@ import type { ModePageContent } from "../mode-pages";
 import { COST_60, STARTER_PLAN, n, perMonth } from "@/lib/content/video-costs";
 import { NARRATION_LANGUAGE_COUNT_LABEL as LANGUAGES } from "@/lib/video-script/language-display";
 import { CAPTION_LOOK_COUNT } from "@/lib/captions/styles";
+import { CREATVID, andList } from "@/lib/content/competitors";
 
 export const GAMEPLAY_PAGE: ModePageContent = {
   path: "/gameplay-videos",
-  updatedAt: "2026-11-13",
+  updatedAt: "2026-11-21",
+  takeaways: [
+    `CreatVid's gameplay mode turns a pasted story or a one-line premise into a narrated 9:16 Reddit story video with word-by-word captions over licensed gameplay, at ${CREATVID.lengths}.`,
+    `CreatVid includes ${CREATVID.gameplayClips} licensed gameplay clips from ${CREATVID.games.length} games: ${andList(CREATVID.games)}.`,
+    `CreatVid narrates and captions gameplay stories in ${LANGUAGES} languages, including right-to-left and CJK scripts.`,
+    `Finished CreatVid story videos can be scheduled to ${andList(CREATVID.publishTo)} from the same calendar.`,
+    "CreatVid's render doesn't include a Reddit post card yet; its free Reddit post generator makes one to place over the opening seconds.",
+  ],
   dashboardHref: "/dashboard/create/gameplay",
   breadcrumb: "Gameplay videos",
   gradientClass: "bg-cv-mode-gameplay",
@@ -183,6 +191,11 @@ export const GAMEPLAY_PAGE: ModePageContent = {
         href: "/blog/how-to-make-minecraft-parkour-videos",
         label: "How to make Minecraft parkour videos",
         note: "What to put over the parkour, recording footage you're allowed to use, 9:16 crop math and the three layouts.",
+      },
+      {
+        href: "/blog/best-reddit-story-video-generators",
+        label: "Best Reddit story video generators",
+        note: "CreatVid, Revid, Crayo, Hooked and Zebracat ranked on price per video, gameplay, voices and auto-posting.",
       },
       {
         href: "/blog/reddit-story-ideas",

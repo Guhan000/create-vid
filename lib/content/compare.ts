@@ -2,6 +2,7 @@ import type { Source } from "./competitors";
 import { CRAYO_ALTERNATIVES } from "./compare/crayo-alternatives";
 import { CREATVID_VS_CRAYO } from "./compare/creatvid-vs-crayo";
 import { REVID_ALTERNATIVES } from "./compare/revid-alternatives";
+import { ARCADS_ALTERNATIVES } from "./compare/arcads-alternatives";
 import { CREATVID_VS_REVID } from "./compare/creatvid-vs-revid";
 
 // Registry of comparison pages: "CreatVid vs X" (/compare/<slug>) and "X
@@ -61,8 +62,8 @@ export type AlternativesPage = PageBase & {
   hero: { title: string; lead: string };
   /** Why CreatVid is the alternative to pick, shown in a gold card in the hero. */
   verdict: string;
-  /** The CreatVid vs <competitor> page whose CreatVid-edge rows this page shows. */
-  vsSlug: string;
+  /** The CreatVid vs <competitor> page whose CreatVid-edge rows this page shows. Omit when no vs page exists yet. */
+  vsSlug?: string;
   /** Reasons to look at another tool, each tied to a fact on the competitor's own site. */
   reasons: { title: string; body: string }[];
   /** Slugs in ./competitors.ts OTHER_TOOLS, in page order; CreatVid is listed first as the publisher's own pick. */
@@ -73,11 +74,13 @@ export type AlternativesPage = PageBase & {
   edgeLead: string;
   /** CreatVid page linked from CreatVid's pick card. Defaults to /faceless-videos. */
   creatvidPath?: string;
+  /** Page-specific wording for CreatVid's card and table row (e.g. a UGC page), in place of the general one. */
+  creatvidCard?: { what?: string; bestFor?: string; priceNote?: string };
   howToChoose: { need: string; pick: string }[];
 };
 
 export const VS_PAGES: VsPage[] = [CREATVID_VS_REVID, CREATVID_VS_CRAYO];
-export const ALTERNATIVES_PAGES: AlternativesPage[] = [REVID_ALTERNATIVES, CRAYO_ALTERNATIVES];
+export const ALTERNATIVES_PAGES: AlternativesPage[] = [REVID_ALTERNATIVES, CRAYO_ALTERNATIVES, ARCADS_ALTERNATIVES];
 
 /** Default create page for the "Try CreatVid" buttons. */
 export const DEFAULT_COMPARE_CTA = "/dashboard/create/faceless";

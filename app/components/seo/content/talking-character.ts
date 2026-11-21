@@ -182,6 +182,11 @@ export const TALKING_CHARACTER_PAGE: ModePageContent = {
         note: "Pick an object with a built-in complaint, write the bit in five beats, then design and voice the character. With a full 30-second script.",
       },
       {
+        href: "/blog/ai-fruit-drama",
+        label: "How to make AI fruit drama videos",
+        note: "Fruit soap operas with a recurring cast: the cast sheet, three-beat episodes and 12 storylines, made in AI Film.",
+      },
+      {
         href: "/videos/ai-cartoon",
         label: "AI cartoon video generator",
         note: `When the story needs a narrator instead of a talking character: 3D animated, anime, claymation or comic-book scenes from ${n(COST_60.movingLow)} credits a minute.`,

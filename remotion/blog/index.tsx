@@ -46,6 +46,8 @@ import { AiPromoVideoOg, AiVideoAdsOg } from "./Nov16Covers";
 import { AiDocumentaryOg, AiEducationalVideoOg } from "./Nov17Covers";
 import { AiFinanceOg, ReelsPlatformOg } from "./Nov17cCovers";
 import { AspectRatioOg, REFRAME_FPS, REFRAME_FRAMES, ReframeCover, YPP_FPS, YPP_FRAMES, YppCover } from "./Nov17bCovers";
+import { BEST_FACELESS_FRAMES, BEST_LIST_FPS, BEST_REDDIT_FRAMES, BEST_UGC_FRAMES, BestFacelessCover, BestRedditCover, BestUgcCover, BEST_MODELS_FPS, BEST_MODELS_FRAMES, BestModelsCover, FRUIT_FPS, FRUIT_FRAMES, FruitDramaCover, SHORT_FILM_FPS, SHORT_FILM_FRAMES, ShortFilmCover } from "./Nov21Covers";
+import { ARCADS_ALTERNATIVES } from "../../lib/content/compare/arcads-alternatives";
 import { CRAYO, CREATVID } from "../../lib/content/competitors";
 import { CRAYO_ALTERNATIVES } from "../../lib/content/compare/crayo-alternatives";
 import { WYR_FPS, WYR_FRAMES, WouldYouRatherCover, WyrNicheOg, WyrToolOg, type WyrOgProps } from "./WouldYouRatherCover";
@@ -99,6 +101,14 @@ const CRAYO_ALTERNATIVES_OG: AlternativesOgProps = {
   accent: "alternatives",
   subtitle: "Reddit story and gameplay video makers, with prices, posting and what each does best.",
   picks: CRAYO_ALTERNATIVES.picks.filter((slug) => slug !== "creatvid"),
+};
+
+const ARCADS_ALTERNATIVES_OG: AlternativesOgProps = {
+  eyebrow: `${ARCADS_ALTERNATIVES.picks.length} tools · Checked Nov 2026`,
+  title: "Arcads alternatives",
+  accent: "alternatives",
+  subtitle: "AI UGC ad makers with public prices, product-in-hand ads and what each does best.",
+  picks: ARCADS_ALTERNATIVES.picks.filter((slug) => slug !== "creatvid"),
 };
 
 const SHORTS_PLATFORM_OG: ShortsOgProps = {
@@ -528,6 +538,13 @@ const BlogRoot: React.FC = () => (
     <Still id="AiFinanceOg" component={AiFinanceOg} width={1200} height={630} defaultProps={AI_FINANCE_OG} />
     <Composition id="ReframeCover" component={ReframeCover} fps={REFRAME_FPS} width={1280} height={720} durationInFrames={REFRAME_FRAMES} />
     <Composition id="YppCover" component={YppCover} fps={YPP_FPS} width={1280} height={720} durationInFrames={YPP_FRAMES} />
+    <Composition id="BestRedditCover" component={BestRedditCover} fps={BEST_LIST_FPS} width={1280} height={720} durationInFrames={BEST_REDDIT_FRAMES} />
+    <Composition id="BestFacelessCover" component={BestFacelessCover} fps={BEST_LIST_FPS} width={1280} height={720} durationInFrames={BEST_FACELESS_FRAMES} />
+    <Composition id="BestUgcCover" component={BestUgcCover} fps={BEST_LIST_FPS} width={1280} height={720} durationInFrames={BEST_UGC_FRAMES} />
+    <Composition id="BestModelsCover" component={BestModelsCover} fps={BEST_MODELS_FPS} width={1280} height={720} durationInFrames={BEST_MODELS_FRAMES} />
+    <Composition id="ShortFilmCover" component={ShortFilmCover} fps={SHORT_FILM_FPS} width={1280} height={720} durationInFrames={SHORT_FILM_FRAMES} />
+    <Composition id="FruitDramaCover" component={FruitDramaCover} fps={FRUIT_FPS} width={1280} height={720} durationInFrames={FRUIT_FRAMES} />
+    <Still id="ArcadsAlternativesOg" component={AlternativesOg} width={1200} height={630} defaultProps={ARCADS_ALTERNATIVES_OG} />
     <Still id="AspectRatioOg" component={AspectRatioOg} width={1200} height={630} defaultProps={ASPECT_RATIO_OG} />
   </>
 );

@@ -103,5 +103,6 @@ export const CRAYO_ALTERNATIVES: AlternativesPage = {
     { href: "/compare/creatvid-vs-crayo", kicker: "Compare", title: "CreatVid vs Crayo", body: "Who writes the story, gameplay, posting and price per video, row by row." },
     { href: "/gameplay-videos", kicker: "Video mode", title: "Reddit story video generator", body: "Narrated stories over licensed gameplay, captioned and ready to post." },
     { href: "/blog/reddit-story-ideas", kicker: "Ideas", title: "48 Reddit story ideas", body: "Original premises with opening lines, each one a click from a finished video." },
+    { href: "/blog/best-reddit-story-video-generators", kicker: "Ranked", title: "Best Reddit story video generators", body: "Five tools ranked on price per video, gameplay, voices and where they post." },
   ],
 };

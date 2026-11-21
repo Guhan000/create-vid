@@ -1,0 +1,122 @@
+To make an AI short film, plan it like a director, not a prompter: pick one scene with one turn, write the script as a list of shots, describe each character once and reuse that description in every shot, size each line of dialogue to its shot, then generate, review and edit. A 30 to 60 second film made this way holds together; one long prompt asking for "a movie" doesn't.
+
+AI video models make clips of a few seconds each. A film is several of those clips that have to share a cast, a look and a story. Everything below is about making them share.
+
+<KeyTakeaways
+  items={[
+    "An AI short film for Shorts, TikTok or Reels works best at 30 to 60 seconds: one scene, four to eight shots and a single turn at the end.",
+    "Write the script as a shot list: for each shot, the framing, what happens, the exact line and the seconds it gets.",
+    "Characters stay consistent when each one is described once, by color, clothing and one detail, and that wording is reused in every shot.",
+    "At a natural pace of about 150 words a minute, a 5-second shot fits a spoken line of roughly 12 words; longer lines rush or get cut.",
+    "CreatVid's AI Film turns one scene description into planned shots where the characters speak their own lines with sound, in 20 visual styles, and Next episode continues the story with the same cast.",
+  ]}
+/>
+
+## What an AI short film is (and isn't)
+
+An AI short film is a short scene made of several AI-generated shots, where characters act, speak and react, and the sound comes from the scene. It's different from a faceless video, where a narrator talks over images: in a film, nobody narrates. The story is told by what the characters do and say.
+
+What AI can't do yet is hold a feature-length story together. Each shot is generated separately, and small details drift between them. The craft is in keeping the film short and the plan tight, so the drift never matters.
+
+## Step 1: One scene, one turn
+
+Most failed AI films try to tell a whole plot. A good one tells one scene that ends differently than it began. Write it as a single sentence before anything else:
+
+> **[Character] wants [something], but [obstacle]. It ends when [the turn].**
+
+For example: *Jordan wants the last slice of pizza in the fridge, but his roommate labeled it hers. It ends when he finds out the slice is a dog toy and she's been filming him.*
+
+If you can't fit your idea in that sentence, it's two films. Make the first one.
+
+Stuck for a premise? The free story generator turns a genre and a one-line idea into a short story you can cut down to one scene.
+
+<ToolEmbed slug="ai-story-generator" />
+
+## Step 2: Write the script as shots
+
+AI tools generate shots, so write shots. Give each one a framing, the action, the exact line if there is one, and how many seconds it gets. Here's the whole 30-second film from Step 1:
+
+| Shot | Framing and action | Line |
+|---|---|---|
+| 1 | **0–4 s** · Wide: a dark apartment kitchen at 2 a.m. Jordan opens the fridge; its light hits a single slice of pizza with a sticky note: "DO NOT EAT. P." | (fridge hum) |
+| 2 | **4–9 s** · Close-up: Jordan reads the note, glances at the hallway | Jordan, whispering: "She'll never know." |
+| 3 | **9–15 s** · Over the shoulder: he bites. The slice squeaks | Jordan: "Why is it… squeaky?" |
+| 4 | **15–22 s** · The kitchen light snaps on. Priya stands in the doorway in green scrubs, filming him on her phone | Priya: "Day three of the experiment. Subject failed again." |
+| 5 | **22–27 s** · Close-up: Jordan, the slice still in his teeth | Jordan: "Is this… a dog toy?" |
+| 6 | **27–30 s** · Priya, deadpan, then cut to black | Priya: "It's a dog toy." |
+
+Notice the rhythm. The first shot has no line, so the viewer gets the situation from the picture. Every line is under 12 words. The turn lands in the last five seconds, on a reaction.
+
+## Step 3: Lock the cast and the look
+
+Before generating anything, write a one-line description for each character and copy it into every shot, word for word:
+
+- **Jordan:** a lanky man in his twenties, buzz cut, faded red Chicago Bulls T-shirt, gray sweatpants
+- **Priya:** a woman in her twenties, dark curly hair in a claw clip, green hospital scrubs
+
+Three rules make the description work:
+
+1. **Color, clothing, one detail.** That's what a model can repeat and a viewer can recognize. "Handsome guy" means something different in every shot.
+2. **One visual style for the whole film.** Cinematic, 3D animated, claymotion or anime: pick it once. Switching styles mid-film is the fastest way to make it look stitched together.
+3. **A reference image where the tool takes one.** A photo or a generated portrait of each character pins the face better than words alone.
+
+## Step 4: Write dialogue for the shot, not the page
+
+Models that generate speech, such as Seedance 2.0, speak a line written in quotes inside the shot, with lip-sync and the scene's own sound. Two limits decide whether it works:
+
+**Length.** People speak about 150 words a minute, roughly 2.5 words a second. So a 5-second shot fits about 12 words, and that's before a pause or a reaction. Long lines either rush or get cut off. Time any line with the [words to minutes calculator](/tools/words-to-minutes-calculator).
+
+**Delivery.** Say how the line is spoken: "whispering", "deadpan", "voice cracking". It changes the performance more than any camera direction.
+
+One speaker per shot is safest. If two characters talk in the same shot, the model may give the line to the wrong face.
+
+## Step 5: Generate, then review every shot
+
+Watch each shot before you move on, looking for the failures AI video still has:
+
+| What goes wrong | How to fix it |
+|---|---|
+| A character's clothes or hair change between shots | Reuse the exact description; add a reference image; regenerate the odd shot out |
+| Hands, text or small objects look wrong | Keep hands busy or out of frame; don't rely on readable text in the shot |
+| The line is rushed or cut off | Shorten it, or give the shot more seconds |
+| Shots don't cut together | Keep characters on the same side of the frame from shot to shot |
+| The sound doesn't match the action | Describe the sound in the shot: "the slice squeaks", "the light snaps on" |
+
+Regenerating one shot is cheap compared with reshooting a real scene, so be strict.
+
+## Step 6: Edit, caption and export
+
+Put the shots in order, trim the dead frames at the start and end of each, and let the reaction shots breathe for a beat. Then:
+
+- **Captions** help on phones, where many people watch with the sound off. Keep them out of the bottom of the frame, where the app's buttons sit.
+- **Format:** 9:16 for Shorts, TikTok and Reels, 16:9 for YouTube, 1:1 for feeds.
+- **A title that's a question,** not a summary: "Would you eat the last slice?" beats "Roommate pizza prank."
+
+## By hand or in one tool
+
+You can make a short film with separate tools, and it's worth knowing what each step involves:
+
+| Step | With separate tools | In CreatVid's AI Film |
+|---|---|---|
+| Script and shot list | Write it yourself or with a chatbot | Written from your scene description, with framing, camera moves and each line timed to the length |
+| Consistent cast | Generate a portrait of each character, then use it as a reference in every shot | Every shot is built from the same character descriptions, plus up to 3 reference images |
+| Shots with dialogue | Generate each shot in a video model, one by one | All shots generated for you, each character speaking their line in the shot |
+| Sound | Comes with each clip, or added in the edit | From the scene, or sound effects only |
+| Edit and captions | Assemble and caption in an editor | Edited into one 30 or 60 second film, with optional captions |
+| The next episode | Start again | Next episode keeps the same cast and look |
+
+<VideoLoop src="https://media.creatvid.com/assets/tools-assets/niche/ai-funny/noir-parrot-web.mp4" poster="https://media.creatvid.com/assets/tools-assets/niche/ai-funny/noir-parrot.webp" label="A CreatVid AI Film scene: a detective questions a parrot, with dialogue and sound from the scene" aspect="9/16" className="mx-auto w-full max-w-[280px]" />
+
+That's real AI Film output: a detective questioning a parrot, in one scene with the dialogue and sound generated in the shots. For more examples, and to try it, see [AI Film](/ai-film).
+
+## Ideas that work as AI short films
+
+Formats with one location, two characters and a turn suit AI best:
+
+- **The test:** someone is being tested without knowing it (the pizza film above).
+- **The wrong room:** a character walks into the wrong place at the worst moment.
+- **The object that talks back:** a fridge, a car or a smart speaker with opinions.
+- **The last line:** a calm scene that one line of dialogue changes completely.
+- **The series:** recurring characters with a new scene each episode, like [AI fruit drama](/blog/ai-fruit-drama) soap operas.
+
+For ideas built for laughs rather than plot, see the [AI funny video generator](/videos/ai-funny), and for the broader picture across every kind of AI video, read [how to make AI videos](/blog/how-to-make-ai-videos).

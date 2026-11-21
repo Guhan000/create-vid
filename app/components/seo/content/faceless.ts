@@ -190,6 +190,11 @@ export const FACELESS_PAGE: ModePageContent = {
     lead: "The generator does the production. These cover the parts that decide whether a faceless video works: the niche, the hook and the script.",
     links: [
       {
+        href: "/blog/best-faceless-video-generators",
+        label: "Best faceless video generators",
+        note: "CreatVid, Revid, InVideo AI, AutoShorts.ai, Faceless.video and Fliki ranked on price per video, visuals and posting.",
+      },
+      {
         href: "/tools/faceless-channel-ideas",
         label: "Faceless channel idea generator",
         note: "Three channel concepts from your interests, each with the CreatVid setup, monthly cost and six first videos. Free.",

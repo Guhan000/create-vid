@@ -3,6 +3,7 @@ import { AlgoTimeline, ShortsDiagnosis, ShortsFunnel } from "@/app/components/bl
 import { Callout, Figure, KeyTakeaways, Meme, Step, Steps, TextMeme, ToolEmbed } from "@/app/components/blog/ArticleBlocks";
 import { FormatCosts, IdeaList, MotivationShape, NicheCard, TensionCurve } from "@/app/components/blog/IdeaBlocks";
 import { CaseTest, SourceLadder } from "@/app/components/blog/CrimeBlocks";
+import { CompetitorTable, CostTable, KlingGallery, ListSources, ModelCards, ModelTable, PickCards, PickChooser } from "@/app/components/blog/CompareBlocks";
 import { FactLanes, FactRewrite } from "@/app/components/blog/FactsBlocks";
 import { FourQuestions, PassageTimes } from "@/app/components/blog/FaithBlocks";
 import { ChannelBible, KidsTimeline, MadeForKidsSwitch, QualityCheck } from "@/app/components/blog/KidsBlocks";
@@ -91,6 +92,8 @@ const components: MDXComponents = {
   CalcExample,
   Callout,
   CaseTest,
+  CompetitorTable,
+  CostTable,
   ChatScript,
   ChannelBible,
   ChatShapes,
@@ -118,11 +121,15 @@ const components: MDXComponents = {
   IdeaList,
   InteractionGuide,
   KeyTakeaways,
+  KlingGallery,
   KidsTimeline,
   LengthBands,
   LengthRule,
+  ListSources,
   MadeForKidsSwitch,
   Meme,
+  ModelCards,
+  ModelTable,
   MetadataLedger,
   MotivationShape,
   ObjectExamples,
@@ -132,6 +139,8 @@ const components: MDXComponents = {
   PassageTimes,
   PayCompare,
   PhraseTest,
+  PickCards,
+  PickChooser,
   PolicyMap,
   PostingStartTable,
   ProfileAnatomy,
