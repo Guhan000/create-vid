@@ -114,5 +114,6 @@ export const ARCADS_ALTERNATIVES: AlternativesPage = {
     { href: "/ugc-videos", kicker: "Video mode", title: "AI UGC video generator", body: `AI creators lip-synced in one take, ${starter.name} plan from ${usdPerMonth(starter.monthlyPrice)}.` },
     { href: "/videos/ai-video-ads", kicker: "Ads", title: "AI video ad generator", body: "Six ad angles and the settings for UGC ads where the creator holds your product." },
     { href: "/videos/ai-product-video", kicker: "Product", title: "AI product video generator", body: "Cinematic shots of your product from one photo, plus 3D brand mascots." },
+    { href: "/blog/best-ai-ugc-video-generators", kicker: "Ranked", title: "Best AI UGC video generators", body: "Five AI UGC tools ranked on product-in-hand ads, actors, price and posting." },
   ],
 };

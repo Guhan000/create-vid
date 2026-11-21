@@ -53,7 +53,174 @@ function pick(slug: string): (typeof BEST_REDDIT_STORY.picks)[number] {
   return p;
 }
 
+/** A Reddit-list pick's cost per video (every pick on that list has one). */
+function perVideo(slug: string): string {
+  const value = pick(slug).perVideo;
+  if (!value) throw new Error(`No perVideo for ${slug}`);
+  return value;
+}
+
 export const POSTS: BlogPost[] = [
+  {
+    slug: "best-ai-video-models",
+    title: "Best AI Video Models for Shorts (2026, Ranked)",
+    shortTitle: "Best AI video models",
+    description:
+      "The 6 best AI video models for Shorts in 2026, ranked: Seedance 2.0, Kling 4.0, Seedance 2.0 Fast, Wan 3, Grok Imagine and P-Video 2, with real clips.",
+    dek: "Six text-to-video models ranked for the jobs short-form creators actually give them: a line spoken to camera, a product shot, an animal in motion, a scene no camera could film. Specs come from each model as CreatVid runs it, and the clips are real outputs, labeled with the model that made them.",
+    category: "Comparisons",
+    keywords: [
+      "best ai video model",
+      "best ai video model 2026",
+      "best text to video ai",
+      "seedance 2.0 vs kling 4.0",
+      "best ai video model for shorts",
+      "cheapest ai video model",
+    ],
+    author: "author",
+    publishedAt: "2026-11-21",
+    updatedAt: "2026-11-21",
+    readingMinutes: 9,
+    cover: {
+      video: contentAssetUrl("blog/best-ai-video-models/cover.mp4"),
+      poster: contentAssetUrl("blog/best-ai-video-models/cover.webp"),
+      alt: "Six AI video models ranked: Seedance 2.0, Kling 4.0, Seedance 2.0 Fast, Wan 3, Grok Imagine and P-Video 2, each with what it does best",
+    },
+    ogImage: "blog-best-ai-video-models.jpg",
+    tools: ["ai-video-prompt-generator"],
+    modePath: "/ai-clip",
+    faqs: [
+      {
+        q: "What is the best AI video model in 2026?",
+        a: "For short-form, Seedance 2.0: it speaks a line written in quotes inside the shot, moves the camera well and keeps characters consistent. Kling 4.0 is the pick for realistic people, animals and physics, Wan 3 for sharp 1080p on a budget, and P-Video 2 for cheap, fast drafts.",
+      },
+      {
+        q: "Which AI video model can make characters talk?",
+        a: "Of the six here, Seedance 2.0 and Seedance 2.0 Fast speak dialogue written in quotes inside the shot, with lip-sync and the scene's own sound. All six make sound, but quoted dialogue is documented in CreatVid only for the two Seedance models.",
+      },
+      {
+        q: "Is Seedance 2.0 better than Kling 4.0?",
+        a: "For talking scenes and cinematic camera work, Seedance 2.0. For realistic people, animals, water and fast motion, Kling 4.0, which also takes a start frame, an end frame and reference images in the same clip. Seedance costs a little more per second.",
+      },
+      {
+        q: "What's the cheapest AI video model?",
+        a: "Of the six, P-Video 2 is the cheapest, followed by Wan 3 and Grok Imagine. Use P-Video 2 to test a prompt or a camera move, then render the keeper with Seedance 2.0 or Kling 4.0.",
+      },
+      {
+        q: "Can I use all these models without separate subscriptions?",
+        a: "Yes. CreatVid's AI Clip has all six in one place: pick the model per clip, set the length from 1 to 15 seconds, add a start frame or reference images where the model takes them, and schedule the result to five platforms.",
+      },
+    ],
+    cta: {
+      title: "Try every model in one place",
+      lead: "Write one prompt and render it with Seedance 2.0, Kling 4.0, Wan 3, Grok Imagine or P-Video 2, from one CreatVid plan.",
+      href: "/dashboard/create/ai-clip",
+    },
+  },
+  {
+    slug: "best-ai-ugc-video-generators",
+    title: "Best AI UGC Video Generators (2026, Ranked)",
+    shortTitle: "Best AI UGC video generators",
+    description:
+      "The 5 best AI UGC video generators in 2026, ranked: CreatVid, Arcads, MakeUGC, Creatify and HeyGen on product-in-hand ads, actors, price and posting.",
+    dek: "Five tools that put an AI creator on camera to sell your product, ranked for creators and small brands running UGC-style ads on TikTok, Reels and Shorts. Every competitor fact was read from the tool's own pages on November 21, 2026, and each card says where a page couldn't be checked directly.",
+    category: "Comparisons",
+    keywords: [
+      "best ai ugc video generator",
+      "best ai ugc video generator for product ads",
+      "ai ugc video generator with product in hand",
+      "best ai ugc ad generator 2026",
+      "arcads vs makeugc vs creatify",
+      "best ai ugc app",
+    ],
+    author: "author",
+    publishedAt: "2026-11-21",
+    updatedAt: "2026-11-21",
+    readingMinutes: 9,
+    cover: {
+      video: contentAssetUrl("blog/best-ai-ugc-video-generators/cover.mp4"),
+      poster: contentAssetUrl("blog/best-ai-ugc-video-generators/cover.webp"),
+      alt: "The five best AI UGC video generators ranked: CreatVid first as the top pick, then Arcads, MakeUGC, Creatify and HeyGen, each with what it does best",
+    },
+    ogImage: "blog-best-ai-ugc-video-generators.jpg",
+    tools: ["hook-generator", "youtube-shorts-script-generator"],
+    modePath: "/ugc-videos",
+    faqs: [
+      {
+        q: "What is the best AI UGC video generator?",
+        a: `CreatVid, for creators and small brands: an AI creator speaks your script lip-synced, holds your real product while 3D product shots cut in, and CreatVid schedules the ad to ${andList(CREATVID.publishTo)}. Arcads is the pick for performance teams that need a 1,000+ actor library, MakeUGC for product-in-hand ads in 4K.`,
+      },
+      {
+        q: "Can an AI UGC creator hold my product?",
+        a: "Yes, in CreatVid, Arcads and MakeUGC: you upload a product photo and the AI creator holds it on camera. CreatVid's creator can also set it down or stand beside it, and 3D shots of the product cut into the same video. Check the product's label and logo in every take before you post.",
+      },
+      {
+        q: "Are AI UGC ads allowed on TikTok and Meta?",
+        a: "Yes, with two conditions. Label realistic AI-generated people where the platform asks, and don't script the AI creator to claim they've used your product: an AI actor isn't a customer, so a first-person review is a fake testimonial under rules like the FTC's.",
+      },
+      {
+        q: "Is there a free AI UGC video generator?",
+        a: "Creatify and HeyGen both have free plans with watermarked exports. Arcads offers a 72-hour trial that needs a card and rolls into its Starter plan unless you cancel, and MakeUGC starts with a $1 trial. CreatVid has no free plan.",
+      },
+    ],
+    cta: {
+      title: "Make your first UGC ad",
+      lead: "Write the script, pick an AI creator, upload your product photo, and schedule the ad to five platforms when it's ready.",
+      href: "/dashboard/create/ugc",
+    },
+  },
+  {
+    slug: "how-to-make-an-ai-short-film",
+    title: "How to Make an AI Short Film (Step by Step)",
+    shortTitle: "How to make an AI short film",
+    description:
+      "How to make an AI short film: one scene with a turn, a script written as shots, a cast that stays the same, dialogue spoken in the shot, then the edit.",
+    dek: "AI can't make a whole movie from one prompt, but it can make a very good 30 to 60 second film if you plan it like a director: one scene, a script written as shots, a cast described once, and lines sized to the shot. Here's the whole process, a full example script, and how to do it with separate tools or in one place.",
+    category: "How-to",
+    keywords: [
+      "how to make an ai short film",
+      "how to make an ai movie",
+      "ai short film from script",
+      "ai short film with consistent characters",
+      "ai short film tutorial",
+      "how to make a cinematic ai video",
+    ],
+    author: "author",
+    publishedAt: "2026-11-21",
+    updatedAt: "2026-11-21",
+    readingMinutes: 10,
+    cover: {
+      video: contentAssetUrl("blog/how-to-make-an-ai-short-film/cover.mp4"),
+      poster: contentAssetUrl("blog/how-to-make-an-ai-short-film/cover.webp"),
+      alt: "An AI short film planned as a shot list: an establishing shot, two close-ups with lines and a reaction shot, with the seconds each one takes",
+    },
+    ogImage: "blog-how-to-make-an-ai-short-film.jpg",
+    tools: ["ai-story-generator", "words-to-minutes-calculator"],
+    modePath: "/ai-film",
+    faqs: [
+      {
+        q: "Can AI make a whole short film from one prompt?",
+        a: "Not a good one. Video models make clips of a few seconds to about 15 seconds, so a film is several shots that have to share a cast, a look and a story. Tools like CreatVid's AI Film plan those shots for you from one scene description, but the scene itself, and the line it ends on, should be yours.",
+      },
+      {
+        q: "How long should an AI short film be?",
+        a: "30 to 60 seconds for Shorts, TikTok and Reels: one scene, four to eight shots and one turn. That length holds a story without the characters drifting. For something longer, make it a series of short episodes with the same cast rather than one long film.",
+      },
+      {
+        q: "How do you keep AI characters consistent between shots?",
+        a: "Describe each character once, by color, shape, clothing and one detail, and reuse that exact wording in every shot. Add a reference image where the tool takes one, keep the same visual style, and generate the whole scene in one tool rather than mixing models shot by shot.",
+      },
+      {
+        q: "Can AI characters speak dialogue in a short film?",
+        a: "Yes. Models such as Seedance 2.0 speak a line written in quotes inside the shot, with lip-sync and the scene's own sound. Keep each line short enough for its shot: at a natural pace of about 150 words a minute, a 5-second shot fits roughly 12 words.",
+      },
+    ],
+    cta: {
+      title: "Make your first AI short film",
+      lead: "Describe one scene and the line it ends on. CreatVid plans the shots, keeps the cast consistent and has the characters speak their lines with sound.",
+      href: "/dashboard/create/ai-film",
+    },
+  },
   {
     slug: "best-faceless-video-generators",
     title: "Best Faceless Video Generators (2026, Ranked)",
@@ -209,7 +376,7 @@ export const POSTS: BlogPost[] = [
       },
       {
         q: "How much does one Reddit story video cost to make?",
-        a: `On each tool's entry plan: ${pick("crayo").perVideo.replace(/, since.*/, "")} on Crayo (quarterly price, with voiceover minutes as the limit), ${pick("revid").perVideo.replace(/, from.*/, "")} on Revid by its own estimate, ${pick("creatvid").perVideo.replace(/, .*/, "")} on CreatVid with writing and posting included, and ${pick("zebracat").perVideo} on Zebracat.`,
+        a: `On each tool's entry plan: ${perVideo("crayo").replace(/, since.*/, "")} on Crayo (quarterly price, with voiceover minutes as the limit), ${perVideo("revid").replace(/, from.*/, "")} on Revid by its own estimate, ${perVideo("creatvid").replace(/, .*/, "")} on CreatVid with writing and posting included, and ${perVideo("zebracat")} on Zebracat.`,
       },
     ],
     cta: {

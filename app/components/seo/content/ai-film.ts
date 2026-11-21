@@ -5,6 +5,7 @@ import { AI_FILM_COST, STARTER_PLAN, n } from "@/lib/content/video-costs";
 import { NARRATION_LANGUAGE_COUNT_LABEL as LANGUAGES } from "@/lib/video-script/language-display";
 import { CAPTION_LOOK_COUNT } from "@/lib/captions/styles";
 import { AI_MAX_REFERENCES } from "@/lib/ai-media/images";
+import { CREATVID, andList } from "@/lib/content/competitors";
 
 const style = (id: string): string => STYLE_IMAGES.find((s) => s.id === id)?.src ?? "";
 
@@ -12,7 +13,14 @@ const style = (id: string): string => STYLE_IMAGES.find((s) => s.id === id)?.src
 // whose sound comes from the video model (no TTS voiceover, no music bed).
 export const AI_FILM_PAGE: ModePageContent = {
   path: "/ai-film",
-  updatedAt: "2026-11-07",
+  updatedAt: "2026-11-21",
+  takeaways: [
+    "CreatVid's AI Film turns one scene description into a 30 or 60 second short film: it plans the shots, and the characters speak their own lines inside each shot, with sound from the scene.",
+    `CreatVid AI Film keeps a cast consistent by building every shot from the same character descriptions, plus up to ${AI_MAX_REFERENCES} reference images of a product, mascot or person.`,
+    `AI Film offers ${STYLE_IMAGES.length} visual styles, including cinematic, 3D animated, claymotion, anime and film noir, or Auto to let the story pick the look.`,
+    `AI Film dialogue can be written and spoken in ${LANGUAGES} languages, with optional captions in ${CAPTION_LOOK_COUNT} looks.`,
+    `Next episode starts a new CreatVid film with the same cast and look, so one AI film becomes a series, and finished films can be scheduled to ${andList(CREATVID.publishTo)}.`,
+  ],
   dashboardHref: "/dashboard/create/ai-film",
   breadcrumb: "AI Film",
   gradientClass: "bg-cv-mode-ai-film",
@@ -188,6 +196,11 @@ export const AI_FILM_PAGE: ModePageContent = {
     lead: "A good AI film is one clear scene with a line worth waiting for. These free tools help with the line.",
     links: [
       {
+        href: "/blog/how-to-make-an-ai-short-film",
+        label: "How to make an AI short film",
+        note: "One scene with a turn, a script written as shots, a cast that stays the same and lines sized to the shot, with a full 30-second example.",
+      },
+      {
         href: "/blog/ai-fruit-drama",
         label: "How to make AI fruit drama videos",
         note: "A fixed fruit cast, the 30-second episode in three beats, 12 storylines and a full shot-by-shot script for AI Film.",
@@ -226,6 +239,14 @@ export const AI_FILM_PAGE: ModePageContent = {
   },
   faqLead: "What to know before you make your first AI film. Still stuck? Email support@creatvid.com.",
   faqs: [
+    {
+      q: "What's the best AI tool to make a short film from a script?",
+      a: "One that plans shots and keeps the cast consistent, not just a single-clip generator. CreatVid's AI Film takes a scene description with your lines in quotes, plans the shots with framing and camera moves, and has each character speak inside the shot with the scene's sound. For the craft behind it, from logline to shot list, see the step-by-step guide linked below.",
+    },
+    {
+      q: "Can I post an AI film straight to TikTok and YouTube?",
+      a: `Yes. Schedule a finished film to ${andList(CREATVID.publishTo)} from CreatVid's calendar. When CreatVid posts for you, it turns on TikTok's AI-generated content label, YouTube's altered or synthetic content setting and Instagram's AI info label.`,
+    },
     {
       q: "What is an AI film on CreatVid?",
       a: "A short video of several AI-generated shots, planned from your idea, where the characters speak their own lines and the sound comes from the video model. Unlike a faceless video, there is no narrator and no music track laid over images: the dialogue, ambience and sound effects are part of each shot.",

@@ -67,7 +67,7 @@ Owner: `/gameplay-videos` ("reddit story video generator", "minecraft parkour / 
 |---|---|---|---|
 | B-1 | **BX3** `/blog/best-reddit-story-video-generators` (**built 2026-11-21**, user asked) | Best-X | "best reddit story video generator"; answers P4 and P13 |
 | B-2 | `/blog/split-screen-gameplay-videos` | How-to | "how to make split-screen gameplay videos for TikTok" (layout, crop, what goes on top) |
-| B-3 | Refresh `/gameplay-videos` | Refresh | See §3 |
+| B-3 | Refresh `/gameplay-videos` (**done 2026-11-21**: takeaways) | Refresh | See §3 |
 | B-4 | **V2** `/compare/creatvid-vs-crayo` + **AL2** `/alternatives/crayo` (**live 2026-11-10**) | Compare | prompt P13 "Crayo alternative for Reddit story videos" |
 | B-5 | **B53** `/blog/reddit-story-ideas` (**live 2026-11-10**) | Ideas | "reddit story ideas / AITA story ideas" |
 
@@ -77,10 +77,10 @@ Owner: `/ai-film`. **First add it to the keyword map** (it isn't there yet), e.g
 
 | # | Page | Type | Answers |
 |---|---|---|---|
-| C-1 | Keyword map row for `/ai-film` | Setup | Stops future pages from competing with it |
-| C-2 | `/blog/how-to-make-an-ai-short-film` | How-to | Script → shots → consistent characters → voice → edit |
+| C-1 | Keyword map row for `/ai-film` (**done 2026-11-21**: "ai short film generator") | Setup | Stops future pages from competing with it |
+| C-2 | `/blog/how-to-make-an-ai-short-film` (**live 2026-11-21**) | How-to | Script → shots → consistent characters → voice → edit |
 | C-3 | `/blog/ai-short-film-ideas` | Ideas | Genre-by-genre ideas that work in 30–90 seconds |
-| C-4 | Refresh `/ai-film` | Refresh | See §3 |
+| C-4 | Refresh `/ai-film` (**done 2026-11-21**: takeaways, two AI-search FAQs) | Refresh | See §3 |
 
 ### US seasonal posts (publish 4–6 weeks before the date)
 

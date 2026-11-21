@@ -207,6 +207,11 @@ export const AI_CLIP_PAGE: ModePageContent = {
     lead: "The model matters more than the prompt. Start cheap, then render the keeper on the best one.",
     links: [
       {
+        href: "/blog/best-ai-video-models",
+        label: "Best AI video models, ranked",
+        note: "Seedance 2.0, Kling 4.0, Seedance 2.0 Fast, Wan 3, Grok Imagine and P-Video 2 compared, with real clips from each where we have them.",
+      },
+      {
         href: "/ai-film",
         label: "AI Film",
         note: "Need several shots with the same characters and dialogue? AI Film plans and edits the whole scene.",

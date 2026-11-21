@@ -9,7 +9,7 @@
 //  - The /alternatives/arcads social card reuses AlternativesOg (index.tsx).
 // Relative imports only (this bundle has no "@/" alias).
 import { AbsoluteFill, interpolate, useCurrentFrame } from "remotion";
-import { BEST_FACELESS, BEST_REDDIT_STORY, type BestList } from "../../lib/content/best-lists";
+import { BEST_FACELESS, BEST_REDDIT_STORY, BEST_UGC, type BestList } from "../../lib/content/best-lists";
 import { Backdrop, Eyebrow, Title } from "./Oct29Covers";
 import { BODY, C, DISPLAY, FRUIT } from "./theme";
 
@@ -193,6 +193,151 @@ export const FruitDramaCover: React.FC = () => {
         <div style={{ minHeight: 96, padding: "16px 22px", borderRadius: 16, background: C.surface, border: `1px solid ${C.border}`, fontFamily: BODY, fontWeight: 600, fontSize: 21, lineHeight: 1.35, color: C.text }}>
           {beat.line}
         </div>
+      </div>
+    </AbsoluteFill>
+  );
+};
+
+export const BEST_UGC_FRAMES = bestListFrames(BEST_UGC);
+export const BestUgcCover: React.FC = () => (
+  <BestListCover
+    list={BEST_UGC}
+    title="Best AI UGC video generators"
+    accent="AI UGC"
+    blurb={`${BEST_UGC.picks.length} tools compared on product-in-hand ads, actors, price and where they post.`}
+  />
+);
+
+/* ── AI short film cover ─────────────────────────────────────────────── */
+
+// The shot list from content/blog/how-to-make-an-ai-short-film.mdx (shots 1, 2, 4, 6).
+const SHOTS = [
+  { n: 1, framing: "Wide", seconds: "0–4 s", line: "Fridge light on the last slice" },
+  { n: 2, framing: "Close-up", seconds: "4–9 s", line: "“She’ll never know.”" },
+  { n: 4, framing: "Doorway", seconds: "15–22 s", line: "“Subject failed again.”" },
+  { n: 6, framing: "Reaction", seconds: "27–30 s", line: "“It’s a dog toy.”" },
+];
+export const SHORT_FILM_FPS = 30;
+const SHOT_STEP = 54; // 1.8s per shot
+export const SHORT_FILM_FRAMES = SHOT_STEP * SHOTS.length;
+
+export const ShortFilmCover: React.FC = () => {
+  const frame = useCurrentFrame();
+  const active = Math.floor(frame / SHOT_STEP) % SHOTS.length;
+  const t = frame - active * SHOT_STEP;
+  // Shot 1 starts lit at frame 0 and the last shot hands back to it, so the loop is seamless.
+  const level = (i: number): number => {
+    if (i !== active) return 0;
+    if (i === 0) return ease(interpolate(t, [SHOT_STEP - 10, SHOT_STEP], [1, 0], CLAMP));
+    return ease(interpolate(t, [0, 10, SHOT_STEP - 10, SHOT_STEP], [0, 1, 1, 0], CLAMP));
+  };
+  const lastFade = active === SHOTS.length - 1 ? ease(interpolate(t, [SHOT_STEP - 10, SHOT_STEP], [0, 1], CLAMP)) : 0;
+  return (
+    <AbsoluteFill>
+      <Backdrop glowX={70} />
+      <div style={{ position: "absolute", left: 80, top: 0, bottom: 0, width: 460, display: "flex", flexDirection: "column", justifyContent: "center", gap: 20 }}>
+        <Eyebrow>Step by step · 2026</Eyebrow>
+        <Title text="How to make an AI short film" accent="AI short film" size={60} />
+        <div style={{ fontFamily: BODY, fontWeight: 500, fontSize: 21, lineHeight: 1.4, color: C.text2 }}>
+          One scene, a script written as shots, a cast that stays the same.
+        </div>
+      </div>
+      <div style={{ position: "absolute", right: 72, top: 0, bottom: 0, width: 560, display: "flex", flexDirection: "column", justifyContent: "center", gap: 12 }}>
+        {SHOTS.map((s, i) => {
+          const on = i === 0 ? Math.max(level(0), lastFade) : level(i);
+          return (
+            <div
+              key={s.n}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 18,
+                padding: "16px 22px",
+                borderRadius: 16,
+                background: C.surface,
+                border: `1px solid ${on > 0.01 ? `rgba(229,184,58,${0.2 + on * 0.35})` : C.border}`,
+                boxShadow: on > 0.01 ? `0 0 ${36 * on}px rgba(229,184,58,${0.12 * on})` : "none",
+                transform: `translateX(${-10 * on}px)`,
+              }}
+            >
+              <div style={{ width: 92, height: 52, borderRadius: 8, border: `1px solid ${on > 0.5 ? C.goldMuted : C.borderStrong}`, background: C.elevated, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                <span style={{ fontFamily: MONO, fontWeight: 700, fontSize: 18, color: on > 0.5 ? C.accent : C.text3 }}>#{s.n}</span>
+              </div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 4, flex: 1 }}>
+                <span style={{ fontFamily: MONO, fontWeight: 700, fontSize: 13, letterSpacing: "0.06em", textTransform: "uppercase", color: on > 0.5 ? C.accent : C.text2 }}>
+                  {s.framing} · {s.seconds}
+                </span>
+                <span style={{ fontFamily: BODY, fontWeight: 600, fontSize: 21, color: C.text }}>{s.line}</span>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </AbsoluteFill>
+  );
+};
+
+/* ── Best AI video models cover ──────────────────────────────────────── */
+
+// Mirrors the rank and tags in lib/content/video-models.ts (that file imports
+// the app's model registry, which this bundle can't load). Update both.
+const MODELS = [
+  { name: "Seedance 2.0", tag: "Dialogue, cinematic motion" },
+  { name: "Kling 4.0", tag: "Realistic people and physics" },
+  { name: "Seedance 2.0 Fast", tag: "Seedance, faster and cheaper" },
+  { name: "Wan 3", tag: "Value, sharp 1080p" },
+  { name: "Grok Imagine", tag: "Playful clips, music and effects" },
+  { name: "P-Video 2", tag: "Fastest and cheapest drafts" },
+];
+export const BEST_MODELS_FPS = 30;
+export const BEST_MODELS_FRAMES = STEP * MODELS.length;
+
+export const BestModelsCover: React.FC = () => {
+  const frame = useCurrentFrame();
+  const active = Math.floor(frame / STEP) % MODELS.length;
+  const t = frame - active * STEP;
+  const level = (i: number): number => {
+    if (i !== active) return 0;
+    if (i === 0) return ease(interpolate(t, [STEP - 10, STEP], [1, 0], CLAMP));
+    return ease(interpolate(t, [0, 10, STEP - 10, STEP], [0, 1, 1, 0], CLAMP));
+  };
+  const lastFade = active === MODELS.length - 1 ? ease(interpolate(t, [STEP - 10, STEP], [0, 1], CLAMP)) : 0;
+  return (
+    <AbsoluteFill>
+      <Backdrop glowX={70} />
+      <div style={{ position: "absolute", left: 80, top: 0, bottom: 0, width: 470, display: "flex", flexDirection: "column", justifyContent: "center", gap: 20 }}>
+        <Eyebrow>Ranked · 2026</Eyebrow>
+        <Title text="Best AI video models for Shorts" accent="AI video models" size={58} />
+        <div style={{ fontFamily: BODY, fontWeight: 500, fontSize: 21, lineHeight: 1.4, color: C.text2 }}>
+          {MODELS.length} models compared on dialogue, realism, inputs and cost, with real clips.
+        </div>
+      </div>
+      <div style={{ position: "absolute", right: 72, top: 0, bottom: 0, width: 560, display: "flex", flexDirection: "column", justifyContent: "center", gap: 10 }}>
+        {MODELS.map((m, i) => {
+          const on = i === 0 ? Math.max(level(0), lastFade) : level(i);
+          return (
+            <div
+              key={m.name}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 18,
+                padding: "11px 22px",
+                borderRadius: 16,
+                background: C.surface,
+                border: `1px solid ${on > 0.01 ? `rgba(229,184,58,${0.2 + on * 0.35})` : C.border}`,
+                boxShadow: on > 0.01 ? `0 0 ${36 * on}px rgba(229,184,58,${0.12 * on})` : "none",
+                transform: `translateX(${-10 * on}px)`,
+              }}
+            >
+              <span style={{ width: 40, fontFamily: MONO, fontWeight: 700, fontSize: 20, color: on > 0.5 || i === 0 ? C.accent : C.text3 }}>#{i + 1}</span>
+              <div style={{ display: "flex", flexDirection: "column", gap: 3, flex: 1 }}>
+                <span style={{ fontFamily: DISPLAY, fontWeight: 700, fontSize: 25, letterSpacing: "-0.02em", color: C.text }}>{m.name}</span>
+                <span style={{ fontFamily: BODY, fontWeight: 500, fontSize: 16, color: C.text2 }}>{m.tag}</span>
+              </div>
+            </div>
+          );
+        })}
       </div>
     </AbsoluteFill>
   );

@@ -1,5 +1,5 @@
 // Relative imports: the blog Remotion bundle (covers, OG cards) has no "@/" alias.
-import { CREATVID, andList, type Source } from "./competitors";
+import { ARCADS, ARCADS_STARTER_VIDEOS, CREATVID, andList, type Source } from "./competitors";
 import { COST_30, COST_60, STARTER_PLAN, n } from "./video-costs";
 
 // Ranked "best X" lists for the Comparisons blog posts (/blog/best-...).
@@ -31,8 +31,9 @@ export type BestPick = {
   entry: { label: string; note: string };
   /** What the entry plan makes in a month, in the tool's own terms. */
   entryMakes: string;
-  /** What one video costs on the entry plan: the entry price divided by what it makes. Our math, labeled as such. */
-  perVideo: string;
+  /** What one video costs on the entry plan: the entry price divided by what it makes. Our math, labeled as such.
+   *  Optional: lists without a <CostTable> leave it out. */
+  perVideo?: string;
   /** The list's main feature (Reddit list: gameplay; faceless list: visuals). Labeled by BestList.labels.feature. */
   feature: string;
   /** What you give it. */
@@ -430,9 +431,158 @@ export const BEST_FACELESS: BestList = {
   ],
 };
 
+/* ── Best AI UGC video generators (BX2) ──────────────────────────────── */
+
+// Arcads, MakeUGC facts read directly 2026-11-21 (Arcads help center + home,
+// makeugc.ai/pricing + home). creatify.ai and heygen.com refuse automated
+// reads: their figures come from search's copy of their own pages, and the
+// source labels say so. No per-video costs on this list (user, 2026-11-21).
+const CHECKED_UGC = "2026-11-21";
+const VIA_SEARCH = "Nov 21, 2026, read through search: the site blocks automated reads";
+
+export const BEST_UGC: BestList = {
+  post: "best-ai-ugc-video-generators",
+  name: "Best AI UGC video generators in 2026",
+  checkedAt: CHECKED_UGC,
+  labels: { feature: "AI actors", extra: "Product in hand" },
+  picks: [
+    {
+      slug: "creatvid",
+      name: "CreatVid",
+      url: "https://creatvid.com",
+      ours: true,
+      internal: "/ugc-videos",
+      tag: "Your product in hand, posts to 5 apps",
+      bestFor: `Creators and small brands that want UGC ads with their real product, at a listed price, posted to ${CREATVID.publishTo.length} platforms.`,
+      verdict: `CreatVid turns a script into a UGC-style video: an AI creator speaks it lip-synced, with captions, and can hold, set down or stand beside your uploaded product while 3D product shots cut in. It then schedules the ad to ${andList(CREATVID.publishTo)}, and the same plan makes faceless, 3D character and AI Film videos.`,
+      entry: {
+        label: `$${STARTER_PLAN.monthlyPrice}/month`,
+        note: `${STARTER_PLAN.name}: ${n(STARTER_PLAN.credits)} credits a month, or $${STARTER_PLAN.annualMonthlyPrice}/month billed yearly`,
+      },
+      entryMakes: `${n(STARTER_PLAN.credits)} credits a month, spent per video by length and quality`,
+      feature: "19 AI creators of different ages and styles",
+      input: "Your exact script for word-for-word delivery, or a description the AI writes from",
+      extra: "Yes: the creator holds, sets down or stands beside your uploaded product, and 3D product shots cut in",
+      voices: `9 UGC voices picked for a creator-style read, in ${CREATVID.voiceLanguages} languages`,
+      postsTo: [...CREATVID.publishTo],
+      postsNote: "You pick each post's time on the calendar",
+      tryIt: `No free plan: plans start at $${STARTER_PLAN.monthlyPrice}/month`,
+      strengths: [
+        "Your real product in the creator's hand, with 3D product shots cut into the same video",
+        `Posts to ${CREATVID.publishTo.length} platforms, which no other tool on this list lists`,
+        "Prices listed on the site, with no in-app reveal or sales call",
+        "The same credits make faceless, 3D character, Reddit story and AI Film videos",
+      ],
+      watchOut: "19 creators rather than a huge library, no custom actor of yourself, and videos run 30, 60 or 90 seconds.",
+      sample: {
+        video: "niche/ai-video-ads/sneaker-ugc-ad-web.mp4",
+        poster: "niche/ai-video-ads/sneaker-ugc-ad.webp",
+        label: "Real CreatVid UGC output: a 30-second sneaker ad where the creator holds the product, with 3D product shots",
+      },
+      sources: [
+        { label: "CreatVid UGC videos page", href: "/ugc-videos" },
+        { label: "CreatVid pricing", href: "/#pricing" },
+      ],
+    },
+    {
+      slug: "arcads",
+      name: "Arcads",
+      url: ARCADS.url,
+      tag: "1,000+ actors for ad testing",
+      bestFor: "Performance teams testing many ad variations with a huge actor library.",
+      verdict: `Arcads is an ad studio built around a library of ${ARCADS.actors} AI actors who can hold your product, show your app or wear your clothes, with video translation for running the same ad in other markets.`,
+      entry: { label: "In-app only", note: `Dollar prices are shown only inside its app; ${ARCADS.plans[0].name} is ${n(ARCADS.plans[0].credits)} credits a month, ${ARCADS.yearlyDiscount} off yearly` },
+      entryMakes: `About ${ARCADS_STARTER_VIDEOS} talking-actor videos of up to ${ARCADS.talkingActorMaxMinutes} minutes on ${ARCADS.plans[0].name} (${n(ARCADS.talkingActorCredits)} credits each)`,
+      feature: `${ARCADS.actors} AI actors, or a custom actor of your own`,
+      input: `A script; finished videos can be translated into ${ARCADS.translateOptions} language and accent options`,
+      extra: "Yes: actors can hold your product, show your app and wear your clothes",
+      voices: `Talking actors speak ${ARCADS.talkingLanguages} languages with accents`,
+      postsTo: [],
+      postsNote: "Its pages describe making and translating ads, not posting them",
+      tryIt: ARCADS.trial.charAt(0).toUpperCase() + ARCADS.trial.slice(1),
+      strengths: [`${ARCADS.actors} AI actors, the biggest library here`, `Video translation in ${ARCADS.translateOptions} language and accent options`, "Unused credits roll over on Pro and up"],
+      watchOut: "No public prices, a card-required trial that rolls into Starter, and unused credits reset each cycle on Starter and Creator.",
+      sources: [...ARCADS.sources],
+    },
+    {
+      slug: "makeugc",
+      name: "MakeUGC",
+      url: "https://www.makeugc.ai",
+      tag: "Product in hand, up to 4K",
+      bestFor: "Product-in-hand UGC ads on every plan, exported up to 4K.",
+      verdict: "MakeUGC makes AI UGC ads where an actor holds your product from a product photo, in 50+ languages, and exports in HD, 2K or 4K with up to 10 variations at once.",
+      entry: { label: "$59/month", note: "Starter: 500 credits a month and 300+ AI actors; $29.50/month billed yearly in its Black Friday sale" },
+      entryMakes: "500 credits a month; its pricing page doesn't say how many a video uses",
+      feature: "300+ on Starter, 500+ on Growth, 1,000+ on Pro",
+      input: "A script, plus a product photo for the actor to hold",
+      extra: "Yes: Product in Hand & Motion Control on every plan",
+      voices: "50+ languages with matching lip-sync",
+      postsTo: [],
+      postsNote: "No posting or scheduling described on its pages",
+      tryIt: "A $1 trial that renews at the plan price unless you cancel",
+      strengths: ["Product in hand on every plan", "Exports up to 4K, 10 variations at once", "1,000+ actors on Pro"],
+      watchOut: "Credits per video aren't stated, and the $1 trial renews at the full plan price.",
+      sources: [
+        { label: "MakeUGC pricing (checked Nov 21, 2026)", href: "https://makeugc.ai/pricing" },
+        { label: "MakeUGC home page (checked Nov 21, 2026)", href: "https://makeugc.ai/" },
+      ],
+    },
+    {
+      slug: "creatify",
+      name: "Creatify",
+      url: "https://creatify.ai",
+      tag: "Product link to ad, free plan",
+      bestFor: "Turning a product page link into ad variations, and trying it free first.",
+      verdict: "Creatify builds ad videos from a product page link, AI avatars and several video models, with team plans and an API, and it has a free plan to start.",
+      entry: { label: "$15/month", note: "Standard: 55 credits a month, or $10/month billed yearly" },
+      entryMakes: "55 credits a month; a credit buys very different amounts per model",
+      feature: "AI avatars plus several video models (avatar count not checked)",
+      input: "A product page link, a script or a prompt",
+      extra: "Not confirmed on the pages we could read",
+      voices: "Not checked",
+      postsTo: [],
+      postsNote: "No direct posting found on the pages we could read",
+      tryIt: "Free plan: 10 credits a month, watermarked exports",
+      strengths: ["Ads from a product page link", "A free plan to try it", "An API for automating ads"],
+      watchOut: "Videos per month depend on the model each credit is spent on, and its site blocks automated checks, so confirm prices there.",
+      sources: [{ label: `Creatify pricing page (${VIA_SEARCH})`, href: "https://creatify.ai/pricing" }],
+    },
+    {
+      slug: "heygen",
+      name: "HeyGen",
+      url: "https://www.heygen.com",
+      tag: "An avatar of yourself, translation",
+      bestFor: "An avatar made from your own footage, and translating a finished ad.",
+      verdict: "HeyGen makes AI avatar videos, including an avatar of yourself, and translates finished videos into other languages. Its free plan is the easiest way on this list to test an avatar.",
+      entry: { label: "$29/month", note: "Creator, per its FAQ: $24/month billed yearly" },
+      entryMakes: "Creator, per its FAQ: 600 credits a month and videos up to 30 minutes",
+      feature: "Stock and photo avatars, plus a custom avatar of you",
+      input: "A script, or your own footage for a custom avatar",
+      extra: "Not confirmed on the pages we could read",
+      voices: "30+ languages on the free plan, per its FAQ",
+      postsTo: [],
+      postsNote: "No direct posting found on the pages we could read",
+      tryIt: "Free plan: 3 videos a month up to 1 minute each, watermarked",
+      strengths: ["A custom avatar of yourself, even on the free plan", "Long videos: up to 30 minutes on Creator", "Translation of finished videos"],
+      watchOut: "Avatars are presenter-style rather than creator-style UGC, and its site blocks automated checks, so confirm prices there.",
+      sources: [{ label: `HeyGen FAQ (${VIA_SEARCH})`, href: "https://www.heygen.com/faq" }],
+    },
+  ],
+  chooser: [
+    { need: `UGC ads with your real product in hand, posted to ${andList(CREATVID.publishTo)}`, pick: "creatvid" },
+    { need: "UGC ads plus organic faceless, 3D character and AI Film videos from one plan", pick: "creatvid" },
+    { need: "A price you can see before you sign up", pick: "creatvid" },
+    { need: "Hundreds of ad variations from a 1,000+ actor library", pick: "arcads" },
+    { need: "Product-in-hand ads exported in 4K", pick: "makeugc" },
+    { need: "Ads from a product page link, free to start", pick: "creatify" },
+    { need: "An avatar of yourself, translated", pick: "heygen" },
+  ],
+};
+
 export const BEST_LISTS: Record<string, BestList> = {
   [BEST_REDDIT_STORY.post]: BEST_REDDIT_STORY,
   [BEST_FACELESS.post]: BEST_FACELESS,
+  [BEST_UGC.post]: BEST_UGC,
 };
 
 export function getBestList(post: string): BestList {

@@ -4,7 +4,7 @@
 # lib/content/assets.ts). Output goes to remotion/blog/out/ (git-ignored);
 # upload its contents to R2 as-is.
 #
-# Usage: bash remotion/blog/render.sh [all|reddit|horror|shorts|hooks|faceless|motivation|niches-2|channel-ideas|ideas-posts|oct-11|true-crime|tiktok|oct-15|oct-16|oct-17|oct-18|oct-21|oct-22|oct-23|oct-25|oct-27|vertical-video|thumbnails|oct-29|oct-30|nov-08|nov-10|nov-11|nov-12|nov-14|nov-14b|nov-15|nov-16|nov-17|nov-17b|nov-17c|nov-21]   (default: all)
+# Usage: bash remotion/blog/render.sh [all|reddit|horror|shorts|hooks|faceless|motivation|niches-2|channel-ideas|ideas-posts|oct-11|true-crime|tiktok|oct-15|oct-16|oct-17|oct-18|oct-21|oct-22|oct-23|oct-25|oct-27|vertical-video|thumbnails|oct-29|oct-30|nov-08|nov-10|nov-11|nov-12|nov-14|nov-14b|nov-15|nov-16|nov-17|nov-17b|nov-17c|nov-21|nov-21b]   (default: all)
 # Needs internet (fonts, the R2 gameplay clip) and ImageMagick `convert`.
 set -euo pipefail
 
@@ -581,6 +581,20 @@ if [[ "$WHAT" == all || "$WHAT" == nov-21 ]]; then
     convert "$TMP/g21.png" -resize 540x -quality "$q" "$B21/creatvid-gameplay.webp"
     if (( $(stat -c%s "$B21/creatvid-gameplay.webp") <= 61440 )); then break; fi
   done
+fi
+
+if [[ "$WHAT" == all || "$WHAT" == nov-21b ]]; then
+  # Day 2 of the 2026-11-21 sprint: /blog/best-ai-ugc-video-generators,
+  # /blog/how-to-make-an-ai-short-film and /blog/best-ai-video-models. Drawn by Remotion only (frame 0 complete).
+  video BestUgcCover "$DEST/blog/best-ai-ugc-video-generators/cover.mp4"
+  poster BestUgcCover 0 "$DEST/blog/best-ai-ugc-video-generators/cover.webp"
+  og_from_cover BestUgcCover 0 "$DEST/og/blog-best-ai-ugc-video-generators.jpg"
+  video ShortFilmCover "$DEST/blog/how-to-make-an-ai-short-film/cover.mp4"
+  poster ShortFilmCover 0 "$DEST/blog/how-to-make-an-ai-short-film/cover.webp"
+  og_from_cover ShortFilmCover 0 "$DEST/og/blog-how-to-make-an-ai-short-film.jpg"
+  video BestModelsCover "$DEST/blog/best-ai-video-models/cover.mp4"
+  poster BestModelsCover 0 "$DEST/blog/best-ai-video-models/cover.webp"
+  og_from_cover BestModelsCover 0 "$DEST/og/blog-best-ai-video-models.jpg"
 fi
 
 find "$DEST" -type f -newer "$ENTRY" -exec ls -lh {} \; 2>/dev/null || find "$DEST" -type f -exec ls -lh {} \;
