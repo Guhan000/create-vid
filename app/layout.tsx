@@ -2,6 +2,7 @@ import { NavigationTiming } from "@/app/components/NavigationTiming";
 import { PageLoadTiming } from "@/app/components/PageLoadTiming";
 import { PostHogIdentity } from "@/app/components/PostHogIdentity";
 import { DEFAULT_OG_IMAGE, SITE_DESCRIPTION, SITE_NAME, SITE_TITLE, SITE_URL } from "@/lib/seo/site";
+import { STALE_ASSET_GUARD_SCRIPT } from "@/lib/stale-deploy";
 import type { Metadata, Viewport } from "next";
 import { Hanken_Grotesk, JetBrains_Mono, Noto_Color_Emoji, Space_Grotesk } from "next/font/google";
 import "./globals.css";
@@ -85,6 +86,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={`${displayFont.variable} ${bodyFont.variable} ${monoFont.variable} ${flagFont.variable}`}>
+      <head>
+        {/* After a deploy, reload once if this page's build CSS/JS no longer exists (lib/stale-deploy.ts). */}
+        <script dangerouslySetInnerHTML={{ __html: STALE_ASSET_GUARD_SCRIPT }} />
+      </head>
       <body className="antialiased">
         <PostHogIdentity />
         <NavigationTiming />
