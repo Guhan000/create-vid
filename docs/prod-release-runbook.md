@@ -147,7 +147,7 @@ Nothing new is **required**. Optional tuning (unset = the tested default):
 | Variable | Default when unset | When to set |
 |---|---|---|
 | `VIDEO_FLUX2_RESOLUTION` | provider default | `"2 MP"` for sharper FLUX 2 images (~+$0.015 per Pro image) |
-| `VIDEO_FLUX2_REFERENCE_PARAM` | `input_images` | `off` routes references to Flux 3 |
+| `VIDEO_FLUX2_REFERENCE_PARAM` | `input_images` | `off` sends no references (FLUX 3 removed 2026-11-22) |
 | `VIDEO_PRO_PROMPT_UPSAMPLER` | `turbo` | `max` to test, `off` to disable |
 | `VIDEO_STORY_SPEAKING_MODEL` | `avatar` | `reference` reverts 3D Story speaking shots |
 | `VIDEO_TRANSITION_SFX_ENABLED` | off | `true` **only after** all 7 sound files are uploaded (Step 4) |

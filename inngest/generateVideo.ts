@@ -95,7 +95,6 @@ import { presenterSpeechTargetDurationSeconds } from "@/lib/video-workflow/prese
 import { NarrationTimingFitError, reconcileNarrationTiming } from "@/lib/video-script/reconcile-narration";
 import { InputAnalysisError } from "@/lib/video-script/analyze-input";
 import { fitPresenterSceneSpeech, PresenterSceneTimingError } from "@/lib/video-script/fit-presenter-scene";
-import { continuesPreviousVisual } from "@/lib/scene-images/continuity";
 import { isCharacterStoryPayload } from "@/lib/character-story/settings";
 import { storyClipJobs, storySceneSpans } from "@/lib/character-story/timing";
 import { storyCastLine, storySheetUrls, storyShotFor } from "@/lib/character-story/plan-helpers";
@@ -1034,7 +1033,7 @@ export default inngest.createFunction(
                 ),
               ]
         : await (async () => {
-            const generateImage = (scene: VideoScriptPack["scenes"][number], referenceImages?: string[]) => {
+            const generateImage = (scene: VideoScriptPack["scenes"][number]) => {
               const sceneIdPadded = String(scene.index).padStart(2, "0");
               const sceneImageQuality =
                 generationMode === "full_ai"
@@ -1051,7 +1050,6 @@ export default inngest.createFunction(
                       prompt: composeStyledImagePrompt(scene.imagePrompt, videoStyle),
                       aspectRatio: aspect,
                       imageQuality: sceneImageQuality,
-                      referenceImages,
                       ...(pipelineVersion === 2 ? { pipelineVersion: 2 as const } : {}),
                     });
                   } catch (error) {
@@ -1064,17 +1062,7 @@ export default inngest.createFunction(
                 },
               );
             };
-            if (process.env.VIDEO_FLUX3_CONTINUITY_ENABLED !== "true" ||
-              !scriptResult.scenes.some((scene) => continuesPreviousVisual(scriptResult, scene.index))) {
-              return inReplicateBatches(scriptResult.scenes, (scene) => generateImage(scene));
-            }
-            const images: SceneImageResult[] = [];
-            for (const scene of scriptResult.scenes) {
-              const previous = images.at(-1);
-              images.push(await generateImage(scene,
-                previous && continuesPreviousVisual(scriptResult, scene.index) ? [previous.imageUrl] : undefined));
-            }
-            return images;
+            return inReplicateBatches(scriptResult.scenes, (scene) => generateImage(scene));
           })();
 
     // ─── 5. Persist scenes + transition to 'rendering' ────────────────────

@@ -136,34 +136,28 @@ export async function generateAndPersistSceneImage(params: {
   fluxResolution?: string;
 }, qualityAttempt = 0): Promise<SceneImageResult> {
   const outputFormat = params.outputFormat ?? DEFAULT_OUTPUT_FORMAT;
+  // Fixed tiers, no env override: Low = FLUX Schnell, High = FLUX 2 Pro,
+  // Ultra = FLUX 2 Max. Explicit model requests (anchors, AI Film, 3D, UGC) keep theirs.
   let modelId =
     params.imageModelId ?? imageQualityToFluxModel(params.imageQuality ?? "low");
-  if (!params.imageModelId && params.imageQuality === "ultra_high"
-    && process.env.VIDEO_FLUX3_PREMIUM_ENABLED === "true") modelId = "black-forest-labs/flux-3-image";
-  // Explicit references go to Flux 3 (any pipeline) or, in v2, to a FLUX 2
-  // tier through its input_images (3D Story keyframes with character sheets).
-  let references = params.imageModelId === "black-forest-labs/flux-3-image"
-    || (params.pipelineVersion === 2 && params.imageModelId && params.referenceImages?.length && fluxReferenceParam(params.imageModelId))
+  // Explicit references go, in v2, to a FLUX 2 tier through its input_images
+  // (3D Story keyframes with character sheets).
+  let references = params.pipelineVersion === 2 && params.imageModelId && params.referenceImages?.length && fluxReferenceParam(params.imageModelId)
     ? params.referenceImages : undefined;
   let prompt = params.prompt;
-  // Explicit model requests (including anchor preparation and talking characters)
-  // retain their existing routing. Only faceless pipeline calls omit imageModelId.
-  const legacyContinuity = process.env.VIDEO_FLUX3_CONTINUITY_ENABLED === "true";
-  if (!params.imageModelId && (legacyContinuity || params.pipelineVersion === 2)) {
+  // v2 faceless continuity: only a tier that takes reference images (FLUX 2
+  // Pro/Max) is conditioned on the character sheet. FLUX Schnell (Low) has no
+  // reference input, so it keeps its own model and skips the sheet.
+  if (!params.imageModelId && params.pipelineVersion === 2 && fluxReferenceParam(modelId)) {
     const { data, error } = await createAdminClient().from("video_generations")
       .select("generator_family, video_type, visual_anchor, production_plan, edit_decision_list")
       .eq("id", params.generationId).eq("user_id", params.userId).single();
     if (error || !data) throw new Error("Could not load visual continuity anchor.");
-    // v2 without the legacy flag: a story with no recurring subject has no sheet.
-    const sheetOptional = !legacyContinuity;
+    // A story with no recurring subject has no sheet.
     if (data.generator_family === "faceless" && ["moving", "full_ai"].includes(data.video_type ?? "")
-      && (data.visual_anchor || !sheetOptional)) {
-      if (!data.visual_anchor) throw new Error("Visual anchor must be prepared before scene images.");
+      && data.visual_anchor) {
       if (process.env.VIDEO_VISUAL_QA_ENABLED === "true" && data.visual_anchor.reviewStatus !== "approved") throw new Error("Visual continuity anchor has not passed quality review.");
       if (params.sceneIndex === 1 && data.visual_anchor.reuseAsFirstScene !== false) return data.visual_anchor.image;
-      // v2 keeps the chosen FLUX 2 tier (references via input_images, unless
-      // VIDEO_FLUX2_REFERENCE_PARAM=off); otherwise Flux 3 carries the reference.
-      modelId = sheetOptional && fluxReferenceParam(modelId) ? modelId : "black-forest-labs/flux-3-image";
       const subject = data.production_plan?.shots.find((shot) => shot.index === params.sceneIndex)?.subject.trim().toLocaleLowerCase("en");
       const useAnchor = !data.edit_decision_list || !data.visual_anchor.referenceSubject ||
         subject === data.visual_anchor.referenceSubject.toLocaleLowerCase("en");

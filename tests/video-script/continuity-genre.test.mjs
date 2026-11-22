@@ -54,7 +54,6 @@ const generator = await loadScriptModule("lib/video-script/generate-script-pack.
 const originalFetch = globalThis.fetch;
 globalThis.fetch = async () => { throw new Error("Network is forbidden in offline tests."); };
 process.env.OPENAI_API_KEY ||= "test-key";
-delete process.env.VIDEO_FLUX3_CONTINUITY_ENABLED;
 delete process.env.VIDEO_SCRIPT_PLANNING_ENABLED;
 
 const cases = [];
@@ -76,16 +75,16 @@ test("pro reference input: sheet as reference, scene image opens, next image clo
   assert.throws(() => pruna.buildPVideo2ProReferenceInput({ prompt: "p", firstFrameUrl: "http://e/1.png", referenceImageUrls: ["https://e/s.png"],
     durationSeconds: 5, aspect: "9:16" }), /HTTPS/);
 });
-test("FLUX 2 references default to input_images (live schema); off routes to Flux 3", () => {
+test("FLUX 2 references default to input_images (live schema); off sends none", () => {
   const params = { prompt: "x", aspectRatio: "9:16", outputFormat: "webp", referenceImages: ["https://e/s.png"] };
   assert.deepEqual(buildFluxInput({ ...params, modelId: "black-forest-labs/flux-2-pro", env: {} }).input_images, ["https://e/s.png"]);
-  assert.throws(() => buildFluxInput({ ...params, modelId: "black-forest-labs/flux-2-pro", env: { VIDEO_FLUX2_REFERENCE_PARAM: "off" } }), /Flux 3/);
+  assert.throws(() => buildFluxInput({ ...params, modelId: "black-forest-labs/flux-2-pro", env: { VIDEO_FLUX2_REFERENCE_PARAM: "off" } }), /FLUX 2 Pro or FLUX 2 Max/);
   assert.equal(fluxReferenceParam("black-forest-labs/flux-2-max", {}), "input_images");
   assert.deepEqual(buildFluxInput({ ...params, modelId: "black-forest-labs/flux-2-max", env: { VIDEO_FLUX2_REFERENCE_PARAM: "input_images" } }),
     { prompt: "x", aspect_ratio: "9:16", output_format: "webp", input_images: ["https://e/s.png"] });
   assert.equal(fluxReferenceParam("black-forest-labs/flux-2-pro", { VIDEO_FLUX2_REFERENCE_PARAM: "bad name!" }), null);
   assert.equal(fluxReferenceParam("black-forest-labs/flux-schnell", { VIDEO_FLUX2_REFERENCE_PARAM: "input_images" }), null);
-  assert.deepEqual(buildFluxInput({ ...params, modelId: "black-forest-labs/flux-3-image" }).images, ["https://e/s.png"]);
+  assert.throws(() => buildFluxInput({ ...params, modelId: "black-forest-labs/flux-schnell" }), /FLUX 2 Pro or FLUX 2 Max/);
 });
 const faceless = (extra) => ({ user_id: "u", generator_family: "faceless", video_type: "full_ai", aspect: "9:16", video_style: null,
   scenes: [{ index: 1, imagePrompt: "The keeper climbs the stairs." }], production_plan: null, edit_decision_list: null,

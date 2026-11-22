@@ -42,7 +42,8 @@ export const IMAGE_PRICE: Record<string, { base: number; perExtraMegapixel: numb
   "black-forest-labs/flux-dev": { base: 0.025, perExtraMegapixel: 0 },
   "black-forest-labs/flux-2-pro": { base: 0.03, perExtraMegapixel: 0.015 },
   "black-forest-labs/flux-2-max": { base: 0.07, perExtraMegapixel: 0.03 },
-  // No public Replicate price confirmed; budgeted like FLUX 2 Max at 2MP.
+  // No longer generated (removed 2026-11-22). Kept only so cost reports for
+  // videos made before then still price their FLUX 3 images.
   "black-forest-labs/flux-3-image": { base: 0.1, perExtraMegapixel: 0 },
 };
 

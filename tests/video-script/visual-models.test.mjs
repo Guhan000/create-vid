@@ -113,14 +113,13 @@ const test = (name, run) => cases.push({ name, run });
 const imageParams = { userId: "user", generationId: "generation", sceneIndex: 2, prompt: "A rider checks the bicycle", aspectRatio: "9:16", imageQuality: "high" };
 const videoParams = { userId: "user", generationId: "generation", sceneIndex: 1, imageUrl: "https://stored.example/first.webp", prompt: "A rider checks the wheel", videoStyle: null, durationSeconds: 6, resolution: "720p" };
 
-test("Flux 3 uses its own schema without unsupported legacy parameters", () => {
-  const input = buildFluxInput({ modelId: "black-forest-labs/flux-3-image", prompt: "scene", aspectRatio: "9:16", outputFormat: "webp", seed: 42, referenceImages: ["https://stored.example/anchor.webp"] });
-  assert.deepEqual(input.images, ["https://stored.example/anchor.webp"]);
-  assert.equal(input.grounding, false); assert.equal(input.resolution, "2k");
-  for (const key of ["seed", "num_inference_steps", "go_fast"]) assert.ok(!(key in input));
-  // FLUX 2 takes references as input_images unless explicitly turned off.
-  assert.throws(() => buildFluxInput({ modelId: "black-forest-labs/flux-2-pro", referenceImages: input.images, env: { VIDEO_FLUX2_REFERENCE_PARAM: "off" } }));
-  assert.throws(() => buildFluxInput({ modelId: "black-forest-labs/flux-3-image", referenceImages: Array(11).fill(input.images[0]) }));
+test("FLUX inputs: references only go to FLUX 2 Pro/Max (no FLUX 3 model)", () => {
+  const images = ["https://stored.example/anchor.webp"];
+  assert.deepEqual(buildFluxInput({ modelId: "black-forest-labs/flux-2-pro", prompt: "scene", aspectRatio: "9:16", outputFormat: "webp", seed: 42, referenceImages: images, env: {} }).input_images, images);
+  // FLUX Schnell has no reference input; FLUX 2 with references turned off neither.
+  assert.throws(() => buildFluxInput({ modelId: "black-forest-labs/flux-schnell", prompt: "scene", aspectRatio: "9:16", outputFormat: "webp", referenceImages: images }), /FLUX 2 Pro or FLUX 2 Max/);
+  assert.throws(() => buildFluxInput({ modelId: "black-forest-labs/flux-2-pro", referenceImages: images, env: { VIDEO_FLUX2_REFERENCE_PARAM: "off" } }));
+  assert.throws(() => buildFluxInput({ modelId: "black-forest-labs/flux-2-max", referenceImages: Array(11).fill(images[0]) }));
 });
 test("legacy still tiers remain unchanged when flags are off", async () => {
   for (const [quality, model] of [["low", "flux-schnell"], ["high", "flux-2-pro"], ["ultra_high", "flux-2-max"]]) {
@@ -195,63 +194,66 @@ test("image transport failures identify create, download and storage stages", as
   }
   failTransportAt = null;
 });
-test("premium candidate does not override draft, standard or explicit avatar models", async () => {
+test("old FLUX 3 env flags no longer change any tier or explicit model", async () => {
   process.env.VIDEO_FLUX3_PREMIUM_ENABLED = "true";
-  assert.equal((await generateAndPersistSceneImage({ ...imageParams, imageQuality: "ultra_high" })).modelId, "black-forest-labs/flux-3-image");
-  assert.equal((await generateAndPersistSceneImage(imageParams)).modelId, "black-forest-labs/flux-2-pro");
+  process.env.VIDEO_FLUX3_CONTINUITY_ENABLED = "true";
+  for (const pipelineVersion of [1, 2]) {
+    for (const [quality, model] of [["low", "flux-schnell"], ["high", "flux-2-pro"], ["ultra_high", "flux-2-max"]]) {
+      assert.equal((await generateAndPersistSceneImage({ ...imageParams, imageQuality: quality, pipelineVersion })).modelId, `black-forest-labs/${model}`);
+    }
+  }
   assert.equal((await generateAndPersistSceneImage({ ...imageParams, imageModelId: "black-forest-labs/flux-2-max" })).modelId, "black-forest-labs/flux-2-max");
+  await prepareVisualAnchor("generation"); // v1 row: no anchor at all
+  assert.ok(requests.every((request) => !/flux-3/.test(request.url)));
+  assert.equal(row.visual_anchor, null);
 });
-test("continuity prepares one durable anchor then conditions subsequent scenes", async () => {
-  process.env.VIDEO_FLUX3_CONTINUITY_ENABLED = "true";
+const v2Row = (extra) => Object.assign(row, { pipeline_version: 2, recurring_subject: "a rider in a red coat", image_quality: "high", ...extra });
+test("v2 Moving image Low: no character sheet, scene images stay on Schnell without references", async () => {
+  v2Row({ image_quality: "low" });
   await prepareVisualAnchor("generation");
-  assert.equal(requests.length, 1);
-  assert.equal(row.visual_anchor.reviewStatus, "pending");
-  assert.match(row.visual_anchor.image.objectKey, /anchor-prediction-1\.webp$/);
-  await prepareVisualAnchor("generation");
-  const first = await generateAndPersistSceneImage({ ...imageParams, sceneIndex: 1 });
-  assert.equal(requests.length, 1);
-  assert.equal(first.imageUrl, row.visual_anchor.image.imageUrl);
-  const second = await generateAndPersistSceneImage(imageParams);
-  assert.deepEqual(requests[1].input.images, [first.imageUrl]);
-  assert.match(second.prompt, /preserve recurring identity/);
-  await generateAndPersistSceneImage({ ...imageParams, sceneIndex: 3, referenceImages: [second.imageUrl] });
-  assert.deepEqual(requests[2].input.images, [first.imageUrl, second.imageUrl]);
-  assert.equal(uploads.length, 3);
-});
-test("a recurring subject absent from the opening gets its own anchor", async () => {
-  process.env.VIDEO_FLUX3_CONTINUITY_ENABLED = "true";
-  row.edit_decision_list = { version: 1 };
-  row.production_plan = { story: { visualBible: "A recurring rider in a red coat." }, shots: [
-    { index: 1, subject: "City skyline", location: "City" },
-    { index: 2, subject: "Rider", location: "Workshop" },
-    { index: 3, subject: "Rider", location: "Road" },
-  ] };
-  await prepareVisualAnchor("generation");
-  assert.equal(row.visual_anchor.reuseAsFirstScene, false);
-  assert.equal(row.visual_anchor.referenceSubject, "Rider");
-  const opening = await generateAndPersistSceneImage({ ...imageParams, sceneIndex: 1 });
-  assert.notEqual(opening.imageUrl, row.visual_anchor.image.imageUrl);
-  assert.deepEqual(requests[1].input.images, []);
-  await generateAndPersistSceneImage({ ...imageParams, sceneIndex: 2 });
-  assert.deepEqual(requests[2].input.images, [row.visual_anchor.image.imageUrl]);
-});
-test("missing anchors fail closed rather than silently losing continuity", async () => {
-  process.env.VIDEO_FLUX3_CONTINUITY_ENABLED = "true";
-  await assert.rejects(generateAndPersistSceneImage(imageParams), /prepared/);
   assert.equal(requests.length, 0);
+  assert.equal(row.visual_anchor, null);
+  // Even with a sheet already on the row (an older job), Low keeps Schnell and sends no references.
+  row.visual_anchor = { version: 1, image: { imageUrl: "https://stored.example/sheet.webp" }, visualBible: "Red coat.", referenceSubject: "a rider in a red coat", reuseAsFirstScene: false, reviewStatus: "pending" };
+  for (const sceneIndex of [1, 2]) {
+    const image = await generateAndPersistSceneImage({ ...imageParams, sceneIndex, imageQuality: "low", pipelineVersion: 2 });
+    assert.equal(image.modelId, "black-forest-labs/flux-schnell");
+  }
+  assert.ok(requests.every((request) => /flux-schnell/.test(request.url) && !("input_images" in request.input) && !("images" in request.input)));
+});
+test("v2 Moving image High/Ultra: FLUX 2 Max sheet, scenes keep their tier and use it via input_images", async () => {
+  for (const [quality, model] of [["high", "flux-2-pro"], ["ultra_high", "flux-2-max"]]) {
+    requests = []; row.visual_anchor = null;
+    v2Row({ image_quality: quality });
+    await prepareVisualAnchor("generation");
+    assert.equal(requests.length, 1);
+    assert.match(requests[0].url, /flux-2-max/);
+    const sheetUrl = row.visual_anchor.image.imageUrl;
+    const opening = await generateAndPersistSceneImage({ ...imageParams, sceneIndex: 1, imageQuality: quality, pipelineVersion: 2 });
+    assert.notEqual(opening.imageUrl, sheetUrl, "a sheet is never reused as scene 1");
+    const second = await generateAndPersistSceneImage({ ...imageParams, imageQuality: quality, pipelineVersion: 2 });
+    assert.equal(second.modelId, `black-forest-labs/${model}`);
+    assert.deepEqual(requests[2].input.input_images, [sheetUrl]);
+    assert.match(second.prompt, /preserve recurring identity/);
+    assert.ok(requests.every((request) => !/flux-3/.test(request.url)));
+  }
+});
+test("v2 AI Scenes always gets the sheet (its reference clips use it too)", async () => {
+  v2Row({ video_type: "full_ai", image_quality: null });
+  await prepareVisualAnchor("generation");
+  assert.equal(requests.length, 1);
+  assert.match(requests[0].url, /flux-2-max/);
 });
 test("concurrent preparations cannot overwrite the winning anchor or its bytes", async () => {
-  process.env.VIDEO_FLUX3_CONTINUITY_ENABLED = "true";
+  v2Row();
   await Promise.all([prepareVisualAnchor("generation"), prepareVisualAnchor("generation")]);
   assert.equal(uploads.length, 2);
   assert.notEqual(uploads[0].objectKey, uploads[1].objectKey);
   assert.equal(row.visual_anchor.image.objectKey, uploads[0].objectKey);
-  const reused = await generateAndPersistSceneImage({ ...imageParams, sceneIndex: 1 });
-  assert.equal(reused.objectKey, uploads[0].objectKey);
 });
-test("continuity excludes avatar and stock workflows", async () => {
-  process.env.VIDEO_FLUX3_CONTINUITY_ENABLED = "true";
-  row.generator_family = "avatar"; await prepareVisualAnchor("generation");
+test("continuity excludes v1, avatar and stock workflows", async () => {
+  await prepareVisualAnchor("generation"); // v1
+  v2Row({ generator_family: "avatar" }); await prepareVisualAnchor("generation");
   row.generator_family = "faceless"; row.video_type = "stock"; await prepareVisualAnchor("generation");
   assert.equal(requests.length, 0);
 });
@@ -339,7 +341,7 @@ test("visual-anchor migration leaves old rows nullable and rejects malformed met
 
 test("visual QA approves anchors and persists model-derived focal points", async () => {
   process.env.VIDEO_VISUAL_QA_ENABLED = "true";
-  process.env.VIDEO_FLUX3_CONTINUITY_ENABLED = "true";
+  v2Row();
   await prepareVisualAnchor("generation");
   assert.equal(row.visual_anchor.reviewStatus, "approved");
   assert.deepEqual(row.visual_anchor.image.qualityReview.focalPoint, { x: 0.3, y: 0.4 });

@@ -92,7 +92,10 @@ they have no transition points until Phase 3 (single take + separate audio).
 - **Scene images** are conditioned on the sheet:
   - Default: on the chosen FLUX 2 tier via `input_images` (max 8; Replicate
     schema checked 2026-11-01).
-  - `VIDEO_FLUX2_REFERENCE_PARAM=off` routes the references to Flux 3 instead.
+  - `VIDEO_FLUX2_REFERENCE_PARAM=off` sends no references (scene images keep
+    their tier, unconditioned).
+  - Moving image Low (FLUX Schnell) takes no references, so it gets no sheet.
+  - FLUX 3 is not used anywhere (removed 2026-11-22).
 - **Full AI clips** showing the subject use `prunaai/p-video-2-pro-reference`
   (768p, cost mode): the scene image opens the clip and the sheet carries
   identity. The next scene's image closes the clip when the shot plan connects
@@ -173,7 +176,6 @@ they have no transition points until Phase 3 (single take + separate audio).
   - **Verified:**
     - Pro Avatar: voice/language enums, 768p/1080p, prompt_upsampling.
     - Upscale: 1080p, at most 1,200 frames, so clips of up to 15s are safe.
-    - Flux 3: `images`, `2k`.
     - FLUX 2: `input_images`, "N MP".
 - **Kept by design:**
   - A slightly short clip slows to no less than 0.9× and then holds its last
