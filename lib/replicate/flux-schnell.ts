@@ -17,15 +17,12 @@ import { providerHttpError } from "@/lib/video-workflow/errors";
  */
 
 export type FluxImageModelId =
-  | "black-forest-labs/flux-3-image"
   | "black-forest-labs/flux-schnell"
   | "black-forest-labs/flux-dev"
   | "black-forest-labs/flux-2-pro"
   | "black-forest-labs/flux-2-max";
 
 const FLUX_MODEL_ENDPOINTS: Record<FluxImageModelId, string> = {
-  "black-forest-labs/flux-3-image":
-    "https://api.replicate.com/v1/models/black-forest-labs/flux-3-image/predictions",
   "black-forest-labs/flux-schnell":
     "https://api.replicate.com/v1/models/black-forest-labs/flux-schnell/predictions",
   "black-forest-labs/flux-dev":
@@ -135,15 +132,15 @@ export async function generateFluxImageUrl(params: {
   /** FLUX 2 only: output size (e.g. "2 MP") for this call; absent = the env default, as before. */
   resolution?: string;
   /**
-   * Per-call wait budget (queue + run). Absent = the model default (90s; 180s
-   * for Flux 3), unchanged. UGC product frames (2 MP, 3–4 references) need more.
+   * Per-call wait budget (queue + run). Absent = the model default (90s),
+   * unchanged. UGC product frames (2 MP, 3–4 references) need more.
    */
   maxWaitMs?: number;
 }): Promise<{ imageUrl: string; predictionId: string; modelId: FluxImageModelId }> {
   const token = getApiToken();
   const outputFormat: FluxOutputFormat = params.outputFormat ?? "webp";
   const endpoint = FLUX_MODEL_ENDPOINTS[params.modelId];
-  const timeoutMs = params.maxWaitMs ?? (params.modelId === "black-forest-labs/flux-3-image" ? 180_000 : MAX_TOTAL_WAIT_MS);
+  const timeoutMs = params.maxWaitMs ?? MAX_TOTAL_WAIT_MS;
   const deadline = AbortSignal.timeout(timeoutMs);
   const signal = params.signal ? AbortSignal.any([params.signal, deadline]) : deadline;
 
@@ -235,7 +232,8 @@ export async function generateFluxImageUrl(params: {
 /**
  * FLUX 2 Pro/Max take reference images as `input_images` (max 8; Replicate
  * schema checked 2026-11-01). VIDEO_FLUX2_REFERENCE_PARAM overrides the name;
- * "off" routes references to Flux 3 instead.
+ * "off" sends no references (faceless scene images then skip them). FLUX
+ * Schnell never takes references.
  */
 export const FLUX2_REFERENCE_PARAM_DEFAULT = "input_images";
 
@@ -266,8 +264,8 @@ export function buildFluxInput(params: {
   if ((params.referenceImages?.length ?? 0) > 10) throw new Error("Flux supports at most ten reference images.");
   if (params.referenceImages?.some((url) => !url.startsWith("https://"))) throw new Error("Reference images must use HTTPS.");
   const flux2ReferenceParam = fluxReferenceParam(params.modelId, params.env);
-  if (params.referenceImages?.length && params.modelId !== "black-forest-labs/flux-3-image" && !flux2ReferenceParam) {
-    throw new Error("Reference conditioning requires the Flux 3 image adapter.");
+  if (params.referenceImages?.length && !flux2ReferenceParam) {
+    throw new Error("Reference images need FLUX 2 Pro or FLUX 2 Max (with VIDEO_FLUX2_REFERENCE_PARAM not off).");
   }
   const base = {
     prompt: params.prompt,
@@ -275,13 +273,6 @@ export function buildFluxInput(params: {
     output_format: params.outputFormat,
     ...(typeof params.seed === "number" ? { seed: params.seed } : {}),
   };
-
-  if (params.modelId === "black-forest-labs/flux-3-image") {
-    // Flux 3's image schema differs from Schnell/Flux 2; do not send unsupported seed fields.
-    return { prompt: params.prompt, aspect_ratio: params.aspectRatio,
-      output_format: params.outputFormat, images: params.referenceImages ?? [],
-      resolution: "2k", grounding: false, safety_tolerance: 2, output_quality: 90 };
-  }
 
   if (params.modelId !== "black-forest-labs/flux-schnell") {
     // Pipeline v2 sharpness: FLUX 2 Pro/Max at ~2MP. Opt-in because the exact

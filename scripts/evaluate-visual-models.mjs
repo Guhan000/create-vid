@@ -9,21 +9,20 @@ const candidates = {
   "flux-schnell": "black-forest-labs/flux-schnell",
   "flux-2-pro": "black-forest-labs/flux-2-pro",
   "flux-2-max": "black-forest-labs/flux-2-max",
-  "flux-3-image": "black-forest-labs/flux-3-image",
   "p-video": "prunaai/p-video",
   "p-video-2": "prunaai/p-video-2",
 };
 if (!process.argv.includes("--live")) {
   console.log(JSON.stringify({ mode: "offline-inventory", candidates,
     review: ["identity", "wardrobe/product consistency", "action relevance", "crop safety", "hands/anatomy", "text/watermark artifacts", "motion", "usable seconds", "latency", "cost"],
-    note: "No provider calls. --live requires --model, --prompt and REPLICATE_API_TOKEN. Video requires --image. Flux 3 optionally accepts --reference. Output URLs expire; save evaluation artifacts securely." }, null, 2));
+    note: "No provider calls. --live requires --model, --prompt and REPLICATE_API_TOKEN. Video requires --image. FLUX 2 Pro / Max optionally accept --reference. Output URLs expire; save evaluation artifacts securely." }, null, 2));
 } else {
   const key = option("model"), modelId = candidates[key], prompt = option("prompt");
   if (!modelId || !prompt || !process.env.REPLICATE_API_TOKEN) throw new Error("Provide a supported --model, --prompt and REPLICATE_API_TOKEN. Live evaluations incur charges.");
   const video = modelId.startsWith("prunaai/");
   const reference = option("reference"), image = option("image"), ending = option("last-frame");
   for (const url of [reference, image, ending].filter(Boolean)) if (new URL(url).protocol !== "https:") throw new Error("Images must use HTTPS.");
-  if (reference && key !== "flux-3-image") throw new Error("--reference is only supported for Flux 3 Image.");
+  if (reference && key !== "flux-2-pro" && key !== "flux-2-max") throw new Error("--reference is only supported for FLUX 2 Pro / Max.");
   if (video && !image) throw new Error("Video evaluation requires --image (an approved anchor URL).");
   const duration = Number(option("duration") ?? 6);
   const aspect = option("aspect") ?? "9:16";

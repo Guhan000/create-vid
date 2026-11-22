@@ -89,6 +89,7 @@ export function computeProviderCost(input: ProviderCostInput): ProviderCostRepor
     lines.push({
       key: "image", model, quantity: group.count, unit: "image",
       unitPrice: money(group.cost / group.count), costUsd: money(group.cost),
+      // FLUX 3 (older videos only) never had a confirmed public price.
       estimated: model === "black-forest-labs/flux-3-image" || !IMAGE_PRICE[model],
     });
   }

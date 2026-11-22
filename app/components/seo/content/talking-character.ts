@@ -94,7 +94,7 @@ export const TALKING_CHARACTER_PAGE: ModePageContent = {
       { sample: SHOWCASE.hero.character, shape: "9:16", caption: "Talking animal" },
       { sample: SHOWCASE.useCases.coaches, shape: "9:16", caption: "Talking object · Coaching tip" },
       { sample: SHOWCASE.modes.character, shape: "1:1", caption: "Talking food · Nutrition, 1:1" },
-      { sample: SHOWCASE.results.kids, shape: "1:1", caption: "Kids explainer · 1:1" },
+      { sample: SHOWCASE.results.kids, shape: "1:1", caption: "Explainer · 1:1" },
       { sample: SHOWCASE.home.character, shape: "9:14", caption: "Talking plant · Science" },
     ],
   },

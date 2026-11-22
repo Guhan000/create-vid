@@ -58,7 +58,7 @@ export const SHOWCASE = {
     history: clip("landing/results/res-history", "AI Scenes result: a history story"),
     skincare: clip("landing/results/res-skincare", "UGC result: a skincare ad"),
     gameplay: clip("landing/results/res-gameplay", "Gameplay result: a Reddit story"),
-    kids: clip("landing/results/res-kids", "3D Character result: a kids explainer"),
+    kids: clip("landing/results/res-kids", "3D Character result: an explainer video"),
     film: clip("landing/results/res-film", "AI Film result: a Halloween sketch"),
     aiClip: clip("landing/results/res-clip", "AI Clip result: a trend hook"),
   },
