@@ -30,14 +30,14 @@ type Slide = {
 };
 
 const SLIDES: readonly Slide[] = [
-  { id: "ai-scenes", mode: "AI Scenes", niche: "History story", sample: SHOWCASE.hero.aiScenes, createPath: "/dashboard/create/faceless", cta: "Make an AI Scenes video" },
+  { id: "ai-scenes", mode: "Faceless Videos", niche: "History story", sample: SHOWCASE.hero.aiScenes, createPath: "/dashboard/create/faceless", cta: "Make a faceless video" },
   { id: "ugc", mode: "UGC", niche: "Product ad", sample: SHOWCASE.hero.ugc, createPath: "/dashboard/create/ugc", cta: "Make a UGC ad" },
   { id: "3d-character", mode: "3D Character", niche: "Explainer", sample: SHOWCASE.hero.character, createPath: "/dashboard/create/3d-character", cta: "Make a 3D character video" },
   { id: "ai-film", mode: "AI Film", niche: "Short film", sample: SHOWCASE.hero.film, createPath: "/dashboard/create/ai-film", cta: "Make an AI film" },
   { id: "ai-clip", mode: "AI Clip", niche: "Seedance · Kling · Wan · Grok", sample: SHOWCASE.hero.aiClip, createPath: "/dashboard/create/ai-clip", cta: "Make an AI clip" },
   { id: "product-ad", mode: "AI Clip", niche: "Product ad", sample: SHOWCASE.hero.productAd, createPath: "/dashboard/create/ai-clip", cta: "Make an AI product ad" },
   { id: "stock", mode: "Stock footage", niche: "Facts & travel", sample: SHOWCASE.hero.stock, createPath: "/dashboard/create/faceless", cta: "Make a stock footage video" },
-  { id: "moving", mode: "Moving image", niche: "Lore & mystery", sample: SHOWCASE.hero.moving, createPath: "/dashboard/create/faceless", cta: "Make a moving image video" },
+  { id: "moving", mode: "Faceless Videos", niche: "Lore & mystery", sample: SHOWCASE.hero.moving, createPath: "/dashboard/create/faceless", cta: "Make a faceless video" },
 ];
 
 /** How long a slide stays before turning: muted clips are short loops; with sound on, let it play. */
@@ -288,9 +288,9 @@ export function HeroCarousel(): React.ReactElement {
 
       {/* Center caption + controls */}
       <div className="relative mt-6 flex flex-col items-center gap-3 sm:mt-8">
-        <p aria-live="polite" className="text-center">
-          <span className="font-display text-section font-semibold tracking-tight text-cv-text-primary">{active.mode}</span>
-          <span className="text-body text-cv-text-tertiary"> · {active.niche}</span>
+        {/* Mode name stays for screen readers only; the button names the mode visually. */}
+        <p aria-live="polite" className="sr-only">
+          {active.mode} · {active.niche}
         </p>
         <div className="flex items-center gap-2">
           <button

@@ -53,11 +53,11 @@ const FOCUS: Record<Focus, string> = {
 const TYPES = {
   aiScenes: {
     id: "ai-scenes",
-    name: "AI Scenes",
+    name: "Faceless Videos",
     kicker: "Faceless · Viral stories",
     sample: SHOWCASE.modes.aiScenes,
     createPath: "/dashboard/create/faceless",
-    cta: "Create an AI Scenes video",
+    cta: "Create a faceless video",
   },
   film: {
     id: "ai-film",
@@ -89,11 +89,11 @@ const TYPES = {
   },
   moving: {
     id: "moving",
-    name: "Moving image",
+    name: "Faceless Videos",
     kicker: "Faceless · Mystery and lore",
     sample: SHOWCASE.modes.moving,
     createPath: "/dashboard/create/faceless",
-    cta: "Create a moving image video",
+    cta: "Create a faceless video",
   },
   character: {
     id: "3d-character",
