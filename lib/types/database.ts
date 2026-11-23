@@ -633,6 +633,13 @@ export type BillingPlanChangeRow = {
 };
 type BillingWebhookRow = { provider: string; event_id: string; event_type: string; processed_at: string };
 type BillingReversalRow = { provider: string; payment_id: string; reason: string; created_at: string };
+/** One-time credit top-up checkout and its grant (service role writes; owner reads). */
+export type BillingTopupStatus = "pending" | "superseded" | "closed" | "granted" | "reversed";
+export type BillingTopupRow = {
+  id: string; provider: string; user_id: string; quantity: number; credits: number; amount_cents: number;
+  status: BillingTopupStatus; session_id: string | null; checkout_url: string | null; payment_id: string | null;
+  clawed_back: number | null; created_at: string; expires_at: string; granted_at: string | null; reversed_at: string | null;
+};
 export type VideoAssetReviewRow = {
   generation_id: string; user_id: string; asset_id: string; scene_index: number; asset_url: string;
   review: import("@/lib/video-quality/visual-review").VisualReview; created_at: string;
@@ -678,6 +685,7 @@ export type Database = {
       billing_plan_changes: BillingTable<BillingPlanChangeRow, "id" | "status" | "payment_id" | "payment_url" | "expires_at" | "created_at" | "applied_at" | "provider_period_start" | "provider_period_end">;
       billing_webhook_events: BillingTable<BillingWebhookRow, "processed_at">;
       billing_payment_reversals: BillingTable<BillingReversalRow, "created_at">;
+      billing_topups: BillingTable<BillingTopupRow, "id" | "status" | "session_id" | "checkout_url" | "payment_id" | "clawed_back" | "created_at" | "expires_at" | "granted_at" | "reversed_at">;
       billing_paid_terms: {
         Row: BillingPaidTermRow;
         Insert: Omit<BillingPaidTermRow, "id" | "created_at" | "revoked_at" | "credit_schedule"> & Partial<Pick<BillingPaidTermRow, "id" | "created_at" | "revoked_at" | "credit_schedule">>;
@@ -755,6 +763,12 @@ export type Database = {
       begin_billing_checkout: { Args: { p_provider: string; p_user_id: string; p_product_id: string }; Returns: BillingCheckoutRow };
       apply_provider_paid_term: { Args: { p_user_id: string; p_provider: string; p_payment_reference: string; p_plan_id: string; p_interval: string; p_starts_at: string; p_ends_at: string }; Returns: string | null };
       reverse_provider_payment: { Args: { p_provider: string; p_payment_id: string; p_reason: string }; Returns: undefined };
+      get_topup_state: { Args: { p_user_id: string }; Returns: Json };
+      begin_topup_checkout: { Args: { p_provider: string; p_user_id: string; p_quantity: number }; Returns: BillingTopupRow };
+      grant_topup_credits: {
+        Args: { p_provider: string; p_payment_id: string; p_topup_id: string; p_user_id: string; p_quantity: number; p_amount_cents: number };
+        Returns: "granted" | "already_granted" | "reversed";
+      };
       refresh_credit_account: { Args: { p_user_id: string }; Returns: CreditAccountRow };
       record_paid_credit_term: {
         Args: { p_user_id: string; p_provider: string; p_payment_reference: string; p_plan_id: string;

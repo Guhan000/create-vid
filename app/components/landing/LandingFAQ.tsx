@@ -40,6 +40,10 @@ const faqs = [
     a: `CreatVid posts straight to ${LIVE_PLATFORMS}. Videos export in 9:16, 16:9 or 1:1, so you can also download the MP4 and upload it anywhere else.`,
   },
   {
+    q: "Can I buy extra credits?",
+    a: "Yes. Subscribers can top up from the billing page: $50 adds 4,000 credits, up to $500 at a time. Top-up credits never expire and stay usable even if you cancel your plan. Top-ups are non-refundable.",
+  },
+  {
     q: "Is Refund available?",
     a: "No, Refund is not available, Since It costs significant amount from our side to run the app and AI model",
   },

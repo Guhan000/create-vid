@@ -55,3 +55,32 @@ export function trackPaymentSucceeded(payment: Payment, subscription: Subscripti
     // Analytics must never affect billing.
   }
 }
+
+/** Analytics only. Reports a granted credit top-up as `credit_topup_purchased`.
+ * Never throws and is not awaited; repeat deliveries collapse in PostHog. */
+export function trackTopupSucceeded(payment: Payment, userId: string, quantity: number, credits: number): void {
+  try {
+    const paidAt = new Date(payment.created_at);
+    const tax = payment.tax ?? 0;
+    keepAlive(captureServerEvents({
+      distinctId: userId,
+      events: [{
+        event: "credit_topup_purchased",
+        dedupeKey: `credit_topup_purchased:${payment.payment_id}`,
+        timestamp: Number.isNaN(paidAt.getTime()) ? undefined : paidAt,
+        properties: {
+          payment_id: payment.payment_id,
+          quantity,
+          credits,
+          amount_minor: payment.total_amount,
+          revenue: payment.total_amount / 100,
+          revenue_net: (payment.total_amount - tax) / 100,
+          currency: String(payment.currency),
+        },
+        setPersonProperties: { last_topup_at: payment.created_at },
+      }],
+    }));
+  } catch {
+    // Analytics must never affect billing.
+  }
+}

@@ -8,24 +8,8 @@ import { retrieveSubscription, recordPaymentState, syncSubscription } from "./su
 import { applyUpgradePayment } from "./upgrades";
 import { safeDodoUrl } from "./urls";
 import type { UnwrapWebhookEvent } from "dodopayments/resources/webhooks/webhooks";
-
-async function customerForUser(user: { id: string; email?: string }) {
-  const { provider } = dodoConfig();
-  const db = createAdminClient();
-  const { data: existing, error } = await db.from("billing_customers").select("customer_id").eq("provider", provider).eq("user_id", user.id).maybeSingle();
-  if (error) throw error;
-  if (existing) return existing.customer_id;
-  if (!user.email) throw new Error("A verified email is required for checkout.");
-  const created = await dodoClient().customers.create({ email: user.email, name: user.email, metadata: { user_id: user.id } }, {
-    idempotencyKey: `customer:${provider}:${user.id}`,
-  });
-  const { error: writeError } = await db.from("billing_customers").upsert({ provider, user_id: user.id, customer_id: created.customer_id }, { onConflict: "provider,user_id", ignoreDuplicates: true });
-  if (writeError) throw writeError;
-  // A competing request may have stored the canonical mapping first.
-  const { data, error: readError } = await db.from("billing_customers").select("customer_id").eq("provider", provider).eq("user_id", user.id).single();
-  if (readError) throw readError;
-  return data.customer_id;
-}
+import { customerForUser } from "./customers";
+import { isTopupPayment, processTopupPayment } from "./topups";
 
 export async function createDodoCheckout(user: { id: string; email?: string }, planId: BillingPlanId, interval: BillingInterval, retry = false): Promise<string> {
   const config = dodoConfig(), client = dodoClient(), mapping = dodoProduct(planId, interval);
@@ -127,6 +111,11 @@ async function processPayment(paymentId: string) {
   const payment = await client.payments.retrieve(paymentId);
   if (payment.refund_status === "full") {
     await reversePayment(paymentId, "Full payment refund");
+    return;
+  }
+  // One-time credit top-up (no subscription). Every other path is unchanged.
+  if (!payment.subscription_id && isTopupPayment(payment)) {
+    await processTopupPayment(payment);
     return;
   }
   if (!payment.subscription_id || payment.is_update_payment_method) return;

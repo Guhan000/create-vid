@@ -58,3 +58,37 @@ export function validateUpgradePayment(
     throw new Error("Upgrade payment requires reconciliation with the provider plan.");
   }
 }
+
+/** The configured one-time top-up product: $50 USD, tax added on top, no
+ * pay-what-you-want, regional pricing or discount. */
+export function validateTopupProduct(product: Product, productId: string, unitAmount: number) {
+  const price = product.price;
+  if (product.product_id !== productId || price.type !== "one_time_price" || price.currency !== "USD" ||
+    price.price !== unitAmount || price.tax_inclusive || price.pay_what_you_want || price.purchasing_power_parity ||
+    (price.discount_bps ?? price.discount ?? 0) !== 0) {
+    throw new Error("Dodo top-up product must be a $50 USD one-time price with tax added, no pay-what-you-want, regional pricing or discount.");
+  }
+}
+
+export type TopupCheckoutRow = { id: string; user_id: string; quantity: number; amount_cents: number };
+
+/** Credits are derived from the verified product quantity, never from metadata. */
+export function validateTopupPayment(
+  payment: Payment, row: TopupCheckoutRow, expected: { productId: string; unitAmount: number; customerId: string; maxUnits: number },
+): { quantity: number; amountCents: number } {
+  const cart = payment.product_cart ?? [];
+  const item = cart.length === 1 ? cart[0] : null;
+  const quantity = item?.quantity;
+  if (payment.status !== "succeeded" || payment.refund_status === "full" ||
+    payment.subscription_id || (payment.subscription_ids ?? []).length || payment.is_update_payment_method ||
+    payment.is_multi_subscription || !item || item.product_id !== expected.productId ||
+    typeof quantity !== "number" || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > expected.maxUnits ||
+    quantity !== row.quantity || payment.currency !== "USD" ||
+    payment.total_amount - (payment.tax ?? 0) !== expected.unitAmount * quantity ||
+    row.amount_cents !== expected.unitAmount * quantity ||
+    payment.customer.customer_id !== expected.customerId ||
+    payment.metadata?.creatvid_topup_id !== row.id) {
+    throw new Error("Payment does not match a verified credit top-up.");
+  }
+  return { quantity, amountCents: expected.unitAmount * quantity };
+}

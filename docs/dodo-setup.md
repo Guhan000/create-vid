@@ -33,6 +33,10 @@ Use fixed prices, quantity one, tax-exclusive USD, no trial, no discounts, no ad
 
 6. After staging passes, finish Dodo merchant onboarding/activation, create the equivalent live products, configure the live webhook and live secrets, set `DODO_PAYMENTS_ENVIRONMENT=live_mode`, and deploy. Configure available recurring payment methods in Dodo; the hosted checkout handles their collection. No card details pass through this app.
 
+## Credit top-ups (one-time product)
+
+Subscribers can buy one-time credit top-ups ($50 = 4,000 credits, $50–$500 per purchase, $2,000 per day). Create one more product, **one-time**, $50 USD, tax-exclusive, no pay-what-you-want, no PPP, no discount, no credit entitlements, and set `DODO_PRODUCT_TOPUP`. It uses the same webhook endpoint and events (`payment.succeeded`, `refund.succeeded`, `dispute.lost`, `dispute.accepted`). Full setup, deploy order, support SQL and rollback: [billing-topups.md](billing-topups.md).
+
 ## Monthly credits for yearly subscriptions
 
 A verified annual payment creates a paid term with twelve monthly credit periods. Only the current period is granted. Credits refresh on the UTC subscription anniversary (with month-end clamping), not the first of every calendar month. Unused subscription credits expire; existing legacy credits remain non-expiring.

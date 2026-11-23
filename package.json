@@ -10,6 +10,7 @@
     "test:video-audio": "node tests/video-script/audio-production.test.mjs && node tests/video-script/narration-reconciliation.test.mjs && node tests/voice/voice-catalog.test.mjs",
     "test:multilingual": "node tests/video-script/multilingual-modes.test.mjs",
     "test:dashboard-hydration": "node tests/dashboard/relative-time-hydration.test.mjs",
+    "test:billing-topups": "node tests/billing/topups.test.mjs && node tests/billing/topups-sql.test.mjs",
     "music:prewarm-previews": "node scripts/prewarm-music-previews.mjs",
     "test:video-script": "node tests/video-script/contracts.test.mjs",
     "test:video-timing": "node tests/video-script/alignment.test.mjs",

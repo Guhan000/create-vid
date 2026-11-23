@@ -66,9 +66,14 @@ export default function TermsPage(): React.ReactElement {
         {
           title: "Credits And Payments",
           body: (
-            <p>
-              CreatVid may use credits to estimate and limit generation usage. Paid upgrades are temporarily paused while payment processing is being connected. Future paid plans, renewals, refunds, and billing terms may be added before public launch.
-            </p>
+            <>
+              <p>
+                CreatVid may use credits to estimate and limit generation usage. Paid upgrades are temporarily paused while payment processing is being connected. Future paid plans, renewals, refunds, and billing terms may be added before public launch.
+              </p>
+              <p>
+                Credit top-ups are one-time purchases available only while you have an active subscription. Top-up credits do not expire and remain usable after your subscription ends. Plan credits are always used first. Top-ups are non-refundable. If a top-up payment is reversed or charged back, any of its credits you have not used are removed and further top-ups may be disabled for the account.
+              </p>
+            </>
           ),
         },
         {

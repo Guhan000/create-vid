@@ -363,6 +363,56 @@
   &:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 4px var(--cv-gold-glow), 0 0 0 1px var(--cv-accent); }
 }
 
+/* Larger range slider (billing top-up). Same look as cv-range, bigger thumb and
+   track. --cv-range-fill: gold up to the thumb. --cv-range-limit (default 100%):
+   the part of the track past it is dimmed (e.g. a daily purchase limit). */
+@utility cv-range-lg {
+  appearance: none;
+  width: 100%;
+  height: 2rem;
+  background: transparent;
+  cursor: pointer;
+  @media (pointer: coarse) { height: 2.75rem; }
+  &::-webkit-slider-runnable-track {
+    height: 8px;
+    border-radius: var(--radius-full);
+    background: linear-gradient(to right,
+      var(--cv-accent) var(--cv-range-fill, 0%),
+      var(--cv-bg-card) var(--cv-range-fill, 0%) var(--cv-range-limit, 100%),
+      var(--cv-bg-deep) var(--cv-range-limit, 100%));
+  }
+  &::-moz-range-track {
+    height: 8px;
+    border-radius: var(--radius-full);
+    background: linear-gradient(to right, var(--cv-bg-card) var(--cv-range-limit, 100%), var(--cv-bg-deep) var(--cv-range-limit, 100%));
+  }
+  &::-moz-range-progress { height: 8px; border-radius: var(--radius-full); background: var(--cv-accent); }
+  &::-webkit-slider-thumb {
+    appearance: none;
+    width: 24px;
+    height: 24px;
+    margin-top: -8px;
+    border-radius: var(--radius-full);
+    background: var(--cv-text-primary);
+    border: 5px solid var(--cv-accent);
+    box-shadow: var(--shadow-key);
+    transition: scale var(--cv-duration-fast) var(--cv-ease-out);
+  }
+  &::-moz-range-thumb {
+    width: 14px;
+    height: 14px;
+    border-radius: var(--radius-full);
+    background: var(--cv-text-primary);
+    border: 5px solid var(--cv-accent);
+    box-shadow: var(--shadow-key);
+  }
+  &:hover::-webkit-slider-thumb, &:active::-webkit-slider-thumb { scale: 1.1; }
+  &:focus-visible { outline: none; }
+  &:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 5px var(--cv-gold-glow), 0 0 0 1px var(--cv-accent); }
+  &:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 5px var(--cv-gold-glow), 0 0 0 1px var(--cv-accent); }
+  &:disabled { cursor: not-allowed; opacity: 0.5; }
+}
+
 /* Skeleton shimmer — static under reduced motion (see media query below) */
 @utility cv-skeleton {
   background-color: var(--cv-bg-card);

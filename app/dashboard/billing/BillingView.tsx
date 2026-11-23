@@ -3,6 +3,8 @@
 import type { BillingAccess } from "@/lib/billing/access";
 import { PaymentButton } from "./PaymentButton";
 import { ResumeSubscriptionButton } from "./ResumeSubscriptionButton";
+import { TopUpCard } from "./TopUpCard";
+import type { TopupState } from "@/lib/billing/topup";
 import {
   getBillingPlan,
   planTermCredits,
@@ -143,11 +145,16 @@ export function BillingView({
   access,
   pendingPlanId = null,
   syncError = null,
+  topupState = null,
+  topupSyncError = null,
 }: {
   account: CreditAccountRow | null;
   access: BillingAccess;
   pendingPlanId?: string | null;
   syncError?: string | null;
+  /** Null when top-ups are unavailable or could not be read: the card is hidden. */
+  topupState?: TopupState | null;
+  topupSyncError?: string | null;
 }): React.ReactElement {
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -171,26 +178,51 @@ export function BillingView({
   const isSubscribed = !canStartNewSubscription && Boolean(access.subscriptionId || account?.plan_id);
   const currentPlan = getBillingPlan(currentPlanId);
   const balance = account?.balance ?? 0;
+  // Plan credits expire with the period; the rest (top-ups) never expire.
+  const planBalance = Math.min(balance, account?.subscription_balance ?? 0);
+  const extraCredits = Math.max(0, balance - planBalance);
   // The interval actually on record; `interval` above falls back to the toggle.
   const subscribedInterval = canStartNewSubscription ? null : access.interval ?? account?.billing_interval ?? null;
   // Yearly terms hold all twelve months of credits, so measure against the yearly total.
   const planCredits = currentPlan ? planTermCredits(currentPlan, subscribedInterval ?? "monthly") : 0;
   const usagePct = planCredits > 0
-    ? Math.min(100, Math.round((balance / planCredits) * 100))
+    ? Math.min(100, Math.round((planBalance / planCredits) * 100))
     : 0;
 
   // One-off arrival messages are toasts; lasting states stay inline as Alerts.
   const checkoutClosed = searchParams.get("billing") === "cancelled";
+  const topupClosed = searchParams.get("topup") === "cancelled";
+  const topupConfirming = searchParams.get("topup") === "confirming";
+  const canTopUp = Boolean(topupState?.eligible);
   useEffect(() => {
     if (arrivalToastShown.current) return;
     if (noCreditsNotice) {
       arrivalToastShown.current = true;
-      toast({ tone: "warning", message: "You're out of credits. Pick a plan or upgrade to keep generating.", duration: 6_000 });
-    } else if (checkoutClosed) {
+      toast({
+        tone: "warning",
+        message: canTopUp
+          ? "You're out of credits. Top up or upgrade to keep generating."
+          : "You're out of credits. Pick a plan or upgrade to keep generating.",
+        duration: 6_000,
+      });
+    } else if (checkoutClosed || topupClosed) {
       arrivalToastShown.current = true;
       toast({ tone: "info", message: "Checkout was closed. No new credits were added." });
     }
-  }, [noCreditsNotice, checkoutClosed, toast]);
+  }, [noCreditsNotice, checkoutClosed, topupClosed, canTopUp, toast]);
+
+  // After a top-up checkout: refresh until the balance grows (or ~2 minutes).
+  const arrivalBalance = useRef(balance);
+  const topupConfirmed = topupConfirming && (Boolean(topupState?.recentGrant) || balance > arrivalBalance.current);
+  useEffect(() => {
+    if (!topupConfirming || topupConfirmed) return;
+    let attempts = 0;
+    const timer = window.setInterval(() => {
+      router.refresh();
+      if (++attempts >= 24) window.clearInterval(timer);
+    }, 5_000);
+    return () => window.clearInterval(timer);
+  }, [topupConfirming, topupConfirmed, router]);
 
   useEffect(() => {
     const expectedUpgrade = searchParams.get("upgrade");
@@ -226,7 +258,7 @@ export function BillingView({
 
         {/* Lasting states, most urgent first. One-off messages are toasts (see effect above). */}
         {syncError || pendingPlanId || canStartNewSubscription || access.blocked || access.cancelAtPeriodEnd || confirming
-          || (access.subscriptionId && !currentPlan && !canStartNewSubscription) ? (
+          || (access.subscriptionId && !currentPlan && !canStartNewSubscription) || topupSyncError || topupConfirming ? (
           <div className="flex flex-col gap-3">
             {syncError ? (
               <Alert tone="warning" title="We couldn’t sync your latest payment"
@@ -255,6 +287,21 @@ export function BillingView({
               <Alert tone="warning" title="Cancellation scheduled" action={<ResumeSubscriptionButton disabled={Boolean(syncError)} />}>
                 Your {currentPlan?.name ?? "current"} plan stays active until {formatDate(access.renewalAt ?? null)}. Resume to keep it renewing on that date; you won’t be charged today.
               </Alert>
+            ) : null}
+            {topupSyncError ? (
+              <Alert tone="warning" title="We couldn’t confirm your top-up yet"
+                action={<Button variant="secondary" size="sm" icon={<RefreshCw />} onClick={() => router.refresh()}>Refresh</Button>}>
+                {topupSyncError}
+              </Alert>
+            ) : null}
+            {topupConfirming ? (
+              topupConfirmed ? (
+                <Alert tone="success" title="Your top-up credits were added" />
+              ) : (
+                <Alert tone="info" title="Adding your top-up credits">
+                  Credits appear once your payment is verified, which can take a few minutes. This page checks again on its own.
+                </Alert>
+              )
             ) : null}
             {confirming ? (
               confirmedActive ? (
@@ -318,7 +365,14 @@ export function BillingView({
 
             {/* The one figure that matters day to day. A tonal panel, no border, no nested boxes. */}
             <div className="flex flex-col justify-center rounded-lg bg-cv-bg-surface p-5 sm:p-6">
-              <p className="text-label text-cv-text-tertiary">Available credits</p>
+              <div className="flex items-baseline justify-between gap-3">
+                <p className="text-label text-cv-text-tertiary">Available credits</p>
+                {canTopUp ? (
+                  <a href="#top-up" className="rounded-xs text-label font-semibold text-cv-accent underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent">
+                    Top up
+                  </a>
+                ) : null}
+              </div>
               <p className="mt-1 font-mono text-stat font-semibold tabular-nums text-cv-accent">{balance.toLocaleString()}</p>
               {currentPlan ? (
                 <>
@@ -327,21 +381,28 @@ export function BillingView({
                     aria-label="Credits left this period"
                     aria-valuemin={0}
                     aria-valuemax={planCredits}
-                    aria-valuenow={Math.min(balance, planCredits)}
+                    aria-valuenow={Math.min(planBalance, planCredits)}
                     className="mt-4 h-1.5 overflow-hidden rounded-full bg-white/8"
                   >
                     <div className="h-full rounded-full bg-cv-accent" style={{ width: `${usagePct}%` }} />
                   </div>
                   <p className="mt-2 text-caption text-cv-text-tertiary">
-                    of <span className="font-mono tabular-nums text-cv-text-secondary">{planCredits.toLocaleString()}</span> {subscribedInterval === "yearly" ? "yearly" : "monthly"} plan credits
+                    <span className="font-mono tabular-nums text-cv-text-secondary">{planBalance.toLocaleString()}</span> of <span className="font-mono tabular-nums text-cv-text-secondary">{planCredits.toLocaleString()}</span> {subscribedInterval === "yearly" ? "yearly" : "monthly"} plan credits left
                   </p>
                 </>
+              ) : null}
+              {extraCredits > 0 ? (
+                <p className="mt-1 text-caption text-cv-text-tertiary">
+                  + <span className="font-mono tabular-nums text-cv-text-secondary">{extraCredits.toLocaleString()}</span> top-up credits · never expire
+                </p>
               ) : null}
             </div>
           </section>
         ) : null}
 
-        <section aria-labelledby="billing-plans-heading" className="flex flex-col gap-5">
+        {isSubscribed && topupState ? <TopUpCard state={topupState} balance={balance} /> : null}
+
+        <section id="billing-plans" aria-labelledby="billing-plans-heading" className="flex scroll-mt-24 flex-col gap-5">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div className="min-w-0">
               <h2 id="billing-plans-heading" className="font-sans text-section font-semibold tracking-[-0.01em] text-cv-text-primary">
@@ -358,6 +419,7 @@ export function BillingView({
                 <BillingIntervalToggle interval={interval} onChange={setInterval} />
                 <p className="text-caption text-cv-text-tertiary">
                   <span className="font-mono tabular-nums text-cv-text-secondary">{balance.toLocaleString()}</span> credits left
+                  {extraCredits > 0 ? " · they never expire" : null}
                 </p>
               </div>
             ) : null}
@@ -369,6 +431,11 @@ export function BillingView({
             upgradesBlocked={isSubscribed ? upgradesBlocked : Boolean(syncError)}
           />
         </section>
+
+        {/* Without a plan the top-up card is a preview under the plans; buying needs a plan. */}
+        {!isSubscribed && topupState ? (
+          <TopUpCard state={topupState} balance={balance} className="border-t border-cv-border pt-8" />
+        ) : null}
       </div>
     </div>
   );

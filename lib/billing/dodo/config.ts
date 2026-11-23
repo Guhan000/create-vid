@@ -1,6 +1,7 @@
 import "server-only";
 import DodoPayments from "dodopayments";
 import { BILLING_PLANS, type BillingInterval, type BillingPlanId } from "../credits";
+import { TOPUP_UNIT_CENTS } from "../topup";
 
 export class BillingConfigurationError extends Error {}
 export function dodoConfig() {
@@ -34,4 +35,19 @@ export function dodoProduct(planId: BillingPlanId, interval: BillingInterval) {
   const product = dodoProducts().find(p => p.planId === planId && p.interval === interval);
   if (!product?.productId) throw new BillingConfigurationError("This Dodo product has not been configured.");
   return { ...product, productId: product.productId };
+}
+
+/** The one-time credit top-up product, or null when not configured. Never
+ * throws, so webhook handling for plans is unaffected while it is unset. */
+export function topupProductId(): string | null {
+  return process.env.DODO_PRODUCT_TOPUP?.trim() || null;
+}
+/** The top-up product for checkout. It must not reuse a plan product. */
+export function dodoTopupProduct() {
+  const productId = topupProductId();
+  if (!productId) throw new BillingConfigurationError("The credit top-up product has not been configured.");
+  if (dodoProducts().some(p => p.productId === productId)) {
+    throw new BillingConfigurationError("The credit top-up product must differ from every plan product.");
+  }
+  return { productId, unitAmount: TOPUP_UNIT_CENTS };
 }
