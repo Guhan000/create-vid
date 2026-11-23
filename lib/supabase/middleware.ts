@@ -12,6 +12,7 @@ const publicMarketingPaths = new Set([
   "/faceless-videos",
   "/ugc-videos",
   "/3d-character-videos",
+  "/affiliates",
   // Old URLs, kept public so their permanent redirects (next.config.ts)
   // reach signed-out visitors and crawlers instead of the login page.
   "/avatar-videos",
