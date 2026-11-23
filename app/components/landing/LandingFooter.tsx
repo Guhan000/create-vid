@@ -4,7 +4,6 @@ import { postPath, sortedPosts } from "@/lib/content/blog";
 import { liveComparePages } from "@/lib/content/compare";
 import { NICHES, nicheLabel, nichePath } from "@/lib/content/niches";
 import { LIVE_TOOLS, toolPath } from "@/lib/content/tools";
-import { AFFONSO_PORTAL_URL } from "@/lib/affiliate/program";
 import { cn } from "@/lib/utils";
 import { DangBadge, TinyShelfBadge } from "./ListingBadges";
 import { ArrowRight } from "lucide-react";
@@ -55,7 +54,7 @@ const columns: FooterColumn[] = [
       { label: "Styles and captions", href: "/#styles" },
       { label: "Pricing", href: "/#pricing" },
       { label: "FAQ", href: "/#faq" },
-      { label: "Affiliate program", href: AFFONSO_PORTAL_URL },
+      { label: "Affiliate program", href: "/affiliates" },
       { label: "Support", href: "mailto:support@creatvid.com" },
     ],
   },
