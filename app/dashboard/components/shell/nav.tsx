@@ -3,6 +3,7 @@ import { CreditCardIcon } from "@phosphor-icons/react/dist/csr/CreditCard";
 import { FilmSlateIcon } from "@phosphor-icons/react/dist/csr/FilmSlate";
 import { FolderOpenIcon } from "@phosphor-icons/react/dist/csr/FolderOpen";
 import { GearSixIcon } from "@phosphor-icons/react/dist/csr/GearSix";
+import { HandCoinsIcon } from "@phosphor-icons/react/dist/csr/HandCoins";
 import { HouseIcon } from "@phosphor-icons/react/dist/csr/House";
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
 
@@ -49,6 +50,12 @@ export const accountNav: NavItem[] = [
     label: "Billing",
     icon: CreditCardIcon,
     isActive: (p) => p.startsWith("/dashboard/billing"),
+  },
+  {
+    href: "/dashboard/affiliate",
+    label: "Affiliate",
+    icon: HandCoinsIcon,
+    isActive: (p) => p.startsWith("/dashboard/affiliate"),
   },
   {
     href: "/dashboard/account",

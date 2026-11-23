@@ -1,3 +1,4 @@
+import { AffonsoPixel } from "@/app/components/AffonsoPixel";
 import { NavigationTiming } from "@/app/components/NavigationTiming";
 import { PageLoadTiming } from "@/app/components/PageLoadTiming";
 import { PostHogIdentity } from "@/app/components/PostHogIdentity";
@@ -94,6 +95,7 @@ export default function RootLayout({
         <PostHogIdentity />
         <NavigationTiming />
         <PageLoadTiming />
+        <AffonsoPixel />
         {children}
       </body>
     </html>
