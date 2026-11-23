@@ -41,7 +41,7 @@ import { DEFAULT_CAPTION_SETTINGS_V2, getCaptionStyleById, type CaptionSettings 
 import { MAX_VIDEO_PROMPT_LENGTH } from "@/lib/video-script/limits";
 import { Captions, Clapperboard, Languages, RotateCcw } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useId, useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
 
 const NO_CREDITS_BILLING_PATH = "/dashboard/billing?notice=no-credits";
 const MIN_PROMPT = 8;
@@ -97,6 +97,14 @@ export function AiFilmForm({ prefill, storyEngine = false }: {
   const creditBalance = useCreditBalance();
   usePreloadCaptionPickerV2(true);
   const [prompt, setPrompt] = useState(prefill?.prompt ?? "");
+  // Free tools (e.g. /tools/short-film-script-generator) hand off with
+  // ?prompt=... Read it once on mount, only for a fresh film; the field stays
+  // editable as usual.
+  useEffect(() => {
+    if (prefill) return;
+    const incoming = new URLSearchParams(window.location.search).get("prompt")?.trim();
+    if (incoming) setPrompt(incoming.slice(0, MAX_VIDEO_PROMPT_LENGTH));
+  }, [prefill]);
   const [references, setReferences] = useState<ReferenceImage[]>(() =>
     (prefill?.references ?? []).map((ref) => ({ objectKey: ref.objectKey, url: ref.url, width: 0, height: 0, role: ref.role, name: ref.name })));
   const [uploading, setUploading] = useState(false);

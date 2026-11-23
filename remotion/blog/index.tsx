@@ -45,6 +45,7 @@ import { AiFunnyOg, AiTravelOg } from "./Nov15Covers";
 import { AiPromoVideoOg, AiVideoAdsOg } from "./Nov16Covers";
 import { AiDocumentaryOg, AiEducationalVideoOg } from "./Nov17Covers";
 import { AiFinanceOg, ReelsPlatformOg } from "./Nov17cCovers";
+import { BrainrotOg, EARNINGS_FPS, EARNINGS_FRAMES, FacelessEarningsCover, FilmScriptOg } from "./Nov23Covers";
 import { AspectRatioOg, REFRAME_FPS, REFRAME_FRAMES, ReframeCover, YPP_FPS, YPP_FRAMES, YppCover } from "./Nov17bCovers";
 import { BEST_FACELESS_FRAMES, BEST_LIST_FPS, BEST_REDDIT_FRAMES, BEST_UGC_FRAMES, BestFacelessCover, BestRedditCover, BestUgcCover, BEST_MODELS_FPS, BEST_MODELS_FRAMES, BestModelsCover, FRUIT_FPS, FRUIT_FRAMES, FruitDramaCover, SHORT_FILM_FPS, SHORT_FILM_FRAMES, ShortFilmCover } from "./Nov21Covers";
 import { ARCADS_ALTERNATIVES } from "../../lib/content/compare/arcads-alternatives";
@@ -384,6 +385,20 @@ const AI_DOCUMENTARY_OG: Nov14OgProps = {
   subtitle: "Real events told like a documentary: a cold open, the turn and the aftermath, in an archival or painted look.",
 };
 
+const BRAINROT_OG: Nov14OgProps = {
+  eyebrow: "Video generator · 3D Character, AI Clip, Gameplay",
+  title: "AI brainrot video generator",
+  accent: "brainrot",
+  subtitle: "Invent a creature, give it a name and a theme song, then turn it into reveals, lore, skits and split-screen stories.",
+};
+
+const FILM_SCRIPT_OG: Nov14OgProps = {
+  eyebrow: "Free tool · No sign-up",
+  title: "Short film script generator",
+  accent: "film script",
+  subtitle: "One sentence in, a shot-by-shot script out: cast, camera, sound, and every line sized to fit its shot.",
+};
+
 const REELS_PLATFORM_OG: Nov14OgProps = {
   eyebrow: "Video generator · Posts to Instagram",
   title: "AI Reels generator for Instagram",
@@ -546,6 +561,9 @@ const BlogRoot: React.FC = () => (
     <Composition id="FruitDramaCover" component={FruitDramaCover} fps={FRUIT_FPS} width={1280} height={720} durationInFrames={FRUIT_FRAMES} />
     <Still id="ArcadsAlternativesOg" component={AlternativesOg} width={1200} height={630} defaultProps={ARCADS_ALTERNATIVES_OG} />
     <Still id="AspectRatioOg" component={AspectRatioOg} width={1200} height={630} defaultProps={ASPECT_RATIO_OG} />
+    <Still id="BrainrotOg" component={BrainrotOg} width={1200} height={630} defaultProps={BRAINROT_OG} />
+    <Still id="FilmScriptOg" component={FilmScriptOg} width={1200} height={630} defaultProps={FILM_SCRIPT_OG} />
+    <Composition id="FacelessEarningsCover" component={FacelessEarningsCover} fps={EARNINGS_FPS} width={1280} height={720} durationInFrames={EARNINGS_FRAMES} />
   </>
 );
 

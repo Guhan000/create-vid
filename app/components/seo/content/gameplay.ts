@@ -198,6 +198,11 @@ export const GAMEPLAY_PAGE: ModePageContent = {
         note: "CreatVid, Revid, Crayo, Hooked and Zebracat ranked on price per video, gameplay, voices and auto-posting.",
       },
       {
+        href: "/videos/brainrot",
+        label: "AI brainrot video generator",
+        note: "Split-screen stories are the original brainrot. Pair them with original creature clips, lore videos and skits for a whole brainrot channel.",
+      },
+      {
         href: "/blog/reddit-story-ideas",
         label: "48 Reddit story ideas",
         note: "Original AITA, revenge, TIFU and confession premises with opening lines, each one click from a video.",

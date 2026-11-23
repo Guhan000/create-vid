@@ -4,7 +4,7 @@
 # lib/content/assets.ts). Output goes to remotion/blog/out/ (git-ignored);
 # upload its contents to R2 as-is.
 #
-# Usage: bash remotion/blog/render.sh [all|reddit|horror|shorts|hooks|faceless|motivation|niches-2|channel-ideas|ideas-posts|oct-11|true-crime|tiktok|oct-15|oct-16|oct-17|oct-18|oct-21|oct-22|oct-23|oct-25|oct-27|vertical-video|thumbnails|oct-29|oct-30|nov-08|nov-10|nov-11|nov-12|nov-14|nov-14b|nov-15|nov-16|nov-17|nov-17b|nov-17c|nov-21|nov-21b]   (default: all)
+# Usage: bash remotion/blog/render.sh [all|reddit|horror|shorts|hooks|faceless|motivation|niches-2|channel-ideas|ideas-posts|oct-11|true-crime|tiktok|oct-15|oct-16|oct-17|oct-18|oct-21|oct-22|oct-23|oct-25|oct-27|vertical-video|thumbnails|oct-29|oct-30|nov-08|nov-10|nov-11|nov-12|nov-14|nov-14b|nov-15|nov-16|nov-17|nov-17b|nov-17c|nov-21|nov-21b|nov-23]   (default: all)
 # Needs internet (fonts, the R2 gameplay clip) and ImageMagick `convert`.
 set -euo pipefail
 
@@ -595,6 +595,22 @@ if [[ "$WHAT" == all || "$WHAT" == nov-21b ]]; then
   video BestModelsCover "$DEST/blog/best-ai-video-models/cover.mp4"
   poster BestModelsCover 0 "$DEST/blog/best-ai-video-models/cover.webp"
   og_from_cover BestModelsCover 0 "$DEST/og/blog-best-ai-video-models.jpg"
+fi
+
+if [[ "$WHAT" == all || "$WHAT" == nov-23 ]]; then
+  # /videos/brainrot, /tools/short-film-script-generator and
+  # /blog/how-much-do-faceless-youtube-channels-make. No clips are cut or
+  # generated: /videos/brainrot reuses four samples already live on R2, and
+  # BrainrotOg reads their live posters (needs internet). The script card and
+  # the earnings cover are drawn by Remotion (cover frame 0 complete).
+  npx remotion still "$ENTRY" BrainrotOg "$TMP/brainrot-og.png"
+  mkdir -p "$DEST/og"
+  convert "$TMP/brainrot-og.png" -quality 85 "$DEST/og/niche-brainrot.jpg"
+  npx remotion still "$ENTRY" FilmScriptOg "$TMP/film-script-og.png"
+  convert "$TMP/film-script-og.png" -quality 85 "$DEST/og/tool-short-film-script-generator.jpg"
+  video FacelessEarningsCover "$DEST/blog/how-much-do-faceless-youtube-channels-make/cover.mp4"
+  poster FacelessEarningsCover 0 "$DEST/blog/how-much-do-faceless-youtube-channels-make/cover.webp"
+  og_from_cover FacelessEarningsCover 0 "$DEST/og/blog-how-much-do-faceless-youtube-channels-make.jpg"
 fi
 
 find "$DEST" -type f -newer "$ENTRY" -exec ls -lh {} \; 2>/dev/null || find "$DEST" -type f -exec ls -lh {} \;

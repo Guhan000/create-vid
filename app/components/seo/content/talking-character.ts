@@ -187,6 +187,11 @@ export const TALKING_CHARACTER_PAGE: ModePageContent = {
         note: "Fruit soap operas with a recurring cast: the cast sheet, three-beat episodes and 12 storylines, made in AI Film.",
       },
       {
+        href: "/videos/brainrot",
+        label: "AI brainrot video generator",
+        note: "Invent a creature, give it a name and a theme song, then run it through reveals, lore, skits and talking rants with one recurring cast.",
+      },
+      {
         href: "/videos/ai-cartoon",
         label: "AI cartoon video generator",
         note: `When the story needs a narrator instead of a talking character: 3D animated, anime, claymation or comic-book scenes from ${n(COST_60.movingLow)} credits a minute.`,

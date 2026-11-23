@@ -242,6 +242,16 @@ export const TOOLS: ToolEntry[] = [
     runsOnServer: true,
     icon: "wand",
   },
+  {
+    slug: "short-film-script-generator",
+    updatedAt: "2026-11-23",
+    name: "Short Film Script Generator",
+    summary: "A shot-by-shot script for a 30, 60 or 90 second film: cast, framing, dialogue that fits each shot, and sound.",
+    category: "Writing",
+    status: "live",
+    runsOnServer: true,
+    icon: "film",
+  },
 ];
 
 export const LIVE_TOOLS = TOOLS.filter((t) => t.status === "live");

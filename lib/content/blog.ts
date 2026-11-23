@@ -62,6 +62,62 @@ function perVideo(slug: string): string {
 
 export const POSTS: BlogPost[] = [
   {
+    slug: "how-much-do-faceless-youtube-channels-make",
+    title: "How Much Do Faceless YouTube Channels Make? (2026 Math)",
+    shortTitle: "Faceless YouTube channel earnings",
+    description:
+      "Faceless YouTube channels earn $64–$195 per million Shorts views or far more on long videos. What each video costs, and the views it takes to profit.",
+    dek: "What a faceless channel earns per million views on Shorts, long videos and TikTok, what each video costs to make, and three channels worked out month by month, from the months that pay nothing to the ones that do. Every rate comes from the same data as our money calculators, and every cost from CreatVid's live rate card.",
+    category: "Money",
+    keywords: [
+      "how much do faceless youtube channels make",
+      "faceless youtube channel earnings",
+      "faceless youtube channel income",
+      "are faceless youtube channels profitable",
+      "how much does a faceless youtube channel make per month",
+      "faceless youtube shorts income",
+    ],
+    author: "author",
+    publishedAt: "2026-11-23",
+    updatedAt: "2026-11-23",
+    readingMinutes: 9,
+    cover: {
+      video: contentAssetUrl("blog/how-much-do-faceless-youtube-channels-make/cover.mp4"),
+      poster: contentAssetUrl("blog/how-much-do-faceless-youtube-channels-make/cover.webp"),
+      alt: "What 1 million views pays a faceless channel: long finance videos, long entertainment videos, TikTok and YouTube Shorts, next to what a faceless Short costs to make",
+    },
+    ogImage: "blog-how-much-do-faceless-youtube-channels-make.jpg",
+    tools: ["youtube-shorts-money-calculator", "youtube-money-calculator", "faceless-channel-ideas"],
+    modePath: "/faceless-videos",
+    faqs: [
+      {
+        q: "How much do faceless YouTube channels make a month?",
+        a: "Most make nothing, because they never reach the YouTube Partner Program. A monetized faceless Shorts channel with 4 million views a month from mostly US viewers earns roughly $255 to $780 from ads. A long-video channel with the same views can earn twenty to two hundred times more, depending on the niche and where viewers live.",
+      },
+      {
+        q: "Are faceless YouTube channels still profitable in 2026?",
+        a: "They can be, because AI has cut the cost of a video to around a dollar. A 30-second faceless Short costs about $1.25 to make in CreatVid and pays itself back after roughly 11,000 monetized views. What isn't profitable is the months before monetization, when views earn nothing, and repetitive videos YouTube won't pay for.",
+      },
+      {
+        q: "How many views does a faceless channel need to make $1,000 a month?",
+        a: "On Shorts with mostly US viewers, about 9 million views a month, at a typical $0.11 per 1,000 views. On long videos it's far fewer: about 40,000 views a month of finance videos with mostly US viewers at creator-reported rates, or around 435,000 at the $2.30 median across monetized channels of all kinds.",
+      },
+      {
+        q: "Do faceless YouTube Shorts make money?",
+        a: "Yes, once the channel is in the YouTube Partner Program: 1,000 subscribers and 10 million Shorts views in 90 days. Shorts are paid from a shared pool, about $0.06 to $0.20 per 1,000 views with mostly US viewers. They pay less per view than long videos, but they're faster and cheaper to make.",
+      },
+      {
+        q: "Can YouTube demonetize a faceless channel?",
+        a: "Yes, if the videos are mass-produced and repetitive, or reuse other people's content with nothing added. That's YouTube's inauthentic content policy, and it applies whether a face is on camera or not. Original scripts, a recognizable format and a different topic in every video keep a faceless channel eligible.",
+      },
+    ],
+    cta: {
+      title: "Make your first faceless Short for about a dollar",
+      lead: "Type a topic, and CreatVid writes the script, adds a voiceover, visuals, music and captions, then posts to YouTube, TikTok, Instagram, Facebook and Threads on your schedule.",
+      href: "/dashboard/create/faceless",
+    },
+  },
+  {
     slug: "best-ai-video-models",
     title: "Best AI Video Models for Shorts (2026, Ranked)",
     shortTitle: "Best AI video models",
@@ -195,7 +251,7 @@ export const POSTS: BlogPost[] = [
       alt: "An AI short film planned as a shot list: an establishing shot, two close-ups with lines and a reaction shot, with the seconds each one takes",
     },
     ogImage: "blog-how-to-make-an-ai-short-film.jpg",
-    tools: ["ai-story-generator", "words-to-minutes-calculator"],
+    tools: ["short-film-script-generator", "ai-story-generator", "words-to-minutes-calculator"],
     modePath: "/ai-film",
     faqs: [
       {

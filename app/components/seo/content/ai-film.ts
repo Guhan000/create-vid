@@ -201,6 +201,11 @@ export const AI_FILM_PAGE: ModePageContent = {
         note: "One scene with a turn, a script written as shots, a cast that stays the same and lines sized to the shot, with a full 30-second example.",
       },
       {
+        href: "/tools/short-film-script-generator",
+        label: "Short film script generator",
+        note: "One sentence in, a shot-by-shot script out: a fixed look for each character, the camera, a line sized to its shot and the sound. Opens in AI Film. Free.",
+      },
+      {
         href: "/blog/ai-fruit-drama",
         label: "How to make AI fruit drama videos",
         note: "A fixed fruit cast, the 30-second episode in three beats, 12 storylines and a full shot-by-shot script for AI Film.",

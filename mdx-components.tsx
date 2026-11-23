@@ -5,6 +5,7 @@ import { FormatCosts, IdeaList, MotivationShape, NicheCard, TensionCurve } from 
 import { CaseTest, SourceLadder } from "@/app/components/blog/CrimeBlocks";
 import { CompetitorTable, CostTable, KlingGallery, ListSources, ModelCards, ModelTable, PickCards, PickChooser } from "@/app/components/blog/CompareBlocks";
 import { FactLanes, FactRewrite } from "@/app/components/blog/FactsBlocks";
+import { ChannelMath, CostPerVideo, EarningsSources, MillionViews } from "@/app/components/blog/FacelessEarningsBlocks";
 import { FourQuestions, PassageTimes } from "@/app/components/blog/FaithBlocks";
 import { ChannelBible, KidsTimeline, MadeForKidsSwitch, QualityCheck } from "@/app/components/blog/KidsBlocks";
 import { CalcExample, CountryRpmChart, PoolSplit } from "@/app/components/blog/MoneyBlocks";
@@ -90,6 +91,10 @@ const components: MDXComponents = {
   BioIdeas,
   BioRewrites,
   CalcExample,
+  ChannelMath,
+  CostPerVideo,
+  EarningsSources,
+  MillionViews,
   Callout,
   CaseTest,
   CompetitorTable,
