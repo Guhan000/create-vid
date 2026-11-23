@@ -9,7 +9,7 @@ import {
 } from "@/app/components/ui/DropdownMenu";
 import { cn } from "@/lib/utils";
 import { CoinIcon, CrownIcon } from "@/app/components/icons/BrandIcons";
-import { ChevronsUpDown, LogOut, Settings, ShieldCheck } from "lucide-react";
+import { ChevronsUpDown, HandCoins, LogOut, Settings, ShieldCheck } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 export function AccountMenu({
@@ -89,6 +89,9 @@ export function AccountMenu({
       </DropdownMenuLinkItem>
       <DropdownMenuLinkItem href="/dashboard/billing" icon={<CoinIcon />}>
         Billing &amp; credits
+      </DropdownMenuLinkItem>
+      <DropdownMenuLinkItem href="/dashboard/affiliate" icon={<HandCoins />}>
+        Affiliate
       </DropdownMenuLinkItem>
       <DropdownMenuLinkItem href="/privacy" icon={<ShieldCheck />}>
         Privacy policy

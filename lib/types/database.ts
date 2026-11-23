@@ -640,6 +640,11 @@ export type BillingTopupRow = {
   status: BillingTopupStatus; session_id: string | null; checkout_url: string | null; payment_id: string | null;
   clawed_back: number | null; created_at: string; expires_at: string; granted_at: string | null; reversed_at: string | null;
 };
+/** Affiliate first-touch attribution, one row per user (service role only). */
+export type ReferralAttributionRow = {
+  user_id: string; provider: "affonso"; referral_id: string; source: "signup" | "checkout";
+  captured_at: string; signup_reported_at: string | null;
+};
 export type VideoAssetReviewRow = {
   generation_id: string; user_id: string; asset_id: string; scene_index: number; asset_url: string;
   review: import("@/lib/video-quality/visual-review").VisualReview; created_at: string;
@@ -686,6 +691,7 @@ export type Database = {
       billing_webhook_events: BillingTable<BillingWebhookRow, "processed_at">;
       billing_payment_reversals: BillingTable<BillingReversalRow, "created_at">;
       billing_topups: BillingTable<BillingTopupRow, "id" | "status" | "session_id" | "checkout_url" | "payment_id" | "clawed_back" | "created_at" | "expires_at" | "granted_at" | "reversed_at">;
+      referral_attributions: BillingTable<ReferralAttributionRow, "provider" | "captured_at" | "signup_reported_at">;
       billing_paid_terms: {
         Row: BillingPaidTermRow;
         Insert: Omit<BillingPaidTermRow, "id" | "created_at" | "revoked_at" | "credit_schedule"> & Partial<Pick<BillingPaidTermRow, "id" | "created_at" | "revoked_at" | "credit_schedule">>;
