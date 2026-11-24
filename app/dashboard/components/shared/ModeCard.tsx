@@ -3,8 +3,8 @@
 import { SelectedCheck } from "@/app/dashboard/components/create/ui";
 import { useAiModesEnabled } from "@/app/dashboard/components/create/useAiModes";
 import { cn } from "@/lib/utils";
-import { ArrowUpRight } from "lucide-react";
-import Link from "next/link";
+import { ArrowUpRight, Loader2 } from "lucide-react";
+import Link, { useLinkStatus } from "next/link";
 import { useRef, useState } from "react";
 import { type CreateMode, visibleCreateModes } from "./create-modes";
 import { usePlayWhenVisible } from "./usePlayWhenVisible";
@@ -81,6 +81,7 @@ export function ModeCard({
           <ArrowUpRight className="size-4" />
         </span>
       )}
+      <CardPending />
       {/* Legibility scrim under the text, only as tall as the text block needs. */}
       <span aria-hidden className="absolute inset-x-0 bottom-0 h-3/5 bg-linear-to-t from-cv-bg-deep via-cv-bg-deep/70 to-transparent" />
       <span
@@ -100,6 +101,20 @@ export function ModeCard({
         <span className="line-clamp-2 text-pretty text-caption text-cv-text-secondary">{mode.description}</span>
       </span>
     </Link>
+  );
+}
+
+/**
+ * Spinner badge (top right, over the hover arrow) while the card's page loads,
+ * so a tap reads as taken even when the server is slow to answer.
+ */
+function CardPending(): React.ReactElement | null {
+  const { pending } = useLinkStatus();
+  if (!pending) return null;
+  return (
+    <span aria-hidden className="absolute right-3 top-3 z-10 flex size-8 items-center justify-center rounded-full bg-cv-bg-deep/80 text-cv-text-primary">
+      <Loader2 className="size-4 animate-spin" />
+    </span>
   );
 }
 

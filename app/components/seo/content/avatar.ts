@@ -15,7 +15,7 @@ export const AVATAR_PAGE: ModePageContent = {
   meta: {
     title: "AI UGC Video Generator for Ads & Explainers | CreatVid",
     description:
-      "Turn a script into a UGC-style video: an AI creator talks to camera, lip-synced in one continuous take, with captions. 768p HD or 1080p, in 9:16, 16:9 or 1:1. No filming, no creator fees.",
+      "Turn a script into a UGC-style video: an AI creator talks to camera, lip-synced in one take, with captions. 768p or 1080p, 9:16, 16:9 or 1:1. No filming.",
     keywords: [
       "AI UGC video generator",
       "UGC video generator",

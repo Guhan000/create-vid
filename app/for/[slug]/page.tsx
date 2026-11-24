@@ -111,7 +111,7 @@ export default async function AudiencePage({ params }: Props): Promise<React.Rea
       <section className="relative overflow-hidden px-4 pb-16 pt-8 sm:px-6 lg:px-10 lg:pb-24 lg:pt-12" aria-labelledby="for-heading">
         <HeroBackdrop />
         <div className="relative mx-auto grid max-w-content grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,460px)] lg:gap-16">
-          <div className="cv-animate-fade-up min-w-0 lg:pt-4">
+          <div className="cv-animate-rise min-w-0 lg:pt-4">
             <Breadcrumbs crumbs={crumbsFor(page)} className="mb-6" />
             <h1
               id="for-heading"
@@ -135,7 +135,7 @@ export default async function AudiencePage({ params }: Props): Promise<React.Rea
             </div>
           </div>
           {/* Two real renders side by side; the third shows further down. */}
-          <div className="cv-animate-fade-up grid min-w-0 grid-cols-2 gap-3 sm:gap-4" style={{ animationDelay: "0.12s" }}>
+          <div className="cv-animate-rise grid min-w-0 grid-cols-2 gap-3 sm:gap-4" style={{ animationDelay: "0.12s" }}>
             {page.samples.slice(0, 2).map((s, i) => (
               <div key={s.video} className={i === 1 ? "mt-10" : undefined}>
                 <VideoLoop src={s.video} poster={s.poster} label={s.label} aspect="9/16" priority={i === 0} className="rounded-xl" />

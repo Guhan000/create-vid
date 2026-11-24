@@ -2,6 +2,7 @@ import { LegalPage } from "@/app/components/legal/LegalPage";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/terms" },
   title: "Terms of Service - CreatVid",
   description: "Terms for using CreatVid's AI video generation and social scheduling features.",
 };

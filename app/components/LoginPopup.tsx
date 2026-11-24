@@ -157,7 +157,9 @@ export function LoginPopup({
   // cards) can't reposition or clip the fixed overlay.
   return createPortal(
     <div
-      className="cv-animate-overlay-in fixed inset-0 z-modal grid place-items-center overflow-y-auto bg-cv-backdrop p-4 backdrop-blur-[4px] sm:p-6"
+      // Phones: pinned near the top, so the on-screen keyboard or a message
+      // appearing after a request can't re-center (shift) the dialog.
+      className="cv-animate-overlay-in fixed inset-0 z-modal grid items-start justify-items-center overflow-y-auto bg-cv-backdrop p-4 pt-[12vh] backdrop-blur-[4px] sm:place-items-center sm:p-6"
       onClick={onClose}
       role="presentation"
     >

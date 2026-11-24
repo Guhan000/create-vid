@@ -139,7 +139,7 @@ export default async function NichePage({ params }: Props): Promise<React.ReactE
       <section className="relative overflow-hidden px-4 pb-16 pt-8 sm:px-6 lg:px-10 lg:pb-24 lg:pt-12" aria-labelledby="niche-heading">
         <HeroBackdrop />
         <div className="relative mx-auto grid max-w-content grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,520px)] lg:gap-16">
-          <div className="cv-animate-fade-up min-w-0 lg:pt-4">
+          <div className="cv-animate-rise min-w-0 lg:pt-4">
             <Breadcrumbs crumbs={crumbsFor(niche)} className="mb-6" />
             <h1
               id="niche-heading"
@@ -159,7 +159,7 @@ export default async function NichePage({ params }: Props): Promise<React.ReactE
               ))}
             </ul>
           </div>
-          <div className="cv-animate-fade-up min-w-0" style={{ animationDelay: "0.12s" }}>
+          <div className="cv-animate-rise min-w-0" style={{ animationDelay: "0.12s" }}>
             <NicheBriefCard niche={niche} />
           </div>
         </div>

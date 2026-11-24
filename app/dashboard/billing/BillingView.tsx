@@ -100,10 +100,10 @@ function BillingPlanCard({
         offer ? (
           <>
             <span className="whitespace-nowrap">
-              <span className="font-mono tabular-nums text-cv-text-secondary">${(offer.amount / 100).toLocaleString()}</span> today + tax ·
+              <span className="font-mono tabular-nums text-cv-text-secondary">${(offer.amount / 100).toLocaleString("en-US")}</span> today + tax ·
             </span>{" "}
             <span className="whitespace-nowrap">
-              <span className="font-mono tabular-nums text-cv-text-secondary">+{offer.extraCredits.toLocaleString()}</span> credits
+              <span className="font-mono tabular-nums text-cv-text-secondary">+{offer.extraCredits.toLocaleString("en-US")}</span> credits
             </span>
           </>
         ) : currentPlan ? null : undefined
@@ -326,7 +326,7 @@ export function BillingView({
                 <p className="mt-1.5 text-body text-cv-text-secondary">
                   <span className="font-mono tabular-nums text-cv-text-primary">
                     {subscribedInterval === "yearly"
-                      ? `$${(currentPlan.annualMonthlyPrice * 12).toLocaleString()}`
+                      ? `$${(currentPlan.annualMonthlyPrice * 12).toLocaleString("en-US")}`
                       : `$${currentPlan.monthlyPrice}`}
                   </span>
                   {subscribedInterval === "yearly"
@@ -373,7 +373,7 @@ export function BillingView({
                   </a>
                 ) : null}
               </div>
-              <p className="mt-1 font-mono text-stat font-semibold tabular-nums text-cv-accent">{balance.toLocaleString()}</p>
+              <p className="mt-1 font-mono text-stat font-semibold tabular-nums text-cv-accent">{balance.toLocaleString("en-US")}</p>
               {currentPlan ? (
                 <>
                   <div
@@ -387,13 +387,13 @@ export function BillingView({
                     <div className="h-full rounded-full bg-cv-accent" style={{ width: `${usagePct}%` }} />
                   </div>
                   <p className="mt-2 text-caption text-cv-text-tertiary">
-                    <span className="font-mono tabular-nums text-cv-text-secondary">{planBalance.toLocaleString()}</span> of <span className="font-mono tabular-nums text-cv-text-secondary">{planCredits.toLocaleString()}</span> {subscribedInterval === "yearly" ? "yearly" : "monthly"} plan credits left
+                    <span className="font-mono tabular-nums text-cv-text-secondary">{planBalance.toLocaleString("en-US")}</span> of <span className="font-mono tabular-nums text-cv-text-secondary">{planCredits.toLocaleString("en-US")}</span> {subscribedInterval === "yearly" ? "yearly" : "monthly"} plan credits left
                   </p>
                 </>
               ) : null}
               {extraCredits > 0 ? (
                 <p className="mt-1 text-caption text-cv-text-tertiary">
-                  + <span className="font-mono tabular-nums text-cv-text-secondary">{extraCredits.toLocaleString()}</span> top-up credits · never expire
+                  + <span className="font-mono tabular-nums text-cv-text-secondary">{extraCredits.toLocaleString("en-US")}</span> top-up credits · never expire
                 </p>
               ) : null}
             </div>
@@ -418,7 +418,7 @@ export function BillingView({
               <div className="flex shrink-0 flex-col items-start gap-1.5 sm:items-end">
                 <BillingIntervalToggle interval={interval} onChange={setInterval} />
                 <p className="text-caption text-cv-text-tertiary">
-                  <span className="font-mono tabular-nums text-cv-text-secondary">{balance.toLocaleString()}</span> credits left
+                  <span className="font-mono tabular-nums text-cv-text-secondary">{balance.toLocaleString("en-US")}</span> credits left
                   {extraCredits > 0 ? " · they never expire" : null}
                 </p>
               </div>

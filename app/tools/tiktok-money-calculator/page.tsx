@@ -135,7 +135,7 @@ export default async function TikTokMoneyCalculatorPage({ searchParams }: { sear
     <ContentShell jsonLd={jsonLd()}>
       <section className="relative overflow-hidden px-4 pb-10 pt-8 sm:px-6 lg:px-10 lg:pt-12" aria-labelledby="tool-heading">
         <HeroBackdrop />
-        <div className="cv-animate-fade-up relative mx-auto max-w-content">
+        <div className="cv-animate-rise relative mx-auto max-w-content">
           <Breadcrumbs crumbs={CRUMBS} className="mb-6" />
           <h1
             id="tool-heading"
@@ -158,7 +158,7 @@ export default async function TikTokMoneyCalculatorPage({ searchParams }: { sear
       </section>
 
       <section className="px-4 pb-16 sm:px-6 lg:px-10 lg:pb-24" aria-label="Calculator">
-        <div className="cv-animate-fade-up mx-auto max-w-content" style={{ animationDelay: "0.1s" }}>
+        <div className="cv-animate-rise mx-auto max-w-content" style={{ animationDelay: "0.1s" }}>
           <TikTokMoneyCalculator params={await searchParams} />
         </div>
       </section>
@@ -176,12 +176,10 @@ export default async function TikTokMoneyCalculatorPage({ searchParams }: { sear
           </Reveal>
           <ol className="flex flex-col divide-y divide-cv-border border-y border-cv-border">
             {FUNNEL.map((f, i) => (
-              <Reveal key={f.step} delay={i * 0.06}>
-                <li className="grid grid-cols-[2rem_minmax(0,1fr)] gap-4 py-5 sm:grid-cols-[2rem_180px_minmax(0,1fr)] sm:gap-6">
-                  <span className="font-mono text-body text-cv-text-tertiary">{String(i + 1).padStart(2, "0")}</span>
-                  <span className="text-title font-semibold text-cv-text-primary">{f.step}</span>
-                  <span className="col-start-2 text-body-lg text-cv-text-secondary sm:col-start-3">{f.what}</span>
-                </li>
+              <Reveal as="li" key={f.step} delay={i * 0.06} className="grid grid-cols-[2rem_minmax(0,1fr)] gap-4 py-5 sm:grid-cols-[2rem_180px_minmax(0,1fr)] sm:gap-6">
+                <span className="font-mono text-body text-cv-text-tertiary">{String(i + 1).padStart(2, "0")}</span>
+                <span className="text-title font-semibold text-cv-text-primary">{f.step}</span>
+                <span className="col-start-2 text-body-lg text-cv-text-secondary sm:col-start-3">{f.what}</span>
               </Reveal>
             ))}
           </ol>

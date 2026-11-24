@@ -53,7 +53,7 @@ export function LandingHero(): React.ReactElement {
       <div className="relative mx-auto max-w-[900px]">
         <a
           href="#features"
-          className="cv-animate-fade-up group mb-6 inline-flex items-center gap-2 rounded-full border border-cv-border-strong bg-cv-bg-elevated py-1.5 pl-1.5 pr-3.5 text-caption text-cv-text-secondary transition-colors hover:border-cv-gold-muted hover:text-cv-text-primary"
+          className="cv-animate-rise group mb-6 inline-flex items-center gap-2 rounded-full border border-cv-border-strong bg-cv-bg-elevated py-1.5 pl-1.5 pr-3.5 text-caption text-cv-text-secondary transition-colors hover:border-cv-gold-muted hover:text-cv-text-primary"
           style={enter(0)}
         >
           <span className="inline-flex items-center gap-1.5 rounded-full bg-cv-accent-wash px-2 py-0.5 font-semibold text-cv-accent">
@@ -66,7 +66,7 @@ export function LandingHero(): React.ReactElement {
 
         <h1
           id="hero-heading"
-          className="cv-animate-fade-up font-display text-[clamp(2.35rem,7vw,4.25rem)] font-bold leading-[1.03] tracking-tight text-cv-text-primary"
+          className="cv-animate-rise font-display text-[clamp(2.35rem,7vw,4.25rem)] font-bold leading-[1.03] tracking-tight text-cv-text-primary"
           style={enter(0.08)}
         >
           Create <span className="text-cv-accent">Viral Videos</span> That
@@ -75,14 +75,14 @@ export function LandingHero(): React.ReactElement {
         </h1>
 
         <p
-          className="cv-animate-fade-up mx-auto mt-5 max-w-[600px] text-lg leading-normal text-cv-text-secondary"
+          className="cv-animate-rise mx-auto mt-5 max-w-[600px] text-lg leading-normal text-cv-text-secondary"
           style={enter(0.16)}
         >
           Script, visuals, AI voice, editing, and publishing - all in one platform. Create videos people watch, share, and monetize faster.
         </p>
 
         <div
-          className="cv-animate-fade-up mt-8 flex justify-center"
+          className="cv-animate-rise mt-8 flex justify-center"
           style={enter(0.24)}
         >
           <LoginButton className="h-11 w-auto gap-2 whitespace-nowrap rounded-md border-0 bg-cv-accent px-6 text-body font-semibold text-cv-accent-ink shadow-glow hover:brightness-[1.08] sm:h-12 sm:px-7 sm:text-body-lg md:w-auto dark:border-0 dark:hover:brightness-[1.08]">
@@ -92,7 +92,7 @@ export function LandingHero(): React.ReactElement {
         </div>
 
         <ul
-          className="cv-animate-fade-up mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-label text-cv-text-secondary"
+          className="cv-animate-rise mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-label text-cv-text-secondary"
           style={enter(0.32)}
         >
           {TRUST.map((item) => (
@@ -104,7 +104,7 @@ export function LandingHero(): React.ReactElement {
         </ul>
 
         <div
-          className="cv-animate-fade-up mt-4 flex items-center justify-center gap-2.5"
+          className="cv-animate-rise mt-4 flex items-center justify-center gap-2.5"
           style={enter(0.36)}
         >
           <span className="text-caption text-cv-text-tertiary">Made for</span>
@@ -127,7 +127,7 @@ export function LandingHero(): React.ReactElement {
 
       {/* The AI Clip models, named so visitors know which engines they get. */}
       <div
-        className="cv-animate-fade-up relative mx-auto mt-12 flex max-w-[900px] flex-col items-center gap-3 sm:mt-14"
+        className="cv-animate-rise relative mx-auto mt-12 flex max-w-[900px] flex-col items-center gap-3 sm:mt-14"
         style={enter(0.5)}
       >
         <p className="font-mono text-caption uppercase tracking-[0.14em] text-cv-text-tertiary">

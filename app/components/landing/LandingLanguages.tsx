@@ -58,7 +58,7 @@ function OutputRow({ locale, active }: { locale: string; active: boolean }): Rea
       </span>
       <span className="w-20 flex-none sm:w-24">
         <span className="block truncate text-label font-semibold text-cv-text-primary">{baseName(choice.label)}</span>
-        <span className="block font-mono text-caption text-cv-text-tertiary">{choice.locale}</span>
+        <span className={cn("block font-mono text-caption", active ? "text-cv-text-secondary" : "text-cv-text-tertiary")}>{choice.locale}</span>
       </span>
       <span
         lang={locale}
@@ -81,7 +81,7 @@ function OutputRow({ locale, active }: { locale: string; active: boolean }): Rea
 
 function LanguageChip({ choice }: { choice: LanguageChoice }): React.ReactElement {
   return (
-    <span className="inline-flex h-10 flex-none items-center gap-2 whitespace-nowrap rounded-full border border-cv-border bg-cv-bg-elevated pl-2.5 pr-4 transition-colors duration-base hover:border-cv-border-strong">
+    <span className="cv-lang-chip">
       <Flag choice={choice} className="text-body-lg" />
       <span lang={choice.locale} className="text-label font-semibold text-cv-text-primary">
         {choice.native ?? baseName(choice.label)}

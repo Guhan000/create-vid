@@ -16,7 +16,7 @@ export const HORROR_STORY: NicheEntry = {
   meta: {
     title: "AI Horror Story Video Generator for Shorts & TikTok | CreatVid",
     description:
-      "Turn a creepy idea into a narrated horror Short: dark AI scenes, a calm storyteller voice, captions that land on the scare and suspense music. 9:16, ready to post.",
+      "Turn a creepy idea into a narrated horror Short: dark AI scenes, a calm narrator, captions that land on the scare and suspense music. Ready to post.",
     keywords: [
       "ai horror story video generator",
       "horror story video maker",

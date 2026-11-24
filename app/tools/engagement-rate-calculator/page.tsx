@@ -129,7 +129,7 @@ export default async function EngagementRateCalculatorPage({ searchParams }: { s
     <ContentShell jsonLd={jsonLd()}>
       <section className="relative overflow-hidden px-4 pb-10 pt-8 sm:px-6 lg:px-10 lg:pt-12" aria-labelledby="tool-heading">
         <HeroBackdrop />
-        <div className="cv-animate-fade-up relative mx-auto max-w-content">
+        <div className="cv-animate-rise relative mx-auto max-w-content">
           <Breadcrumbs crumbs={CRUMBS} className="mb-6" />
           <h1
             id="tool-heading"
@@ -153,7 +153,7 @@ export default async function EngagementRateCalculatorPage({ searchParams }: { s
       </section>
 
       <section className="px-4 pb-16 sm:px-6 lg:px-10 lg:pb-24" aria-label="Calculator">
-        <div className="cv-animate-fade-up mx-auto max-w-content" style={{ animationDelay: "0.1s" }}>
+        <div className="cv-animate-rise mx-auto max-w-content" style={{ animationDelay: "0.1s" }}>
           <EngagementRateCalculator params={await searchParams} />
         </div>
       </section>
@@ -172,21 +172,19 @@ export default async function EngagementRateCalculatorPage({ searchParams }: { s
           </Reveal>
           <ol className="flex flex-col divide-y divide-cv-border border-y border-cv-border">
             {BASES.map((b, i) => (
-              <Reveal key={b.id} delay={i * 0.06}>
-                <li className="grid grid-cols-[2rem_minmax(0,1fr)] gap-4 py-5 sm:grid-cols-[2rem_minmax(0,1fr)_7rem] sm:gap-6">
-                  <span className="font-mono text-body text-cv-text-tertiary">{String(i + 1).padStart(2, "0")}</span>
-                  <div className="min-w-0">
-                    <p className="text-title font-semibold text-cv-text-primary">{b.label}</p>
-                    <p className="mt-1 font-mono text-caption text-cv-text-secondary">{b.formula}</p>
-                    <p className="mt-2 text-body-lg text-cv-text-secondary">{b.use}</p>
-                  </div>
-                  <p className="col-start-2 font-mono text-body tabular-nums text-cv-text-primary sm:col-start-3 sm:text-right">
-                    <span className="block text-caption text-cv-text-tertiary">
-                      {n(TOTAL)} ÷ {n(DENOMINATORS[b.id])}
-                    </span>
-                    <span className="text-title font-semibold text-cv-accent">{formatRate(engagementRate(TOTAL, DENOMINATORS[b.id]))}</span>
-                  </p>
-                </li>
+              <Reveal as="li" key={b.id} delay={i * 0.06} className="grid grid-cols-[2rem_minmax(0,1fr)] gap-4 py-5 sm:grid-cols-[2rem_minmax(0,1fr)_7rem] sm:gap-6">
+                <span className="font-mono text-body text-cv-text-tertiary">{String(i + 1).padStart(2, "0")}</span>
+                <div className="min-w-0">
+                  <p className="text-title font-semibold text-cv-text-primary">{b.label}</p>
+                  <p className="mt-1 font-mono text-caption text-cv-text-secondary">{b.formula}</p>
+                  <p className="mt-2 text-body-lg text-cv-text-secondary">{b.use}</p>
+                </div>
+                <p className="col-start-2 font-mono text-body tabular-nums text-cv-text-primary sm:col-start-3 sm:text-right">
+                  <span className="block text-caption text-cv-text-tertiary">
+                    {n(TOTAL)} ÷ {n(DENOMINATORS[b.id])}
+                  </span>
+                  <span className="text-title font-semibold text-cv-accent">{formatRate(engagementRate(TOTAL, DENOMINATORS[b.id]))}</span>
+                </p>
               </Reveal>
             ))}
           </ol>

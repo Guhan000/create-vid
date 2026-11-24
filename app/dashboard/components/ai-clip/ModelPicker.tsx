@@ -110,7 +110,7 @@ export function ModelPicker({
                 <span className="shrink-0 text-caption text-cv-text-tertiary">{model.provider}</span>
               </span>
               <span className="justify-self-end font-mono text-label font-semibold tabular-nums text-cv-text-primary @2xl:order-last">
-                {credits.toLocaleString()}
+                {credits.toLocaleString("en-US")}
                 <span className="font-sans text-caption font-normal text-cv-text-tertiary"> cr</span>
               </span>
               <span

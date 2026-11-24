@@ -41,7 +41,7 @@ export const BRAINROT: NicheEntry = {
   meta: {
     title: "AI Brainrot Video Generator: Original Meme Shorts | CreatVid",
     description:
-      "Make brainrot videos with AI: invent a creature, give it a name and a theme song, then turn it into lore, skits and split-screen stories for Shorts and TikTok.",
+      "Make brainrot videos with AI: invent a creature, name it, give it a theme song, then turn it into lore, skits and split-screen stories for Shorts & TikTok.",
     keywords: [
       "ai brainrot video generator",
       "brainrot video generator",

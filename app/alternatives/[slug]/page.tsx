@@ -211,7 +211,7 @@ export default async function AlternativesPageView({ params }: Props): Promise<R
     <ContentShell jsonLd={pageLd(page)}>
       <section className="relative overflow-hidden px-4 pb-14 pt-8 sm:px-6 lg:px-10 lg:pb-20 lg:pt-12" aria-labelledby="alt-heading">
         <HeroBackdrop />
-        <div className="cv-animate-fade-up relative mx-auto max-w-content">
+        <div className="cv-animate-rise relative mx-auto max-w-content">
           <Breadcrumbs crumbs={crumbsFor(page)} className="mb-6" />
           <p className="font-mono text-caption text-cv-text-secondary">
             Checked <time dateTime={checked}>{formatDay(checked)}</time> · {picks.length} tools

@@ -28,7 +28,7 @@ export const AI_FILM_PAGE: ModePageContent = {
   meta: {
     title: "AI Film Generator: Short Films With Dialogue & Sound | CreatVid",
     description:
-      "Describe a scene and get a multi-shot AI short film: characters speak their own lines, with sound effects and ambience from the video model. 768p HD or 1080p, captions optional.",
+      "Describe a scene and get a multi-shot AI short film: characters speak their own lines, with sound effects and ambience. 768p or 1080p, captions optional.",
     keywords: [
       "AI film generator",
       "AI short film generator",

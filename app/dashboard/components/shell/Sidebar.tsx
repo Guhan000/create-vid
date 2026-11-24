@@ -125,7 +125,7 @@ function CreditsBlock({
 }): React.ReactElement {
   const balance = Math.max(0, Math.floor(credits));
   const empty = balance <= 0;
-  const formatted = balance.toLocaleString();
+  const formatted = balance.toLocaleString("en-US");
 
   if (compact) {
     return (

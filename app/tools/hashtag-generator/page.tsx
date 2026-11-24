@@ -29,7 +29,7 @@ const TOOL = getTool("hashtag-generator");
 const PATH = toolPath(TOOL.slug);
 const TITLE = "Hashtag Generator for TikTok, Shorts & Reels (Free)";
 const DESCRIPTION =
-  "Get hashtags that describe your video, sized to each platform's 2026 rules: 3 that show by a Shorts title, 5 for Reels, 3 to 5 for TikTok. Free, no sign-up.";
+  "Get hashtags that describe your video, sized to each platform's 2026 rules: 3 that show by a Shorts title, 5 for Reels, 3-5 for TikTok. Free, no sign-up.";
 const TITLE_TOOL = toolPath("youtube-shorts-title-generator");
 const IDEAS_TOOL = toolPath("video-ideas-generator");
 const ALGORITHM = postPath("youtube-shorts-algorithm");
@@ -149,7 +149,7 @@ export default function HashtagGeneratorPage(): React.ReactElement {
     <ContentShell jsonLd={jsonLd()}>
       <section className="relative overflow-hidden px-4 pb-10 pt-8 sm:px-6 lg:px-10 lg:pt-12" aria-labelledby="tool-heading">
         <HeroBackdrop />
-        <div className="cv-animate-fade-up relative mx-auto max-w-content">
+        <div className="cv-animate-rise relative mx-auto max-w-content">
           <Breadcrumbs crumbs={CRUMBS} className="mb-6" />
           <h1
             id="tool-heading"
@@ -172,7 +172,7 @@ export default function HashtagGeneratorPage(): React.ReactElement {
       </section>
 
       <section className="px-4 pb-16 sm:px-6 lg:px-10 lg:pb-24" aria-label="Hashtag generator">
-        <div className="cv-animate-fade-up mx-auto max-w-content" style={{ animationDelay: "0.1s" }}>
+        <div className="cv-animate-rise mx-auto max-w-content" style={{ animationDelay: "0.1s" }}>
           <HashtagGenerator />
         </div>
       </section>

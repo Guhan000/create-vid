@@ -5,8 +5,8 @@ import { FormatsDialog } from "@/app/dashboard/components/create/FormatsDialog";
 import { useAiModesEnabled } from "@/app/dashboard/components/create/useAiModes";
 import { modeForPath, visibleCreateModes } from "@/app/dashboard/components/shared/create-modes";
 import { cn } from "@/lib/utils";
-import { LayoutGrid } from "lucide-react";
-import Link from "next/link";
+import { LayoutGrid, Loader2, type LucideIcon } from "lucide-react";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 
@@ -38,10 +38,7 @@ export function CreateVideoTabs(): React.ReactElement {
               aria-current={active ? "page" : undefined}
               className={chipClasses({ selected: active })}
             >
-              <Icon
-                className={cn("size-4 shrink-0", active ? "text-current" : "text-cv-text-tertiary")}
-                aria-hidden
-              />
+              <ChipIcon icon={Icon} active={active} />
               {mode.label}
               {mode.badge && !active ? (
                 <span className="text-caption font-medium text-cv-text-tertiary">{mode.badge}</span>
@@ -85,4 +82,15 @@ export function CreateVideoTabs(): React.ReactElement {
       />
     </div>
   );
+}
+
+/**
+ * The chip's icon, swapped for a spinner while its page is loading: the
+ * dashboard can take a few seconds to respond, and without this a tap looked
+ * ignored (rage clicks on these chips in PostHog).
+ */
+function ChipIcon({ icon: Icon, active }: { icon: LucideIcon; active: boolean }): React.ReactElement {
+  const { pending } = useLinkStatus();
+  const className = cn("size-4 shrink-0", active || pending ? "text-current" : "text-cv-text-tertiary");
+  return pending ? <Loader2 className={cn(className, "animate-spin")} aria-hidden /> : <Icon className={className} aria-hidden />;
 }

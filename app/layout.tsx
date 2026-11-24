@@ -14,8 +14,12 @@ export const viewport: Viewport = {
 };
 
 // Variable fonts: one self-hosted file per family covers every weight in use.
-const displayFont = Space_Grotesk({ subsets: ["latin"], variable: "--font-space-grotesk", display: "swap" });
-const bodyFont = Hanken_Grotesk({ subsets: ["latin"], variable: "--font-hanken-grotesk", display: "swap" });
+// Display and body use "optional": both are preloaded, so they're used whenever
+// they arrive within ~100ms; on a slow first visit the page keeps the fallback
+// instead of swapping mid-read, which re-wrapped hero headings (CLS 0.14 on
+// /tools in field data, 0 in the lab with "optional").
+const displayFont = Space_Grotesk({ subsets: ["latin"], variable: "--font-space-grotesk", display: "optional" });
+const bodyFont = Hanken_Grotesk({ subsets: ["latin"], variable: "--font-hanken-grotesk", display: "optional" });
 const monoFont = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains-mono", display: "swap" });
 // Flag glyphs for language pickers and the landing language section (`font-cv-flag`).
 // Windows ships no flag emoji; unicode-range limits the fetch to the flag chunk, and
