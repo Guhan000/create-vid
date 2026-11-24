@@ -4,7 +4,7 @@
 # lib/content/assets.ts). Output goes to remotion/blog/out/ (git-ignored);
 # upload its contents to R2 as-is.
 #
-# Usage: bash remotion/blog/render.sh [all|reddit|horror|shorts|hooks|faceless|motivation|niches-2|channel-ideas|ideas-posts|oct-11|true-crime|tiktok|oct-15|oct-16|oct-17|oct-18|oct-21|oct-22|oct-23|oct-25|oct-27|vertical-video|thumbnails|oct-29|oct-30|nov-08|nov-10|nov-11|nov-12|nov-14|nov-14b|nov-15|nov-16|nov-17|nov-17b|nov-17c|nov-21|nov-21b|nov-23]   (default: all)
+# Usage: bash remotion/blog/render.sh [all|reddit|horror|shorts|hooks|faceless|motivation|niches-2|channel-ideas|ideas-posts|oct-11|true-crime|tiktok|oct-15|oct-16|oct-17|oct-18|oct-21|oct-22|oct-23|oct-25|oct-27|vertical-video|thumbnails|oct-29|oct-30|nov-08|nov-10|nov-11|nov-12|nov-14|nov-14b|nov-15|nov-16|nov-17|nov-17b|nov-17c|nov-21|nov-21b|nov-23|nov-24]   (default: all)
 # Needs internet (fonts, the R2 gameplay clip) and ImageMagick `convert`.
 set -euo pipefail
 
@@ -650,6 +650,24 @@ if [[ "$WHAT" == all || "$WHAT" == nov-23 ]]; then
   video FacelessEarningsCover "$DEST/blog/how-much-do-faceless-youtube-channels-make/cover.mp4"
   poster FacelessEarningsCover 0 "$DEST/blog/how-much-do-faceless-youtube-channels-make/cover.webp"
   og_from_cover FacelessEarningsCover 0 "$DEST/og/blog-how-much-do-faceless-youtube-channels-make.jpg"
+fi
+
+if [[ "$WHAT" == all || "$WHAT" == nov-24 ]]; then
+  # /compare/creatvid-vs-invideo, /alternatives/invideo (both draft until the
+  # owner approves), /blog/best-ai-video-generators-for-shorts and
+  # /blog/best-ai-tools-for-tiktok. No clips are cut or generated: the posts'
+  # CreatVid cards reuse live web copies (knight-dragon, gameplay-reddit-story).
+  # Covers and OG cards are drawn by Remotion from lib/content (frame 0 complete).
+  og_card VsInvideoOg "$DEST/og/compare-creatvid-vs-invideo.jpg"
+  # v2 (same day): credit-cost and voice-language rows corrected after the audit; v1 was already live.
+  og_card VsInvideoOg "$DEST/og/compare-creatvid-vs-invideo-v2.jpg"
+  og_card InvideoAlternativesOg "$DEST/og/alternatives-invideo.jpg"
+  video BestShortsCover "$DEST/blog/best-ai-video-generators-for-shorts/cover.mp4"
+  poster BestShortsCover 0 "$DEST/blog/best-ai-video-generators-for-shorts/cover.webp"
+  og_from_cover BestShortsCover 0 "$DEST/og/blog-best-ai-video-generators-for-shorts.jpg"
+  video BestTiktokCover "$DEST/blog/best-ai-tools-for-tiktok/cover.mp4"
+  poster BestTiktokCover 0 "$DEST/blog/best-ai-tools-for-tiktok/cover.webp"
+  og_from_cover BestTiktokCover 0 "$DEST/og/blog-best-ai-tools-for-tiktok.jpg"
 fi
 
 find "$DEST" -type f -newer "$ENTRY" -exec ls -lh {} \; 2>/dev/null || find "$DEST" -type f -exec ls -lh {} \;

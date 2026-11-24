@@ -96,6 +96,7 @@ export const REVID_ALTERNATIVES: AlternativesPage = {
   related: [
     { href: "/compare/creatvid-vs-revid", kicker: "Compare", title: "CreatVid vs Revid", body: "Prices, Shorts per plan, formats and posting, row by row." },
     { href: "/gameplay-videos", kicker: "Video mode", title: "Reddit story video generator", body: "Narrated stories over gameplay, captioned and ready to post." },
+    { href: "/alternatives/invideo", kicker: "Compare", title: "InVideo AI alternatives", body: "Six tools to use instead of InVideo AI, with prices and posting." },
     { href: "/tools/faceless-channel-ideas", kicker: "Free tool", title: "Faceless channel ideas", body: "Three channel concepts with setup, cost and earning estimates." },
   ],
 };

@@ -46,10 +46,12 @@ import { AiPromoVideoOg, AiVideoAdsOg } from "./Nov16Covers";
 import { AiDocumentaryOg, AiEducationalVideoOg } from "./Nov17Covers";
 import { AiFinanceOg, ReelsPlatformOg } from "./Nov17cCovers";
 import { BrainrotOg, EARNINGS_FPS, EARNINGS_FRAMES, FacelessEarningsCover, FilmScriptOg } from "./Nov23Covers";
+import { BEST_SHORTS_FRAMES, BEST_TIKTOK_FRAMES, BestShortsCover, BestTiktokCover } from "./Nov24Covers";
+import { INVIDEO_ALTERNATIVES } from "../../lib/content/compare/invideo-alternatives";
 import { AspectRatioOg, REFRAME_FPS, REFRAME_FRAMES, ReframeCover, YPP_FPS, YPP_FRAMES, YppCover } from "./Nov17bCovers";
 import { BEST_FACELESS_FRAMES, BEST_LIST_FPS, BEST_REDDIT_FRAMES, BEST_UGC_FRAMES, BestFacelessCover, BestRedditCover, BestUgcCover, BEST_MODELS_FPS, BEST_MODELS_FRAMES, BestModelsCover, FRUIT_FPS, FRUIT_FRAMES, FruitDramaCover, SHORT_FILM_FPS, SHORT_FILM_FRAMES, ShortFilmCover } from "./Nov21Covers";
 import { ARCADS_ALTERNATIVES } from "../../lib/content/compare/arcads-alternatives";
-import { CRAYO, CREATVID } from "../../lib/content/competitors";
+import { CRAYO, CREATVID, INVIDEO } from "../../lib/content/competitors";
 import { CRAYO_ALTERNATIVES } from "../../lib/content/compare/crayo-alternatives";
 import { WYR_FPS, WYR_FRAMES, WouldYouRatherCover, WyrNicheOg, WyrToolOg, type WyrOgProps } from "./WouldYouRatherCover";
 import { TALKING_OBJECTS_FPS, TALKING_OBJECTS_FRAMES, TalkingObjectsCover } from "./TalkingObjectsCover";
@@ -110,6 +112,28 @@ const ARCADS_ALTERNATIVES_OG: AlternativesOgProps = {
   accent: "alternatives",
   subtitle: "AI UGC ad makers with public prices, product-in-hand ads and what each does best.",
   picks: ARCADS_ALTERNATIVES.picks.filter((slug) => slug !== "creatvid"),
+};
+
+const VS_INVIDEO_OG: VsOgProps = {
+  eyebrow: "Compared Nov 2026",
+  title: "CreatVid vs InVideo AI",
+  accent: "vs",
+  subtitle: "Formats, credits, posting and price, checked on each tool's own site.",
+  competitor: INVIDEO.name,
+  rows: [
+    { label: "Built for", us: "Short-form", them: "Any video" },
+    { label: "Posting", us: "Auto-scheduled", them: "Export only" },
+    { label: "Credit cost", us: "Shown before render", them: "Can change" },
+    { label: "Voice languages", us: CREATVID.voiceLanguages, them: INVIDEO.voiceLanguages },
+  ],
+};
+
+const INVIDEO_ALTERNATIVES_OG: AlternativesOgProps = {
+  eyebrow: `${INVIDEO_ALTERNATIVES.picks.length} tools · Checked Nov 2026`,
+  title: "InVideo AI alternatives",
+  accent: "alternatives",
+  subtitle: "Short-form video makers, clippers and avatar tools, with prices and what each does best.",
+  picks: INVIDEO_ALTERNATIVES.picks.filter((slug) => slug !== "creatvid"),
 };
 
 const SHORTS_PLATFORM_OG: ShortsOgProps = {
@@ -560,6 +584,10 @@ const BlogRoot: React.FC = () => (
     <Composition id="ShortFilmCover" component={ShortFilmCover} fps={SHORT_FILM_FPS} width={1280} height={720} durationInFrames={SHORT_FILM_FRAMES} />
     <Composition id="FruitDramaCover" component={FruitDramaCover} fps={FRUIT_FPS} width={1280} height={720} durationInFrames={FRUIT_FRAMES} />
     <Still id="ArcadsAlternativesOg" component={AlternativesOg} width={1200} height={630} defaultProps={ARCADS_ALTERNATIVES_OG} />
+    <Still id="VsInvideoOg" component={VsOg} width={1200} height={630} defaultProps={VS_INVIDEO_OG} />
+    <Still id="InvideoAlternativesOg" component={AlternativesOg} width={1200} height={630} defaultProps={INVIDEO_ALTERNATIVES_OG} />
+    <Composition id="BestShortsCover" component={BestShortsCover} fps={BEST_LIST_FPS} width={1280} height={720} durationInFrames={BEST_SHORTS_FRAMES} />
+    <Composition id="BestTiktokCover" component={BestTiktokCover} fps={BEST_LIST_FPS} width={1280} height={720} durationInFrames={BEST_TIKTOK_FRAMES} />
     <Still id="AspectRatioOg" component={AspectRatioOg} width={1200} height={630} defaultProps={ASPECT_RATIO_OG} />
     <Still id="BrainrotOg" component={BrainrotOg} width={1200} height={630} defaultProps={BRAINROT_OG} />
     <Still id="FilmScriptOg" component={FilmScriptOg} width={1200} height={630} defaultProps={FILM_SCRIPT_OG} />

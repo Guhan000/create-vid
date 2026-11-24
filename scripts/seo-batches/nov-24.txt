@@ -1,0 +1,11 @@
+# render: nov-24
+# pages: /compare/creatvid-vs-invideo, /alternatives/invideo, /blog/best-ai-video-generators-for-shorts, /blog/best-ai-tools-for-tiktok
+og/compare-creatvid-vs-invideo.jpg
+og/compare-creatvid-vs-invideo-v2.jpg
+og/alternatives-invideo.jpg
+og/blog-best-ai-video-generators-for-shorts.jpg
+og/blog-best-ai-tools-for-tiktok.jpg
+blog/best-ai-video-generators-for-shorts/cover.mp4
+blog/best-ai-video-generators-for-shorts/cover.webp
+blog/best-ai-tools-for-tiktok/cover.mp4
+blog/best-ai-tools-for-tiktok/cover.webp

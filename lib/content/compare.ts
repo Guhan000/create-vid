@@ -4,6 +4,8 @@ import { CREATVID_VS_CRAYO } from "./compare/creatvid-vs-crayo";
 import { REVID_ALTERNATIVES } from "./compare/revid-alternatives";
 import { ARCADS_ALTERNATIVES } from "./compare/arcads-alternatives";
 import { CREATVID_VS_REVID } from "./compare/creatvid-vs-revid";
+import { CREATVID_VS_INVIDEO } from "./compare/creatvid-vs-invideo";
+import { INVIDEO_ALTERNATIVES } from "./compare/invideo-alternatives";
 
 // Registry of comparison pages: "CreatVid vs X" (/compare/<slug>) and "X
 // alternatives" (/alternatives/<slug>). The /compare hub, the sitemap and
@@ -79,8 +81,8 @@ export type AlternativesPage = PageBase & {
   howToChoose: { need: string; pick: string }[];
 };
 
-export const VS_PAGES: VsPage[] = [CREATVID_VS_REVID, CREATVID_VS_CRAYO];
-export const ALTERNATIVES_PAGES: AlternativesPage[] = [REVID_ALTERNATIVES, CRAYO_ALTERNATIVES, ARCADS_ALTERNATIVES];
+export const VS_PAGES: VsPage[] = [CREATVID_VS_REVID, CREATVID_VS_CRAYO, CREATVID_VS_INVIDEO];
+export const ALTERNATIVES_PAGES: AlternativesPage[] = [REVID_ALTERNATIVES, CRAYO_ALTERNATIVES, ARCADS_ALTERNATIVES, INVIDEO_ALTERNATIVES];
 
 /** Default create page for the "Try CreatVid" buttons. */
 export const DEFAULT_COMPARE_CTA = "/dashboard/create/faceless";
