@@ -124,7 +124,7 @@ export function TopUpCard({ state, balance, className }: { state: TopupState; ba
             <div className="min-w-0">
               <label htmlFor={sliderId} className="text-label text-cv-text-tertiary">Credits to add</label>
               <p className="mt-1 flex items-baseline gap-2" aria-hidden>
-                <span className="font-mono text-stat font-semibold tabular-nums text-cv-text-primary">{selected.credits.toLocaleString()}</span>
+                <span className="font-mono text-stat font-semibold tabular-nums text-cv-text-primary">{selected.credits.toLocaleString("en-US")}</span>
                 <span className="text-body text-cv-text-secondary">credits</span>
               </p>
             </div>
@@ -147,7 +147,7 @@ export function TopUpCard({ state, balance, className }: { state: TopupState; ba
               value={quantity}
               disabled={pending || maxUnits < 1}
               onChange={(event) => setQuantity(Math.max(1, Math.min(Number(event.target.value), maxUnits)))}
-              aria-valuetext={`${selected.credits.toLocaleString()} credits for $${selected.amountUsd}`}
+              aria-valuetext={`${selected.credits.toLocaleString("en-US")} credits for $${selected.amountUsd}`}
               className="cv-range-lg block"
               style={{ "--cv-range-fill": `${fill}%`, "--cv-range-limit": `${limit}%` } as React.CSSProperties}
             />
@@ -201,7 +201,7 @@ export function TopUpCard({ state, balance, className }: { state: TopupState; ba
                 onClick={() => setConfirming(true)}
                 className={buttonClasses({ variant: "primary", size: "lg", className: "w-full shrink-0 lg:w-auto" })}
               >
-                {pending ? "Opening secure payment…" : `Buy ${selected.credits.toLocaleString()} credits · $${selected.amountUsd}`}
+                {pending ? "Opening secure payment…" : `Buy ${selected.credits.toLocaleString("en-US")} credits · $${selected.amountUsd}`}
               </button>
             )}
           </div>
@@ -237,7 +237,7 @@ export function TopUpCard({ state, balance, className }: { state: TopupState; ba
             <div className="pr-10">
               <p className="text-caption font-medium text-cv-text-tertiary">Credit top-up</p>
               <h2 id={titleId} className="mt-1 font-sans text-section font-semibold tracking-[-0.01em] text-cv-text-primary">
-                Add {selected.credits.toLocaleString()} credits
+                Add {selected.credits.toLocaleString("en-US")} credits
               </h2>
             </div>
 

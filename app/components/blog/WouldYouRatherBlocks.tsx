@@ -35,13 +35,13 @@ function Side({ letter, text }: { letter: "A" | "B"; text: string }): React.Reac
   return (
     <div className="flex items-start gap-3">
       <span
-        className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-md font-mono text-caption font-bold leading-none text-cv-text-primary"
+        className="cv-wyr-badge"
         style={{ background: letter === "A" ? WYR_COLORS.a : WYR_COLORS.b }}
         aria-hidden
       >
         {letter}
       </span>
-      <span className="min-w-0 flex-1 break-words text-body leading-snug text-cv-text-primary">{wyrOption(text)}</span>
+      <span className="cv-wyr-text">{wyrOption(text)}</span>
     </div>
   );
 }

@@ -98,8 +98,8 @@ export function ComposerCounter({ length, max }: { length: number; max: number }
         nearLimit ? "text-cv-warning" : "text-cv-text-tertiary",
       )}
     >
-      {length.toLocaleString()}
-      <span className="text-cv-text-disabled"> / {max.toLocaleString()}</span>
+      {length.toLocaleString("en-US")}
+      <span className="text-cv-text-disabled"> / {max.toLocaleString("en-US")}</span>
     </span>
   );
 }

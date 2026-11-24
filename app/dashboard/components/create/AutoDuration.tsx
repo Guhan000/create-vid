@@ -72,7 +72,7 @@ export function AutoDurationConfirm({
           <div className="rounded-lg bg-cv-bg-card/60 px-4 py-3">
             <p className="text-caption font-medium text-cv-text-tertiary">Cost</p>
             <p className="mt-0.5 text-title font-semibold tabular-nums text-cv-text-primary">
-              {credits.toLocaleString()}
+              {credits.toLocaleString("en-US")}
             </p>
             <p className="text-caption text-cv-text-tertiary">credits</p>
           </div>

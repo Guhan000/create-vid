@@ -2,6 +2,7 @@ import { LegalPage } from "@/app/components/legal/LegalPage";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/privacy" },
   title: "Privacy Policy - CreatVid",
   description:
     "How CreatVid collects, uses, shares, protects, retains, and deletes account, video, and connected social-platform data.",

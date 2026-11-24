@@ -168,7 +168,7 @@ export default async function WordsToMinutesPage({ searchParams }: { searchParam
     <ContentShell jsonLd={jsonLd()}>
       <section className="relative overflow-hidden px-4 pb-10 pt-8 sm:px-6 lg:px-10 lg:pt-12" aria-labelledby="tool-heading">
         <HeroBackdrop />
-        <div className="cv-animate-fade-up relative mx-auto max-w-content">
+        <div className="cv-animate-rise relative mx-auto max-w-content">
           <Breadcrumbs crumbs={CRUMBS} className="mb-6" />
           <h1
             id="tool-heading"
@@ -191,7 +191,7 @@ export default async function WordsToMinutesPage({ searchParams }: { searchParam
       </section>
 
       <section className="px-4 pb-16 sm:px-6 lg:px-10 lg:pb-24" aria-label="Calculator">
-        <div className="cv-animate-fade-up mx-auto max-w-content" style={{ animationDelay: "0.1s" }}>
+        <div className="cv-animate-rise mx-auto max-w-content" style={{ animationDelay: "0.1s" }}>
           <WordsToMinutesCalculator params={await searchParams} />
         </div>
       </section>
@@ -255,15 +255,13 @@ export default async function WordsToMinutesPage({ searchParams }: { searchParam
           </Reveal>
           <ol className="flex flex-col divide-y divide-cv-border border-y border-cv-border">
             {PACES.map((p, i) => (
-              <Reveal key={p.id} delay={i * 0.05}>
-                <li className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-4 py-5 sm:grid-cols-[4.5rem_170px_minmax(0,1fr)] sm:gap-6">
-                  <span className="font-mono text-title font-semibold tabular-nums text-cv-text-primary">{p.wpm}</span>
-                  <span>
-                    <span className="block text-title font-semibold text-cv-text-primary">{p.label}</span>
-                    <span className="block text-caption text-cv-text-tertiary">{p.use}</span>
-                  </span>
-                  <span className="col-start-2 text-body text-cv-text-secondary sm:col-start-3">{p.basis}</span>
-                </li>
+              <Reveal as="li" key={p.id} delay={i * 0.05} className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-4 py-5 sm:grid-cols-[4.5rem_170px_minmax(0,1fr)] sm:gap-6">
+                <span className="font-mono text-title font-semibold tabular-nums text-cv-text-primary">{p.wpm}</span>
+                <span>
+                  <span className="block text-title font-semibold text-cv-text-primary">{p.label}</span>
+                  <span className="block text-caption text-cv-text-tertiary">{p.use}</span>
+                </span>
+                <span className="col-start-2 text-body text-cv-text-secondary sm:col-start-3">{p.basis}</span>
               </Reveal>
             ))}
           </ol>

@@ -81,7 +81,7 @@ export default function VideosPage(): React.ReactElement {
     <ContentShell jsonLd={jsonLd}>
       <section className="relative overflow-hidden px-4 pb-12 pt-8 sm:px-6 lg:px-10 lg:pb-16 lg:pt-12" aria-labelledby="gen-heading">
         <HeroBackdrop />
-        <div className="cv-animate-fade-up relative mx-auto max-w-content">
+        <div className="cv-animate-rise relative mx-auto max-w-content">
           <Breadcrumbs crumbs={CRUMBS} className="mb-6" />
           <h1
             id="gen-heading"

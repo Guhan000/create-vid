@@ -36,7 +36,7 @@ export const AI_CLIP_PAGE: ModePageContent = {
   meta: {
     title: "AI Video Clip Generator: Seedance, Kling, Wan, Grok | CreatVid",
     description:
-      `Generate one AI video clip with sound from ${MODEL_NAMES.length} top models, including Seedance 2.0, Kling 4.0, Wan 3 and Grok Imagine. Text or image to video, 1-${AI_CLIP_MAX_SECONDS} seconds, up to 1080p.`,
+      `Generate one AI video clip with sound from ${MODEL_NAMES.length} top models, like Seedance 2.0, Kling 4.0, Wan 3 and Grok Imagine. Text or image to video, 1-${AI_CLIP_MAX_SECONDS}s, up to 1080p.`,
     keywords: [
       "AI video clip generator",
       "text to video AI",

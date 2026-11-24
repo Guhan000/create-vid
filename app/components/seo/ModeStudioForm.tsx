@@ -265,17 +265,17 @@ export function ModeStudioForm({
           <ThumbPicker id="seo-style" label="Visual style" items={STYLES} value={style} onChange={setStyle} />
         ) : null}
 
-        <dl className="grid grid-cols-3 divide-x divide-cv-border rounded-lg border border-cv-border bg-cv-bg-deep/50">
+        <div className="grid grid-cols-3 divide-x divide-cv-border rounded-lg border border-cv-border bg-cv-bg-deep/50">
           {summary.map(({ Icon, label, value }) => (
             <div key={label} className="flex min-w-0 items-center gap-3 px-3 py-3 sm:px-4">
               <Icon className="hidden size-4 shrink-0 text-cv-text-tertiary sm:block" strokeWidth={1.75} aria-hidden />
-              <div className="min-w-0">
+              <dl className="min-w-0">
                 <dt className="text-caption text-cv-text-tertiary">{label}</dt>
                 <dd className="truncate text-label text-cv-text-primary">{value}</dd>
-              </div>
+              </dl>
             </div>
           ))}
-        </dl>
+        </div>
 
         <div className="flex flex-col gap-2">
           <ModeGenerateButton href={dashboardHref} className="w-full" />

@@ -124,10 +124,10 @@ export function PaymentButton({ plan, interval, portal = false, upgradeFrom, dis
           </div>
 
           <p id={descriptionId} className="mt-4 text-body text-cv-text-secondary">
-            You’ll pay <strong className="font-semibold text-cv-text-primary">${(offer.amount / 100).toLocaleString()} plus applicable tax today</strong>. Dodo will show the final total before payment.
+            You’ll pay <strong className="font-semibold text-cv-text-primary">${(offer.amount / 100).toLocaleString("en-US")} plus applicable tax today</strong>. Dodo will show the final total before payment.
           </p>
           <p className="mt-3 text-body text-cv-text-secondary">
-            Once payment is confirmed, {offer.extraCredits.toLocaleString()} credits will be added to your current balance. Your new billing cycle starts today, and{" "}
+            Once payment is confirmed, {offer.extraCredits.toLocaleString("en-US")} credits will be added to your current balance. Your new billing cycle starts today, and{" "}
             {interval === "yearly"
               ? `your credits stay available until it ends. Each yearly renewal adds 12 months of ${targetPlan?.name ?? "new"} plan credits at once.`
               : `future monthly refreshes will use the ${targetPlan?.name ?? "new"} plan allowance.`}

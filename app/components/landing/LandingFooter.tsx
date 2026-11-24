@@ -74,8 +74,9 @@ const compare: FooterSection = { h: "Compare", href: "/compare", links: liveComp
 const TRACKS = "grid-cols-2 gap-x-6 sm:grid-cols-3 lg:grid-cols-5 lg:gap-x-8";
 
 // One line per link; long labels end in an ellipsis and show in full on hover (title).
-const LINK =
-  "block truncate rounded-xs text-label text-cv-text-secondary transition-colors hover:text-cv-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent pointer-coarse:py-1.5";
+// Defined in globals.css (@utility cv-footer-link): ~110 links per page, so the
+// short name keeps the class list out of every one of them.
+const LINK = "cv-footer-link";
 const HEADING = "text-label font-semibold leading-5 text-cv-text-primary";
 const HEADING_LINK = cn(
   HEADING,

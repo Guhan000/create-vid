@@ -1,4 +1,8 @@
-import { inngest } from "@/inngest";
+// The client module only, not "@/inngest" (the index also imports every
+// pipeline function, which pulled the whole video pipeline, ElevenLabs and the
+// Remotion Lambda client into each dashboard page's server bundle). Same
+// singleton: the index re-exports this exact object.
+import { inngest } from "@/inngest/client";
 import type { VideoGenerationWorkflowPayload } from "@/lib/video-workflow/types";
 import type { AiWorkflowPayload } from "@/lib/video-workflow/ai-payloads";
 

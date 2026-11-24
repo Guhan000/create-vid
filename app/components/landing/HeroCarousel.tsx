@@ -134,7 +134,7 @@ export function HeroCarousel(): React.ReactElement {
       aria-roledescription="carousel"
       aria-label="Sample videos, one per CreatVid mode"
       tabIndex={0}
-      className="cv-animate-fade-up relative mx-auto mt-10 max-w-[1100px] scroll-mt-24 outline-none focus-visible:rounded-2xl focus-visible:ring-2 focus-visible:ring-cv-accent sm:mt-14"
+      className="cv-animate-rise relative mx-auto mt-10 max-w-[1100px] scroll-mt-24 outline-none focus-visible:rounded-2xl focus-visible:ring-2 focus-visible:ring-cv-accent sm:mt-14"
       style={{ animationDelay: "0.4s" }}
       onPointerEnter={(e) => e.pointerType === "mouse" && setHovered(true)}
       onPointerLeave={(e) => e.pointerType === "mouse" && setHovered(false)}
@@ -318,7 +318,7 @@ export function HeroCarousel(): React.ReactElement {
           </button>
         </div>
         <div className="flex items-center gap-3">
-          <div className="flex items-center gap-1.5" role="group" aria-label="Choose a mode">
+          <div className="flex items-center" role="group" aria-label="Choose a mode">
             {SLIDES.map((slide, i) => (
               <button
                 key={slide.id}
@@ -326,7 +326,7 @@ export function HeroCarousel(): React.ReactElement {
                 aria-label={`Show ${slide.mode}`}
                 aria-current={i === index ? "true" : undefined}
                 onClick={() => go(i)}
-                className="flex h-6 items-center justify-center px-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cv-accent"
+                className="flex h-6 min-w-6 items-center justify-center px-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cv-accent"
               >
                 <span
                   className={cn(

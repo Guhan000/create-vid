@@ -54,7 +54,7 @@ export function Topbar({
       <div className="ml-auto flex items-center gap-3">
         <Link
           href="/dashboard/billing"
-          aria-label={`${balance.toLocaleString()} credits. Open billing`}
+          aria-label={`${balance.toLocaleString("en-US")} credits. Open billing`}
           className={cn(
             "inline-flex h-8 items-center gap-1.5 rounded-full border bg-cv-bg-deep pl-1.5 pr-3 transition-colors duration-fast ease-cv",
             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
@@ -63,7 +63,7 @@ export function Topbar({
         >
           <CoinIcon className={cn("size-[18px]", empty && "opacity-60 grayscale")} />
           <span className="font-mono text-label font-semibold tabular-nums text-cv-text-primary">
-            {balance.toLocaleString()}
+            {balance.toLocaleString("en-US")}
           </span>
         </Link>
         <AccountMenu

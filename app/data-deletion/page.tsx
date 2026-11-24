@@ -2,6 +2,7 @@ import { LegalPage } from "@/app/components/legal/LegalPage";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/data-deletion" },
   title: "Data Deletion - CreatVid",
   description: "How to disconnect social platforms and request deletion of CreatVid account, content, and scheduling data.",
 };

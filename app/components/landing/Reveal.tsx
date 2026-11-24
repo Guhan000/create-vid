@@ -11,12 +11,15 @@ export function Reveal({
   children,
   delay = 0,
   className,
+  as = "div",
 }: {
   children: React.ReactNode;
   delay?: number;
   className?: string;
+  /** "li" when the Reveal is itself a list item (an <ol>/<ul> may only hold <li>). */
+  as?: "div" | "li";
 }): React.ReactElement {
-  const ref = useRef<HTMLDivElement>(null);
+  const ref = useRef<HTMLElement>(null);
 
   useEffect(() => {
     const el = ref.current;
@@ -53,12 +56,13 @@ export function Reveal({
     };
   }, []);
 
-  return (
-    <div
-      ref={ref}
-      className={className}
-      style={{ "--cv-reveal-delay": `${delay}s` } as React.CSSProperties}
-    >
+  const style = { "--cv-reveal-delay": `${delay}s` } as React.CSSProperties;
+  return as === "li" ? (
+    <li ref={ref as React.RefObject<HTMLLIElement>} className={className} style={style}>
+      {children}
+    </li>
+  ) : (
+    <div ref={ref as React.RefObject<HTMLDivElement>} className={className} style={style}>
       {children}
     </div>
   );

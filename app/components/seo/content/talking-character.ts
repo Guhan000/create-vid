@@ -26,7 +26,7 @@ export const TALKING_CHARACTER_PAGE: ModePageContent = {
   meta: {
     title: "AI 3D Talking Character Video Generator | CreatVid",
     description:
-      "Describe a 3D character, like a sarcastic cat or a tired coffee mug, and get a short where it talks and lip-syncs your script, with captions. 9:16, 16:9 or 1:1.",
+      "Describe a 3D character, like a sarcastic cat or a tired mug, and get a short where it talks and lip-syncs your script, with captions. 9:16, 16:9 or 1:1.",
     keywords: [
       "AI 3D character video generator",
       "3D talking character video",

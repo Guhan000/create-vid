@@ -620,7 +620,7 @@ export function GenerateBar({
             {showBalance ? (
               <span className="block truncate text-caption text-cv-text-tertiary sm:ml-2 sm:inline sm:text-label">
                 <span className="sr-only">Balance </span>
-                {balance.toLocaleString()} → {afterBalance.toLocaleString()}
+                {balance.toLocaleString("en-US")} → {afterBalance.toLocaleString("en-US")}
                 <span className="sr-only"> after this video</span>
               </span>
             ) : meta ? (

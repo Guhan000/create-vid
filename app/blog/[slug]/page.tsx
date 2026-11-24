@@ -185,7 +185,7 @@ export default async function BlogPostPage({ params }: Props): Promise<React.Rea
       <article>
         <header className="relative overflow-hidden px-4 pb-10 pt-8 sm:px-6 lg:px-10 lg:pb-14 lg:pt-12">
           <HeroBackdrop />
-          <div className="cv-animate-fade-up relative mx-auto max-w-[960px] lg:max-w-content">
+          <div className="cv-animate-rise relative mx-auto max-w-[960px] lg:max-w-content">
             <Breadcrumbs crumbs={crumbsFor(post).slice(0, 2)} className="mb-6" />
             <span className="inline-flex rounded-full border border-cv-border-strong bg-cv-bg-surface px-3 py-1 text-caption font-medium text-cv-text-secondary">
               {post.category}
@@ -198,7 +198,7 @@ export default async function BlogPostPage({ params }: Props): Promise<React.Rea
               <Byline post={post} />
             </div>
           </div>
-          <div className="cv-animate-fade-up relative mx-auto mt-10 max-w-[960px] lg:max-w-content" style={{ animationDelay: "0.1s" }}>
+          <div className="cv-animate-rise relative mx-auto mt-10 max-w-[960px] lg:max-w-content" style={{ animationDelay: "0.1s" }}>
             <VideoLoop src={post.cover.video} poster={post.cover.poster} label={post.cover.alt} priority className="rounded-xl border-cv-border-strong" />
           </div>
         </header>

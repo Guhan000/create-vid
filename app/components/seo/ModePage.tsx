@@ -113,7 +113,7 @@ function ModeHero({ content, presenters }: { content: ModePageContent; presenter
         aria-hidden
       />
       <div className="relative mx-auto grid max-w-content grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,540px)] lg:gap-16">
-        <div className="cv-animate-fade-up min-w-0 lg:pt-6">
+        <div className="cv-animate-rise min-w-0 lg:pt-6">
           <nav aria-label="Breadcrumb" className="mb-6">
             <ol className="flex items-center gap-1.5 text-caption text-cv-text-tertiary">
               <li>
@@ -195,7 +195,7 @@ function ModeHero({ content, presenters }: { content: ModePageContent; presenter
           </div>
         </div>
 
-        <div className="cv-animate-fade-up min-w-0" style={{ animationDelay: "0.12s" }}>
+        <div className="cv-animate-rise min-w-0" style={{ animationDelay: "0.12s" }}>
           <ModeStudioForm content={content} presenters={presenters} />
         </div>
       </div>

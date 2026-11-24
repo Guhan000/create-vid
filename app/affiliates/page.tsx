@@ -9,7 +9,7 @@ import { buttonClasses } from "../components/ui/Button";
 import { EarningsCalculator, type CalculatorPlan } from "./EarningsCalculator";
 import { AFFONSO_COOKIE_DAYS, AFFONSO_PORTAL_URL } from "@/lib/affiliate/program";
 import { PUBLIC_BILLING_PLANS, getBillingPlan } from "@/lib/billing/credits";
-import { SITE_NAME, SITE_URL } from "@/lib/seo/site";
+import { DEFAULT_OG_IMAGE, SITE_NAME, SITE_URL } from "@/lib/seo/site";
 import { ArrowRight, ArrowUpRight, Check, X } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -21,14 +21,14 @@ const PATH = "/affiliates";
 const PERCENT = 20;
 const SUPPORT_EMAIL = "support@creatvid.com";
 const TITLE = "CreatVid Affiliate Program: 20% Recurring Commission for Life";
-const DESCRIPTION = `Join the CreatVid affiliate program for free. Earn ${PERCENT}% of every subscription payment from the people you refer, every month, for as long as they stay subscribed.`;
+const DESCRIPTION = `Join the CreatVid affiliate program for free. Earn ${PERCENT}% of every subscription payment from the people you refer, for as long as they stay subscribed.`;
 
 export const metadata: Metadata = {
   title: TITLE,
   description: DESCRIPTION,
   alternates: { canonical: PATH },
-  openGraph: { type: "website", siteName: SITE_NAME, locale: "en_US", url: PATH, title: TITLE, description: DESCRIPTION },
-  twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION },
+  openGraph: { type: "website", siteName: SITE_NAME, locale: "en_US", url: PATH, title: TITLE, description: DESCRIPTION, images: [DEFAULT_OG_IMAGE] },
+  twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION, images: [DEFAULT_OG_IMAGE.url] },
 };
 
 const CALCULATOR_PLANS: CalculatorPlan[] = PUBLIC_BILLING_PLANS.map((p) => ({ id: p.id, name: p.name, monthlyPrice: p.monthlyPrice }));
@@ -159,7 +159,7 @@ export default function AffiliatesPage(): React.ReactElement {
       {/* Hero */}
       <section className="relative overflow-hidden px-4 pb-16 pt-8 sm:px-6 lg:px-10 lg:pb-24 lg:pt-12" aria-labelledby="affiliates-heading">
         <HeroBackdrop />
-        <div className="cv-animate-fade-up relative mx-auto max-w-content">
+        <div className="cv-animate-rise relative mx-auto max-w-content">
           <Breadcrumbs crumbs={CRUMBS} className="mb-6" />
           <p className="font-mono text-label font-semibold uppercase tracking-[0.12em] text-cv-accent">CreatVid affiliate program</p>
           <h1

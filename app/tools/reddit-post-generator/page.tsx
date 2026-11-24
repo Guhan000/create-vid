@@ -114,7 +114,7 @@ export default function RedditPostGeneratorPage(): React.ReactElement {
     <ContentShell jsonLd={jsonLd()}>
       <section className="relative overflow-hidden px-4 pb-10 pt-8 sm:px-6 lg:px-10 lg:pt-12" aria-labelledby="tool-heading">
         <HeroBackdrop />
-        <div className="cv-animate-fade-up relative mx-auto max-w-content">
+        <div className="cv-animate-rise relative mx-auto max-w-content">
           <Breadcrumbs crumbs={CRUMBS} className="mb-6" />
           <h1
             id="tool-heading"
@@ -137,7 +137,7 @@ export default function RedditPostGeneratorPage(): React.ReactElement {
       </section>
 
       <section className="px-4 pb-16 sm:px-6 lg:px-10 lg:pb-24" aria-label="Generator">
-        <div className="cv-animate-fade-up mx-auto max-w-content" style={{ animationDelay: "0.1s" }}>
+        <div className="cv-animate-rise mx-auto max-w-content" style={{ animationDelay: "0.1s" }}>
           <RedditPostGenerator />
         </div>
       </section>

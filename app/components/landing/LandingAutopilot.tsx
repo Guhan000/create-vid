@@ -73,7 +73,7 @@ function WeekCalendar(): React.ReactElement {
             )}
           >
             <div className="mb-1 flex flex-col items-center gap-1 pt-1">
-              <span className="font-mono text-caption text-cv-text-tertiary">{d}</span>
+              <span className={cn("font-mono text-caption", day === TODAY ? "text-cv-text-secondary" : "text-cv-text-tertiary")}>{d}</span>
               <span
                 className={cn(
                   "flex size-7 items-center justify-center rounded-full font-mono text-label font-semibold",
