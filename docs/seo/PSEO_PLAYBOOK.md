@@ -254,6 +254,8 @@ Ask for these. Don't guess or fake them.
 
 ## 10. Daily workflow (for Claude)
 
+Automated as the `/seo-page` skill (`.claude/skills/seo-page/`), with the `seo-page-builder` and `seo-page-auditor` agents (`.claude/agents/`), a lint hook on every edit (`scripts/seo/check-page.mjs`), a Stop hook for the queue/manifest bookkeeping (`scripts/seo/stop-check.sh`) and one upload command per batch (`bash scripts/upload-seo-batch.sh <batch>`, manifests in `scripts/seo-batches/`). The steps below are what the skill runs.
+
 1. Open CONTENT_QUEUE.md and take the next 2 rows (a linked pair, §3).
 2. Run WebSearch on each primary keyword: note the search intent, what the top 3 results cover, and what they miss.
 3. Check the keyword map for conflicts (§4a).

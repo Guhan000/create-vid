@@ -56,3 +56,5 @@ next-env.d.ts
 # Owner-run script output (test clips, voice previews)
 /tmp/
 /competitor-vid/
+# Claude Code personal overrides (the shared .claude/settings.json, skills and agents are meant to be committed)
+.claude/settings.local.json

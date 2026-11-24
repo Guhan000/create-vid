@@ -35,6 +35,45 @@ og_from_cover() { # <composition> <frame> <out.jpg> [extra flags...]  (1280x720 
   convert "$TMP/og.png" -resize 1200x675 -gravity center -crop 1200x630+0+0 +repage -quality 85 "$out"
 }
 
+# Shared helpers for new batches (the /seo-page skill uses these; older
+# batches keep their own copies below). Need system ffmpeg on PATH: Remotion's
+# bundled ffmpeg has no blur/overlay filters, which `pad` uses.
+small_poster() { # <web mp4> <out.webp>  first frame, kept ≤ 60 KB (playbook §6)
+  ffmpeg -y -loglevel error -i "$1" -frames:v 1 "$TMP/poster.png"
+  local q size
+  for size in 540 432; do
+    for q in 72 62 52; do
+      convert "$TMP/poster.png" -resize "${size}x" -quality "$q" "$2"
+      if (( $(stat -c%s "$2") <= 61440 )); then return 0; fi
+    done
+  done
+  echo "warning: $2 is still over 60 KB"
+}
+web_cut() { # <showcase path> <tools-assets path, no extension> <start s> <end s|full> <sound|mute> <pad|crop|->
+  # Cuts a light 540px page copy (<out>-web.mp4 + <out>.webp) from a live
+  # showcase clip. Start ≥ 0.3 s skips the clips' fade-in so frame 0 is a full
+  # picture; frame-check for caption slips and pick the start/end to avoid them.
+  # pad: centers 1:1 / 4:5 clips on a blurred copy to fill 9:16. crop: 9:14 → 9:16.
+  command -v ffmpeg >/dev/null || { echo "web_cut needs ffmpeg on PATH (sudo apt install ffmpeg)"; exit 1; }
+  local src="$TMP/$(basename "$1").mp4" out="$DEST/$2" start="$3" end="$4" audio="$5" vf="scale=540:-2,fps=24"
+  local pad="split[a][b];[a]scale=540:960:force_original_aspect_ratio=increase,crop=540:960,boxblur=24:2,eq=brightness=-0.18[bg];[b]scale=540:-2[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2"
+  curl -sSfL "https://media.creatvid.com/assets/showcase/$1.mp4?v=1" -o "$src"
+  [[ "$6" == pad ]] && vf="$pad,fps=24"
+  [[ "$6" == crop ]] && vf="crop=ih*9/16:ih,scale=540:960,fps=24"
+  local len=(); [[ "$end" != full ]] && len=(-to "$end")   # -to counts from the cut start
+  local a=(-an); [[ "$audio" == sound ]] && a=(-af "loudnorm=I=-16:TP=-1.5:LRA=11" -c:a aac -b:a 96k -ar 48000)
+  mkdir -p "$(dirname "$out")"
+  ffmpeg -y -loglevel error -ss "$start" -i "$src" "${len[@]}" -vf "$vf" "${a[@]}" \
+    -c:v libx264 -crf 27 -preset slow -pix_fmt yuv420p -movflags +faststart "$out-web.mp4"
+  small_poster "$out-web.mp4" "$out.webp"
+}
+og_card() { # <composition> <out.jpg> [extra flags...]  1200x630 OG composition → jpg
+  local comp="$1" out="$2"; shift 2
+  mkdir -p "$(dirname "$out")"
+  npx remotion still "$ENTRY" "$comp" "$TMP/og-card.png" "$@"
+  convert "$TMP/og-card.png" -quality 85 "$out"
+}
+
 if [[ "$WHAT" == all || "$WHAT" == reddit ]]; then
   # The raw R2 clip is ~65 MB; fetch it once and cut a light 9s, 540px-wide copy.
   curl -sSL "https://media.creatvid.com/gameplay/minecraft/minecraft_1_9-16.mp4" -o "$TMP/raw.mp4"
