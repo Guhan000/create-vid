@@ -26,7 +26,7 @@ export function bestListFrames(list: BestList): number {
   return STEP * list.picks.length;
 }
 
-function BestListCover({ list, title, accent, blurb }: { list: BestList; title: string; accent: string; blurb: string }): React.ReactElement {
+export function BestListCover({ list, title, accent, blurb }: { list: BestList; title: string; accent: string; blurb: string }): React.ReactElement {
   const frame = useCurrentFrame();
   const picks = list.picks;
   const active = Math.floor(frame / STEP) % picks.length;

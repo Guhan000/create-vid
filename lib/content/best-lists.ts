@@ -1,5 +1,5 @@
 // Relative imports: the blog Remotion bundle (covers, OG cards) has no "@/" alias.
-import { ARCADS, ARCADS_STARTER_VIDEOS, CREATVID, andList, type Source } from "./competitors";
+import { ARCADS, ARCADS_STARTER_VIDEOS, BUFFER, CAPCUT, CREATVID, INVIDEO, OPUSCLIP, REVID, SYMPHONY, YOUTUBE_VEO, andList, otherTool, type Source } from "./competitors";
 import { COST_30, COST_60, STARTER_PLAN, n } from "./video-costs";
 
 // Ranked "best X" lists for the Comparisons blog posts (/blog/best-...).
@@ -579,10 +579,308 @@ export const BEST_UGC: BestList = {
   ],
 };
 
+/* ── Shared CreatVid facts for the platform lists (BX4, BX5) ─────────── */
+
+const CREATVID_FORMATS = "faceless, UGC, 3D character, Reddit story, AI Film and AI Clip";
+const CREATVID_ENTRY = {
+  label: `$${STARTER_PLAN.monthlyPrice}/month`,
+  note: `${STARTER_PLAN.name}: ${n(STARTER_PLAN.credits)} credits a month, or $${STARTER_PLAN.annualMonthlyPrice}/month billed yearly`,
+};
+const CREATVID_SITE = [
+  { label: "CreatVid AI video modes", href: "/videos" },
+  { label: "CreatVid pricing", href: "/#pricing" },
+];
+
+/* ── Best AI video generators for YouTube Shorts (BX4) ───────────────── */
+
+// Checked 2026-11-24. InVideo and OpusClip read directly (InVideo during its
+// Black Friday sale); Revid re-read the same day; YouTube's Veo 3 Fast facts
+// come from YouTube's own Sep 16, 2025 post, the newest official one found.
+// No per-video costs (user, 2026-11-21).
+const CHECKED_SHORTS = "2026-11-24";
+const [, OPUS_STARTER, OPUS_PRO] = OPUSCLIP.plans;
+const OPUS_ENTRY = {
+  label: `$${OPUS_STARTER.monthly}/month`,
+  note: `${OPUS_STARTER.name}: no watermark, posting to YouTube Shorts, TikTok and Instagram; ${OPUS_PRO.name} ($${OPUS_PRO.monthly}/month) adds the scheduler`,
+};
+
+export const BEST_SHORTS: BestList = {
+  post: "best-ai-video-generators-for-shorts",
+  name: "Best AI video generators for YouTube Shorts in 2026",
+  checkedAt: CHECKED_SHORTS,
+  labels: { feature: "What it makes", extra: "YouTube AI label" },
+  picks: [
+    {
+      slug: "creatvid",
+      name: "CreatVid",
+      url: "https://creatvid.com",
+      ours: true,
+      internal: "/for/youtube-shorts",
+      tag: `6 Short formats, posts to ${CREATVID.publishTo.length} apps`,
+      bestFor: `Finished Shorts in six formats, written, voiced, captioned and scheduled to YouTube and ${CREATVID.publishTo.length - 1} more platforms.`,
+      verdict: `CreatVid makes complete Shorts, not clips: pick a format (${CREATVID_FORMATS}), give it a line, and it writes the script, narrates it, adds word-by-word captions and schedules the 9:16 video to ${andList(CREATVID.publishTo)}. The same calendar posts it to YouTube with the altered or synthetic content setting switched on.`,
+      entry: CREATVID_ENTRY,
+      entryMakes: `${n(STARTER_PLAN.credits)} credits a month, spent per video by format, length and quality; the form shows each video's cost before you render`,
+      feature: `Complete Shorts in six formats: ${CREATVID_FORMATS}`,
+      input: "A one-line idea, a brief or your own script",
+      extra: "Set for you: YouTube uploads are marked as altered or synthetic content",
+      voices: `ElevenLabs narrators in ${CREATVID.voiceLanguages} languages, with word-level captions`,
+      postsTo: [...CREATVID.publishTo],
+      postsNote: "You approve each video and pick its time on the calendar",
+      tryIt: `No free plan: plans start at $${STARTER_PLAN.monthlyPrice}/month`,
+      strengths: [
+        "Six ready-made Short formats in one plan, from faceless facts to UGC ads and AI Film scenes",
+        "Writes the script from one line, then narrates and captions it",
+        `Schedules to ${CREATVID.publishTo.length} platforms with YouTube's AI disclosure set`,
+        "Shows each video's credit cost before you render",
+      ],
+      watchOut: `No free plan, no timeline editor for fine cuts, and most formats run ${CREATVID.lengths}.`,
+      sample: {
+        video: "for/instagram-reels/knight-dragon-web.mp4",
+        poster: "for/instagram-reels/knight-dragon.webp",
+        label: "Real CreatVid output: an AI Film fantasy scene in 9:16",
+      },
+      sources: [{ label: "CreatVid YouTube Shorts page", href: "/for/youtube-shorts" }, ...CREATVID_SITE],
+    },
+    {
+      slug: "youtube-veo",
+      name: YOUTUBE_VEO.name,
+      url: YOUTUBE_VEO.url,
+      tag: "Free, built into the Shorts camera",
+      bestFor: "A quick, free AI clip with sound, made right in the YouTube app.",
+      verdict: `YouTube's Shorts camera has a custom Veo 3 Fast model that turns a text idea into a clip with sound, free, at ${YOUTUBE_VEO.resolution}. It's the fastest way to put an AI shot in a Short, but it makes a clip, not a finished narrated video.`,
+      entry: { label: "Free", note: "Built into the Shorts camera in the YouTube app" },
+      entryMakes: "No monthly limit stated in YouTube's post",
+      feature: `Short AI clips with sound at ${YOUTUBE_VEO.resolution}, from a text idea`,
+      input: "A text idea, typed in the Shorts camera (create button, then the sparkle icon)",
+      extra: "Applied by YouTube: a SynthID watermark and an AI content label",
+      voices: "Sound is generated with the clip; no narrator or script step is described",
+      postsTo: ["YouTube"],
+      postsNote: "You post it from the Shorts camera like any other Short",
+      tryIt: `Free; at launch (${YOUTUBE_VEO.announced}) it rolled out in the ${andList(YOUTUBE_VEO.countries)}`,
+      strengths: ["Free, with no separate app or account", "Clips come with sound", "Made and posted without leaving YouTube"],
+      watchOut: `${YOUTUBE_VEO.resolution} clips rather than full videos, no script or narration, and the newest official post we found is from September 2025, so check what your app shows.`,
+      sources: [...YOUTUBE_VEO.sources],
+    },
+    {
+      slug: "opusclip",
+      name: OPUSCLIP.name,
+      url: OPUSCLIP.url,
+      tag: "Long videos into Shorts",
+      bestFor: "Cutting podcasts, streams and long YouTube videos you already have into Shorts.",
+      verdict: "OpusClip finds the strongest moments in a long video, reframes them to 9:16, adds AI captions and B-roll, and posts the clips. It's the pick when you already have long footage, not when you're starting from an idea.",
+      entry: OPUS_ENTRY,
+      entryMakes: "Clips from your uploads; its pricing page gives no monthly clip count",
+      feature: "Clips cut from your own long videos, with AI captions and B-roll",
+      input: "A long video you upload",
+      extra: "Not described on its pricing page",
+      voices: "AI voice-over, 20 a day on Starter and Pro",
+      postsTo: ["YouTube", "TikTok", "Instagram"],
+      postsNote: `Pro schedules to ${OPUSCLIP.proPublishTo.length} platforms, X, LinkedIn and Bluesky among them`,
+      tryIt: "Free plan: watermarked caption templates, exports kept for 3 days",
+      strengths: ["Finds the best moments in long videos for you", "A free plan to try it", `Pro schedules to ${OPUSCLIP.proPublishTo.length} platforms`],
+      watchOut: "It starts from footage you already have; its separate Agent Opus builds prompt videos from stock footage, not new AI scenes.",
+      sources: [...otherTool("opusclip").sources],
+    },
+    {
+      slug: "revid",
+      name: REVID.name,
+      url: REVID.url,
+      tag: "Remix viral videos, posts to X",
+      bestFor: "Remixing viral formats into Shorts, and posting to X as well.",
+      verdict: "Revid makes Shorts from text or a link, with a library of 3M+ viral videos to remix and Auto-Mode workers that make and post videos on a schedule. It publishes to TikTok, Instagram, YouTube and X.",
+      entry: { label: `$${REVID.plans[0].monthly}/month`, note: `${REVID.plans[0].name}: ${n(REVID.plans[0].credits)} credits, shown as a discount from $99, or $${REVID.plans[0].yearly}/month billed yearly` },
+      entryMakes: `About ${REVID.growthVideos.low} to ${REVID.growthVideos.high} 30-second videos a month, by Revid's own estimate`,
+      feature: "Short videos from text or links, viral remixes, avatars and AI models",
+      input: "Text or a link",
+      extra: "Not stated on its pricing page",
+      voices: `${REVID.voiceLanguages} language voiceovers`,
+      postsTo: [...REVID.publishTo],
+      postsNote: "Its Growth card lists publishing; the $39 Hobby card doesn't",
+      tryIt: "New accounts get free credits with no card (amount not stated)",
+      strengths: ["3M+ viral videos to remix", "Publishes to X as well", "Auto-Mode workers for hands-off posting"],
+      watchOut: "Each video's credit cost is an estimate range, and the Hobby card at the same price lists no publishing.",
+      sources: [{ label: "Revid pricing and pricing FAQ (checked Nov 24, 2026)", href: REVID.pricingUrl }, { label: "Revid home page (checked Nov 24, 2026)", href: REVID.url }],
+    },
+    {
+      slug: "invideo",
+      name: INVIDEO.name,
+      url: INVIDEO.url,
+      tag: "Agent + timeline editor, team seats",
+      bestFor: "Edited videos built by an AI agent from many models, for teams in one workspace.",
+      verdict: `InVideo AI's agent builds videos from stock footage and AI models (${andList(INVIDEO.models.slice(0, 3))} among them), then you refine them on a full timeline with your team. It suits edited videos more than a daily Shorts schedule.`,
+      entry: { label: `$${INVIDEO.plans[0].perSeat}/month`, note: `Per seat, ${INVIDEO.plans[0].name}, billed yearly (${INVIDEO.plans[0].billed}) in its Black Friday sale; shown struck from $${INVIDEO.plans[0].struck}` },
+      entryMakes: `${INVIDEO.plans[0].credits} credits a seat a month, about ${INVIDEO.basicSeedanceFastVideos} Seedance 2 Fast videos by its own count; unused credits don't roll over`,
+      feature: "Edited videos from stock footage and AI models, refined on a timeline",
+      input: "A prompt or script, built by its agent",
+      extra: "Not applicable: you download and upload, so you set the label yourself",
+      voices: `${INVIDEO.voiceLanguages} languages and accents, per its AI voice page`,
+      postsTo: [],
+      postsNote: "No direct posting listed on its pricing or home page",
+      tryIt: "No free plan shown on its pricing page",
+      strengths: [`${INVIDEO.models.length} video models, Google Veo 3.1 included`, "Multiplayer editing with up to 5 seats on Basic", "The lowest yearly price per seat"],
+      watchOut: `The low price is yearly per seat, ${INVIDEO.plans[0].name} gets only Seedance 2.0 Fast and Mini, and its FAQ says credit costs can change without notice.`,
+      sources: [...INVIDEO.sources],
+    },
+  ],
+  chooser: [
+    { need: `Finished Shorts in six formats, scheduled to ${andList(CREATVID.publishTo)}`, pick: "creatvid" },
+    { need: "A script written from one line, narrated and captioned for you", pick: "creatvid" },
+    { need: "YouTube's AI disclosure set on every upload without thinking about it", pick: "creatvid" },
+    { need: "A free AI clip with sound, right in the YouTube app", pick: "youtube-veo" },
+    { need: "Shorts cut from podcasts or long videos you already have", pick: "opusclip" },
+    { need: "Remixing viral videos, and posting to X too", pick: "revid" },
+    { need: "Edited videos on a timeline, with team seats", pick: "invideo" },
+  ],
+};
+
+/* ── Best AI tools for TikTok creators (BX5) ─────────────────────────── */
+
+// Checked 2026-11-24. Buffer and OpusClip read directly. capcut.com and
+// TikTok's own pages can't be read from where we checked (CapCut blocks
+// automated reads; TikTok's pages are geo-blocked), so CapCut and Symphony
+// facts come from search's copy of their own pages, and the labels say so.
+const CHECKED_TIKTOK = "2026-11-24";
+const VIA_SEARCH_NOV24 = "Nov 24, 2026, read through search";
+
+export const BEST_TIKTOK: BestList = {
+  post: "best-ai-tools-for-tiktok",
+  name: "Best AI tools for TikTok creators in 2026",
+  checkedAt: CHECKED_TIKTOK,
+  labels: { feature: "What it does", extra: "TikTok AI label" },
+  picks: [
+    {
+      slug: "creatvid",
+      name: "CreatVid",
+      url: "https://creatvid.com",
+      ours: true,
+      internal: "/for/tiktok",
+      tag: "Makes the TikTok and posts it",
+      bestFor: `Making complete TikToks in six formats and posting them to TikTok and ${CREATVID.publishTo.length - 1} more apps.`,
+      verdict: `CreatVid makes the whole TikTok from an idea: it writes, voices, captions and renders the TikTok in one of six formats (${CREATVID_FORMATS}), then posts it to TikTok at the time you pick, with TikTok's AI-generated content label switched on. The same video can go to ${andList(CREATVID.publishTo.filter((p) => p !== "TikTok"))} too.`,
+      entry: CREATVID_ENTRY,
+      entryMakes: `${n(STARTER_PLAN.credits)} credits a month, spent per video by format, length and quality`,
+      feature: `Writes, voices, captions and posts complete TikToks: ${CREATVID_FORMATS}`,
+      input: "A one-line idea, a brief or your own script",
+      extra: "Set for you: CreatVid turns on TikTok's AI-generated content label when it posts",
+      voices: `ElevenLabs narrators in ${CREATVID.voiceLanguages} languages, with word-level captions`,
+      postsTo: [...CREATVID.publishTo],
+      postsNote: "You approve each video and pick its time on the calendar",
+      tryIt: `No free plan: plans start at $${STARTER_PLAN.monthlyPrice}/month`,
+      strengths: [
+        "Makes the whole TikTok, from script to captions, in six formats",
+        "Posts to TikTok with the AI-generated content label set",
+        `The same video can go to ${CREATVID.publishTo.length - 1} more platforms`,
+        `Narration in ${CREATVID.voiceLanguages} languages`,
+      ],
+      watchOut: "No free plan, and no timeline editor: you set the brief and settings, then review the finished video.",
+      sample: {
+        video: "for/tiktok/gameplay-reddit-story-web.mp4",
+        poster: "for/tiktok/gameplay-reddit-story.webp",
+        label: "Real CreatVid output: a narrated Reddit story over gameplay, captioned for TikTok",
+      },
+      sources: [{ label: "CreatVid TikTok page", href: "/for/tiktok" }, ...CREATVID_SITE],
+    },
+    {
+      slug: "capcut",
+      name: CAPCUT.name,
+      url: CAPCUT.url,
+      tag: "The editor, with AI built in",
+      bestFor: "Editing TikToks by hand, with AI captions, voices and AI video generation built in.",
+      verdict: "CapCut, from the company behind TikTok, is a full video editor with AI captions, text to speech and AI video generation on Seedance models. It's where you finish a TikTok by hand; it doesn't write or post it for you.",
+      entry: { label: "Free", note: `Free editor; Pro is $${CAPCUT.proMonthly}/month or $${CAPCUT.proYearly}/year in the US, per CapCut's help page (prices vary by region and device)` },
+      entryMakes: "Unlimited manual edits; AI generation uses credits, and the free amounts aren't clearly published",
+      feature: "A full editor with AI captions, text to speech and Seedance video generation",
+      input: "Your own clips, or a prompt for AI video",
+      extra: "You set it yourself when you post in TikTok",
+      voices: "Text to speech with 200+ voices, per its free tool page",
+      postsTo: [],
+      postsNote: "Its pages describe exporting and posting in TikTok; no direct posting found",
+      tryIt: "Free to use; Pro unlocks more AI credits and storage",
+      strengths: ["Free, and familiar to most TikTok creators", "Full manual control over every cut", "AI captions and Seedance video in the same app"],
+      watchOut: "Nothing is automated end to end: you write, edit and post each video yourself, and its site blocks automated checks, so confirm prices in the app.",
+      sources: [...CAPCUT.sources, ...otherTool("capcut").sources.filter((src) => src.href.includes("text-to-speech"))],
+    },
+    {
+      slug: "symphony",
+      name: SYMPHONY.name,
+      url: SYMPHONY.url,
+      tag: "Free, TikTok's own AI studio",
+      bestFor: "Free AI videos, avatars and dubbing from TikTok itself, for TikTok for Business accounts.",
+      verdict: "TikTok's own AI studio generates videos and images, makes AI avatars, translates and dubs videos and has a simple editor. It's free for TikTok for Business accounts, and every video it makes is labeled AI-generated.",
+      entry: { label: "Free", note: "Needs a TikTok for Business login; availability may vary by region" },
+      entryMakes: "No monthly limit found on the pages we could read",
+      feature: "AI video and image generation, avatars, translation and dubbing, plus an editor",
+      input: "A brief or your own assets",
+      extra: "Automatic: every video it makes is labeled AI-generated",
+      voices: "Translation and dubbing (languages not checked)",
+      postsTo: [],
+      postsNote: "Made for organic and paid TikTok content; we couldn't confirm direct posting",
+      tryIt: "Free with a TikTok for Business account",
+      strengths: ["Free, and made by TikTok", "Avatars and dubbing for other markets", "AI labels applied automatically"],
+      watchOut: "Built for marketers: it needs a TikTok for Business account, TikTok says it has no connection to the algorithm, and TikTok's pages couldn't be read directly from where we checked.",
+      sources: [
+        { label: `TikTok Ads help center: About Symphony Creative Studio (${VIA_SEARCH_NOV24})`, href: SYMPHONY.sources[0].href },
+        { label: `TikTok for Business blog: Meet TikTok Symphony (${VIA_SEARCH_NOV24})`, href: SYMPHONY.sources[1].href },
+      ],
+    },
+    {
+      slug: "opusclip",
+      name: OPUSCLIP.name,
+      url: OPUSCLIP.url,
+      tag: "Clips long videos into TikToks",
+      bestFor: "Turning podcasts, streams and long videos into TikTok clips, posted for you.",
+      verdict: "OpusClip cuts the best moments out of a long video, reframes them to 9:16 with AI captions and posts them to TikTok. It's the pick if you already record long content.",
+      entry: OPUS_ENTRY,
+      entryMakes: "Clips from your uploads; its pricing page gives no monthly clip count",
+      feature: "Clips cut from your long videos, with AI captions and B-roll",
+      input: "A long video you upload",
+      extra: "Not described on its pricing page",
+      voices: "AI voice-over, 20 a day on Starter and Pro",
+      postsTo: ["TikTok", "YouTube", "Instagram"],
+      postsNote: `Pro schedules to ${OPUSCLIP.proPublishTo.length} platforms`,
+      tryIt: "Free plan: watermarked caption templates, exports kept for 3 days",
+      strengths: ["Finds the clip-worthy moments for you", "Posts to TikTok from the Starter plan", "A free plan to try it"],
+      watchOut: "Its clipping tool needs a long video to start from; its separate Agent Opus builds prompt videos from stock footage rather than new AI scenes.",
+      sources: [...otherTool("opusclip").sources],
+    },
+    {
+      slug: "buffer",
+      name: BUFFER.name,
+      url: BUFFER.url,
+      tag: "Schedules TikToks, free AI captions",
+      bestFor: "Scheduling TikToks with your other channels, with a free AI assistant for captions.",
+      verdict: "Buffer schedules finished videos to TikTok and your other channels and auto-publishes them when they meet TikTok's requirements. Its AI Assistant brainstorms, rewrites and repurposes captions, free on every plan.",
+      entry: { label: "Free", note: `Free: ${BUFFER.freeChannels} channels, ${BUFFER.freePostsPerChannel} scheduled posts per channel; Essentials is $${BUFFER.essentialsPerChannel}/month per channel ($${BUFFER.essentialsYearly} billed yearly)` },
+      entryMakes: "Not a video maker: it schedules videos you've made",
+      feature: "Scheduling and auto-publishing, AI caption help, comment replies",
+      input: "Videos you've already made",
+      extra: "Not described on its TikTok page",
+      voices: "None: it doesn't make videos",
+      postsTo: ["TikTok", "Instagram", "Facebook", "YouTube"],
+      postsNote: "Posts with trending sounds or in-app effects need notification publishing: you finish those in TikTok",
+      tryIt: `Free forever plan (${BUFFER.freeChannels} channels); 14-day trial of paid plans`,
+      strengths: ["A free plan with TikTok scheduling", "A free, unlimited AI Assistant for captions", "One calendar for TikTok, Reels and Shorts"],
+      watchOut: "It doesn't make videos, posting times are set by hand for TikTok, and its AI Assistant shares what you type with OpenAI.",
+      sources: [...BUFFER.sources],
+    },
+  ],
+  chooser: [
+    { need: "Complete TikToks made and posted for you, with the AI label set", pick: "creatvid" },
+    { need: "One video posted to TikTok, YouTube, Instagram, Facebook and Threads", pick: "creatvid" },
+    { need: "Editing every cut yourself, free", pick: "capcut" },
+    { need: "Free AI avatars and dubbing from TikTok itself", pick: "symphony" },
+    { need: "Clips from your podcast or stream", pick: "opusclip" },
+    { need: "Scheduling videos you already made, with AI caption help", pick: "buffer" },
+  ],
+};
+
 export const BEST_LISTS: Record<string, BestList> = {
   [BEST_REDDIT_STORY.post]: BEST_REDDIT_STORY,
   [BEST_FACELESS.post]: BEST_FACELESS,
   [BEST_UGC.post]: BEST_UGC,
+  [BEST_SHORTS.post]: BEST_SHORTS,
+  [BEST_TIKTOK.post]: BEST_TIKTOK,
 };
 
 export function getBestList(post: string): BestList {

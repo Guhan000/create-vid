@@ -1,4 +1,4 @@
-// Footer badges load lazily (loading="lazy"): without it React preloads them in
+// Footer badges render small (about 28px tall). They load lazily (loading="lazy"): without it React preloads them in
 // the page head, competing with the hero image. The links are unchanged.
 
 // "Featured on TinyShelf" listing badge. TinyShelf's verifier requires this
@@ -8,7 +8,7 @@ export function TinyShelfBadge(): React.ReactElement {
   return (
     <a href="https://www.tinyshelf.co/?ref=creatvid.com" title="Featured on TinyShelf">
       {/* eslint-disable-next-line @next/next/no-img-element -- external badge, served as-is */}
-      <img src="https://www.tinyshelf.co/badge/tinyshelf-badge-dark-f4d1216a.svg" alt="Featured on TinyShelf" width={216} height={64} loading="lazy" decoding="async" className="h-auto w-[148px] sm:w-[216px]" />
+      <img src="https://www.tinyshelf.co/badge/tinyshelf-badge-dark-f4d1216a.svg" alt="Featured on TinyShelf" width={216} height={64} loading="lazy" decoding="async" className="h-auto w-[95px]" />
     </a>
   );
 }
@@ -26,7 +26,7 @@ export function DangBadge(): React.ReactElement {
         height={94}
         loading="lazy"
         decoding="async"
-        className="w-[122px] sm:w-[260px]"
+        className="w-[78px]"
         style={{ display: "block", maxWidth: "100%", height: "auto", border: 0, outline: "none", textDecoration: "none" }}
       />
     </a>

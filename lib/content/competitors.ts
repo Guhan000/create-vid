@@ -164,6 +164,114 @@ export const ARCADS = {
 /** Talking-actor videos Arcads' Starter credits cover at the standard rate. */
 export const ARCADS_STARTER_VIDEOS = Math.floor(ARCADS.plans[0].credits / ARCADS.talkingActorCredits);
 
+/* ── InVideo AI ───────────────────────────────────────────────────────── */
+
+/**
+ * InVideo AI, from invideo.io/pricing (Team plans tab, plan cards, compare
+ * table and FAQ) and the home page, read 2026-11-24 during its Black Friday
+ * sale ("Up to 75% off"). The page text shows yearly per-seat prices with a
+ * struck-through price beside each; no monthly-billing figure was readable,
+ * so never quote one. Basic's Seedance access reads "Seedance 2.0 Fast & 2.0
+ * Mini" (the card also says "No access to Seedance 2.5"). The home page lists
+ * no direct posting to any platform. Sale prices end: re-check before any edit.
+ */
+export const INVIDEO = {
+  name: "InVideo AI",
+  url: "https://invideo.io",
+  pricingUrl: "https://invideo.io/pricing",
+  checkedAt: "2026-11-24",
+  what: "The agentic video editor for serious creatives",
+  sale: "Black Friday sale, up to 75% off",
+  plans: [
+    { name: "Basic", perSeat: 4, struck: 9, billed: "$54 a year per seat", credits: 190, seats: 5, models: "Seedance 2.0 Fast and 2.0 Mini only, and the Agent Two Lite agent" },
+    { name: "Pro", perSeat: 15, struck: 30, billed: "$180 a year per seat", credits: 1_000, seats: 10, models: "Every model, including Seedance 2.5 at 1080p" },
+    { name: "Ultra", perSeat: 40, struck: 160, billed: "$960 for 2 years per seat", credits: 6_000, seats: 20, models: "Every model" },
+  ],
+  /** The pricing page's own conversions: "~7 Seedance 2 fast videos" on Basic, "~26 Seedance 2 videos" on Pro. */
+  basicSeedanceFastVideos: 7,
+  proSeedanceVideos: 26,
+  /** Models named on the home page. */
+  models: ["Seedance 2.5", "Kling 4.0", "Google Veo 3.1", "Wan 3.0", "MiniMax H3", "Gemini Omni Flash", "Pixverse"],
+  /** "50+ languages and accents", from its AI voice page (invideo.io/make/ai-voice-characters). */
+  voiceLanguages: "50+",
+  rollover: "Unused credits don't roll over to the next month",
+  creditChanges: "Its FAQ reserves the right to update credit costs at any time, without prior notice",
+  publishTo: [] as string[],
+  sources: [
+    { label: "InVideo pricing page, plan cards, compare table and FAQ (checked Nov 24, 2026)", href: "https://invideo.io/pricing" },
+    { label: "InVideo home page (checked Nov 24, 2026)", href: "https://invideo.io" },
+    { label: "InVideo AI voice page (checked Nov 24, 2026)", href: "https://invideo.io/make/ai-voice-characters/" },
+  ],
+} as const;
+
+/* ── Tools on the best-X lists for Shorts and TikTok (checked 2026-11-24) ── */
+
+/**
+ * OpusClip, from opus.pro/pricing, read 2026-11-24 (the home page refused the
+ * fetch). It clips long videos into Shorts; its separate Agent Opus builds
+ * videos from a prompt out of stock footage, per its own workflow pages.
+ */
+export const OPUSCLIP = {
+  name: "OpusClip",
+  url: "https://www.opus.pro",
+  checkedAt: "2026-11-24",
+  plans: [
+    { name: "Free", monthly: 0, note: "Watermarked caption templates, exports kept 3 days, up to 1080p" },
+    { name: "Starter", monthly: 15, note: "No watermark, posting to YouTube Shorts, TikTok and Instagram, no scheduler" },
+    { name: "Pro", monthly: 29, note: "Posting and scheduling to 9 platforms, AI video B-roll, 2 seats" },
+  ],
+  /** Pro's posting/scheduling icons on its pricing page. */
+  proPublishTo: ["YouTube", "TikTok", "Instagram", "Facebook", "LinkedIn", "X", "Pinterest", "Threads", "Bluesky"],
+  sources: [{ label: "OpusClip pricing (checked Nov 24, 2026)", href: "https://www.opus.pro/pricing" }],
+} as const;
+
+/** YouTube's own generator in the Shorts camera, from YouTube's Made on YouTube post of Sep 16, 2025. */
+export const YOUTUBE_VEO = {
+  name: "YouTube Shorts (Veo 3 Fast)",
+  url: "https://blog.youtube/news-and-events/generative-ai-creation-tools-made-on-youtube-2025/",
+  announced: "September 16, 2025",
+  resolution: "480p",
+  countries: ["United States", "United Kingdom", "Canada", "Australia", "New Zealand"],
+  sources: [{ label: "YouTube Official Blog: Unpacking the magic of our new creative tools (Sep 16, 2025; read Nov 24, 2026)", href: "https://blog.youtube/news-and-events/generative-ai-creation-tools-made-on-youtube-2025/" }],
+} as const;
+
+/** CapCut. capcut.com refuses automated reads: the US Pro price comes from search's copy of CapCut's own help page. */
+export const CAPCUT = {
+  name: "CapCut",
+  url: "https://www.capcut.com",
+  proMonthly: 19.99,
+  proYearly: 179.99,
+  sources: [
+    { label: "CapCut help: How much does CapCut Pro cost? (Nov 24, 2026, read through search: the site blocks automated reads)", href: "https://www.capcut.com/help/how-much-does-capcut-pro-cost" },
+    { label: "CapCut: Seedance 2.5 is now on CapCut PC (Nov 24, 2026, read through search)", href: "https://www.capcut.com/resource/seedance-2-5-is-now-on-capcut-pc" },
+  ],
+} as const;
+
+/** TikTok Symphony Creative Studio. TikTok's pages are geo-blocked from where these were checked, so facts come from search's copy of TikTok's help center and business blog. */
+export const SYMPHONY = {
+  name: "TikTok Symphony Creative Studio",
+  url: "https://ads.tiktok.com/business/en-US/blog/tiktok-symphony-ai-creative-suite",
+  sources: [
+    { label: "TikTok Ads help center: About Symphony Creative Studio (Nov 24, 2026, read through search)", href: "https://ads.tiktok.com/help/article/about-symphony-creative-studio?lang=en" },
+    { label: "TikTok for Business blog: Meet TikTok Symphony (Nov 24, 2026, read through search)", href: "https://ads.tiktok.com/business/en-US/blog/tiktok-symphony-ai-creative-suite" },
+  ],
+} as const;
+
+/** Buffer, from buffer.com/pricing (which says it was last updated November 2025), /tiktok and /ai-assistant, read 2026-11-24. */
+export const BUFFER = {
+  name: "Buffer",
+  url: "https://buffer.com",
+  freeChannels: 3,
+  freePostsPerChannel: 10,
+  essentialsPerChannel: 5,
+  essentialsYearly: 60,
+  sources: [
+    { label: "Buffer pricing (checked Nov 24, 2026)", href: "https://buffer.com/pricing" },
+    { label: "Buffer TikTok scheduler page and FAQ (checked Nov 24, 2026)", href: "https://buffer.com/tiktok" },
+    { label: "Buffer AI Assistant page and FAQ (checked Nov 24, 2026)", href: "https://buffer.com/ai-assistant" },
+  ],
+} as const;
+
 /* ── CreatVid (from the product code, never typed by hand) ───────────── */
 
 /** "A, B and C": the list style every CreatVid page uses (no Oxford comma). */
@@ -242,12 +350,12 @@ export const OTHER_TOOLS: Competitor[] = [
     name: "InVideo AI",
     url: "https://invideo.io",
     what: "An AI video editor with an agent that assembles longer videos from stock footage and AI generations, with team seats.",
-    startingPrice: { label: "$4/month per seat", note: "Basic, billed yearly (shown as 50% off $9): 190 credits a seat; no monthly price shown" },
+    startingPrice: { label: `$${INVIDEO.plans[0].perSeat}/month per seat`, note: `${INVIDEO.plans[0].name}, billed yearly in its Black Friday sale (struck from $${INVIDEO.plans[0].struck}): ${INVIDEO.plans[0].credits} credits a seat; no monthly price shown` },
     freePlan: "No free plan shown on the pricing page",
     autoPost: [],
     bestFor: "Longer, edited videos with stock footage, and teams that share one workspace.",
     watchOut: "Credits are spent across many models, so the number of finished Shorts per month is hard to predict.",
-    sources: [{ label: "InVideo pricing (checked Nov 10, 2026)", href: "https://invideo.io/pricing" }],
+    sources: [{ label: "InVideo pricing (checked Nov 24, 2026)", href: "https://invideo.io/pricing" }],
   },
   {
     slug: "faceless-video",
@@ -305,6 +413,21 @@ export const OTHER_TOOLS: Competitor[] = [
     sources: [
       { label: "CapCut text to speech (checked Nov 10, 2026)", href: "https://www.capcut.com/tools/text-to-speech" },
       { label: "CapCut AI caption generator (checked Nov 10, 2026)", href: "https://www.capcut.com/tools/ai-caption-generator" },
+    ],
+  },
+  {
+    slug: "opusclip",
+    name: "OpusClip",
+    url: "https://www.opus.pro",
+    what: "Cuts long videos into captioned Shorts and posts them; its separate Agent Opus builds a video from a prompt out of stock footage.",
+    startingPrice: { label: "$15/month", note: "Starter: no watermark, posting to YouTube Shorts, TikTok and Instagram; Pro ($29) adds scheduling to 9 platforms" },
+    freePlan: "Free plan: watermarked caption templates, exports kept for 3 days",
+    autoPost: ["YouTube", "TikTok", "Instagram"],
+    bestFor: "Turning long videos you already have, like podcasts, streams or webinars, into Shorts.",
+    watchOut: "The clipping tool starts from footage you already have: it doesn't make a new video from an idea.",
+    sources: [
+      { label: "OpusClip pricing (checked Nov 24, 2026)", href: "https://www.opus.pro/pricing" },
+      { label: "OpusClip Agent Opus text-to-video page (Nov 24, 2026, read through search)", href: "https://www.opus.pro/agent/workflows/ai-text-to-video" },
     ],
   },
   /* UGC tools, for /alternatives/arcads (checked 2026-11-21). creatify.ai,

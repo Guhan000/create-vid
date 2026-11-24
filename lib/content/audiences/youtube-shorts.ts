@@ -173,7 +173,7 @@ export const YOUTUBE_SHORTS: AudienceEntry = {
   related: [
     { href: "/for/instagram-reels", kicker: "Platform", title: "AI Reels generator", body: "The same videos tuned for Instagram Reels: grid-safe covers, Center captions, posted to your account on schedule." },
     { href: "/tools/youtube-shorts-script-generator", kicker: "Free tool", title: "Shorts script generator", body: "A timed script for a 30, 60 or 90-second Short, free and without sign-up." },
-    { href: "/compare/creatvid-vs-revid", kicker: "Compare", title: "CreatVid vs Revid", body: "Prices, Shorts per plan, formats and posting, row by row." },
+    { href: "/blog/best-ai-video-generators-for-shorts", kicker: "Ranked", title: "Best AI video generators for Shorts", body: "Five tools ranked on formats, posting, AI labels and price, from YouTube's own Veo to OpusClip." },
     { href: "/for/tiktok", kicker: "Platform", title: "AI TikTok video generator", body: "The same videos tuned for TikTok: 90-second Creator Rewards length, safe-zone captions, AI label on." },
   ],
   cta: {

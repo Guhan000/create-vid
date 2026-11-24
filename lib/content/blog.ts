@@ -1,6 +1,6 @@
 import { contentAssetUrl } from "./assets";
 import { BEST_REDDIT_STORY } from "./best-lists";
-import { CREATVID, andList } from "./competitors";
+import { CREATVID, YOUTUBE_VEO, andList } from "./competitors";
 import { STARTER_PLAN } from "./video-costs";
 import type { AuthorId } from "./authors";
 
@@ -61,6 +61,108 @@ function perVideo(slug: string): string {
 }
 
 export const POSTS: BlogPost[] = [
+  {
+    slug: "best-ai-video-generators-for-shorts",
+    title: "Best AI Video Generators for YouTube Shorts (2026)",
+    shortTitle: "Best AI video generators for Shorts",
+    description:
+      "The 5 best AI video generators for YouTube Shorts in 2026: CreatVid, YouTube's Veo 3 Fast, OpusClip, Revid and InVideo AI on formats, posting and price.",
+    dek: "Five tools that make Shorts with AI, ranked for creators who post several times a week. They do very different jobs, from a free AI clip inside the Shorts camera to complete narrated videos posted for you, and every competitor fact was read from the tool's own pages on November 24, 2026.",
+    category: "Comparisons",
+    keywords: [
+      "best ai video generator for youtube shorts",
+      "best ai shorts generator",
+      "best ai tool for youtube shorts",
+      "best youtube shorts maker",
+      "best app to make youtube shorts with ai",
+    ],
+    author: "author",
+    publishedAt: "2026-11-24",
+    updatedAt: "2026-11-24",
+    readingMinutes: 8,
+    cover: {
+      video: contentAssetUrl("blog/best-ai-video-generators-for-shorts/cover.mp4"),
+      poster: contentAssetUrl("blog/best-ai-video-generators-for-shorts/cover.webp"),
+      alt: "The five best AI video generators for YouTube Shorts ranked: CreatVid first as the top pick, then YouTube's Veo 3 Fast, OpusClip, Revid and InVideo AI, each with what it does best",
+    },
+    ogImage: "blog-best-ai-video-generators-for-shorts.jpg",
+    tools: ["youtube-shorts-script-generator", "youtube-shorts-title-generator", "hook-generator"],
+    modePath: "/faceless-videos",
+    faqs: [
+      {
+        q: "What is the best AI video generator for YouTube Shorts?",
+        a: `CreatVid, for creators who want finished Shorts: it writes the script from one line, narrates and captions it in one of six formats, and schedules the video to ${andList(CREATVID.publishTo)} with YouTube's altered or synthetic content setting on. For a free AI clip inside the YouTube app, use the Shorts camera's Veo 3 Fast; for Shorts cut from long videos, OpusClip.`,
+      },
+      {
+        q: "Is there a free AI video generator for YouTube Shorts?",
+        a: `Yes: YouTube's Shorts camera includes a custom Veo 3 Fast model that makes ${YOUTUBE_VEO.resolution} clips with sound from a text idea, free, in the ${andList(YOUTUBE_VEO.countries)} at launch. OpusClip also has a free plan for clipping long videos, with watermarked caption templates. CreatVid has no free plan.`,
+      },
+      {
+        q: "Can AI-generated Shorts be monetized?",
+        a: "Yes, if they're original. YouTube's monetization rules target mass-produced, repetitive videos, not AI itself, and realistic AI footage should carry the altered or synthetic content disclosure. An original script, a consistent voice and a recognizable format keep a channel eligible.",
+      },
+      {
+        q: "Which AI Shorts tool posts to YouTube automatically?",
+        a: `CreatVid, Revid and OpusClip. CreatVid schedules each approved Short to ${andList(CREATVID.publishTo)} with YouTube's altered or synthetic content setting on; Revid publishes to YouTube, TikTok, Instagram and X; OpusClip uploads clips from its paid plans. With YouTube's Veo you post from the Shorts camera, and InVideo AI leaves the upload to you.`,
+      },
+    ],
+    cta: {
+      title: "Make your first Short",
+      lead: `Type a one-line idea, pick a format, and schedule the finished Short to YouTube and ${CREATVID.publishTo.length - 1} more platforms.`,
+      href: "/dashboard/create/faceless",
+    },
+  },
+  {
+    slug: "best-ai-tools-for-tiktok",
+    title: "Best AI Tools for TikTok Creators (2026, Ranked)",
+    shortTitle: "Best AI tools for TikTok",
+    description:
+      "The 5 best AI tools for TikTok creators in 2026, ranked: CreatVid, CapCut, TikTok Symphony, OpusClip and Buffer on making, editing and posting TikToks.",
+    dek: "Five AI tools TikTok creators actually use, ranked by how much of the path from idea to posted video each one covers: making it, editing it, clipping it from longer content and scheduling it. Competitor facts were read from each tool's own pages on November 24, 2026, through search where a site blocks automated reads.",
+    category: "Comparisons",
+    keywords: [
+      "best ai tools for tiktok creators",
+      "best ai tools for tiktok",
+      "best ai apps for tiktok",
+      "ai tools for tiktok videos",
+      "best ai tiktok tools 2026",
+    ],
+    author: "author",
+    publishedAt: "2026-11-24",
+    updatedAt: "2026-11-24",
+    readingMinutes: 8,
+    cover: {
+      video: contentAssetUrl("blog/best-ai-tools-for-tiktok/cover.mp4"),
+      poster: contentAssetUrl("blog/best-ai-tools-for-tiktok/cover.webp"),
+      alt: "The five best AI tools for TikTok creators ranked: CreatVid first as the top pick, then CapCut, TikTok Symphony Creative Studio, OpusClip and Buffer, each with what it does best",
+    },
+    ogImage: "blog-best-ai-tools-for-tiktok.jpg",
+    tools: ["caption-generator", "hashtag-generator", "tiktok-money-calculator"],
+    modePath: "/gameplay-videos",
+    faqs: [
+      {
+        q: "What is the best AI tool for TikTok?",
+        a: `CreatVid, for creators who want the whole video done: it writes, voices, captions and renders TikToks in six formats, then posts them with TikTok's AI-generated content label on, and can send the same video to ${andList(CREATVID.publishTo.filter((p) => p !== "TikTok"))}. CapCut is the best free editor, and OpusClip the best for clips from long videos.`,
+      },
+      {
+        q: "Are there free AI tools for TikTok?",
+        a: "Yes. CapCut's editor is free, with paid AI credits on Pro. TikTok Symphony Creative Studio is free for TikTok for Business accounts. OpusClip and Buffer have free plans, and CreatVid's free tools, like the caption and hashtag generators, need no sign-up. CreatVid's video plans start at a paid tier.",
+      },
+      {
+        q: "Do I have to label AI videos on TikTok?",
+        a: "TikTok asks creators to label content with realistic AI-generated people or scenes. Symphony labels everything it makes, and CreatVid sets TikTok's AI-generated content label on every post it publishes. With other tools, switch the AI-generated content setting on in TikTok's post screen.",
+      },
+      {
+        q: "Can AI tools post to TikTok for me?",
+        a: "CreatVid, OpusClip and Buffer can. CreatVid posts videos it made at the time you pick, OpusClip posts clips from its Starter plan, and Buffer auto-publishes videos that meet TikTok's requirements; posts that need a trending sound or an in-app effect still have to be finished in TikTok.",
+      },
+    ],
+    cta: {
+      title: "Make your first TikTok",
+      lead: "Type a one-line idea, pick a format, and post the finished video to TikTok with the AI label set.",
+      href: "/dashboard/create/gameplay",
+    },
+  },
   {
     slug: "how-much-do-faceless-youtube-channels-make",
     title: "How Much Do Faceless YouTube Channels Make? (2026 Math)",

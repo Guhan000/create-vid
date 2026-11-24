@@ -209,6 +209,7 @@ export const CREATVID_VS_REVID: VsPage = {
   related: [
     { href: "/alternatives/revid", kicker: "Compare", title: "Revid alternatives", body: "Six tools to use instead of Revid, with CreatVid as our top pick." },
     { href: "/for/youtube-shorts", kicker: "Platform", title: "AI Shorts generator", body: "Make Shorts in CreatVid and schedule them straight to your channel." },
+    { href: "/compare/creatvid-vs-invideo", kicker: "Compare", title: "CreatVid vs InVideo AI", body: "Formats, models, credits, posting and price, row by row." },
     { href: "/blog/can-you-monetize-ai-videos-on-youtube", kicker: "Guide", title: "Does YouTube monetize AI videos?", body: "What YouTube's inauthentic content policy means for AI Shorts." },
   ],
 };

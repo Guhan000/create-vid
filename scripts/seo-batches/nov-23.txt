@@ -1,0 +1,8 @@
+# render: nov-23
+# pages: /videos/brainrot, /tools/short-film-script-generator, /blog/how-much-do-faceless-youtube-channels-make
+# (same files as scripts/upload-nov-23-assets.sh; kept as the format example)
+og/niche-brainrot.jpg
+og/tool-short-film-script-generator.jpg
+og/blog-how-much-do-faceless-youtube-channels-make.jpg
+blog/how-much-do-faceless-youtube-channels-make/cover.mp4
+blog/how-much-do-faceless-youtube-channels-make/cover.webp
