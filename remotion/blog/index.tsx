@@ -47,6 +47,7 @@ import { AiDocumentaryOg, AiEducationalVideoOg } from "./Nov17Covers";
 import { AiFinanceOg, ReelsPlatformOg } from "./Nov17cCovers";
 import { BrainrotOg, EARNINGS_FPS, EARNINGS_FRAMES, FacelessEarningsCover, FilmScriptOg } from "./Nov23Covers";
 import { BEST_SHORTS_FRAMES, BEST_TIKTOK_FRAMES, BestShortsCover, BestTiktokCover } from "./Nov24Covers";
+import { AI_INCOME_FPS, AI_INCOME_FRAMES, AiIncomeCover } from "./Nov25Covers";
 import { INVIDEO_ALTERNATIVES } from "../../lib/content/compare/invideo-alternatives";
 import { AspectRatioOg, REFRAME_FPS, REFRAME_FRAMES, ReframeCover, YPP_FPS, YPP_FRAMES, YppCover } from "./Nov17bCovers";
 import { BEST_FACELESS_FRAMES, BEST_LIST_FPS, BEST_REDDIT_FRAMES, BEST_UGC_FRAMES, BestFacelessCover, BestRedditCover, BestUgcCover, BEST_MODELS_FPS, BEST_MODELS_FRAMES, BestModelsCover, FRUIT_FPS, FRUIT_FRAMES, FruitDramaCover, SHORT_FILM_FPS, SHORT_FILM_FRAMES, ShortFilmCover } from "./Nov21Covers";
@@ -587,6 +588,7 @@ const BlogRoot: React.FC = () => (
     <Still id="VsInvideoOg" component={VsOg} width={1200} height={630} defaultProps={VS_INVIDEO_OG} />
     <Still id="InvideoAlternativesOg" component={AlternativesOg} width={1200} height={630} defaultProps={INVIDEO_ALTERNATIVES_OG} />
     <Composition id="BestShortsCover" component={BestShortsCover} fps={BEST_LIST_FPS} width={1280} height={720} durationInFrames={BEST_SHORTS_FRAMES} />
+    <Composition id="AiIncomeCover" component={AiIncomeCover} fps={AI_INCOME_FPS} width={1280} height={720} durationInFrames={AI_INCOME_FRAMES} />
     <Composition id="BestTiktokCover" component={BestTiktokCover} fps={BEST_LIST_FPS} width={1280} height={720} durationInFrames={BEST_TIKTOK_FRAMES} />
     <Still id="AspectRatioOg" component={AspectRatioOg} width={1200} height={630} defaultProps={ASPECT_RATIO_OG} />
     <Still id="BrainrotOg" component={BrainrotOg} width={1200} height={630} defaultProps={BRAINROT_OG} />
