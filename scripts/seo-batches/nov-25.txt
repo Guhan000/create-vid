@@ -1,0 +1,5 @@
+# render: nov-25
+# pages: /blog/how-to-make-money-with-ai-videos, /for/youtube-shorts (refresh: no new files)
+og/blog-how-to-make-money-with-ai-videos.jpg
+blog/how-to-make-money-with-ai-videos/cover.mp4
+blog/how-to-make-money-with-ai-videos/cover.webp

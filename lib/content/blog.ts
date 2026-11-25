@@ -1,7 +1,8 @@
+import { BARS as INCOME_BARS } from "./ai-video-income";
 import { contentAssetUrl } from "./assets";
 import { BEST_REDDIT_STORY } from "./best-lists";
 import { CREATVID, YOUTUBE_VEO, andList } from "./competitors";
-import { STARTER_PLAN } from "./video-costs";
+import { STARTER_PLAN, n } from "./video-costs";
 import type { AuthorId } from "./authors";
 
 // Registry of blog posts. Each entry's body lives in content/blog/<slug>.mdx;
@@ -61,6 +62,65 @@ function perVideo(slug: string): string {
 }
 
 export const POSTS: BlogPost[] = [
+  {
+    slug: "how-to-make-money-with-ai-videos",
+    title: "How to Make Money With AI Videos (7 Ways, 2026)",
+    shortTitle: "Make money with AI videos",
+    description:
+      "7 ways to make money with AI videos, from client work that needs no followers to YouTube and TikTok payouts, with what each needs first and the US rules.",
+    dek: "Every route that pays for AI videos, ordered by how much audience it needs: client work and your own products first, then affiliate links and sponsors, then TikTok, Facebook and YouTube payouts. Each comes with its threshold, who pays, and the FTC, platform and IRS rules that apply in the US, read on their own pages on November 25, 2026.",
+    category: "Money",
+    keywords: [
+      "how to make money with ai videos",
+      "money making ai videos",
+      "make money with ai videos",
+      "can you make money with ai videos",
+      "how to make money with ai video generator",
+    ],
+    author: "author",
+    publishedAt: "2026-11-25",
+    updatedAt: "2026-11-25",
+    readingMinutes: 10,
+    cover: {
+      video: contentAssetUrl("blog/how-to-make-money-with-ai-videos/cover.mp4"),
+      poster: contentAssetUrl("blog/how-to-make-money-with-ai-videos/cover.webp"),
+      alt: "Seven ways to make money with AI videos, from client work and your own products, which need no audience, to TikTok, Facebook and YouTube payouts",
+    },
+    ogImage: "blog-how-to-make-money-with-ai-videos.jpg",
+    tools: ["tiktok-money-calculator", "youtube-shorts-money-calculator"],
+    modePath: "/faceless-videos",
+    faqs: [
+      {
+        q: "How much money can you make with AI videos?",
+        a: "There's no typical figure, because each route pays differently. Client work pays whatever you charge per video or per monthly pack. Affiliate links pay per sale and sponsors per video. YouTube and TikTok pay per view, but only after an account clears their bars, so most new AI channels earn nothing from platforms for their first months.",
+      },
+      {
+        q: "What is the fastest way to make money with AI videos?",
+        a: "Making videos for businesses. It needs no followers: a restaurant, a real estate agent or an online store pays for videos because it needs them every week. Make three or four samples for one kind of business, pitch ten of them, and sell a monthly pack rather than single videos.",
+      },
+      {
+        q: "Can you make money with AI videos on YouTube?",
+        a: `Yes, once the channel is in the YouTube Partner Program. Fan funding opens at ${n(INCOME_BARS.fanSubs)} subscribers and ${n(INCOME_BARS.fanViews / 1_000_000)} million Shorts views in 90 days; ad revenue needs ${n(INCOME_BARS.adsSubs)} subscribers and ${n(INCOME_BARS.adsViews / 1_000_000)} million, or ${n(INCOME_BARS.ads2027Views / 1_000_000)} million for new applicants from February 1, 2027. Repetitive, mass-produced uploads don't qualify, whoever made them.`,
+      },
+      {
+        q: "Does TikTok pay for AI videos?",
+        a: `Yes, through the Creator Rewards Program, if you're ${INCOME_BARS.tiktokAge} or older with ${n(INCOME_BARS.tiktokFollowers)} followers and ${n(INCOME_BARS.tiktokViews)} views in the last 30 days. It only pays for videos of at least ${INCOME_BARS.tiktokSeconds / 60} minute, so make AI videos for TikTok 90 seconds long, and label them as AI-generated.`,
+      },
+      {
+        q: "Is it legal to sell AI-generated videos to clients?",
+        a: "Yes, if the tool's license allows commercial use and the video doesn't break ad rules. CreatVid's terms let paid-plan users use their videos in client work and ads, even after the plan ends. In the US, don't script an AI presenter to claim they used a product: the FTC's fake-reviews rule covers testimonials from people who don't exist.",
+      },
+      {
+        q: "Do you have to pay taxes on money from AI videos?",
+        a: "Yes, in the US it's self-employment income. With $400 or more in net earnings you usually owe self-employment tax on top of income tax, and if you expect to owe $1,000 or more you generally pay estimated tax during the year. You report all of it, whether or not a platform sends you a 1099 form.",
+      },
+    ],
+    cta: {
+      title: "Make your first client sample today",
+      lead: `Describe a local business or product, and CreatVid makes a finished short video with voice, visuals, music and captions, ready to show a client or schedule to ${andList(CREATVID.publishTo)}.`,
+      href: "/dashboard/create/faceless",
+    },
+  },
   {
     slug: "best-ai-video-generators-for-shorts",
     title: "Best AI Video Generators for YouTube Shorts (2026)",

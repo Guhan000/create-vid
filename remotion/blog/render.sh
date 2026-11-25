@@ -4,7 +4,7 @@
 # lib/content/assets.ts). Output goes to remotion/blog/out/ (git-ignored);
 # upload its contents to R2 as-is.
 #
-# Usage: bash remotion/blog/render.sh [all|reddit|horror|shorts|hooks|faceless|motivation|niches-2|channel-ideas|ideas-posts|oct-11|true-crime|tiktok|oct-15|oct-16|oct-17|oct-18|oct-21|oct-22|oct-23|oct-25|oct-27|vertical-video|thumbnails|oct-29|oct-30|nov-08|nov-10|nov-11|nov-12|nov-14|nov-14b|nov-15|nov-16|nov-17|nov-17b|nov-17c|nov-21|nov-21b|nov-23|nov-24]   (default: all)
+# Usage: bash remotion/blog/render.sh [all|reddit|horror|shorts|hooks|faceless|motivation|niches-2|channel-ideas|ideas-posts|oct-11|true-crime|tiktok|oct-15|oct-16|oct-17|oct-18|oct-21|oct-22|oct-23|oct-25|oct-27|vertical-video|thumbnails|oct-29|oct-30|nov-08|nov-10|nov-11|nov-12|nov-14|nov-14b|nov-15|nov-16|nov-17|nov-17b|nov-17c|nov-21|nov-21b|nov-23|nov-24|nov-25]   (default: all)
 # Needs internet (fonts, the R2 gameplay clip) and ImageMagick `convert`.
 set -euo pipefail
 
@@ -668,6 +668,17 @@ if [[ "$WHAT" == all || "$WHAT" == nov-24 ]]; then
   video BestTiktokCover "$DEST/blog/best-ai-tools-for-tiktok/cover.mp4"
   poster BestTiktokCover 0 "$DEST/blog/best-ai-tools-for-tiktok/cover.webp"
   og_from_cover BestTiktokCover 0 "$DEST/og/blog-best-ai-tools-for-tiktok.jpg"
+fi
+
+if [[ "$WHAT" == all || "$WHAT" == nov-25 ]]; then
+  # /blog/how-to-make-money-with-ai-videos (B56) and the /for/youtube-shorts
+  # refresh (its OG card is unchanged). No clips are cut or generated: the
+  # post's ClientSamples reuse the live sneaker UGC and bakery AI Film web
+  # copies. The cover is drawn by Remotion from lib/content/ai-video-income.ts
+  # (frame 0 complete: all seven routes on screen, row 1 lit).
+  video AiIncomeCover "$DEST/blog/how-to-make-money-with-ai-videos/cover.mp4"
+  poster AiIncomeCover 0 "$DEST/blog/how-to-make-money-with-ai-videos/cover.webp"
+  og_from_cover AiIncomeCover 0 "$DEST/og/blog-how-to-make-money-with-ai-videos.jpg"
 fi
 
 find "$DEST" -type f -newer "$ENTRY" -exec ls -lh {} \; 2>/dev/null || find "$DEST" -type f -exec ls -lh {} \;

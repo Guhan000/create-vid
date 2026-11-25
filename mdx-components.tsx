@@ -1,3 +1,4 @@
+import { ClientSamples, DailyBars, IncomeRoutes, IncomeRules, IncomeSources } from "@/app/components/blog/AiIncomeBlocks";
 import { AiVideoCosts, AiVideoKinds } from "@/app/components/blog/AiVideoBlocks";
 import { AlgoTimeline, ShortsDiagnosis, ShortsFunnel } from "@/app/components/blog/AlgorithmBlocks";
 import { Callout, Figure, KeyTakeaways, Meme, Step, Steps, TextMeme, ToolEmbed } from "@/app/components/blog/ArticleBlocks";
@@ -92,7 +93,12 @@ const components: MDXComponents = {
   BioRewrites,
   CalcExample,
   ChannelMath,
+  ClientSamples,
   CostPerVideo,
+  DailyBars,
+  IncomeRoutes,
+  IncomeRules,
+  IncomeSources,
   EarningsSources,
   MillionViews,
   Callout,

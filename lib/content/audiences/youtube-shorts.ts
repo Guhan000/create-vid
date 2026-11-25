@@ -1,9 +1,10 @@
+import { AI_CLIP_MODELS } from "../../ai-clip/models";
 import { contentAssetUrl } from "../assets";
 import type { AudienceEntry } from "../audiences";
 import { CREATVID } from "../competitors";
 import { lengthById } from "../shorts-script";
 import { SOURCES as PAY_SOURCES, THRESHOLDS } from "../shorts-pay";
-import { COST_30, COST_60, n } from "../video-costs";
+import { AI_FILM_COST, COST_30, COST_60, n } from "../video-costs";
 
 // /for/youtube-shorts. Product facts come from the code: lengths and aspect
 // ratios (app/dashboard/components/faceless/constants.ts), caption
@@ -17,6 +18,8 @@ const ypp = THRESHOLDS.find((t) => t.id === "ads")!;
 const ypp2027 = THRESHOLDS.find((t) => t.id === "ads2027")!;
 const words30 = lengthById(30).words.target;
 const words60 = lengthById(60).words.target;
+/** Longest single take any AI Clip model makes (lib/ai-clip/models.ts). */
+const clipMax = Math.max(...AI_CLIP_MODELS.map((m) => m.maxSeconds));
 
 export const YOUTUBE_SHORTS: AudienceEntry = {
   slug: "youtube-shorts",
@@ -25,11 +28,11 @@ export const YOUTUBE_SHORTS: AudienceEntry = {
   status: "live",
   name: "YouTube Shorts",
   shortTitle: "AI Shorts generator",
-  summary: "Make faceless, UGC, 3D character and gameplay Shorts in 9:16 1080p, then schedule them straight to your YouTube channel.",
+  summary: "Make faceless, gameplay, UGC, 3D character and AI Film Shorts in 9:16 1080p, then schedule them straight to your YouTube channel.",
   meta: {
-    title: "AI Shorts Generator for YouTube, Script to Upload | CreatVid",
+    title: "AI Shorts Generator: Short-Form Videos for YouTube | CreatVid",
     description:
-      "Turn a topic into a finished YouTube Short: script, voice, visuals and captions in 9:16 1080p, then scheduled to your channel with the AI label set.",
+      "Turn a topic into an AI short-form video for YouTube: script, voice, visuals and captions in 9:16 1080p, scheduled to your channel with the AI label set.",
     keywords: [
       "ai shorts generator",
       "ai youtube shorts generator",
@@ -37,18 +40,20 @@ export const YOUTUBE_SHORTS: AudienceEntry = {
       "ai video generator for youtube shorts",
       "youtube shorts generator",
       "auto post youtube shorts",
+      "ai short form videos for youtube",
+      "ai short form video generator for youtube",
     ],
   },
   ogImage: "for-youtube-shorts.jpg",
   publishedAt: "2026-10-29",
-  updatedAt: "2026-10-29",
-  checkedAt: "2026-10-29",
+  updatedAt: "2026-11-25",
+  checkedAt: "2026-11-25",
   hero: {
     title: "AI Shorts Generator for YouTube",
     accent: "Shorts",
-    lead: "Type a topic and get a finished Short: a script that opens on the hook, a voiceover, visuals, word-by-word captions and music, rendered in 9:16 at 1080p. Then pick a time and CreatVid uploads it to your channel.",
+    lead: "Type a topic and get a finished short-form video for YouTube: a script that opens on the hook, a voiceover, visuals, word-by-word captions and music, rendered in 9:16 at 1080p. Then pick a time and CreatVid uploads it to your channel.",
     points: [
-      "Four formats: faceless, UGC, 3D character and gameplay",
+      "Faceless, gameplay, UGC, 3D character or AI Film Shorts",
       `${CREATVID.lengths}, 1080 × 1920, no watermark`,
       "Scheduled uploads to YouTube with the AI label set for you",
     ],
@@ -87,7 +92,7 @@ export const YOUTUBE_SHORTS: AudienceEntry = {
   },
   rules: {
     title: "YouTube Shorts rules that change how you make them",
-    lead: "Five rules from YouTube that affect what you render and how you post. Each links to the guide that covers it in full.",
+    lead: "Six rules from YouTube that affect what you render and how you post. Each links to the guide that covers it in full.",
     items: [
       {
         date: "2024-10-15",
@@ -112,6 +117,12 @@ export const YOUTUBE_SHORTS: AudienceEntry = {
         link: { href: "/blog/can-you-monetize-ai-videos-on-youtube", label: "Does YouTube monetize AI videos?" },
       },
       {
+        date: "2026-10-01",
+        title: "Re-uploads get less reach",
+        body: "YouTube said channels that mainly re-upload other creators' videos will likely see less distribution in the Shorts feed. A Short made from your own script and voice is what the change favors.",
+        link: { href: "/blog/youtube-shorts-algorithm", label: "The October 2026 Shorts change" },
+      },
+      {
         date: "2025-10-29",
         title: "Shorts now earn more per hour watched",
         body: "Alphabet's CEO said that in the US, Shorts now earn more revenue per watch hour than traditional in-stream videos. That's revenue for YouTube, not a creator payout rate.",
@@ -121,20 +132,21 @@ export const YOUTUBE_SHORTS: AudienceEntry = {
   },
   formats: {
     title: "Which CreatVid format fits your Shorts",
-    lead: "Credits are for one 60-second Short with voice, music and captions, at the entry quality of each format.",
+    lead: "What a 60-second Short costs in credits at the entry quality of each format. Faceless and gameplay Shorts come narrated with music; an AI Film Short has neither, because its characters speak inside the shots.",
     items: [
       { mode: "Faceless", href: "/faceless-videos", bestFor: "Facts, history, explainers, motivation, stories", credits60: COST_60.stock },
       { mode: "Gameplay", href: "/gameplay-videos", bestFor: "Reddit-style stories over Minecraft or Subway Surfers footage", credits60: COST_60.gameplay },
-      { mode: "UGC", href: "/ugc-videos", bestFor: "A presenter reading your script to camera: products, tips, news", credits60: COST_60.avatarHigh },
+      { mode: "UGC", href: "/ugc-videos", bestFor: "A presenter talking to camera from your brief: products, tips, news", credits60: COST_60.avatarHigh },
       { mode: "3D character", href: "/3d-character-videos", bestFor: "A talking animal, object or mascot: comedy and kids' learning", credits60: COST_60.characterHigh },
+      { mode: "AI Film", href: "/ai-film", bestFor: "Scenes with characters, dialogue and sound: skits, mini-dramas, a Short that ends on a cliffhanger", credits60: AI_FILM_COST.high60 },
     ],
   },
   workflow: {
     title: "From topic to a scheduled Short",
     lead: "Five steps, all in the browser. You watch every video before anything is posted.",
     steps: [
-      { title: "Pick a format and type a topic", body: "Or paste your own script. Each format has its own form with settings that suit it." },
-      { title: "Check the script and the cost", body: "Read the script, choose a voice, visual style and caption style. The credit cost shows before you render." },
+      { title: "Pick a format and describe the Short", body: "A sentence or two is enough: the topic, the angle, the facts that must be in it. Each format has its own form with settings that suit it." },
+      { title: "Pick the look and check the cost", body: "Choose a voice, visual style, caption style and length. The credit cost shows before you render." },
       { title: "Render", body: "CreatVid writes the scenes, makes the visuals, narrates and times the captions. Most videos take 2 to 10 minutes." },
       { title: "Schedule it to YouTube", body: "Connect your channel once, add a title and description and pick a time. CreatVid uploads it as a private video set to go public at that time." },
       { title: "Post the same Short everywhere", body: "Pick TikTok, Instagram, Facebook and Threads in the same schedule and CreatVid posts it there too." },
@@ -151,11 +163,15 @@ export const YOUTUBE_SHORTS: AudienceEntry = {
     },
     {
       q: "Can I monetize AI-made Shorts?",
-      a: "Yes, if the channel meets the Partner Program thresholds and the videos aren't mass-produced or repetitive. YouTube judges originality, not the tool. Add something of your own to each Short: the story choice, the angle, the facts you checked.",
+      a: "Yes, if the channel meets the Partner Program thresholds and the videos aren't mass-produced or repetitive. YouTube judges originality, not the tool. Add something of your own to each Short: the story choice, the angle, the facts you checked. Ads are the slowest way to earn, though: affiliate links, sponsors and making Shorts for businesses can pay before the channel qualifies.",
     },
     {
       q: "Do I need to label AI Shorts on YouTube?",
       a: "YouTube requires creators to disclose AI-generated or altered content that seems realistic. CreatVid sets that disclosure on every upload, so a Short scheduled from CreatVid is already labeled. If you upload the file yourself, tick the setting in YouTube Studio.",
+    },
+    {
+      q: "Is an AI clip generator the same as an AI Shorts generator?",
+      a: `No. A text-to-video model makes one shot: in CreatVid's AI Clip, ${clipMax} seconds at most, with no narration or captions. A Short needs a hook, several scenes, a voice and captions timed to it. CreatVid's Shorts formats build all of that from one brief, and AI Clip is there for a single hook shot or B-roll.`,
     },
     {
       q: "How long should a YouTube Short be?",
@@ -169,11 +185,14 @@ export const YOUTUBE_SHORTS: AudienceEntry = {
     PAY_SOURCES.viewCount,
     { label: "Tubefilter: Shorts now make more money for YouTube than long-form (Oct 29, 2025)", href: "https://www.tubefilter.com/2025/10/29/shorts-now-make-more-money-for-youtube-than-long-form/" },
     { label: "YouTube Help: Disclosing use of GenAI content", href: "https://support.google.com/youtube/answer/14328491" },
+    { label: "YouTube Community: Shorts recommendations favor original content (Oct 1, 2026)", href: "https://support.google.com/youtube/thread/470890423" },
   ],
   related: [
     { href: "/for/instagram-reels", kicker: "Platform", title: "AI Reels generator", body: "The same videos tuned for Instagram Reels: grid-safe covers, Center captions, posted to your account on schedule." },
+    { href: "/blog/how-to-make-money-with-ai-videos", kicker: "Money", title: "How to make money with AI videos", body: "Seven ways AI Shorts pay, from client work to the Shorts ad pool, and what each one needs first." },
     { href: "/tools/youtube-shorts-script-generator", kicker: "Free tool", title: "Shorts script generator", body: "A timed script for a 30, 60 or 90-second Short, free and without sign-up." },
     { href: "/blog/best-ai-video-generators-for-shorts", kicker: "Ranked", title: "Best AI video generators for Shorts", body: "Five tools ranked on formats, posting, AI labels and price, from YouTube's own Veo to OpusClip." },
+    { href: "/ai-film", kicker: "Format", title: "AI Film for Shorts", body: "Characters who talk, with lip-sync, sound and cuts between shots: skits and mini-dramas made for the Shorts feed." },
     { href: "/for/tiktok", kicker: "Platform", title: "AI TikTok video generator", body: "The same videos tuned for TikTok: 90-second Creator Rewards length, safe-zone captions, AI label on." },
   ],
   cta: {
