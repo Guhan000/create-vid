@@ -1,0 +1,9 @@
+# render: nov-27
+# pages: /videos/ai-fantasy, /blog/fantasy-story-ideas, /blog/youtube-automation
+og/niche-ai-fantasy.jpg
+blog/fantasy-story-ideas/cover.mp4
+blog/fantasy-story-ideas/cover.webp
+og/blog-fantasy-story-ideas.jpg
+blog/youtube-automation/cover.mp4
+blog/youtube-automation/cover.webp
+og/blog-youtube-automation.jpg

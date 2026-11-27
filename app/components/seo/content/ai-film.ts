@@ -226,6 +226,16 @@ export const AI_FILM_PAGE: ModePageContent = {
         note: "Hook patterns with examples. The curiosity and stakes patterns suit AI films best.",
       },
       {
+        href: "/videos/ai-fantasy",
+        label: "AI fantasy video generator",
+        note: "Knights, dragons and dark-fantasy lore: references for the hero, the sword and the castle, and a 30-second scene that ends on a reveal.",
+      },
+      {
+        href: "/blog/fantasy-story-ideas",
+        label: "Fantasy story ideas",
+        note: "40 original premises in eight lanes, each with an opening line and a Make this film button.",
+      },
+      {
         href: "/videos/ai-funny",
         label: "AI funny video generator",
         note: "Comedy skits that land: about eight words a line, the punch word last, and a 30-second structure built on three beats.",
