@@ -12,7 +12,7 @@ import { useState } from "react";
 /**
  * Hero card on a niche page: the brief comes pre-filled for the niche, the
  * idea chips swap it, and Generate opens the create flow with the text
- * carried over (?brief= for FacelessVideoForm and AvatarVideoForm, ?prompt= for AiClipForm).
+ * carried over (?brief= for FacelessVideoForm and AvatarVideoForm, ?prompt= for AiClipForm and AiFilmForm).
  */
 export function NicheBriefCard({ niche }: { niche: NicheEntry }): React.ReactElement {
   const [brief, setBrief] = useState(niche.brief.value);

@@ -2,6 +2,7 @@ import { AI_ANIMAL } from "./niches/ai-animal";
 import { AI_CARTOON } from "./niches/ai-cartoon";
 import { AI_DOCUMENTARY } from "./niches/ai-documentary";
 import { AI_EDUCATIONAL_VIDEO } from "./niches/ai-educational-video";
+import { AI_FANTASY } from "./niches/ai-fantasy";
 import { AI_FINANCE } from "./niches/ai-finance";
 import { AI_FUNNY } from "./niches/ai-funny";
 import { AI_PRODUCT_VIDEO } from "./niches/ai-product-video";
@@ -49,8 +50,8 @@ export type NicheEntry = {
   publishedAt: string;
   updatedAt: string;
   hero: { title: string; accent: string; lead: string; points: string[] };
-  /** Create flow the CTA opens; faceless, gameplay and UGC read ?brief=, AI Clip reads ?prompt=. */
-  createPath: "/dashboard/create/faceless" | "/dashboard/create/gameplay" | "/dashboard/create/ugc" | "/dashboard/create/ai-clip";
+  /** Create flow the CTA opens; faceless, gameplay and UGC read ?brief=, AI Clip and AI Film read ?prompt=. */
+  createPath: "/dashboard/create/faceless" | "/dashboard/create/gameplay" | "/dashboard/create/ugc" | "/dashboard/create/ai-clip" | "/dashboard/create/ai-film";
   brief: { label: string; value: string; ideas: string[] };
   /** Recommended settings shown in the hero card (must exist in the product). */
   studio: { voice: string; captions: string; music: string; /** Shape and length in the card header (defaults to "9:16 · 60s"). */ spec?: string };
@@ -80,7 +81,7 @@ export type NicheEntry = {
   };
 };
 
-export const NICHES: NicheEntry[] = [BRAINROT, AI_FINANCE, AI_EDUCATIONAL_VIDEO, AI_DOCUMENTARY, AI_VIDEO_ADS, AI_PROMO_VIDEO, AI_FUNNY, AI_TRAVEL, AI_PRODUCT_VIDEO, AI_ANIMAL, AI_CARTOON, AI_STORY, HORROR_STORY, MOTIVATION, HISTORY, FUN_FACTS, TRUE_CRIME, BIBLE_STORIES, SPACE, KIDS_STORIES, MYSTERY, WOULD_YOU_RATHER];
+export const NICHES: NicheEntry[] = [AI_FANTASY, BRAINROT, AI_FINANCE, AI_EDUCATIONAL_VIDEO, AI_DOCUMENTARY, AI_VIDEO_ADS, AI_PROMO_VIDEO, AI_FUNNY, AI_TRAVEL, AI_PRODUCT_VIDEO, AI_ANIMAL, AI_CARTOON, AI_STORY, HORROR_STORY, MOTIVATION, HISTORY, FUN_FACTS, TRUE_CRIME, BIBLE_STORIES, SPACE, KIDS_STORIES, MYSTERY, WOULD_YOU_RATHER];
 
 export const LIVE_NICHES = NICHES.filter((n) => n.status === "live");
 
@@ -101,7 +102,7 @@ export function nicheLabel(niche: NicheEntry): string {
 
 /** The create-flow link with the brief carried over in the query param that flow reads. */
 export function nicheCreateHref(niche: NicheEntry, brief: string): string {
-  const param = niche.createPath === "/dashboard/create/ai-clip" ? "prompt" : "brief";
+  const param = niche.createPath === "/dashboard/create/ai-clip" || niche.createPath === "/dashboard/create/ai-film" ? "prompt" : "brief";
   return `${niche.createPath}?${param}=${encodeURIComponent(brief)}`;
 }
 

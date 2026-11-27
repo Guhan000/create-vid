@@ -1,6 +1,8 @@
 import { ClientSamples, DailyBars, IncomeRoutes, IncomeRules, IncomeSources } from "@/app/components/blog/AiIncomeBlocks";
 import { AiVideoCosts, AiVideoKinds } from "@/app/components/blog/AiVideoBlocks";
 import { AlgoTimeline, ShortsDiagnosis, ShortsFunnel } from "@/app/components/blog/AlgorithmBlocks";
+import { AutomationMap, AutomationModels, AutomationRedFlags, AutomationSources } from "@/app/components/blog/AutomationBlocks";
+import { FantasyIdeaList, FantasyLanes, PremiseFormula } from "@/app/components/blog/FantasyIdeaBlocks";
 import { Callout, Figure, KeyTakeaways, Meme, Step, Steps, TextMeme, ToolEmbed } from "@/app/components/blog/ArticleBlocks";
 import { FormatCosts, IdeaList, MotivationShape, NicheCard, TensionCurve } from "@/app/components/blog/IdeaBlocks";
 import { CaseTest, SourceLadder } from "@/app/components/blog/CrimeBlocks";
@@ -145,6 +147,13 @@ const components: MDXComponents = {
   MotivationShape,
   ObjectExamples,
   NicheCard,
+  AutomationMap,
+  AutomationModels,
+  AutomationRedFlags,
+  AutomationSources,
+  FantasyIdeaList,
+  FantasyLanes,
+  PremiseFormula,
   ParkourFormats,
   ParkourLayouts,
   PassageTimes,

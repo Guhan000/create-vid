@@ -4,6 +4,7 @@ import { BEST_REDDIT_STORY } from "./best-lists";
 import { CREATVID, YOUTUBE_VEO, andList } from "./competitors";
 import { STARTER_PLAN, n } from "./video-costs";
 import type { AuthorId } from "./authors";
+import { dialogueWordBudget } from "../ai-film/timing";
 
 // Registry of blog posts. Each entry's body lives in content/blog/<slug>.mdx;
 // everything listed here (cards, metadata, JSON-LD, sitemap) is read without
@@ -62,6 +63,112 @@ function perVideo(slug: string): string {
 }
 
 export const POSTS: BlogPost[] = [
+  {
+    slug: "youtube-automation",
+    title: "YouTube Automation: What It Is and Is It Legit? (2026)",
+    shortTitle: "YouTube automation",
+    description:
+      "What YouTube automation really is, whether it's legit, which steps you can automate, the scams the FTC has sued over, and how to start a channel in 2026.",
+    dek: "YouTube automation is a way of making videos, not a YouTube program, and it's allowed. This guide separates the four models people mean by it, marks which of the ten steps of a video can be handed to tools, and shows the income pitches the FTC has taken to court, read on their own pages on November 27, 2026.",
+    category: "How-to",
+    keywords: [
+      "youtube automation",
+      "what is youtube automation",
+      "is youtube automation legit",
+      "youtube automation channel",
+      "does youtube automation work",
+    ],
+    author: "author",
+    publishedAt: "2026-11-27",
+    updatedAt: "2026-11-27",
+    readingMinutes: 8,
+    cover: {
+      video: contentAssetUrl("blog/youtube-automation/cover.mp4"),
+      poster: contentAssetUrl("blog/youtube-automation/cover.webp"),
+      alt: "The ten steps of a YouTube video, marked as automate, AI assists or keep it yours",
+    },
+    ogImage: "blog-youtube-automation.jpg",
+    tools: ["faceless-channel-ideas", "youtube-money-calculator"],
+    modePath: "/faceless-videos",
+    faqs: [
+      {
+        q: "Is YouTube automation allowed?",
+        a: "Yes. YouTube's monetization policies allow automated tools and templates, as long as each final video shows a creative vision and gives viewers educational or entertainment value. What isn't allowed to earn is mass-produced, repetitive content and reused content, however it was made.",
+      },
+      {
+        q: "Can you do YouTube automation with no money?",
+        a: "Not really, and anyone who says otherwise is usually selling something. Freelancers cost money per video and AI tools cost a monthly subscription, while YouTube pays nothing until the channel joins the Partner Program. Budget for several months of production before the first payout.",
+      },
+      {
+        q: "How long does it take for a YouTube automation channel to make money?",
+        a: "There's no reliable timeline. A channel first has to reach the Partner Program thresholds, then pass a review of the whole channel, and only then earns per view. Some channels get there in a few months; many never do. Anyone guaranteeing a date or an income can't know it.",
+      },
+      {
+        q: "Is a YouTube automation course worth it?",
+        a: "Be careful with any course or service that promises income. In September 2024 the FTC sued three sellers of AI-powered online business programs over earnings claims that rarely came true. The skills themselves (niche research, scripting, editing, thumbnails) are taught for free in YouTube's own help pages and by plenty of working creators.",
+      },
+      {
+        q: "Do you have to show your face for YouTube automation?",
+        a: "No. Most automation channels are faceless: narration over stock footage, AI images, animated scenes or gameplay. YouTube pays faceless channels like any other, as long as the videos are original and not mass-produced.",
+      },
+    ],
+    cta: {
+      title: "Automate the production, keep the ideas",
+      lead: `Describe a topic and CreatVid makes a finished video with script, AI voice, visuals, captions and music, ready to schedule to ${andList(CREATVID.publishTo)}.`,
+      href: "/dashboard/create/faceless",
+    },
+  },
+  {
+    slug: "fantasy-story-ideas",
+    title: "40 Fantasy Story Ideas With Opening Lines (2026)",
+    shortTitle: "Fantasy story ideas",
+    description:
+      "40 original fantasy story ideas in 8 lanes, from dark fantasy to cozy, each with an opening line and a twist, sized for a short film, a video or a novel.",
+    dek: "Forty original fantasy premises, each built from an ordinary want, one impossible rule and the price of using it. Grouped by lane, with an opening line for every one, and a one-click way to turn any of them into a short film.",
+    category: "Ideas",
+    keywords: [
+      "fantasy story ideas",
+      "fantasy video ideas",
+      "fantasy plot ideas",
+      "short fantasy story ideas",
+      "fantasy story prompts",
+    ],
+    author: "author",
+    publishedAt: "2026-11-27",
+    updatedAt: "2026-11-27",
+    readingMinutes: 12,
+    cover: {
+      video: contentAssetUrl("blog/fantasy-story-ideas/cover.mp4"),
+      poster: contentAssetUrl("blog/fantasy-story-ideas/cover.webp"),
+      alt: "A fantasy premise in three parts: a want, one impossible rule and a cost, with example story ideas",
+    },
+    ogImage: "blog-fantasy-story-ideas.jpg",
+    tools: ["short-film-script-generator", "ai-story-generator"],
+    modePath: "/ai-film",
+    faqs: [
+      {
+        q: "How do you come up with a fantasy story idea?",
+        a: "Start with an ordinary want (keep a shop open, get home, win a rival's respect), add one impossible rule stated as a rule rather than a power, then decide what using that rule costs. If you can't name the cost, keep going: the cost is where the story is.",
+      },
+      {
+        q: "What are the main types of fantasy stories?",
+        a: "High fantasy quests, dark fantasy, creature and dragon stories, magic schools, urban fantasy, fairy-tale retellings, cozy fantasy and legends told as lore. Each holds readers or viewers with a different question, from whether the hero makes it to what the curse will cost.",
+      },
+      {
+        q: "Can I use these fantasy story ideas for my own book or channel?",
+        a: "Yes. Every premise on this page is original and built from shared fantasy staples, so you can write, film and publish your version. Change the names and the details to make it yours, and avoid borrowing named worlds or characters from existing books, shows and games.",
+      },
+      {
+        q: "How do I turn a fantasy idea into a short video?",
+        a: `Cut it down to the one scene where the impossible rule matters, keep it to two characters, write lines of about ${dialogueWordBudget(7)} words, and end on a reveal rather than a resolution. In CreatVid, Make this film opens AI Film with the scene and its first line filled in.`,
+      },
+    ],
+    cta: {
+      title: "Turn a fantasy idea into a short film",
+      lead: "Describe the scene and CreatVid's AI Film plans the shots, keeps your characters consistent and has them speak their own lines, with the sound of the world around them.",
+      href: "/dashboard/create/ai-film",
+    },
+  },
   {
     slug: "how-to-make-money-with-ai-videos",
     title: "How to Make Money With AI Videos (7 Ways, 2026)",

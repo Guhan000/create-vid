@@ -4,7 +4,7 @@
 # lib/content/assets.ts). Output goes to remotion/blog/out/ (git-ignored);
 # upload its contents to R2 as-is.
 #
-# Usage: bash remotion/blog/render.sh [all|reddit|horror|shorts|hooks|faceless|motivation|niches-2|channel-ideas|ideas-posts|oct-11|true-crime|tiktok|oct-15|oct-16|oct-17|oct-18|oct-21|oct-22|oct-23|oct-25|oct-27|vertical-video|thumbnails|oct-29|oct-30|nov-08|nov-10|nov-11|nov-12|nov-14|nov-14b|nov-15|nov-16|nov-17|nov-17b|nov-17c|nov-21|nov-21b|nov-23|nov-24|nov-25]   (default: all)
+# Usage: bash remotion/blog/render.sh [all|reddit|horror|shorts|hooks|faceless|motivation|niches-2|channel-ideas|ideas-posts|oct-11|true-crime|tiktok|oct-15|oct-16|oct-17|oct-18|oct-21|oct-22|oct-23|oct-25|oct-27|vertical-video|thumbnails|oct-29|oct-30|nov-08|nov-10|nov-11|nov-12|nov-14|nov-14b|nov-15|nov-16|nov-17|nov-17b|nov-17c|nov-21|nov-21b|nov-23|nov-24|nov-25|nov-27]   (default: all)
 # Needs internet (fonts, the R2 gameplay clip) and ImageMagick `convert`.
 set -euo pipefail
 
@@ -679,6 +679,23 @@ if [[ "$WHAT" == all || "$WHAT" == nov-25 ]]; then
   video AiIncomeCover "$DEST/blog/how-to-make-money-with-ai-videos/cover.mp4"
   poster AiIncomeCover 0 "$DEST/blog/how-to-make-money-with-ai-videos/cover.webp"
   og_from_cover AiIncomeCover 0 "$DEST/og/blog-how-to-make-money-with-ai-videos.jpg"
+fi
+
+if [[ "$WHAT" == all || "$WHAT" == nov-27 ]]; then
+  # /videos/ai-fantasy (N41), /blog/fantasy-story-ideas (B57) and
+  # /blog/youtube-automation (B48). No clips are cut or generated: the niche
+  # and the ideas post reuse the live knight-dragon, dragon-egg and
+  # koi-dragon web copies. The OG card reads their posters from R2; the
+  # covers are drawn by Remotion (frame 0 complete: every card or step on
+  # screen, the first one lit), the automation steps from
+  # lib/content/youtube-automation.ts.
+  og_card AiFantasyOg "$DEST/og/niche-ai-fantasy.jpg"
+  video FantasyIdeasCover "$DEST/blog/fantasy-story-ideas/cover.mp4"
+  poster FantasyIdeasCover 0 "$DEST/blog/fantasy-story-ideas/cover.webp"
+  og_from_cover FantasyIdeasCover 0 "$DEST/og/blog-fantasy-story-ideas.jpg"
+  video AutomationCover "$DEST/blog/youtube-automation/cover.mp4"
+  poster AutomationCover 0 "$DEST/blog/youtube-automation/cover.webp"
+  og_from_cover AutomationCover 0 "$DEST/og/blog-youtube-automation.jpg"
 fi
 
 find "$DEST" -type f -newer "$ENTRY" -exec ls -lh {} \; 2>/dev/null || find "$DEST" -type f -exec ls -lh {} \;

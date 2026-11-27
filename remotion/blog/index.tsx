@@ -48,6 +48,7 @@ import { AiFinanceOg, ReelsPlatformOg } from "./Nov17cCovers";
 import { BrainrotOg, EARNINGS_FPS, EARNINGS_FRAMES, FacelessEarningsCover, FilmScriptOg } from "./Nov23Covers";
 import { BEST_SHORTS_FRAMES, BEST_TIKTOK_FRAMES, BestShortsCover, BestTiktokCover } from "./Nov24Covers";
 import { AI_INCOME_FPS, AI_INCOME_FRAMES, AiIncomeCover } from "./Nov25Covers";
+import { AUTOMATION_FPS, AUTOMATION_FRAMES, AiFantasyOg, AutomationCover, FANTASY_FPS, FANTASY_FRAMES, FantasyIdeasCover } from "./Nov27Covers";
 import { INVIDEO_ALTERNATIVES } from "../../lib/content/compare/invideo-alternatives";
 import { AspectRatioOg, REFRAME_FPS, REFRAME_FRAMES, ReframeCover, YPP_FPS, YPP_FRAMES, YppCover } from "./Nov17bCovers";
 import { BEST_FACELESS_FRAMES, BEST_LIST_FPS, BEST_REDDIT_FRAMES, BEST_UGC_FRAMES, BestFacelessCover, BestRedditCover, BestUgcCover, BEST_MODELS_FPS, BEST_MODELS_FRAMES, BestModelsCover, FRUIT_FPS, FRUIT_FRAMES, FruitDramaCover, SHORT_FILM_FPS, SHORT_FILM_FRAMES, ShortFilmCover } from "./Nov21Covers";
@@ -417,6 +418,13 @@ const BRAINROT_OG: Nov14OgProps = {
   subtitle: "Invent a creature, give it a name and a theme song, then turn it into reveals, lore, skits and split-screen stories.",
 };
 
+const AI_FANTASY_OG: Nov14OgProps = {
+  eyebrow: "Video generator · AI Film, AI Clip, Faceless",
+  title: "AI fantasy video generator",
+  accent: "fantasy",
+  subtitle: "Knights, dragons and dark-fantasy worlds as short films where the characters speak, with the same cast in every episode.",
+};
+
 const FILM_SCRIPT_OG: Nov14OgProps = {
   eyebrow: "Free tool · No sign-up",
   title: "Short film script generator",
@@ -593,6 +601,9 @@ const BlogRoot: React.FC = () => (
     <Still id="AspectRatioOg" component={AspectRatioOg} width={1200} height={630} defaultProps={ASPECT_RATIO_OG} />
     <Still id="BrainrotOg" component={BrainrotOg} width={1200} height={630} defaultProps={BRAINROT_OG} />
     <Still id="FilmScriptOg" component={FilmScriptOg} width={1200} height={630} defaultProps={FILM_SCRIPT_OG} />
+    <Still id="AiFantasyOg" component={AiFantasyOg} width={1200} height={630} defaultProps={AI_FANTASY_OG} />
+    <Composition id="FantasyIdeasCover" component={FantasyIdeasCover} fps={FANTASY_FPS} width={1280} height={720} durationInFrames={FANTASY_FRAMES} />
+    <Composition id="AutomationCover" component={AutomationCover} fps={AUTOMATION_FPS} width={1280} height={720} durationInFrames={AUTOMATION_FRAMES} />
     <Composition id="FacelessEarningsCover" component={FacelessEarningsCover} fps={EARNINGS_FPS} width={1280} height={720} durationInFrames={EARNINGS_FRAMES} />
   </>
 );
