@@ -49,6 +49,7 @@ import { BrainrotOg, EARNINGS_FPS, EARNINGS_FRAMES, FacelessEarningsCover, FilmS
 import { BEST_SHORTS_FRAMES, BEST_TIKTOK_FRAMES, BestShortsCover, BestTiktokCover } from "./Nov24Covers";
 import { AI_INCOME_FPS, AI_INCOME_FRAMES, AiIncomeCover } from "./Nov25Covers";
 import { AUTOMATION_FPS, AUTOMATION_FRAMES, AiFantasyOg, AutomationCover, FANTASY_FPS, FANTASY_FRAMES, FantasyIdeasCover } from "./Nov27Covers";
+import { RETENTION_FPS, RETENTION_FRAMES, RetentionCover, RetentionOg } from "./Nov29Covers";
 import { INVIDEO_ALTERNATIVES } from "../../lib/content/compare/invideo-alternatives";
 import { AspectRatioOg, REFRAME_FPS, REFRAME_FRAMES, ReframeCover, YPP_FPS, YPP_FRAMES, YppCover } from "./Nov17bCovers";
 import { BEST_FACELESS_FRAMES, BEST_LIST_FPS, BEST_REDDIT_FRAMES, BEST_UGC_FRAMES, BestFacelessCover, BestRedditCover, BestUgcCover, BEST_MODELS_FPS, BEST_MODELS_FRAMES, BestModelsCover, FRUIT_FPS, FRUIT_FRAMES, FruitDramaCover, SHORT_FILM_FPS, SHORT_FILM_FRAMES, ShortFilmCover } from "./Nov21Covers";
@@ -425,6 +426,13 @@ const AI_FANTASY_OG: Nov14OgProps = {
   subtitle: "Knights, dragons and dark-fantasy worlds as short films where the characters speak, with the same cast in every episode.",
 };
 
+const RETENTION_OG: Nov14OgProps = {
+  eyebrow: "Free tool · No sign-up",
+  title: "Audience retention calculator",
+  accent: "retention",
+  subtitle: "Average percentage viewed from watch time on YouTube, Shorts, TikTok or Reels, and the part of the video where viewers leave.",
+};
+
 const FILM_SCRIPT_OG: Nov14OgProps = {
   eyebrow: "Free tool · No sign-up",
   title: "Short film script generator",
@@ -604,6 +612,8 @@ const BlogRoot: React.FC = () => (
     <Still id="AiFantasyOg" component={AiFantasyOg} width={1200} height={630} defaultProps={AI_FANTASY_OG} />
     <Composition id="FantasyIdeasCover" component={FantasyIdeasCover} fps={FANTASY_FPS} width={1280} height={720} durationInFrames={FANTASY_FRAMES} />
     <Composition id="AutomationCover" component={AutomationCover} fps={AUTOMATION_FPS} width={1280} height={720} durationInFrames={AUTOMATION_FRAMES} />
+    <Still id="RetentionOg" component={RetentionOg} width={1200} height={630} defaultProps={RETENTION_OG} />
+    <Composition id="RetentionCover" component={RetentionCover} fps={RETENTION_FPS} width={1280} height={720} durationInFrames={RETENTION_FRAMES} />
     <Composition id="FacelessEarningsCover" component={FacelessEarningsCover} fps={EARNINGS_FPS} width={1280} height={720} durationInFrames={EARNINGS_FRAMES} />
   </>
 );

@@ -15,6 +15,7 @@ import { HashtagPreview } from "./hashtags/HashtagPreview";
 import { VideoIdeasPreview } from "./video-ideas/VideoIdeasPreview";
 import { CaptionPreview } from "./captions/CaptionPreview";
 import { EngagementRatePreview } from "./engagement-rate/EngagementRatePreview";
+import { RetentionPreview } from "./retention/RetentionPreview";
 import { DescriptionPreview } from "./descriptions/DescriptionPreview";
 import { BioPreview } from "./bios/BioPreview";
 import { SafeZonePreview } from "./safe-zone/SafeZonePreview";
@@ -122,6 +123,15 @@ function ToolPreview({ tool }: { tool: ToolEntry }): React.ReactElement | null {
       <div className="flex h-full items-center justify-center overflow-hidden bg-cv-bg-elevated p-6 sm:p-10">
         <div className="w-full max-w-[420px] transition-transform duration-slow ease-cv group-hover:-translate-y-1 motion-reduce:transition-none">
           <ThumbnailPreview />
+        </div>
+      </div>
+    );
+  }
+  if (tool.slug === "retention-calculator") {
+    return (
+      <div className="flex h-full items-center justify-center overflow-hidden bg-cv-bg-elevated p-6 sm:p-10">
+        <div className="w-full max-w-[400px] transition-transform duration-slow ease-cv group-hover:-translate-y-1 motion-reduce:transition-none">
+          <RetentionPreview />
         </div>
       </div>
     );

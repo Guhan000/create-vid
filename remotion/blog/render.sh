@@ -4,7 +4,7 @@
 # lib/content/assets.ts). Output goes to remotion/blog/out/ (git-ignored);
 # upload its contents to R2 as-is.
 #
-# Usage: bash remotion/blog/render.sh [all|reddit|horror|shorts|hooks|faceless|motivation|niches-2|channel-ideas|ideas-posts|oct-11|true-crime|tiktok|oct-15|oct-16|oct-17|oct-18|oct-21|oct-22|oct-23|oct-25|oct-27|vertical-video|thumbnails|oct-29|oct-30|nov-08|nov-10|nov-11|nov-12|nov-14|nov-14b|nov-15|nov-16|nov-17|nov-17b|nov-17c|nov-21|nov-21b|nov-23|nov-24|nov-25|nov-27]   (default: all)
+# Usage: bash remotion/blog/render.sh [all|reddit|horror|shorts|hooks|faceless|motivation|niches-2|channel-ideas|ideas-posts|oct-11|true-crime|tiktok|oct-15|oct-16|oct-17|oct-18|oct-21|oct-22|oct-23|oct-25|oct-27|vertical-video|thumbnails|oct-29|oct-30|nov-08|nov-10|nov-11|nov-12|nov-14|nov-14b|nov-15|nov-16|nov-17|nov-17b|nov-17c|nov-21|nov-21b|nov-23|nov-24|nov-25|nov-27|nov-29]   (default: all)
 # Needs internet (fonts, the R2 gameplay clip) and ImageMagick `convert`.
 set -euo pipefail
 
@@ -696,6 +696,26 @@ if [[ "$WHAT" == all || "$WHAT" == nov-27 ]]; then
   video AutomationCover "$DEST/blog/youtube-automation/cover.mp4"
   poster AutomationCover 0 "$DEST/blog/youtube-automation/cover.webp"
   og_from_cover AutomationCover 0 "$DEST/og/blog-youtube-automation.jpg"
+fi
+
+if [[ "$WHAT" == all || "$WHAT" == nov-29 ]]; then
+  # /tools/retention-calculator (T29) and /blog/audience-retention (B36).
+  # No paid API calls. One showcase cut: modes-moving (Moving Image, 16:9,
+  # 6 s, no audio) is used whole from 0.3 s, past the fade-in, because its
+  # caption is the opening line the post uses as an example ("Deep inside
+  # the Great Pyramid, there's a chamber no one has ever entered"). Kept
+  # 16:9 at 960 px, so it doesn't go through web_cut's 9:16 path. The OG
+  # card and cover are drawn by Remotion from lib/content/retention.ts
+  # (cover frame 0 complete: all six graph shapes on screen, the first lit).
+  curl -sSfL "https://media.creatvid.com/assets/showcase/landing/modes/modes-moving.mp4?v=1" -o "$TMP/modes-moving.mp4"
+  mkdir -p "$DEST/blog/audience-retention"
+  ffmpeg -y -loglevel error -ss 0.3 -i "$TMP/modes-moving.mp4" -vf "scale=960:-2,fps=24" -an \
+    -c:v libx264 -crf 27 -preset slow -pix_fmt yuv420p -movflags +faststart "$DEST/blog/audience-retention/pyramid-hook-web.mp4"
+  small_poster "$DEST/blog/audience-retention/pyramid-hook-web.mp4" "$DEST/blog/audience-retention/pyramid-hook.webp"
+  og_card RetentionOg "$DEST/og/tool-retention-calculator.jpg"
+  video RetentionCover "$DEST/blog/audience-retention/cover.mp4"
+  poster RetentionCover 0 "$DEST/blog/audience-retention/cover.webp"
+  og_from_cover RetentionCover 0 "$DEST/og/blog-audience-retention.jpg"
 fi
 
 find "$DEST" -type f -newer "$ENTRY" -exec ls -lh {} \; 2>/dev/null || find "$DEST" -type f -exec ls -lh {} \;

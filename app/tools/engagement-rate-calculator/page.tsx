@@ -267,7 +267,13 @@ export default async function EngagementRateCalculatorPage({ searchParams }: { s
               <div>
                 <h3 className="text-title font-semibold text-cv-text-primary">What it leaves out</h3>
                 <ul className="mt-3 flex flex-col gap-2 text-body text-cv-text-secondary">
-                  <li>Watch time. Instagram names it first among its ranking signals, and no app counts it in engagement rate.</li>
+                  <li>
+                    Watch time. Instagram names it first among its ranking signals, and no app counts it in engagement rate. The{" "}
+                    <Link href={toolPath("retention-calculator")} className="text-cv-text-primary underline decoration-cv-border-strong underline-offset-4 hover:decoration-cv-text-primary">
+                      retention calculator
+                    </Link>{" "}
+                    measures it.
+                  </li>
                   <li>Your niche. The studies average across topics, and a tutorial and a comedy sketch earn their interactions in different ways.</li>
                   <li>Your own history. The best benchmark is the median of your last ten videos. Run each one through and note the rates.</li>
                 </ul>

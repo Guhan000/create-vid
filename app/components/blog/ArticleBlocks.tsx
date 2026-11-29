@@ -14,6 +14,7 @@ import { HashtagPreview } from "../tools/hashtags/HashtagPreview";
 import { VideoIdeasPreview } from "../tools/video-ideas/VideoIdeasPreview";
 import { CaptionPreview } from "../tools/captions/CaptionPreview";
 import { EngagementRatePreview } from "../tools/engagement-rate/EngagementRatePreview";
+import { RetentionPreview } from "../tools/retention/RetentionPreview";
 import { SafeZonePreview } from "../tools/safe-zone/SafeZonePreview";
 import { ThumbnailPreview } from "../tools/thumbnail/ThumbnailPreview";
 import { DescriptionPreview } from "../tools/descriptions/DescriptionPreview";
@@ -240,6 +241,14 @@ const EMBEDS: Record<string, { preview: React.ReactNode; action: string }> = {
       </div>
     ),
     action: "Preview my thumbnail",
+  },
+  "retention-calculator": {
+    preview: (
+      <div className="flex justify-center bg-cv-bg-elevated px-4 py-8 sm:px-8">
+        <RetentionPreview />
+      </div>
+    ),
+    action: "Find my drop",
   },
   "engagement-rate-calculator": {
     preview: (

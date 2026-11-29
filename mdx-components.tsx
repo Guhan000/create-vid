@@ -34,6 +34,7 @@ import { BitTimeline, ObjectExamples } from "@/app/components/blog/TalkingObject
 import { VideoLoop } from "@/app/components/blog/VideoLoop";
 import { WyrBalance, WyrFixes, WyrGames, WyrJump, WyrList, WyrTests } from "@/app/components/blog/WouldYouRatherBlocks";
 import { KeepOrScreen, ReframeChooser, ReframeMethods } from "@/app/components/blog/ReframeBlocks";
+import { RetentionFixMap, RetentionGlance, RetentionShapes, RetentionSources } from "@/app/components/blog/RetentionBlocks";
 import { ApplySteps, HoursMath, YppBasics, YppCounts, YppSources, YppTiers, YppTimeline } from "@/app/components/blog/YppBlocks";
 import type { MDXComponents } from "mdx/types";
 import Link from "next/link";
@@ -147,6 +148,10 @@ const components: MDXComponents = {
   MotivationShape,
   ObjectExamples,
   NicheCard,
+  RetentionFixMap,
+  RetentionGlance,
+  RetentionShapes,
+  RetentionSources,
   AutomationMap,
   AutomationModels,
   AutomationRedFlags,
