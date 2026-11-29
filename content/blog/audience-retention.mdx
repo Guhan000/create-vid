@@ -1,0 +1,128 @@
+import { R, QUOTES } from "@/lib/content/retention";
+import { CREATVID, andList } from "@/lib/content/competitors";
+import { HOOK_COUNT } from "@/lib/content/hooks";
+
+To increase audience retention, find the second your retention graph drops and change what's on screen at that second: the opening for an early cliff, a slow stretch for a dip in the middle, the outro for a drop near the end. Almost every video loses the most viewers in its first seconds, so the opening is the first thing to fix.
+
+This guide shows where YouTube, TikTok and Instagram keep their retention numbers, the six shapes a retention graph takes and what each one is telling you, and the edits that fix each part of a video. Everything here works for long videos and for Shorts, TikToks and Reels.
+
+<KeyTakeaways
+  items={[
+    `Audience retention is the share of a video people watch. As one number it's the average percentage viewed: average view duration divided by the video's length, so an ${R.exampleLength} video watched for ${R.exampleAvg} on average has ${R.exampleApv} retention.`,
+    `YouTube's Intro metric is the share of viewers still watching 30 seconds in; its key-moments report needs a video of at least ${R.momentsSeconds} seconds with ${R.momentsViews} or more views. On short-form, Instagram's skip rate counts views where people left in the first 3 seconds.`,
+    "YouTube, TikTok and Instagram publish no target retention rate. YouTube compares a video with your 10 latest videos of similar length, so your own median is the bar to beat.",
+    "A sudden dip in a retention graph marks a moment people skipped or left; a bump upward marks a part they rewound or replayed. Both point to an exact timestamp to watch again.",
+    `CreatVid makes videos of ${CREATVID.lengths} from a topic, with visuals for every scene and word-by-word captions, so testing a new opening on the same topic takes minutes instead of a re-edit.`,
+  ]}
+/>
+
+## What is audience retention?
+
+Audience retention is how much of your video people watch. YouTube reports it two ways: a graph of the share still watching at each second, and a single number, the **average percentage viewed**, which is the average view duration divided by the video's length. A video of {R.exampleLength} with a {R.exampleAvg} average has {R.exampleApv} retention.
+
+The other apps measure the same thing under different names, and only YouTube reports it as a percentage; the others give an average in seconds:
+
+<RetentionGlance />
+
+Two details trip people up. First, on YouTube the average view duration is worked out from engaged views, the ones that stayed past the first seconds, not from every play. Second, on TikTok and Instagram you get an average watch time in seconds, which means nothing until you compare it with the length. A 20-second average is great on a 25-second Reel and poor on a 90-second one.
+
+<ToolEmbed slug="retention-calculator" />
+
+## How to read a retention graph
+
+A retention graph starts at 100% at 0:00 and slopes down as people leave. YouTube's help page puts it plainly: "{QUOTES.ytTaper}." Instagram says the same about its Reels chart: "{QUOTES.igFlat}" What you're looking for is where the line breaks from its slope.
+
+Almost every graph you'll see is one of these six shapes, or two of them combined:
+
+<RetentionShapes />
+
+Open the graph, hover over the spot where the line breaks, and note the timestamp. Then watch your own video from 15 seconds before that point. The cause is nearly always obvious once you watch for it: a tangent, a slow explanation, a long shot of one picture, a sponsor read, a "before we start".
+
+On YouTube, the key-moments report labels some of these for you. **Intro** is the share still watching after 30 seconds, **Dips** are moments people skipped or left, **Spikes** are moments that were rewatched or shared, and **Top moments** are stretches where almost no one dropped off. If your top moments come late in the video, YouTube's own advice is to move that kind of content earlier.
+
+## How to keep viewers in the first few seconds
+
+Make the first frame and the first line deliver what the title, thumbnail or feed promised, and start on the most interesting thing you have. The opening is where every video loses the most people, so a small gain there is worth more than any fix later on.
+
+What that looks like in practice:
+
+- **Say the payoff or the question in the first line.** Not "Hey guys" and not "In this video". Open with the claim, the problem or the twist.
+- **Show the subject in the first frame.** If the video is about a pyramid, the first frame is the pyramid, not a logo or a title card.
+- **Match the promise.** On long videos, a low Intro usually means the title and thumbnail promised something the first 30 seconds don't show. YouTube suggests changing the thumbnail and title to reflect the video, or changing the opening itself.
+- **Start mid-motion.** On Shorts, TikTok and Reels, a still first second reads as an ad or a loading screen. Something should already be moving.
+
+Here's an opening that does all four, from a CreatVid video made in Moving image mode. The first frame is already inside the chamber, and the first line is the whole promise:
+
+<VideoLoop src="https://media.creatvid.com/assets/tools-assets/blog/audience-retention/pyramid-hook-web.mp4" poster="https://media.creatvid.com/assets/tools-assets/blog/audience-retention/pyramid-hook.webp" label="A CreatVid Moving image video opens inside a torch-lit chamber with the caption 'Deep inside the Great Pyramid, there's a chamber no one has ever entered', then cuts to the pyramid at sunset" aspect="16/9" />
+
+The line raises a question (what chamber?) that only the rest of the video answers. Our [viral hooks guide](/blog/viral-hooks-for-shorts) has {HOOK_COUNT} patterns like it with examples, and the [hook generator](/tools/hook-generator) writes {HOOK_COUNT} for your topic. For long videos, the same rule covers the thumbnail: [the thumbnail tester](/tools/youtube-thumbnail-preview) shows how yours reads at real feed sizes.
+
+## How to stop viewers leaving in the middle
+
+Cut the stretch where the line drops, and give viewers something new every few seconds: a new fact, a new picture or a new step. Mid-video drops are almost always pacing, not topic, because the people still watching at the halfway point already liked the topic.
+
+- **Cut the slowest 10 to 20 seconds.** Find the dip's timestamp, watch around it, and remove what's there. Videos rarely lose viewers by being too short.
+- **One idea per beat.** If a section makes two points, split them or drop one. Viewers leave when they can't tell where the video is going.
+- **Change the picture with every line.** A single image held while the narrator keeps talking gives viewers nothing new to look at, which is when they start to scroll.
+- **Open a loop early, close it late.** Say near the start that something is coming ("the third one is the strangest"), and pay it off in the last quarter.
+- **Caption every word.** Captions let people follow with the sound off, and keep their eyes moving with the narration.
+
+If your script runs long, time it before you record. The [words to minutes calculator](/tools/words-to-minutes-calculator) converts a script to running time at real narration speeds, and the [Shorts script generator](/tools/youtube-shorts-script-generator) writes a timed 30, 60 or 90 second script in five beats, with what to show for each line.
+
+## How to keep people watching to the end
+
+End on the last payoff, not on a wrap-up. Viewers leave the moment they sense a video is over, so a recap, an outro or "that's it for today" costs you the last stretch of your graph.
+
+- **Put the ask earlier.** A subscribe or follow line works better in the middle, right after a payoff, than at the end when people are already swiping.
+- **Save one good moment for the last quarter.** If everything good happens in the first half, the second half is optional to viewers.
+- **On Shorts, loop it.** Write the last line so it leads back into the first. A Short whose graph climbs at the end is being watched again, which on a 30-second video can push the average percentage viewed above 100%.
+- **On long videos, use end screens for the next video**, not a goodbye. The end screen is where a viewer decides whether to keep watching your channel.
+
+## A fix for each part of the video
+
+Here is everything above in one table, split the way the [retention calculator](/tools/retention-calculator) splits a video: the opening, then four quarters. Find the part where your line falls fastest and start there.
+
+<RetentionFixMap />
+
+## What is a good audience retention rate?
+
+There isn't an official one. YouTube, TikTok and Instagram don't publish a target, and the ranges you see online come from analytics vendors and disagree with each other. YouTube's own comparison is against you: "{QUOTES.ytTypical}"
+
+That's the right way to judge it, for three reasons:
+
+- **Length changes everything.** A 45-second Short and a 20-minute video can't share a bar. Longer videos almost always score a lower percentage, so compare like with like.
+- **Niche changes it too.** A story channel holds people differently from a tutorial channel, where viewers often skip to the step they need.
+- **Your own numbers move.** The useful question is whether this video beat your last ten, not whether it beat a stranger's.
+
+TikTok hasn't published a number either. What it has said is that "{QUOTES.tiktokStrong}" is a strong signal for its For You feed, which is as specific as any of the apps gets. Our [TikTok algorithm guide](/blog/tiktok-algorithm) covers what else it has published, and the [Shorts algorithm guide](/blog/youtube-shorts-algorithm) covers YouTube's side, including how to read Stayed to watch for Shorts.
+
+For long videos there's a second reason retention matters: watch hours. At a {R.exampleAvg} average, a channel's long videos need about {R.yppViews} views in a year to reach the Partner Program's {R.watchHours} watch hours. Raise the average and that number drops. [YouTube monetization requirements](/blog/youtube-monetization-requirements) has every rule about what counts.
+
+## A one-week routine to raise retention
+
+Pick one change per video and measure it against your own recent videos. Changing five things at once tells you nothing about which one worked.
+
+<Steps>
+  <Step n={1} title="Get your baseline">
+    Run your last ten videos of similar length through the [retention calculator](/tools/retention-calculator). Note each one's average percentage viewed and its opening number (Intro, Stayed to watch or 100 minus the skip rate). Use the median as your bar.
+  </Step>
+  <Step n={2} title="Find the shared leak">
+    Use the calculator's Find the drop tab on your three weakest videos. If they all leak in the same part, that part is your habit, not bad luck.
+  </Step>
+  <Step n={3} title="Fix that part in the next three videos">
+    Apply the one fix from the table above. If it's the opening, write three opening lines for each video and use the strongest.
+  </Step>
+  <Step n={4} title="Compare after 48 hours">
+    Give each new video a couple of days, then check it against your baseline. Keep the change if it beat your median; try the next fix if it didn't.
+  </Step>
+</Steps>
+
+Don't delete videos with weak retention. Deleted videos stop counting toward the Partner Program's watch hours, and a weak video is the clearest record of what to avoid next time.
+
+## Where an AI video generator helps
+
+Retention is won in the edit, and the hardest part of testing a fix is making the second version. CreatVid turns a topic into a finished video of {CREATVID.lengths}, with a script, an AI narrator, visuals for every scene (stock footage, moving AI images or animated scenes) and word-by-word captions. Because each version takes minutes, you can test a new opening on the same topic instead of re-editing the old video.
+
+It also takes care of two of the fixes above by default: the picture changes with each scene, and every word is captioned. Finished videos can be scheduled to {andList(CREATVID.publishTo)} from the same dashboard, or downloaded. Picking the topic and judging the graph stays with you.
+
+<RetentionSources />

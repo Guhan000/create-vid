@@ -252,6 +252,15 @@ export const TOOLS: ToolEntry[] = [
     runsOnServer: true,
     icon: "film",
   },
+  {
+    slug: "retention-calculator",
+    updatedAt: "2026-11-29",
+    name: "Audience Retention Calculator",
+    summary: "Average percentage viewed from watch time on YouTube, Shorts, TikTok or Reels, plus where viewers drop off and the edit to try first.",
+    category: "Channel growth",
+    status: "live",
+    icon: "pulse",
+  },
 ];
 
 export const LIVE_TOOLS = TOOLS.filter((t) => t.status === "live");

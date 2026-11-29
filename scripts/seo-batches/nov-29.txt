@@ -1,0 +1,8 @@
+# render: nov-29
+# pages: /tools/retention-calculator, /blog/audience-retention
+og/tool-retention-calculator.jpg
+og/blog-audience-retention.jpg
+blog/audience-retention/cover.mp4
+blog/audience-retention/cover.webp
+blog/audience-retention/pyramid-hook-web.mp4
+blog/audience-retention/pyramid-hook.webp

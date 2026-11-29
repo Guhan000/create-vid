@@ -64,6 +64,58 @@ function perVideo(slug: string): string {
 
 export const POSTS: BlogPost[] = [
   {
+    slug: "audience-retention",
+    title: "How to Increase Audience Retention (YouTube, TikTok, Reels)",
+    shortTitle: "Audience retention",
+    description:
+      "How to increase audience retention: read the six shapes of a retention graph, find the second viewers leave, and fix the opening, middle or end. 2026.",
+    dek: "Retention problems sit at a timestamp, not in a whole video. This guide shows where YouTube, TikTok and Instagram keep their retention numbers, the six shapes a retention graph takes, and the edit that fixes each part of a video, checked against each app's own pages on November 29, 2026.",
+    category: "How-to",
+    keywords: [
+      "how to increase audience retention",
+      "audience retention youtube",
+      "improve watch time",
+      "how to keep viewers watching",
+      "good audience retention",
+      "shorts retention",
+    ],
+    author: "author",
+    publishedAt: "2026-11-29",
+    updatedAt: "2026-11-29",
+    readingMinutes: 9,
+    cover: {
+      video: contentAssetUrl("blog/audience-retention/cover.mp4"),
+      poster: contentAssetUrl("blog/audience-retention/cover.webp"),
+      alt: "Six retention graph shapes: cliff at the start, steady slide, sudden dip, bump upward, drop before the end and a Short that ends higher",
+    },
+    ogImage: "blog-audience-retention.jpg",
+    tools: ["retention-calculator", "hook-generator", "words-to-minutes-calculator"],
+    modePath: "/faceless-videos",
+    faqs: [
+      {
+        q: "Why is my audience retention so low?",
+        a: "Usually because of one part of the video, not all of it. Open the retention graph and find where the line breaks from its slope. An early cliff means the opening didn't match the title, thumbnail or feed; a dip in the middle means a slow stretch at that timestamp; a drop near the end means viewers sensed an outro. Fix that part first.",
+      },
+      {
+        q: "Does audience retention affect the algorithm?",
+        a: "Yes, as one signal among several. YouTube lists viewing behavior and satisfaction surveys among what feeds its recommendations, and TikTok has named watching a longer video to the end as a strong signal. Neither publishes a weight or a target, so treat retention as a sign of whether viewers liked the video rather than a score to game.",
+      },
+      {
+        q: "Do longer videos get lower audience retention?",
+        a: "As a percentage, almost always: there's more video to leave. That's why YouTube compares a video with your recent videos of similar length instead of with everything. A 12-minute video at 35% kept people for over four minutes, which a 60-second Short at 90% can't.",
+      },
+      {
+        q: "Do replays and loops count in audience retention?",
+        a: "They show up in the graph, not in YouTube's averages. YouTube counts a Shorts view every time one starts to play or replay, but works out average view duration and average percentage viewed from engaged views, which leave loops out. On the graph, parts people watched twice can push a segment above the video's view count, which is why a looping Short's line can climb at the end.",
+      },
+    ],
+    cta: {
+      title: "Test a new opening tonight",
+      lead: `Give CreatVid a topic and get a finished video with script, AI voice, visuals for every scene and word-by-word captions, ready to schedule to ${andList(CREATVID.publishTo)}.`,
+      href: "/dashboard/create/faceless",
+    },
+  },
+  {
     slug: "youtube-automation",
     title: "YouTube Automation: What It Is and Is It Legit? (2026)",
     shortTitle: "YouTube automation",
