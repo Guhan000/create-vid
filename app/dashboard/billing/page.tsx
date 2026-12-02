@@ -1,4 +1,5 @@
-import { reconcileDodoBilling } from "@/lib/billing/dodo/service";
+import { latestCheckoutFailure, latestSubscriptionDecline, reconcileDodoBilling } from "@/lib/billing/dodo/service";
+import { declineMessage } from "@/lib/billing/decline";
 import { getTopupState, reconcileDodoTopups } from "@/lib/billing/dodo/topups";
 import type { TopupState } from "@/lib/billing/topup";
 import { dodoConfig } from "@/lib/billing/dodo/config";
@@ -64,5 +65,19 @@ export default async function BillingPage(): Promise<React.ReactElement> {
     : [{ value: null }, null, { blocked: false }, null];
   if ("error" in pendingResult) reportSyncError(pendingResult.error);
   else pendingPlanId = pendingResult.value;
-  return <BillingView account={account} access={access} pendingPlanId={pendingPlanId} syncError={syncError} topupState={topup} topupSyncError={topupSyncError} />;
+  // Display only: why the last payment failed. A failed read just hides the
+  // reason; it never changes what the user can do.
+  const displayOnly = <T,>(label: string, read: () => Promise<T>): Promise<T | null> =>
+    timer.step(label, read).catch((error: unknown) => {
+      console.error("Billing decline read failed", { label, error: error instanceof Error ? error.message : "Provider request failed" });
+      return null;
+    });
+  const onHoldSubscription = access.status === "on_hold" ? access.subscriptionId : undefined;
+  const [checkoutFailure, holdDeclineCode] = await Promise.all([
+    user && !account?.plan_id && !access.blocked ? displayOnly("checkout_failure", () => latestCheckoutFailure(user.id)) : null,
+    onHoldSubscription ? displayOnly("hold_decline", () => latestSubscriptionDecline(onHoldSubscription)) : null,
+  ]);
+  return <BillingView account={account} access={access} pendingPlanId={pendingPlanId} syncError={syncError} topupState={topup} topupSyncError={topupSyncError}
+    checkoutFailure={checkoutFailure ? { planId: checkoutFailure.planId, interval: checkoutFailure.interval, message: declineMessage(checkoutFailure.declineCode) } : null}
+    holdReason={onHoldSubscription ? declineMessage(holdDeclineCode) : null} />;
 }

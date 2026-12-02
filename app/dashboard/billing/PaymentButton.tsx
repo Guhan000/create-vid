@@ -9,8 +9,11 @@ import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { getBillingPlan, type BillingInterval, type BillingPlanId } from "@/lib/billing/credits";
 
-export function PaymentButton({ plan, interval, portal = false, upgradeFrom, disabled = false, resume = false, label, className }: {
-  plan?: BillingPlanId; interval?: BillingInterval; portal?: boolean; upgradeFrom?: BillingPlanId; disabled?: boolean; resume?: boolean; label?: string; className?: string;
+export function PaymentButton({ plan, interval, portal = false, recover = false, upgradeFrom, disabled = false, resume = false, label, className }: {
+  plan?: BillingPlanId; interval?: BillingInterval; portal?: boolean;
+  /** Pay an on-hold subscription with a new card (Dodo's update-payment-method link). */
+  recover?: boolean;
+  upgradeFrom?: BillingPlanId; disabled?: boolean; resume?: boolean; label?: string; className?: string;
 }) {
   const [confirming, setConfirming] = useState(false);
   const [pending, setPending] = useState(false);
@@ -62,14 +65,14 @@ export function PaymentButton({ plan, interval, portal = false, upgradeFrom, dis
     setPending(true);
     setError(null);
     try {
-      const response = await fetch(`/api/billing/${portal ? "portal" : upgradeFrom ? "upgrade" : "subscribe"}`, {
+      const response = await fetch(`/api/billing/${portal ? "portal" : recover ? "recover" : upgradeFrom ? "upgrade" : "subscribe"}`, {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ plan, interval }),
       });
       const data = await response.json() as { url?: string; error?: string };
       if (!response.ok || !data.url) throw new Error(data.error || "Unable to open billing. Please try again.");
       captureEvent("billing_checkout_started", {
-        billing_flow: portal ? "portal" : resume ? "resume" : upgradeFrom ? "upgrade" : "subscribe",
+        billing_flow: portal ? "portal" : recover ? "recover" : resume ? "resume" : upgradeFrom ? "upgrade" : "subscribe",
         plan: plan ?? "unknown",
         interval: interval ?? "unknown",
       });
@@ -87,7 +90,7 @@ export function PaymentButton({ plan, interval, portal = false, upgradeFrom, dis
   return <div>
     <button ref={triggerRef} type="button" onClick={() => upgradeFrom && !resume ? setConfirming(true) : void openPayment()} disabled={pending || disabled} aria-busy={pending}
       className={className ?? buttonClasses({ variant: "secondary", size: "md" })}>
-      {pending ? "Opening secure billing…" : label ?? (portal ? "Manage billing" : resume ? "Continue upgrade" : upgradeFrom ? "Upgrade" : "Choose plan")}
+      {pending ? "Opening secure billing…" : label ?? (portal ? "Manage billing" : recover ? "Update card & pay" : resume ? "Continue upgrade" : upgradeFrom ? "Upgrade" : "Choose plan")}
     </button>
     {confirming && offer && createPortal(
       <div className="fixed inset-0 z-modal flex items-end justify-center sm:items-center sm:p-4">

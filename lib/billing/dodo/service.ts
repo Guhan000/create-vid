@@ -24,6 +24,9 @@ export async function createDodoCheckout(user: { id: string; email?: string }, p
     }
   }
   const db = createAdminClient();
+  // A checkout whose payment failed must not block choosing another plan for
+  // the 25 hours its attempt row would otherwise stay open.
+  await releaseFailedCheckout(user.id);
   const { data: attempt, error } = await db.rpc("begin_billing_checkout", { p_provider: config.provider, p_user_id: user.id, p_product_id: mapping.productId });
   if (error) throw new Error(error.message);
   // Supabase composite RPCs return the row as JSON; no browser-supplied customer IDs.
@@ -60,6 +63,80 @@ export async function createDodoCheckout(user: { id: string; email?: string }, p
   await db.from("billing_checkout_attempts").update({ session_id: session.session_id, checkout_url: url })
     .eq("provider", config.provider).eq("user_id", user.id).eq("request_id", attempt.request_id).throwOnError();
   return url;
+}
+
+/** Expires the user's open checkout attempt only when Dodo says its payment
+ * failed or was cancelled, so nothing payable is discarded. */
+async function releaseFailedCheckout(userId: string) {
+  const { provider } = dodoConfig(), db = createAdminClient();
+  const { data: row, error } = await db.from("billing_checkout_attempts").select("request_id,session_id,expires_at")
+    .eq("provider", provider).eq("user_id", userId).maybeSingle();
+  if (error) throw error;
+  if (!row?.session_id || Date.parse(row.expires_at) <= Date.now()) return;
+  const state = await dodoClient().checkoutSessions.retrieve(row.session_id);
+  if (state.payment_status !== "failed" && state.payment_status !== "cancelled") return;
+  await db.from("billing_checkout_attempts").update({ expires_at: new Date(0).toISOString() })
+    .eq("provider", provider).eq("user_id", userId).eq("request_id", row.request_id).throwOnError();
+}
+
+const CHECKOUT_FAILURE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+const CHECKOUT_ATTEMPT_TTL_MS = 25 * 60 * 60 * 1000;
+
+export type CheckoutFailure = { planId: BillingPlanId; interval: BillingInterval; declineCode: string | null };
+
+/** Display only. The user's latest plan checkout when its payment failed within
+ * the last week, with Dodo's decline code. Never changes billing state. */
+export async function latestCheckoutFailure(userId: string): Promise<CheckoutFailure | null> {
+  const { provider } = dodoConfig(), client = dodoClient();
+  const { data: row, error } = await createAdminClient().from("billing_checkout_attempts").select("product_id,session_id,expires_at")
+    .eq("provider", provider).eq("user_id", userId).maybeSingle();
+  if (error) throw error;
+  // expires_at is creation + 25h (epoch 0 once replaced), so this keeps about a week.
+  if (!row?.session_id || Date.parse(row.expires_at) - CHECKOUT_ATTEMPT_TTL_MS < Date.now() - CHECKOUT_FAILURE_WINDOW_MS) return null;
+  const mapping = dodoProducts().find(p => p.productId === row.product_id);
+  if (!mapping) return null;
+  const state = await client.checkoutSessions.retrieve(row.session_id);
+  if (state.payment_status !== "failed") return null;
+  const payment = state.payment_id ? await client.payments.retrieve(state.payment_id) : null;
+  return { planId: mapping.planId, interval: mapping.interval, declineCode: payment?.error_code ?? null };
+}
+
+/** Display only. Dodo's decline code for the newest failed charge on one of
+ * the signed-in user's own subscriptions (an id read from our database). */
+export async function latestSubscriptionDecline(subscriptionId: string): Promise<string | null> {
+  const client = dodoClient();
+  const page = await client.payments.list({ subscription_id: subscriptionId, status: "failed", page_size: 10 });
+  const latest = page.items.toSorted((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0];
+  if (!latest) return null;
+  // The list omits decline details; the single-payment read includes them.
+  return (await client.payments.retrieve(latest.payment_id)).error_code ?? null;
+}
+
+export class PaymentRecoveryError extends Error {}
+
+/** Payment link for an on-hold subscription: the customer adds a card, Dodo
+ * charges the unpaid renewal and reactivates the subscription. Credits are then
+ * granted by the normal payment.succeeded webhook, as for any renewal. */
+export async function createPaymentRecoveryLink(userId: string) {
+  const config = dodoConfig(), db = createAdminClient();
+  const { data: rows, error } = await db.from("billing_subscriptions").select("subscription_id,period_end")
+    .eq("provider", config.provider).eq("user_id", userId).eq("status", "on_hold");
+  if (error) throw error;
+  const row = rows.toSorted((a, b) => Date.parse(b.period_end) - Date.parse(a.period_end))[0];
+  if (!row) throw new PaymentRecoveryError("No unpaid subscription was found. Refresh billing to see its latest state.");
+  const { subscription, userId: ownerId } = await retrieveSubscription(row.subscription_id);
+  if (ownerId !== userId) throw new PaymentRecoveryError("Subscription ownership could not be verified.");
+  if (subscription.status !== "on_hold") {
+    throw new PaymentRecoveryError("This subscription no longer needs a payment. Refresh billing to see its latest state.");
+  }
+  const response = await dodoClient().subscriptions.updatePaymentMethod(subscription.subscription_id, {
+    payment_method: { type: "new", return_url: `${config.origin}/dashboard/billing?billing=confirming` },
+  }, {
+    // Repeat clicks within ten minutes reuse one payment link instead of opening several charges.
+    idempotencyKey: `recover:${config.provider}:${subscription.subscription_id}:${Math.floor(Date.now() / 600_000)}`,
+  });
+  if (!response.payment_link) throw new Error("Dodo did not return a payment link.");
+  return safeDodoUrl(response.payment_link);
 }
 
 export async function createDodoPortal(userId: string) {
