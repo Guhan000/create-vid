@@ -7,6 +7,7 @@ import { TopUpCard } from "./TopUpCard";
 import type { TopupState } from "@/lib/billing/topup";
 import {
   getBillingPlan,
+  isPurchasablePlan,
   planTermCredits,
   type BillingInterval,
   type BillingPlanId,
@@ -147,6 +148,8 @@ export function BillingView({
   syncError = null,
   topupState = null,
   topupSyncError = null,
+  checkoutFailure = null,
+  holdReason = null,
 }: {
   account: CreditAccountRow | null;
   access: BillingAccess;
@@ -155,6 +158,10 @@ export function BillingView({
   /** Null when top-ups are unavailable or could not be read: the card is hidden. */
   topupState?: TopupState | null;
   topupSyncError?: string | null;
+  /** Display only: the latest plan checkout failed at the bank (within a week). */
+  checkoutFailure?: { planId: BillingPlanId; interval: BillingInterval; message: string } | null;
+  /** Display only: why the renewal of an on-hold subscription was declined. */
+  holdReason?: string | null;
 }): React.ReactElement {
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -177,6 +184,12 @@ export function BillingView({
   const arrivalToastShown = useRef(false);
   const isSubscribed = !canStartNewSubscription && Boolean(access.subscriptionId || account?.plan_id);
   const currentPlan = getBillingPlan(currentPlanId);
+  // A failed first checkout replaces both "waiting for confirmation" and "subscription ended".
+  const showCheckoutFailed = Boolean(checkoutFailure) && !isSubscribed;
+  const onHold = access.blocked && access.status === "on_hold";
+  const holdAmount = currentPlan
+    ? `$${(access.interval === "yearly" ? currentPlan.annualMonthlyPrice * 12 : currentPlan.monthlyPrice).toLocaleString("en-US")}`
+    : null;
   const balance = account?.balance ?? 0;
   // Plan credits expire with the period; the rest (top-ups) never expire.
   const planBalance = Math.min(balance, account?.subscription_balance ?? 0);
@@ -226,14 +239,14 @@ export function BillingView({
 
   useEffect(() => {
     const expectedUpgrade = searchParams.get("upgrade");
-    if ((!confirming && !pendingPlanId) || (!pendingPlanId && !access.blocked && (expectedUpgrade ? currentPlanId === expectedUpgrade : isSubscribed))) return;
+    if ((!confirming && !pendingPlanId) || (!pendingPlanId && showCheckoutFailed) || (!pendingPlanId && !access.blocked && (expectedUpgrade ? currentPlanId === expectedUpgrade : isSubscribed))) return;
     let attempts = 0;
     const timer = window.setInterval(() => {
       router.refresh();
       if (++attempts >= 24) window.clearInterval(timer);
     }, 5_000);
     return () => window.clearInterval(timer);
-  }, [confirming, isSubscribed, router, access.blocked, currentPlanId, searchParams, pendingPlanId]);
+  }, [confirming, isSubscribed, router, access.blocked, currentPlanId, searchParams, pendingPlanId, showCheckoutFailed]);
   const confirmedActive = !access.blocked && (searchParams.get("upgrade") ? currentPlanId === searchParams.get("upgrade") : Boolean(account?.plan_id));
   const upgradesBlocked = Boolean(syncError) || access.blocked || Boolean(access.cancelAtPeriodEnd) || (Boolean(access.subscriptionId) && access.status !== "active");
 
@@ -257,7 +270,7 @@ export function BillingView({
         </header>
 
         {/* Lasting states, most urgent first. One-off messages are toasts (see effect above). */}
-        {syncError || pendingPlanId || canStartNewSubscription || access.blocked || access.cancelAtPeriodEnd || confirming
+        {syncError || pendingPlanId || canStartNewSubscription || showCheckoutFailed || access.blocked || access.cancelAtPeriodEnd || confirming
           || (access.subscriptionId && !currentPlan && !canStartNewSubscription) || topupSyncError || topupConfirming ? (
           <div className="flex flex-col gap-3">
             {syncError ? (
@@ -266,14 +279,29 @@ export function BillingView({
                 {syncError}
               </Alert>
             ) : null}
-            {access.blocked && !canStartNewSubscription ? (
+            {onHold && !canStartNewSubscription ? (
+              <Alert tone="danger" title="Your last payment didn’t go through"
+                action={<PaymentButton recover className={buttonClasses({ variant: "primary", size: "sm" })} />}>
+                {holdReason ?? "Your bank declined the payment."} Generation is paused until your plan is paid.
+                {" "}Add a card to pay {holdAmount ? `${holdAmount} plus any tax` : "the unpaid amount"} now and get your {currentPlan ? `${currentPlan.name} ` : ""}plan and credits back.
+                {" "}A credit card usually works best.
+              </Alert>
+            ) : access.blocked && !canStartNewSubscription ? (
               <Alert tone="danger" title={access.message ?? "Billing needs attention"}
                 action={access.subscriptionId && !currentPlan ? <PaymentButton portal className={buttonClasses({ variant: "secondary", size: "sm" })} /> : undefined} />
             ) : access.subscriptionId && !currentPlan && !canStartNewSubscription ? (
               <Alert tone="info" title="Manage your subscription in the billing portal"
                 action={<PaymentButton portal className={buttonClasses({ variant: "secondary", size: "sm" })} />} />
             ) : null}
-            {canStartNewSubscription ? (
+            {showCheckoutFailed && checkoutFailure ? (
+              <Alert tone="danger" title="Your payment didn’t go through"
+                action={isPurchasablePlan(checkoutFailure.planId) ? (
+                  <PaymentButton plan={checkoutFailure.planId} interval={checkoutFailure.interval} label="Try again"
+                    className={buttonClasses({ variant: "primary", size: "sm" })} />
+                ) : undefined}>
+                {checkoutFailure.message} You haven’t been charged. Try again with a credit card or a different card, or pick another plan below.
+              </Alert>
+            ) : canStartNewSubscription && access.status !== "failed" ? (
               <Alert tone="info" title="Your previous subscription has ended">
                 Choose a plan below to start a new billing term once payment is confirmed.
               </Alert>
@@ -303,7 +331,7 @@ export function BillingView({
                 </Alert>
               )
             ) : null}
-            {confirming ? (
+            {confirming && !showCheckoutFailed ? (
               confirmedActive ? (
                 <Alert tone="success" title="Your paid plan is active" />
               ) : (
