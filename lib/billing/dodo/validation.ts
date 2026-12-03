@@ -27,10 +27,51 @@ export function validatePaidCycle(payment: Payment, subscription: Subscription, 
   const paidAt = Date.parse(payment.created_at);
   // Dodo payments have no immutable service-period fields. Reject stale/ambiguous
   // payments rather than assigning an old charge to the subscription's latest period.
-  if (![start, end, paidAt].every(Number.isFinite) || start >= end || paidAt < start - 5 * 60_000 || paidAt >= end) {
+  if (![start, end, paidAt].every(Number.isFinite) || start >= end || paidAt < start - PAYMENT_SLACK_MS || paidAt >= end) {
     throw new Error("Payment cannot be safely matched to this billing period; replay or reconcile it.");
   }
+  const months = mapping.interval === "monthly" ? 1 : 12;
+  // Normal renewal: Dodo's billing window is exactly one interval.
+  if (termMatchesInterval(start, end, months)) return paidTerm(start, end);
+  // Recovered on-hold renewal: Dodo keeps the failed period's start but moves
+  // the next bill to one interval after the late payment, so the window is
+  // longer than one interval (e.g. Nov 17 -> Jan 3 after a Dec 3 retry). That
+  // payment pays for the interval ending at the next bill, which must begin
+  // at the payment. Anything else stays rejected.
+  if (end > addCalendarMonthsUtc(start, months) + DAY_MS) {
+    for (const recoveredStart of [addCalendarMonthsUtc(end, -months), paidAt]) {
+      if (recoveredStart > start && termMatchesInterval(recoveredStart, end, months)
+        && paidAt >= recoveredStart - PAYMENT_SLACK_MS && paidAt - recoveredStart <= DAY_MS) {
+        return paidTerm(recoveredStart, end);
+      }
+    }
+  }
+  throw new Error("Payment cannot be safely matched to one billing interval; replay or reconcile it.");
+}
+
+const PAYMENT_SLACK_MS = 5 * 60_000;
+const DAY_MS = 86_400_000;
+
+function paidTerm(start: number, end: number) {
   return { startsAt: new Date(start).toISOString(), endsAt: new Date(end).toISOString() };
+}
+
+/**
+ * Same arithmetic as Postgres `timestamptz + make_interval(months => n)` in
+ * UTC (record_paid_credit_term sets timezone UTC): the day clamps to the
+ * target month's last day, e.g. Jan 31 + 1 month = Feb 28.
+ */
+export function addCalendarMonthsUtc(ms: number, months: number): number {
+  const d = new Date(ms);
+  const month = d.getUTCMonth() + months;
+  const lastDay = new Date(Date.UTC(d.getUTCFullYear(), month + 1, 0)).getUTCDate();
+  return Date.UTC(d.getUTCFullYear(), month, Math.min(d.getUTCDate(), lastDay),
+    d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds(), d.getUTCMilliseconds());
+}
+
+/** The paid-term check in record_paid_credit_term: one interval, within one day. */
+function termMatchesInterval(start: number, end: number, months: number): boolean {
+  return Math.abs(end - addCalendarMonthsUtc(start, months)) <= DAY_MS;
 }
 
 export function validateUpgradePayment(
