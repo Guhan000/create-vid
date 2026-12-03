@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { check, index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 import { createdAt, PLATFORMS, sqlList, updatedAt, uuidPk } from "./_shared";
 import { user } from "./auth";
 import { legacyVideos } from "./legacy";
@@ -34,6 +34,8 @@ export const socialAccounts = sqliteTable(
     check("social_accounts_platform_check", sql`${t.platform} in ${sqlList(PLATFORMS)}`),
     check("social_accounts_status_check", sql`${t.status} in ('connected', 'needs_reauth', 'disconnected')`),
     index("social_accounts_user_idx").on(t.userId, t.platform),
+    // Reconnecting the same provider account updates one row (Supabase social_accounts_user_platform_account_uidx).
+    uniqueIndex("social_accounts_user_platform_account_uidx").on(t.userId, t.platform, sql`coalesce(${t.platformAccountId}, '')`),
   ],
 );
 
@@ -58,7 +60,7 @@ export const scheduledPosts = sqliteTable(
   (t) => [
     check("scheduled_posts_one_video_check", sql`(${t.legacyVideoId} is null) <> (${t.episodeId} is null)`),
     check("scheduled_posts_privacy_check", sql`${t.youtubePrivacyStatus} in ('public', 'unlisted', 'private')`),
-    check("scheduled_posts_status_check", sql`${t.status} in ('scheduled', 'queued', 'uploading', 'published', 'failed', 'cancelled')`),
+    check("scheduled_posts_status_check", sql`${t.status} in ('scheduled', 'queued', 'uploading', 'published', 'partially_published', 'failed', 'cancelled')`),
     index("scheduled_posts_user_idx").on(t.userId, t.scheduledAt),
     index("scheduled_posts_due_idx").on(t.status, t.scheduledAt),
   ],
@@ -89,6 +91,9 @@ export const scheduledPostTargets = sqliteTable(
     check("scheduled_post_targets_status_check", sql`${t.status} in ('pending', 'queued', 'uploading', 'scheduled', 'published', 'failed', 'cancelled')`),
     check("scheduled_post_targets_attempt_check", sql`${t.attemptCount} >= 0`),
     index("scheduled_post_targets_post_idx").on(t.scheduledPostId),
+    uniqueIndex("scheduled_post_targets_post_platform_uidx").on(t.scheduledPostId, t.platform),
+    index("scheduled_post_targets_dispatch_idx").on(t.status, t.scheduledPostId).where(sql`status in ('pending', 'failed')`),
+    index("scheduled_post_targets_uploading_idx").on(t.lastAttemptAt).where(sql`status = 'uploading'`),
     index("scheduled_post_targets_user_idx").on(t.userId),
   ],
 );

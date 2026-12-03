@@ -38,9 +38,9 @@ try {
   const a = userDb(d1, A);
   const b = userDb(d1, B);
 
-  await test("schema: all 34 tables exist", async () => {
+  await test("schema: all 35 tables exist (34 + tool_rate_limits)", async () => {
     const { results } = await d1.prepare("select count(*) as n from sqlite_master where type = 'table' and name not like 'sqlite_%' and name not like '_cf_%'").all();
-    assert.equal(results[0].n, 34);
+    assert.equal(results[0].n, 35);
   });
 
   const project = await a.projects.create({ format: "series", title: "Cat Detective" });

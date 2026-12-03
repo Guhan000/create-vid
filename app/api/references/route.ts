@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { uploadPublicImage } from "@/lib/r2/upload-public-image";
 import { checkReferenceImage, REFERENCE_MAX_BYTES } from "@/lib/references/image-check";
 import { buildReferenceKey } from "@/lib/references/keys";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { consumeRateLimitBuckets } from "@/lib/tools/rate-limit";
 import { createClient } from "@/lib/supabase/server";
 import { aiModesEnabledFor } from "@/lib/video-workflow/ai-modes";
 import { photoSizeIssues } from "@/lib/ugc-product/photo-rules";
@@ -34,13 +34,10 @@ function sameOrigin(request: NextRequest): boolean {
 }
 
 async function consumeUploadLimit(userId: string): Promise<{ allowed: boolean; retryAfter: number }> {
-  const { data, error: rpcError } = await createAdminClient().rpc("consume_tool_rate_limits", {
-    p_buckets: [
-      { key: `references:burst:${userId}`, limit: BURST.limit, window_seconds: BURST.windowSeconds },
-      { key: `references:day:${userId}`, limit: DAILY, window_seconds: 86_400 },
-    ],
-  });
-  if (rpcError || !data) throw new Error(`Rate limiter unavailable: ${rpcError?.message ?? "empty response"}`);
+  const data = await consumeRateLimitBuckets([
+    { key: `references:burst:${userId}`, limit: BURST.limit, window_seconds: BURST.windowSeconds },
+    { key: `references:day:${userId}`, limit: DAILY, window_seconds: 86_400 },
+  ]);
   return { allowed: data.allowed, retryAfter: Math.max(1, data.retry_after_seconds) };
 }
 

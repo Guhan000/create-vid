@@ -21,6 +21,8 @@ export type StudioAuthOptions = {
   sendOtp: SendOtp;
   google?: { clientId: string; clientSecret: string };
   trustedOrigins?: string[];
+  /** After a new user is stored (e.g. affiliate signup). Must not throw or block login. */
+  onUserCreated?: (user: { id: string; email: string }, headers: Headers | null) => void;
 };
 
 export function createAuth(opts: StudioAuthOptions) {
@@ -61,8 +63,13 @@ export function createAuth(opts: StudioAuthOptions) {
     databaseHooks: {
       user: {
         create: {
-          after: async (created) => {
+          after: async (created, context) => {
             await db.insert(creditAccounts).values({ userId: created.id }).onConflictDoNothing();
+            try {
+              opts.onUserCreated?.({ id: created.id, email: created.email }, context?.headers ?? context?.request?.headers ?? null);
+            } catch {
+              // Signup side effects never block login.
+            }
           },
         },
       },

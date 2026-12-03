@@ -1,6 +1,7 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { createAuth, type StudioAuth } from "./config";
 import { createOtpSender } from "./email";
+import { keepAlive } from "@/lib/analytics/keep-alive";
 
 /**
  * The Studio auth instance for the current Worker env. Bindings come from
@@ -31,7 +32,25 @@ export async function getAuth(): Promise<StudioAuth> {
     baseURL: required("BETTER_AUTH_URL"),
     sendOtp: createOtpSender(bindings.EMAIL, process.env.AUTH_EMAIL_FROM),
     google: googleId && googleSecret ? { clientId: googleId, clientSecret: googleSecret } : undefined,
+    onUserCreated: (user, headers) => keepAlive(recordStudioSignup(user, headers)),
   });
   cache.set(env, auth);
   return auth;
+}
+
+/**
+ * Same as the Supabase auth callback for a new account: if the visitor came
+ * from an affiliate link, store the first-touch referral and report the signup.
+ * Runs in the background; never throws.
+ */
+async function recordStudioSignup(user: { id: string; email: string }, headers: Headers | null): Promise<void> {
+  try {
+    const cookie = headers?.get("cookie") ?? "";
+    const { AFFONSO_REFERRAL_COOKIE, parseReferralId, recordReferredSignup } = await import("@/lib/affiliate/affonso");
+    const raw = cookie.split(";").map((c) => c.trim()).find((c) => c.startsWith(`${AFFONSO_REFERRAL_COOKIE}=`))?.slice(AFFONSO_REFERRAL_COOKIE.length + 1);
+    const referralId = parseReferralId(raw ? decodeURIComponent(raw) : null);
+    if (referralId) await recordReferredSignup(user, referralId);
+  } catch (error) {
+    console.error("Studio signup tracking failed", error instanceof Error ? error.message : "Unknown error");
+  }
 }

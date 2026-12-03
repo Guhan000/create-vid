@@ -1,6 +1,6 @@
 import "server-only";
 
-import { createAdminClient } from "@/lib/supabase/admin";
+import { getAttribution, insertAttribution, markSignupReported } from "./attributions";
 import { AFFONSO_PROGRAM_ID } from "./program";
 
 /**
@@ -42,14 +42,13 @@ function message(error: unknown): string {
 
 /** First touch: inserts only when the user has no attribution yet. True when a row exists afterwards. */
 async function saveAttribution(userId: string, referralId: string, source: "signup" | "checkout"): Promise<boolean> {
-  const { error } = await createAdminClient()
-    .from("referral_attributions")
-    .upsert({ user_id: userId, referral_id: referralId, source }, { onConflict: "user_id", ignoreDuplicates: true });
-  if (error) {
-    console.error("Affiliate attribution save failed", error.message);
+  try {
+    await insertAttribution(userId, referralId, source);
+    return true;
+  } catch (error) {
+    console.error("Affiliate attribution save failed", message(error));
     return false;
   }
-  return true;
 }
 
 /** Tells Affonso about a referred signup so affiliates see leads, not only sales. */
@@ -76,15 +75,11 @@ async function reportSignup(referralId: string, userId: string, email: string | 
 export async function recordReferredSignup(user: { id: string; email?: string | null }, referralId: string): Promise<void> {
   try {
     if (!(await saveAttribution(user.id, referralId, "signup"))) return;
-    const db = createAdminClient();
-    const { data, error } = await db.from("referral_attributions")
-      .select("referral_id,signup_reported_at").eq("user_id", user.id).maybeSingle();
-    if (error || !data || data.signup_reported_at) return;
+    const data = await getAttribution(user.id).catch(() => null);
+    if (!data || data.signup_reported_at) return;
     // Report the stored (first-touch) id, which is the one checkout will use.
     if (!(await reportSignup(data.referral_id, user.id, user.email ?? null))) return;
-    await db.from("referral_attributions")
-      .update({ signup_reported_at: new Date().toISOString() })
-      .eq("user_id", user.id).is("signup_reported_at", null);
+    await markSignupReported(user.id);
   } catch (error) {
     console.error("Affiliate signup tracking failed", message(error));
   }
@@ -130,9 +125,7 @@ export async function createEmbedToken(user: { id: string; email: string; name: 
  */
 export async function referralForCheckout(userId: string, cookieReferralId: string | null): Promise<string | null> {
   try {
-    const { data, error } = await createAdminClient().from("referral_attributions")
-      .select("referral_id").eq("user_id", userId).maybeSingle();
-    if (error) throw new Error(error.message);
+    const data = await getAttribution(userId);
     if (data) return data.referral_id;
     if (!cookieReferralId) return null;
     await saveAttribution(userId, cookieReferralId, "checkout");

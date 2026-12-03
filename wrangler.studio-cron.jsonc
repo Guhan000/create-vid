@@ -1,0 +1,21 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  // Studio DEV cron Worker (M3c): credit refresh on the dev D1 every 15 min.
+  // Separate from the prod credit-scheduler (Supabase), which is unchanged.
+  // Deploy (owner): npx wrangler deploy -c wrangler.studio-cron.jsonc
+  "name": "creatvid-studio-cron-dev",
+  "main": "workers/studio-cron.ts",
+  "compatibility_date": "2026-10-13",
+  "workers_dev": false,
+  "preview_urls": false,
+  "triggers": { "crons": ["*/15 * * * *"] },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "creatvid-dev",
+      "database_id": "1f2ef982-4921-429a-b721-a40197964443",
+      "migrations_dir": "db/migrations"
+    }
+  ],
+  "observability": { "enabled": true, "head_sampling_rate": 1 }
+}

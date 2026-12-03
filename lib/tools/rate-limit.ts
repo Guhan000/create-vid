@@ -1,10 +1,12 @@
+import { isStudioAuth } from "@/lib/auth/backend";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { ToolRateLimitBucket, ToolRateLimitResult } from "@/lib/types/database";
 
 // Rate limits for the public free tools that call an LLM (no sign-in, so the
 // visitor is identified by a salted hash of their IP). Counters live in
-// Supabase (public.consume_tool_rate_limits), so they hold across every
-// Worker isolate, not just the one that served the request.
+// Supabase (public.consume_tool_rate_limits), or in D1 under
+// NEXT_PUBLIC_AUTH_BACKEND=studio, so they hold across every Worker isolate,
+// not just the one that served the request.
 
 export type ToolLimits = {
   /** Short burst window per visitor. */
@@ -47,6 +49,19 @@ export async function consumeToolRateLimit(tool: string, ip: string, limits: Too
     { key: `${tool}:day:${visitor}`, limit: limits.daily, window_seconds: DAY },
     { key: `${tool}:global`, limit: limits.globalDaily, window_seconds: DAY },
   ];
+  return consumeRateLimitBuckets(buckets);
+}
+
+/**
+ * Counts one request against every bucket, or none if any is full. Throws when
+ * the limiter can't be reached (callers fail closed).
+ */
+export async function consumeRateLimitBuckets(buckets: ToolRateLimitBucket[]): Promise<ToolRateLimitResult> {
+  if (isStudioAuth) {
+    const [{ getStudioD1 }, { consumeRateLimitsD1 }] = await Promise.all([import("@/lib/db/runtime"), import("./rate-limit-d1")]);
+    try { return await consumeRateLimitsD1(await getStudioD1(), buckets); }
+    catch (cause) { throw new Error(`Rate limiter unavailable: ${cause instanceof Error ? cause.message : "D1 error"}`); }
+  }
   const { data, error } = await createAdminClient().rpc("consume_tool_rate_limits", { p_buckets: buckets });
   if (error || !data) {
     throw new Error(`Rate limiter unavailable: ${error?.message ?? "empty response"}`);

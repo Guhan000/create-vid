@@ -11,7 +11,7 @@
  *    the workflow checks the photo again before any paid image call.
  */
 import { resolveUserImages } from "@/lib/references/validate";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { consumeRateLimitBuckets } from "@/lib/tools/rate-limit";
 import { analyzeProductPhotos } from "./analysis";
 import { cleanBriefText } from "./composite-prompt";
 import { mergeIssues, photoSizeIssues, PRODUCT_MAX_ANGLES, PRODUCT_NAME_MAX } from "./photo-rules";
@@ -32,13 +32,10 @@ export type AnalyzeProductResult = { ok: true; product: ProductReferenceView } |
 const sameKeys = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((key, i) => key === b[i]);
 
 async function consumeAnalysisLimit(userId: string): Promise<{ allowed: boolean; retryAfter: number }> {
-  const { data, error } = await createAdminClient().rpc("consume_tool_rate_limits", {
-    p_buckets: [
-      { key: `ugc-product:analyze:burst:${userId}`, limit: PRODUCT_ANALYSIS_LIMITS.burst.limit, window_seconds: PRODUCT_ANALYSIS_LIMITS.burst.windowSeconds },
-      { key: `ugc-product:analyze:day:${userId}`, limit: PRODUCT_ANALYSIS_LIMITS.daily, window_seconds: 86_400 },
-    ],
-  });
-  if (error || !data) throw new Error(`Rate limiter unavailable: ${error?.message ?? "empty response"}`);
+  const data = await consumeRateLimitBuckets([
+    { key: `ugc-product:analyze:burst:${userId}`, limit: PRODUCT_ANALYSIS_LIMITS.burst.limit, window_seconds: PRODUCT_ANALYSIS_LIMITS.burst.windowSeconds },
+    { key: `ugc-product:analyze:day:${userId}`, limit: PRODUCT_ANALYSIS_LIMITS.daily, window_seconds: 86_400 },
+  ]);
   return { allowed: data.allowed, retryAfter: Math.max(1, data.retry_after_seconds) };
 }
 

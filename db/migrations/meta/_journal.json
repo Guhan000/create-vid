@@ -15,6 +15,20 @@
       "when": 1796306171134,
       "tag": "0001_credit_op_token",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796307970015,
+      "tag": "0002_tool_rate_limits",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1796308076616,
+      "tag": "0003_social_parity",
+      "breakpoints": true
     }
   ]
 }
