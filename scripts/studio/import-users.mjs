@@ -67,6 +67,7 @@ export function buildUserImport(rows) {
   return {
     sql: `-- Studio user import (${values.length} users), generated ${new Date().toISOString()}\n${statements.join("\n")}\n`,
     statements,
+    ids: [...seen.values()],
     imported: values.length,
     skipped,
   };

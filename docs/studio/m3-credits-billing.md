@@ -1,6 +1,6 @@
 # M3: credits and billing on D1
 
-Status: **M3a (ledger), M3b (billing) and M3c (scheduler, rate limits, cron, affiliate) are built on `revamp-v1`.** They are active only when
+Status: **M3a (ledger), M3b (billing), M3c (scheduler, rate limits, cron, affiliate) and M3d (import + 1:1 check) are built on `revamp-v1`.** They are active only when
 `NEXT_PUBLIC_AUTH_BACKEND=studio`. Prod (flag unset) runs the same Supabase queries as
 before; the queries were moved into `lib/billing/store/supabase.ts`, but none of them changed.
 
@@ -48,7 +48,28 @@ The one failure is older than M3: it comes from the test's payment-date fixture.
 6. Check D1 after each step:
    `! npx wrangler d1 execute creatvid-dev --remote --config wrangler.studio-dev.jsonc --command "select balance, subscription_balance, plan_id from credit_accounts"`
 
-## Still to do in M3
+## M3d: copy dev Supabase into dev D1, and prove it matches 1:1
 
-- **M3d:** an import script (credits, billing, social) from a Supabase export, plus a replay
-  check that the D1 balances equal Supabase 1:1.
+The scripts are in `scripts/studio/`. Only step 1 talks to Supabase, and only by reading.
+
+| Step | Who | Command |
+|---|---|---|
+| 0. D1 schema up to date (0002, 0003) | owner | `! npm run studio:db:migrate:dev` |
+| 1. Export dev Supabase (read-only) | owner | `! node --env-file=.env.local scripts/studio/export-supabase.mjs --ref <dev-project-ref>` |
+| 2. Build `import.sql` | owner or Claude | `node scripts/studio/import-data.mjs tmp/studio-export/<folder>` |
+| 3. 1:1 check (in-memory D1) | owner or Claude | `node scripts/studio/verify-import.mjs tmp/studio-export/<folder>` |
+| 4. Load into dev D1 | owner | `! npx wrangler d1 execute creatvid-dev --remote --config wrangler.studio-dev.jsonc --file tmp/studio-export/<folder>/import.sql` |
+| 5. Confirm the totals | owner | `! npx wrangler d1 execute creatvid-dev --remote --config wrangler.studio-dev.jsonc --command "select (select count(*) from \"user\") users, (select count(*) from credit_accounts) accounts, (select coalesce(sum(balance),0) from credit_accounts) balance, (select count(*) from credit_transactions) transactions, (select count(*) from billing_subscriptions) subscriptions, (select count(*) from scheduled_posts) posts, (select count(*) from legacy_videos) legacy_videos"` |
+
+- **Ref guard:** `--ref` is the subdomain of the Supabase URL in `.env.local`. The export refuses to run when the two don't match.
+- **Export contents:** it writes `tmp/studio-export/<ref>-<time>/`, which is git-ignored. The folder holds emails and encrypted social tokens, so delete it when you're done.
+- **`import.sql` clears dev D1:** it first removes all users, sessions and imported tables, so D1 becomes an exact copy of the export. Everyone signs in again afterwards: the email code works straight away, and Google links to the account by email.
+- **What the check compares**, per credit account at the export time:
+  - balance, plan balance, plan and current period
+  - that the ledger adds up to the balance
+  - billing access and top-up state, against Supabase's own `get_billing_access` / `get_topup_state`
+  - a replay: a refresh at that moment must change nothing
+
+  An account whose month had already ended is reported as *due*, not as a failure, because Supabase refreshes it on the next read too. The check also compares row counts and post statuses. Step 3 prints the totals that step 5 must show.
+- **Not copied:** Supabase columns with no D1 column are listed in step 2's report. `video_generations` become `legacy_videos` (finished videos plus any video a post points at).
+- **Prod (M4):** the same scripts, run against the prod export, only during cutover.
