@@ -1,5 +1,6 @@
 "use client";
 
+import { isStudioAuth, STUDIO_HOME } from "@/lib/auth/backend";
 import { safeRedirectPath } from "@/lib/auth/safe-redirect";
 import { loadSupabaseClient, preloadSupabaseClient } from "@/lib/supabase/lazy-client";
 import { cn } from "@/lib/utils";
@@ -32,14 +33,23 @@ export function LoginButton({
     if (checkingAuth) return;
     setCheckingAuth(true);
     try {
-      const supabase = await loadSupabaseClient();
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
+      // Studio login (Better Auth) or Supabase, by the same build flag as the popup.
+      let signedIn: boolean;
+      if (isStudioAuth) {
+        const { authClient } = await import("@/lib/auth/client");
+        const { data } = await authClient.getSession();
+        signedIn = Boolean(data?.user);
+      } else {
+        const supabase = await loadSupabaseClient();
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
+        signedIn = Boolean(user);
+      }
 
       // Already signed in: go where the login would have led (e.g. checkout).
-      if (user) {
-        router.push(safeRedirectPath(nextPath));
+      if (signedIn) {
+        router.push(safeRedirectPath(nextPath, isStudioAuth ? STUDIO_HOME : undefined));
         router.refresh();
         return;
       }
@@ -64,9 +74,9 @@ export function LoginButton({
           void handleClick();
         }}
         // Start downloading the auth client as soon as a click looks likely.
-        onPointerEnter={preloadSupabaseClient}
-        onPointerDown={preloadSupabaseClient}
-        onFocus={preloadSupabaseClient}
+        onPointerEnter={isStudioAuth ? undefined : preloadSupabaseClient}
+        onPointerDown={isStudioAuth ? undefined : preloadSupabaseClient}
+        onFocus={isStudioAuth ? undefined : preloadSupabaseClient}
         disabled={checkingAuth}
         className={cn(
           "flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent  md:w-[158px]",

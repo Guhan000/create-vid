@@ -2,6 +2,7 @@
 
 import { useLoginPopupContext } from "../LoginPopupProvider";
 import { Button, type ButtonSize, type ButtonVariant } from "../ui/Button";
+import { isStudioAuth } from "@/lib/auth/backend";
 import { loadSupabaseClient, preloadSupabaseClient } from "@/lib/supabase/lazy-client";
 import { ArrowRight } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -31,11 +32,19 @@ export function ModeGenerateButton({
   async function handleClick(): Promise<void> {
     setChecking(true);
     try {
-      const supabase = await loadSupabaseClient();
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (user) {
+      let signedIn: boolean;
+      if (isStudioAuth) {
+        const { authClient } = await import("@/lib/auth/client");
+        const { data } = await authClient.getSession();
+        signedIn = Boolean(data?.user);
+      } else {
+        const supabase = await loadSupabaseClient();
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
+        signedIn = Boolean(user);
+      }
+      if (signedIn) {
         router.push(href);
         return;
       }
@@ -57,9 +66,9 @@ export function ModeGenerateButton({
         void handleClick();
       }}
       // Start downloading the auth client as soon as a click looks likely.
-      onPointerEnter={preloadSupabaseClient}
-      onPointerDown={preloadSupabaseClient}
-      onFocus={preloadSupabaseClient}
+      onPointerEnter={isStudioAuth ? undefined : preloadSupabaseClient}
+      onPointerDown={isStudioAuth ? undefined : preloadSupabaseClient}
+      onFocus={isStudioAuth ? undefined : preloadSupabaseClient}
     >
       {children}
       {checking ? null : <ArrowRight aria-hidden />}

@@ -1,6 +1,7 @@
 "use client";
 
 import { FullLogo } from "@/app/components/BrandLogo";
+import { isStudioAuth, STUDIO_HOME } from "@/lib/auth/backend";
 import { LoginButton } from "../LoginButton";
 import { useSignedIn } from "./use-signed-in";
 import { cn } from "@/lib/utils";
@@ -134,7 +135,7 @@ export function LandingHeader(): React.ReactElement {
         <div className={cn("hidden items-center gap-4 md:flex", checking && "invisible")}>
           {signedIn ? (
             <Link
-              href="/dashboard"
+              href={isStudioAuth ? STUDIO_HOME : "/dashboard"}
               className="inline-flex h-10 items-center justify-center rounded-md bg-cv-accent px-[18px] text-sm font-semibold text-cv-accent-ink transition hover:brightness-[1.08]"
             >
               Go to dashboard
@@ -184,7 +185,7 @@ export function LandingHeader(): React.ReactElement {
             <div className={cn("mt-2 border-t border-cv-border pt-4", checking && "invisible")}>
               {signedIn ? (
                 <Link
-                  href="/dashboard"
+                  href={isStudioAuth ? STUDIO_HOME : "/dashboard"}
                   className="flex h-11 w-full items-center justify-center rounded-xl bg-cv-accent text-sm font-semibold text-cv-accent-ink transition hover:brightness-[1.08]"
                   onClick={() => setOpen(false)}
                 >

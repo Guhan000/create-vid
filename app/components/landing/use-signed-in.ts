@@ -1,5 +1,6 @@
 "use client";
 
+import { isStudioAuth } from "@/lib/auth/backend";
 import { hasSupabaseSessionCookie, loadSupabaseClient } from "@/lib/supabase/lazy-client";
 import { useEffect, useState } from "react";
 
@@ -15,6 +16,7 @@ export function useSignedIn(): boolean | null {
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
 
   useEffect(() => {
+    if (isStudioAuth) return watchStudioSession(setSignedIn);
     let active = true;
     let unsubscribe = (): void => {};
     let started = false;
@@ -68,4 +70,30 @@ export function useSignedIn(): boolean | null {
   }, []);
 
   return signedIn;
+}
+
+/**
+ * Studio login (Better Auth): its session cookie is httpOnly, so ask the
+ * server. Re-checks when the tab is shown again (sign-in/out in another tab).
+ */
+function watchStudioSession(set: (v: boolean) => void): () => void {
+  let active = true;
+  const check = async (): Promise<void> => {
+    try {
+      const { authClient } = await import("@/lib/auth/client");
+      const { data } = await authClient.getSession();
+      if (active) set(Boolean(data?.user));
+    } catch {
+      if (active) set(false);
+    }
+  };
+  const onReturn = (): void => {
+    if (document.visibilityState === "visible") void check();
+  };
+  void check();
+  document.addEventListener("visibilitychange", onReturn);
+  return () => {
+    active = false;
+    document.removeEventListener("visibilitychange", onReturn);
+  };
 }
