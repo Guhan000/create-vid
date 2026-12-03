@@ -21,7 +21,20 @@ import { fileURLToPath } from "node:url";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const q = (v) => (v === null || v === undefined ? "NULL" : `'${String(v).replace(/'/g, "''")}'`);
+/**
+ * A SQL string literal that is safe for any statement splitter (D1's file
+ * import cuts on ";" and line breaks). A value containing a newline, CR or
+ * semicolon is written as hex and cast back to text, which SQLite decodes to
+ * the exact same UTF-8 string; one flat expression whatever its length (D1
+ * caps expression depth at 100, so concatenating pieces doesn't scale).
+ */
+export function sqlString(value) {
+  const s = String(value);
+  if (!/[\n\r;]/.test(s)) return `'${s.replace(/'/g, "''")}'`;
+  return `CAST(X'${Buffer.from(s, "utf8").toString("hex")}' AS TEXT)`;
+}
+
+const q = (v) => (v === null || v === undefined ? "NULL" : sqlString(v));
 const ms = (iso) => {
   const t = Date.parse(iso ?? "");
   return Number.isFinite(t) ? t : Date.now();
@@ -60,12 +73,12 @@ export function buildUserImport(rows) {
   const statements = [];
   for (let i = 0; i < values.length; i += 50) {
     statements.push(
-      `INSERT INTO "user" (id, name, email, email_verified, image, current_plan_id, current_billing_interval, created_at, updated_at) VALUES\n${values.slice(i, i + 50).join(",\n")}\n` +
-        `ON CONFLICT(id) DO UPDATE SET name = excluded.name, email = excluded.email, email_verified = max("user".email_verified, excluded.email_verified), image = excluded.image, current_plan_id = excluded.current_plan_id, current_billing_interval = excluded.current_billing_interval, updated_at = excluded.updated_at;`,
+      `INSERT INTO "user" (id, name, email, email_verified, image, current_plan_id, current_billing_interval, created_at, updated_at) VALUES ${values.slice(i, i + 50).join(", ")} ` +
+        `ON CONFLICT(id) DO UPDATE SET name = excluded.name, email = excluded.email, email_verified = max("user".email_verified, excluded.email_verified), image = excluded.image, current_plan_id = excluded.current_plan_id, current_billing_interval = excluded.current_billing_interval, updated_at = excluded.updated_at`,
     );
   }
   return {
-    sql: `-- Studio user import (${values.length} users), generated ${new Date().toISOString()}\n${statements.join("\n")}\n`,
+    sql: `${statements.map((st) => `${st};`).join("\n")}\n`,
     statements,
     ids: [...seen.values()],
     imported: values.length,

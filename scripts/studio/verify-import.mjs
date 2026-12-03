@@ -139,7 +139,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { getPlatformProxy } = await import("wrangler");
   const exp = readExport(dir);
   const built = buildDataImport(exp, await loadD1Schema());
-  if (existsSync(`${dir}/import.sql`) && readFileSync(`${dir}/import.sql`, "utf8").split("\n").slice(2).join("\n") !== built.sql.split("\n").slice(2).join("\n")) {
+  if (existsSync(`${dir}/import.sql`) && readFileSync(`${dir}/import.sql`, "utf8") !== built.sql) {
     console.error("import.sql differs from a fresh build of this export: re-run import-data.mjs first.");
     process.exit(1);
   }

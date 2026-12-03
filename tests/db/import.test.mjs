@@ -51,7 +51,7 @@ try {
   await L.grantTopupCredits(d1, { provider: P, paymentId: "pay_topup_a", topupId, userId: A, quantity: 1, amountCents: 5000 }, at("2026-12-03T11:50:00Z"));
   await run("insert into referral_attributions (user_id, referral_id, source) values (?, 'ref_123', 'signup')", A);
   const video = crypto.randomUUID(), acct = crypto.randomUUID(), post = crypto.randomUUID();
-  await run("insert into legacy_videos (id, user_id, generator_family, video_type, title, prompt, aspect, duration_seconds, video_key, created_at) values (?, ?, 'faceless', 'moving', 'Cats', 'cats in space', '9:16', 30, 'videos/a/cats.mp4', '2026-11-22T00:00:00.000Z')", video, A);
+  await run("insert into legacy_videos (id, user_id, generator_family, video_type, title, prompt, aspect, duration_seconds, video_key, created_at) values (?, ?, 'faceless', 'moving', 'Cats', 'cats in space;' || char(10) || char(10) || 'scene 2: it''s -- dark', '9:16', 30, 'videos/a/cats.mp4', '2026-11-22T00:00:00.000Z')", video, A);
   await run("insert into social_accounts (id, user_id, platform, platform_account_id, access_token_encrypted, scopes, metadata) values (?, ?, 'youtube', 'yt_1', 'v1:cipher', '[\"upload\"]', '{\"channel\":\"Cats\"}')", acct, A);
   await run("insert into scheduled_posts (id, user_id, legacy_video_id, title, scheduled_at, status, error_message, published_at) values (?, ?, ?, 'Cats', '2026-11-23T15:00:00.000Z', 'partially_published', 'TikTok rejected', '2026-11-23T15:01:00.000Z')", post, A, video);
   await run("insert into scheduled_post_targets (id, scheduled_post_id, user_id, platform, social_account_id, status, published_at, settings) values (?, ?, ?, 'youtube', ?, 'published', '2026-11-23T15:01:00.000Z', '{\"privacy\":\"public\"}')", crypto.randomUUID(), post, A, acct);
@@ -136,6 +136,7 @@ try {
     assert.equal(p.status, "partially_published");
     const v = (await all("select video_key, metadata, duration_seconds from legacy_videos"))[0];
     assert.equal(v.video_key, "videos/a/cats.mp4");
+    assert.equal((await all("select prompt from legacy_videos"))[0].prompt, "cats in space;\n\nscene 2: it's -- dark");
     assert.equal(JSON.parse(v.metadata).videoUrl, "https://media.example/videos/a/cats.mp4");
     const u = (await all(`select email_verified, created_at from "user" where id = ?`, A))[0];
     assert.equal(u.email_verified, 1);
@@ -183,7 +184,10 @@ try {
       const env = { ...process.env, CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV: "false", WRANGLER_SEND_METRICS: "false" };
       const built = execFileSync("node", ["scripts/studio/import-data.mjs", dir], { encoding: "utf8", env });
       assert.match(built, /Wrote .*import\.sql/);
-      assert.match(readFileSync(`${dir}/import.sql`, "utf8"), /^-- Studio D1 data import from Supabase test/);
+      const sql = readFileSync(`${dir}/import.sql`, "utf8");
+      assert.match(sql, /^PRAGMA defer_foreign_keys = on;\n/);
+      // D1's file import: one statement per line, no ";" or line break inside values.
+      for (const line of sql.trimEnd().split("\n")) assert.equal(line.indexOf(";"), line.length - 1, line.slice(0, 80));
       const verified = execFileSync("node", ["scripts/studio/verify-import.mjs", dir], { encoding: "utf8", env });
       assert.match(verified, /All checks passed: D1 matches the Supabase export 1:1/);
       assert.match(verified, /"users":4/);

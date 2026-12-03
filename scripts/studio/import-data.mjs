@@ -24,7 +24,7 @@ import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import { loadScriptModule } from "../load-script-module.mjs";
 import { DATA_TABLES, D1_IMPORT_TABLES_CHILD_FIRST } from "./data-tables.mjs";
-import { buildUserImport, readRows } from "./import-users.mjs";
+import { buildUserImport, readRows, sqlString } from "./import-users.mjs";
 
 const require = createRequire(import.meta.url);
 const CHUNK_ROWS = 50;
@@ -57,7 +57,7 @@ export function readExport(dir) {
   };
 }
 
-const quote = (s) => `'${String(s).replace(/'/g, "''")}'`;
+const quote = sqlString;
 
 function toIso(value) {
   const d = new Date(value);
@@ -168,7 +168,7 @@ export function buildDataImport(exp, d1Schema, { reset = true } = {}) {
     }
     entry.imported = values.length;
     if (entry.skipped) report.problems.push(`${name}: ${entry.skipped} row(s) skipped (owner not imported or bad value)`);
-    const head = `INSERT INTO ${name} (${use.map((c) => c.name).join(", ")}) VALUES\n`;
+    const head = `INSERT INTO ${name} (${use.map((c) => c.name).join(", ")}) VALUES `;
     for (let i = 0; i < values.length;) {
       const chunk = [];
       let bytes = head.length;
@@ -176,12 +176,14 @@ export function buildDataImport(exp, d1Schema, { reset = true } = {}) {
         bytes += values[i].length + 2;
         chunk.push(values[i++]);
       }
-      statements.push(`${head}${chunk.join(",\n")}`);
+      statements.push(`${head}${chunk.join(", ")}`);
     }
   }
-  const sql = `-- Studio D1 data import from Supabase ${exp.meta?.ref ?? "?"} (exported ${exp.meta?.startedAt ?? "?"})\n` +
-    `-- ${reset ? "CLEARS users and imported tables first." : "Adds rows only (--no-reset)."}\n` +
-    statements.map((s) => `${s};`).join("\n") + "\n";
+  // No comments and one statement per line: D1's file import splits crudely.
+  const sql = statements.map((s) => `${s};`).join("\n") + "\n";
+  for (const s of statements) {
+    if (/[\n\r;]/.test(s)) throw new Error("internal: a statement contains a line break or semicolon");
+  }
   return { sql, statements, report };
 }
 
