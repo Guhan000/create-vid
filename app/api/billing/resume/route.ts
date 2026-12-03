@@ -1,15 +1,14 @@
 import { NextResponse } from "next/server";
 import { BillingConfigurationError, dodoConfig } from "@/lib/billing/dodo/config";
 import { ResumeSubscriptionError, resumeDodoSubscription } from "@/lib/billing/dodo/service";
-import { createClient } from "@/lib/supabase/server";
+import { getBillingUser } from "@/lib/billing/session";
 
 export async function POST(request: Request) {
   try {
     if (request.headers.get("origin") !== dodoConfig().origin) {
       return NextResponse.json({ error: "Invalid request origin" }, { status: 403 });
     }
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = await getBillingUser();
     if (!user) return NextResponse.json({ error: "Sign in to resume your subscription." }, { status: 401 });
 
     const subscription = await resumeDodoSubscription(user.id);

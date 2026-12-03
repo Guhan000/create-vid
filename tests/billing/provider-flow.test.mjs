@@ -13,6 +13,8 @@ const result = await build({stdin:{contents:`export {processDodoEvent,createDodo
     export const dodoConfig=()=>({provider:'test',origin:'https://app.example'});
     export const dodoClient=()=>globalThis.__billingTest.client;
     export const dodoProducts=()=>globalThis.__billingTest.products;
+    export const topupProductId=()=>null;
+    export const dodoTopupProduct=()=>{throw new BillingConfigurationError('top-up product not configured in this test');};
     export function dodoProduct(plan,interval){const p=dodoProducts().find(p=>p.planId===plan&&p.interval===interval);if(!p)throw new Error('unknown product');return p;}` ,loader:'js'}));
  }}]});
 const bundledModule={exports:{}};

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { BillingConfigurationError, dodoConfig } from "@/lib/billing/dodo/config";
 import { PaymentRecoveryError, createPaymentRecoveryLink } from "@/lib/billing/dodo/service";
-import { createClient } from "@/lib/supabase/server";
+import { getBillingUser } from "@/lib/billing/session";
 
 /** Opens Dodo's pay-with-a-new-card link for the user's on-hold subscription. */
 export async function POST(request: Request) {
@@ -9,8 +9,7 @@ export async function POST(request: Request) {
     if (request.headers.get("origin") !== dodoConfig().origin) {
       return NextResponse.json({ error: "Invalid request origin" }, { status: 403 });
     }
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = await getBillingUser();
     if (!user) return NextResponse.json({ error: "Sign in to update your payment method." }, { status: 401 });
     return NextResponse.json({ url: await createPaymentRecoveryLink(user.id) }, { headers: { "Cache-Control": "no-store" } });
   } catch (cause) {

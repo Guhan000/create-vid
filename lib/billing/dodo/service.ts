@@ -1,5 +1,5 @@
 import "server-only";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { billingStore } from "../store";
 import { AFFONSO_METADATA_KEY } from "@/lib/affiliate/affonso";
 import type { BillingInterval, BillingPlanId } from "../credits";
 import { trackPaymentSucceeded } from "./analytics";
@@ -23,21 +23,19 @@ export async function createDodoCheckout(user: { id: string; email?: string }, p
       throw new Error("You already have a subscription. Use Manage billing to review it.");
     }
   }
-  const db = createAdminClient();
+  const store = billingStore();
   // A checkout whose payment failed must not block choosing another plan for
   // the 25 hours its attempt row would otherwise stay open.
   await releaseFailedCheckout(user.id);
-  const { data: attempt, error } = await db.rpc("begin_billing_checkout", { p_provider: config.provider, p_user_id: user.id, p_product_id: mapping.productId });
-  if (error) throw new Error(error.message);
-  // Supabase composite RPCs return the row as JSON; no browser-supplied customer IDs.
+  const attempt = await store.beginCheckout(config.provider, user.id, mapping.productId);
+  // No browser-supplied customer IDs.
   if (attempt.checkout_url && attempt.session_id) {
     const state = await client.checkoutSessions.retrieve(attempt.session_id);
     if (state.payment_status === "succeeded" || state.payment_status === "processing") {
       throw new Error("Your payment is being confirmed. Return to billing shortly.");
     }
     if (state.payment_status === "failed" || state.payment_status === "cancelled") {
-      await db.from("billing_checkout_attempts").update({ expires_at: new Date(0).toISOString() })
-        .eq("provider", config.provider).eq("user_id", user.id).eq("request_id", attempt.request_id).throwOnError();
+      await store.expireCheckout(config.provider, user.id, attempt.request_id);
       if (retry) throw new Error("Checkout state changed. Please try again.");
       return createDodoCheckout(user, planId, interval, true, affiliateReferral);
     }
@@ -60,23 +58,19 @@ export async function createDodoCheckout(user: { id: string; email?: string }, p
   }, { idempotencyKey: `checkout:${attempt.request_id}` });
   if (!session.checkout_url) throw new Error("Dodo did not return a hosted checkout URL.");
   const url = safeDodoUrl(session.checkout_url);
-  await db.from("billing_checkout_attempts").update({ session_id: session.session_id, checkout_url: url })
-    .eq("provider", config.provider).eq("user_id", user.id).eq("request_id", attempt.request_id).throwOnError();
+  await store.setCheckoutSession(config.provider, user.id, attempt.request_id, session.session_id, url);
   return url;
 }
 
 /** Expires the user's open checkout attempt only when Dodo says its payment
  * failed or was cancelled, so nothing payable is discarded. */
 async function releaseFailedCheckout(userId: string) {
-  const { provider } = dodoConfig(), db = createAdminClient();
-  const { data: row, error } = await db.from("billing_checkout_attempts").select("request_id,session_id,expires_at")
-    .eq("provider", provider).eq("user_id", userId).maybeSingle();
-  if (error) throw error;
+  const { provider } = dodoConfig(), store = billingStore();
+  const row = await store.checkoutAttempt(provider, userId);
   if (!row?.session_id || Date.parse(row.expires_at) <= Date.now()) return;
   const state = await dodoClient().checkoutSessions.retrieve(row.session_id);
   if (state.payment_status !== "failed" && state.payment_status !== "cancelled") return;
-  await db.from("billing_checkout_attempts").update({ expires_at: new Date(0).toISOString() })
-    .eq("provider", provider).eq("user_id", userId).eq("request_id", row.request_id).throwOnError();
+  await store.expireCheckout(provider, userId, row.request_id);
 }
 
 const CHECKOUT_FAILURE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
@@ -88,9 +82,7 @@ export type CheckoutFailure = { planId: BillingPlanId; interval: BillingInterval
  * the last week, with Dodo's decline code. Never changes billing state. */
 export async function latestCheckoutFailure(userId: string): Promise<CheckoutFailure | null> {
   const { provider } = dodoConfig(), client = dodoClient();
-  const { data: row, error } = await createAdminClient().from("billing_checkout_attempts").select("product_id,session_id,expires_at")
-    .eq("provider", provider).eq("user_id", userId).maybeSingle();
-  if (error) throw error;
+  const row = await billingStore().checkoutAttempt(provider, userId);
   // expires_at is creation + 25h (epoch 0 once replaced), so this keeps about a week.
   if (!row?.session_id || Date.parse(row.expires_at) - CHECKOUT_ATTEMPT_TTL_MS < Date.now() - CHECKOUT_FAILURE_WINDOW_MS) return null;
   const mapping = dodoProducts().find(p => p.productId === row.product_id);
@@ -118,10 +110,8 @@ export class PaymentRecoveryError extends Error {}
  * charges the unpaid renewal and reactivates the subscription. Credits are then
  * granted by the normal payment.succeeded webhook, as for any renewal. */
 export async function createPaymentRecoveryLink(userId: string) {
-  const config = dodoConfig(), db = createAdminClient();
-  const { data: rows, error } = await db.from("billing_subscriptions").select("subscription_id,period_end")
-    .eq("provider", config.provider).eq("user_id", userId).eq("status", "on_hold");
-  if (error) throw error;
+  const config = dodoConfig();
+  const rows = await billingStore().subscriptions(config.provider, userId, { status: "on_hold" });
   const row = rows.toSorted((a, b) => Date.parse(b.period_end) - Date.parse(a.period_end))[0];
   if (!row) throw new PaymentRecoveryError("No unpaid subscription was found. Refresh billing to see its latest state.");
   const { subscription, userId: ownerId } = await retrieveSubscription(row.subscription_id);
@@ -141,10 +131,9 @@ export async function createPaymentRecoveryLink(userId: string) {
 
 export async function createDodoPortal(userId: string) {
   const config = dodoConfig();
-  const { data, error } = await createAdminClient().from("billing_customers").select("customer_id").eq("provider", config.provider).eq("user_id", userId).maybeSingle();
-  if (error) throw error;
-  if (!data) throw new Error("No billing account exists yet. Choose a subscription first.");
-  const portal = await dodoClient().customers.customerPortal.create(data.customer_id, {
+  const customerId = await billingStore().customerId(config.provider, userId);
+  if (!customerId) throw new Error("No billing account exists yet. Choose a subscription first.");
+  const portal = await dodoClient().customers.customerPortal.create(customerId, {
     send_email: false, return_url: `${config.origin}/dashboard/billing`,
   });
   return safeDodoUrl(portal.link);
@@ -156,11 +145,8 @@ export class ResumeSubscriptionError extends Error {}
  * subscription. This does not create a checkout, charge immediately, or move
  * the provider's next billing date. */
 export async function resumeDodoSubscription(userId: string) {
-  const config = dodoConfig(), client = dodoClient(), db = createAdminClient();
-  const { data: rows, error } = await db.from("billing_subscriptions")
-    .select("subscription_id,status,cancel_at_period_end,period_end")
-    .eq("provider", config.provider).eq("user_id", userId).eq("status", "active");
-  if (error) throw error;
+  const config = dodoConfig(), client = dodoClient();
+  const rows = await billingStore().subscriptions(config.provider, userId, { status: "active" });
   const row = rows.toSorted((a, b) => Date.parse(b.period_end) - Date.parse(a.period_end))[0];
   if (!row) throw new ResumeSubscriptionError("No active subscription is available to resume.");
 
@@ -180,14 +166,11 @@ export async function resumeDodoSubscription(userId: string) {
 }
 
 async function reversePayment(paymentId: string, reason: string) {
-  const { error } = await createAdminClient().rpc("reverse_provider_payment", {
-    p_provider: dodoConfig().provider, p_payment_id: paymentId, p_reason: reason,
-  });
-  if (error) throw error;
+  await billingStore().reversePayment(dodoConfig().provider, paymentId, reason);
 }
 
 async function processPayment(paymentId: string) {
-  const client = dodoClient(), { provider } = dodoConfig(), db = createAdminClient();
+  const client = dodoClient(), { provider } = dodoConfig(), store = billingStore();
   const payment = await client.payments.retrieve(paymentId);
   if (payment.refund_status === "full") {
     await reversePayment(paymentId, "Full payment refund");
@@ -206,8 +189,7 @@ async function processPayment(paymentId: string) {
     trackPaymentSucceeded(payment, subscription, userId, true);
     return;
   }
-  const { data: existing, error: existingError } = await db.from("billing_paid_terms").select("id").eq("provider", provider).eq("payment_reference", paymentId).maybeSingle();
-  if (existingError) throw existingError;
+  const existing = await store.paidTermIdByPayment(provider, paymentId);
   if (existing) {
     await recordPaymentState(subscription.subscription_id, payment.payment_id, payment.created_at, true);
     return;
@@ -215,12 +197,11 @@ async function processPayment(paymentId: string) {
   const mapping = dodoProducts().find(p => p.productId === subscription.product_id);
   if (!mapping?.productId) throw new Error("Unrecognized Dodo product; no credits granted.");
   const dates = validatePaidCycle(payment, subscription, { ...mapping, productId: mapping.productId });
-  const { error } = await db.rpc("apply_provider_paid_term", {
-    p_user_id: userId, p_provider: provider, p_payment_reference: paymentId,
-    p_plan_id: mapping.planId, p_interval: mapping.interval,
-    p_starts_at: dates.startsAt, p_ends_at: dates.endsAt,
+  await store.applyProviderPaidTerm({
+    userId, provider, paymentReference: paymentId,
+    planId: mapping.planId, interval: mapping.interval,
+    startsAt: dates.startsAt, endsAt: dates.endsAt,
   });
-  if (error) throw error;
   await recordPaymentState(subscription.subscription_id, payment.payment_id, payment.created_at, true);
   // Analytics only: once per paid term (renewals included), not awaited and
   // never throws, so billing is unaffected.
@@ -228,10 +209,8 @@ async function processPayment(paymentId: string) {
 }
 
 export async function processDodoEvent(eventId: string, event: UnwrapWebhookEvent) {
-  const config = dodoConfig(), client = dodoClient(), db = createAdminClient();
-  const { data: processed, error } = await db.from("billing_webhook_events").select("event_id").eq("provider", config.provider).eq("event_id", eventId).maybeSingle();
-  if (error) throw error;
-  if (processed) return;
+  const config = dodoConfig(), client = dodoClient(), store = billingStore();
+  if (await store.eventProcessed(config.provider, eventId)) return;
   if (event.type === "payment.succeeded") {
     await processPayment(event.data.payment_id);
   } else if (event.type === "payment.failed" || event.type === "payment.cancelled") {
@@ -263,36 +242,27 @@ export async function processDodoEvent(eventId: string, event: UnwrapWebhookEven
   }
   // Mark only after success. Concurrent deliveries remain harmless because grants
   // and reversals are transactional/idempotent independently of this event log.
-  await db.from("billing_webhook_events").upsert({ provider: config.provider, event_id: eventId, event_type: event.type }, {
-    onConflict: "provider,event_id", ignoreDuplicates: true,
-  }).throwOnError();
+  await store.markEventProcessed(config.provider, eventId, event.type);
 }
 
 /** Reconcile only the signed-in user's mapped account. Safe to repeat after a
  * checkout return or delayed webhook; never initiates a provider charge. */
 export async function reconcileDodoBilling(userId: string) {
-  const db = createAdminClient(), { provider } = dodoConfig(), client = dodoClient();
-  const { data: customer, error } = await db.from("billing_customers").select("customer_id")
-    .eq("provider", provider).eq("user_id", userId).maybeSingle();
-  if (error) throw error;
-  if (!customer) return;
-  const { data: subscriptions, error: subError } = await db.from("billing_subscriptions").select("subscription_id")
-    .eq("provider", provider).eq("user_id", userId);
-  if (subError) throw subError;
+  const store = billingStore(), { provider } = dodoConfig(), client = dodoClient();
+  const customerId = await store.customerId(provider, userId);
+  if (!customerId) return;
+  const subscriptions = await store.subscriptions(provider, userId);
   for (const row of subscriptions) await retrieveSubscription(row.subscription_id);
-  const { data: pending, error: pendingError } = await db.from("billing_plan_changes").select("*")
-    .eq("provider", provider).eq("user_id", userId).eq("status", "pending");
-  if (pendingError) throw pendingError;
+  const pending = await store.pendingPlanChanges(provider, userId);
   for (const request of pending) {
     if (!request.payment_id) continue;
     const payment = await client.payments.retrieve(request.payment_id);
-    if (payment.customer.customer_id !== customer.customer_id || payment.subscription_id !== request.subscription_id) {
+    if (payment.customer.customer_id !== customerId || payment.subscription_id !== request.subscription_id) {
       throw new Error("Billing reconciliation ownership mismatch.");
     }
     if (payment.status === "succeeded") await processPayment(payment.payment_id);
     else if (payment.status === "failed" || payment.status === "cancelled") {
-      await db.from("billing_plan_changes").update({ status: "closed" })
-        .eq("id", request.id).eq("status", "pending").throwOnError();
+      await store.closePendingPlanChange(request.id);
     }
   }
 }

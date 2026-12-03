@@ -2,14 +2,13 @@ import { NextResponse } from "next/server";
 import { getBillingPlan, isPurchasablePlan } from "@/lib/billing/credits";
 import { BillingConfigurationError, dodoConfig } from "@/lib/billing/dodo/config";
 import { createUpgradeCheckout, UpgradeError } from "@/lib/billing/dodo/upgrades";
-import { createClient } from "@/lib/supabase/server";
+import { getBillingUser } from "@/lib/billing/session";
 
 export async function POST(request: Request) {
   try {
     if (request.headers.get("origin") !== dodoConfig().origin) return NextResponse.json({ error: "Invalid request origin" }, { status: 403 });
-    const db = await createClient();
-    const { data: { user } } = await db.auth.getUser();
-    if (!user?.email_confirmed_at) return NextResponse.json({ error: "Sign in with a verified email to upgrade." }, { status: 401 });
+    const user = await getBillingUser();
+    if (!user?.verified) return NextResponse.json({ error: "Sign in with a verified email to upgrade." }, { status: 401 });
     const body = await request.json().catch(() => null) as { plan?: unknown; interval?: unknown } | null;
     if (!body || typeof body !== "object") return NextResponse.json({ error: "Choose a valid plan." }, { status: 400 });
     const plan = getBillingPlan(typeof body.plan === "string" ? body.plan : null);

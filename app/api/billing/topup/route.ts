@@ -1,7 +1,7 @@
 import { quantityForAmount } from "@/lib/billing/topup";
 import { BillingConfigurationError, dodoConfig } from "@/lib/billing/dodo/config";
 import { createTopupCheckout, TopupCheckoutError } from "@/lib/billing/dodo/topups";
-import { createClient } from "@/lib/supabase/server";
+import { getBillingUser } from "@/lib/billing/session";
 import { NextRequest, NextResponse } from "next/server";
 
 // GET never creates a checkout or grants credits.
@@ -13,9 +13,8 @@ export async function POST(request: NextRequest) {
   try {
     const config = dodoConfig();
     if (request.headers.get("origin") !== config.origin) return NextResponse.json({ error: "Invalid request origin" }, { status: 403 });
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user || !user.email_confirmed_at) return NextResponse.json({ error: "Sign in with a verified email to buy credits." }, { status: 401 });
+    const user = await getBillingUser();
+    if (!user || !user.verified) return NextResponse.json({ error: "Sign in with a verified email to buy credits." }, { status: 401 });
     const raw: unknown = await request.json().catch(() => null);
     const body = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
     const quantity = quantityForAmount(body.amountUsd);

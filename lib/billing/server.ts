@@ -1,6 +1,7 @@
 import "server-only";
 import { BILLING_PLANS, CREDIT_RATE_VERSION, type CreditLine } from "@/lib/billing/credits";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { billingStore } from "./store";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { CreditAccountRow, Database, Json, VideoGenerationInsert } from "@/lib/types/database";
 
@@ -88,7 +89,5 @@ export function listBillingPlans() {
 
 /** Server-side read model; generation enforces the same rule in its SQL transaction. */
 export async function getBillingAccess(userId: string): Promise<import("./access").BillingAccess> {
-  const { data, error } = await createAdminClient().rpc("get_billing_access", { p_user_id: userId });
-  if (error) throw new Error("Could not read subscription access.");
-  return data as import("./access").BillingAccess;
+  return billingStore().billingAccess(userId);
 }

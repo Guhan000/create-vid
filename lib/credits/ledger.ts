@@ -35,7 +35,7 @@ export type CreditAccount = {
 };
 
 type Row = Record<string, unknown>;
-type Guard = { sql: string; args: unknown[] };
+export type Guard = { sql: string; args: unknown[] };
 
 const iso = (d: Date) => d.toISOString();
 const json = (v: unknown) => JSON.stringify(v ?? {});
@@ -86,6 +86,16 @@ class Tx {
     const cols = Object.keys(row);
     const g = this.guard();
     const sql = `INSERT INTO ${table} (${cols.join(", ")}) SELECT ${cols.map(() => "?").join(", ")} WHERE ${g.sql}`;
+    this.statements.push(this.d1.prepare(sql).bind(...Object.values(row), ...g.args));
+  }
+
+  /** INSERT ... ON CONFLICT (conflict) DO UPDATE SET <update cols> [WHERE onlyIf]. */
+  upsert(table: string, row: Row, conflict: string[], update: string[], onlyIf?: string): void {
+    const cols = Object.keys(row);
+    const g = this.guard();
+    const set = update.map((c) => `${c} = excluded.${c}`).join(", ");
+    const sql = `INSERT INTO ${table} (${cols.join(", ")}) SELECT ${cols.map(() => "?").join(", ")} WHERE ${g.sql}
+      ON CONFLICT (${conflict.join(", ")}) DO UPDATE SET ${set}${onlyIf ? ` WHERE ${onlyIf}` : ""}`;
     this.statements.push(this.d1.prepare(sql).bind(...Object.values(row), ...g.args));
   }
 
@@ -152,11 +162,11 @@ export async function withAccount<T>(
   throw new Error("Credit ledger busy; try again");
 }
 
-function setUserPlan(ctx: LedgerCtx, planId: string | null, interval: string | null) {
+export function setUserPlan(ctx: LedgerCtx, planId: string | null, interval: string | null) {
   ctx.tx.update('"user"', { current_plan_id: planId, current_billing_interval: interval, updated_at: ctx.now.getTime() }, { sql: "id = ?", args: [ctx.userId] });
 }
 
-function addTransaction(ctx: LedgerCtx, row: { amount: number; type: string; source: string; reference_id: string | null; description: string; metadata?: unknown; charge_state?: string | null }): string {
+export function addTransaction(ctx: LedgerCtx, row: { amount: number; type: string; source: string; reference_id: string | null; description: string; metadata?: unknown; charge_state?: string | null }): string {
   const id = crypto.randomUUID();
   ctx.tx.insert("credit_transactions", {
     id,
