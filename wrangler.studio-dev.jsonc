@@ -1,8 +1,11 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  // Studio DEV database only (M1). Nothing is deployed from this file and it
-  // does not touch the live app (wrangler.jsonc) or prod Supabase.
-  // Used for: npm run studio:db:migrate:local / studio:db:migrate:dev
+  // Studio DEV database only. Nothing is deployed from this file and it does
+  // not touch the live app (wrangler.jsonc) or prod Supabase.
+  // Used by `next dev` with NEXT_PUBLIC_AUTH_BACKEND=studio (next.config.ts):
+  // "remote": true makes local dev read and write the real dev D1
+  // (creatvid-dev), the copy of dev Supabase. Tests use wrangler.studio-test.jsonc.
+  // Also: npm run studio:db:migrate:dev
   "name": "creatvid-studio-dev",
   "compatibility_date": "2026-10-13",
   "compatibility_flags": ["nodejs_compat"],
@@ -11,7 +14,8 @@
       "binding": "DB",
       "database_name": "creatvid-dev",
       "database_id": "1f2ef982-4921-429a-b721-a40197964443",
-      "migrations_dir": "db/migrations"
+      "migrations_dir": "db/migrations",
+      "remote": true
     }
   ]
 }

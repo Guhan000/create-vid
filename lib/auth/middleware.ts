@@ -13,6 +13,14 @@ export function studioSession(request: NextRequest): NextResponse {
   if (isPublicPagePath(path) || path === "/api/billing/webhook" || path.startsWith("/api/auth/")) {
     return response;
   }
+  // The Classic dashboard reads Supabase and can't see Studio (D1) accounts:
+  // send it to the Studio home, which checks the session itself.
+  if (path === "/dashboard" || path.startsWith("/dashboard/")) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/studio";
+    url.search = "";
+    return NextResponse.redirect(url);
+  }
   if (getSessionCookie(request)) return response;
 
   if (isPublicPath(path)) return response;

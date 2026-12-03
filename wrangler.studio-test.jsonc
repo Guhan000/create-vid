@@ -1,0 +1,17 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  // Tests and scripts/studio/verify-import.mjs ONLY: an in-memory local D1.
+  // The id is a placeholder on purpose, so nothing here can ever reach a real
+  // (remote) database. Never add "remote": true to this file.
+  "name": "creatvid-studio-test",
+  "compatibility_date": "2026-10-13",
+  "compatibility_flags": ["nodejs_compat"],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "creatvid-studio-test",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "db/migrations"
+    }
+  ]
+}

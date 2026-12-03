@@ -11,7 +11,7 @@ import { loadVerifyModules, totals, verifyImport } from "../../scripts/studio/ve
 
 process.env.CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV = "false";
 process.env.WRANGLER_SEND_METRICS = "false";
-const proxy = await getPlatformProxy({ configPath: "wrangler.studio-dev.jsonc", persist: false, envFiles: [] });
+const proxy = await getPlatformProxy({ configPath: "wrangler.studio-test.jsonc", persist: false, envFiles: [] });
 
 let failed = 0;
 async function test(name, fn) {

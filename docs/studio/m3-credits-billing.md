@@ -35,6 +35,12 @@ The one failure is older than M3: it comes from the test's payment-date fixture.
 
 ## Owner: Dodo test-mode run on dev (when ready)
 
+`next dev` with the Studio flag uses the **remote** dev D1 (`creatvid-dev`, `"remote": true` in
+`wrangler.studio-dev.jsonc`), so localhost sees the imported data. Tests and `verify-import.mjs`
+use `wrangler.studio-test.jsonc`, an in-memory local D1 whose id is a placeholder, so they can never
+touch a real database. In Studio mode, `/dashboard` redirects to `/studio`, and `/studio` shows
+the temporary account and billing panel.
+
 1. In `.env.local`, set Dodo to **test mode** (`DODO_PAYMENTS_ENVIRONMENT=test_mode`, test API
    key, test webhook key, test product ids). Keep `NEXT_PUBLIC_AUTH_BACKEND=studio`.
 2. Apply the D1 migrations to dev: `! npm run studio:db:migrate:dev`.

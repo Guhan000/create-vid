@@ -143,7 +143,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     console.error("import.sql differs from a fresh build of this export: re-run import-data.mjs first.");
     process.exit(1);
   }
-  const proxy = await getPlatformProxy({ configPath: "wrangler.studio-dev.jsonc", persist: false, envFiles: [] });
+  const proxy = await getPlatformProxy({ configPath: "wrangler.studio-test.jsonc", persist: false, envFiles: [] });
   try {
     const d1 = proxy.env.DB;
     for (const file of readdirSync("db/migrations").filter((f) => f.endsWith(".sql")).sort()) {
