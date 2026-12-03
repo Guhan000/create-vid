@@ -1,0 +1,17 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  // Studio DEV database only (M1). Nothing is deployed from this file and it
+  // does not touch the live app (wrangler.jsonc) or prod Supabase.
+  // Used for: npm run studio:db:migrate:local / studio:db:migrate:dev
+  "name": "creatvid-studio-dev",
+  "compatibility_date": "2026-10-13",
+  "compatibility_flags": ["nodejs_compat"],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "creatvid-dev",
+      "database_id": "1f2ef982-4921-429a-b721-a40197964443",
+      "migrations_dir": "db/migrations"
+    }
+  ]
+}

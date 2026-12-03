@@ -1,0 +1,78 @@
+# Studio environments (M1)
+
+How CreatVid Studio's Cloudflare database (D1) is set up per environment, and why none of it touches the live app.
+
+## Isolation from prod
+
+| What | Live app today | Studio (M1) |
+|---|---|---|
+| Database | Supabase prod | D1 `creatvid-dev` (dev only) |
+| Wrangler config | `wrangler.jsonc` | `wrangler.studio-dev.jsonc` (never deployed) |
+| Code | `app/`, `lib/*` | `lib/db/`, `db/migrations/`, `tests/db/` (imported by nothing in the app) |
+
+- `wrangler.jsonc` must not get a D1 binding until the prod cutover (M4 runbook). A binding there would attach the dev database to the live Worker on the next deploy.
+- `lib/db` is not imported by any page, route or Worker yet, so `next build` and the live bundle don't change.
+- Prod D1 (`creatvid-prod`) is created only at cutover.
+
+## Environments
+
+| Env | Database | How to reach it | Providers |
+|---|---|---|---|
+| **Test** | in-memory D1 | `npm run test:studio-db` (wrangler `getPlatformProxy`, `persist: false`) | none |
+| **Local** | local D1 file in `.wrangler/state` | `npm run studio:db:migrate:local` | `PROVIDER_MODE=mock` ($0) |
+| **Dev** | remote D1 `creatvid-dev` (`1f2ef982-4921-429a-b721-a40197964443`) | `npm run studio:db:migrate:dev` (owner runs it) | real, capped by `PROVIDER_MAX_USD_PER_DAY` |
+| **Prod** | remote D1 `creatvid-prod` (not created) | cutover only | real |
+
+## Commands
+
+```bash
+npm run studio:db:generate -- --name <change>   # schema change → new SQL in db/migrations (offline)
+npm run test:studio-db                           # schema + owner-scoping tests (in memory)
+npm run studio:db:migrate:local                  # apply migrations to the local D1 file
+npm run studio:db:migrate:dev                    # apply migrations to remote creatvid-dev (owner)
+```
+
+Wrangler is a project dependency: use `npx wrangler …` (or the npm scripts), not a global `wrangler`.
+
+## Schema rules
+
+- **Source of truth:** `lib/db/schema/*.ts` (Drizzle). Migrations are generated into `db/migrations/` and never edited by hand after they've been applied to dev.
+- **Every change ships together:** the schema file, the generated migration, and any `lib/db` updates go in one change. This is the same discipline as the Supabase migrations today.
+- **Ids** are text UUIDs, so imported Supabase rows keep their ids (users, videos, posts).
+- **Timestamps** are ISO text, except in the Better Auth tables (`user`, `session`, `account`, `verification`), which use the adapter's millisecond columns.
+- **Every user-owned table has `user_id`**, even child tables (shots, versions), so scoping never needs a join.
+- **Plan ids** are validated in TypeScript (`lib/billing`), not in SQL, so new plans need no migration.
+
+## Access rules (replace Supabase RLS)
+
+| Caller | Use | Scope |
+|---|---|---|
+| Pages, routes, Director tools, MCP tools | `userDb(env.DB, userId)` from `@/lib/db` | owner only: reads, updates and deletes are filtered by `user_id`, and inserts force `user_id` |
+| Billing webhooks, cron, CreditLedger DO, data import | `systemDb(env.DB, "<reason>")` from `@/lib/db/system` | unscoped, so a reason is required |
+| Credits | `userDb(...).credits` is read-only | balances change only in the CreditLedger DO (M3) |
+
+ESLint blocks `drizzle-orm/d1`, `@/lib/db/client` and `@/lib/db/system` in `app/`, `components/` and `lib/studio/`.
+
+`tests/db/access.test.mjs` proves:
+- the other user can't list, read, update or delete a row;
+- a forged `userId` on insert or update is ignored;
+- child rows are scoped;
+- deleting a user cascades to their rows only;
+- the CHECK constraints work (balance ≥ 0, enums, one video per scheduled post, known platforms).
+
+## Variables (names only)
+
+| Variable | Where | Phase |
+|---|---|---|
+| `DB` (D1 binding) | Studio Worker config | M1 |
+| `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` | Worker secret / var | M2 |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Worker secret (same Google app, new redirect URI) | M2 |
+| `EMAIL` (Cloudflare Email binding), `AUTH_EMAIL_FROM` | Worker binding / var | M2 |
+| `SOCIAL_TOKEN_ENCRYPTION_KEY` | Worker secret, **same value as today** (tokens are copied as ciphertext) | M3 |
+| `PROVIDER_MODE` (`mock` / `live`), `PROVIDER_MAX_USD_PER_DAY` | var | R-phases |
+
+Secrets are set by the owner with `npx wrangler secret put …`. They never go in the repo.
+
+## Deferred from M1
+
+- **Moving shared code out of the Classic folders** (`lib/ai-film` imports `scene-images`, `scene-videos` and `stock-video`). This changes code the live app runs. It's done in the Classic-retirement change, where the move and the removal ship together and get one prod test, rather than now.
