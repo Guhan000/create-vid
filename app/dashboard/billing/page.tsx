@@ -1,3 +1,5 @@
+import { redirect } from "next/navigation";
+import { isStudioAuth } from "@/lib/auth/backend";
 import { latestCheckoutFailure, latestSubscriptionDecline, reconcileDodoBilling } from "@/lib/billing/dodo/service";
 import { declineMessage } from "@/lib/billing/decline";
 import { getTopupState, reconcileDodoTopups } from "@/lib/billing/dodo/topups";
@@ -9,6 +11,9 @@ import { createClient } from "@/lib/supabase/server";
 import { getCreditAccount, getBillingAccess } from "@/lib/billing/server";
 
 export default async function BillingPage(): Promise<React.ReactElement> {
+  // Studio (D1) accounts aren't visible to this Supabase page; Dodo returns
+  // here after checkout, so forward to the Studio billing panel.
+  if (isStudioAuth) redirect("/studio");
   const timer = startServerTimer("dashboard/billing");
   const supabase = await createClient();
   const {
