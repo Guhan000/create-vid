@@ -89,9 +89,7 @@ export function StudioLoginForm({ nextPath, googleButton, onMessage }: Props): R
       const { error } = await client.signIn.social({ provider: "google", callbackURL: nextPath });
       if (error) {
         setGoogleBusy(false);
-        // "Provider not found": GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET aren't set on the server.
-        const notSetUp = /provider not found/i.test(error.message ?? "");
-        onMessage({ error: notSetUp ? "Google sign-in isn't set up yet. Use an email code." : "Google sign-in failed. Try again or use an email code." });
+        onMessage({ error: error.message ?? "Google sign-in failed." });
       }
     } catch {
       setGoogleBusy(false);
