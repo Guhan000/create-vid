@@ -69,6 +69,8 @@ export const creditAccounts = sqliteTable(
     currentPeriodStartedAt: text("current_period_started_at"),
     currentPeriodEndsAt: text("current_period_ends_at"),
     creditPeriodId: text("credit_period_id").references(() => creditPeriods.id),
+    /** Optimistic lock: every ledger batch swaps it, so concurrent writers retry (lib/credits). */
+    opToken: text("op_token"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

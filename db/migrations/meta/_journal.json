@@ -8,6 +8,13 @@
       "when": 1796303721609,
       "tag": "0000_studio_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1796306171134,
+      "tag": "0001_credit_op_token",
+      "breakpoints": true
     }
   ]
 }
