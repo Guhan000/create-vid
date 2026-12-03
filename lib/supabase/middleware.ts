@@ -34,7 +34,7 @@ function isPublicContentPath(pathname: string): boolean {
 // App pages that need a signed-in user; signed-out visitors go to login.
 const privatePageSections = ["/dashboard", "/auth/verify", "/preview-mode-grid"];
 
-function isPrivatePagePath(pathname: string): boolean {
+export function isPrivatePagePath(pathname: string): boolean {
   return privatePageSections.some((s) => pathname === s || pathname.startsWith(`${s}/`));
 }
 
@@ -43,7 +43,7 @@ function isPublicLegalPath(pathname: string): boolean {
 }
 
 /** Public pages: the same HTML for every visitor, with no server-side session use. */
-function isPublicPagePath(pathname: string): boolean {
+export function isPublicPagePath(pathname: string): boolean {
   return (
     pathname === "/" ||
     isPublicLegalPath(pathname) ||
@@ -52,7 +52,7 @@ function isPublicPagePath(pathname: string): boolean {
   );
 }
 
-function isPublicPath(pathname: string): boolean {
+export function isPublicPath(pathname: string): boolean {
   if (isPublicPagePath(pathname)) {
     return true;
   }

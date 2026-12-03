@@ -1,6 +1,8 @@
 "use client";
 
 import { FullLogo } from "./BrandLogo";
+import { StudioLoginForm } from "./StudioLoginForm";
+import { isStudioAuth, STUDIO_HOME } from "@/lib/auth/backend";
 import { loadSupabaseClient, preloadSupabaseClient } from "@/lib/supabase/lazy-client";
 import { cn } from "@/lib/utils";
 import { X } from "lucide-react";
@@ -63,7 +65,7 @@ export function LoginPopup({
   useEffect(() => {
     if (!open) return;
     // The auth client loads on demand; start fetching it as the dialog opens.
-    preloadSupabaseClient();
+    if (!isStudioAuth) preloadSupabaseClient();
     const onKey = (e: KeyboardEvent): void => {
       if (e.key === "Escape") onClose();
     };
@@ -186,7 +188,9 @@ export function LoginPopup({
             <span>Log in to</span> <FullLogo variant="footer" />
           </h2>
           <p className="mx-auto mt-2 max-w-[32ch] text-body text-cv-text-secondary">
-            Continue with Google or a magic link to open your dashboard.
+            {isStudioAuth
+              ? "Continue with Google or an email code."
+              : "Continue with Google or a magic link to open your dashboard."}
           </p>
         </div>
 
@@ -208,67 +212,100 @@ export function LoginPopup({
           </p>
         )}
 
-        <form onSubmit={handleEmailMagicLink} className="mt-6 space-y-2">
-          <label htmlFor="email" className="block text-label font-medium tracking-normal text-cv-text-primary">
-            Email
-          </label>
-          <input
-            id="email"
-            type="email"
-            autoComplete="email"
-            autoFocus
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="you@example.com"
-            className="h-11 w-full rounded-md border border-cv-border bg-cv-bg-deep px-3 text-body-lg text-cv-text-primary outline-none transition-[border-color,box-shadow] duration-fast placeholder:text-cv-text-tertiary hover:border-cv-border-strong focus:border-cv-border-strong focus:ring-3 focus:ring-cv-accent/35"
-          />
-          <button
-            type="submit"
-            disabled={sendingEmail || cooldown > 0}
-            className={cn(
-              "!mt-3 h-11 w-full rounded-md border-0 bg-cv-accent px-4 text-body font-semibold text-cv-accent-ink transition-colors duration-fast",
-              "hover:bg-cv-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cv-bg-elevated",
-              "disabled:cursor-not-allowed disabled:opacity-45",
+        {isStudioAuth ? (
+          <StudioLoginForm
+            nextPath={nextPath === "/dashboard" ? STUDIO_HOME : nextPath}
+            onMessage={(m) => {
+              if (m.error !== undefined) setError(m.error);
+              if (m.notice !== undefined) setNotice(m.notice);
+            }}
+            googleButton={({ onClick, busy }) => (
+              <button
+                type="button"
+                onClick={onClick}
+                disabled={busy}
+                className={cn(
+                  "mt-5 flex h-11 w-full items-center justify-center gap-3 rounded-md border border-cv-border-strong bg-cv-bg-card text-body font-semibold text-cv-text-primary transition-colors duration-fast",
+                  "hover:bg-cv-bg-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
+                  "disabled:cursor-not-allowed disabled:opacity-45",
+                )}
+              >
+                {busy ? (
+                  <span className="text-cv-text-secondary">Redirecting…</span>
+                ) : (
+                  <>
+                    <GoogleMark />
+                    Continue with Google
+                  </>
+                )}
+              </button>
             )}
-          >
-            {sendingEmail
-              ? "Sending link..."
-              : emailSent && cooldown > 0
-                ? `Resend in ${cooldown}s`
-                : emailSent
-                  ? "Resend magic link"
-                  : "Send magic link"}
-          </button>
-        </form>
+          />
+        ) : (
+          <>
+            <form onSubmit={handleEmailMagicLink} className="mt-6 space-y-2">
+              <label htmlFor="email" className="block text-label font-medium tracking-normal text-cv-text-primary">
+                Email
+              </label>
+              <input
+                id="email"
+                type="email"
+                autoComplete="email"
+                autoFocus
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@example.com"
+                className="h-11 w-full rounded-md border border-cv-border bg-cv-bg-deep px-3 text-body-lg text-cv-text-primary outline-none transition-[border-color,box-shadow] duration-fast placeholder:text-cv-text-tertiary hover:border-cv-border-strong focus:border-cv-border-strong focus:ring-3 focus:ring-cv-accent/35"
+              />
+              <button
+                type="submit"
+                disabled={sendingEmail || cooldown > 0}
+                className={cn(
+                  "!mt-3 h-11 w-full rounded-md border-0 bg-cv-accent px-4 text-body font-semibold text-cv-accent-ink transition-colors duration-fast",
+                  "hover:bg-cv-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cv-bg-elevated",
+                  "disabled:cursor-not-allowed disabled:opacity-45",
+                )}
+              >
+                {sendingEmail
+                  ? "Sending link..."
+                  : emailSent && cooldown > 0
+                    ? `Resend in ${cooldown}s`
+                    : emailSent
+                      ? "Resend magic link"
+                      : "Send magic link"}
+              </button>
+            </form>
 
-        <div className="mt-5 flex items-center gap-3">
-          <div className="h-px flex-1 bg-cv-border" />
-          <span className="text-caption text-cv-text-tertiary">
-            or
-          </span>
-          <div className="h-px flex-1 bg-cv-border" />
-        </div>
+            <div className="mt-5 flex items-center gap-3">
+              <div className="h-px flex-1 bg-cv-border" />
+              <span className="text-caption text-cv-text-tertiary">
+                or
+              </span>
+              <div className="h-px flex-1 bg-cv-border" />
+            </div>
 
-        <button
-          type="button"
-          onClick={handleGoogleLogin}
-          disabled={loadingGoogle}
-          className={cn(
-            "mt-5 flex h-11 w-full items-center justify-center gap-3 rounded-md border border-cv-border-strong bg-cv-bg-card text-body font-semibold text-cv-text-primary transition-colors duration-fast",
-            "hover:bg-cv-bg-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
-            "disabled:cursor-not-allowed disabled:opacity-45",
-          )}
-        >
-          {loadingGoogle ? (
-            <span className="text-cv-text-secondary">Redirecting…</span>
-          ) : (
-            <>
-              <GoogleMark />
-              Continue with Google
-            </>
-          )}
-        </button>
+            <button
+              type="button"
+              onClick={handleGoogleLogin}
+              disabled={loadingGoogle}
+              className={cn(
+                "mt-5 flex h-11 w-full items-center justify-center gap-3 rounded-md border border-cv-border-strong bg-cv-bg-card text-body font-semibold text-cv-text-primary transition-colors duration-fast",
+                "hover:bg-cv-bg-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cv-accent",
+                "disabled:cursor-not-allowed disabled:opacity-45",
+              )}
+            >
+              {loadingGoogle ? (
+                <span className="text-cv-text-secondary">Redirecting…</span>
+              ) : (
+                <>
+                  <GoogleMark />
+                  Continue with Google
+                </>
+              )}
+            </button>
+          </>
+        )}
 
         <p className="mt-5 text-center text-caption text-cv-text-tertiary">
           By continuing, you agree to our{" "}

@@ -73,6 +73,15 @@ const nextConfig: NextConfig = {
   },
 };
 
+// Studio dev (NEXT_PUBLIC_AUTH_BACKEND=studio, `next dev` only): give the dev
+// server Cloudflare bindings from the dev-only wrangler config (local D1 file
+// in .wrangler/state). Production builds and the default mode skip this.
+if (process.env.NODE_ENV === "development" && process.env.NEXT_PUBLIC_AUTH_BACKEND === "studio") {
+  void import("@opennextjs/cloudflare").then(({ initOpenNextCloudflareForDev }) =>
+    initOpenNextCloudflareForDev({ configPath: "wrangler.studio-dev.jsonc", envFiles: [] }),
+  );
+}
+
 // Plugins are named by string so the config stays serializable for Turbopack.
 const withMDX = createMDX({
   options: {
