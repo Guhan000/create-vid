@@ -271,6 +271,127 @@ try {
     assert.equal(listed.find((p) => p.id === post).targets.length, 1);
     assert.equal((await userDb(d1, other).social.posts()).length, 0);
   });
+
+  // ------------------------------------------------------------ publishing worker on D1
+  {
+    const { createCipheriv, randomBytes } = await import("node:crypto");
+    const KEY = randomBytes(32).toString("base64");
+    const encrypt = (value) => {
+      const iv = randomBytes(12);
+      const cipher = createCipheriv("aes-256-gcm", Buffer.from(KEY, "base64"), iv);
+      const data = Buffer.concat([cipher.update(value, "utf8"), cipher.final()]);
+      return [iv, cipher.getAuthTag(), data].map((p) => p.toString("base64url")).join(".");
+    };
+    const W = (await loadScriptModule("workers/social-scheduler.ts")).default;
+    const sent = [];
+    const env = {
+      DB: d1, SOCIAL_POST_QUEUE: { send: async (m) => { sent.push(m); } },
+      SOCIAL_MEDIA_PUBLIC_BASE_URL: "https://media.test", SOCIAL_SCHEDULER_BATCH_SIZE: "25",
+      SOCIAL_TOKEN_ENCRYPTION_KEY: KEY, SOCIAL_MEDIA_BUCKET: { put: async () => {} },
+      INSTAGRAM_GRAPH_VERSION: "v24.0", FACEBOOK_GRAPH_VERSION: "v24.0",
+    };
+    const tick = async () => {
+      const work = [];
+      await W.scheduled({ scheduledTime: Date.parse("2026-12-04T10:05:00Z") }, env, { waitUntil: (p) => work.push(p) });
+      await Promise.all(work);
+    };
+    const deliver = async (body, attempts = 1) => {
+      const m = { body, attempts, acked: false, retried: false, ack() { this.acked = true; }, retry() { this.retried = true; } };
+      await W.queue({ messages: [m] }, env);
+      return m;
+    };
+    const past = new Date(Date.now() - 60_000).toISOString();
+    const realFetch = globalThis.fetch;
+
+    await test("worker on D1: due post is queued, uploaded to YouTube, and rolled up to published", async () => {
+      const u = await newUser();
+      const yt = crypto.randomUUID();
+      await run("insert into social_accounts (id, user_id, platform, platform_account_id, access_token_encrypted, expires_at, status) values (?, ?, 'youtube', 'chan', ?, ?, 'connected')",
+        yt, u, encrypt("yt-token"), new Date(Date.now() + 3600_000).toISOString());
+      const video = await legacyVideo(u, "videos/clip one.mp4");
+      const post = await SD.createScheduledPostD1(d1, u, { legacyVideoId: video, title: "Moon heist", description: "d", scheduledAt: when, youtubePrivacyStatus: "unlisted", targets: [{ platform: "youtube", socialAccountId: yt }] });
+      await run("update scheduled_posts set scheduled_at = ? where id = ?", past, post);
+
+      sent.length = 0;
+      await tick();
+      assert.equal(sent.length, 1);
+      assert.equal(sent[0].scheduledPostId, post);
+      assert.equal((await one("select status from scheduled_posts where id = ?", post)).status, "queued");
+
+      const calls = [];
+      globalThis.fetch = async (url, init = {}) => {
+        calls.push({ url: String(url), init });
+        if (String(url) === "https://media.test/videos/clip%20one.mp4") return new Response("abc", { headers: { "content-length": "3" } });
+        if (String(url).startsWith("https://www.googleapis.com/upload/")) return new Response(null, { status: 200, headers: { location: "https://upload.test/1" } });
+        if (String(url) === "https://upload.test/1") return new Response(JSON.stringify({ id: "yt123" }), { status: 200 });
+        throw new Error(`unexpected fetch ${url}`);
+      };
+      try {
+        const m = await deliver(sent[0]);
+        assert.ok(m.acked && !m.retried);
+      } finally {
+        globalThis.fetch = realFetch;
+      }
+      const init = calls.find((c) => c.url.startsWith("https://www.googleapis.com/upload/"));
+      assert.equal(init.init.headers.Authorization, "Bearer yt-token");
+      const meta = JSON.parse(init.init.body);
+      assert.equal(meta.snippet.title, "Moon heist");
+      assert.equal(meta.status.privacyStatus, "unlisted");
+      const t = await one("select status, external_url, attempt_count, metadata from scheduled_post_targets where scheduled_post_id = ?", post);
+      assert.equal(t.status, "published");
+      assert.equal(t.external_url, "https://www.youtube.com/watch?v=yt123");
+      assert.equal(t.attempt_count, 1);
+      assert.equal(JSON.parse(t.metadata).uploadedBy, "cloudflare-queue");
+      assert.equal((await one("select status from scheduled_posts where id = ?", post)).status, "published");
+      // A redelivered message for a published target does nothing.
+      const again = await deliver(sent[0]);
+      assert.ok(again.acked);
+    });
+
+    await test("worker on D1: failures retry, then fail the post; stalled uploads are re-queued", async () => {
+      const u = await newUser();
+      const yt = await account(u, "youtube", "needs_reauth");
+      await run("update social_accounts set status = 'connected' where id = ?", yt);
+      const post = await SD.createScheduledPostD1(d1, u, { legacyVideoId: await legacyVideo(u), title: "t", scheduledAt: when, youtubePrivacyStatus: "public", targets: [{ platform: "youtube", socialAccountId: yt }] });
+      await run("update scheduled_posts set scheduled_at = ? where id = ?", past, post);
+      await run("update social_accounts set status = 'needs_reauth' where id = ?", yt);
+      sent.length = 0;
+      await tick();
+      const body = sent.find((m) => m.scheduledPostId === post);
+      const first = await deliver(body, 1);
+      assert.ok(first.retried);
+      let t = await one("select status, error_message from scheduled_post_targets where scheduled_post_id = ?", post);
+      assert.equal(t.status, "queued");
+      assert.match(t.error_message, /needs reconnecting/);
+      await deliver(body, 4);
+      t = await one("select id, status from scheduled_post_targets where scheduled_post_id = ?", post);
+      assert.equal(t.status, "failed");
+      assert.equal((await one("select status from scheduled_posts where id = ?", post)).status, "failed");
+
+      // An upload that stopped mid-way goes back to pending and is dispatched again.
+      await run("update scheduled_post_targets set status = 'uploading', last_attempt_at = '2026-01-01T00:00:00.000Z' where id = ?", t.id);
+      await run("update scheduled_posts set status = 'scheduled' where id = ?", post);
+      sent.length = 0;
+      await tick();
+      t = await one("select status, error_message from scheduled_post_targets where id = ?", t.id);
+      assert.equal(t.status, "queued");
+      assert.ok(sent.some((m) => m.scheduledPostId === post));
+    });
+
+    await test("worker store on D1: JSON columns round-trip; unknown columns are refused", async () => {
+      const S = await loadScriptModule("workers/social-publish-store.ts");
+      const store = S.d1PublishStore(d1, "https://media.test");
+      const u = await newUser();
+      const id = await account(u, "youtube");
+      assert.equal((await store.updateAccount(id, { status: "needs_reauth", metadata: { a: 1 }, scopes: ["x"] })).error, null);
+      const a = await store.account(id);
+      assert.equal(a.status, "needs_reauth");
+      assert.deepEqual(a.metadata, { a: 1 });
+      assert.deepEqual(a.scopes, ["x"]);
+      assert.match((await store.updateAccount(id, { user_id: "someone-else" })).error.message, /not writable/);
+      assert.equal(await store.video("legacy:missing"), null);
+    });
+  }
 } finally {
   await proxy.dispose();
 }

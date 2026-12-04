@@ -115,7 +115,8 @@ test("dashboard exposes the five active platforms, keeps X dormant, and supports
 });
 
 test("Worker publishes all platforms with durable target state", async () => {
-  const worker = await read("workers/social-scheduler.ts");
+  // Database calls live in the store (Supabase and D1 backends); publishing in the worker.
+  const worker = (await read("workers/social-scheduler.ts")) + (await read("workers/social-publish-store.ts"));
   assert.match(worker, /message\.platform === "youtube"/);
   assert.match(worker, /message\.platform === "instagram"/);
   assert.match(worker, /message\.platform === "facebook"/);

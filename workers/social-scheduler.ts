@@ -1,10 +1,14 @@
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { SocialSchedulerEnv } from "./social-scheduler-env";
+import {
+  d1PublishStore,
+  supabasePublishStore,
+  type PublishPost,
+  type PublishStore,
+  type PublishVideo,
+} from "./social-publish-store";
 import type {
-  Database,
   FacebookTargetSettings,
   Json,
-  ScheduledPostRow,
   ScheduledPostTargetRow,
   SocialAccountRow,
   SocialPlatformId,
@@ -14,11 +18,20 @@ import type {
   ThreadsTargetSettings,
   XTargetSettings,
   YouTubeTargetSettings,
-  VideoGenerationRow,
   YouTubePrivacyStatus,
 } from "../lib/types/database";
 
-type Env = SocialSchedulerEnv;
+/**
+ * Prod (Classic) runs on Supabase. A Worker deployed with a `DB` binding
+ * (wrangler.social-scheduler-studio-dev.jsonc) runs on the Studio D1 instead.
+ */
+type Env = Omit<SocialSchedulerEnv, "SUPABASE_URL" | "SUPABASE_SERVICE_ROLE_KEY"> & {
+  SUPABASE_URL?: string;
+  SUPABASE_SERVICE_ROLE_KEY?: string;
+  DB?: D1Database;
+  /** Public base URL of the bucket holding rendered videos (the app's R2_PUBLIC_BASE_URL). D1 only. */
+  VIDEO_PUBLIC_BASE_URL?: string;
+};
 
 type Message<Body> = {
   body: Body;
@@ -51,16 +64,11 @@ type SocialPostQueueMessage = {
   enqueuedAt: string;
 };
 
-type DuePost = Pick<
-  ScheduledPostRow,
-  "id" | "user_id" | "video_generation_id" | "scheduled_at"
->;
-
 type LoadedPublishJob = {
-  post: ScheduledPostRow;
+  post: PublishPost;
   target: ScheduledPostTargetRow;
   account: SocialAccountRow;
-  video: VideoGenerationRow;
+  video: PublishVideo;
 };
 
 type YouTubeUploadResult = {
@@ -94,10 +102,12 @@ const MAX_ERROR_LENGTH = 2000;
 
 class RevokedGoogleAuthorizationError extends Error {}
 
-function supabase(env: Env): SupabaseClient<Database> {
-  return createClient<Database>(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
+function storeFor(env: Env): PublishStore {
+  if (env.DB) return d1PublishStore(env.DB, env.VIDEO_PUBLIC_BASE_URL || env.SOCIAL_MEDIA_PUBLIC_BASE_URL);
+  if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
+    throw new Error("Social scheduler needs a DB binding or Supabase credentials.");
+  }
+  return supabasePublishStore({ SUPABASE_URL: env.SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY: env.SUPABASE_SERVICE_ROLE_KEY });
 }
 
 function batchSize(env: Env): number {
@@ -234,19 +244,16 @@ async function requestRefreshedYouTubeToken(
 }
 
 async function refreshYouTubeToken(
-  client: SupabaseClient<Database>,
+  store: PublishStore,
   account: SocialAccountRow,
   env: Env,
 ): Promise<string> {
   const { accessToken, expiresAt } = await requestRefreshedYouTubeToken(account, env);
-  const { error } = await client
-    .from("social_accounts")
-    .update({
+  const { error } = await store.updateAccount(account.id, {
       access_token_encrypted: await encryptSecret(accessToken, env),
       expires_at: expiresAt,
       status: "connected",
-    })
-    .eq("id", account.id);
+    });
   if (error) {
     throw new Error(`Could not persist refreshed YouTube token: ${error.message}`);
   }
@@ -254,7 +261,7 @@ async function refreshYouTubeToken(
 }
 
 async function getValidYouTubeAccessToken(
-  client: SupabaseClient<Database>,
+  store: PublishStore,
   account: SocialAccountRow,
   env: Env,
 ): Promise<string> {
@@ -262,47 +269,15 @@ async function getValidYouTubeAccessToken(
   if (expiresAt > Date.now() + 60_000) {
     return decryptSecret(account.access_token_encrypted, env);
   }
-  return refreshYouTubeToken(client, account, env);
-}
-
-async function removeRevokedYouTubeAccount(
-  client: SupabaseClient<Database>,
-  account: SocialAccountRow,
-): Promise<void> {
-  const { error: targetError } = await client
-    .from("scheduled_post_targets")
-    .update({
-      social_account_id: null,
-      external_post_id: null,
-      external_url: null,
-      error_message: null,
-      metadata: {},
-    })
-    .eq("social_account_id", account.id)
-    .eq("user_id", account.user_id);
-  if (targetError) throw new Error(targetError.message);
-
-  const { error: accountError } = await client
-    .from("social_accounts")
-    .delete()
-    .eq("id", account.id);
-  if (accountError) throw new Error(accountError.message);
+  return refreshYouTubeToken(store, account, env);
 }
 
 async function recheckYouTubeAccounts(env: Env): Promise<void> {
-  const client = supabase(env);
+  const store = storeFor(env);
   const cutoff = new Date(Date.now() - ACCOUNT_RECHECK_INTERVAL_MS).toISOString();
-  const { data, error } = await client
-    .from("social_accounts")
-    .select("*")
-    .eq("platform", "youtube")
-    .in("status", ["connected", "needs_reauth"])
-    .lte("last_verified_at", cutoff)
-    .order("last_verified_at", { ascending: true })
-    .limit(100);
-  if (error) throw new Error(`Could not load YouTube accounts: ${error.message}`);
+  const accounts = await store.youtubeAccountsToRecheck(cutoff, 100);
 
-  for (const account of (data ?? []) as SocialAccountRow[]) {
+  for (const account of accounts) {
     try {
       const { accessToken, expiresAt } =
         await requestRefreshedYouTubeToken(account, env);
@@ -325,9 +300,7 @@ async function recheckYouTubeAccounts(env: Env): Promise<void> {
       const previousMetadata =
         account.metadata && typeof account.metadata === "object" &&
         !Array.isArray(account.metadata) ? account.metadata : {};
-      const { error: updateError } = await client
-        .from("social_accounts")
-        .update({
+      const { error: updateError } = await store.updateAccount(account.id, {
           access_token_encrypted: await encryptSecret(accessToken, env),
           expires_at: expiresAt,
           platform_account_id: profile.id,
@@ -339,12 +312,11 @@ async function recheckYouTubeAccounts(env: Env): Promise<void> {
             email: profile.email ?? null,
             picture: profile.picture ?? null,
           },
-        })
-        .eq("id", account.id);
+        });
       if (updateError) throw new Error(updateError.message);
     } catch (checkError) {
       if (checkError instanceof RevokedGoogleAuthorizationError) {
-        await removeRevokedYouTubeAccount(client, account);
+        await store.removeRevokedAccount(account);
       } else {
         console.error("Could not recheck a YouTube connection", {
           accountId: account.id,
@@ -544,7 +516,7 @@ function youtubeSettings(job: LoadedPublishJob): YouTubeTargetSettings {
 }
 
 async function getValidInstagramAccessToken(
-  client: SupabaseClient<Database>,
+  store: PublishStore,
   account: SocialAccountRow,
   env: Env,
 ): Promise<string> {
@@ -559,21 +531,21 @@ async function getValidInstagramAccessToken(
     | { access_token?: string; expires_in?: number; error?: { message?: string } }
     | null;
   if (!response.ok || !data?.access_token) {
-    await client.from("social_accounts").update({ status: "needs_reauth" }).eq("id", account.id);
+    await store.updateAccount(account.id, { status: "needs_reauth" });
     throw new Error(data?.error?.message || "Instagram account needs reconnecting.");
   }
-  const { error } = await client.from("social_accounts").update({
+  const { error } = await store.updateAccount(account.id, {
     access_token_encrypted: await encryptSecret(data.access_token, env),
     expires_at: data.expires_in ? new Date(Date.now() + data.expires_in * 1000).toISOString() : null,
     status: "connected",
     last_verified_at: new Date().toISOString(),
-  }).eq("id", account.id);
+  });
   if (error) throw new Error(`Could not persist refreshed Instagram token: ${error.message}`);
   return data.access_token;
 }
 
 async function getValidFacebookAccessToken(
-  client: SupabaseClient<Database>,
+  store: PublishStore,
   account: SocialAccountRow,
   env: Env,
 ): Promise<string> {
@@ -581,12 +553,12 @@ async function getValidFacebookAccessToken(
   if (!expiresAt || expiresAt > Date.now() + 60_000) {
     return decryptSecret(account.access_token_encrypted, env);
   }
-  await client.from("social_accounts").update({ status: "needs_reauth" }).eq("id", account.id);
+  await store.updateAccount(account.id, { status: "needs_reauth" });
   throw new Error("Facebook Page needs reconnecting.");
 }
 
 async function getValidThreadsAccessToken(
-  client: SupabaseClient<Database>,
+  store: PublishStore,
   account: SocialAccountRow,
   env: Env,
 ): Promise<string> {
@@ -604,21 +576,21 @@ async function getValidThreadsAccessToken(
     | { access_token?: string; expires_in?: number; error?: { message?: string } }
     | null;
   if (!response.ok || !data?.access_token) {
-    await client.from("social_accounts").update({ status: "needs_reauth" }).eq("id", account.id);
+    await store.updateAccount(account.id, { status: "needs_reauth" });
     throw new Error(data?.error?.message || "Threads account needs reconnecting.");
   }
-  const { error } = await client.from("social_accounts").update({
+  const { error } = await store.updateAccount(account.id, {
     access_token_encrypted: await encryptSecret(data.access_token, env),
     expires_at: data.expires_in ? new Date(Date.now() + data.expires_in * 1000).toISOString() : null,
     status: "connected",
     last_verified_at: new Date().toISOString(),
-  }).eq("id", account.id);
+  });
   if (error) throw new Error(`Could not persist refreshed Threads token: ${error.message}`);
   return data.access_token;
 }
 
 async function getValidTikTokAccessToken(
-  client: SupabaseClient<Database>,
+  store: PublishStore,
   account: SocialAccountRow,
   env: Env,
 ): Promise<string> {
@@ -640,14 +612,14 @@ async function getValidTikTokAccessToken(
         scope?: string; error?: string; error_description?: string }
     | null;
   if (!response.ok || !data?.access_token || !data.refresh_token) {
-    await client.from("social_accounts").update({ status: "needs_reauth" }).eq("id", account.id);
+    await store.updateAccount(account.id, { status: "needs_reauth" });
     throw new Error(data?.error_description || data?.error || "TikTok account needs reconnecting.");
   }
   const previousMetadata = jsonRecord(account.metadata);
   const previousRefreshExpiresAt = typeof previousMetadata.refreshExpiresAt === "string"
     ? previousMetadata.refreshExpiresAt
     : null;
-  const { error } = await client.from("social_accounts").update({
+  const { error } = await store.updateAccount(account.id, {
     access_token_encrypted: await encryptSecret(data.access_token, env),
     refresh_token_encrypted: await encryptSecret(data.refresh_token, env),
     expires_at: data.expires_in ? new Date(Date.now() + data.expires_in * 1000).toISOString() : null,
@@ -660,7 +632,7 @@ async function getValidTikTokAccessToken(
         ? new Date(Date.now() + data.refresh_expires_in * 1000).toISOString()
         : previousRefreshExpiresAt,
     },
-  }).eq("id", account.id);
+  });
   if (error) throw new Error(`Could not persist refreshed TikTok token: ${error.message}`);
   return data.access_token;
 }
@@ -670,7 +642,7 @@ function xBasicAuthorization(env: Env): string {
 }
 
 async function getValidXAccessToken(
-  client: SupabaseClient<Database>,
+  store: PublishStore,
   account: SocialAccountRow,
   env: Env,
 ): Promise<string> {
@@ -679,7 +651,7 @@ async function getValidXAccessToken(
     return decryptSecret(account.access_token_encrypted, env);
   }
   if (!account.refresh_token_encrypted) {
-    await client.from("social_accounts").update({ status: "needs_reauth" }).eq("id", account.id);
+    await store.updateAccount(account.id, { status: "needs_reauth" });
     throw new Error("X account needs reconnecting.");
   }
 
@@ -701,7 +673,7 @@ async function getValidXAccessToken(
   const refreshToken = typeof data.refresh_token === "string" ? data.refresh_token : currentRefreshToken;
   if (!response.ok || !accessToken) {
     if (response.status === 400 || response.status === 401) {
-      await client.from("social_accounts").update({ status: "needs_reauth" }).eq("id", account.id);
+      await store.updateAccount(account.id, { status: "needs_reauth" });
     }
     const detail = typeof data.error_description === "string" ? data.error_description
       : typeof data.error === "string" ? data.error
@@ -713,14 +685,14 @@ async function getValidXAccessToken(
   const scope = typeof data.scope === "string"
     ? data.scope.split(/\s+/).filter(Boolean)
     : account.scopes;
-  const { error } = await client.from("social_accounts").update({
+  const { error } = await store.updateAccount(account.id, {
     access_token_encrypted: await encryptSecret(accessToken, env),
     refresh_token_encrypted: await encryptSecret(refreshToken, env),
     expires_at: new Date(Date.now() + expiresIn * 1000).toISOString(),
     scopes: scope,
     status: "connected",
     last_verified_at: new Date().toISOString(),
-  }).eq("id", account.id);
+  });
   if (error) throw new Error(`Could not persist refreshed X token: ${error.message}`);
   return accessToken;
 }
@@ -742,9 +714,9 @@ async function ensurePublishableMedia(
     httpMetadata: { contentType: "video/mp4", cacheControl: "public, max-age=31536000, immutable" },
   });
   const publishableMediaUrl = `${base}/${key}`;
-  const { error } = await supabase(env).from("scheduled_post_targets").update({
+  const { error } = await storeFor(env).updateTarget(job.target.id, {
     metadata: { ...metadata, publishableMediaUrl },
-  }).eq("id", job.target.id);
+  });
   if (error) throw new Error(`Could not persist publishable media URL: ${error.message}`);
   return publishableMediaUrl;
 }
@@ -759,11 +731,11 @@ function isRejectedInstagramAiLabel(message: string | null): boolean {
 }
 
 async function publishToInstagram(
-  client: SupabaseClient<Database>,
+  store: PublishStore,
   job: LoadedPublishJob,
   env: Env,
 ): Promise<PublishResult> {
-  const accessToken = await getValidInstagramAccessToken(client, job.account, env);
+  const accessToken = await getValidInstagramAccessToken(store, job.account, env);
   const settings = instagramSettings(job.target);
   const metadata = jsonRecord(job.target.metadata);
   let containerId = typeof metadata.containerId === "string" ? metadata.containerId : null;
@@ -803,9 +775,9 @@ async function publishToInstagram(
     }
     if (!created.id) throw new Error(created.message || "Instagram container creation failed.");
     containerId = created.id;
-    const { error } = await client.from("scheduled_post_targets").update({
+    const { error } = await store.updateTarget(job.target.id, {
       metadata: { ...metadata, containerId, aiLabel },
-    }).eq("id", job.target.id);
+    });
     if (error) throw new Error(error.message);
   }
 
@@ -941,11 +913,11 @@ async function uploadFacebookVideoFromR2(input: {
 }
 
 async function publishToFacebook(
-  client: SupabaseClient<Database>,
+  store: PublishStore,
   job: LoadedPublishJob,
   env: Env,
 ): Promise<PublishResult> {
-  const accessToken = await getValidFacebookAccessToken(client, job.account, env);
+  const accessToken = await getValidFacebookAccessToken(store, job.account, env);
   const settings = facebookSettings(job.target);
   const version = env.FACEBOOK_GRAPH_VERSION ?? "v24.0";
   const metadata = jsonRecord(job.target.metadata);
@@ -1011,11 +983,11 @@ async function publishToFacebook(
     uploadUrl = data.upload_url;
     uploaded = false;
     finished = false;
-    const { error } = await client.from("scheduled_post_targets").update({
+    const { error } = await store.updateTarget(job.target.id, {
       metadata: { ...workingMetadata, facebookVideoId: videoId, facebookUploadUrl: uploadUrl,
         facebookSessionStartedAt: new Date().toISOString(), facebookUploadMode: "binary",
         facebookUploaded: false, facebookFinished: false },
-    }).eq("id", job.target.id);
+    });
     if (error) throw new Error(error.message);
   }
 
@@ -1043,11 +1015,11 @@ async function publishToFacebook(
       }
     }
     uploaded = true;
-    const { error } = await client.from("scheduled_post_targets").update({
+    const { error } = await store.updateTarget(job.target.id, {
       metadata: { ...workingMetadata, facebookVideoId: videoId, facebookUploadUrl: uploadUrl,
         facebookSessionStartedAt: new Date().toISOString(), facebookUploadMode: "binary",
         facebookUploaded: true, facebookFinished: false },
-    }).eq("id", job.target.id);
+    });
     if (error) throw new Error(error.message);
   }
 
@@ -1078,10 +1050,10 @@ async function publishToFacebook(
       }
     }
     finished = true;
-    const { error } = await client.from("scheduled_post_targets").update({
+    const { error } = await store.updateTarget(job.target.id, {
       metadata: { ...workingMetadata, facebookVideoId: videoId, facebookUploadUrl: uploadUrl,
         facebookUploadMode: "binary", facebookUploaded: true, facebookFinished: true },
-    }).eq("id", job.target.id);
+    });
     if (error) throw new Error(error.message);
   }
 
@@ -1106,11 +1078,11 @@ async function publishToFacebook(
 }
 
 async function publishToThreads(
-  client: SupabaseClient<Database>,
+  store: PublishStore,
   job: LoadedPublishJob,
   env: Env,
 ): Promise<PublishResult> {
-  const accessToken = await getValidThreadsAccessToken(client, job.account, env);
+  const accessToken = await getValidThreadsAccessToken(store, job.account, env);
   const settings = threadsSettings(job.target);
   const metadata = jsonRecord(job.target.metadata);
   const existingPublishedId = typeof metadata.threadsPublishedId === "string"
@@ -1135,9 +1107,9 @@ async function publishToThreads(
       | null;
     if (!response.ok || !data?.id) throw new Error(data?.error?.message || "Threads container creation failed.");
     containerId = data.id;
-    const { error } = await client.from("scheduled_post_targets").update({
+    const { error } = await store.updateTarget(job.target.id, {
       metadata: { ...metadata, threadsContainerId: containerId },
-    }).eq("id", job.target.id);
+    });
     if (error) throw new Error(error.message);
   }
 
@@ -1174,10 +1146,10 @@ async function publishToThreads(
   permalinkUrl.searchParams.set("access_token", accessToken);
   const permalinkResponse = await fetch(permalinkUrl, { cache: "no-store" });
   const permalink = await permalinkResponse.json().catch(() => null) as { permalink?: string } | null;
-  const { error: persistError } = await client.from("scheduled_post_targets").update({
+  const { error: persistError } = await store.updateTarget(job.target.id, {
     metadata: { ...metadata, threadsContainerId: containerId, threadsPublishedId: published.id,
       threadsPermalink: permalink?.permalink ?? null },
-  }).eq("id", job.target.id);
+  });
   if (persistError) throw new Error(persistError.message);
   return { externalPostId: published.id, externalUrl: permalink?.permalink ?? null,
     metadata: { ...metadata, threadsContainerId: containerId, threadsPublishedId: published.id,
@@ -1185,11 +1157,11 @@ async function publishToThreads(
 }
 
 async function publishToTikTok(
-  client: SupabaseClient<Database>,
+  store: PublishStore,
   job: LoadedPublishJob,
   env: Env,
 ): Promise<PublishResult> {
-  const accessToken = await getValidTikTokAccessToken(client, job.account, env);
+  const accessToken = await getValidTikTokAccessToken(store, job.account, env);
   const settings = tiktokSettings(job.target);
   if (!settings.consentedAt) throw new Error("TikTok publishing consent is missing.");
   const creatorResponse = await fetch(`${TIKTOK_API_URL}/post/publish/creator_info/query/`, {
@@ -1237,9 +1209,9 @@ async function publishToTikTok(
       throw new Error(payload?.error?.message || payload?.error?.code || "TikTok post initialization failed.");
     }
     publishId = payload.data.publish_id;
-    const { error } = await client.from("scheduled_post_targets").update({
+    const { error } = await store.updateTarget(job.target.id, {
       metadata: { ...metadata, publishId, creatorUsername: creator.creator_username ?? null },
-    }).eq("id", job.target.id);
+    });
     if (error) throw new Error(error.message);
   }
 
@@ -1438,11 +1410,11 @@ async function finalizeXMediaUpload(
 }
 
 async function publishToX(
-  client: SupabaseClient<Database>,
+  store: PublishStore,
   job: LoadedPublishJob,
   env: Env,
 ): Promise<PublishResult> {
-  const accessToken = await getValidXAccessToken(client, job.account, env);
+  const accessToken = await getValidXAccessToken(store, job.account, env);
   const settings = xSettings(job.target);
   const metadata = jsonRecord(job.target.metadata);
   const username = typeof jsonRecord(job.account.metadata).username === "string"
@@ -1493,9 +1465,9 @@ async function publishToX(
       xMediaExpiresAt: new Date(Date.now() + initialized.expiresAfterSecs * 1000).toISOString(),
       xMediaReady: mediaReady,
     };
-    const { error } = await client.from("scheduled_post_targets").update({
+    const { error } = await store.updateTarget(job.target.id, {
       metadata: workingMetadata as Json,
-    }).eq("id", job.target.id);
+    });
     if (error) throw new Error(`Could not persist the X media upload: ${error.message}`);
   }
 
@@ -1504,20 +1476,20 @@ async function publishToX(
       await waitForXMedia(accessToken, mediaId);
       mediaReady = true;
       workingMetadata = { ...workingMetadata, xMediaReady: true };
-      const { error } = await client.from("scheduled_post_targets").update({
+      const { error } = await store.updateTarget(job.target.id, {
         metadata: workingMetadata as Json,
-      }).eq("id", job.target.id);
+      });
       if (error) throw new Error(`Could not persist X media readiness: ${error.message}`);
     } catch (error) {
       if (!errorMessage(error).includes("still processing")) {
-        await client.from("scheduled_post_targets").update({
+        await store.updateTarget(job.target.id, {
           metadata: {
             ...workingMetadata,
             xMediaId: null,
             xMediaExpiresAt: null,
             xMediaReady: false,
           } as Json,
-        }).eq("id", job.target.id);
+        });
       }
       throw error;
     }
@@ -1553,99 +1525,81 @@ async function publishToX(
     xPostId: postId,
     uploadedBy: "cloudflare-queue",
   } satisfies Record<string, unknown>;
-  const { error: persistError } = await client.from("scheduled_post_targets").update({
+  const { error: persistError } = await store.updateTarget(job.target.id, {
     metadata: finalMetadata as Json,
-  }).eq("id", job.target.id);
+  });
   if (persistError) throw new Error(`Could not persist the published X post: ${persistError.message}`);
   return { externalPostId: postId, externalUrl, metadata: finalMetadata as Json };
 }
 
 async function markTargetFailed(
-  client: SupabaseClient<Database>,
+  store: PublishStore,
   message: SocialPostQueueMessage,
   error: string,
 ): Promise<void> {
   const safeError = error.slice(0, MAX_ERROR_LENGTH);
-  await client.from("scheduled_post_targets").update({ status: "failed", error_message: safeError }).eq("id", message.targetId);
-  await client.rpc("recompute_scheduled_post_status", { p_scheduled_post_id: message.scheduledPostId });
+  await store.updateTarget(message.targetId, { status: "failed", error_message: safeError });
+  await store.recompute(message.scheduledPostId);
 }
 
 async function markTargetForRetry(
-  client: SupabaseClient<Database>,
+  store: PublishStore,
   message: SocialPostQueueMessage,
   error: string,
 ): Promise<void> {
-  await client.from("scheduled_post_targets").update({
+  await store.updateTarget(message.targetId, {
     status: "queued",
     error_message: error.slice(0, MAX_ERROR_LENGTH),
-  }).eq("id", message.targetId);
-  await client.rpc("recompute_scheduled_post_status", { p_scheduled_post_id: message.scheduledPostId });
+  });
+  await store.recompute(message.scheduledPostId);
 }
 
 async function recoverStaleTargets(env: Env): Promise<void> {
-  const client = supabase(env);
+  const store = storeFor(env);
   const cutoff = new Date(Date.now() - STALE_PUBLISH_ATTEMPT_MS).toISOString();
-  const { data, error } = await client.from("scheduled_post_targets").update({
-    status: "pending",
-    error_message: "A previous publishing attempt stopped unexpectedly and was queued again.",
-  }).eq("status", "uploading")
-    .or(`last_attempt_at.is.null,last_attempt_at.lt.${cutoff}`)
-    .select("scheduled_post_id");
-  if (error) throw new Error(`Could not recover stale publish attempts: ${error.message}`);
-  const postIds = Array.from(new Set((data ?? []).map((target) => target.scheduled_post_id)));
-  await Promise.all(postIds.map((postId) => client.rpc("recompute_scheduled_post_status", {
-    p_scheduled_post_id: postId,
-  })));
+  const postIds = await store.recoverStaleTargets(
+    cutoff,
+    "A previous publishing attempt stopped unexpectedly and was queued again.",
+  );
+  await Promise.all(postIds.map((postId) => store.recompute(postId)));
 }
 
 async function dispatchDuePosts(env: Env): Promise<void> {
-  const client = supabase(env);
+  const store = storeFor(env);
   const now = new Date().toISOString();
-  const { data: duePosts, error } = await client
-    .from("scheduled_posts")
-    .select("id, user_id, video_generation_id, scheduled_at")
-    .eq("status", "scheduled")
-    .lte("scheduled_at", now)
-    .order("scheduled_at", { ascending: true })
-    .limit(batchSize(env));
-  if (error) {
-    throw new Error(`Could not fetch due scheduled posts: ${error.message}`);
-  }
+  const duePosts = await store.duePosts(now, batchSize(env));
 
-  for (const post of (duePosts ?? []) as DuePost[]) {
-    const { data: targets, error: targetError } = await client.from("scheduled_post_targets")
-      .select("id, platform").eq("scheduled_post_id", post.id).eq("status", "pending");
-    if (targetError) throw new Error(`Could not load publish targets: ${targetError.message}`);
-    for (const target of targets ?? []) {
-      const { data: claimed, error: claimError } = await client.from("scheduled_post_targets")
-        .update({ status: "queued", error_message: null })
-        .eq("id", target.id).eq("status", "pending").select("id").maybeSingle();
-      if (claimError || !claimed) continue;
+  for (const post of duePosts) {
+    const targets = await store.pendingTargets(post.id);
+    for (const target of targets) {
+      const claimed = await store.claimTarget(target.id, ["pending"], { status: "queued", error_message: null })
+        .catch(() => false);
+      if (!claimed) continue;
       try {
         await env.SOCIAL_POST_QUEUE.send({
           scheduledPostId: post.id,
           targetId: target.id,
-          platform: target.platform as SocialPlatformId,
+          platform: target.platform,
           enqueuedAt: new Date().toISOString(),
         });
       } catch (queueError) {
-        await client.from("scheduled_post_targets").update({
+        await store.updateTarget(target.id, {
           status: "pending",
           error_message: errorMessage(queueError).slice(0, MAX_ERROR_LENGTH),
-        }).eq("id", target.id);
+        });
       }
     }
-    await client.rpc("recompute_scheduled_post_status", { p_scheduled_post_id: post.id });
+    await store.recompute(post.id);
   }
 }
 
 async function loadPublishJob(
-  client: SupabaseClient<Database>,
+  store: PublishStore,
   message: SocialPostQueueMessage,
 ): Promise<LoadedPublishJob | null> {
-  const [{ data: post }, { data: target }] = await Promise.all([
-    client.from("scheduled_posts").select("*").eq("id", message.scheduledPostId).single(),
-    client.from("scheduled_post_targets").select("*").eq("id", message.targetId).single(),
+  const [post, target] = await Promise.all([
+    store.post(message.scheduledPostId),
+    store.target(message.targetId),
   ]);
   if (!post || !target) {
     throw new Error("Scheduled post was not found.");
@@ -1660,9 +1614,9 @@ async function loadPublishJob(
     throw new Error("Scheduled post target is invalid.");
   }
 
-  const [{ data: account }, { data: video }] = await Promise.all([
-    client.from("social_accounts").select("*").eq("id", target.social_account_id ?? "").single(),
-    client.from("video_generations").select("*").eq("id", post.video_generation_id).single(),
+  const [account, video] = await Promise.all([
+    store.account(target.social_account_id ?? ""),
+    store.video(post.videoRef),
   ]);
   if (!account || account.status !== "connected" || account.platform !== target.platform) {
     throw new Error(`${target.platform} account needs reconnecting.`);
@@ -1671,40 +1625,29 @@ async function loadPublishJob(
     throw new Error("Scheduled video is not ready to upload.");
   }
 
-  return {
-    post: post as ScheduledPostRow,
-    target: target as ScheduledPostTargetRow,
-    account: account as SocialAccountRow,
-    video: video as VideoGenerationRow,
-  };
+  return { post, target, account, video };
 }
 
 async function publishQueuedPost(env: Env, message: SocialPostQueueMessage): Promise<void> {
-  const client = supabase(env);
-  const loaded = await loadPublishJob(client, message);
+  const store = storeFor(env);
+  const loaded = await loadPublishJob(store, message);
   if (!loaded) {
     return;
   }
 
-  const { data: targetClaimed, error: targetClaimError } = await client
-    .from("scheduled_post_targets")
-    .update({
-      status: "uploading",
-      error_message: null,
-      attempt_count: loaded.target.attempt_count + 1,
-      last_attempt_at: new Date().toISOString(),
-    })
-    .eq("id", loaded.target.id)
-    .in("status", ["queued", "failed"])
-    .select("id").maybeSingle();
-  if (targetClaimError) throw new Error(targetClaimError.message);
+  const targetClaimed = await store.claimTarget(loaded.target.id, ["queued", "failed"], {
+    status: "uploading",
+    error_message: null,
+    attempt_count: loaded.target.attempt_count + 1,
+    last_attempt_at: new Date().toISOString(),
+  });
   if (!targetClaimed) return;
-  await client.rpc("recompute_scheduled_post_status", { p_scheduled_post_id: loaded.post.id });
+  await store.recompute(loaded.post.id);
 
   let result: PublishResult;
   if (message.platform === "youtube") {
     const settings = youtubeSettings(loaded);
-    const accessToken = await getValidYouTubeAccessToken(client, loaded.account, env);
+    const accessToken = await getValidYouTubeAccessToken(store, loaded.account, env);
     const uploadResult = await uploadVideoToYouTube({
       accessToken,
       videoUrl: loaded.video.video_url!,
@@ -1715,31 +1658,31 @@ async function publishQueuedPost(env: Env, message: SocialPostQueueMessage): Pro
     result = { externalPostId: uploadResult.videoId, externalUrl: uploadResult.videoUrl,
       metadata: { uploadedBy: "cloudflare-queue" } };
   } else if (message.platform === "instagram") {
-    result = await publishToInstagram(client, loaded, env);
+    result = await publishToInstagram(store, loaded, env);
   } else if (message.platform === "facebook") {
-    result = await publishToFacebook(client, loaded, env);
+    result = await publishToFacebook(store, loaded, env);
   } else if (message.platform === "threads") {
-    result = await publishToThreads(client, loaded, env);
+    result = await publishToThreads(store, loaded, env);
   } else if (message.platform === "tiktok") {
-    result = await publishToTikTok(client, loaded, env);
+    result = await publishToTikTok(store, loaded, env);
   } else if (message.platform === "x") {
-    result = await publishToX(client, loaded, env);
+    result = await publishToX(store, loaded, env);
   } else {
     const unsupported: never = message.platform;
     throw new Error(`Unsupported social platform: ${String(unsupported)}`);
   }
 
   const publishedAt = new Date().toISOString();
-  const { error: updateError } = await client.from("scheduled_post_targets").update({
+  const { error: updateError } = await store.updateTarget(loaded.target.id, {
     status: "published",
     external_post_id: result.externalPostId,
     external_url: result.externalUrl,
     error_message: null,
     metadata: result.metadata,
     published_at: publishedAt,
-  }).eq("id", loaded.target.id);
+  });
   if (updateError) throw new Error(updateError.message);
-  await client.rpc("recompute_scheduled_post_status", { p_scheduled_post_id: loaded.post.id });
+  await store.recompute(loaded.post.id);
 }
 
 export default {
@@ -1756,7 +1699,7 @@ export default {
   async queue(batch, env) {
     await Promise.all(
       batch.messages.map(async (message) => {
-        const client = supabase(env);
+        const store = storeFor(env);
         try {
           await publishQueuedPost(env, message.body);
           message.ack();
@@ -1766,10 +1709,10 @@ export default {
             scheduledPostId: message.body.scheduledPostId, targetId: message.body.targetId,
             attempt: message.attempts, error: failure.slice(0, MAX_ERROR_LENGTH) }));
           if (message.attempts < MAX_QUEUE_ATTEMPTS) {
-            await markTargetForRetry(client, message.body, failure);
+            await markTargetForRetry(store, message.body, failure);
             message.retry();
           } else {
-            await markTargetFailed(client, message.body, failure);
+            await markTargetFailed(store, message.body, failure);
             // Exceeding max_retries routes the failed message to the configured DLQ.
             message.retry();
           }

@@ -1,0 +1,57 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  // Studio DEV publishing Worker: the same code as the prod social scheduler
+  // (workers/social-scheduler.ts), run against the dev D1. The DB binding
+  // switches it from Supabase to D1. Its own name and queues, so it never
+  // touches prod posts or the prod Worker (wrangler.social-scheduler.jsonc).
+  // Setup and deploy (owner): docs/studio/environments.md, "Dev publishing Worker".
+  "name": "creatvid-social-scheduler-dev",
+  "main": "workers/social-scheduler.ts",
+  "compatibility_date": "2026-10-13",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "triggers": { "crons": ["* * * * *"] },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "creatvid-dev",
+      "database_id": "1f2ef982-4921-429a-b721-a40197964443",
+      "migrations_dir": "db/migrations"
+    }
+  ],
+  "queues": {
+    "producers": [{ "binding": "SOCIAL_POST_QUEUE", "queue": "creatvid-social-posts-dev" }],
+    "consumers": [
+      {
+        "queue": "creatvid-social-posts-dev",
+        "max_batch_size": 5,
+        "max_batch_timeout": 30,
+        "max_retries": 3,
+        "retry_delay": 60,
+        "dead_letter_queue": "creatvid-social-posts-dev-dlq"
+      }
+    ]
+  },
+  // Only written when a video is not already under SOCIAL_MEDIA_PUBLIC_BASE_URL
+  // (then a copy goes to social-publish/<user>/<video>.mp4).
+  "r2_buckets": [{ "binding": "SOCIAL_MEDIA_BUCKET", "bucket_name": "creat-vid1" }],
+  "secrets": {
+    "required": [
+      "SOCIAL_TOKEN_ENCRYPTION_KEY",
+      "YOUTUBE_CLIENT_ID",
+      "YOUTUBE_CLIENT_SECRET",
+      "TIKTOK_CLIENT_KEY",
+      "TIKTOK_CLIENT_SECRET"
+    ]
+  },
+  "observability": { "enabled": true, "head_sampling_rate": 1 },
+  "vars": {
+    "SOCIAL_SCHEDULER_BATCH_SIZE": "25",
+    "SOCIAL_MEDIA_PUBLIC_BASE_URL": "https://media.creatvid.com",
+    // Must equal the dev app's R2_PUBLIC_BASE_URL: stored video keys become URLs under it.
+    "VIDEO_PUBLIC_BASE_URL": "https://media.creatvid.com",
+    "INSTAGRAM_GRAPH_VERSION": "v24.0",
+    "FACEBOOK_GRAPH_VERSION": "v24.0"
+  }
+}

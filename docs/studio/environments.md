@@ -34,6 +34,32 @@ npm run studio:db:migrate:dev                    # apply migrations to remote cr
 
 Wrangler is a project dependency: use `npx wrangler …` (or the npm scripts), not a global `wrangler`.
 
+## Dev publishing Worker
+
+Scheduled posts made on the Studio app (`/schedule`) are published by `creatvid-social-scheduler-dev`. It runs the same code as the prod scheduler (`workers/social-scheduler.ts`), with a `DB` binding that makes it read and write the dev D1 instead of Supabase. Config: `wrangler.social-scheduler-studio-dev.jsonc`. It has its own queues, so it never picks up prod posts. The prod Worker (`wrangler.social-scheduler.jsonc`, no `DB` binding) keeps using Supabase.
+
+One-time setup (owner):
+
+```bash
+npx wrangler queues create creatvid-social-posts-dev
+npx wrangler queues create creatvid-social-posts-dev-dlq
+# Same values as the dev app's .env.local (the key must match, or stored tokens can't be read):
+npx wrangler secret put SOCIAL_TOKEN_ENCRYPTION_KEY -c wrangler.social-scheduler-studio-dev.jsonc
+npx wrangler secret put YOUTUBE_CLIENT_ID -c wrangler.social-scheduler-studio-dev.jsonc
+npx wrangler secret put YOUTUBE_CLIENT_SECRET -c wrangler.social-scheduler-studio-dev.jsonc
+npx wrangler secret put TIKTOK_CLIENT_KEY -c wrangler.social-scheduler-studio-dev.jsonc
+npx wrangler secret put TIKTOK_CLIENT_SECRET -c wrangler.social-scheduler-studio-dev.jsonc
+```
+
+Check that `VIDEO_PUBLIC_BASE_URL` in the config equals the dev app's `R2_PUBLIC_BASE_URL`, then deploy:
+
+```bash
+npx wrangler deploy -c wrangler.social-scheduler-studio-dev.jsonc
+npx wrangler tail creatvid-social-scheduler-dev   # watch a post go out
+```
+
+It runs every minute. Due posts are queued, then the queue consumer uploads each channel. To stop dev publishing: `npx wrangler delete creatvid-social-scheduler-dev`. At cutover (M4) the prod scheduler gets the prod `DB` binding the same way.
+
 ## Schema rules
 
 - **Source of truth:** `lib/db/schema/*.ts` (Drizzle). Migrations are generated into `db/migrations/` and never edited by hand after they've been applied to dev.
