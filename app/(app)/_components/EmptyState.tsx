@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Icon } from "@phosphor-icons/react";
 import { btnPrimary } from "./ui";
+import { cn } from "@/lib/utils";
 
 /** Empty screen: a filled icon, a title, one line and an optional next step. */
 export function EmptyState({ icon: I, title, line, action }: { icon: Icon; title: string; line?: string; action?: { href: string; label: string } }) {
@@ -12,7 +13,7 @@ export function EmptyState({ icon: I, title, line, action }: { icon: Icon; title
         {line ? <p className="text-[15px] leading-relaxed text-st-text-2 [text-wrap:pretty]">{line}</p> : null}
       </div>
       {action ? (
-        <Link href={action.href} className={`${btnPrimary} mt-1`}>
+        <Link href={action.href} className={cn(btnPrimary, `mt-1`)}>
           {action.label}
         </Link>
       ) : null}

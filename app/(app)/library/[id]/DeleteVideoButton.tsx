@@ -5,6 +5,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { Trash } from "@phosphor-icons/react";
 import { deleteLibraryVideo } from "../actions";
 import { btnGhost, btnIcon } from "../../_components/ui";
+import { cn } from "@/lib/utils";
 
 export function DeleteVideoButton({ id }: { id: string }) {
   const [open, setOpen] = useState(false);
@@ -16,7 +17,7 @@ export function DeleteVideoButton({ id }: { id: string }) {
         <button
           type="button"
           aria-label="Delete"
-          className={`${btnIcon} hover:text-st-danger`}
+          className={cn(btnIcon, `hover:text-st-danger`)}
         >
           <Trash size={17} weight="fill" />
         </button>

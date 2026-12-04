@@ -5,6 +5,7 @@ import { ArrowLeft, CalendarPlus, CaretDown, DownloadSimple } from "@phosphor-ic
 import { block, btnGhost, btnPrimary, btnSecondary, pageWrap } from "../../_components/ui";
 import { familyLabel, formatDuration } from "@/lib/studio/labels";
 import { DeleteVideoButton } from "./DeleteVideoButton";
+import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Video" };
 
@@ -40,7 +41,7 @@ export default async function LibraryVideoPage({ params }: { params: Promise<{ i
 
   return (
     <div className={`${pageWrap} gap-6`}>
-      <Link href="/library" className={`${btnGhost} -ml-3 h-9 w-fit px-3 text-[13px]`}>
+      <Link href="/library" className={cn(btnGhost, `-ml-3 h-9 w-fit px-3 text-[13px]`)}>
         <ArrowLeft size={15} weight="bold" />
         Library
       </Link>
@@ -75,13 +76,13 @@ export default async function LibraryVideoPage({ params }: { params: Promise<{ i
 
           <div className="flex flex-wrap gap-2">
             {src ? (
-              <a href={src} download={fileName(title, video.id)} className={`${btnPrimary} flex-1`}>
+              <a href={src} download={fileName(title, video.id)} className={cn(btnPrimary, `flex-1`)}>
                 <DownloadSimple size={17} weight="bold" />
                 Download
               </a>
             ) : null}
             {src ? (
-              <Link href={`/schedule?video=${video.id}`} className={`${btnSecondary} flex-1`}>
+              <Link href={`/schedule?video=${video.id}`} className={cn(btnSecondary, `flex-1`)}>
                 <CalendarPlus size={17} weight="fill" />
                 Schedule
               </Link>

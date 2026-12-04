@@ -1,12 +1,13 @@
+import { connectingUser, findSocialAccount, saveSocialAccount, scheduleReturnUrl, signInUrl } from "@/lib/social/account-store";
 import { encryptSecret } from "@/lib/social/encryption";
 import { exchangeFacebookCode, fetchFacebookPages } from "@/lib/social/facebook";
 import { isSocialPlatformEnabled } from "@/lib/social/platforms";
-import { createClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
 
-function scheduleUrl(path = "/dashboard/schedule-post"): URL {
-  const resolvedPath = path.startsWith("?") ? `/dashboard/schedule-post${path}` : path;
-  return new URL(resolvedPath, process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000");
+/** "?connect=…" back to the schedule screen; "/" means sign in. */
+function scheduleUrl(path = ""): URL {
+  if (path === "/") return signInUrl();
+  return scheduleReturnUrl(path.replace(/^\/dashboard\/schedule-post/, ""));
 }
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
@@ -19,8 +20,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   if (!code || !state || !expectedState || state !== expectedState) {
     return NextResponse.redirect(scheduleUrl("?connect=failed&reason=invalid_state"));
   }
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await connectingUser();
   if (!user) return NextResponse.redirect(scheduleUrl("/"));
   if (!isSocialPlatformEnabled("facebook", user.id)) return NextResponse.redirect(scheduleUrl("?connect=disabled"));
 
@@ -30,10 +30,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     if (pages.length === 0) throw new Error("No Facebook Page with publishing access was found.");
     const expiresAt = token.expires_in ? new Date(Date.now() + token.expires_in * 1000).toISOString() : null;
     for (const page of pages) {
-      const { data: existing } = await supabase.from("social_accounts").select("id")
-        .eq("user_id", user.id).eq("platform", "facebook").eq("platform_account_id", page.id).maybeSingle();
+      const existing = await findSocialAccount(user.id, "facebook", page.id);
       const payload = {
-        user_id: user.id,
         platform: "facebook" as const,
         platform_account_id: page.id,
         display_name: page.name,
@@ -45,10 +43,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
         last_verified_at: new Date().toISOString(),
         metadata: { picture: page.picture, tasks: page.tasks },
       };
-      const result = existing?.id
-        ? await supabase.from("social_accounts").update(payload).eq("id", existing.id)
-        : await supabase.from("social_accounts").insert(payload);
-      if (result.error) throw new Error(result.error.message);
+      await saveSocialAccount(user.id, existing?.id ?? null, payload);
     }
     const response = NextResponse.redirect(scheduleUrl("?connect=facebook_ok"));
     response.cookies.delete("cv_facebook_oauth_state");

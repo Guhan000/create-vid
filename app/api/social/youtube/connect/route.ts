@@ -1,16 +1,13 @@
+import { connectingUser, scheduleReturnUrl, signInUrl } from "@/lib/social/account-store";
+import { isSocialPlatformEnabled } from "@/lib/social/platforms";
 import { buildYouTubeAuthUrl } from "@/lib/social/youtube";
-import { createClient } from "@/lib/supabase/server";
 import { randomBytes } from "crypto";
 import { NextResponse } from "next/server";
 
 export async function GET(): Promise<NextResponse> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
-    return NextResponse.redirect(new URL("/", process.env.NEXT_PUBLIC_APP_URL));
-  }
+  const user = await connectingUser();
+  if (!user) return NextResponse.redirect(signInUrl());
+  if (!isSocialPlatformEnabled("youtube", user.id)) return NextResponse.redirect(scheduleReturnUrl("?connect=disabled"));
 
   const state = randomBytes(24).toString("base64url");
   const response = NextResponse.redirect(buildYouTubeAuthUrl(state));

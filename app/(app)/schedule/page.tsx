@@ -1,9 +1,77 @@
 import type { Metadata } from "next";
-import { CalendarDots } from "@phosphor-icons/react/dist/ssr";
-import { EmptyState } from "../_components/EmptyState";
+import type { SocialPlatformId } from "@/lib/types/database";
+import { ScheduleView } from "./ScheduleView";
+import type { ScheduleData } from "./types";
 
 export const metadata: Metadata = { title: "Schedule" };
 
-export default function Page() {
-  return <EmptyState icon={CalendarDots} title="Schedule" line="Connect your channels and plan posts across the week." />;
+type Search = Promise<{ connect?: string; reason?: string; video?: string }>;
+
+const NAMES: Record<string, string> = { youtube: "YouTube", tiktok: "TikTok", instagram: "Instagram", facebook: "Facebook", threads: "Threads" };
+
+/** "?connect=…" from the OAuth callbacks, as a one-line notice. */
+function connectNotice(connect?: string, reason?: string): { tone: "good" | "bad"; text: string } | null {
+  if (!connect) return null;
+  if (connect === "ok") return { tone: "good", text: "YouTube connected." };
+  if (connect.endsWith("_ok")) return { tone: "good", text: `${NAMES[connect.slice(0, -3)] ?? "Channel"} connected.` };
+  if (connect === "disabled") return { tone: "bad", text: "That platform isn't available on your account yet." };
+  const why = reason && reason !== "invalid_state" ? reason.slice(0, 200) : "The sign-in window expired or was closed. Try again.";
+  return { tone: "bad", text: `Couldn't connect. ${why}` };
+}
+
+const str = (v: unknown) => (typeof v === "string" && v ? v : null);
+
+export default async function SchedulePage({ searchParams }: { searchParams: Search }) {
+  const { connect, reason, video } = await searchParams;
+  const [{ requireStudioUser }, { getStudioD1 }, { userDb }, { r2PublicUrl }, { socialPlatformAvailability }] = await Promise.all([
+    import("@/lib/auth/session"),
+    import("@/lib/db/runtime"),
+    import("@/lib/db"),
+    import("@/lib/studio/media"),
+    import("@/lib/social/platforms"),
+  ]);
+  const user = await requireStudioUser("/schedule");
+  const db = userDb(await getStudioD1(), user.id);
+  const [accounts, videos, posts] = await Promise.all([db.social.accounts(), db.legacyVideos.latest(60), db.social.posts(300)]);
+
+  const names = new Map(accounts.map((a) => [a.id, a.displayName]));
+  const data: ScheduleData = {
+    accounts: accounts.map((a) => ({
+      id: a.id,
+      platform: a.platform as SocialPlatformId,
+      name: a.displayName || str(a.metadata?.email) || "Account",
+      picture: str(a.metadata?.picture),
+      status: a.status as ScheduleData["accounts"][number]["status"],
+      connectedAt: a.createdAt,
+    })),
+    availability: socialPlatformAvailability(user.id),
+    videos: videos.flatMap((v) => {
+      const src = r2PublicUrl(v.videoKey);
+      if (!src) return [];
+      const title = v.title?.trim() || v.prompt.split("\n")[0]?.slice(0, 80) || "Untitled";
+      return [{ id: v.id, title, src, aspect: v.aspect, durationSecs: v.durationSeconds, createdAt: v.createdAt }];
+    }),
+    posts: posts.map((p) => ({
+      id: p.id,
+      videoId: p.legacyVideoId,
+      title: p.title,
+      description: p.description,
+      scheduledAt: p.scheduledAt,
+      timezone: p.timezone,
+      status: p.status as ScheduleData["posts"][number]["status"],
+      errorMessage: p.errorMessage,
+      publishedAt: p.publishedAt,
+      targets: p.targets.map((t) => ({
+        id: t.id,
+        platform: t.platform as SocialPlatformId,
+        status: t.status as ScheduleData["posts"][number]["targets"][number]["status"],
+        accountName: t.socialAccountId ? (names.get(t.socialAccountId) ?? null) : null,
+        externalUrl: t.externalUrl,
+        errorMessage: t.errorMessage,
+        publishedAt: t.publishedAt,
+      })),
+    })),
+  };
+
+  return <ScheduleView data={data} notice={connectNotice(connect, reason)} openVideoId={video && data.videos.some((v) => v.id === video) ? video : null} />;
 }

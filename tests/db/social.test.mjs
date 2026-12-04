@@ -212,6 +212,65 @@ try {
     assert.equal(a.credit_period_id, null);
     assert.equal((await C.refreshDueStudioCredits(d1, new Date("2026-12-05T00:00:00Z"))).processed, 0);
   });
+
+  // ------------------------------------------------------------ app schedule screen (userDb().social)
+  const { userDb } = await loadScriptModule("lib/db/index.ts");
+  const SD = await loadScriptModule("lib/social/schedule-d1.ts");
+  const when = "2027-01-10T15:00:00.000Z";
+
+  await test("social scope: save updates the same provider account; other users can't see it", async () => {
+    const u = await newUser(), other = await newUser();
+    const db = userDb(d1, u).social;
+    const values = { platform: "youtube", platformAccountId: "chan_1", displayName: "One", accessTokenEncrypted: "e1", refreshTokenEncrypted: "r1", expiresAt: null, scopes: ["a"], status: "connected", lastVerifiedAt: when, metadata: { picture: "p" } };
+    const first = await db.saveAccount(null, values);
+    const found = await db.findAccount("youtube", "chan_1");
+    assert.equal(found.id, first.id);
+    const again = await db.saveAccount(found.id, { ...values, displayName: "Renamed" });
+    assert.equal(again.id, first.id);
+    assert.equal((await db.accounts()).length, 1);
+    assert.equal((await db.account(first.id)).displayName, "Renamed");
+    assert.equal(await userDb(d1, other).social.account(first.id), undefined);
+    assert.equal((await userDb(d1, other).social.accounts()).length, 0);
+    assert.equal(await userDb(d1, other).social.saveAccount(first.id, { ...values, platformAccountId: "theirs" }).then((r) => r.id === first.id), false, "another user's id inserts a new row instead");
+  });
+
+  await test("social scope: disconnect cancels open targets, keeps published ones, unlinks, re-rolls", async () => {
+    const u = await newUser();
+    const db = userDb(d1, u).social;
+    const yt = await account(u, "youtube"), ig = await account(u, "instagram");
+    const video = await legacyVideo(u);
+    const post = await SD.createScheduledPostD1(d1, u, { legacyVideoId: video, title: "t", scheduledAt: when, youtubePrivacyStatus: "public", targets: [{ platform: "youtube", socialAccountId: yt }, { platform: "instagram", socialAccountId: ig }] });
+    await run("update scheduled_post_targets set status = 'published' where scheduled_post_id = ? and platform = 'instagram'", post);
+    const affected = await db.removeAccount(yt);
+    assert.deepEqual(affected, [post]);
+    for (const id of affected) await SD.recomputeScheduledPostStatusD1(d1, id);
+    const t = await one("select status, social_account_id from scheduled_post_targets where scheduled_post_id = ? and platform = 'youtube'", post);
+    assert.equal(t.status, "cancelled");
+    assert.equal(t.social_account_id, null);
+    assert.equal((await one("select status from scheduled_post_targets where scheduled_post_id = ? and platform = 'instagram'", post)).status, "published");
+    assert.equal(await db.account(yt), undefined);
+    assert.equal((await one("select status from scheduled_posts where id = ?", post)).status, "partially_published");
+  });
+
+  await test("social scope: cancel and retry are owner-only and status-gated", async () => {
+    const u = await newUser(), other = await newUser();
+    const db = userDb(d1, u).social;
+    const yt = await account(u, "youtube");
+    const post = await SD.createScheduledPostD1(d1, u, { legacyVideoId: await legacyVideo(u), title: "t", scheduledAt: when, youtubePrivacyStatus: "public", targets: [{ platform: "youtube", socialAccountId: yt }] });
+    const target = (await one("select id from scheduled_post_targets where scheduled_post_id = ?", post)).id;
+    assert.equal(await db.retryTarget(target), null, "only failed targets retry");
+    await run("update scheduled_post_targets set status = 'failed', error_message = 'boom' where id = ?", target);
+    assert.equal(await userDb(d1, other).social.retryTarget(target), null);
+    assert.equal(await db.retryTarget(target), post);
+    assert.equal((await one("select status, error_message from scheduled_post_targets where id = ?", target)).status, "pending");
+    assert.equal(await userDb(d1, other).social.cancelPost(post), false);
+    assert.equal(await db.cancelPost(post), true);
+    await SD.recomputeScheduledPostStatusD1(d1, post);
+    assert.equal((await one("select status from scheduled_posts where id = ?", post)).status, "cancelled");
+    const listed = await db.posts();
+    assert.equal(listed.find((p) => p.id === post).targets.length, 1);
+    assert.equal((await userDb(d1, other).social.posts()).length, 0);
+  });
 } finally {
   await proxy.dispose();
 }

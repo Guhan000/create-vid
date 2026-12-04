@@ -1,17 +1,14 @@
-import { buildFacebookAuthUrl } from "@/lib/social/facebook";
+import { connectingUser, scheduleReturnUrl, signInUrl } from "@/lib/social/account-store";
 import { isSocialPlatformEnabled } from "@/lib/social/platforms";
-import { createClient } from "@/lib/supabase/server";
+import { buildFacebookAuthUrl } from "@/lib/social/facebook";
 import { randomBytes } from "crypto";
 import { NextResponse } from "next/server";
 
 export async function GET(): Promise<NextResponse> {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
-  if (!user) return NextResponse.redirect(new URL("/", appUrl));
-  if (!isSocialPlatformEnabled("facebook", user.id)) {
-    return NextResponse.redirect(new URL("/dashboard/schedule-post?connect=disabled", appUrl));
-  }
+  const user = await connectingUser();
+  if (!user) return NextResponse.redirect(signInUrl());
+  if (!isSocialPlatformEnabled("facebook", user.id)) return NextResponse.redirect(scheduleReturnUrl("?connect=disabled"));
+
   const state = randomBytes(24).toString("base64url");
   const response = NextResponse.redirect(buildFacebookAuthUrl(state));
   response.cookies.set("cv_facebook_oauth_state", state, {

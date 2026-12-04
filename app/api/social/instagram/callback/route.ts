@@ -1,12 +1,13 @@
+import { connectingUser, findSocialAccount, saveSocialAccount, scheduleReturnUrl, signInUrl } from "@/lib/social/account-store";
 import { encryptSecret } from "@/lib/social/encryption";
 import { exchangeInstagramCode, fetchInstagramProfile } from "@/lib/social/instagram";
 import { isSocialPlatformEnabled } from "@/lib/social/platforms";
-import { createClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
 
-function scheduleUrl(path = "/dashboard/schedule-post"): URL {
-  const resolvedPath = path.startsWith("?") ? `/dashboard/schedule-post${path}` : path;
-  return new URL(resolvedPath, process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000");
+/** "?connect=…" back to the schedule screen; "/" means sign in. */
+function scheduleUrl(path = ""): URL {
+  if (path === "/") return signInUrl();
+  return scheduleReturnUrl(path.replace(/^\/dashboard\/schedule-post/, ""));
 }
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
@@ -22,8 +23,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     return NextResponse.redirect(scheduleUrl("?connect=failed&reason=invalid_state"));
   }
 
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await connectingUser();
   if (!user) return NextResponse.redirect(scheduleUrl("/"));
   if (!isSocialPlatformEnabled("instagram", user.id)) {
     return NextResponse.redirect(scheduleUrl("?connect=disabled"));
@@ -32,15 +32,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   try {
     const token = await exchangeInstagramCode(code);
     const profile = await fetchInstagramProfile(token.access_token);
-    const { data: existing } = await supabase
-      .from("social_accounts")
-      .select("id")
-      .eq("user_id", user.id)
-      .eq("platform", "instagram")
-      .eq("platform_account_id", profile.id)
-      .maybeSingle();
+    const existing = await findSocialAccount(user.id, "instagram", profile.id);
     const payload = {
-      user_id: user.id,
       platform: "instagram" as const,
       platform_account_id: profile.id,
       display_name: `@${profile.username}`,
@@ -58,10 +51,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
         picture: profile.picture,
       },
     };
-    const result = existing?.id
-      ? await supabase.from("social_accounts").update(payload).eq("id", existing.id)
-      : await supabase.from("social_accounts").insert(payload);
-    if (result.error) throw new Error(result.error.message);
+    await saveSocialAccount(user.id, existing?.id ?? null, payload);
 
     const response = NextResponse.redirect(scheduleUrl("?connect=instagram_ok"));
     response.cookies.delete("cv_instagram_oauth_state");

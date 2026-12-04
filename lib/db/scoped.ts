@@ -1,4 +1,4 @@
-import { and, desc, eq, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, type SQL } from "drizzle-orm";
 import type { SQLiteColumn, SQLiteTable, SQLiteUpdateSetSource } from "drizzle-orm/sqlite-core";
 import type { Db } from "./client";
 import * as s from "./schema";
@@ -86,6 +86,8 @@ export function forUser(db: Db, userId: string) {
       /** Removes it from the Library (its scheduled posts go with it); the stored file is untouched. */
       remove: (id: string) => owned(db, s.legacyVideos, userId).remove(id),
     },
+    /** Auto-post: connected channels, scheduled posts and their per-platform targets. */
+    social: socialScope(db, userId),
     /** Read-only here: balances change only through the CreditLedger DO (M3). */
     credits: {
       account: () => db.select().from(s.creditAccounts).where(eq(s.creditAccounts.userId, userId)).get(),
@@ -98,3 +100,79 @@ export function forUser(db: Db, userId: string) {
 }
 
 export type UserScope = ReturnType<typeof forUser>;
+
+type SocialAccount = typeof s.socialAccounts.$inferSelect;
+type SocialAccountValues = Omit<typeof s.socialAccounts.$inferInsert, "id" | "userId" | "createdAt" | "updatedAt">;
+/** Target statuses that have not run yet (or failed and may run again): cancellable. */
+const OPEN_TARGET = ["pending", "queued", "scheduled", "failed"];
+
+function socialScope(db: Db, userId: string) {
+  const A = s.socialAccounts;
+  const P = s.scheduledPosts;
+  const T = s.scheduledPostTargets;
+  const now = () => new Date().toISOString();
+  return {
+    /** Newest first. */
+    accounts: () => db.select().from(A).where(eq(A.userId, userId)).orderBy(desc(A.createdAt)).all(),
+    account: (id: string, platform?: string) =>
+      db.select().from(A).where(and(eq(A.userId, userId), eq(A.id, id), platform ? eq(A.platform, platform) : undefined)).get(),
+    /** The row a reconnect should update: same platform and provider account id. */
+    findAccount: (platform: string, platformAccountId: string | null) =>
+      db
+        .select()
+        .from(A)
+        .where(and(eq(A.userId, userId), eq(A.platform, platform), platformAccountId === null ? isNull(A.platformAccountId) : eq(A.platformAccountId, platformAccountId)))
+        .get(),
+    async saveAccount(existingId: string | null, values: SocialAccountValues): Promise<SocialAccount> {
+      if (existingId) {
+        const [row] = await db.update(A).set({ ...values, updatedAt: now() }).where(and(eq(A.userId, userId), eq(A.id, existingId))).returning();
+        if (row) return row;
+      }
+      const [row] = await db.insert(A).values({ ...values, userId }).returning();
+      return row;
+    },
+    /** Token refresh write-back (TikTok creator info). */
+    updateAccount: (id: string, patch: Partial<SocialAccountValues>) =>
+      db.update(A).set({ ...patch, updatedAt: now() }).where(and(eq(A.userId, userId), eq(A.id, id))).run(),
+    countAccounts: async (platform: string) => (await db.select({ id: A.id }).from(A).where(and(eq(A.userId, userId), eq(A.platform, platform))).all()).length,
+    /**
+     * Disconnect: open targets on this account are cancelled, all its targets
+     * lose the account link, then the account row goes. Returns the posts to re-roll.
+     */
+    async removeAccount(id: string): Promise<string[]> {
+      const mine = and(eq(T.userId, userId), eq(T.socialAccountId, id));
+      const affected = await db.selectDistinct({ postId: T.scheduledPostId }).from(T).where(mine).all();
+      await db.update(T).set({ status: "cancelled", errorMessage: null, updatedAt: now() }).where(and(mine, inArray(T.status, OPEN_TARGET))).run();
+      await db.update(T).set({ socialAccountId: null, externalPostId: null, externalUrl: null, metadata: {}, updatedAt: now() }).where(mine).run();
+      await db.delete(A).where(and(eq(A.userId, userId), eq(A.id, id))).run();
+      return affected.map((r) => r.postId);
+    },
+    /** Posts in time order, each with its targets. */
+    async posts(limit = 200) {
+      const posts = await db.select().from(P).where(eq(P.userId, userId)).orderBy(asc(P.scheduledAt)).limit(limit).all();
+      if (!posts.length) return [];
+      const targets = await db.select().from(T).where(and(eq(T.userId, userId), inArray(T.scheduledPostId, posts.map((p) => p.id)))).all();
+      return posts.map((p) => ({ ...p, targets: targets.filter((t) => t.scheduledPostId === p.id) }));
+    },
+    /** Cancels every target that has not published. False when the post is not this user's. */
+    async cancelPost(postId: string): Promise<boolean> {
+      const post = await db.select({ id: P.id }).from(P).where(and(eq(P.userId, userId), eq(P.id, postId))).get();
+      if (!post) return false;
+      await db
+        .update(T)
+        .set({ status: "cancelled", errorMessage: null, updatedAt: now() })
+        .where(and(eq(T.userId, userId), eq(T.scheduledPostId, postId), inArray(T.status, OPEN_TARGET)))
+        .run();
+      return true;
+    },
+    /** Puts one failed target back in line. Returns its post id, or null. */
+    async retryTarget(targetId: string): Promise<string | null> {
+      const [row] = await db
+        .update(T)
+        .set({ status: "pending", errorMessage: null, updatedAt: now() })
+        .where(and(eq(T.userId, userId), eq(T.id, targetId), eq(T.status, "failed")))
+        .returning({ postId: T.scheduledPostId });
+      return row?.postId ?? null;
+    },
+  };
+}

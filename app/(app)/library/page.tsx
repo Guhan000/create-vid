@@ -7,6 +7,7 @@ import { Segmented } from "../_components/Segmented";
 import { VideoTile } from "../_components/VideoTile";
 import { btnPrimary, btnSecondary, pageWrap } from "../_components/ui";
 import { familyLabel, formatDuration } from "@/lib/studio/labels";
+import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Library" };
 
@@ -77,7 +78,7 @@ export default async function LibraryPage({ searchParams }: { searchParams: Sear
       {!videos.length ? <p className="py-10 text-center text-[14px] text-st-text-3">No {familyLabel(type ?? "")} videos yet.</p> : null}
 
       {hasMore ? (
-        <Link href={href(type, page + 1)} scroll={false} className={`${btnSecondary} mx-auto px-6`}>
+        <Link href={href(type, page + 1)} scroll={false} className={cn(btnSecondary, `mx-auto px-6`)}>
           Load more
         </Link>
       ) : null}

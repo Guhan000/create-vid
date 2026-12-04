@@ -106,7 +106,15 @@ export async function fetchTikTokProfile(
   };
 }
 
-export async function getValidTikTokAccessToken(account: SocialAccountRow): Promise<string> {
+/** Writes refreshed tokens back; defaults to Supabase (Classic). Studio passes a D1 writer. */
+export type TikTokTokenPersist = (accountId: string, patch: Partial<SocialAccountRow>) => Promise<void>;
+
+const persistToSupabase: TikTokTokenPersist = async (accountId, patch) => {
+  const { error } = await createAdminClient().from("social_accounts").update(patch).eq("id", accountId);
+  if (error) throw new Error(error.message);
+};
+
+export async function getValidTikTokAccessToken(account: SocialAccountRow, persist: TikTokTokenPersist = persistToSupabase): Promise<string> {
   const expiresAt = account.expires_at ? new Date(account.expires_at).getTime() : 0;
   if (expiresAt > Date.now() + 60_000) return decryptSecret(account.access_token_encrypted);
   if (!account.refresh_token_encrypted) throw new Error("TikTok account needs reconnecting.");
@@ -120,12 +128,12 @@ export async function getValidTikTokAccessToken(account: SocialAccountRow): Prom
       refresh_token: decryptSecret(account.refresh_token_encrypted),
     }));
   } catch (error) {
-    await createAdminClient().from("social_accounts").update({ status: "needs_reauth" }).eq("id", account.id);
+    await persist(account.id, { status: "needs_reauth" }).catch(() => {});
     throw error;
   }
   const previousMetadata = account.metadata && typeof account.metadata === "object"
     && !Array.isArray(account.metadata) ? account.metadata : {};
-  const { error } = await createAdminClient().from("social_accounts").update({
+  await persist(account.id, {
     access_token_encrypted: encryptSecret(token.access_token),
     refresh_token_encrypted: encryptSecret(token.refresh_token),
     expires_at: new Date(Date.now() + token.expires_in * 1000).toISOString(),
@@ -136,8 +144,7 @@ export async function getValidTikTokAccessToken(account: SocialAccountRow): Prom
       ...previousMetadata,
       refreshExpiresAt: new Date(Date.now() + token.refresh_expires_in * 1000).toISOString(),
     },
-  }).eq("id", account.id);
-  if (error) throw new Error(error.message);
+  });
   return token.access_token;
 }
 
