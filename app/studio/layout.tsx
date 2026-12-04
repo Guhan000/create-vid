@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
-import { Instrument_Sans, Instrument_Serif } from "next/font/google";
+import { Archivo, Instrument_Sans, Instrument_Serif } from "next/font/google";
+import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { isStudioAuth } from "@/lib/auth/backend";
 import { StudioShell } from "./_components/StudioShell";
 
 const serif = Instrument_Serif({ weight: "400", style: ["normal", "italic"], subsets: ["latin"], variable: "--font-instrument-serif", display: "swap" });
 const sans = Instrument_Sans({ subsets: ["latin"], variable: "--font-instrument-sans", display: "swap" });
+const display = Archivo({ subsets: ["latin"], axes: ["wdth"], variable: "--font-archivo", display: "swap" });
 
 export const metadata: Metadata = { title: { default: "Studio", template: "%s · CreatVid Studio" }, robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
@@ -26,13 +28,17 @@ export default async function StudioLayout({ children }: { children: React.React
   const user = await requireStudioUser("/studio");
   const account = await refreshAccount(await getStudioD1(), user.id).catch(() => null);
   const top = PUBLIC_BILLING_PLANS[PUBLIC_BILLING_PLANS.length - 1]?.id;
+  const plan = PUBLIC_BILLING_PLANS.find((p) => p.id === account?.plan_id) ?? null;
+  const collapsed = (await cookies()).get("st-nav")?.value === "collapsed";
 
   return (
-    <div className={`studio-root ${serif.variable} ${sans.variable} min-h-dvh`}>
+    <div className={`studio-root ${serif.variable} ${sans.variable} ${display.variable} min-h-dvh`}>
       <StudioShell
         user={{ email: user.email, name: user.name ?? "", image: user.image ?? null }}
         balance={account?.balance ?? null}
+        planName={plan?.name ?? null}
         canUpgrade={account?.plan_id !== top}
+        initialCollapsed={collapsed}
       >
         {children}
       </StudioShell>

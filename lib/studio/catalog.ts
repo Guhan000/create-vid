@@ -40,11 +40,26 @@ export const STUDIO_ASPECTS = [
 ] as const;
 export type StudioAspect = (typeof STUDIO_ASPECTS)[number]["id"];
 
+/**
+ * `creditsPerSecond` is PROVISIONAL (≈70% margin at the $50 = 4,000 credits
+ * top-up rate: Pruna 768p $0.025/s, MAGI-2 1080p $0.08/s, Seedance 2.5 720p
+ * $0.30/s). The credit table from the owner's final prices replaces it.
+ */
 export const STUDIO_TIERS = [
-  { id: "good", label: "Good", model: "Pruna", minPlan: null },
-  { id: "better", label: "Better", model: "MAGI-2", minPlan: null },
-  { id: "best", label: "Best", model: "Seedance 2.5", minPlan: "pro" },
-] as const satisfies readonly { id: string; label: string; model: string; minPlan: BillingPlanId | null }[];
+  { id: "good", label: "Good", model: "Pruna", resolution: "768p", creditsPerSecond: 7, minPlan: null },
+  { id: "better", label: "Better", model: "MAGI-2", resolution: "1080p", creditsPerSecond: 21, minPlan: null },
+  { id: "best", label: "Best", model: "Seedance 2.5", resolution: "720p", creditsPerSecond: 80, minPlan: "pro" },
+] as const satisfies readonly { id: string; label: string; model: string; resolution: string; creditsPerSecond: number; minPlan: BillingPlanId | null }[];
+
+/** Seconds a length choice stands for in estimates ("long" = a 3-minute film). */
+export function lengthSeconds(length: StudioLength): number {
+  return length === "long" ? 180 : Number(length);
+}
+
+export function estimateCredits(tier: StudioTier, length: StudioLength): number {
+  const t = STUDIO_TIERS.find((x) => x.id === tier) ?? STUDIO_TIERS[1];
+  return Math.round(t.creditsPerSecond * lengthSeconds(length));
+}
 export type StudioTier = (typeof STUDIO_TIERS)[number]["id"];
 
 /** Plans in upgrade order, used to compare against a tier's `minPlan`. */

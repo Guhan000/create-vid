@@ -1,14 +1,35 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import * as Popover from "@radix-ui/react-dropdown-menu";
-import { ArrowUp, CaretDown, Check, Image as ImageIcon, LockSimple, X } from "@phosphor-icons/react";
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState, useSyncExternalStore } from "react";
+import * as Menu from "@radix-ui/react-dropdown-menu";
+import {
+  ArrowRight,
+  Check,
+  Crown,
+  FilmSlate,
+  FilmStrip,
+  ImageSquare,
+  type Icon,
+  Lightning,
+  LockSimple,
+  MagicWand,
+  MaskHappy,
+  MicrophoneStage,
+  Plus,
+  Sparkle,
+  StarFour,
+  TelevisionSimple,
+  Timer,
+  VideoCamera,
+  X,
+} from "@phosphor-icons/react";
 import {
   STUDIO_ASPECTS,
   STUDIO_ENTRIES,
   STUDIO_FORMATS,
   STUDIO_LENGTHS,
   STUDIO_TIERS,
+  estimateCredits,
   tierUnlocked,
   type StudioAspect,
   type StudioEntry,
@@ -23,6 +44,18 @@ const IDEAS: Record<StudioEntry, string[]> = {
   presets: ["Pick a trend below, then add your twist", "Turn my pet into a movie hero", "A what-if story about the moon disappearing"],
   series: ["A family of dragons running a bakery, episode one", "A heist crew of grandmas, six episodes", "A ghost who haunts a startup office"],
 };
+
+const ENTRY_ICONS: Record<StudioEntry, Icon> = { anything: Sparkle, presets: MagicWand, series: FilmSlate };
+const FORMAT_ICONS: Record<StudioFormat, Icon> = { auto: Sparkle, clip: VideoCamera, drama: MaskHappy, narrated: MicrophoneStage, episode: TelevisionSimple, film: FilmStrip };
+const TIER_ICONS: Record<StudioTier, Icon> = { good: Lightning, better: StarFour, best: Crown };
+
+const SUGGESTIONS: { label: string; icon: Icon; format: StudioFormat; prompt: string }[] = [
+  { label: "Micro drama", icon: MaskHappy, format: "drama", prompt: "A micro drama: a bride discovers her groom's twin brother at the wedding" },
+  { label: "Pet as a hero", icon: Sparkle, format: "clip", prompt: "My dog as the hero of an epic action movie trailer" },
+  { label: "What if…", icon: MicrophoneStage, format: "narrated", prompt: "What if humans could hibernate through winter?" },
+  { label: "Horror short", icon: FilmStrip, format: "drama", prompt: "A babysitter hears the baby monitor whisper her name" },
+  { label: "Product ad", icon: VideoCamera, format: "clip", prompt: "A cinematic commercial for a minimalist watch, slow reveal" },
+];
 
 const reducedQuery = "(prefers-reduced-motion: reduce)";
 function subscribeReduced(cb: () => void) {
@@ -62,60 +95,87 @@ function useTypewriter(lines: string[], paused: boolean) {
   return reduced || typed.lines !== lines ? (lines[0] ?? "") : typed.text;
 }
 
-function Chip<T extends string>({
+const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-st-gold/70";
+
+function AspectGlyph({ aspect }: { aspect: string }) {
+  const [w, h] = aspect.split(":").map(Number);
+  const scale = 18 / Math.max(w, h);
+  return <span aria-hidden style={{ width: w * scale, height: h * scale }} className="rounded-[3px] border-[1.5px] border-current" />;
+}
+
+const cardBase = `st-raised group flex h-[58px] min-w-[138px] flex-1 items-center gap-3 rounded-2xl px-2.5 text-left transition-[border-color,box-shadow] duration-200 hover:border-st-line-strong ${focus}`;
+
+function CardText({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <span className="flex min-w-0 flex-col">
+      <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-st-text-3">{label}</span>
+      <span className="truncate text-[14.5px] font-medium text-st-text">{children}</span>
+    </span>
+  );
+}
+
+/** One labeled option card (mono label over the value) that opens a menu. */
+function OptionCard<T extends string>({
   label,
   value,
   options,
   onChange,
-  disabled,
+  locked,
+  visual,
+  showHint,
 }: {
   label: string;
   value: T;
-  options: readonly { id: T; label: string; hint?: string; locked?: boolean }[];
+  options: readonly { id: T; label: string; hint?: string; icon?: React.ReactNode }[];
   onChange: (v: T) => void;
-  disabled?: (id: T) => boolean;
+  locked?: (id: T) => boolean;
+  visual: React.ReactNode;
+  /** Show the first part of the hint beside the value (the model name on the Model card). */
+  showHint?: boolean;
 }) {
   const current = options.find((o) => o.id === value);
   return (
-    <Popover.Root>
-      <Popover.Trigger asChild>
-        <button
-          type="button"
-          aria-label={`${label}: ${current?.label ?? value}`}
-          className="flex h-8 items-center gap-1.5 rounded-full border border-st-line px-3 text-[13px] text-st-text-2 transition-colors hover:border-st-line-strong hover:text-st-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-st-gold/60 data-[state=open]:border-st-line-strong data-[state=open]:text-st-text"
-        >
-          {current?.label}
-          {current?.hint ? <span className="text-st-text-3">· {current.hint}</span> : null}
-          <CaretDown size={12} weight="bold" className="text-st-text-3" />
+    <Menu.Root>
+      <Menu.Trigger asChild>
+        <button type="button" aria-label={`${label}: ${current?.label ?? value}`} className={`${cardBase} ${showHint ? "min-w-[178px]" : ""} data-[state=open]:border-st-gold/40 data-[state=open]:shadow-st-glow-soft`}>
+          <span className="st-tile size-9 flex-none text-st-text group-data-[state=open]:text-st-gold">{visual}</span>
+          <CardText label={label}>
+            {current?.label}
+            {showHint && current?.hint ? <span className="font-normal text-st-text-2"> · {current.hint.split(" · ")[0]}</span> : null}
+          </CardText>
         </button>
-      </Popover.Trigger>
-      <Popover.Portal>
-        <Popover.Content align="start" sideOffset={8} className="studio-root z-50 min-w-44 rounded-xl border border-st-line bg-st-elevated p-1.5 text-[14px] shadow-xl">
-          <Popover.Label className="px-2.5 pb-1 pt-1.5 text-[11px] uppercase tracking-[0.12em] text-st-text-3">{label}</Popover.Label>
+      </Menu.Trigger>
+      <Menu.Portal>
+        <Menu.Content align="start" sideOffset={8} className="studio-root z-[30] min-w-60 rounded-2xl border border-st-line bg-st-elevated p-1.5 text-[14px] shadow-2xl">
+          <Menu.Label className="px-2.5 pb-1.5 pt-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-st-text-3">{label}</Menu.Label>
           {options.map((o) => {
-            const off = disabled?.(o.id) ?? false;
+            const off = locked?.(o.id) ?? false;
+            const on = o.id === value;
             return (
-              <Popover.Item
+              <Menu.Item
                 key={o.id}
                 disabled={off}
                 onSelect={() => onChange(o.id)}
-                className="flex cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 text-st-text outline-none data-[disabled]:cursor-not-allowed data-[highlighted]:bg-st-hover data-[disabled]:text-st-text-3"
+                className={`flex cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 outline-none data-[disabled]:cursor-not-allowed data-[highlighted]:bg-st-hover data-[disabled]:opacity-45 ${on ? "text-st-text" : "text-st-text-2"}`}
               >
+                {o.icon ? <span className={`st-tile size-7 flex-none ${on ? "st-tile-gold" : ""}`}>{o.icon}</span> : null}
                 <span className="flex-1">
                   {o.label}
                   {o.hint ? <span className="text-st-text-3"> · {o.hint}</span> : null}
                 </span>
-                {off ? <LockSimple size={14} weight="light" /> : o.id === value ? <Check size={14} className="text-st-gold" /> : null}
-              </Popover.Item>
+                {off ? <LockSimple size={14} weight="duotone" /> : on ? <Check size={15} weight="bold" className="text-st-gold" /> : null}
+              </Menu.Item>
             );
           })}
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
+        </Menu.Content>
+      </Menu.Portal>
+    </Menu.Root>
   );
 }
 
-export function CreateBox({ planId }: { planId: string | null }) {
+export type CreateBoxHandle = { usePreset: (prompt: string, format: StudioFormat) => void };
+
+export const CreateBox = forwardRef<CreateBoxHandle, { planId: string | null }>(function CreateBox({ planId }, ref) {
   const [entry, setEntry] = useState<StudioEntry>("anything");
   const [prompt, setPrompt] = useState("");
   const [format, setFormat] = useState<StudioFormat>("auto");
@@ -124,6 +184,24 @@ export function CreateBox({ planId }: { planId: string | null }) {
   const [tier, setTier] = useState<StudioTier>("better");
   const [refs, setRefs] = useState<{ name: string; url: string }[]>([]);
   const [note, setNote] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const textRef = useRef<HTMLTextAreaElement>(null);
+  const placeholder = useTypewriter(IDEAS[entry], prompt.length > 0);
+
+  function fill(p: string, f: StudioFormat) {
+    setPrompt(p);
+    setFormat(f);
+    setNote(null);
+    textRef.current?.focus();
+  }
+
+  useImperativeHandle(ref, () => ({
+    usePreset(p, f) {
+      setEntry("presets");
+      fill(p, f);
+    },
+  }));
+
   // Saved defaults from Settings (browser storage), applied once after mount.
   useEffect(() => {
     const d = readDefaults();
@@ -132,8 +210,6 @@ export function CreateBox({ planId }: { planId: string | null }) {
     setAspect(d.aspect);
     setTier(tierUnlocked(d.tier, planId) ? d.tier : "better");
   }, [planId]);
-  const fileRef = useRef<HTMLInputElement>(null);
-  const placeholder = useTypewriter(IDEAS[entry], prompt.length > 0);
 
   const refsNow = useRef(refs);
   useEffect(() => {
@@ -157,96 +233,175 @@ export function CreateBox({ planId }: { planId: string | null }) {
     setNote("Generation connects in the next build step.");
   }
 
-  const tiers = STUDIO_TIERS.map((t) => ({ id: t.id, label: t.label, hint: t.model }));
+  const cost = estimateCredits(tier, length);
+  const tierInfo = STUDIO_TIERS.find((t) => t.id === tier) ?? STUDIO_TIERS[1];
+  const TierIcon = TIER_ICONS[tier];
+  const FormatIcon = FORMAT_ICONS[format];
 
   return (
     <form onSubmit={submit} className="w-full">
-      <div role="radiogroup" aria-label="Start from" className="mx-auto mb-4 flex w-fit gap-1 rounded-full border border-st-line p-1">
-        {STUDIO_ENTRIES.map((e) => (
-          <button
-            key={e.id}
-            type="button"
-            role="radio"
-            aria-checked={entry === e.id}
-            onClick={() => setEntry(e.id)}
-            className={`h-8 rounded-full px-4 text-[13px] transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-st-gold/60 ${
-              entry === e.id ? "bg-st-text text-st-bg" : "text-st-text-2 hover:text-st-text"
-            }`}
-          >
-            {e.label}
-          </button>
-        ))}
-      </div>
-
-      <div className="st-conic-edge rounded-[22px] p-3 shadow-[0_30px_80px_rgba(0,0,0,0.45)] sm:p-4">
-        <label htmlFor="studio-prompt" className="sr-only">
-          Describe your video
-        </label>
-        <textarea
-          id="studio-prompt"
-          value={prompt}
-          onChange={(e) => {
-            setPrompt(e.target.value);
-            setNote(null);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) submit(e);
-          }}
-          rows={3}
-          placeholder={placeholder}
-          className="block min-h-24 w-full resize-none bg-transparent px-1.5 py-1 text-[17px] leading-relaxed text-st-text outline-none placeholder:text-st-text-3"
-        />
-
-        {refs.length ? (
-          <ul className="mb-2 flex gap-2 px-1.5" aria-label="References">
-            {refs.map((r) => (
-              <li key={r.url} className="group relative size-14 overflow-hidden rounded-lg border border-st-line">
-                {/* eslint-disable-next-line @next/next/no-img-element -- local preview */}
-                <img src={r.url} alt={r.name} className="size-full object-cover" />
+      <div className="st-conic-edge relative rounded-[30px] p-2 shadow-[0_40px_120px_-40px_rgba(217,178,90,0.35),0_30px_80px_-30px_rgba(0,0,0,0.9)]">
+        <div className="flex flex-col gap-2 sm:flex-row">
+          {/* Start from */}
+          <div role="radiogroup" aria-label="Start from" className="flex gap-1.5 rounded-[22px] bg-st-bg/60 p-1.5 sm:w-[84px] sm:flex-col">
+            {STUDIO_ENTRIES.map((e) => {
+              const I = ENTRY_ICONS[e.id];
+              const on = entry === e.id;
+              return (
                 <button
+                  key={e.id}
                   type="button"
-                  aria-label={`Remove ${r.name}`}
-                  onClick={() => {
-                    URL.revokeObjectURL(r.url);
-                    setRefs((all) => all.filter((x) => x.url !== r.url));
-                  }}
-                  className="absolute right-0.5 top-0.5 grid size-5 place-items-center rounded-full bg-st-bg/80 text-st-text opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100"
+                  role="radio"
+                  aria-checked={on}
+                  onClick={() => setEntry(e.id)}
+                  className={`flex flex-1 flex-col items-center justify-center gap-1.5 rounded-[16px] px-1 py-2.5 text-[11.5px] leading-tight transition-[background-color,box-shadow,color] duration-200 ${focus} ${
+                    on ? "st-nav-active" : "text-st-text-3 hover:bg-st-elevated/70 hover:text-st-text"
+                  }`}
                 >
-                  <X size={11} weight="bold" />
+                  <I size={20} weight={on ? "fill" : "duotone"} className={on ? "text-st-gold" : ""} />
+                  <span className="text-center">{e.id === "series" ? "Series" : e.label}</span>
                 </button>
-              </li>
-            ))}
-          </ul>
-        ) : null}
+              );
+            })}
+          </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => addRefs(e.target.files)} />
-          <button
-            type="button"
-            aria-label="Add reference images"
-            disabled={refs.length >= 4}
-            onClick={() => fileRef.current?.click()}
-            className="grid size-8 place-items-center rounded-full border border-st-line text-st-text-2 transition-colors hover:border-st-line-strong hover:text-st-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-st-gold/60 disabled:opacity-40"
-          >
-            <ImageIcon size={16} weight="light" />
-          </button>
-          <Chip label="Format" value={format} options={STUDIO_FORMATS} onChange={setFormat} />
-          <Chip label="Length" value={length} options={STUDIO_LENGTHS} onChange={setLength} />
-          <Chip label="Aspect" value={aspect} options={STUDIO_ASPECTS} onChange={setAspect} />
-          <Chip label="Model" value={tier} options={tiers} onChange={setTier} disabled={(id) => !tierUnlocked(id, planId)} />
-          <button
-            type="submit"
-            aria-label="Create"
-            disabled={!prompt.trim()}
-            className="ml-auto grid size-10 place-items-center rounded-full bg-st-text text-st-bg transition-[opacity,transform] duration-200 hover:opacity-90 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-st-gold/60 disabled:opacity-30"
-          >
-            <ArrowUp size={18} weight="bold" />
-          </button>
+          <div className="flex min-w-0 flex-1 flex-col gap-2">
+            {/* Options */}
+            <div className="-mx-0.5 flex gap-2 overflow-x-auto px-0.5 pb-0.5 [scrollbar-width:none]">
+              <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => addRefs(e.target.files)} />
+              <button type="button" onClick={() => fileRef.current?.click()} disabled={refs.length >= 4} aria-label={`References: ${refs.length} of 4. Add images`} className={`${cardBase} disabled:opacity-60`}>
+                <span className="st-tile size-9 flex-none overflow-hidden text-st-text">
+                  {refs[0] ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- local preview
+                    <img src={refs[0].url} alt="" className="size-full object-cover" />
+                  ) : (
+                    <Plus size={17} weight="bold" />
+                  )}
+                </span>
+                <CardText label="References">
+                  <span className="font-mono">{refs.length}/4</span>
+                </CardText>
+              </button>
+              <OptionCard
+                label="Format"
+                value={format}
+                onChange={setFormat}
+                visual={<FormatIcon size={18} weight="duotone" />}
+                options={STUDIO_FORMATS.map((f) => {
+                  const I = FORMAT_ICONS[f.id];
+                  return { ...f, icon: <I size={15} weight="duotone" /> };
+                })}
+              />
+              <OptionCard label="Length" value={length} onChange={setLength} visual={<Timer size={18} weight="duotone" />} options={STUDIO_LENGTHS} />
+              <OptionCard label="Aspect" value={aspect} onChange={setAspect} visual={<AspectGlyph aspect={aspect} />} options={STUDIO_ASPECTS.map((a) => ({ ...a, icon: <AspectGlyph aspect={a.id} /> }))} />
+              <OptionCard
+                label="Model"
+                showHint
+                value={tier}
+                onChange={setTier}
+                locked={(id) => !tierUnlocked(id, planId)}
+                visual={<TierIcon size={18} weight="duotone" />}
+                options={STUDIO_TIERS.map((t) => {
+                  const I = TIER_ICONS[t.id];
+                  return { id: t.id, label: t.label, hint: `${t.model} · ${t.resolution}`, icon: <I size={15} weight="duotone" /> };
+                })}
+              />
+            </div>
+
+            {/* Prompt + Generate */}
+            <div className="flex flex-col gap-2 rounded-[22px] border border-st-line bg-st-bg/70 p-2 sm:flex-row">
+              <div className="flex min-w-0 flex-1 flex-col">
+                <label htmlFor="studio-prompt" className="sr-only">
+                  Describe your video
+                </label>
+                <textarea
+                  id="studio-prompt"
+                  ref={textRef}
+                  value={prompt}
+                  onChange={(e) => {
+                    setPrompt(e.target.value);
+                    setNote(null);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) submit(e);
+                  }}
+                  rows={3}
+                  placeholder={placeholder}
+                  className="block min-h-[92px] w-full resize-none bg-transparent px-3 pt-2.5 text-[16.5px] leading-relaxed text-st-text outline-none placeholder:text-st-text-3"
+                />
+                <div className="flex items-center gap-1.5 px-1.5 pb-1">
+                  <button
+                    type="button"
+                    aria-label="Add reference images"
+                    disabled={refs.length >= 4}
+                    onClick={() => fileRef.current?.click()}
+                    className={`grid size-8 place-items-center rounded-full border border-st-line text-st-text-2 transition-colors hover:border-st-line-strong hover:text-st-text disabled:opacity-40 ${focus}`}
+                  >
+                    <ImageSquare size={16} weight="duotone" />
+                  </button>
+                  {refs.map((r) => (
+                    <span key={r.url} className="group relative size-8 overflow-hidden rounded-lg ring-1 ring-st-line-strong">
+                      {/* eslint-disable-next-line @next/next/no-img-element -- local preview */}
+                      <img src={r.url} alt={r.name} className="size-full object-cover" />
+                      <button
+                        type="button"
+                        aria-label={`Remove ${r.name}`}
+                        onClick={() => {
+                          URL.revokeObjectURL(r.url);
+                          setRefs((all) => all.filter((x) => x.url !== r.url));
+                        }}
+                        className="absolute inset-0 grid place-items-center bg-black/60 text-st-text opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100"
+                      >
+                        <X size={12} weight="bold" />
+                      </button>
+                    </span>
+                  ))}
+                  <span className="ml-auto hidden font-mono text-[11px] text-st-text-3 sm:block">
+                    {tierInfo.model} · {tierInfo.resolution}
+                  </span>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={!prompt.trim()}
+                className={`st-gold-btn flex h-14 flex-none flex-row items-center justify-center gap-3 rounded-[18px] px-5 sm:h-auto sm:w-[136px] sm:flex-col sm:gap-1.5 ${focus}`}
+              >
+                <span className="flex items-center gap-1.5 font-st-display text-[13px] font-extrabold uppercase tracking-[0.06em] [font-stretch:112%]">
+                  Generate
+                  <ArrowRight size={14} weight="bold" />
+                </span>
+                <span className="flex items-center gap-1 font-mono text-[12.5px] font-medium opacity-80">
+                  <Sparkle size={12} weight="fill" />
+                  {cost.toLocaleString()}
+                </span>
+              </button>
+            </div>
+          </div>
         </div>
       </div>
-      <p role="status" className="mt-3 min-h-5 text-center text-[13px] text-st-text-3">
+
+      {/* Suggestions */}
+      <div className="mt-5 flex flex-wrap justify-center gap-2">
+        {SUGGESTIONS.map((s) => {
+          const I = s.icon;
+          return (
+            <button
+              key={s.label}
+              type="button"
+              onClick={() => fill(s.prompt, s.format)}
+              className={`flex h-9 items-center gap-2 rounded-full border border-dashed border-st-line-strong bg-st-surface/60 px-3.5 text-[13px] text-st-text-2 transition-colors hover:border-st-gold/50 hover:text-st-text ${focus}`}
+            >
+              <I size={15} weight="duotone" className="text-st-gold" />
+              {s.label}
+            </button>
+          );
+        })}
+      </div>
+
+      <p role="status" className="mt-3 min-h-5 text-center text-[13px] text-st-text-2">
         {note}
       </p>
     </form>
   );
-}
+});
