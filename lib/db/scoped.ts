@@ -1,4 +1,4 @@
-import { and, eq, type SQL } from "drizzle-orm";
+import { and, desc, eq, type SQL } from "drizzle-orm";
 import type { SQLiteColumn, SQLiteTable, SQLiteUpdateSetSource } from "drizzle-orm/sqlite-core";
 import type { Db } from "./client";
 import * as s from "./schema";
@@ -70,6 +70,9 @@ export function forUser(db: Db, userId: string) {
     legacyVideos: {
       list: () => owned(db, s.legacyVideos, userId).list(),
       get: (id: string) => owned(db, s.legacyVideos, userId).get(id),
+      /** Newest first, one page at a time (Library, Home). */
+      latest: (limit: number, offset = 0) =>
+        db.select().from(s.legacyVideos).where(eq(s.legacyVideos.userId, userId)).orderBy(desc(s.legacyVideos.createdAt)).limit(limit).offset(offset).all(),
     },
     /** Read-only here: balances change only through the CreditLedger DO (M3). */
     credits: {

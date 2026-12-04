@@ -1,94 +1,63 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
-import { isStudioAuth } from "@/lib/auth/backend";
-import { StudioBillingPanel } from "./StudioBillingPanel";
-import { StudioSignOut } from "./StudioSignOut";
+import Link from "next/link";
+import { CreateBox } from "./_components/CreateBox";
+import { VideoTile } from "./_components/VideoTile";
 
-export const metadata: Metadata = { title: "Studio", robots: { index: false, follow: false } };
-export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Home" };
 
-/**
- * Temporary Studio home (M2 login + M3 billing test panel): the signed-in
- * account, its D1 credits and billing state, and the Dodo actions. R1
- * replaces it with the real Studio home.
- */
-export default async function StudioPage() {
-  if (!isStudioAuth) notFound();
-  const [{ requireStudioUser }, { getStudioD1 }, { refreshAccount }, { billingStore }, { PUBLIC_BILLING_PLANS }] = await Promise.all([
-    import("@/lib/auth/session"), import("@/lib/db/runtime"), import("@/lib/credits/ledger"), import("@/lib/billing/store"), import("@/lib/billing/credits"),
+const PRESET_SLOTS = 6;
+
+export default async function StudioHome() {
+  const [{ requireStudioUser }, { getStudioD1 }, { userDb }, { r2PublicUrl }] = await Promise.all([
+    import("@/lib/auth/session"),
+    import("@/lib/db/runtime"),
+    import("@/lib/db"),
+    import("@/lib/studio/media"),
   ]);
   const user = await requireStudioUser("/studio");
-
-  // Same as the dashboard billing page: pull in anything Dodo confirmed whose
-  // webhook hasn't arrived. Never charges; failures are shown, not thrown.
-  const syncErrors: string[] = [];
-  try {
-    const { dodoConfig } = await import("@/lib/billing/dodo/config");
-    dodoConfig();
-    const [{ reconcileDodoBilling }, { reconcileDodoTopups }] = await Promise.all([import("@/lib/billing/dodo/service"), import("@/lib/billing/dodo/topups")]);
-    await reconcileDodoBilling(user.id).catch((e: unknown) => syncErrors.push(`Billing sync: ${e instanceof Error ? e.message : "failed"}`));
-    await reconcileDodoTopups(user.id).catch((e: unknown) => syncErrors.push(`Top-up sync: ${e instanceof Error ? e.message : "failed"}`));
-  } catch (e) {
-    syncErrors.push(`Dodo not configured: ${e instanceof Error ? e.message : "unknown"}`);
-  }
-
-  const store = billingStore();
-  const [account, access, topup] = await Promise.all([
-    refreshAccount(await getStudioD1(), user.id),
-    store.billingAccess(user.id).catch(() => null),
-    store.topupState(user.id).catch(() => null),
-  ]);
-  const plan = PUBLIC_BILLING_PLANS.find((p) => p.id === account.plan_id);
-  const row = (label: string, value: React.ReactNode) => (
-    <div className="flex justify-between gap-6 border-b border-cv-border py-2">
-      <dt className="text-cv-text-secondary">{label}</dt>
-      <dd className="text-right font-medium tabular-nums">{value}</dd>
-    </div>
-  );
-  const date = (v: string | null | undefined) => (v ? new Date(v).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" }) : "—");
+  const db = userDb(await getStudioD1(), user.id);
+  const [account, recent] = await Promise.all([db.credits.account(), db.legacyVideos.latest(6)]);
 
   return (
-    <main className="min-h-dvh bg-cv-bg-deep px-6 py-12 text-cv-text-primary">
-      <div className="mx-auto flex max-w-xl flex-col gap-8">
-        <header className="flex items-center justify-between gap-4">
-          <div>
-            <h1 className="text-title font-semibold">Studio</h1>
-            <p className="text-body text-cv-text-secondary">{user.email}</p>
+    <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-16 px-4 pb-16 pt-14 sm:px-8 sm:pt-20">
+      <section className="mx-auto flex w-full max-w-[760px] flex-col items-center gap-8">
+        <h1 className="text-center font-st-serif text-[40px] leading-[1.05] tracking-[-0.01em] sm:text-[56px]">
+          What&rsquo;s the <em className="text-st-gold">story</em> today?
+        </h1>
+        <CreateBox planId={account?.planId ?? null} />
+      </section>
+
+      <section aria-labelledby="presets-h" className="flex flex-col gap-4">
+        <div className="flex items-baseline justify-between">
+          <h2 id="presets-h" className="font-st-serif text-[26px]">Presets</h2>
+          <Link href="/studio/presets" className="rounded-md text-[13px] text-st-text-2 hover:text-st-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-st-gold/60">
+            All
+          </Link>
+        </div>
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          {Array.from({ length: PRESET_SLOTS }, (_, i) => (
+            <li key={i} aria-hidden className="aspect-[9/16] rounded-2xl border border-dashed border-st-line bg-st-surface" />
+          ))}
+        </ul>
+      </section>
+
+      {recent.length ? (
+        <section aria-labelledby="recent-h" className="flex flex-col gap-4">
+          <div className="flex items-baseline justify-between">
+            <h2 id="recent-h" className="font-st-serif text-[26px]">Recent</h2>
+            <Link href="/studio/library" className="rounded-md text-[13px] text-st-text-2 hover:text-st-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-st-gold/60">
+              Library
+            </Link>
           </div>
-          <StudioSignOut />
-        </header>
-
-        <section aria-labelledby="account-h">
-          <h2 id="account-h" className="mb-2 text-label font-semibold uppercase tracking-wide text-cv-text-tertiary">Credits</h2>
-          <dl className="text-body">
-            {row("Balance", account.balance.toLocaleString())}
-            {row("Plan credits (this period)", account.subscription_balance.toLocaleString())}
-            {row("Plan", plan ? `${plan.name} · ${account.billing_interval ?? ""}` : account.plan_id ?? "None")}
-            {row("Period ends", date(account.current_period_ends_at))}
-          </dl>
+          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            {recent.map((v) => (
+              <li key={v.id}>
+                <VideoTile href={`/studio/library/${v.id}`} title={v.title || v.prompt} src={r2PublicUrl(v.videoKey)} />
+              </li>
+            ))}
+          </ul>
         </section>
-
-        <section aria-labelledby="billing-h">
-          <h2 id="billing-h" className="mb-2 text-label font-semibold uppercase tracking-wide text-cv-text-tertiary">Billing</h2>
-          <dl className="text-body">
-            {row("Subscription", access?.status ? `${access.status}${access.cancelAtPeriodEnd ? " (cancels at period end)" : ""}` : "None")}
-            {row("Generation", access ? (access.blocked ? access.message ?? "Blocked" : "Allowed") : "Unavailable")}
-            {row("Renews", date(access?.renewalAt))}
-            {row("Top-ups", topup ? (topup.eligible ? `Up to $${topup.maxUnitsNow * 50} now` : topup.message ?? "Unavailable") : "Unavailable")}
-          </dl>
-        </section>
-
-        <StudioBillingPanel
-          plans={PUBLIC_BILLING_PLANS.map(({ id, name, monthlyPrice, annualMonthlyPrice, credits }) => ({ id, name, monthlyPrice, annualMonthlyPrice, credits }))}
-          subscribed={Boolean(access?.status && !["cancelled", "expired", "failed"].includes(access.status))}
-          topupMaxUnits={topup?.eligible ? topup.maxUnitsNow : 0}
-        />
-
-        {syncErrors.length ? (
-          <ul className="text-caption text-cv-text-tertiary">{syncErrors.map((e) => <li key={e}>{e}</li>)}</ul>
-        ) : null}
-        <p className="text-caption text-cv-text-tertiary">Temporary test panel. The Studio billing screen replaces it.</p>
-      </div>
-    </main>
+      ) : null}
+    </div>
   );
 }
