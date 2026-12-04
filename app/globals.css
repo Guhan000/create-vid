@@ -1094,19 +1094,19 @@ body {
 }
 .cv-range:focus-visible { outline: 2px solid var(--cv-accent); outline-offset: 2px; border-radius: 4px; }
 
-/* ── Studio (revamp) ──────────────────────────────────────────────────────
-   Flat graphite surfaces stepped by lightness (no outlines, no glow), one
-   bright gold for the primary action and the current selection. Values
-   live on .studio-root (app/studio/layout.tsx), so nothing outside /studio
-   changes. Utilities: bg-st-bg, bg-st-panel, text-st-text, bg-st-gold… */
+/* ── Studio app (revamp) ──────────────────────────────────────────────────
+   Graphite surfaces stepped by lightness with hairline edges, one bright
+   gold for the primary action and the current selection. Values live on
+   .studio-root (app/(app)/layout.tsx), so nothing outside the app changes.
+   Utilities: bg-st-bg, bg-st-surface, text-st-text, border-st-line… */
 .studio-root {
   --st-bg:          #09090A;   /* app frame, sidebar */
   --st-surface:     #111113;   /* main panel */
-  --st-elevated:    #19191C;   /* blocks inside the panel */
+  --st-elevated:    #18181B;   /* blocks inside the panel */
   --st-hover:       #212125;
-  --st-active:      #28282D;   /* selected row / pressed */
-  --st-line:        rgba(255, 255, 255, 0.07);   /* dividers only */
-  --st-line-strong: rgba(255, 255, 255, 0.13);
+  --st-active:      #2A2A2F;   /* selected row / pressed */
+  --st-line:        rgba(255, 255, 255, 0.07);
+  --st-line-strong: rgba(255, 255, 255, 0.12);
   --st-text:        #F4F4F5;
   --st-text-2:      #B4B4BB;
   --st-text-3:      #8E8E97;   /* ≥4.5:1 on --st-elevated */
@@ -1116,7 +1116,7 @@ body {
   --st-ink:         #191304;   /* text on gold */
   --st-danger:      #FF8A80;
   --st-success:     #7DDB98;
-  --st-font-serif:  var(--font-instrument-serif), "Instrument Serif", ui-serif, Georgia, serif;
+  --st-ease:        cubic-bezier(0.22, 1, 0.36, 1);
   --st-font-sans:   var(--font-instrument-sans), "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
   --st-font-display: var(--font-archivo), "Archivo", ui-sans-serif, system-ui, sans-serif;
   background: var(--st-bg);
@@ -1142,12 +1142,11 @@ body {
   --color-st-ink:         var(--st-ink);
   --color-st-danger:      var(--st-danger);
   --color-st-success:     var(--st-success);
-  --font-st-serif:        var(--st-font-serif);
   --font-st-sans:         var(--st-font-sans);
   --font-st-display:      var(--st-font-display);
 }
 
-/* Display type: Archivo, heavy, uppercase. Headlines and page titles only. */
+/* Display type: Archivo, heavy, uppercase. The Home headline only. */
 .st-display {
   font-family: var(--st-font-display);
   font-weight: 800;
@@ -1155,4 +1154,125 @@ body {
   letter-spacing: -0.015em;
   line-height: 1;
   text-wrap: balance;
+}
+
+/* Page titles: Archivo, a little wide. */
+.st-title {
+  font-family: var(--st-font-display);
+  font-weight: 700;
+  font-stretch: 112%;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+
+/* Running light: a short gold streak travels a panel's 1px edge.
+   The element keeps its own hairline border; the streak sits on top. */
+@property --st-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+@keyframes st-orbit {
+  to { --st-angle: 360deg; }
+}
+.st-beam {
+  position: relative;
+  isolation: isolate;
+}
+.st-beam::before,
+.st-beam::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background: conic-gradient(
+    from var(--st-angle),
+    transparent 0deg 255deg,
+    rgba(245, 196, 67, 0.55) 300deg,
+    #FFE9A8 335deg,
+    rgba(245, 196, 67, 0.55) 350deg,
+    transparent 360deg
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: st-orbit 7s linear infinite;
+  opacity: 0.75;
+  transition: opacity 0.3s var(--st-ease);
+}
+/* Soft bloom under the streak, so it reads as light rather than a line. */
+.st-beam::after {
+  padding: 2px;
+  filter: blur(8px);
+  opacity: 0.35;
+  z-index: -1;
+}
+.st-beam:focus-within::before,
+.st-beam[data-drag="true"]::before {
+  opacity: 1;
+}
+.st-beam:focus-within::after,
+.st-beam[data-drag="true"]::after {
+  opacity: 0.6;
+}
+
+/* Light sweep across a solid button on hover. */
+.st-shine {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.st-shine::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, 0.5) 50%, transparent 70%);
+  transform: translateX(-120%);
+  transition: transform 0.8s var(--st-ease);
+}
+.st-shine:hover::after,
+.st-shine:focus-visible::after {
+  transform: translateX(120%);
+}
+
+/* Entrances: pages fade up a few pixels; list items follow with a short stagger (--i). */
+@keyframes st-rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: none; }
+}
+.st-page {
+  animation: st-rise 0.45s var(--st-ease) both;
+}
+.st-rise {
+  animation: st-rise 0.5s var(--st-ease) both;
+  animation-delay: calc(min(var(--i, 0), 12) * 40ms);
+}
+
+/* Overlays: menus and dialogs fade and settle in. */
+@keyframes st-fade {
+  from { opacity: 0; }
+}
+@keyframes st-pop {
+  from { opacity: 0; transform: scale(0.97); }
+}
+.st-pop[data-state="open"] {
+  animation: st-pop 0.18s var(--st-ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .st-pop[data-state="open"],
+  [class*="animate-[st-"] { animation: none; }
+  .st-beam::before {
+    animation: none;
+    background: rgba(245, 196, 67, 0.22);
+    opacity: 1;
+  }
+  .st-beam::after { display: none; }
+  .st-shine::after { display: none; }
+  .st-page,
+  .st-rise { animation: none; }
 }

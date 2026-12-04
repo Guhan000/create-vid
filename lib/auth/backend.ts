@@ -13,4 +13,14 @@ export const AUTH_BACKEND: AuthBackend =
 export const isStudioAuth = AUTH_BACKEND === "studio";
 
 /** Where people land after signing in. */
-export const STUDIO_HOME = "/studio";
+export const STUDIO_HOME = "/home";
+
+/**
+ * Signed-in app sections (app/(app)/). "/studio" is kept for the video
+ * editor that comes later.
+ */
+export const APP_SECTIONS = ["/home", "/presets", "/series", "/library", "/schedule", "/billing", "/settings", "/studio"];
+
+export function isAppPath(pathname: string): boolean {
+  return APP_SECTIONS.some((s) => pathname === s || pathname.startsWith(`${s}/`));
+}

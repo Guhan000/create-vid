@@ -1,5 +1,6 @@
 import { getSessionCookie } from "better-auth/cookies";
 import { NextResponse, type NextRequest } from "next/server";
+import { isAppPath, STUDIO_HOME } from "@/lib/auth/backend";
 import { isPrivatePagePath, isPublicPagePath, isPublicPath } from "@/lib/supabase/middleware";
 
 /**
@@ -14,11 +15,11 @@ export function studioSession(request: NextRequest): NextResponse {
     return response;
   }
   // The Classic dashboard reads Supabase and can't see Studio (D1) accounts:
-  // send it to the Studio home, which checks the session itself.
+  // send it to the app home, which checks the session itself.
   if (path === "/dashboard" || path.startsWith("/dashboard/")) {
     const url = request.nextUrl.clone();
-    // Dodo's return URL is /dashboard/billing: land on the Studio billing screen.
-    url.pathname = path.startsWith("/dashboard/billing") ? "/studio/billing" : "/studio";
+    // Dodo's return URL is /dashboard/billing: land on the app billing screen.
+    url.pathname = path.startsWith("/dashboard/billing") ? "/billing" : STUDIO_HOME;
     url.search = "";
     return NextResponse.redirect(url);
   }
@@ -26,7 +27,7 @@ export function studioSession(request: NextRequest): NextResponse {
 
   if (isPublicPath(path)) return response;
   if (path.startsWith("/api/")) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (!isPrivatePagePath(path) && path !== "/studio" && !path.startsWith("/studio/")) return response;
+  if (!isPrivatePagePath(path) && !isAppPath(path)) return response;
   const url = request.nextUrl.clone();
   url.pathname = "/";
   url.search = "";

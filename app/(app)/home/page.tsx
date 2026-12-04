@@ -1,0 +1,61 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { ArrowRight } from "@phosphor-icons/react/dist/ssr";
+import { HeroReel } from "../_components/HeroReel";
+import { HomeCreate } from "../_components/HomeCreate";
+import { VideoTile } from "../_components/VideoTile";
+import { HERO_REEL, PRESET_CARDS } from "@/lib/studio/showcase";
+import { familyLabel, formatDuration } from "@/lib/studio/labels";
+import { pageWrap } from "../_components/ui";
+
+export const metadata: Metadata = { title: "Home" };
+
+export default async function HomePage() {
+  const [{ requireStudioUser }, { getStudioD1 }, { userDb }, { r2PublicUrl }] = await Promise.all([
+    import("@/lib/auth/session"),
+    import("@/lib/db/runtime"),
+    import("@/lib/db"),
+    import("@/lib/studio/media"),
+  ]);
+  const user = await requireStudioUser("/home");
+  const db = userDb(await getStudioD1(), user.id);
+  const [account, recent] = await Promise.all([db.credits.account(), db.legacyVideos.latest(6)]);
+
+  return (
+    <div className={`${pageWrap} gap-16`}>
+      <section className="flex flex-col items-center gap-8 overflow-x-clip pt-2">
+        <HeroReel clips={HERO_REEL} />
+        <h1 className="st-display text-center text-[34px] sm:text-[46px]">Direct your next story</h1>
+      </section>
+
+      <HomeCreate planId={account?.planId ?? null} presets={PRESET_CARDS} />
+
+      {recent.length ? (
+        <section aria-labelledby="recent-h" className="flex flex-col gap-4">
+          <div className="flex items-center justify-between gap-4">
+            <h2 id="recent-h" className="text-[17px] font-semibold tracking-[-0.01em]">
+              Your videos
+            </h2>
+            <Link href="/library" className="flex h-8 flex-none items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-[13px] text-st-text-2 transition-colors hover:bg-st-hover hover:text-st-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-st-gold/80">
+              Library
+              <ArrowRight size={13} weight="bold" />
+            </Link>
+          </div>
+          <ul className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 lg:grid-cols-6">
+            {recent.map((v, i) => (
+              <li key={v.id}>
+                <VideoTile
+                  index={i}
+                  href={`/library/${v.id}`}
+                  title={v.title || v.prompt}
+                  src={r2PublicUrl(v.videoKey)}
+                  meta={[familyLabel(v.generatorFamily), formatDuration(v.durationSeconds)].filter(Boolean).join(" · ")}
+                />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+    </div>
+  );
+}

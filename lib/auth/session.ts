@@ -10,7 +10,7 @@ export async function getStudioUser() {
 }
 
 /** Signed-in Studio user, or a redirect to the login popup (same as today: /?redirect=<path>). */
-export async function requireStudioUser(nextPath = "/studio") {
+export async function requireStudioUser(nextPath = "/home") {
   const user = await getStudioUser();
   if (!user) redirect(`/?redirect=${encodeURIComponent(nextPath)}`);
   return user;
