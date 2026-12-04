@@ -90,6 +90,9 @@ export function forUser(db: Db, userId: string) {
     credits: {
       account: () => db.select().from(s.creditAccounts).where(eq(s.creditAccounts.userId, userId)).get(),
       transactions: () => db.select().from(s.creditTransactions).where(eq(s.creditTransactions.userId, userId)).all(),
+      /** Newest first (Billing → credit history). */
+      history: (limit: number) =>
+        db.select().from(s.creditTransactions).where(eq(s.creditTransactions.userId, userId)).orderBy(desc(s.creditTransactions.createdAt)).limit(limit).all(),
     },
   };
 }

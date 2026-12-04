@@ -17,7 +17,8 @@ export function studioSession(request: NextRequest): NextResponse {
   // send it to the Studio home, which checks the session itself.
   if (path === "/dashboard" || path.startsWith("/dashboard/")) {
     const url = request.nextUrl.clone();
-    url.pathname = "/studio";
+    // Dodo's return URL is /dashboard/billing: land on the Studio billing screen.
+    url.pathname = path.startsWith("/dashboard/billing") ? "/studio/billing" : "/studio";
     url.search = "";
     return NextResponse.redirect(url);
   }

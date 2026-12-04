@@ -16,6 +16,7 @@ import {
   type StudioLength,
   type StudioTier,
 } from "@/lib/studio/catalog";
+import { readDefaults } from "@/lib/studio/defaults";
 
 const IDEAS: Record<StudioEntry, string[]> = {
   anything: ["A detective cat solves a heist in a neon city", "Two rival chefs fall in love during a blackout", "A tiny robot learns to paint the sunrise"],
@@ -123,6 +124,14 @@ export function CreateBox({ planId }: { planId: string | null }) {
   const [tier, setTier] = useState<StudioTier>("better");
   const [refs, setRefs] = useState<{ name: string; url: string }[]>([]);
   const [note, setNote] = useState<string | null>(null);
+  // Saved defaults from Settings (browser storage), applied once after mount.
+  useEffect(() => {
+    const d = readDefaults();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time sync from localStorage
+    setLength(d.length);
+    setAspect(d.aspect);
+    setTier(tierUnlocked(d.tier, planId) ? d.tier : "better");
+  }, [planId]);
   const fileRef = useRef<HTMLInputElement>(null);
   const placeholder = useTypewriter(IDEAS[entry], prompt.length > 0);
 
