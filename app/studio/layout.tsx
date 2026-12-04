@@ -19,14 +19,20 @@ export const dynamic = "force-dynamic";
  */
 export default async function StudioLayout({ children }: { children: React.ReactNode }) {
   if (!isStudioAuth) notFound();
-  const [{ requireStudioUser }, { getStudioD1 }, { refreshAccount }, { PUBLIC_BILLING_PLANS }] = await Promise.all([
+  const [{ requireStudioUser }, { getStudioD1 }, { refreshAccount }, { PUBLIC_BILLING_PLANS }, { userDb }] = await Promise.all([
     import("@/lib/auth/session"),
     import("@/lib/db/runtime"),
     import("@/lib/credits/ledger"),
     import("@/lib/billing/credits"),
+    import("@/lib/db"),
   ]);
   const user = await requireStudioUser("/studio");
-  const account = await refreshAccount(await getStudioD1(), user.id).catch(() => null);
+  const d1 = await getStudioD1();
+  const [account, recentRows] = await Promise.all([
+    refreshAccount(d1, user.id).catch(() => null),
+    userDb(d1, user.id).legacyVideos.latest(5).catch(() => []),
+  ]);
+  const recent = recentRows.map((v) => ({ id: v.id, title: v.title || v.prompt.split("\n")[0]?.slice(0, 60) || "Untitled" }));
   const top = PUBLIC_BILLING_PLANS[PUBLIC_BILLING_PLANS.length - 1]?.id;
   const plan = PUBLIC_BILLING_PLANS.find((p) => p.id === account?.plan_id) ?? null;
   const collapsed = (await cookies()).get("st-nav")?.value === "collapsed";
@@ -39,6 +45,7 @@ export default async function StudioLayout({ children }: { children: React.React
         planName={plan?.name ?? null}
         canUpgrade={account?.plan_id !== top}
         initialCollapsed={collapsed}
+        recent={recent}
       >
         {children}
       </StudioShell>

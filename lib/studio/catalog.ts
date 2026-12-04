@@ -23,6 +23,19 @@ export const STUDIO_FORMATS = [
 ] as const;
 export type StudioFormat = (typeof STUDIO_FORMATS)[number]["id"];
 
+/** Visual look; "auto" lets the planner pick from the idea. */
+export const STUDIO_LOOKS = [
+  { id: "auto", label: "Auto" },
+  { id: "cinematic", label: "Cinematic" },
+  { id: "3d-animated", label: "3D animated" },
+  { id: "anime", label: "Anime" },
+  { id: "noir", label: "Noir" },
+  { id: "documentary", label: "Documentary" },
+  { id: "vhs", label: "Retro VHS" },
+  { id: "claymation", label: "Claymation" },
+] as const;
+export type StudioLook = (typeof STUDIO_LOOKS)[number]["id"];
+
 export const STUDIO_LENGTHS = [
   { id: "15", label: "15s" },
   { id: "30", label: "30s" },

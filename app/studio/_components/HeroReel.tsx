@@ -31,7 +31,7 @@ export function HeroReel({ clips }: { clips: StudioClip[] }) {
       aria-hidden
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
-      className="relative mx-auto h-[210px] w-full max-w-[640px] [perspective:1400px] sm:h-[250px]"
+      className="relative mx-auto h-[190px] w-full max-w-[620px] [perspective:1400px] sm:h-[220px]"
     >
       {clips.map((clip, i) => {
         let offset = i - center;
@@ -44,11 +44,11 @@ export function HeroReel({ clips }: { clips: StudioClip[] }) {
           <div
             key={clip.video}
             style={{
-              transform: `translateX(calc(-50% + ${offset * 118}px)) translateZ(${-abs * 90}px) rotateY(${offset * -16}deg) scale(${isCenter ? 1 : 1 - abs * 0.1})`,
+              transform: `translateX(calc(-50% + ${offset * 104}px)) translateZ(${-abs * 80}px) rotateY(${offset * -12}deg) scale(${isCenter ? 1 : 1 - abs * 0.08})`,
               zIndex: 10 - abs,
               opacity: hidden ? 0 : 1 - abs * 0.22,
             }}
-            className="absolute left-1/2 top-0 aspect-[9/16] h-full overflow-hidden rounded-[18px] border border-white/10 bg-st-surface shadow-[0_30px_60px_-20px_rgba(0,0,0,0.9)] transition-[transform,opacity] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
+            className="absolute left-1/2 top-0 aspect-[9/16] h-full overflow-hidden rounded-xl bg-st-elevated transition-[transform,opacity] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
           >
             {isCenter && !reduced ? (
               <video key={clip.video} src={clip.video} poster={clip.poster} muted autoPlay loop playsInline preload="metadata" className="size-full object-cover" />
@@ -56,11 +56,10 @@ export function HeroReel({ clips }: { clips: StudioClip[] }) {
               // eslint-disable-next-line @next/next/no-img-element -- R2 poster
               <img src={clip.poster} alt="" loading="lazy" decoding="async" className="size-full object-cover" />
             )}
-            {isCenter ? <div className="pointer-events-none absolute inset-0 rounded-[18px] ring-1 ring-inset ring-st-gold/40" /> : <div className="absolute inset-0 bg-black/35" />}
+            {isCenter ? null : <div className="absolute inset-0 bg-st-surface/45" />}
           </div>
         );
       })}
-      <div className="pointer-events-none absolute -bottom-10 left-1/2 h-24 w-[70%] -translate-x-1/2 rounded-[50%] bg-st-gold/20 blur-3xl" />
     </div>
   );
 }

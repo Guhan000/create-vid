@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useRef } from "react";
-import { ArrowRight, Play } from "@phosphor-icons/react";
+import { ArrowRight } from "@phosphor-icons/react";
 import type { PRESET_CARDS } from "@/lib/studio/showcase";
 import { CreateBox, type CreateBoxHandle } from "./CreateBox";
 
 type Preset = (typeof PRESET_CARDS)[number];
 
-const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-st-gold/70";
+const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-st-gold/80";
+const FORMAT_LABEL = { clip: "Clip", drama: "Drama", narrated: "Narrated" } as const;
 
 function PresetCard({ preset, onUse }: { preset: Preset; onUse: () => void }) {
   const video = useRef<HTMLVideoElement>(null);
@@ -18,45 +19,41 @@ function PresetCard({ preset, onUse }: { preset: Preset; onUse: () => void }) {
       onClick={onUse}
       onMouseEnter={() => void video.current?.play().catch(() => {})}
       onMouseLeave={() => video.current?.pause()}
-      aria-label={`Use preset: ${preset.name}`}
-      className={`group relative aspect-[9/14] w-[176px] flex-none overflow-hidden rounded-[22px] border border-st-line bg-st-surface text-left shadow-[0_24px_50px_-28px_rgba(0,0,0,0.9)] transition-[transform,border-color,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1 hover:border-st-gold/40 hover:shadow-st-glow-soft sm:w-[196px] ${focus}`}
+      className={`group flex w-[168px] flex-none flex-col gap-2.5 rounded-xl text-left sm:w-[184px] ${focus}`}
     >
-      <video ref={video} src={preset.video} poster={preset.poster} muted loop playsInline preload="none" className="absolute inset-0 size-full object-cover transition-transform duration-700 group-hover:scale-[1.05]" />
-      <span className="absolute inset-0 bg-gradient-to-b from-black/85 via-black/10 to-black/40" />
-      <span className="absolute inset-x-0 top-0 p-3.5 pr-12 font-st-display text-[15px] font-extrabold uppercase leading-[1.05] [font-stretch:110%] [text-shadow:0_2px_12px_rgba(0,0,0,0.6)]">
-        {preset.name}
+      <span className="relative block aspect-[9/14] w-full overflow-hidden rounded-xl bg-st-elevated">
+        <video ref={video} src={preset.video} poster={preset.poster} muted loop playsInline preload="none" className="size-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]" />
+        <span className="absolute bottom-2 left-2 rounded-md bg-st-gold px-2 py-1 text-[12px] font-semibold text-st-ink opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100">
+          Use preset
+        </span>
       </span>
-      <span className="absolute right-3 top-3 grid size-8 place-items-center rounded-full bg-black/45 text-st-text backdrop-blur-md">
-        <Play size={13} weight="fill" />
-      </span>
-      <span className="st-gold-btn absolute bottom-3 left-3 flex items-center gap-1 rounded-full px-3 py-1.5 text-[12px] font-semibold opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100">
-        Use preset
-        <ArrowRight size={11} weight="bold" />
+      <span className="flex flex-col gap-0.5 px-0.5">
+        <span className="truncate text-[14px] text-st-text">{preset.name}</span>
+        <span className="text-[12.5px] text-st-text-3">{FORMAT_LABEL[preset.format]}</span>
       </span>
     </button>
   );
 }
 
 /** Home's create panel plus the presets shelf that fills it. */
-export function HomeCreate({ planId, presets, children }: { planId: string | null; presets: Preset[]; children?: React.ReactNode }) {
+export function HomeCreate({ planId, presets }: { planId: string | null; presets: Preset[] }) {
   const box = useRef<CreateBoxHandle>(null);
   return (
     <>
-      <div className="mx-auto w-full max-w-[1040px]">
+      <div className="mx-auto w-full max-w-[980px]">
         <CreateBox ref={box} planId={planId} />
       </div>
-      {children}
-      <section aria-labelledby="presets-h" className="flex flex-col gap-5">
-        <div className="flex items-end justify-between gap-4">
-          <h2 id="presets-h" className="st-display text-[26px] sm:text-[30px]">
-            Trending <span className="font-st-serif text-[1.15em] font-normal normal-case italic tracking-normal text-st-gold">presets</span>
+      <section aria-labelledby="presets-h" className="flex flex-col gap-4">
+        <div className="flex items-center justify-between gap-4">
+          <h2 id="presets-h" className="text-[18px] font-semibold tracking-[-0.01em]">
+            Trending presets
           </h2>
-          <Link href="/studio/presets" className={`flex flex-none items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-1 text-[13px] text-st-text-2 hover:text-st-text ${focus}`}>
-            All presets
-            <ArrowRight size={13} weight="bold" />
+          <Link href="/studio/presets" className={`flex flex-none items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-1 text-[13px] text-st-text-2 hover:text-st-text ${focus}`}>
+            See all
+            <ArrowRight size={13} />
           </Link>
         </div>
-        <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-4 [scrollbar-width:none] sm:-mx-8 sm:px-8">
+        <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:-mx-8 sm:px-8">
           {presets.map((p) => (
             <PresetCard
               key={p.name}

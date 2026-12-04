@@ -18,7 +18,7 @@ export function VideoTile({ href, title, src }: { href: string; title: string; s
           v.currentTime = 0.5;
         }
       }}
-      className="group relative block aspect-[9/16] overflow-hidden rounded-[22px] border border-st-line bg-st-surface shadow-[0_24px_50px_-28px_rgba(0,0,0,0.9)] transition-[transform,border-color,box-shadow] duration-300 hover:-translate-y-1 hover:border-st-gold/40 hover:shadow-st-glow-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-st-gold/70"
+      className="group relative block aspect-[9/16] overflow-hidden rounded-xl bg-st-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-st-gold/80"
     >
       {src ? (
         <video ref={video} src={`${src}#t=0.5`} muted loop playsInline preload="metadata" className="size-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
