@@ -70,9 +70,21 @@ export function forUser(db: Db, userId: string) {
     legacyVideos: {
       list: () => owned(db, s.legacyVideos, userId).list(),
       get: (id: string) => owned(db, s.legacyVideos, userId).get(id),
-      /** Newest first, one page at a time (Library, Home). */
-      latest: (limit: number, offset = 0) =>
-        db.select().from(s.legacyVideos).where(eq(s.legacyVideos.userId, userId)).orderBy(desc(s.legacyVideos.createdAt)).limit(limit).offset(offset).all(),
+      /** Newest first, one page at a time (Library, Home); optionally one generator family. */
+      latest: (limit: number, offset = 0, family?: string) =>
+        db
+          .select()
+          .from(s.legacyVideos)
+          .where(and(eq(s.legacyVideos.userId, userId), family ? eq(s.legacyVideos.generatorFamily, family) : undefined))
+          .orderBy(desc(s.legacyVideos.createdAt))
+          .limit(limit)
+          .offset(offset)
+          .all(),
+      /** Generator families this user has videos in (Library filters). */
+      families: async () =>
+        (await db.selectDistinct({ f: s.legacyVideos.generatorFamily }).from(s.legacyVideos).where(eq(s.legacyVideos.userId, userId)).all()).map((r) => r.f),
+      /** Removes it from the Library (its scheduled posts go with it); the stored file is untouched. */
+      remove: (id: string) => owned(db, s.legacyVideos, userId).remove(id),
     },
     /** Read-only here: balances change only through the CreditLedger DO (M3). */
     credits: {
