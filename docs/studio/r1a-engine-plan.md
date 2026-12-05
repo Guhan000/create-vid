@@ -15,7 +15,7 @@
 | Topic | Decision |
 |---|---|
 | Tiers (one model each, named in the UI) | **Good** = Pruna P-Video 2 Pro (Replicate) · **Better** = MAGI-2 (Atlas) · **Best** = Seedance 2.5 Flash (Atlas). **Seedance 2.0 Fast** as the cheaper Seedance option (owner, 2026-12-05) |
-| Providers | **Atlas primary** for every model except Pruna. **Replicate** = same-model fallback. **Loopling** = optional route, switched **off** until written commercial terms |
+| Providers | **Atlas primary** for every model except Pruna. **Replicate** = same-model fallback. **Loopling** = first route for Seedance and MAGI-2 (owner turned it on, 2026-12-05), up to 8 jobs at once; overflow and fallback go to Atlas on the same model |
 | Fallback rule | Same model on another provider only. Never a different model inside one episode. Never on a moderation refusal |
 | Planner | **Gemini 4 Hydrogen on Atlas** ($1.5 in / $7.5 out per million tokens) writes the script and shot plan. The only planner, with no second option, and not shown to users (owner, 2026-12-05) |
 | AI video use | Only for drama and consistent characters. Explainers use the planner + stock + Remotion motion graphics + ElevenLabs |
@@ -154,7 +154,7 @@ This is the earlier `docs/presets/phase-1-provider-layer-plan.md` design, rebuil
   | `mock` | ✅ | Fixture clips and audio, $0. Default in tests and local dev (`PROVIDER_MODE=mock`) |
   | `replicate` | ✅ | Pruna; fallback for the others |
   | `atlas` | ✅ | Seedance 2.5 Flash, 2.0 Fast, MAGI-2 |
-  | `loopling` | ✅ built, **off** | Turned on by you after their written terms |
+  | `loopling` | ✅ **on** | First for Seedance and MAGI-2; never for real-person or franchise beats |
 
 - **Runner** (`run.ts`):
   - **Idempotent:** the provider job id is saved to `render_jobs` before any waiting, so a retried step resumes the same job and never pays twice.
@@ -273,7 +273,7 @@ You apply it with `npm run studio:db:migrate:dev`. Prod D1 doesn't exist until c
 | Step | Work | Done when | Rough time |
 |---|---|---|---|
 | **A0** | Provider API notes: Atlas (Seedance 2.5 Flash, 2.0 Fast, MAGI-2, image models), Loopling, Replicate Pruna. Submit, status, webhook, cancel, output lifetime, errors, refusal shape, reference limits | `docs/studio/provider-apis.md` for you to check. **Needs:** Atlas API docs (I'll try fetching them; you paste them if the site blocks me, as the pricing page did) | 0.5 day |
-| **A1** | `lib/providers`: catalog, mock, Replicate, Atlas, Loopling (off), runner, cost recording | Tests: resume without double pay, timeout → cancel, refusal (no fallback), 5xx (fallback once), output streamed to R2 | 2 days |
+| **A1** | `lib/providers`: catalog, mock, Replicate, Atlas, Loopling, runner, cost recording. **Done 2026-12-05** (`npm run test:studio-providers`, 22 tests) | Tests: resume without double pay, timeout → cancel, refusal (no fallback), 5xx (fallback once), output streamed to R2 | 2 days |
 | **A2** | Engine Worker: Workflow + gate Durable Object + daily spend guard + dev config + migration | Mock episode runs end to end in tests: plan → holds → beats → refund of a failed beat → settle | 2 days |
 | **A3** | `lib/llm` + planner (2 passes + rules) + `EpisodePlan` schema. Your prompt/script flow folded in | Fixture tests: script kept word for word, lengths add up, overlays and cast valid, fallback plan on bad output | 2 days |
 | **A4** | Cast sheets + first frames + audio (narration, voice lock both ways, music, speech-to-text) | Mock tests; one real run by you on dev | 1.5 days |

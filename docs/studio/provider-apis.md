@@ -173,7 +173,7 @@ Sources: loopling.ai/seedance/docs (create, webhooks, errors, idempotency, resul
    - Beats poll inside the Workflow (sleep 5 s between checks, cheap in Workflows), so the dev Worker needs no public webhook route yet.
    - Webhooks (Atlas Ed25519, Loopling HMAC) come before launch, to cut polling.
 2. **"Never pay twice" rules per provider:** save the id before waiting; never resubmit an ambiguous Atlas submit; never fall back while an Atlas job may still run; use Loopling's idempotency key.
-3. **Refusal codes:** Atlas 1039, Loopling `provider_rejected`/502, and the existing Replicate parser all map to `refused`: no fallback, refund the beat.
+3. **Refusal codes:** Atlas 1039 and the existing Replicate parser map to `refused`: final, no fallback, the beat is refunded. Loopling's `provider_rejected` / 502 also count as refused, but Loopling's own terms are stricter than the model's, so that beat goes to Atlas once, and Atlas decides.
 4. **Aspect:** first frames are drawn at the exact output shape (image-to-video has no ratio choice). 4:5 = 3:4 plus a crop.
 5. **Planner adapter:** the native Gemini format on Atlas, with JSON validated by us whatever the schema support turns out to be.
 
