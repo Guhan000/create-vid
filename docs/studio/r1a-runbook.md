@@ -1,0 +1,168 @@
+# Studio R1a runbook (dev)
+
+How to set up, switch on, test and roll back the Studio engine on **dev**. Everything here is dev only: the `revamp-v1` branch, the dev D1 `creatvid-dev`, the dev engine Worker `creatvid-studio-engine-dev`. Prod (`main`, Supabase, Classic) is never touched.
+
+Background: [r1a-engine-plan.md](r1a-engine-plan.md) (what was built), [environments.md](environments.md) (every variable), [provider-apis.md](provider-apis.md) (models and prices).
+
+## 1. One-time setup
+
+Do these once, in order. Each step is safe to repeat.
+
+| # | What | Command or place |
+|---|---|---|
+| 1 | Dev D1 migrations (0004 = engine tables) | `npm run studio:db:migrate:dev` |
+| 2 | Mock fixtures in R2 (5 small files) | See §1.1 |
+| 3 | Engine secrets | See §1.2 |
+| 4 | App env in `.env.local`, then restart `next dev` | `STUDIO_ENGINE_URL`, `STUDIO_ENGINE_TOKEN`, `STUDIO_LAB_EMAILS` (§1.3) |
+| 5 | Remotion site for Studio (only for real assembly) | §1.4 |
+| 6 | Provider credit | Atlas ≥ $10, Replicate ≥ $5. ElevenLabs uses the existing plan |
+
+### 1.1 Fixtures (mock mode plays these)
+
+```
+mkdir -p ~/studio-fixtures && cd ~/studio-fixtures
+ffmpeg -y -f lavfi -i "testsrc2=size=720x1280:rate=30:duration=10" -f lavfi -i "sine=frequency=220:duration=10" -shortest -c:v libx264 -pix_fmt yuv420p -c:a aac clip.mp4
+ffmpeg -y -f lavfi -i "testsrc2=size=1080x1920" -frames:v 1 image.png
+ffmpeg -y -f lavfi -i "sine=frequency=500:duration=6" voice.mp3
+ffmpeg -y -f lavfi -i "sine=frequency=110:duration=40" music.mp3
+ffmpeg -y -f lavfi -i "anoisesrc=d=3:a=0.1" sfx.mp3
+for f in clip.mp4 image.png voice.mp3 music.mp3 sfx.mp3; do npx wrangler r2 object put creat-vid1/studio-fixtures/$f --file $f --remote; done
+for f in clip.mp4 image.png voice.mp3 music.mp3 sfx.mp3; do curl -s -o /dev/null -w "%{http_code} $f\n" https://media.creatvid.com/studio-fixtures/$f; done   # all 200
+```
+
+`--remote` matters: without it wrangler writes to a local copy only.
+
+### 1.2 Engine secrets
+
+Each command asks for the value; paste it (nothing shows).
+
+```
+npx wrangler secret put ENGINE_TOKEN                   -c wrangler.studio-engine-dev.jsonc   # make one: openssl rand -hex 32
+npx wrangler secret put ATLAS_API_KEY                  -c wrangler.studio-engine-dev.jsonc   # planner, Best/Better video, images
+npx wrangler secret put REPLICATE_API_TOKEN            -c wrangler.studio-engine-dev.jsonc   # Good (Pruna)
+npx wrangler secret put ELEVENLABS_API_KEY             -c wrangler.studio-engine-dev.jsonc   # voices, music, captions
+npx wrangler secret put REMOTION_AWS_ACCESS_KEY_ID     -c wrangler.studio-engine-dev.jsonc   # same keys as Classic's Remotion
+npx wrangler secret put REMOTION_AWS_SECRET_ACCESS_KEY -c wrangler.studio-engine-dev.jsonc
+# optional, later: LOOPLING_API_KEY (cheaper route for Best and Better; off without it)
+```
+
+### 1.3 App env (`.env.local` on dev)
+
+| Variable | Value |
+|---|---|
+| `STUDIO_ENGINE_URL` | The engine URL printed by its deploy (`https://creatvid-studio-engine-dev.<subdomain>.workers.dev`) |
+| `STUDIO_ENGINE_TOKEN` | Same value as the `ENGINE_TOKEN` secret |
+| `STUDIO_LAB_EMAILS` | Your email (comma-separated list). Opens `/lab`, the lab panel on Make pages, and every tier |
+
+### 1.4 Remotion site (real assembly)
+
+Same AWS account and render function as Classic; a **separate site**, so Classic's is untouched.
+
+```
+npx remotion lambda sites create remotion/index.tsx --site-name creatvid-studio-dev --region us-east-1
+npx remotion lambda sites ls --region us-east-1     # copy the creatvid-studio-dev Serve URL
+```
+
+Then put the Serve URL in `REMOTION_SERVE_URL` in `wrangler.studio-engine-dev.jsonc` (or pass it with `--var`, §2).
+
+- Region `us-east-1` and function `remotion-render-4-0-448-mem3008mb-disk8192mb-240sec` are already in the config. The function's Remotion version must equal this branch's (`npx remotion versions`; 4.0.448 today). After a Remotion upgrade, deploy a new function with `npm run remotion:lambda:deploy-function -- --region us-east-1` and update the name.
+- Re-run `sites create` after changing anything under `remotion/` (same site name updates it).
+- **Never run `npm run remotion:lambda:deploy-site` from this branch.** It deploys to Classic's site name (`creat-vid`) and would replace prod's video template.
+
+## 2. Deploy the engine
+
+Every deploy needs the two build variables. Switches not passed with `--var` fall back to the config, where everything is mock and the cap is $10.
+
+```
+WRANGLER_BUILD_PLATFORM=node WRANGLER_BUILD_CONDITIONS=workerd npx wrangler deploy -c wrangler.studio-engine-dev.jsonc \
+  --var PROVIDER_MODE:live --var PLANNER_MODE:live --var ASSEMBLY_MODE:lambda \
+  --var REMOTION_SERVE_URL:<creatvid-studio-dev serve url> --var PROVIDER_MAX_USD_PER_DAY:20
+```
+
+### Switches
+
+| Variable | `mock` / default | live value | What it costs |
+|---|---|---|---|
+| `PLANNER_MODE` | Plans built in code ($0, weak) | `live`: `PLANNER_MODEL` on Atlas | ~$0.05–0.10 per plan |
+| `PLANNER_MODEL` | `zai-org/glm-5.4` | `google/gemini-4-hydrogen` once Atlas enables it for the account | — |
+| `PROVIDER_MODE` | Fixture clips, images and audio ($0) | `live`: Atlas, Replicate, ElevenLabs | Per clip, see §4 |
+| `ASSEMBLY_MODE` | The first clip stands in for the final video | `lambda`: real assembly | A few cents of AWS per render |
+| `PROVIDER_MAX_USD_PER_DAY` | 10 | Any number | Safety cap on live provider spend per UTC day (resets 05:30 IST). Mock jobs never count |
+
+Suggested ladder: all mock → `PLANNER_MODE:live` → add `PROVIDER_MODE:live` → add `ASSEMBLY_MODE:lambda`.
+
+## 3. Checks
+
+### 3.1 Smoke (in your terminal; keys from the shell, never printed)
+
+```
+read -s ATLAS_API_KEY && export ATLAS_API_KEY        # paste, Enter; echo ${#ATLAS_API_KEY} should not be 0
+node scripts/studio/provider-smoke.mjs --yes --only=llm        # planner model answers: → 200          (< $0.01)
+node scripts/studio/provider-smoke.mjs --yes --only=planner    # fallback false, cost > 0             (~$0.10)
+node scripts/studio/provider-smoke.mjs --yes --only=atlas,image,tasks   # video + image jobs finish  (~$0.35)
+```
+
+### 3.2 The app flow (dev, signed in with a Studio account)
+
+| # | Do | Expect |
+|---|---|---|
+| 1 | Home → Create box → Generate | Opens `/make/<id>` and plans by itself |
+| 2 | Read the plan | Real title, cast looks, shots, lines; no "Planner unavailable" note |
+| 3 | Edit a line, Save | Button turns to **Update video**; only that clip's credits shown |
+| 4 | Render | Stages tick: references → clips → voice → music → assembly |
+| 5 | Result | Full length, narration audible, music under it, captions, overlays, end card, no black bars |
+| 6 | Regenerate one clip | Confirm shows its credits; only that clip is made again |
+| 7 | Pick another mood in Music, **Put together again** | Only voice, music and assembly run |
+| 8 | Music pill off on a new video | Plan has "No music"; video has none |
+| 9 | Download, Schedule | Downloads the mp4; Schedule opens with the video selected |
+| 10 | Library | The video shows in the Studio row |
+| 11 | Too few credits | "This needs N credits" message, nothing charged |
+| 12 | Best on a Creator account (not a lab email) | Refused: "Best … needs the Pro plan or higher" |
+| 13 | `/lab` | One idea planned on every ticked tier, side by side; open each to render |
+
+### 3.3 The 5 test prompts
+
+| # | Where, settings | Prompt | Check |
+|---|---|---|---|
+| 1 | Home · Idea · Drama · 30s · 9:16 | A night-shift nurse realizes the patient she's been talking to all week died in 2009. | Strong hook, named cast, lines plus narration, end card |
+| 2 | Home · Script · 15s | `0-5 sec: Mia (whispering): Did you hear that?` / `5-10 sec: Leo: It's just the wind.` / `10-15 sec: Narrator: It wasn't the wind.` | Lines word for word, beats 5+5+5, Narrator as voiceover. Try **Check** and **Fix it** first |
+| 3 | Home · Idea · Narrated · 30s · Good | What if the moon disappeared for one night? | Narration-led, no cast needed |
+| 4 | Home · Idea · Clip · 15s · Good | A golden retriever in a superhero cape rescues a kitten from a tree at sunset | Pruna clips, music, captions |
+| 5 | `/lab` · Script · 15s · Best only · a face photo in the box | `0-7 sec: Mia: You're late again.` / `7-15 sec: Mia (smiling): I saved you the last slice.` | Face matches the photo in both clips; same voice; lip-sync |
+
+## 4. Costs (live)
+
+| Item | Price |
+|---|---|
+| Good clip (Pruna 768p, Replicate) | $0.025 per second (+ $0.005 per reference image) |
+| Better clip (MAGI-2 1080p, Atlas) | $0.08 per second |
+| Best clip (Seedance 2.5 Flash 720p, Atlas) | $0.169 per second |
+| Images (Atlas) | FLUX.2 Pro / Pro Edit $0.03, Nano Banana 2 Edit $0.08 |
+| Plan (GLM 5.4) | ~$0.05–0.10 |
+| Audio (ElevenLabs) | From the plan's quota; estimates in `lib/audio/elevenlabs.ts` |
+
+A 15 s Good video is about $0.70, a 15 s Best video about $3.
+
+## 5. Troubleshooting (seen on 2026-12-06)
+
+| Message | Cause | Fix |
+|---|---|---|
+| `CopyError: Could not download provider output (HTTP 404)` in mock | Fixtures missing (uploaded without `--remote`) | §1.1 |
+| Plan note `Planner unavailable … HTTP 400` | The planner model refused the call. Gemini 4 Hydrogen does this on our Atlas account | Keep `PLANNER_MODEL` on GLM 5.4; check with `--only=llm` |
+| Smoke prints only "Done." | `ATLAS_API_KEY` not set in that shell | `read -s … && export …` in the same terminal |
+| `No narrator voice: the ElevenLabs voice list is empty` | Voice catalog missing at `assets/voice-previews/elevenlabs/catalog.json` in creat-vid1 | Re-run `scripts/generate-elevenlabs-voice-previews.mjs` and upload |
+| `Daily provider spend cap ($N) reached` | Live spend today hit `PROVIDER_MAX_USD_PER_DAY` | Raise it with `--var`, or wait for 00:00 UTC |
+| `not authorized to perform: lambda:InvokeFunction on … function:creatvid-studio-dev` | `REMOTION_FUNCTION_NAME` was the site name | Use the `remotion-render-…` function name (§1.4) |
+| Final video is 10 s / one clip | `ASSEMBLY_MODE` is mock | Deploy with `--var ASSEMBLY_MODE:lambda` |
+| No music | Music off, or no mood | Pick a mood on the Make page, **Put together again** |
+| "Video making isn't switched on here yet." | App env missing | §1.3, restart `next dev` |
+
+## 6. Roll back
+
+- **Spending stops at once:** deploy with no `--var` flags. Everything goes back to mock, and the cap to $10.
+  ```
+  WRANGLER_BUILD_PLATFORM=node WRANGLER_BUILD_CONDITIONS=workerd npx wrangler deploy -c wrangler.studio-engine-dev.jsonc
+  ```
+- **Earlier engine version:** `npx wrangler deployments list -c wrangler.studio-engine-dev.jsonc`, then `npx wrangler rollback <version-id> -c wrangler.studio-engine-dev.jsonc`.
+- **Hide Studio video making in the app:** remove `STUDIO_ENGINE_URL` from `.env.local` and restart. Create then says it isn't switched on.
+- Renders that fail refund their credits by themselves; nothing to clean up by hand.

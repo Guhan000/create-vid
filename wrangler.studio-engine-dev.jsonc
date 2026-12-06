@@ -43,7 +43,7 @@
   "observability": { "enabled": true, "head_sampling_rate": 1 },
   "vars": {
     "PROVIDER_MODE": "mock",
-    // "live" = plan with Gemini 4 Hydrogen on Atlas (needs ATLAS_API_KEY, ~$0.15 a minute of video); else plans are built in code, $0.
+    // "live" = plan with PLANNER_MODEL on Atlas (needs ATLAS_API_KEY, ~$0.10 a minute of video); else plans are built in code, $0.
     "PLANNER_MODE": "mock",
     "PLANNER_MODEL": "zai-org/glm-5.4",
     // Live provider spend allowed per UTC day across all dev renders.
@@ -56,8 +56,8 @@
     "PROVIDER_LIMIT_REPLICATE": "20",
     // "lambda" = put the video together on Remotion Lambda (dev site); else the mock stands the first clip in.
     "ASSEMBLY_MODE": "mock",
-    "REMOTION_AWS_REGION": "",
-    "REMOTION_FUNCTION_NAME": "",
+    "REMOTION_AWS_REGION": "us-east-1",
+    "REMOTION_FUNCTION_NAME": "remotion-render-4-0-448-mem3008mb-disk8192mb-240sec",
     // Set after deploying the dev site: npx remotion lambda sites create remotion/index.tsx --site-name creatvid-studio-dev
     "REMOTION_SERVE_URL": "",
     "REMOTION_FRAMES_PER_LAMBDA": "240"
