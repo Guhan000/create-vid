@@ -119,7 +119,18 @@ The user edits this on the Plan screen. A script stays word for word; the planne
   | 60 s | ~$0.15 |
   | 3 min | ~$0.38 |
   | 10 min | ~$1.10 |
-- **Your prompt/script flow** (you said you'd send it) goes into the planner prompts before step A3 starts. The prompts live in one file, so they can change without touching the engine.
+- **Your prompt/script rules (2026-12-06), built in A3.** The prompts live in `lib/engine/planner-prompts.ts`, so they can change without touching the engine.
+  - **The user's words come first.** Code reads them in `lib/engine/brief.ts`: timed parts ("1-7 sec … 8-14 sec"), scene count, cut length ("3 sec cuts"), total length, and narration angle (first person, "you", he/she/they, or a plain story). The model is told these as hard rules, and code enforces them on its reply.
+  - **With only an idea,** pass 1 reasons first (the user's rules, audience, core idea, hook, escalation, payoff, risks), then writes the story.
+  - **Model prompts** follow each model's own guide, with its negative constraints (`lib/engine/prompting.ts`, provider-apis.md §8).
+  - **How timing becomes clips:**
+    - Each user part is a beat.
+    - A part shorter than the model's minimum becomes a cut inside a clip, at the user's time.
+    - A part longer than the maximum splits into clips.
+    - With a cut length, every shot is that long.
+  - **Scripts:** lines are numbered in code and carried word for word. The model only groups and stages them.
+  - **Script check:** free rule checks in code, then a short Gemini review. ✨ Rewrite keeps the user's rules.
+  - **Without the model** (`PLANNER_MODE` not live, or two bad replies), a basic plan is built from the brief in code, at $0.
 
 ### 3.3 Shot sources
 
@@ -275,7 +286,7 @@ You apply it with `npm run studio:db:migrate:dev`. Prod D1 doesn't exist until c
 | **A0** | Provider API notes: Atlas (Seedance 2.5 Flash, 2.0 Fast, MAGI-2, image models), Loopling, Replicate Pruna. Submit, status, webhook, cancel, output lifetime, errors, refusal shape, reference limits | `docs/studio/provider-apis.md` for you to check. **Needs:** Atlas API docs (I'll try fetching them; you paste them if the site blocks me, as the pricing page did) | 0.5 day |
 | **A1** | `lib/providers`: catalog, mock, Replicate, Atlas, Loopling, runner, cost recording. **Done 2026-12-05** (`npm run test:studio-providers`, 22 tests) | Tests: resume without double pay, timeout → cancel, refusal (no fallback), 5xx (fallback once), output streamed to R2 | 2 days |
 | **A2** | Engine Worker: Workflow + gate Durable Object + daily spend guard + dev config + migration. **Done 2026-12-06** (`npm run test:studio-engine`, 10 tests) | Mock episode runs end to end in tests: plan → holds → beats → refund of a failed beat → settle | 2 days |
-| **A3** | `lib/llm` + planner (2 passes + rules) + `EpisodePlan` schema. Your prompt/script flow folded in | Fixture tests: script kept word for word, lengths add up, overlays and cast valid, fallback plan on bad output | 2 days |
+| **A3** | `lib/llm` + planner (2 passes + rules) + `EpisodePlan` schema. Your prompt/script flow folded in. **Done 2026-12-06** (`npm run test:studio-engine`, 18 planner tests) | Fixture tests: script kept word for word, lengths add up, overlays and cast valid, fallback plan on bad output | 2 days |
 | **A4** | Cast sheets + first frames + audio (narration, voice lock both ways, music, speech-to-text) | Mock tests; one real run by you on dev | 1.5 days |
 | **A5** | `StudioEpisode` composition: EDL, trims, transitions, overlays (3 templates), captions (3 styles), mix, 4 aspects | Remotion Studio previews of a fixture EDL in all 4 aspects; screenshots for you | 2 days |
 | **A6** | Screens: Create box → `/make/[id]` (Plan edit, estimate, Render progress, Result with per-beat regenerate, download, schedule) + `/lab` (same idea across tiers side by side, cost, time, raw plan) | Screenshots on phone and desktop; `npm run lint`, tests, build | 2.5 days |

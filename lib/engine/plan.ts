@@ -18,17 +18,61 @@ export type PlanOverlay = {
   until: number;
 };
 
+/** One camera shot inside a beat; cuts between shots happen inside the clip. Seconds from the beat's start. */
+export type PlanShot = {
+  at: number;
+  until: number;
+  /** wide shot, medium close-up, over-the-shoulder… */
+  framing: string;
+  /** One move with an end point ("slow push-in to her eyes"), or "locked-off". */
+  camera: string;
+  /** What visibly happens, in filmable speed. */
+  action: string;
+};
+
+export type PlanLine = {
+  /** A cast id, or a name when the speaker isn't in the cast. */
+  speaker: string;
+  text: string;
+  language?: string;
+  /** Emotion and manner ("whispered, terrified"). */
+  delivery?: string;
+  /** Index of the shot it is spoken in. */
+  shot?: number;
+};
+
+/** The first frame of a beat as a structured still (FLUX.2 JSON prompt shape). */
+export type FrameSpec = {
+  scene: string;
+  subjects: { castId?: string; description: string; pose?: string; expression?: string; position?: string }[];
+  lighting?: string;
+  palette?: string;
+  mood?: string;
+  background?: string;
+  composition?: string;
+  camera?: { angle?: string; lens?: string; focus?: string };
+};
+
 export type PlanBeat = {
   id: string;
   seconds: number;
   source: BeatSource;
   /** ai_video only. */
   mode?: VideoMode;
-  /** Cuts inside the beat are written into the prompt. References: {{image:1}} etc. */
+  /**
+   * The text sent to the video model, written in that model's syntax by
+   * lib/engine/prompting.ts from shots/dialogue/sound. References: {{image:1}} etc.
+   */
   prompt: string;
+  /** One line for people ("Mia finds the note"). */
+  summary?: string;
+  shots?: PlanShot[];
+  /** Ambience and effects in the clip (no music: the music bed is added in assembly). */
+  sound?: string;
+  frame?: FrameSpec;
   castIds: string[];
   placeId?: string;
-  dialogue: { speaker: string; text: string; language?: string }[];
+  dialogue: PlanLine[];
   narration?: string;
   overlays: PlanOverlay[];
   /** R2 keys (studio/…) or https URLs. */
@@ -39,6 +83,16 @@ export type PlanBeat = {
 };
 
 export type PlanCast = { id: string; name: string; look: string; sheetKey?: string; voice?: string };
+
+export type PlanNarration = {
+  voice: "none" | "narrator";
+  person?: "first" | "second" | "third";
+  pronoun?: "he" | "she" | "they";
+  /** The narrator's voice (gender, age, timbre, pace), for TTS. */
+  voiceStyle?: string;
+  /** The cast member who narrates in first person, if any. */
+  castId?: string;
+};
 export type PlanPlace = { id: string; look: string; plateKey?: string };
 
 export type EpisodePlan = {
@@ -55,6 +109,11 @@ export type EpisodePlan = {
   captionStyle: string;
   musicMood?: string;
   endCard?: { text: string };
+  narration?: PlanNarration;
+  /** The planner's story notes, shown on the Plan screen. */
+  story?: { logline?: string; hook?: string; ending?: string };
+  /** What was kept from the user's own words, and anything to check. */
+  notes?: string[];
   cast: PlanCast[];
   places: PlanPlace[];
   beats: PlanBeat[];
@@ -136,6 +195,21 @@ function parseBeat(raw: unknown, i: number, castIds: Set<string>, model: VideoMo
   if (!dialogue) throw new PlanError(`${at}.dialogue must be a list.`);
   const overlays = Array.isArray(raw.overlays) ? raw.overlays : raw.overlays === undefined ? [] : null;
   if (!overlays) throw new PlanError(`${at}.overlays must be a list.`);
+  let shots: PlanShot[] | undefined;
+  if (raw.shots !== undefined) {
+    if (!Array.isArray(raw.shots) || !raw.shots.length) throw new PlanError(`${at}.shots must be a non-empty list.`);
+    let last = 0;
+    shots = raw.shots.map((sh, j) => {
+      if (!isObj(sh)) throw new PlanError(`${at}.shots[${j}] must be an object.`);
+      const from = num(sh.at, `${at}.shots[${j}].at`, last, seconds);
+      if (from !== last) throw new PlanError(`${at}.shots must follow each other without gaps.`);
+      const until = num(sh.until, `${at}.shots[${j}].until`, from, seconds);
+      if (until <= from) throw new PlanError(`${at}.shots[${j}] must last longer than 0 s.`);
+      last = until;
+      return { at: from, until, framing: text(sh.framing, `${at}.shots[${j}].framing`, ""), camera: text(sh.camera, `${at}.shots[${j}].camera`, ""), action: text(sh.action, `${at}.shots[${j}].action`) };
+    });
+    if (Math.abs(last - seconds) > 0.01) throw new PlanError(`${at}.shots must end at ${seconds} s.`);
+  }
   const id = text(raw.id, `${at}.id`);
   // Beat ids end up in R2 keys and render ids.
   if (!/^[a-z0-9_-]{1,32}$/i.test(id)) throw new PlanError(`${at}.id must be 1–32 letters, digits, - or _.`);
@@ -147,12 +221,18 @@ function parseBeat(raw: unknown, i: number, castIds: Set<string>, model: VideoMo
     prompt: text(raw.prompt, `${at}.prompt`, ""),
     castIds: beatCast,
     ...(typeof raw.placeId === "string" ? { placeId: raw.placeId } : {}),
+    ...(typeof raw.summary === "string" ? { summary: raw.summary } : {}),
+    ...(shots ? { shots } : {}),
+    ...(typeof raw.sound === "string" ? { sound: raw.sound } : {}),
+    ...(isObj(raw.frame) && typeof raw.frame.scene === "string" ? { frame: parseFrame(raw.frame) } : {}),
     dialogue: dialogue.map((d, j) => {
       if (!isObj(d)) throw new PlanError(`${at}.dialogue[${j}] must be an object.`);
       return {
         speaker: text(d.speaker, `${at}.dialogue[${j}].speaker`),
         text: text(d.text, `${at}.dialogue[${j}].text`),
         ...(typeof d.language === "string" ? { language: d.language } : {}),
+        ...(typeof d.delivery === "string" ? { delivery: d.delivery } : {}),
+        ...(Number.isInteger(d.shot) && shots && (d.shot as number) >= 0 && (d.shot as number) < shots.length ? { shot: d.shot as number } : {}),
       };
     }),
     ...(typeof raw.narration === "string" ? { narration: raw.narration } : {}),
@@ -169,6 +249,32 @@ function parseBeat(raw: unknown, i: number, castIds: Set<string>, model: VideoMo
     ...(refs ? { refs } : {}),
     ...(raw.sensitive === true ? { sensitive: true } : {}),
     ...(typeof raw.transitionOut === "string" ? { transitionOut: raw.transitionOut } : {}),
+  };
+}
+
+const strOr = (v: unknown) => (typeof v === "string" && v.trim() ? v : undefined);
+
+function parseFrame(f: Obj): FrameSpec {
+  const subjects = Array.isArray(f.subjects) ? f.subjects.filter(isObj) : [];
+  const cam = isObj(f.camera) ? f.camera : {};
+  const pick = (o: Obj, keys: string[]) => Object.fromEntries(keys.flatMap((k) => (strOr(o[k]) ? [[k, o[k] as string]] : [])));
+  return {
+    scene: f.scene as string,
+    subjects: subjects.filter((x) => typeof x.description === "string").map((x) => ({ description: x.description as string, ...pick(x, ["castId", "pose", "expression", "position"]) })),
+    ...pick(f, ["lighting", "palette", "mood", "background", "composition"]),
+    ...(Object.keys(pick(cam, ["angle", "lens", "focus"])).length ? { camera: pick(cam, ["angle", "lens", "focus"]) } : {}),
+  };
+}
+
+function parseNarration(n: unknown): PlanNarration | undefined {
+  if (!isObj(n)) return undefined;
+  const voice = oneOf(n.voice, ["none", "narrator"] as const, "narration.voice");
+  return {
+    voice,
+    ...(n.person !== undefined ? { person: oneOf(n.person, ["first", "second", "third"] as const, "narration.person") } : {}),
+    ...(n.pronoun !== undefined ? { pronoun: oneOf(n.pronoun, ["he", "she", "they"] as const, "narration.pronoun") } : {}),
+    ...(strOr(n.voiceStyle) ? { voiceStyle: n.voiceStyle as string } : {}),
+    ...(strOr(n.castId) ? { castId: n.castId as string } : {}),
   };
 }
 
@@ -216,6 +322,9 @@ export function parseEpisodePlan(raw: unknown): EpisodePlan {
     captionStyle: text(raw.captionStyle, "captionStyle", "auto"),
     ...(typeof raw.musicMood === "string" ? { musicMood: raw.musicMood } : {}),
     ...(isObj(raw.endCard) && typeof raw.endCard.text === "string" ? { endCard: { text: raw.endCard.text } } : {}),
+    ...(parseNarration(raw.narration) ? { narration: parseNarration(raw.narration) } : {}),
+    ...(isObj(raw.story) ? { story: { ...(strOr(raw.story.logline) ? { logline: raw.story.logline as string } : {}), ...(strOr(raw.story.hook) ? { hook: raw.story.hook as string } : {}), ...(strOr(raw.story.ending) ? { ending: raw.story.ending as string } : {}) } } : {}),
+    ...(Array.isArray(raw.notes) ? { notes: strings(raw.notes, "notes") } : {}),
     cast,
     places,
     beats,

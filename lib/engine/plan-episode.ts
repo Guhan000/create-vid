@@ -1,0 +1,106 @@
+/**
+ * Plan an episode and save it (R1a · A3): reads the episode's Idea or Script
+ * and settings, runs the planner, and stores the EpisodePlan, the title,
+ * the credit estimate and status "planned". Every statement carries user_id.
+ */
+import type { LlmClient } from "@/lib/llm/gemini";
+import type { Aspect, VideoModelId } from "@/lib/providers/types";
+import { creditsForRequest } from "./credits";
+import { beatRequest } from "./episode";
+import { parseEpisodePlan, type EngineTier, type EpisodePlan } from "./plan";
+import { planEpisode, type PlanResult } from "./planner";
+
+const ASPECTS = ["9:16", "16:9", "1:1", "4:5", "3:4", "4:3", "21:9"];
+const TIERS = ["good", "better", "best"];
+
+type EpisodeBrief = {
+  input_mode: string;
+  input: string;
+  target_seconds: number;
+  status: string;
+  tier: string;
+  look: string;
+  aspect: string;
+  language: string;
+  caption_style: string;
+  number: number;
+  project_id: string;
+  format: string;
+};
+
+export type PlanSaved = Omit<PlanResult, "brief"> & { estimateCredits: number };
+
+export class PlanRefused extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+    this.name = "PlanRefused";
+  }
+}
+
+/** Credits the plan's AI video beats would hold (the same formula the render uses). */
+export function planCredits(plan: EpisodePlan, mediaBaseUrl: string): number {
+  return plan.beats.filter((b) => b.source === "ai_video").reduce((sum, b) => sum + creditsForRequest(beatRequest(plan, b, mediaBaseUrl)), 0);
+}
+
+export async function planAndSaveEpisode(
+  deps: { d1: D1Database; llm: LlmClient | null; mediaBaseUrl: string; now?: () => Date },
+  input: { episodeId: string; userId: string; videoModel?: VideoModelId },
+): Promise<PlanSaved> {
+  const { d1 } = deps;
+  const ep = await d1
+    .prepare(
+      `SELECT e.input_mode, e.input, e.target_seconds, e.status, e.tier, e.look, e.aspect, e.language, e.caption_style, e.number, e.project_id, p.format
+       FROM studio_episodes e JOIN studio_projects p ON p.id = e.project_id AND p.user_id = e.user_id
+       WHERE e.id = ? AND e.user_id = ?`,
+    )
+    .bind(input.episodeId, input.userId)
+    .first<EpisodeBrief>();
+  if (!ep) throw new PlanRefused("Episode not found.", 404);
+  if (ep.status === "rendering") throw new PlanRefused("This episode is rendering; plan again when it finishes.", 409);
+  if (!ep.input.trim()) throw new PlanRefused(ep.input_mode === "script" ? "Write the script first." : "Describe the idea first.", 400);
+
+  // A series episode continues the one before it.
+  let previous: string | undefined;
+  if (ep.number > 1) {
+    const prev = await d1
+      .prepare("SELECT plan FROM studio_episodes WHERE project_id = ? AND user_id = ? AND number = ?")
+      .bind(ep.project_id, input.userId, ep.number - 1)
+      .first<{ plan: string }>();
+    try {
+      const p = prev ? parseEpisodePlan(JSON.parse(prev.plan)) : null;
+      if (p) previous = JSON.stringify({ title: p.title, story: p.story, look: p.look, cast: p.cast.map((c) => ({ name: c.name, look: c.look, voice: c.voice })), beats: p.beats.map((b) => b.summary).filter(Boolean) }).slice(0, 6000);
+    } catch {
+      previous = undefined;
+    }
+  }
+
+  const result = await planEpisode(
+    {
+      mode: ep.input_mode === "script" ? "script" : "idea",
+      text: ep.input,
+      targetSeconds: ep.target_seconds,
+      format: ep.format,
+      look: ep.look,
+      aspect: (ASPECTS.includes(ep.aspect) ? ep.aspect : "9:16") as Aspect,
+      language: ep.language || "en",
+      tier: (TIERS.includes(ep.tier) ? ep.tier : "better") as EngineTier,
+      ...(input.videoModel ? { videoModel: input.videoModel } : {}),
+      captionStyle: ep.caption_style,
+      ...(previous ? { previous } : {}),
+    },
+    deps.llm,
+  );
+  const estimateCredits = planCredits(result.plan, deps.mediaBaseUrl);
+  const at = (deps.now?.() ?? new Date()).toISOString();
+  const saved = await d1
+    .prepare(
+      `UPDATE studio_episodes SET plan = ?, title = CASE WHEN title = '' THEN ? ELSE title END, status = 'planned', estimate_credits = ?, updated_at = ?
+       WHERE id = ? AND user_id = ? AND status <> 'rendering'`,
+    )
+    .bind(JSON.stringify(result.plan), result.plan.title.slice(0, 120), estimateCredits, at, input.episodeId, input.userId)
+    .run();
+  if (!saved.meta.changes) throw new PlanRefused("This episode started rendering while it was being planned.", 409);
+  const { brief: _brief, ...rest } = result;
+  void _brief;
+  return { ...rest, estimateCredits };
+}

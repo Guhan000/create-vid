@@ -11,7 +11,9 @@
  * Checks: atlas (Seedance 2.5 Flash, 4 s 480p, ~$0.31) · loopling (Seedance
  * 2.0 Fast, 4 s 480p, ~$0.19) · image (FLUX Schnell $0.003, then FLUX.2 Pro
  * Edit on it $0.03) · tasks (Atlas recent tasks, free) · gemini (one JSON
- * call to Gemini 4 Hydrogen, < $0.01). Keys are read from the environment and
+ * call to Gemini 4 Hydrogen, < $0.01) · planner (the real A3 planner on one
+ * 30 s idea and one script check, about $0.10; only with --only=planner).
+ * Keys are read from the environment and
  * never printed. Nothing is downloaded or stored.
  */
 import { loadScriptModule } from "../load-script-module.mjs";
@@ -106,6 +108,19 @@ if (only.includes("gemini") && ATLAS) {
     });
   const withSchema = await ask({ responseMimeType: "application/json", responseSchema: schema });
   if (!withSchema.ok) await ask({ responseMimeType: "application/json" });
+}
+
+if (only.includes("planner") && ATLAS) {
+  const { geminiAtlas } = await loadScriptModule("lib/llm/gemini.ts");
+  const { planEpisode } = await loadScriptModule("lib/engine/planner.ts");
+  const { checkScript } = await loadScriptModule("lib/engine/script-check.ts");
+  const llm = geminiAtlas({ apiKey: ATLAS });
+  const base = { format: "drama", look: "auto", aspect: "9:16", language: "en", tier: "best", captionStyle: "auto" };
+  const started = Date.now();
+  const r = await planEpisode({ ...base, mode: "idea", targetSeconds: 30, text: "A night-shift nurse realises the patient she's been talking to all week died years ago. Narrate it as she." }, llm);
+  show(`planner: ${Math.round((Date.now() - started) / 1000)} s, $${r.costUsd}, fallback ${r.fallback}`, { warnings: r.warnings, analysis: r.analysis, plan: r.plan });
+  const c = await checkScript({ ...base, targetSeconds: 15, text: "Scene 1\nMia: I told you not to open it.\nLeo opens the box.\nScene 2\nLeo: It's... empty?" }, llm);
+  show("script check", c);
 }
 
 console.log("\nDone. Paste the output (it has no keys) back into the chat.");

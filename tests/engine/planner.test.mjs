@@ -1,0 +1,394 @@
+// Planner (R1a · A3), $0: the brief reader, fixture Gemini replies, the
+// user's rules winning over the model, scripts kept word for word, each
+// model's prompt syntax and negatives, the script check, the Gemini client
+// on a fake fetch, and plan → save → render on an in-memory D1.
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import { getPlatformProxy } from "wrangler";
+import { loadScriptModule } from "../../scripts/load-script-module.mjs";
+
+process.env.CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV = "false";
+process.env.WRANGLER_SEND_METRICS = "false";
+
+let failed = 0;
+async function test(name, fn) {
+  try { await fn(); console.log(`ok   ${name}`); }
+  catch (err) { failed++; console.error(`FAIL ${name}\n     ${err?.stack ?? err}`); }
+}
+
+const B = await loadScriptModule("lib/engine/brief.ts");
+const P = await loadScriptModule("lib/engine/planner.ts");
+const Pr = await loadScriptModule("lib/engine/prompting.ts");
+const SC = await loadScriptModule("lib/engine/script-check.ts");
+const G = await loadScriptModule("lib/llm/gemini.ts");
+const PE = await loadScriptModule("lib/engine/plan-episode.ts");
+const E = await loadScriptModule("lib/engine/episode.ts");
+const Prov = await loadScriptModule("lib/providers/index.ts");
+const M = await loadScriptModule("lib/providers/adapters/mock.ts");
+
+const base = { format: "drama", look: "cinematic", aspect: "9:16", language: "en", tier: "best", captionStyle: "auto" };
+const brief = (text, mode = "idea", pickerSeconds = 30) => B.readBrief({ mode, text, pickerSeconds });
+const shotsOf = (plan) => plan.beats.flatMap((b) => b.shots);
+const total = (plan) => plan.beats.reduce((a, b) => a + b.seconds, 0);
+/** Absolute cut times (every clip start and in-clip shot start). */
+const cuts = (plan) => {
+  const out = [];
+  let t = 0;
+  for (const b of plan.beats) { for (const s of b.shots) out.push(t + s.at); t += b.seconds; }
+  return out;
+};
+
+// A good pass-1 reply and a pass-2 reply that fits any beat list.
+const story = (over = {}) => ({
+  analysis: { userRules: [], audience: "night owls", coreIdea: "fear of the dark", hook: "A phone lights up in a pitch-black room", structure: "noise, search, reveal", payoff: "it was the cat", risks: "none" },
+  title: "Who's There", logline: "Mia hears a noise.", look: "ignored when the user picked one", musicMood: "Suspense",
+  narration: { voice: "none", person: "none", pronoun: "none", voiceStyle: "", castId: "" },
+  cast: [{ id: "mia", name: "Mia", look: "28, short black bob, yellow raincoat", voice: "young woman, soft, nervous" }, { id: "cat", name: "Tofu", look: "fat orange cat", voice: "" }],
+  places: [{ id: "flat", look: "dark studio flat, rain on the window" }],
+  lines: [
+    { id: "L1", kind: "dialogue", speaker: "mia", text: "Who's there?", delivery: "whispered" },
+    { id: "L2", kind: "dialogue", speaker: "mia", text: "Tofu, you monster.", delivery: "relieved laugh" },
+  ],
+  beats: [
+    { summary: "Mia wakes to a crash.", seconds: 10, placeId: "flat", castIds: ["mia"], lineIds: ["L1"], onScreenText: "" },
+    { summary: "She creeps to the kitchen.", seconds: 10, placeId: "flat", castIds: ["mia"], lineIds: [], onScreenText: "" },
+    { summary: "The cat sits in broken glass.", seconds: 10, placeId: "flat", castIds: ["mia", "cat"], lineIds: ["L2"], onScreenText: "" },
+  ],
+  endCardText: "",
+  ...over,
+});
+const shotsFor = (req) => {
+  const seconds = JSON.parse(/BEAT LENGTHS \(seconds, by index\): (\[[^\]]*\])/.exec(req.user)[1]);
+  const st = JSON.parse(req.user.split("STORY:\n")[1]);
+  return {
+    beats: seconds.map((sec, i) => ({
+      index: i,
+      shots: [
+        { seconds: sec / 2, framing: "wide shot", camera: "slow push-in to her face", action: "Mia sits up in bed, eyes wide", lineIds: st.beats[i].lineIds.slice(0, 1) },
+        { seconds: sec / 2, framing: "close-up", camera: "locked-off", action: "She grips the blanket", lineIds: st.beats[i].lineIds.slice(1) },
+      ],
+      sound: "rain on the window, a glass shatters",
+      frame: { scene: "a dark bedroom lit by a phone", subjects: [{ castId: "mia", description: "Mia in bed", pose: "half sitting", expression: "alarmed", position: "center" }], lighting: "blue phone glow", palette: "navy and amber", mood: "tense", background: "rain-streaked window", composition: "low and close", camera: { angle: "eye level", lens: "35mm", focus: "her eyes" } },
+      overlays: [],
+      sensitive: false,
+    })),
+  };
+};
+const llmWith = (storyReply, shots = shotsFor) => G.scriptedLlm({ story: [storyReply], shots });
+
+// ---------------------------------------------------------------- brief
+await test("brief: the user's timing, counts, cut length, length and narration angle", () => {
+  assert.deepEqual(brief("1-7 sec: a cat wakes. 8-14 sec: sees a dog. 15-21 sec: chase!").sections.map((s) => [s.from, s.to]), [[0, 7], [7, 14], [14, 21]]);
+  assert.deepEqual(brief("0-3s: city\n3-10s: hero\n10-15s: boom").sections.map((s) => [s.from, s.to]), [[0, 3], [3, 10], [10, 15]]);
+  assert.deepEqual(brief("0:00-0:05 intro\n0:05-0:12 the drop").sections.map((s) => [s.from, s.to]), [[0, 5], [5, 12]]);
+  assert.equal(brief("0-3s: city\n3-10s: hero").targetSeconds, 10);
+  assert.equal(brief("a story of 1-2 people who meet in Paris").sections.length, 0);
+  assert.equal(brief("an epic heist in 4 scenes").sceneCount, 4);
+  assert.equal(brief("a 30-second clip of a dog").sceneCount, null);
+  assert.equal(brief("a 30-second clip of a dog").targetSeconds, 30);
+  assert.equal(brief("make a 2 min film").targetSeconds, 120);
+  assert.equal(brief("with 3 sec cuts").cutSeconds, 3);
+  assert.equal(brief("cut every 7 seconds").cutSeconds, 7);
+  assert.equal(brief("a 7 second video").cutSeconds, null);
+  assert.deepEqual(brief("narrated in first person").narration.person, "first");
+  assert.deepEqual([brief("narrate it as she").narration.person, brief("narrate it as she").narration.pronoun], ["third", "she"]);
+  assert.equal(brief("use they/them pronouns for the hero").narration.pronoun, "they");
+  assert.equal(brief("POV: you wake up in 1800s London").narration.person, "second");
+  assert.equal(brief("no narration, just dialogue").narration.voice, "none");
+  assert.equal(brief("tell it as a regular story").narration.person, "third");
+  assert.equal(brief("she walks into the bar and he narrows his eyes").narration, null);
+  // In a script, a narrator's line is story, not a rule.
+  assert.equal(brief("NARRATOR: She never trusted him again.", "script").narration, null);
+});
+
+await test("parseScript: speakers, delivery, headings, narration, quotes, prose", () => {
+  const s = B.parseScript(`Scene 1 - Kitchen\nMOM (angry): Where were you?\nTom: Out.\nHe slams the door.\n\nScene 2\nNARRATOR: Nobody slept.\n"Is anyone there?"\nMusic: low drone`);
+  assert.deepEqual(s.lines.map((l) => `${l.kind}:${l.speaker ?? ""}:${l.text}`), [
+    "dialogue:MOM:Where were you?", "dialogue:Tom:Out.", "action::He slams the door.", "narration::Nobody slept.", "dialogue::Is anyone there?", "action::Music: low drone",
+  ]);
+  assert.equal(s.lines[0].delivery, "angry");
+  assert.deepEqual(s.scenes.map((sc) => sc.lineIds.length), [3, 3]);
+  assert.deepEqual(B.parseScript("The world ended on a Tuesday.\n\nNobody noticed.").lines.map((l) => l.kind), ["narration", "narration"]);
+});
+
+// ---------------------------------------------------------------- planner
+await test("idea: two passes → valid plan, exact length, lines in order, prompts per model", async () => {
+  const llm = llmWith(story());
+  const r = await P.planEpisode({ ...base, mode: "idea", text: "a girl hears a noise at night", targetSeconds: 30 }, llm);
+  assert.equal(r.fallback, false);
+  assert.deepEqual(llm.calls.map((c) => [c.task, c.thinking]), [["story", "high"], ["shots", "high"]]);
+  assert.equal(total(r.plan), 30);
+  assert.equal(r.plan.look, "photoreal cinematic film, anamorphic lens feel, rich natural color, soft contrast, fine film grain");
+  assert.deepEqual(r.plan.beats.flatMap((b) => b.dialogue.map((d) => d.text)), ["Who's there?", "Tofu, you monster."]);
+  assert.equal(r.plan.story.hook, "A phone lights up in a pitch-black room");
+  const p = r.plan.beats[0].prompt;
+  assert.match(p, /Shot 1 \(0-5 s\): wide shot, slow push-in to her face\. Mia sits up in bed, eyes wide\. Mia says, whispered: \{Who's there\?\}/);
+  assert.match(p, /Cut to Shot 2 \(5-10 s\)/);
+  assert.match(p, /<rain on the window, a glass shatters>/);
+  assert.match(p, /avoid generating any text, subtitles, captions, logos or watermarks/);
+  assert.match(p, /characters with completely identical appearance/);
+  assert.match(p, /no background music\.$/);
+  assert.equal(r.plan.beats[0].frame.camera.lens, "35mm");
+});
+
+await test("same plan, each model's syntax: MAGI-2 and Pruna", async () => {
+  const magi = await P.planEpisode({ ...base, tier: "better", mode: "idea", text: "x", targetSeconds: 30 }, llmWith(story()));
+  const m = magi.plan.beats[0].prompt;
+  assert.match(m, /^A 10-second vertical scene in .+, 2 shots joined by hard cuts at 5 seconds\./);
+  assert.match(m, /Shot 1, 0-5 s: wide shot, slow push-in to her face as mia sits up/i);
+  assert.match(m, /Mia says in a young woman, soft, nervous, whispered voice: "Who's there\?"/);
+  assert.match(m, /Only one person speaks at a time\./);
+  assert.match(m, /No music, no subtitles, no captions, no logos, no watermarks, no readable text\./);
+  const pruna = await P.planEpisode({ ...base, tier: "good", mode: "idea", text: "x", targetSeconds: 30 }, llmWith(story()));
+  const q = pruna.plan.beats[0].prompt;
+  assert.equal(pruna.plan.beats[0].mode, "frame");
+  assert.match(q, /^Use the provided image as the exact first frame\./);
+  assert.match(q, /\[Shot 1\] 0\.00–5\.00 seconds: .*Mia whispered says: <d>\[English\] Who's there\?<\/d>/);
+  assert.match(q, /HARD CUT at 5\.00 seconds\./);
+  assert.match(q, /Constraints: no subtitles, captions, on-screen text, logos or watermarks/);
+  // Recompose after a tier change gives the other model's syntax.
+  assert.match(Pr.recomposePrompts(pruna.plan, "magi-2").beats[0].prompt, /hard cuts at 5 seconds/);
+});
+
+await test("the user's timing wins over the model's beats", async () => {
+  const text = "1-7 sec: Mia wakes to a crash. 8-14 sec: she creeps to the kitchen. 15-21 sec: the cat in broken glass.";
+  // The model returns 2 beats with wrong lengths.
+  const reply = story({ beats: story().beats.slice(0, 2).map((b) => ({ ...b, seconds: 15 })) });
+  const r = await P.planEpisode({ ...base, mode: "idea", text, targetSeconds: 60 }, llmWith(reply));
+  assert.equal(total(r.plan), 21);
+  const c = cuts(r.plan);
+  assert.ok(c.includes(7) && c.includes(14), `cuts at 7 and 14: ${c}`);
+  assert.deepEqual(r.plan.beats.map((b) => b.seconds), [7, 7, 7]);
+  assert.match(r.plan.notes[0], /timing is kept: 3 timed parts, 21 s/);
+});
+
+await test("a part shorter than the model's minimum becomes an in-clip cut at the user's time", async () => {
+  const text = "0-6 sec: the door opens. 6-9 sec: a shadow. 9-20 sec: the chase.";
+  const r = await P.planEpisode({ ...base, tier: "better", mode: "idea", text, targetSeconds: 30 }, null);
+  assert.equal(total(r.plan), 20);
+  assert.ok(r.plan.beats.every((b) => b.seconds >= 5 && b.seconds <= 30));
+  const c = cuts(r.plan);
+  assert.ok(c.includes(6) && c.includes(9), `cuts at 6 and 9: ${c}`);
+});
+
+await test("a part longer than the model allows splits into clips within its limits", async () => {
+  const r = await P.planEpisode({ ...base, tier: "good", mode: "idea", text: "0-40 sec: a long walk through the city. 40-45 sec: she stops.", targetSeconds: 45 }, null);
+  assert.equal(total(r.plan), 45);
+  assert.ok(r.plan.beats.every((b) => b.seconds >= 5 && b.seconds <= 15), r.plan.beats.map((b) => b.seconds).join(","));
+  assert.ok(cuts(r.plan).includes(40));
+});
+
+await test("cut length: a new shot every 3 s", async () => {
+  const r = await P.planEpisode({ ...base, mode: "idea", text: "a robot finds a flower, 3 sec cuts", targetSeconds: 30 }, llmWith(story()));
+  assert.equal(total(r.plan), 30);
+  assert.ok(shotsOf(r.plan).every((s) => s.until - s.at === 3), shotsOf(r.plan).map((s) => s.until - s.at).join(","));
+  assert.equal(shotsOf(r.plan).length, 10);
+});
+
+await test("scene count: exactly the scenes asked for, merged or split from the model's", async () => {
+  const llm = llmWith(story());
+  const r = await P.planEpisode({ ...base, mode: "idea", text: "a heist in 2 scenes", targetSeconds: 30 }, llm);
+  assert.equal(JSON.parse(/BEAT LENGTHS \(seconds, by index\): (\[[^\]]*\])/.exec(llm.calls[1].user)[1]).length, 2);
+  assert.equal(total(r.plan), 30);
+  assert.deepEqual(r.plan.beats.flatMap((b) => b.dialogue.map((d) => d.text)), ["Who's there?", "Tofu, you monster."]);
+  assert.equal(r.plan.beats.length, 2);
+});
+
+await test("the user's narration angle wins over the model's", async () => {
+  const reply = story({
+    narration: { voice: "narrator", person: "first", pronoun: "he", voiceStyle: "warm older woman", castId: "mia" },
+    lines: [...story().lines, { id: "L3", kind: "narration", speaker: "", text: "She never slept with the lights off again.", delivery: "" }],
+    beats: story().beats.map((b, i) => (i === 2 ? { ...b, lineIds: ["L2", "L3"] } : b)),
+  });
+  const r = await P.planEpisode({ ...base, mode: "idea", text: "a girl hears a noise, narrate it as she", targetSeconds: 30 }, llmWith(reply));
+  assert.deepEqual(r.plan.narration, { voice: "narrator", person: "third", pronoun: "she", voiceStyle: "warm older woman" });
+  assert.equal(r.plan.beats[2].narration, "She never slept with the lights off again.");
+  assert.ok(!/\{She never slept/.test(r.plan.beats[2].prompt), "narration is voice-over, not spoken in the clip");
+  const llm = llmWith(story());
+  await P.planEpisode({ ...base, mode: "idea", text: "narrate it as she", targetSeconds: 30 }, llm);
+  assert.match(llm.calls[0].system, /THE USER'S RULES COME FIRST[\s\S]*third person, referring to the main character as "she"/);
+});
+
+await test("script: every line kept word for word, in order, even when the model rewrites or drops lines", async () => {
+  const script = "Scene 1\nMia (whispered): Who's there?\nA glass shatters in the dark.\nScene 2\nMia: Hello? I have a bat.\nLeo: It's me, relax.\nScene 3\nNARRATOR: She did not relax.";
+  const reply = story({
+    cast: [{ id: "mia", name: "Mia", look: "yellow raincoat", voice: "soft" }],
+    lines: [{ id: "L1", kind: "dialogue", speaker: "mia", text: "WHO IS THERE (rewritten)", delivery: "" }],
+    beats: [
+      { summary: "Dark flat.", seconds: 9, placeId: "flat", castIds: ["mia"], lineIds: ["L4"], onScreenText: "" },
+      { summary: "Kitchen.", seconds: 9, placeId: "flat", castIds: ["mia"], lineIds: ["L1"], onScreenText: "" },
+    ],
+  });
+  const llm = llmWith(reply);
+  const r = await P.planEpisode({ ...base, mode: "script", text: script, targetSeconds: 30 }, llm);
+  assert.deepEqual(r.plan.beats.flatMap((b) => b.dialogue.map((d) => `${d.speaker}:${d.text}`)), ["mia:Who's there?", "mia:Hello? I have a bat.", "leo:It's me, relax."]);
+  assert.ok(r.plan.beats.some((b) => b.narration === "She did not relax."));
+  assert.ok(r.plan.cast.some((c) => c.id === "leo" && c.name === "Leo"), "a speaker the model forgot is added to the cast");
+  assert.match(llm.calls[0].user, /L1 \[dialogue: Mia \(whispered\)\] Who's there\?/);
+  assert.match(llm.calls[0].system, /Keep every spoken line word for word/);
+  assert.equal(r.plan.beats[0].summary.includes("Dark flat") || r.plan.beats[0].summary.includes("glass"), true);
+});
+
+await test("a bad reply is retried once; two bad replies or an HTTP error fall back to a basic plan", async () => {
+  const once = G.scriptedLlm({ story: ["not json at all", story()], shots: shotsFor });
+  const r1 = await P.planEpisode({ ...base, mode: "idea", text: "x", targetSeconds: 30 }, once);
+  assert.equal(r1.fallback, false);
+  assert.match(once.calls[1].user, /Your previous reply could not be used/);
+  const twice = G.scriptedLlm({ story: ["{}", { beats: [] }] });
+  const r2 = await P.planEpisode({ ...base, mode: "idea", text: "a dog surfs, 3 sec cuts", targetSeconds: 30 }, twice);
+  assert.equal(r2.fallback, true);
+  assert.equal(total(r2.plan), 30);
+  assert.ok(r2.plan.notes.some((n) => /unusable twice/.test(n)));
+  assert.ok(!/3 sec cuts/.test(r2.plan.beats[0].prompt), "directions are not filmed");
+  const down = G.scriptedLlm({ story: [new G.LlmError("HTTP 503", "http", 503)] });
+  const r3 = await P.planEpisode({ ...base, mode: "idea", text: "x", targetSeconds: 30 }, down);
+  assert.equal(down.calls.length, 1);
+  assert.equal(r3.fallback, true);
+  // A bad shots reply keeps the story and makes simple shots.
+  const r4 = await P.planEpisode({ ...base, mode: "idea", text: "x", targetSeconds: 30 }, G.scriptedLlm({ story: [story()], shots: ["{}", "{}"] }));
+  assert.equal(r4.fallback, false);
+  assert.deepEqual(r4.plan.beats.flatMap((b) => b.dialogue.map((d) => d.text)), ["Who's there?", "Tofu, you monster."]);
+});
+
+await test("prompting: reference tokens, FLUX.2 first frame JSON, cast portraits", () => {
+  const plan = {
+    version: 1, title: "t", format: "clip", look: "anime style", aspect: "9:16", language: "ja", targetSeconds: 10, tier: "best", captionStyle: "auto",
+    cast: [{ id: "mia", name: "Mia", look: "yellow raincoat", sheetKey: "studio/u/mia.png" }], places: [],
+    beats: [{ id: "b1", seconds: 10, source: "ai_video", mode: "refs", prompt: "", castIds: ["mia"], dialogue: [{ speaker: "mia", text: "こんにちは", shot: 0 }], overlays: [], refs: { images: ["studio/u/mia.png"] }, shots: [{ at: 0, until: 10, framing: "close-up", camera: "locked-off", action: "Mia waves" }] }],
+  };
+  const sd = Pr.composeVideoPrompt("seedance-2.5-flash", plan, plan.beats[0]);
+  assert.match(sd, /Mia: yellow raincoat, exactly as the character in \{\{image:1\}\}/);
+  assert.match(sd, /Mia says in Japanese: \{こんにちは\}/);
+  assert.match(Pr.composeVideoPrompt("magi-2", plan, plan.beats[0]), /in natural Japanese: "こんにちは"/);
+  const frame = JSON.parse(Pr.firstFramePrompt(plan, plan.beats[0], ["mia"]));
+  assert.match(frame.subjects[0].description, /Mia \(the character from image 1\): yellow raincoat/);
+  assert.match(frame.style, /^anime style; .*blank signage/);
+  assert.ok(!/\bno\b/i.test(JSON.stringify(frame)), "FLUX.2 has no negatives: constraints are written as what to show");
+  const c = Pr.castPortraitPrompts(plan, plan.cast[0], true);
+  assert.match(c.headshot, /^Using the character in image 1, keep the face/);
+  assert.match(c.fullBody, /from head to shoes/);
+  assert.match(c.fullBody, /One single view of this one character only/);
+});
+
+// ---------------------------------------------------------------- script check
+await test("script check: free rules, then the review; the worst verdict wins", async () => {
+  const input = { ...base, text: "Mia: hi\nLeo: hi", targetSeconds: 30 };
+  const good = await SC.checkScript({ ...input, text: "Scene 1\nMia: Who's there?\nShe grabs a bat.\nScene 2\nLeo: Just me." }, null);
+  assert.deepEqual([good.verdict, good.reviewed, good.costUsd], ["good", false, 0]);
+  const long = await SC.checkScript({ ...input, text: `Mia: ${"word ".repeat(120)}`, targetSeconds: 15 }, null);
+  assert.equal(long.verdict, "needs_work");
+  assert.match(long.issues[0].problem, /need about 75 s, but the video is 15 s/);
+  const unnamed = SC.scriptRules({ ...input, text: 'Scene 1\n"Who is it?"\nMia: Me.' });
+  assert.ok(unnamed.issues.some((i) => /no speaker/.test(i.problem)));
+  const timed = SC.scriptRules({ ...input, text: "0-7 sec: Mia: Hi.\n7-14 sec: Leo: Hey." });
+  assert.equal(timed.targetSeconds, 14);
+  assert.ok(!timed.issues.some((i) => /timing|scene break/i.test(i.problem)), "the user's timing is never a problem");
+  const llm = G.scriptedLlm({ check: [{ verdict: "fixable", score: 6, summary: "Good hook, weak ending.", strengths: ["tight dialogue"], issues: [{ severity: "warning", quote: "Just me.", problem: "The ending has no payoff.", fix: "Reveal what Leo is holding." }] }] });
+  const reviewed = await SC.checkScript({ ...input, text: "Scene 1\nMia: Who's there?\nScene 2\nLeo: Just me." }, llm);
+  assert.deepEqual([reviewed.verdict, reviewed.score, reviewed.reviewed], ["fixable", 6, true]);
+  assert.ok(reviewed.issues.some((i) => i.source === "review" && /no payoff/.test(i.problem)));
+  assert.deepEqual(P.apportion(30, [10, 10, 10], [4, 2, 4]), [10, 10, 10]);
+  assert.deepEqual(P.apportion(30, [10, 10, 10], [20, 2, 2]), [20, 5, 5]);
+  assert.equal(P.apportion(7, [1, 2, 3], [0, 0, 0]).reduce((a, b) => a + b), 7);
+  assert.equal(llm.calls[0].thinking, "low");
+  const rw = await SC.rewriteScript(input, G.scriptedLlm({ rewrite: [{ script: "Mia: Hi!\nLeo: Hey.", changes: ["tightened"] }] }));
+  assert.equal(rw.script, "Mia: Hi!\nLeo: Hey.");
+});
+
+// ---------------------------------------------------------------- Gemini client
+await test("Gemini on Atlas: schema first, plain JSON on a 400, thoughts skipped, cost counted", async () => {
+  const sent = [];
+  const fake = async (url, init) => {
+    const body = JSON.parse(init.body);
+    sent.push({ url, body, auth: init.headers.Authorization });
+    if (body.generationConfig.responseSchema) return new Response("unknown field responseSchema", { status: 400 });
+    return Response.json({
+      data: {
+        candidates: [{ content: { parts: [{ text: "thinking…", thought: true }, { text: '```json\n{"ok":true}\n```' }] }, finishReason: "STOP" }],
+        usageMetadata: { promptTokenCount: 10_000, candidatesTokenCount: 1000, thoughtsTokenCount: 3000, cachedContentTokenCount: 4000 },
+      },
+    });
+  };
+  const llm = G.geminiAtlas({ apiKey: "k", fetch: fake });
+  const r = await llm.json({ task: "story", system: "sys", user: "u", schema: { type: "object" }, thinking: "high" });
+  assert.deepEqual(r.value, { ok: true });
+  assert.equal(sent.length, 2);
+  assert.equal(sent[0].url, "https://api.atlascloud.ai/v1/models/google/gemini-4-hydrogen:generateContent");
+  assert.deepEqual(sent[0].body.generationConfig.thinkingConfig, { thinkingLevel: "high" });
+  assert.equal(sent[1].body.generationConfig.responseMimeType, "application/json");
+  assert.equal(sent[1].body.systemInstruction.parts[0].text, "sys");
+  // 6000 fresh × $1.5/M + 4000 cached × $0.075/M + 4000 out × $7.5/M
+  assert.equal(r.costUsd, 0.0393);
+  const blocked = G.geminiAtlas({ apiKey: "k", fetch: async () => Response.json({ promptFeedback: { blockReason: "SAFETY" } }) });
+  await assert.rejects(blocked.json({ task: "t", system: "", user: "", schema: {} }), (e) => e.kind === "blocked");
+  await assert.rejects(G.geminiAtlas({ apiKey: "" }).json({ task: "t", system: "", user: "", schema: {} }), (e) => e.kind === "config");
+});
+
+// ---------------------------------------------------------------- D1: plan → save → render
+const proxy = await getPlatformProxy({ configPath: "wrangler.studio-test.jsonc", persist: false, envFiles: [] });
+try {
+  const d1 = proxy.env.DB;
+  for (const file of readdirSync("db/migrations").filter((f) => f.endsWith(".sql")).sort()) {
+    for (const stmt of readFileSync(`db/migrations/${file}`, "utf8").split("--> statement-breakpoint")) if (stmt.trim()) await d1.prepare(stmt).run();
+  }
+  const run = (sql, ...a) => d1.prepare(sql).bind(...a).run();
+  const one = (sql, ...a) => d1.prepare(sql).bind(...a).first();
+  async function episode(userId, over = {}) {
+    const project = crypto.randomUUID(), id = crypto.randomUUID();
+    await run("insert into studio_projects (id, user_id, format) values (?, ?, 'clip')", project, userId);
+    await run("insert into studio_episodes (id, user_id, project_id, number, target_seconds, input_mode, input, tier, look) values (?, ?, ?, 1, ?, ?, ?, ?, 'cinematic')",
+      id, userId, project, over.seconds ?? 30, over.mode ?? "idea", over.input ?? "a girl hears a noise at night", over.tier ?? "best");
+    return id;
+  }
+  const U = crypto.randomUUID();
+  await run("insert into user (id, email) values (?, 'p@example.test')", U);
+  await run("insert into credit_accounts (user_id, balance) values (?, 5000)", U);
+
+  await test("plan → saved on the episode → rendered by the engine (mock, $0)", async () => {
+    const ep = await episode(U);
+    const saved = await PE.planAndSaveEpisode({ d1, llm: llmWith(story()), mediaBaseUrl: "https://media.example.test" }, { episodeId: ep, userId: U });
+    const row = await one("select status, title, estimate_credits, plan from studio_episodes where id = ?", ep);
+    assert.deepEqual([row.status, row.title, row.estimate_credits], ["planned", "Who's There", saved.estimateCredits]);
+    // Three 10 s Seedance 2.5 Flash beats at 452 credits each (the per-second table rounds up: 46/s).
+    assert.equal(saved.estimateCredits, 3 * 452);
+    let clock = Date.parse("2026-12-06T10:00:00Z");
+    const deps = {
+      d1, mock: true, gate: Prov.memoryGate(), copy: async () => ({ bytes: 1 }), mediaBaseUrl: "https://media.example.test", maxUsdPerDay: 10,
+      adapters: { mock: M.mockAdapter({ fixtureBaseUrl: "https://media.example.test/fx", now: () => clock }) },
+      now: () => new Date(clock), wait: async (ms) => { clock += ms; },
+    };
+    const step = { do: async (_n, fn) => JSON.parse(JSON.stringify(await fn())), sleep: async (_n, s) => { clock += s * 1000; } };
+    const out = await E.runEpisode(step, deps, { episodeId: ep, userId: U, runId: "r1" });
+    assert.equal(out.status, "ready");
+    assert.equal(out.creditsCharged, saved.estimateCredits);
+    assert.equal((await one("select balance from credit_accounts where user_id = ?", U)).balance, 5000 - saved.estimateCredits);
+  });
+
+  await test("planning refuses: rendering episodes, empty input, someone else's episode", async () => {
+    const ep = await episode(U);
+    await run("update studio_episodes set status = 'rendering' where id = ?", ep);
+    await assert.rejects(PE.planAndSaveEpisode({ d1, llm: null, mediaBaseUrl: "https://m" }, { episodeId: ep, userId: U }), (e) => e.status === 409);
+    const empty = await episode(U, { input: "  " });
+    await assert.rejects(PE.planAndSaveEpisode({ d1, llm: null, mediaBaseUrl: "https://m" }, { episodeId: empty, userId: U }), (e) => e.status === 400);
+    const other = crypto.randomUUID();
+    await run("insert into user (id, email) values (?, 'o@example.test')", other);
+    await assert.rejects(PE.planAndSaveEpisode({ d1, llm: null, mediaBaseUrl: "https://m" }, { episodeId: await episode(U), userId: other }), (e) => e.status === 404);
+  });
+
+  await test("a script episode plans with no model at all (mock mode)", async () => {
+    const ep = await episode(U, { mode: "script", input: "0-7 sec: Mia: Who's there?\n7-14 sec: Leo: Just me.", tier: "better" });
+    const saved = await PE.planAndSaveEpisode({ d1, llm: null, mediaBaseUrl: "https://m" }, { episodeId: ep, userId: U });
+    assert.equal(saved.fallback, true);
+    assert.deepEqual(saved.plan.beats.map((b) => b.seconds), [7, 7]);
+    assert.deepEqual(saved.plan.beats.map((b) => b.dialogue[0].text), ["Who's there?", "Just me."]);
+    assert.equal(saved.costUsd, 0);
+  });
+} finally {
+  await proxy.dispose();
+}
+
+if (failed) {
+  console.error(`\n${failed} planner test(s) failed`);
+  process.exit(1);
+}
+console.log("\nplanner tests passed");

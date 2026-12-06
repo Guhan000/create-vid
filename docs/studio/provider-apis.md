@@ -195,3 +195,19 @@ A1 adds `scripts/studio/provider-smoke.mjs`. It makes four calls, prints the raw
 4. A status read of each.
 
 That settles every **verify** above: response wrapper, schema support, the tasks list and caching. Total under $0.40.
+
+---
+
+## 8. Prompt guides (read 2026-12-06, used by `lib/engine/prompting.ts`)
+
+The planner model writes content: shots, lines, sound and the first frame. Code writes each model's syntax, so a tier change re-writes the prompts without planning again.
+
+| Model | Shots and cuts | Speech | Sound | References | Negatives |
+|---|---|---|---|---|---|
+| **Seedance 2.x** ([BytePlus guide](https://docs.byteplus.com/docs/en/modelark/seedance-2-0-prompt-guide.md)) | "Shot 1 (0-5 s): …", "Cut to Shot 2 …"; one camera move per shot; exact in-clip timing is approximate | `Mia says, whispered: {line}`; a language other than English is named ("says in Japanese") | `<sound>`; music would go in `(…)`, which we don't use | `@Image1` (2.5) or "image 1" (2.0), from `{{image:N}}`; headshot + full body, **not** multi-view sheets; at most 4 people | No parameter. A closing constraint sentence: subtitle-free, no text/logos/watermarks, no identical duplicate characters, consistent faces/outfits, natural anatomy, no music; style named to stop drift |
+| **MAGI-2** ([Runware guides](https://runware.ai/docs/models/sandai-magi-2/guides/prompting.md)) | Opens with "A 10-second vertical scene …, 2 shots joined by hard cuts at 5 seconds."; "Shot 1, 0-5 s: …"; cuts land within ~0.25 s | `Mia says in a <voice>, <delivery> voice: "line"`; "in natural Spanish" | "Audio: only live sound cut to the picture: …"; "Only one person speaks at a time." | Not covered by the guide | Closing "No music, no subtitles, no captions, no logos, no watermarks, no readable text." |
+| **Pruna P-Video 2 Pro** (official examples) | "Use the provided image as the exact first frame."; "[Shot 1] 0.00–5.00 seconds:"; "HARD CUT at 5.00 seconds." | `Mia whispered says: <d>[English] line</d>` | "Sound design: …. Music: none." | First frame (always, Good tier) | "Constraints: no subtitles, …" |
+| **FLUX.2** ([BFL guide](https://docs.bfl.ai/guides/prompting_guide_flux2.md)) | First frames as its JSON prompt (scene, subjects, style, palette, lighting, mood, background, composition, camera) | — | — | "the character from image 1" | **Not supported**: constraints are written as what to show ("clean unbranded surfaces with blank signage", "razor-sharp focus") |
+| **Nano Banana 2** (Google; page not fetchable by tools) | Cast references: one headshot + one full-body image, plain light-grey background | — | — | Edit: "Using the character in image 1, keep the face … exactly the same. Change only …" | Written positively ("one single view of this one character only", "clean, with no text") |
+
+Shared shot rules the planner is given: one framing, one camera move with an end point, and one or two actions at a filmable speed per shot. Never rely on readable text in the picture (overlays carry it). Clips have no music (the bed is added in assembly). At most 4 people in a shot.

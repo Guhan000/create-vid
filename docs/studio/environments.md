@@ -66,12 +66,14 @@ Studio renders run on `creatvid-studio-engine-dev` (`workers/studio-engine.ts`, 
 - one Cloudflare Workflow per episode render
 - the provider gate (a Durable Object counting jobs in flight per provider)
 - a small API the app calls, protected by a token:
+  - `POST /episodes/plan {episodeId, userId}`: plans the episode from its Idea or Script and saves the plan (status `planned`, with the credit estimate)
+  - `POST /script/check {text, targetSeconds, format?, look?, aspect?, language?, tier?}` and `POST /script/rewrite` (same body)
   - `POST /episodes/start {episodeId, userId, runId?}`
   - `GET /episodes/status?instance=…`
 
 It uses the dev D1 and writes outputs under `studio/<user>/…` in the media bucket. Prod has no engine until cutover.
 
-**Providers are in mock mode ($0) unless `PROVIDER_MODE` is `live`.** Live spend is capped per UTC day by `PROVIDER_MAX_USD_PER_DAY` (default 10).
+**Providers are in mock mode ($0) unless `PROVIDER_MODE` is `live`. The planner is too: with `PLANNER_MODE` not `live`, plans are built from the brief in code ($0). With `PLANNER_MODE` `live` (needs `ATLAS_API_KEY`), Gemini 4 Hydrogen plans, at about $0.15 per minute of video.** Live spend is capped per UTC day by `PROVIDER_MAX_USD_PER_DAY` (default 10).
 
 There's nothing to click until the planner (A3) and screens (A6) land, so deploying it can wait. When you're ready (owner):
 
@@ -91,7 +93,9 @@ Going live on dev (real providers, real spend under the cap):
 npx wrangler secret put ATLAS_API_KEY -c wrangler.studio-engine-dev.jsonc
 npx wrangler secret put LOOPLING_API_KEY -c wrangler.studio-engine-dev.jsonc
 npx wrangler secret put REPLICATE_API_TOKEN -c wrangler.studio-engine-dev.jsonc
-npx wrangler deploy -c wrangler.studio-engine-dev.jsonc --var PROVIDER_MODE:live
+npx wrangler deploy -c wrangler.studio-engine-dev.jsonc --var PROVIDER_MODE:live --var PLANNER_MODE:live
+# or only the planner live, with mock renders:
+npx wrangler deploy -c wrangler.studio-engine-dev.jsonc --var PLANNER_MODE:live
 ```
 
 - **Rollback:** deploy again without `--var PROVIDER_MODE:live` (back to mock). To stop the engine entirely: `npx wrangler delete creatvid-studio-engine-dev`.
