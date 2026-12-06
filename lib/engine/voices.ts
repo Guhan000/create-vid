@@ -1,7 +1,7 @@
 /**
  * Voice casting (R1a · A4): picks an ElevenLabs voice for the narrator and
  * for each character who speaks, from the account's voice list (the R2
- * snapshot `voice-previews/elevenlabs/catalog.json` the voice picker already
+ * snapshot `assets/voice-previews/elevenlabs/catalog.json` the voice picker already
  * uses). Never a hard-coded voice id: the account decides what exists.
  *
  * The match reads the plan's own words (voice description, look, the
@@ -11,7 +11,7 @@
  */
 import type { EpisodePlan, PlanCast } from "./plan";
 
-export const VOICE_CATALOG_KEY = "voice-previews/elevenlabs/catalog.json";
+export const VOICE_CATALOG_KEY = "assets/voice-previews/elevenlabs/catalog.json";
 
 export type VoiceOption = { voiceId: string; name: string; description: string; labels: Record<string, string> };
 

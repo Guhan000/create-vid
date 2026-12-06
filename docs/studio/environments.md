@@ -117,7 +117,7 @@ WRANGLER_BUILD_PLATFORM=node WRANGLER_BUILD_CONDITIONS=workerd npx wrangler depl
 WRANGLER_BUILD_PLATFORM=node WRANGLER_BUILD_CONDITIONS=workerd npx wrangler deploy -c wrangler.studio-engine-dev.jsonc --var PLANNER_MODE:live
 ```
 
-Audio follows `PROVIDER_MODE`: mock audio is the fixture mp3s, live audio is ElevenLabs. Voices are cast from the catalog snapshot already in the bucket (`voice-previews/elevenlabs/catalog.json`).
+Audio follows `PROVIDER_MODE`: mock audio is the fixture mp3s, live audio is ElevenLabs. Voices are cast from the catalog snapshot already in the bucket (`assets/voice-previews/elevenlabs/catalog.json` in creat-vid1).
 
 - **Rollback:** deploy again without `--var PROVIDER_MODE:live` (back to mock). To stop the engine entirely: `npx wrangler delete creatvid-studio-engine-dev`.
 - **Check `MEDIA_PUBLIC_BASE_URL`** in the config: it must equal the dev app's `R2_PUBLIC_BASE_URL`. Providers fetch frames and references from there.
