@@ -7,16 +7,68 @@ import { Segmented } from "../_components/Segmented";
 import { VideoTile } from "../_components/VideoTile";
 import { btnPrimary, btnSecondary, pageWrap } from "../_components/ui";
 import { familyLabel, formatDuration } from "@/lib/studio/labels";
+import { CharactersView, type CharacterCard, type CharacterPrices } from "./characters/CharactersView";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Library" };
 
 const PAGE = 24;
 
-type Search = Promise<{ type?: string; page?: string }>;
+type Search = Promise<{ type?: string; page?: string; tab?: string; archived?: string }>;
+
+/** Videos | Characters (R3 · C2). */
+function Tabs({ tab }: { tab: "videos" | "characters" }) {
+  return <Segmented id="library-tab" label="Library" items={[{ id: "videos", label: "Videos", href: "/library" }, { id: "characters", label: "Characters", href: "/library?tab=characters" }]} value={tab} />;
+}
+
+async function CharactersTab({ showArchived }: { showArchived: boolean }) {
+  const [{ requireStudioUser }, { getStudioD1 }, { r2PublicUrl }, C, { studioVoices }, { characterPrice }] = await Promise.all([
+    import("@/lib/auth/session"),
+    import("@/lib/db/runtime"),
+    import("@/lib/studio/media"),
+    import("@/lib/studio/characters"),
+    import("@/lib/studio/voices"),
+    import("@/lib/engine/character-assets"),
+  ]);
+  const user = await requireStudioUser("/library?tab=characters");
+  const d1 = await getStudioD1();
+  const [list, archivedList, voices] = await Promise.all([C.listCharacters(d1, user.id, { archived: showArchived }), showArchived ? [] : C.listCharacters(d1, user.id, { archived: true }), studioVoices()]);
+  const used = await C.usedIn(d1, user.id, list.map((c) => c.id));
+  const voiceName = new Map(voices.map((v) => [v.id, v.name]));
+  const cards: CharacterCard[] = list.map((c) => ({
+    id: c.id,
+    name: c.name,
+    look: c.look,
+    voiceId: c.voiceId,
+    voiceName: c.voiceId ? (voiceName.get(c.voiceId) ?? "Voice") : null,
+    faceUrl: r2PublicUrl(c.headshotKey ?? c.photoKeys[0] ?? null),
+    sampleUrl: r2PublicUrl(c.voiceSampleKey),
+    status: c.status,
+    error: c.error,
+    usedIn: used[c.id] ?? 0,
+    archived: c.archived,
+    source: c.source,
+  }));
+  const prices: CharacterPrices = {
+    photosVoice: characterPrice({ photos: true, voice: true }),
+    photos: characterPrice({ photos: true, voice: false }),
+    lookVoice: characterPrice({ photos: false, voice: true }),
+    look: characterPrice({ photos: false, voice: false }),
+  };
+  return <CharactersView characters={cards} archived={archivedList.length} voices={voices} prices={prices} showArchived={showArchived} />;
+}
 
 export default async function LibraryPage({ searchParams }: { searchParams: Search }) {
-  const { type, page: rawPage } = await searchParams;
+  const { type, page: rawPage, tab, archived } = await searchParams;
+  if (tab === "characters") {
+    return (
+      <div className={`${pageWrap} gap-8`}>
+        <PageHeader title="Library" line="Your videos and your cast." />
+        <Tabs tab="characters" />
+        <CharactersTab showArchived={archived === "1"} />
+      </div>
+    );
+  }
   const page = Math.max(1, Number.parseInt(rawPage ?? "1", 10) || 1);
   const [{ requireStudioUser }, { getStudioD1 }, { userDb }, { r2PublicUrl }, { listEpisodes, finishedEpisodes }] = await Promise.all([
     import("@/lib/auth/session"),
@@ -39,7 +91,12 @@ export default async function LibraryPage({ searchParams }: { searchParams: Sear
   const videos = rows.slice(0, PAGE * page);
 
   if (!videos.length && !episodes.length && !type) {
-    return <EmptyState icon={SquaresFour} title="Library" line="Every video you make lands here, ready to download, edit or schedule." action={{ href: "/home", label: "Create a video" }} />;
+    return (
+      <div className={`${pageWrap} gap-2`}>
+        <Tabs tab="videos" />
+        <EmptyState icon={SquaresFour} title="Library" line="Every video you make lands here, ready to download, edit or schedule." action={{ href: "/home", label: "Create a video" }} />
+      </div>
+    );
   }
 
   const href = (t?: string, p?: number) => {
@@ -58,6 +115,8 @@ export default async function LibraryPage({ searchParams }: { searchParams: Sear
           New video
         </Link>
       </PageHeader>
+
+      <Tabs tab="videos" />
 
       {families.length > 1 ? (
         <Segmented

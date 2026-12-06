@@ -1,7 +1,8 @@
 /**
  * Studio engine Worker (R1a · A2), DEV ONLY: creatvid-studio-engine-dev on
  * the dev D1. Hosts:
- * - StudioEpisodeWorkflow: one episode render (lib/engine/episode.ts)
+ * - StudioEpisodeWorkflow: one episode render (lib/engine/episode.ts), or
+ *   one saved character's images and voice sample (lib/engine/character-job.ts)
  * - ProviderGate: the per-provider in-flight counter (lib/engine/gate.ts)
  * - a small authenticated API the app calls: plan an episode, check or
  *   rewrite a script, start and watch renders
@@ -17,6 +18,7 @@
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from "cloudflare:workers";
 import { durableGate } from "../lib/engine/gate";
 import { runEpisode, type EngineDeps, type EpisodeInput, type StepLike } from "../lib/engine/episode";
+import { runCharacterJob, type CharacterJobInput } from "../lib/engine/character-job";
 import { providerSetup, type ProviderEnv } from "../lib/providers";
 import { r2Copier, r2Saver, type BucketLike } from "../lib/providers/copy";
 import { elevenLabs, mockAudio, type AudioClient } from "../lib/audio/elevenlabs";
@@ -37,7 +39,8 @@ type Env = ProviderEnv & {
   DB: D1Database;
   MEDIA: R2Bucket;
   PROVIDER_GATE: DurableObjectNamespace;
-  STUDIO_EPISODE: Workflow<EpisodeInput>;
+  /** Episode renders, and saved-character jobs (payload kind "character"), share one Workflow (no config change). */
+  STUDIO_EPISODE: Workflow<EpisodeInput | CharacterJobInput>;
   /** Shared secret the app sends as a bearer token. */
   ENGINE_TOKEN?: string;
   /** Public base URL of the MEDIA bucket (the dev app's R2_PUBLIC_BASE_URL). */
@@ -151,13 +154,15 @@ export function engineDeps(env: Env): EngineDeps {
   };
 }
 
-export class StudioEpisodeWorkflow extends WorkflowEntrypoint<Env, EpisodeInput> {
-  async run(event: WorkflowEvent<EpisodeInput>, step: WorkflowStep) {
+export class StudioEpisodeWorkflow extends WorkflowEntrypoint<Env, EpisodeInput | CharacterJobInput> {
+  async run(event: WorkflowEvent<EpisodeInput | CharacterJobInput>, step: WorkflowStep) {
     const steps: StepLike = {
       do: (name, fn) => step.do(name, STEP_CONFIG, fn as never) as never,
       sleep: (name, seconds) => step.sleep(name, `${Math.max(1, Math.round(seconds))} seconds`),
     };
-    return runEpisode(steps, engineDeps(this.env), event.payload);
+    const payload = event.payload;
+    if ("kind" in payload && payload.kind === "character") return runCharacterJob(steps, engineDeps(this.env), payload);
+    return runEpisode(steps, engineDeps(this.env), payload as EpisodeInput);
   }
 }
 
@@ -208,6 +213,20 @@ export default {
         await env.STUDIO_EPISODE.create({ id, params: { episodeId: body.episodeId, userId: body.userId, runId } });
       } catch (err) {
         // Same runId twice: the render already exists, report it.
+        if (!/already exists/i.test(String(err))) throw err;
+      }
+      return Response.json({ instanceId: id, runId });
+    }
+    if (request.method === "POST" && url.pathname === "/characters/start") {
+      const body = (await request.json().catch(() => ({}))) as Partial<CharacterJobInput>;
+      const runId = body.runId ?? crypto.randomUUID().slice(0, 8);
+      if (!body.castId || !UUID.test(body.castId) || !body.userId || !RUN.test(runId)) {
+        return Response.json({ error: "castId (uuid), userId and an optional runId (a-z0-9-, ≤16) are required" }, { status: 400 });
+      }
+      const id = `ch-${body.castId}-${runId}`;
+      try {
+        await env.STUDIO_EPISODE.create({ id, params: { kind: "character", castId: body.castId, userId: body.userId, runId, images: body.images !== false, voice: body.voice !== false } });
+      } catch (err) {
         if (!/already exists/i.test(String(err))) throw err;
       }
       return Response.json({ instanceId: id, runId });

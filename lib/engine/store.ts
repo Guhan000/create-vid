@@ -131,7 +131,8 @@ export async function recordDirectJob(
   a: {
     renderId: string;
     userId: string;
-    episodeId: string;
+    /** Null for a job that belongs to no episode (a saved character's voice sample, R3). */
+    episodeId: string | null;
     kind: "audio" | "episode";
     provider: string;
     model: string;

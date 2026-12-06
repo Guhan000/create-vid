@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import {
+  UserPlus,
   ArrowsClockwise,
   CaretDown,
   ChartBar,
@@ -287,11 +288,14 @@ type CastProps = {
   locked: boolean;
   onChange: (cast: PlanCast) => void;
   onPhoto: (file: File) => Promise<void>;
+  /** R3 · C2: on a finished video, **Save character** puts this one in the library (D13). */
+  onSave?: () => Promise<{ ok: boolean; error?: string }>;
 };
 
-export function CastCard({ cast, image, locked, onChange, onPhoto }: CastProps) {
+export function CastCard({ cast, image, locked, onChange, onPhoto, onSave }: CastProps) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
+  const [save, setSave] = useState<{ state: "idle" | "saving" | "saved" } | { state: "error"; error: string }>({ state: cast.savedId ? "saved" : "idle" });
   return (
     <li className="flex gap-3 py-3 first:pt-0 last:pb-0">
       <div className="relative size-14 flex-none overflow-hidden rounded-xl bg-st-hover">
@@ -344,6 +348,31 @@ export function CastCard({ cast, image, locked, onChange, onPhoto }: CastProps) 
           ) : null}
         </div>
         <textarea aria-label={`${cast.name} look`} value={cast.look} disabled={locked} rows={1} onChange={(e) => onChange({ ...cast, look: e.target.value })} className={`${field} text-[13px] text-st-text-2`} />
+        {onSave ? (
+          <div className="flex items-center gap-2 px-2.5 pt-1 text-[12.5px]">
+            {save.state === "saved" ? (
+              <span className="flex items-center gap-1 text-st-text-3">
+                <CheckCircle size={13} weight="fill" className="text-st-success" />
+                In your characters
+              </span>
+            ) : (
+              <button
+                type="button"
+                disabled={save.state === "saving"}
+                onClick={async () => {
+                  setSave({ state: "saving" });
+                  const r = await onSave();
+                  setSave(r.ok ? { state: "saved" } : { state: "error", error: r.error ?? "Couldn't save." });
+                }}
+                className={`flex items-center gap-1 rounded-md text-st-text-2 hover:text-st-text disabled:opacity-50 ${focusRing}`}
+              >
+                <UserPlus size={13} weight="fill" />
+                {save.state === "saving" ? "Saving…" : "Save character"}
+              </button>
+            )}
+            {save.state === "error" ? <span className="text-st-danger">{save.error}</span> : null}
+          </div>
+        ) : null}
       </div>
     </li>
   );

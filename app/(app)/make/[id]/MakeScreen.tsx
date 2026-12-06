@@ -12,6 +12,7 @@ import type { MakeView } from "@/lib/studio/make-view";
 import { block, btnGhost, btnPrimary, btnSecondary, focusRing, pageWrap } from "../../_components/ui";
 import { uploadStudioImage } from "../../_components/upload";
 import { planEpisodeAction, renderAction, savePlanAction } from "../actions";
+import { saveCharacterAction } from "../../library/characters/actions";
 import { BeatCard, CastCard, cssAspect, field, Stages } from "./parts";
 
 const TIER = { good: { label: "Good", icon: Lightning }, better: { label: "Better", icon: StarFour }, best: { label: "Best", icon: Crown } } as const;
@@ -410,7 +411,7 @@ export function MakeScreen({ initial, balance, lab, presetId = null }: { initial
               <h2 className="text-[13px] text-st-text-3">Cast</h2>
               <ul className="flex flex-col divide-y divide-st-line">
                 {draft.cast.map((c) => (
-                  <CastCard key={c.id} cast={c} image={castImage(c)} locked={locked} onChange={setCast} onPhoto={(f) => addPhoto(c.id, f)} />
+                  <CastCard key={c.id} cast={c} image={castImage(c)} locked={locked} onChange={setCast} onPhoto={(f) => addPhoto(c.id, f)} onSave={view.output && !rendering ? () => saveCharacterAction(ep.id, c.id) : undefined} />
                 ))}
               </ul>
             </section>

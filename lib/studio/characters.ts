@@ -6,7 +6,7 @@
  * Uploaded photos need the D12 consent box. A character from a finished
  * video is stored only when the user clicks **Save character** (D13).
  */
-import type { EpisodePlan, PlanCast } from "@/lib/engine/plan";
+import type { EpisodePlan } from "@/lib/engine/plan";
 import { parseEpisodePlan } from "@/lib/engine/plan";
 import { ownUpload } from "./make";
 
@@ -237,7 +237,7 @@ export async function saveFromVideo(d1: D1Database, userId: string, episodeId: s
   }
   const c = plan.cast.find((x) => x.id === castId);
   if (!c) return { ok: false, error: "That character isn't in this video." };
-  const savedId = (c as PlanCast & { savedId?: string }).savedId;
+  const savedId = c.savedId;
   if (savedId && (await getCharacter(d1, userId, savedId))) {
     await d1.prepare("UPDATE studio_cast SET saved = 1, archived = 0, updated_at = ? WHERE id = ? AND user_id = ?").bind(now.toISOString(), savedId, userId).run();
     return { ok: true, id: savedId };

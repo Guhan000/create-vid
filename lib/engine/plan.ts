@@ -132,6 +132,8 @@ export type PlanCast = {
   /** A short sample of that voice (R2 key), given to the video model as an audio reference. */
   voiceSample?: string;
   voiceSampleSeconds?: number;
+  /** R3: the saved character (studio_cast id) this one is, when cast from the library. */
+  savedId?: string;
 };
 
 /** How a character's voice stays the same across clips (lab compares a and b, plan §5.4). */
@@ -427,6 +429,7 @@ export function parseEpisodePlan(raw: unknown): EpisodePlan {
       ...(strOr(c.voiceId) ? { voiceId: c.voiceId as string } : {}),
       ...(strOr(c.voiceSample) ? { voiceSample: c.voiceSample as string } : {}),
       ...(typeof c.voiceSampleSeconds === "number" && c.voiceSampleSeconds > 0 ? { voiceSampleSeconds: c.voiceSampleSeconds } : {}),
+      ...(typeof c.savedId === "string" && /^[0-9a-f-]{36}$/i.test(c.savedId) ? { savedId: c.savedId } : {}),
     };
   });
   const castIds = new Set(cast.map((c) => c.id));

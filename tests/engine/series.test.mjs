@@ -16,6 +16,12 @@ async function test(name, fn) {
 }
 
 const C = await loadScriptModule("lib/studio/characters.ts");
+const CA = await loadScriptModule("lib/engine/character-assets.ts");
+const CJ = await loadScriptModule("lib/engine/character-job.ts");
+const Prov = await loadScriptModule("lib/providers/index.ts");
+const Mock = await loadScriptModule("lib/providers/adapters/mock.ts");
+const EL = await loadScriptModule("lib/audio/elevenlabs.ts");
+const ASM = await loadScriptModule("lib/engine/assemble.ts");
 const U = "user-1";
 const up = (name, u = U) => `studio/${u}/uploads/${name}`;
 
@@ -30,6 +36,24 @@ await test("character form: a name, then photos with consent (D12) or a describe
   assert.equal(C.checkCharacter(U, { name: "Mia", look: "red hair", voiceId: "bad id!" }).error, "Pick a voice from the list.");
   assert.deepEqual(C.checkCharacter(U, { name: "  Mia  Rose ", look: " 28, red   hair ", voiceId: "EXAVITQu4vr4xnSDxMaL" }).input, { name: "Mia Rose", look: "28, red hair", voiceId: "EXAVITQu4vr4xnSDxMaL", photos: [], consent: false });
   assert.deepEqual(C.checkCharacter(U, { name: "Mia", photos: [up("a.png"), up("b.png")], consent: true }).input, { name: "Mia", look: "", voiceId: null, photos: [up("a.png"), up("b.png")], consent: true });
+});
+
+await test("character job plan: photos → headshot and full body from them; a look → text then full body from the headshot; price", () => {
+  const ctx = { userId: U, runId: "r1", mediaBaseUrl: "https://m" };
+  const fromPhotos = CA.characterAssets({ id: "c1", name: "Mia", look: "", voiceId: "v123", photoKeys: [up("a.png"), up("b.png")] }, ctx);
+  assert.deepEqual(fromPhotos.map((a) => [a.name, a.key]), [["headshot", `studio/${U}/characters/c1/headshot-r1.png`], ["fullbody", `studio/${U}/characters/c1/fullbody-r1.png`], ["voice", `studio/${U}/characters/c1/voice-v123-r1.mp3`]]);
+  assert.deepEqual(fromPhotos[0].request.images, [`https://m/${up("a.png")}`, `https://m/${up("b.png")}`]);
+  assert.deepEqual(fromPhotos[1].after, [], "the full body comes from the photo");
+  assert.match(fromPhotos[0].request.prompt, /Using the character in image 1/);
+  assert.match(fromPhotos[2].text, /^Hi, I'm Mia\./);
+  const fromLook = CA.characterAssets({ id: "c2", name: "Leo", look: "40, grey beard", voiceId: null, photoKeys: [] }, ctx);
+  assert.deepEqual(fromLook.map((a) => a.name), ["headshot", "fullbody"], "no voice, no sample");
+  assert.equal(fromLook[0].request.images, undefined);
+  assert.deepEqual(fromLook[1].after, ["headshot"]);
+  assert.deepEqual(CA.characterAssets({ id: "c2", name: "Leo", look: "x", voiceId: "v123", photoKeys: [] }, ctx, { images: false, voice: true }).map((a) => a.name), ["voice"], "a new voice only remakes the sample");
+  const price = CA.characterPrice({ photos: false, voice: true });
+  assert.ok(price > CA.characterPrice({ photos: false, voice: false }) && CA.characterPrice({ photos: false, voice: false }) > 0);
+  assert.equal(price, CA.characterCredits(CA.characterAssets({ id: "x", name: "Character", look: "x", voiceId: "v", photoKeys: [] }, ctx)), "the form's price is what the job holds");
 });
 
 const proxy = await getPlatformProxy({ configPath: "wrangler.studio-test.jsonc", persist: false, envFiles: [] });
@@ -106,6 +130,69 @@ try {
     assert.equal((await C.saveFromVideo(d1, user, ep, "kid")).error, "Make the video first, so the character has its pictures.");
     assert.equal((await C.saveFromVideo(d1, user, ep, "nobody")).error, "That character isn't in this video.");
     assert.equal((await C.saveFromVideo(d1, other, ep, "leo")).error, "Video not found.");
+  });
+  // ---------------------------------------------------------------- C2 the character job
+  let clock = Date.parse("2026-12-06T10:00:00Z");
+  const now = () => new Date(clock);
+  const fakeStep = () => ({ names: [], async do(name, fn) { this.names.push(name); const v = await fn(); return v === undefined ? v : JSON.parse(JSON.stringify(v)); }, async sleep(name, s) { this.names.push(name); clock += s * 1000; } });
+  const deps = (over = {}) => ({
+    d1,
+    adapters: { mock: Mock.mockAdapter({ fixtureBaseUrl: "https://media.example.test/fx", now: () => clock }) },
+    mock: true,
+    gate: Prov.memoryGate(),
+    copy: async () => ({ bytes: 1 }),
+    save: async () => ({ bytes: 1 }),
+    audio: EL.mockAudio({ fixtureBaseUrl: "https://media.example.test/fx" }),
+    assembler: ASM.mockAssembler(),
+    voices: async () => [],
+    mediaBaseUrl: "https://media.example.test",
+    maxUsdPerDay: 10,
+    now,
+    wait: async (ms) => { clock += ms; },
+    ...over,
+  });
+  const balance = async (u) => (await d1.prepare("select balance from credit_accounts where user_id = ?").bind(u).first()).balance;
+  const debit = (u, ref) => d1.prepare("select amount, charge_state from credit_transactions where user_id = ? and reference_id = ? and type = 'debit'").bind(u, ref).first();
+
+  await test("character job: holds the shown price, makes the pictures and the sample, settles; a replay changes nothing", async () => {
+    const id = await C.createCharacter(d1, user, C.checkCharacter(user, { name: "Mia", look: "28, short black bob", voiceId: "mock-voice-female" }).input);
+    const before = await balance(user);
+    const input = { kind: "character", castId: id, userId: user, runId: "r1", images: true, voice: true };
+    const out = await CJ.runCharacterJob(fakeStep(), deps(), input);
+    const price = CA.characterPrice({ photos: false, voice: true, name: "Mia" });
+    assert.deepEqual(out, { ok: true, credits: price });
+    assert.equal(await balance(user), before - price);
+    assert.deepEqual({ ...(await debit(user, `char:${id}:r1`)) }, { amount: -price, charge_state: "settled" });
+    const c = await C.getCharacter(d1, user, id);
+    assert.deepEqual([c.status, c.headshotKey, c.fullBodyKey, c.voiceSampleKey], ["ready", `studio/${user}/characters/${id}/headshot-r1.png`, `studio/${user}/characters/${id}/fullbody-r1.png`, `studio/${user}/characters/${id}/voice-mock-voice-female-r1.mp3`]);
+    const renders = (await d1.prepare("select kind, status, episode_id from renders where id like ?").bind(`char:${id}:r1:%`).all()).results;
+    assert.deepEqual(renders.map((r) => [r.kind, r.status, r.episode_id]).sort(), [["audio", "succeeded", null], ["image", "succeeded", null], ["image", "succeeded", null]]);
+    assert.deepEqual(await CJ.runCharacterJob(fakeStep(), deps(), input), out, "same run again");
+    assert.equal(await balance(user), before - price, "charged once");
+  });
+
+  await test("character job: a refused picture gives the hold back and marks the character failed; too few credits holds nothing", async () => {
+    const id = await C.createCharacter(d1, user, C.checkCharacter(user, { name: "Rex", look: "a knight [mock:refuse]" }).input);
+    const before = await balance(user);
+    const out = await CJ.runCharacterJob(fakeStep(), deps(), { kind: "character", castId: id, userId: user, runId: "r1", images: true, voice: false });
+    assert.equal(out.ok, false);
+    assert.match(out.message, /refused/i);
+    assert.equal(await balance(user), before, "refunded");
+    assert.equal((await debit(user, `char:${id}:r1`)).charge_state, "refunded");
+    const c = await C.getCharacter(d1, user, id);
+    assert.equal(c.status, "failed");
+    assert.match(c.error, /refused/i);
+
+    const poor = crypto.randomUUID();
+    await run("insert into user (id, email) values (?, 'poor@example.test')", poor);
+    await run("insert into credit_accounts (user_id, balance) values (?, 1)", poor);
+    const pid = await C.createCharacter(d1, poor, C.checkCharacter(poor, { name: "Ann", look: "x" }).input);
+    const r = await CJ.runCharacterJob(fakeStep(), deps(), { kind: "character", castId: pid, userId: poor, runId: "r1", images: true, voice: false });
+    assert.equal(r.ok, false);
+    assert.match(r.message, /Not enough credits/);
+    assert.equal(await balance(poor), 1);
+    assert.equal((await C.getCharacter(d1, poor, pid)).status, "failed");
+    assert.equal(await d1.prepare("select count(*) n from renders where user_id = ?").bind(poor).first().then((x) => x.n), 0, "nothing made");
   });
 } finally {
   await proxy.dispose();

@@ -91,4 +91,7 @@ export const engine = {
   status: (episodeId: string, runId: string) => call<EngineRunStatus>(`/episodes/status?instance=${encodeURIComponent(`ep-${episodeId}-${runId}`)}`, { method: "GET" }),
   checkScript: (brief: ScriptBrief) => call<EngineScriptCheck>("/script/check", { method: "POST", body: brief, timeoutMs: 120_000 }),
   rewriteScript: (brief: ScriptBrief) => call<EngineScriptRewrite>("/script/rewrite", { method: "POST", body: brief, timeoutMs: 180_000 }),
+  /** R3: makes a saved character's images and/or voice sample (a credit hold settled at the end). */
+  character: (castId: string, userId: string, opts: { runId: string; images: boolean; voice: boolean }) =>
+    call<{ instanceId: string; runId: string }>("/characters/start", { method: "POST", body: { castId, userId, ...opts } }),
 };
