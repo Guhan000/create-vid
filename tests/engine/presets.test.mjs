@@ -198,6 +198,9 @@ try {
     const id = await S.createEpisode(d1, user, brief);
     const row = await one("select p.source_preset, p.style_lock from studio_projects p join studio_episodes e on e.project_id = p.id where e.id = ?", id);
     assert.equal(row.source_preset, "pet-starring");
+    const ep = await S.loadEpisode(d1, user, id);
+    assert.equal(await S.projectPreset(d1, user, ep.projectId), "pet-starring", "Make another finds the preset");
+    assert.equal(await S.projectPreset(d1, "someone-else", ep.projectId), null);
     assert.deepEqual(JSON.parse(row.style_lock).preset, { id: "pet-starring", choices: { genre: "romance" } });
     const llm = G.scriptedLlm({ story: [storyReply({ musicMood: "Action" })], shots: shotsReply });
     const saved = await PE.planAndSaveEpisode({ d1, llm, mediaBaseUrl: "https://m" }, { episodeId: id, userId: user });

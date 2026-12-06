@@ -149,7 +149,7 @@ export type CreateBoxHandle = { usePreset: (prompt: string, format: StudioFormat
 
 type Ref = { name: string; url: string; key?: string; uploading: boolean };
 
-export const CreateBox = forwardRef<CreateBoxHandle, { planId: string | null }>(function CreateBox({ planId }, ref) {
+export const CreateBox = forwardRef<CreateBoxHandle, { planId: string | null; /** The Presets chip: show the preset shelf (Home). */ onPresets?: () => void }>(function CreateBox({ planId, onPresets }, ref) {
   const reduce = useReducedMotion();
   const router = useRouter();
   const [entry, setEntry] = useState<StudioEntry>("anything");
@@ -285,7 +285,10 @@ export const CreateBox = forwardRef<CreateBoxHandle, { planId: string | null }>(
                 type="button"
                 role="radio"
                 aria-checked={on}
-                onClick={() => setEntry(e.id)}
+                onClick={() => {
+                  setEntry(e.id);
+                  if (e.id === "presets") onPresets?.();
+                }}
                 className={`relative flex flex-1 flex-col items-center justify-center gap-1.5 rounded-[14px] py-2.5 text-[11.5px] transition-colors duration-150 ${focus} ${on ? "text-st-text" : "text-st-text-3 hover:text-st-text"}`}
               >
                 {on ? <motion.span layoutId="st-entry" transition={spring} className="absolute inset-0 rounded-[14px] border border-st-line-strong bg-st-active" /> : null}

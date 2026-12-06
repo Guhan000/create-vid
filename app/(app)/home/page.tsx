@@ -4,22 +4,26 @@ import { ArrowRight } from "@phosphor-icons/react/dist/ssr";
 import { HeroReel } from "../_components/HeroReel";
 import { HomeCreate } from "../_components/HomeCreate";
 import { VideoTile } from "../_components/VideoTile";
-import { HERO_REEL, PRESET_CARDS } from "@/lib/studio/showcase";
+import { HERO_REEL } from "@/lib/studio/showcase";
 import { familyLabel, formatDuration } from "@/lib/studio/labels";
 import { pageWrap } from "../_components/ui";
 
 export const metadata: Metadata = { title: "Home" };
 
 export default async function HomePage() {
-  const [{ requireStudioUser }, { getStudioD1 }, { userDb }, { r2PublicUrl }] = await Promise.all([
+  const [{ requireStudioUser }, { getStudioD1 }, { userDb }, { r2PublicUrl }, { presetRows }, { visiblePresets }] = await Promise.all([
     import("@/lib/auth/session"),
     import("@/lib/db/runtime"),
     import("@/lib/db"),
     import("@/lib/studio/media"),
+    import("@/lib/studio/make-store"),
+    import("@/lib/studio/presets"),
   ]);
   const user = await requireStudioUser("/home");
-  const db = userDb(await getStudioD1(), user.id);
-  const [account, recent] = await Promise.all([db.credits.account(), db.legacyVideos.latest(6)]);
+  const d1 = await getStudioD1();
+  const db = userDb(d1, user.id);
+  const [account, recent, rows] = await Promise.all([db.credits.account(), db.legacyVideos.latest(6), presetRows(d1).catch(() => [])]);
+  const presets = visiblePresets(rows).map((p) => p.id);
 
   return (
     <div className={`${pageWrap} gap-16`}>
@@ -28,7 +32,7 @@ export default async function HomePage() {
         <h1 className="st-display text-center text-[34px] sm:text-[46px]">Direct your next story</h1>
       </section>
 
-      <HomeCreate planId={account?.planId ?? null} presets={PRESET_CARDS} />
+      <HomeCreate planId={account?.planId ?? null} presets={presets} credits={{}} />
 
       {recent.length ? (
         <section aria-labelledby="recent-h" className="flex flex-col gap-4">

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, CalendarPlus, CircleNotch, ClosedCaptioning, Coins, Crown, DownloadSimple, FlagCheckered, FloppyDisk, Lightning, MusicNotes, Sparkle, StarFour, WarningCircle } from "@phosphor-icons/react";
+import { ArrowLeft, CalendarPlus, MagicWand, CircleNotch, ClosedCaptioning, Coins, Crown, DownloadSimple, FlagCheckered, FloppyDisk, Lightning, MusicNotes, Sparkle, StarFour, WarningCircle } from "@phosphor-icons/react";
 import type { EpisodePlan, PlanBeat, PlanCast } from "@/lib/engine/plan";
 import { STUDIO_CAPTIONS, STUDIO_LOOKS, STUDIO_MUSIC_MOODS } from "@/lib/studio/catalog";
 import type { PlanEdits } from "@/lib/studio/make";
@@ -74,7 +74,7 @@ function Planning({ input, error, onRetry }: { input: string; error: string | nu
   );
 }
 
-export function MakeScreen({ initial, balance, lab }: { initial: MakeView; balance: number | null; lab: boolean }) {
+export function MakeScreen({ initial, balance, lab, presetId = null }: { initial: MakeView; balance: number | null; lab: boolean; /** R2b: the preset this video started from ("Make another"). */ presetId?: string | null }) {
   const router = useRouter();
   const [view, setView] = useState(initial);
   const [draft, setDraft] = useState<EpisodePlan | null>(initial.plan);
@@ -273,6 +273,12 @@ export function MakeScreen({ initial, balance, lab }: { initial: MakeView; balan
                   <CalendarPlus size={17} weight="fill" />
                   Schedule
                 </Link>
+                {presetId ? (
+                  <Link href={`/presets?preset=${encodeURIComponent(presetId)}`} className={`${btnGhost} w-full`}>
+                    <MagicWand size={17} weight="fill" />
+                    Make another
+                  </Link>
+                ) : null}
               </div>
             </div>
           ) : null}
