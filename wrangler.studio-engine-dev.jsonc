@@ -1,0 +1,47 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  // Studio DEV engine Worker (R1a · A2): episode renders as a Workflow, the
+  // provider gate Durable Object, and a token-protected start/status API.
+  // Dev D1 only; prod has no engine until cutover. Providers run in MOCK mode
+  // ($0) unless PROVIDER_MODE is "live".
+  // Setup and deploy (owner): docs/studio/environments.md, "Dev engine Worker".
+  "name": "creatvid-studio-engine-dev",
+  "main": "workers/studio-engine.ts",
+  "compatibility_date": "2026-10-13",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "creatvid-dev",
+      "database_id": "1f2ef982-4921-429a-b721-a40197964443",
+      "migrations_dir": "db/migrations"
+    }
+  ],
+  "workflows": [
+    { "binding": "STUDIO_EPISODE", "name": "studio-episode-dev", "class_name": "StudioEpisodeWorkflow" }
+  ],
+  "durable_objects": {
+    "bindings": [{ "name": "PROVIDER_GATE", "class_name": "ProviderGate" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ProviderGate"] }],
+  // Outputs go under studio/<user>/... in the same bucket the dev app serves.
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "creat-vid1" }],
+  "secrets": {
+    // ENGINE_TOKEN is required. Provider keys are needed only with PROVIDER_MODE=live.
+    "required": ["ENGINE_TOKEN"]
+  },
+  "observability": { "enabled": true, "head_sampling_rate": 1 },
+  "vars": {
+    "PROVIDER_MODE": "mock",
+    // Live provider spend allowed per UTC day across all dev renders.
+    "PROVIDER_MAX_USD_PER_DAY": "10",
+    // Must equal the dev app's R2_PUBLIC_BASE_URL.
+    "MEDIA_PUBLIC_BASE_URL": "https://media.creatvid.com",
+    "MOCK_FIXTURE_BASE_URL": "https://media.creatvid.com/studio-fixtures",
+    "PROVIDER_LIMIT_LOOPLING": "8",
+    "PROVIDER_LIMIT_ATLAS": "20",
+    "PROVIDER_LIMIT_REPLICATE": "20"
+  }
+}

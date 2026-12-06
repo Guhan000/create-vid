@@ -60,6 +60,43 @@ npx wrangler tail creatvid-social-scheduler-dev   # watch a post go out
 
 It runs every minute. Due posts are queued, then the queue consumer uploads each channel. To stop dev publishing: `npx wrangler delete creatvid-social-scheduler-dev`. At cutover (M4) the prod scheduler gets the prod `DB` binding the same way.
 
+## Dev engine Worker (R1a)
+
+Studio renders run on `creatvid-studio-engine-dev` (`workers/studio-engine.ts`, config `wrangler.studio-engine-dev.jsonc`):
+- one Cloudflare Workflow per episode render
+- the provider gate (a Durable Object counting jobs in flight per provider)
+- a small API the app calls, protected by a token:
+  - `POST /episodes/start {episodeId, userId, runId?}`
+  - `GET /episodes/status?instance=…`
+
+It uses the dev D1 and writes outputs under `studio/<user>/…` in the media bucket. Prod has no engine until cutover.
+
+**Providers are in mock mode ($0) unless `PROVIDER_MODE` is `live`.** Live spend is capped per UTC day by `PROVIDER_MAX_USD_PER_DAY` (default 10).
+
+There's nothing to click until the planner (A3) and screens (A6) land, so deploying it can wait. When you're ready (owner):
+
+```bash
+npm run studio:db:migrate:dev        # applies 0004_engine_r1a (shots/renders/jobs rebuilt, rows kept)
+# Mock outputs: any short MP4 and PNG, uploaded once
+npx wrangler r2 object put creat-vid1/studio-fixtures/clip.mp4 --file <a short .mp4> --remote
+npx wrangler r2 object put creat-vid1/studio-fixtures/image.png --file <a .png> --remote
+# Shared token for the app → engine API (e.g. openssl rand -hex 32); the app gets the same value in A6
+npx wrangler secret put ENGINE_TOKEN -c wrangler.studio-engine-dev.jsonc
+npx wrangler deploy -c wrangler.studio-engine-dev.jsonc
+```
+
+Going live on dev (real providers, real spend under the cap):
+
+```bash
+npx wrangler secret put ATLAS_API_KEY -c wrangler.studio-engine-dev.jsonc
+npx wrangler secret put LOOPLING_API_KEY -c wrangler.studio-engine-dev.jsonc
+npx wrangler secret put REPLICATE_API_TOKEN -c wrangler.studio-engine-dev.jsonc
+npx wrangler deploy -c wrangler.studio-engine-dev.jsonc --var PROVIDER_MODE:live
+```
+
+- **Rollback:** deploy again without `--var PROVIDER_MODE:live` (back to mock). To stop the engine entirely: `npx wrangler delete creatvid-studio-engine-dev`.
+- **Check `MEDIA_PUBLIC_BASE_URL`** in the config: it must equal the dev app's `R2_PUBLIC_BASE_URL`. Providers fetch frames and references from there.
+
 ## Schema rules
 
 - **Source of truth:** `lib/db/schema/*.ts` (Drizzle). Migrations are generated into `db/migrations/` and never edited by hand after they've been applied to dev.

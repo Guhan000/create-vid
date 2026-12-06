@@ -54,14 +54,16 @@ export const STUDIO_ASPECTS = [
 export type StudioAspect = (typeof STUDIO_ASPECTS)[number]["id"];
 
 /**
- * `creditsPerSecond` is PROVISIONAL (≈70% margin at the $50 = 4,000 credits
- * top-up rate: Pruna 768p $0.025/s, MAGI-2 1080p $0.08/s, Seedance 2.5 720p
- * $0.30/s). The credit table from the owner's final prices replaces it.
+ * `creditsPerSecond` follows the approved formula (lib/engine/credits.ts:
+ * 70% margin at the $50 = 4,000 credits top-up rate) on each tier's default
+ * model at its primary-route price: Pruna 768p $0.025/s, MAGI-2 1080p
+ * $0.08/s, Seedance 2.5 Flash 720p $0.1693/s (Atlas). tests/engine checks
+ * they agree. Final plan prices may still change the gates.
  */
 export const STUDIO_TIERS = [
   { id: "good", label: "Good", model: "Pruna", resolution: "768p", creditsPerSecond: 7, minPlan: null },
-  { id: "better", label: "Better", model: "MAGI-2", resolution: "1080p", creditsPerSecond: 21, minPlan: null },
-  { id: "best", label: "Best", model: "Seedance 2.5", resolution: "720p", creditsPerSecond: 80, minPlan: "pro" },
+  { id: "better", label: "Better", model: "MAGI-2", resolution: "1080p", creditsPerSecond: 22, minPlan: null },
+  { id: "best", label: "Best", model: "Seedance 2.5 Flash", resolution: "720p", creditsPerSecond: 46, minPlan: "pro" },
 ] as const satisfies readonly { id: string; label: string; model: string; resolution: string; creditsPerSecond: number; minPlan: BillingPlanId | null }[];
 
 /** Seconds a length choice stands for in estimates ("long" = a 3-minute film). */
