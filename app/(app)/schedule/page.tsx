@@ -23,16 +23,18 @@ const str = (v: unknown) => (typeof v === "string" && v ? v : null);
 
 export default async function SchedulePage({ searchParams }: { searchParams: Search }) {
   const { connect, reason, video } = await searchParams;
-  const [{ requireStudioUser }, { getStudioD1 }, { userDb }, { r2PublicUrl }, { socialPlatformAvailability }] = await Promise.all([
+  const [{ requireStudioUser }, { getStudioD1 }, { userDb }, { r2PublicUrl }, { socialPlatformAvailability }, { finishedEpisodes }] = await Promise.all([
     import("@/lib/auth/session"),
     import("@/lib/db/runtime"),
     import("@/lib/db"),
     import("@/lib/studio/media"),
     import("@/lib/social/platforms"),
+    import("@/lib/studio/make-store"),
   ]);
   const user = await requireStudioUser("/schedule");
-  const db = userDb(await getStudioD1(), user.id);
-  const [accounts, videos, posts] = await Promise.all([db.social.accounts(), db.legacyVideos.latest(60), db.social.posts(300)]);
+  const d1 = await getStudioD1();
+  const db = userDb(d1, user.id);
+  const [accounts, videos, episodes, posts] = await Promise.all([db.social.accounts(), db.legacyVideos.latest(60), finishedEpisodes(d1, user.id, 60).catch(() => []), db.social.posts(300)]);
 
   const names = new Map(accounts.map((a) => [a.id, a.displayName]));
   const data: ScheduleData = {
@@ -45,15 +47,22 @@ export default async function SchedulePage({ searchParams }: { searchParams: Sea
       connectedAt: a.createdAt,
     })),
     availability: socialPlatformAvailability(user.id),
-    videos: videos.flatMap((v) => {
-      const src = r2PublicUrl(v.videoKey);
-      if (!src) return [];
-      const title = v.title?.trim() || v.prompt.split("\n")[0]?.slice(0, 80) || "Untitled";
-      return [{ id: v.id, title, src, aspect: v.aspect, durationSecs: v.durationSeconds, createdAt: v.createdAt }];
-    }),
+    // Studio videos ("ep:<episode>") and Classic videos, newest first.
+    videos: [
+      ...episodes.flatMap((e) => {
+        const src = r2PublicUrl(e.r2_key);
+        return src ? [{ id: `ep:${e.id}`, title: e.title.trim() || "Untitled", src, aspect: e.aspect, durationSecs: e.duration_s, createdAt: e.created_at }] : [];
+      }),
+      ...videos.flatMap((v) => {
+        const src = r2PublicUrl(v.videoKey);
+        if (!src) return [];
+        const title = v.title?.trim() || v.prompt.split("\n")[0]?.slice(0, 80) || "Untitled";
+        return [{ id: v.id, title, src, aspect: v.aspect, durationSecs: v.durationSeconds, createdAt: v.createdAt }];
+      }),
+    ].sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
     posts: posts.map((p) => ({
       id: p.id,
-      videoId: p.legacyVideoId,
+      videoId: p.legacyVideoId ?? (p.episodeId ? `ep:${p.episodeId}` : null),
       title: p.title,
       description: p.description,
       scheduledAt: p.scheduledAt,

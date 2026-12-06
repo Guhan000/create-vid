@@ -26,12 +26,14 @@ import { buildEdl, END_CARD_SECONDS } from "./edl";
 import { driveJob, iso, nowMs, type EngineDeps, type FinalProgress, type StepLike } from "./episode-jobs";
 import { convertBeats, runAssembly, runAssets, runCaptions, runConversions, runMusic, runNarration, type AssetResult } from "./episode-media";
 import { mediaUrl } from "./media";
-import { parseEpisodePlan, PlanError, tierModel, type EpisodePlan, type PlanBeat } from "./plan";
+import { beatRequest } from "./beat-request";
+import { parseEpisodePlan, PlanError, tierModel, type EpisodePlan } from "./plan";
 import { loadEpisode, setEpisodeStatus } from "./store";
 import { castVoices } from "./voices";
 
 export { DEFAULT_TIMING, type EngineDeps, type EngineTiming, type StepLike } from "./episode-jobs";
 export { mediaUrl } from "./media";
+export { beatRequest } from "./beat-request";
 
 export const CREDIT_SOURCE = "studio_render";
 
@@ -86,31 +88,6 @@ const FINAL = new Set(["succeeded", "failed", "cancelled"]);
 async function renderStatus(d1: D1Database, renderId: string, userId: string): Promise<string | null> {
   const row = await d1.prepare("SELECT status FROM renders WHERE id = ? AND user_id = ?").bind(renderId, userId).first<{ status: string }>();
   return row?.status ?? null;
-}
-
-export function beatRequest(plan: EpisodePlan, beat: PlanBeat, mediaBaseUrl: string): VideoRequest {
-  const model = tierModel(plan);
-  const url = (ref: string) => mediaUrl(mediaBaseUrl, ref);
-  const refs = beat.refs ?? {};
-  const mode = beat.mode ?? "text";
-  return {
-    kind: "video",
-    model: model.id,
-    mode,
-    prompt: beat.prompt,
-    seconds: beat.seconds,
-    resolution: model.resolution,
-    aspect: plan.aspect,
-    // A model call takes frames or references, not both (provider-apis.md §1.3).
-    ...(mode === "frame" && refs.firstFrame ? { firstFrameUrl: url(refs.firstFrame) } : {}),
-    ...(mode === "frame" && refs.lastFrame ? { lastFrameUrl: url(refs.lastFrame) } : {}),
-    ...(mode === "refs" && refs.images?.length ? { refImages: refs.images.map(url) } : {}),
-    ...(mode === "refs" && refs.videos?.length ? { refVideos: refs.videos.map(url) } : {}),
-    ...(mode === "refs" && refs.audios?.length ? { refAudios: refs.audios.map(url) } : {}),
-    audio: true,
-    ...(beat.sensitive ? { sensitive: true } : {}),
-    seedKey: beat.id,
-  };
 }
 
 const assetCtx = (deps: EngineDeps, input: EpisodeInput) => ({ userId: input.userId, episodeId: input.episodeId, runId: input.runId, mediaBaseUrl: deps.mediaBaseUrl });
@@ -380,7 +357,12 @@ export async function runEpisode(step: StepLike, deps: EngineDeps, input: Episod
     ...prepared.beats.map((b) => ({ renderId: b.renderId, credits: b.credits, lines: [{ beatId: b.beatId, model: b.request.model, seconds: b.request.seconds }] })),
     prepared.assembly,
   ];
-  const held = await step.do("hold credits", () => holdCredits(deps, input, holds));
+  const held = await step.do("hold credits", async () => {
+    const res = await holdCredits(deps, input, holds);
+    // Nothing started: the episode goes back to its plan instead of staying "rendering".
+    if (!res.ok) await setEpisodeStatus(deps.d1, input.episodeId, input.userId, "planned", {}, deps.now);
+    return res;
+  });
   if (!held.ok) return { status: "failed", message: held.message, beats: [], creditsCharged: 0, costUsd: 0, warnings: [] };
 
   const assetResults = await runAssets(step, deps, input, prepared.assets);

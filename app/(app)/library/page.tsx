@@ -18,19 +18,27 @@ type Search = Promise<{ type?: string; page?: string }>;
 export default async function LibraryPage({ searchParams }: { searchParams: Search }) {
   const { type, page: rawPage } = await searchParams;
   const page = Math.max(1, Number.parseInt(rawPage ?? "1", 10) || 1);
-  const [{ requireStudioUser }, { getStudioD1 }, { userDb }, { r2PublicUrl }] = await Promise.all([
+  const [{ requireStudioUser }, { getStudioD1 }, { userDb }, { r2PublicUrl }, { listEpisodes, finishedEpisodes }] = await Promise.all([
     import("@/lib/auth/session"),
     import("@/lib/db/runtime"),
     import("@/lib/db"),
     import("@/lib/studio/media"),
+    import("@/lib/studio/make-store"),
   ]);
   const user = await requireStudioUser("/library");
-  const db = userDb(await getStudioD1(), user.id);
-  const [families, rows] = await Promise.all([db.legacyVideos.families(), db.legacyVideos.latest(PAGE * page + 1, 0, type || undefined)]);
+  const d1 = await getStudioD1();
+  const db = userDb(d1, user.id);
+  const [families, rows, episodes, finished] = await Promise.all([
+    db.legacyVideos.families(),
+    db.legacyVideos.latest(PAGE * page + 1, 0, type || undefined),
+    type || page > 1 ? [] : listEpisodes(d1, user.id, 12).catch(() => []),
+    type || page > 1 ? [] : finishedEpisodes(d1, user.id, 12).catch(() => []),
+  ]);
+  const outputOf = new Map(finished.map((e) => [e.id, r2PublicUrl(e.r2_key)]));
   const hasMore = rows.length > PAGE * page;
   const videos = rows.slice(0, PAGE * page);
 
-  if (!videos.length && !type) {
+  if (!videos.length && !episodes.length && !type) {
     return <EmptyState icon={SquaresFour} title="Library" line="Every video you make lands here, ready to download, edit or schedule." action={{ href: "/home", label: "Create a video" }} />;
   }
 
@@ -59,6 +67,16 @@ export default async function LibraryPage({ searchParams }: { searchParams: Sear
           value={type ?? ""}
           items={[{ id: "", label: "All", href: href() }, ...families.sort().map((f) => ({ id: f, label: familyLabel(f), href: href(f) }))]}
         />
+      ) : null}
+
+      {episodes.length ? (
+        <ul aria-label="Studio videos" className="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6">
+          {episodes.map((e, i) => (
+            <li key={e.id}>
+              <VideoTile index={i} href={`/make/${e.id}`} title={e.title || e.input.split("\n")[0]?.slice(0, 60) || "Untitled"} src={outputOf.get(e.id) ?? null} meta={e.status === "rendering" ? "Rendering" : outputOf.get(e.id) ? "Studio" : "Plan"} />
+            </li>
+          ))}
+        </ul>
       ) : null}
 
       <ul className="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6">

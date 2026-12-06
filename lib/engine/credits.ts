@@ -8,11 +8,11 @@
  */
 import { estimateUsd } from "@/lib/providers/catalog";
 import type { MediaRequest } from "@/lib/providers/types";
+import { OVERHEAD_CREDITS_PER_SECOND } from "@/lib/studio/catalog";
 
+export { OVERHEAD_CREDITS_PER_SECOND };
 export const CREDIT_USD = 50 / 4000;
 export const TARGET_MARGIN = 0.7;
-/** Estimated overhead per finished second (lab measures the real number). */
-export const OVERHEAD_CREDITS_PER_SECOND = 4;
 
 export function creditsForUsd(usd: number): number {
   if (!(usd > 0)) return 0;

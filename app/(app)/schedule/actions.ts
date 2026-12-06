@@ -99,8 +99,18 @@ export async function schedulePost(input: { videoId: string; scheduledAt: string
     if (invalid) return { ok: false, error: invalid };
   }
 
-  const video = await s.db.legacyVideos.get(input.videoId);
-  if (!video?.videoKey) return { ok: false, error: "Pick a finished video." };
+  // "ep:<id>" is a Studio episode's finished video; anything else is a Classic video.
+  const episodeId = input.videoId.startsWith("ep:") ? input.videoId.slice(3) : null;
+  let video: { id: string; title: string | null; prompt: string; aspect: string; durationSeconds: number | null } | null = null;
+  if (episodeId) {
+    const { finishedEpisode } = await import("@/lib/studio/make-store");
+    const ep = /^[0-9a-f-]{36}$/i.test(episodeId) ? await finishedEpisode(s.d1, s.user.id, episodeId) : null;
+    if (ep) video = { id: ep.id, title: ep.title, prompt: "", aspect: ep.aspect, durationSeconds: ep.duration_s === null ? null : Math.round(ep.duration_s) };
+  } else {
+    const legacy = await s.db.legacyVideos.get(input.videoId);
+    if (legacy?.videoKey) video = legacy;
+  }
+  if (!video) return { ok: false, error: "Pick a finished video." };
   if (input.targets.some((t) => t.platform === "facebook")) {
     if (video.aspect !== "9:16") return { ok: false, error: "Facebook Reels need a 9:16 video." };
     if (video.durationSeconds && (video.durationSeconds < 4 || video.durationSeconds > 60)) return { ok: false, error: "Facebook Reels must be 4 to 60 seconds." };
@@ -126,7 +136,7 @@ export async function schedulePost(input: { videoId: string; scheduledAt: string
   const fallbackTitle = (video.title?.trim() || video.prompt.trim() || "Scheduled video").slice(0, 100);
   try {
     const postId = await createScheduledPostD1(s.d1, s.user.id, {
-      legacyVideoId: video.id,
+      ...(episodeId ? { episodeId: video.id } : { legacyVideoId: video.id }),
       title: youtube?.platform === "youtube" ? youtube.settings.title.trim() : fallbackTitle,
       description: youtube?.platform === "youtube" ? youtube.settings.description.trim() : "",
       // The UTC instant is the source of truth; the zone is a display label.

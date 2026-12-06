@@ -6,7 +6,7 @@
 import type { LlmClient } from "@/lib/llm/gemini";
 import type { Aspect, VideoModelId } from "@/lib/providers/types";
 import { assemblyCredits, creditsForRequest } from "./credits";
-import { beatRequest } from "./episode";
+import { beatRequest } from "./beat-request";
 import { parseEpisodePlan, type EngineTier, type EpisodePlan } from "./plan";
 import { planEpisode, type PlanResult } from "./planner";
 
@@ -43,6 +43,17 @@ export function planCredits(plan: EpisodePlan, mediaBaseUrl: string): number {
   return beats + assemblyCredits(plan.beats.map((b) => b.seconds));
 }
 
+/**
+ * Credits the next run holds: the AI video beats that aren't ready yet
+ * (already-made clips are kept) plus the assembly overhead, which every run
+ * pays because it puts the whole video together again.
+ */
+export function pendingCredits(plan: EpisodePlan, readyBeatIds: Iterable<string>, mediaBaseUrl: string): number {
+  const ready = new Set(readyBeatIds);
+  const beats = plan.beats.filter((b) => b.source === "ai_video" && !ready.has(b.id)).reduce((sum, b) => sum + creditsForRequest(beatRequest(plan, b, mediaBaseUrl)), 0);
+  return beats + assemblyCredits(plan.beats.map((b) => b.seconds));
+}
+
 /** Characters from the previous episode keep their reference images and voice (matched by name). */
 export function carryCast(plan: EpisodePlan, previous: EpisodePlan | null): EpisodePlan {
   if (!previous) return plan;
@@ -70,7 +81,8 @@ export async function planAndSaveEpisode(
   const { d1 } = deps;
   const ep = await d1
     .prepare(
-      `SELECT e.input_mode, e.input, e.target_seconds, e.status, e.tier, e.look, e.aspect, e.language, e.caption_style, e.number, e.project_id, p.format
+      `SELECT e.input_mode, e.input, e.target_seconds, e.status, e.tier, e.look, e.aspect, e.language, e.caption_style, e.number, e.project_id,
+              COALESCE(json_extract(p.style_lock, '$.format'), p.format) AS format
        FROM studio_episodes e JOIN studio_projects p ON p.id = e.project_id AND p.user_id = e.user_id
        WHERE e.id = ? AND e.user_id = ?`,
     )

@@ -1,0 +1,272 @@
+/**
+ * The Make page's rules (R1a · A6), pure so tests run without D1:
+ * - the Create box's choices → the project and episode rows
+ * - Plan-screen edits → a new plan, plus which clips must be made again
+ * - render rows → the progress people see
+ */
+import { parseEpisodePlan, type EpisodePlan } from "@/lib/engine/plan";
+import type { StudioAspect, StudioFormat, StudioLength, StudioLook, StudioTier } from "./catalog";
+import { lengthSeconds } from "./catalog";
+
+// ------------------------------------------------------------------ create
+
+export type CreateBrief = {
+  mode: "idea" | "script";
+  text: string;
+  format: StudioFormat;
+  look: StudioLook;
+  length: StudioLength;
+  aspect: StudioAspect;
+  tier: StudioTier;
+  /** R2 keys of images the user attached (studio/<user>/uploads/…). */
+  refs: string[];
+};
+
+export const MAX_INPUT_CHARS = { idea: 2000, script: 20000 } as const;
+const FORMATS: StudioFormat[] = ["auto", "clip", "drama", "narrated", "episode", "film"];
+const LOOKS: StudioLook[] = ["auto", "cinematic", "3d-animated", "anime", "noir", "documentary", "vhs", "claymation"];
+const LENGTHS: StudioLength[] = ["15", "30", "60", "90", "long"];
+const ASPECTS: StudioAspect[] = ["9:16", "16:9", "1:1", "4:5"];
+const TIERS: StudioTier[] = ["good", "better", "best"];
+
+/** A user's own upload key, or null. Keys from anywhere else are never trusted. */
+export function ownUpload(userId: string, key: unknown): string | null {
+  if (typeof key !== "string") return null;
+  const prefix = `studio/${userId}/uploads/`;
+  return key.startsWith(prefix) && /^[\w./-]+$/.test(key) && !key.includes("..") && key.length < 200 ? key : null;
+}
+
+/** Checks the Create box's choices. Returns a message for the user when something is off. */
+export function checkBrief(userId: string, raw: Partial<CreateBrief>): { ok: true; brief: CreateBrief } | { ok: false; error: string } {
+  const mode = raw.mode === "script" ? "script" : "idea";
+  const text = typeof raw.text === "string" ? raw.text.trim() : "";
+  if (!text) return { ok: false, error: mode === "script" ? "Write or paste your script first." : "Describe your video first." };
+  if (text.length > MAX_INPUT_CHARS[mode]) return { ok: false, error: `Keep it under ${MAX_INPUT_CHARS[mode].toLocaleString("en-US")} characters.` };
+  const pick = <T extends string>(list: readonly T[], v: unknown, fallback: T): T => (list.includes(v as T) ? (v as T) : fallback);
+  const refs = (Array.isArray(raw.refs) ? raw.refs : []).map((k) => ownUpload(userId, k)).filter((k): k is string => Boolean(k)).slice(0, 4);
+  return {
+    ok: true,
+    brief: {
+      mode,
+      text,
+      format: pick(FORMATS, raw.format, "auto"),
+      look: pick(LOOKS, raw.look, "auto"),
+      length: pick(LENGTHS, raw.length, "30"),
+      aspect: pick(ASPECTS, raw.aspect, "9:16"),
+      tier: pick(TIERS, raw.tier, "better"),
+      refs,
+    },
+  };
+}
+
+/**
+ * Rows for a new project and its first episode. The project's `format`
+ * column only knows clip/series/film/longform, so the picker's own choice
+ * (drama, narrated…) rides in style_lock, where the planner reads it.
+ * Projects keep 9:16/16:9/1:1; a 4:5 episode sits in a 9:16 project.
+ */
+export function rowsForBrief(brief: CreateBrief) {
+  const projectFormat = brief.format === "episode" ? "series" : brief.format === "film" ? "film" : "clip";
+  return {
+    project: {
+      format: projectFormat,
+      aspect: brief.aspect === "4:5" ? "9:16" : brief.aspect,
+      status: "active",
+      styleLock: { format: brief.format, look: brief.look },
+    },
+    episode: {
+      number: 1,
+      inputMode: brief.mode,
+      input: brief.text,
+      // The user's images wait here until the plan names the cast (see castPhotos).
+      script: { refs: brief.refs },
+      targetSeconds: lengthSeconds(brief.length),
+      status: "draft",
+      tier: brief.tier,
+      look: brief.look,
+      aspect: brief.aspect,
+    },
+  };
+}
+
+/** The user's images become the cast's photos, in cast order, unless a photo is already set. */
+export function castPhotos(plan: EpisodePlan, refs: string[]): EpisodePlan {
+  if (!refs.length) return plan;
+  let i = 0;
+  return {
+    ...plan,
+    cast: plan.cast.map((c) => {
+      if (c.refs?.photo || i >= refs.length) return c;
+      const photo = refs[i++];
+      return { ...c, refs: { photo } };
+    }),
+  };
+}
+
+// ------------------------------------------------------------------ edit
+
+export type PlanEdits = {
+  title?: string;
+  captionStyle?: string;
+  musicMood?: string;
+  /** "" removes the end card. */
+  endCard?: string;
+  cast?: { id: string; look?: string; /** an upload key, or null to remove the photo */ photo?: string | null }[];
+  beats?: { id: string; summary?: string; narration?: string; dialogue?: string[]; shots?: string[]; overlays?: string[] }[];
+};
+
+export const CAPTION_STYLES = [
+  { id: "auto", label: "Auto" },
+  { id: "word-pop", label: "Word pop" },
+  { id: "phrase", label: "Phrase" },
+  { id: "subtitles", label: "Subtitles" },
+  { id: "none", label: "None" },
+] as const;
+
+const clean = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : undefined);
+
+/**
+ * Applies the Plan screen's edits. Only words change here: lines, actions,
+ * narration, overlay text, looks and photos; timing, cuts and models stay as
+ * planned. Returns the beats whose clip must be made again: a changed action
+ * or line, or a character whose look or photo changed. Narration, overlays,
+ * captions, music and the end card only need the video put together again.
+ */
+export function applyPlanEdits(plan: EpisodePlan, edits: PlanEdits, userId: string): { plan: EpisodePlan; remake: string[]; changed: boolean } {
+  const before = JSON.stringify(plan);
+  const remake = new Set<string>();
+  const next: EpisodePlan = structuredClone(plan);
+
+  const title = clean(edits.title, 120);
+  if (title) next.title = title;
+  if (edits.captionStyle && CAPTION_STYLES.some((c) => c.id === edits.captionStyle)) next.captionStyle = edits.captionStyle;
+  const mood = clean(edits.musicMood, 60);
+  if (mood !== undefined) {
+    if (mood) next.musicMood = mood;
+    else delete next.musicMood;
+  }
+  const end = clean(edits.endCard, 80);
+  if (end !== undefined) {
+    if (end) next.endCard = { text: end };
+    else delete next.endCard;
+  }
+
+  for (const e of edits.cast ?? []) {
+    const c = next.cast.find((x) => x.id === e.id);
+    if (!c) continue;
+    const look = clean(e.look, 600);
+    const lookChanged = look !== undefined && look !== c.look && look.length > 0;
+    if (lookChanged) c.look = look;
+    let photoChanged = false;
+    if (e.photo !== undefined) {
+      const photo = e.photo === null ? undefined : (ownUpload(userId, e.photo) ?? c.refs?.photo);
+      photoChanged = photo !== c.refs?.photo;
+      if (photoChanged) c.refs = photo ? { photo } : undefined;
+    }
+    if (lookChanged && !photoChanged && c.refs) {
+      // A new look needs new reference images; the user's photo stays.
+      c.refs = c.refs.photo ? { photo: c.refs.photo } : undefined;
+    }
+    if (!c.refs) delete c.refs;
+    delete c.sheetKey;
+    if (lookChanged || photoChanged) for (const b of next.beats) if (b.castIds.includes(c.id)) remake.add(b.id);
+  }
+
+  for (const e of edits.beats ?? []) {
+    const b = next.beats.find((x) => x.id === e.id);
+    if (!b) continue;
+    const summary = clean(e.summary, 200);
+    if (summary) b.summary = summary;
+    const narration = clean(e.narration, 1200);
+    if (narration !== undefined) {
+      if (narration) b.narration = narration;
+      else delete b.narration;
+    }
+    if (Array.isArray(e.dialogue)) {
+      e.dialogue.slice(0, b.dialogue.length).forEach((t, i) => {
+        const text = clean(t, 600);
+        if (text && text !== b.dialogue[i].text) {
+          b.dialogue[i] = { ...b.dialogue[i], text };
+          if (b.source === "ai_video") remake.add(b.id);
+        }
+      });
+    }
+    if (Array.isArray(e.shots) && b.shots) {
+      e.shots.slice(0, b.shots.length).forEach((t, i) => {
+        const action = clean(t, 600);
+        if (action && action !== b.shots![i].action) {
+          b.shots![i] = { ...b.shots![i], action };
+          if (b.source === "ai_video") remake.add(b.id);
+        }
+      });
+    }
+    if (Array.isArray(e.overlays)) {
+      e.overlays.slice(0, b.overlays.length).forEach((t, i) => {
+        const text = clean(t, 300);
+        if (text) b.overlays[i] = { ...b.overlays[i], text };
+      });
+    }
+  }
+
+  // The prompt is written again from the shots and lines when the clip is made.
+  const checked = parseEpisodePlan(next);
+  return { plan: checked, remake: [...remake], changed: JSON.stringify(checked) !== before };
+}
+
+// ------------------------------------------------------------------ progress
+
+export type RenderRow = { id: string; kind: string; status: string; error: string | null; r2_key: string | null; created_at: string; finished_at: string | null };
+export type StageState = "waiting" | "working" | "done" | "failed" | "skipped";
+export type Stage = { id: "references" | "clips" | "voice" | "music" | "assembly"; label: string; state: StageState; done: number; total: number };
+
+const DONE = new Set(["succeeded"]);
+const BAD = new Set(["failed", "refused", "cancelled"]);
+
+function stageOf(rows: RenderRow[], expected?: number): Omit<Stage, "id" | "label"> {
+  const total = Math.max(expected ?? 0, rows.length);
+  const done = rows.filter((r) => DONE.has(r.status)).length;
+  const failed = rows.some((r) => BAD.has(r.status));
+  const settled = rows.length > 0 && rows.every((r) => DONE.has(r.status) || BAD.has(r.status)) && rows.length >= total;
+  const state: StageState = !rows.length ? "waiting" : settled ? (failed ? "failed" : "done") : "working";
+  return { state, done, total };
+}
+
+/**
+ * One run's progress from its render rows (`<episode>:<run>:<name>`).
+ * `finished` = the engine is done with the run (whatever came of it).
+ */
+export function runStages(rows: RenderRow[], opts: { beatIds: string[]; clipsToMake: number; narrated: boolean; music: boolean; finished: boolean }): Stage[] {
+  const name = (r: RenderRow) => r.id.split(":").slice(2).join(":");
+  // "voice-<cast>" is a voice sample (a reference); "voice-<beat>" is a changed voice in that beat.
+  const isConversion = (r: RenderRow) => name(r).startsWith("voice-") && opts.beatIds.includes(name(r).slice(6));
+  const refs = rows.filter((r) => r.kind === "image" || (r.kind === "audio" && name(r).startsWith("voice-") && !isConversion(r)));
+  const clips = rows.filter((r) => r.kind === "beat");
+  const voice = rows.filter((r) => r.kind === "audio" && (name(r).startsWith("narration-") || name(r).startsWith("captions-") || isConversion(r)));
+  const music = rows.filter((r) => r.kind === "audio" && name(r) === "music");
+  const assembly = rows.filter((r) => r.kind === "episode");
+  const assemblyRow = assembly[0];
+  const stages: Stage[] = [
+    { id: "references", label: "Characters and first frames", ...stageOf(refs) },
+    { id: "clips", label: "Video clips", ...stageOf(clips, opts.clipsToMake) },
+    { id: "voice", label: "Voice and captions", ...stageOf(voice) },
+    { id: "music", label: "Music", ...stageOf(music) },
+    {
+      id: "assembly",
+      label: "Putting it together",
+      state: !assemblyRow ? "waiting" : assemblyRow.status === "succeeded" ? "done" : assemblyRow.status === "cancelled" ? "failed" : assemblyRow.status === "running" ? "working" : "waiting",
+      done: assemblyRow?.status === "succeeded" ? 1 : 0,
+      total: 1,
+    },
+  ];
+  return stages
+    .filter((s) => (s.id === "voice" ? opts.narrated || s.total > 0 : s.id === "music" ? opts.music || s.total > 0 : s.id === "references" ? s.total > 0 || !opts.finished : true))
+    .map((s) => (opts.finished && (s.state === "waiting" || s.state === "working") ? { ...s, state: s.id === "assembly" && assemblyRow?.status !== "succeeded" ? "failed" : s.total ? "failed" : "skipped" } : s));
+}
+
+/** "<episode>:<run>:…" → run. */
+export const runOf = (renderId: string) => renderId.split(":")[1] ?? "";
+
+/** A fresh run id (a-z0-9, the engine's format). */
+export function newRunId(now = Date.now()): string {
+  return `r${now.toString(36)}${Math.floor(Math.random() * 1296).toString(36).padStart(2, "0")}`.slice(0, 16);
+}

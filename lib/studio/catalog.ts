@@ -66,6 +66,13 @@ export const STUDIO_TIERS = [
   { id: "best", label: "Best", model: "Seedance 2.5 Flash", resolution: "720p", creditsPerSecond: 46, minPlan: "pro" },
 ] as const satisfies readonly { id: string; label: string; model: string; resolution: string; creditsPerSecond: number; minPlan: BillingPlanId | null }[];
 
+/**
+ * Overhead credits per finished second (planning, cast images, first frames,
+ * voice, captions, putting it together): one hold per run. The engine uses
+ * this same number (lib/engine/credits.ts); the lab measures the real cost.
+ */
+export const OVERHEAD_CREDITS_PER_SECOND = 4;
+
 /** Seconds a length choice stands for in estimates ("long" = a 3-minute film). */
 export function lengthSeconds(length: StudioLength): number {
   return length === "long" ? 180 : Number(length);

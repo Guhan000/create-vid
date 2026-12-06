@@ -1,11 +1,13 @@
 "use client";
 
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState, useSyncExternalStore } from "react";
+import { useRouter } from "next/navigation";
 import { motion, useReducedMotion } from "motion/react";
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import {
   CaretDown,
   Check,
+  CircleNotch,
   Coins,
   Crown,
   FilmSlate,
@@ -27,6 +29,7 @@ import {
   TelevisionSimple,
   Timer,
   VideoCamera,
+  WarningCircle,
   X,
 } from "@phosphor-icons/react";
 import {
@@ -37,6 +40,7 @@ import {
   STUDIO_LOOKS,
   STUDIO_TIERS,
   estimateCredits,
+  OVERHEAD_CREDITS_PER_SECOND,
   tierUnlocked,
   type StudioAspect,
   type StudioEntry,
@@ -46,7 +50,10 @@ import {
   type StudioTier,
 } from "@/lib/studio/catalog";
 import { readDefaults } from "@/lib/studio/defaults";
+import type { EngineScriptCheck } from "@/lib/studio/engine-client";
+import { checkScriptAction, createEpisodeAction, rewriteScriptAction } from "../make/actions";
 import { focusRing as focus } from "./ui";
+import { uploadStudioImage } from "./upload";
 
 const IDEAS: Record<StudioEntry, string[]> = {
   anything: ["A detective cat solves a heist in a neon city", "Two rival chefs fall in love during a blackout", "A tiny robot learns to paint the sunrise"],
@@ -167,16 +174,22 @@ const pillClass = `flex h-8 flex-none items-center gap-1.5 rounded-lg border bor
 
 export type CreateBoxHandle = { usePreset: (prompt: string, format: StudioFormat) => void };
 
+type Ref = { name: string; url: string; key?: string; uploading: boolean };
+
 export const CreateBox = forwardRef<CreateBoxHandle, { planId: string | null }>(function CreateBox({ planId }, ref) {
   const reduce = useReducedMotion();
+  const router = useRouter();
   const [entry, setEntry] = useState<StudioEntry>("anything");
+  const [mode, setMode] = useState<"idea" | "script">("idea");
   const [prompt, setPrompt] = useState("");
+  const [busy, setBusy] = useState<null | "create" | "check" | "rewrite">(null);
+  const [check, setCheck] = useState<EngineScriptCheck | null>(null);
   const [format, setFormat] = useState<StudioFormat>("auto");
   const [look, setLook] = useState<StudioLook>("auto");
   const [length, setLength] = useState<StudioLength>("30");
   const [aspect, setAspect] = useState<StudioAspect>("9:16");
   const [tier, setTier] = useState<StudioTier>("better");
-  const [refs, setRefs] = useState<{ name: string; url: string }[]>([]);
+  const [refs, setRefs] = useState<Ref[]>([]);
   const [drag, setDrag] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -214,24 +227,69 @@ export const CreateBox = forwardRef<CreateBoxHandle, { planId: string | null }>(
 
   function addRefs(files: FileList | null) {
     if (!files) return;
-    const next = Array.from(files)
+    const picked = Array.from(files)
       .filter((f) => f.type.startsWith("image/"))
-      .slice(0, MAX_REFS - refs.length)
-      .map((f) => ({ name: f.name, url: URL.createObjectURL(f) }));
-    setRefs((r) => [...r, ...next]);
+      .slice(0, MAX_REFS - refs.length);
+    for (const file of picked) {
+      const local: Ref = { name: file.name, url: URL.createObjectURL(file), uploading: true };
+      setRefs((r) => [...r, local]);
+      uploadStudioImage(file)
+        .then((up) => setRefs((r) => r.map((x) => (x.url === local.url ? { ...x, key: up.key, uploading: false } : x))))
+        .catch((err: unknown) => {
+          URL.revokeObjectURL(local.url);
+          setRefs((r) => r.filter((x) => x.url !== local.url));
+          setNote(err instanceof Error ? err.message : "Couldn't upload that image.");
+        });
+    }
   }
 
-  function submit(e: React.FormEvent) {
+  const uploading = refs.some((r) => r.uploading);
+
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!prompt.trim()) {
       textRef.current?.focus();
       return;
     }
-    // R1a connects this to the planner; until then nothing is generated or charged.
-    setNote("Generation connects in the next build step.");
+    if (busy || uploading) return;
+    setBusy("create");
+    setNote(null);
+    const r = await createEpisodeAction({ mode, text: prompt, format, look, length, aspect, tier, refs: refs.flatMap((x) => (x.key ? [x.key] : [])) });
+    if (!r.ok) {
+      setBusy(null);
+      setNote(r.error);
+      return;
+    }
+    router.push(`/make/${r.id}`);
   }
 
-  const cost = estimateCredits(tier, length);
+  const scriptBrief = () => ({ text: prompt, targetSeconds: length === "long" ? 180 : Number(length), format, look, aspect, tier });
+
+  async function runCheck() {
+    if (!prompt.trim() || busy) return;
+    setBusy("check");
+    setNote(null);
+    const r = await checkScriptAction(scriptBrief());
+    setBusy(null);
+    if (!r.ok) setNote(r.error);
+    else setCheck(r.check);
+  }
+
+  async function runRewrite() {
+    if (!prompt.trim() || busy) return;
+    setBusy("rewrite");
+    const r = await rewriteScriptAction(scriptBrief());
+    setBusy(null);
+    if (!r.ok) {
+      setNote(r.error);
+      return;
+    }
+    setPrompt(r.rewrite.script);
+    setCheck(null);
+  }
+
+  const seconds = length === "long" ? 180 : Number(length);
+  const cost = estimateCredits(tier, length) + OVERHEAD_CREDITS_PER_SECOND * seconds;
   const tierInfo = STUDIO_TIERS.find((t) => t.id === tier) ?? STUDIO_TIERS[1];
   const TierIcon = TIER_ICONS[tier];
   const FormatIcon = FORMAT_ICONS[format];
@@ -344,20 +402,43 @@ export const CreateBox = forwardRef<CreateBoxHandle, { planId: string | null }>(
                 onChange={(e) => {
                   setPrompt(e.target.value);
                   setNote(null);
+                  setCheck(null);
                 }}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) submit(e);
                 }}
-                rows={2}
-                maxLength={2000}
-                placeholder={placeholder}
+                rows={mode === "script" ? 5 : 2}
+                maxLength={mode === "script" ? 20000 : 2000}
+                placeholder={mode === "script" ? "Paste your script: scenes, lines, timings. It's kept word for word." : placeholder}
                 className="block min-h-[68px] w-full resize-none bg-transparent px-1.5 pt-2 text-[16px] leading-relaxed text-st-text outline-none placeholder:text-st-text-3"
               />
               <div className="-mx-0.5 flex items-center gap-1.5 overflow-x-auto px-0.5 pb-0.5 pt-1.5 [scrollbar-width:none]">
+                <div role="radiogroup" aria-label="Input" className="flex h-8 flex-none items-center gap-0.5 rounded-lg border border-st-line bg-st-hover p-0.5">
+                  {(["idea", "script"] as const).map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      role="radio"
+                      aria-checked={mode === m}
+                      onClick={() => {
+                        setMode(m);
+                        setCheck(null);
+                      }}
+                      className={`h-full rounded-md px-2.5 text-[13px] capitalize transition-colors duration-150 ${focus} ${mode === m ? "bg-st-active text-st-text" : "text-st-text-3 hover:text-st-text"}`}
+                    >
+                      {m}
+                    </button>
+                  ))}
+                </div>
                 {refs.map((r) => (
                   <span key={r.url} className="group relative size-8 flex-none overflow-hidden rounded-lg border border-st-line">
                     {/* eslint-disable-next-line @next/next/no-img-element -- local preview */}
                     <img src={r.url} alt={r.name} className="size-full object-cover" />
+                    {r.uploading ? (
+                      <span className="absolute inset-0 grid place-items-center bg-black/60">
+                        <CircleNotch size={12} weight="bold" className="animate-spin text-white motion-reduce:animate-none" />
+                      </span>
+                    ) : null}
                     <button
                       type="button"
                       aria-label={`Remove ${r.name}`}
@@ -400,24 +481,26 @@ export const CreateBox = forwardRef<CreateBoxHandle, { planId: string | null }>(
                     <span className="font-mono text-[12.5px]">{STUDIO_LENGTHS.find((l) => l.id === length)?.label}</span>
                   </button>
                 </OptionMenu>
-                <button
-                  type="button"
-                  disabled={!prompt.trim()}
-                  onClick={() => setNote("Prompt enhance connects with generation.")}
-                  className={`${pillClass} disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-st-hover`}
-                >
-                  <MagicWand size={14} weight="fill" className="text-st-text-2" />
-                  Enhance
-                </button>
+                {mode === "script" ? (
+                  <button type="button" disabled={!prompt.trim() || busy !== null} onClick={() => void runCheck()} className={`${pillClass} disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-st-hover`}>
+                    {busy === "check" ? <CircleNotch size={14} weight="bold" className="animate-spin motion-reduce:animate-none" /> : <MagicWand size={14} weight="fill" className="text-st-text-2" />}
+                    Check
+                  </button>
+                ) : null}
                 <span className="ml-auto hidden flex-none pl-2 font-mono text-[11.5px] text-st-text-3 lg:inline">⌘ ↵</span>
               </div>
             </div>
 
             <button
               type="submit"
-              className={`st-shine flex h-12 flex-none items-center justify-center gap-3 rounded-2xl bg-st-gold px-5 text-st-ink transition-colors duration-150 hover:bg-st-gold-hover sm:h-auto sm:min-h-[108px] sm:w-[132px] sm:flex-col sm:gap-1.5 ${focus}`}
+              disabled={busy !== null || uploading}
+              aria-busy={busy === "create"}
+              className={`st-shine disabled:cursor-wait disabled:opacity-70 flex h-12 flex-none items-center justify-center gap-3 rounded-2xl bg-st-gold px-5 text-st-ink transition-colors duration-150 hover:bg-st-gold-hover sm:h-auto sm:min-h-[108px] sm:w-[132px] sm:flex-col sm:gap-1.5 ${focus}`}
             >
-              <span className="font-st-display text-[14px] font-extrabold uppercase tracking-[0.03em]">Generate</span>
+              <span className="flex items-center gap-2 font-st-display text-[14px] font-extrabold uppercase tracking-[0.03em]">
+                {busy === "create" ? <CircleNotch size={15} weight="bold" className="animate-spin motion-reduce:animate-none" /> : null}
+                Generate
+              </span>
               <span className="flex items-center gap-1 font-mono text-[12.5px]">
                 <Coins size={13} weight="fill" />
                 {cost.toLocaleString()}
@@ -426,6 +509,40 @@ export const CreateBox = forwardRef<CreateBoxHandle, { planId: string | null }>(
           </div>
         </div>
       </div>
+
+      {check ? (
+        <div className="mt-3 flex flex-col gap-3 rounded-2xl border border-st-line bg-st-elevated p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span className="flex items-center gap-2 text-[14px] text-st-text">
+              {check.verdict === "good" ? <Check size={15} weight="bold" className="text-st-success" /> : <WarningCircle size={16} weight="fill" className={check.verdict === "needs_work" ? "text-st-danger" : "text-st-gold"} />}
+              {check.summary}
+            </span>
+            <span className="flex items-center gap-2">
+              <span className="font-mono text-[12px] text-st-text-3">
+                {Math.round(check.speechSeconds)}s of lines · {check.targetSeconds}s
+              </span>
+              {check.verdict !== "good" && check.reviewed ? (
+                <button type="button" disabled={busy !== null} onClick={() => void runRewrite()} className={`${pillClass} disabled:opacity-45`}>
+                  {busy === "rewrite" ? <CircleNotch size={14} weight="bold" className="animate-spin motion-reduce:animate-none" /> : <MagicWand size={14} weight="fill" className="text-st-gold" />}
+                  Fix it
+                </button>
+              ) : null}
+            </span>
+          </div>
+          {check.issues.length ? (
+            <ul className="flex flex-col gap-2 border-t border-st-line pt-3">
+              {check.issues.slice(0, 6).map((i, k) => (
+                <li key={k} className="flex gap-2 text-[13.5px] leading-snug">
+                  <span className={`mt-1.5 size-1.5 flex-none rounded-full ${i.severity === "blocker" ? "bg-st-danger" : i.severity === "warning" ? "bg-st-gold" : "bg-st-text-3"}`} />
+                  <span className="text-st-text-2">
+                    <span className="text-st-text">{i.problem}</span> {i.fix}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      ) : null}
 
       {/* Suggestions */}
       <div className="mt-5 flex flex-wrap justify-center gap-2">

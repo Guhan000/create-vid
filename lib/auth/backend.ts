@@ -19,7 +19,7 @@ export const STUDIO_HOME = "/home";
  * Signed-in app sections (app/(app)/). "/studio" is kept for the video
  * editor that comes later.
  */
-export const APP_SECTIONS = ["/home", "/presets", "/series", "/library", "/schedule", "/billing", "/settings", "/studio"];
+export const APP_SECTIONS = ["/home", "/presets", "/series", "/library", "/schedule", "/billing", "/settings", "/studio", "/make", "/lab"];
 
 export function isAppPath(pathname: string): boolean {
   return APP_SECTIONS.some((s) => pathname === s || pathname.startsWith(`${s}/`));
