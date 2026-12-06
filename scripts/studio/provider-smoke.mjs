@@ -101,13 +101,13 @@ if (only.includes("gemini") && ATLAS) {
       method: "POST",
       headers: { Authorization: `Bearer ${ATLAS}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        systemInstruction: { parts: [{ text: "You plan short videos. Reply with JSON only." }] },
+        systemInstruction: { parts: [{ text: `You plan short videos. Reply with one JSON object only that matches this JSON schema:\n${JSON.stringify(schema)}` }] },
         contents: [{ role: "user", parts: [{ text: "Plan a 20-second video about a paper boat in the rain: a title and 2 beats." }] }],
         generationConfig: { maxOutputTokens: 2048, temperature: 0.7, ...generationConfig },
       }),
     });
-  const withSchema = await ask({ responseMimeType: "application/json", responseSchema: schema });
-  if (!withSchema.ok) await ask({ responseMimeType: "application/json" });
+  // Only the fields Atlas documents; the schema goes in the instructions (as the planner does).
+  await ask({});
 }
 
 if (only.includes("planner") && ATLAS) {

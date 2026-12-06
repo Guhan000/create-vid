@@ -90,12 +90,11 @@ Sources: atlascloud.ai/docs (predictions, errors, webhooks, upload-files, data-r
 - **Price:** $1.5 in, $7.5 out, cache read $0.075 per 1M tokens.
 - **Call:** `POST https://api.atlascloud.ai/v1/models/google/gemini-4-hydrogen:generateContent` with `Authorization: Bearer`. Streaming: `:streamGenerateContent?alt=sse`.
 - **Gemini's own format only:** "The OpenAI SDK does not work with this endpoint". Request: `contents`, `systemInstruction`, `generationConfig` (example: `maxOutputTokens` 81920, `temperature` 0.7).
-- **Not documented (verify):**
-  - JSON output with a schema (`generationConfig.responseMimeType: "application/json"` + `responseSchema`)
-  - thinking level
-  - whether caching is automatic
-- **What we do anyway:**
-  - Ask for JSON.
+- **Checked live 2026-12-06:** any other field (`responseMimeType`, `responseSchema`, `thinkingConfig`) gets HTTP 400 "bad request". `generationConfig` takes only `maxOutputTokens` and `temperature`.
+- **Reply:** OpenAI `chat.completion` shape: `choices[0].message.content`, `finish_reason` (`stop`/`length`/`content_filter`), `usage.prompt_tokens`/`completion_tokens`.
+- **Still unknown:** thinking level, whether caching is automatic.
+- **What we do:**
+  - Put the JSON schema in the system instruction and ask for one JSON object.
   - Validate every reply with our zod schema.
   - On a bad reply, send one "fix this JSON" retry, then the fallback plan.
   - Log token counts from `usageMetadata` so the real cost per video is known.

@@ -3,10 +3,12 @@
  * native format (docs/studio/provider-apis.md §1.5). Users never see which
  * model plans. Worker-safe (fetch only).
  *
- * Atlas has not documented JSON-schema output or thinking settings, so a
- * call first asks for both and, if Atlas rejects the request (HTTP 400),
- * asks again with plain JSON mode. Replies are always parsed and checked by
- * the caller, whatever the schema support turns out to be.
+ * Atlas's request schema (checked 2026-12-06) takes only systemInstruction,
+ * contents and generationConfig {maxOutputTokens, temperature}; anything else
+ * (responseMimeType, responseSchema, thinkingConfig) is a 400. So the JSON
+ * schema rides in the instructions, and the reply is parsed and checked by
+ * the caller. Atlas answers in the OpenAI chat.completion shape; Google's
+ * own candidates shape is read too.
  */
 import type { FetchLike } from "@/lib/providers/types";
 
@@ -74,7 +76,11 @@ export function parseJsonReply(text: string): unknown {
   }
 }
 
-type GeminiReply = {
+type ChatReply = {
+  choices?: { message?: { content?: string | { text?: string }[] | null }; finish_reason?: string }[];
+  usage?: { prompt_tokens?: number; completion_tokens?: number; prompt_tokens_details?: { cached_tokens?: number } };
+};
+type GeminiReply = ChatReply & {
   candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] }; finishReason?: string }[];
   promptFeedback?: { blockReason?: string };
   usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number; cachedContentTokenCount?: number };
@@ -87,23 +93,15 @@ export function geminiAtlas(opts: { apiKey: string; fetch?: FetchLike; baseUrl?:
   const doFetch = opts.fetch ?? ((input, init) => fetch(input, init));
   const url = `${(opts.baseUrl ?? "https://api.atlascloud.ai").replace(/\/$/, "")}/v1/models/${opts.model ?? GEMINI_MODEL}:generateContent`;
 
-  async function call(req: LlmJsonRequest, full: boolean): Promise<Response> {
-    const generationConfig: Record<string, unknown> = {
-      responseMimeType: "application/json",
-      temperature: req.temperature ?? 0.8,
-      maxOutputTokens: req.maxOutputTokens ?? 32_768,
-    };
-    if (full) {
-      generationConfig.responseSchema = req.schema;
-      generationConfig.thinkingConfig = { thinkingLevel: req.thinking ?? "high" };
-    }
+  function call(req: LlmJsonRequest): Promise<Response> {
+    const system = `${req.system}\n\nReply with one JSON object only (no prose, no code fence) that matches this JSON schema:\n${JSON.stringify(req.schema)}`;
     return doFetch(url, {
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        systemInstruction: { parts: [{ text: req.system }] },
+        systemInstruction: { parts: [{ text: system }] },
         contents: [{ role: "user", parts: [{ text: req.user }] }],
-        generationConfig,
+        generationConfig: { temperature: req.temperature ?? 0.8, maxOutputTokens: req.maxOutputTokens ?? 32_768 },
       }),
     });
   }
@@ -112,15 +110,26 @@ export function geminiAtlas(opts: { apiKey: string; fetch?: FetchLike; baseUrl?:
     id: "gemini-atlas",
     async json(req) {
       if (!key) throw new LlmError("ATLAS_API_KEY is not set for the planner.", "config");
-      let res = await call(req, true);
-      if (res.status === 400) res = await call(req, false);
+      const res = await call(req);
       if (!res.ok) {
         const detail = (await res.text().catch(() => "")).slice(0, 300);
         throw new LlmError(`Planner call (${req.task}) failed: HTTP ${res.status} ${detail}`, "http", res.status);
       }
       let body = (await res.json()) as GeminiReply;
-      if (body.data && !body.candidates) body = body.data;
+      if (body.data && !body.candidates && !body.choices) body = body.data;
       if (body.promptFeedback?.blockReason) throw new LlmError(`The planner refused the brief (${body.promptFeedback.blockReason}).`, "blocked");
+      const choice = body.choices?.[0];
+      if (choice) {
+        const c = choice.message?.content;
+        const text = typeof c === "string" ? c : Array.isArray(c) ? c.map((p) => p?.text ?? "").join("") : "";
+        const reason = choice.finish_reason;
+        if (reason === "content_filter") throw new LlmError("The planner refused the brief (content_filter).", "blocked");
+        if (!text.trim()) throw new LlmError(`The planner returned nothing${reason ? ` (${reason})` : ""}.`, "empty");
+        const u = body.usage ?? {};
+        // completion_tokens already include any thinking.
+        const usage: LlmUsage = { inputTokens: u.prompt_tokens ?? 0, outputTokens: u.completion_tokens ?? 0, thoughtTokens: 0, cachedTokens: u.prompt_tokens_details?.cached_tokens ?? 0 };
+        return { value: parseJsonReply(text), usage, costUsd: llmCostUsd(usage) };
+      }
       const candidate = body.candidates?.[0];
       const text = (candidate?.content?.parts ?? []).filter((p) => !p.thought && typeof p.text === "string").map((p) => p.text).join("");
       if (!text.trim()) {

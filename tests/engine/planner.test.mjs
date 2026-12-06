@@ -296,12 +296,11 @@ await test("script check: free rules, then the review; the worst verdict wins", 
 });
 
 // ---------------------------------------------------------------- Gemini client
-await test("Gemini on Atlas: schema first, plain JSON on a 400, thoughts skipped, cost counted", async () => {
+await test("Gemini on Atlas: only documented fields, schema in the instructions, both reply shapes, cost counted", async () => {
   const sent = [];
   const fake = async (url, init) => {
     const body = JSON.parse(init.body);
     sent.push({ url, body, auth: init.headers.Authorization });
-    if (body.generationConfig.responseSchema) return new Response("unknown field responseSchema", { status: 400 });
     return Response.json({
       data: {
         candidates: [{ content: { parts: [{ text: "thinking…", thought: true }, { text: '```json\n{"ok":true}\n```' }] }, finishReason: "STOP" }],
@@ -312,13 +311,19 @@ await test("Gemini on Atlas: schema first, plain JSON on a 400, thoughts skipped
   const llm = G.geminiAtlas({ apiKey: "k", fetch: fake });
   const r = await llm.json({ task: "story", system: "sys", user: "u", schema: { type: "object" }, thinking: "high" });
   assert.deepEqual(r.value, { ok: true });
-  assert.equal(sent.length, 2);
+  assert.equal(sent.length, 1);
   assert.equal(sent[0].url, "https://api.atlascloud.ai/v1/models/google/gemini-4-hydrogen:generateContent");
-  assert.deepEqual(sent[0].body.generationConfig.thinkingConfig, { thinkingLevel: "high" });
-  assert.equal(sent[1].body.generationConfig.responseMimeType, "application/json");
-  assert.equal(sent[1].body.systemInstruction.parts[0].text, "sys");
+  assert.deepEqual(Object.keys(sent[0].body).sort(), ["contents", "generationConfig", "systemInstruction"]);
+  assert.deepEqual(Object.keys(sent[0].body.generationConfig).sort(), ["maxOutputTokens", "temperature"]);
+  assert.match(sent[0].body.systemInstruction.parts[0].text, /^sys\n\nReply with one JSON object only[\s\S]*\{"type":"object"\}$/);
   // 6000 fresh × $1.5/M + 4000 cached × $0.075/M + 4000 out × $7.5/M
   assert.equal(r.costUsd, 0.0393);
+  // Atlas's own reply shape (OpenAI chat.completion).
+  const chat = G.geminiAtlas({ apiKey: "k", fetch: async () => Response.json({ object: "chat.completion", choices: [{ index: 0, message: { role: "assistant", content: 'Sure: {"title":"Boat"}' }, finish_reason: "stop" }], usage: { prompt_tokens: 2000, completion_tokens: 400, total_tokens: 2400 } }) });
+  const c = await chat.json({ task: "story", system: "s", user: "u", schema: {} });
+  assert.deepEqual([c.value, c.costUsd], [{ title: "Boat" }, 0.006]);
+  const filtered = G.geminiAtlas({ apiKey: "k", fetch: async () => Response.json({ choices: [{ message: { content: "" }, finish_reason: "content_filter" }] }) });
+  await assert.rejects(filtered.json({ task: "t", system: "", user: "", schema: {} }), (e) => e.kind === "blocked");
   const blocked = G.geminiAtlas({ apiKey: "k", fetch: async () => Response.json({ promptFeedback: { blockReason: "SAFETY" } }) });
   await assert.rejects(blocked.json({ task: "t", system: "", user: "", schema: {} }), (e) => e.kind === "blocked");
   await assert.rejects(G.geminiAtlas({ apiKey: "" }).json({ task: "t", system: "", user: "", schema: {} }), (e) => e.kind === "config");
