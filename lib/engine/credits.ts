@@ -3,8 +3,8 @@
  *   credits = ceil(provider USD ÷ credit value ÷ (1 − margin))
  * Credit value = the top-up rate ($50 = 4,000 credits). The USD is the
  * primary (estimate) route's price, so cheaper routes only widen the margin.
- * The per-second overhead (planning, frames, voice, Remotion) is added with
- * the assembly hold once assembly exists (A5).
+ * The per-second overhead (planning, cast images, first frames, voice,
+ * captions, Remotion) is one more hold per run: the assembly hold.
  */
 import { estimateUsd } from "@/lib/providers/catalog";
 import type { MediaRequest } from "@/lib/providers/types";
@@ -22,4 +22,9 @@ export function creditsForUsd(usd: number): number {
 
 export function creditsForRequest(request: MediaRequest): number {
   return creditsForUsd(estimateUsd(request));
+}
+
+/** The assembly hold: overhead for every second of the plan's beats. */
+export function assemblyCredits(beatSeconds: number[]): number {
+  return Math.ceil(OVERHEAD_CREDITS_PER_SECOND * beatSeconds.reduce((a, b) => a + b, 0));
 }

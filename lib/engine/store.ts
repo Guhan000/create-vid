@@ -119,3 +119,54 @@ export async function setEpisodeStatus(d1: D1Database, episodeId: string, userId
     .bind(status, extra.estimateCredits ?? null, nowIso(now), episodeId, userId)
     .run();
 }
+
+/**
+ * A job the engine runs in one call (ElevenLabs audio, the assembly start):
+ * a render row plus one render_jobs attempt, so the lab's cost log and the
+ * daily cap see it. Safe to repeat (same render id, attempt 1).
+ */
+export async function recordDirectJob(
+  d1: D1Database,
+  a: {
+    renderId: string;
+    userId: string;
+    episodeId: string;
+    kind: "audio" | "episode";
+    provider: string;
+    model: string;
+    status: "running" | "succeeded" | "failed";
+    costUsd: number;
+    request: unknown;
+    error?: string | null;
+    r2Key?: string | null;
+    externalId?: string | null;
+    now?: () => Date;
+  },
+): Promise<void> {
+  const at = nowIso(a.now);
+  const finished = a.status === "running" ? null : at;
+  const renderStatus = a.status === "running" ? "running" : a.status;
+  await d1.batch([
+    d1.prepare("INSERT OR IGNORE INTO renders (id, user_id, episode_id, kind, status) VALUES (?, ?, ?, ?, 'queued')").bind(a.renderId, a.userId, a.episodeId, a.kind),
+    d1
+      .prepare(
+        `INSERT INTO render_jobs (id, user_id, render_id, provider, model, external_id, status, attempt, idempotency_key, estimate_usd, cost_usd, request, error, created_at, updated_at, finished_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (render_id, attempt) DO UPDATE SET status = excluded.status, external_id = COALESCE(excluded.external_id, render_jobs.external_id),
+           cost_usd = excluded.cost_usd, error = excluded.error, updated_at = excluded.updated_at, finished_at = excluded.finished_at`,
+      )
+      .bind(crypto.randomUUID(), a.userId, a.renderId, a.provider, a.model, a.externalId ?? null, a.status, `${a.renderId}-1`, a.costUsd, a.costUsd, JSON.stringify(a.request), a.error ?? null, at, at, finished),
+    d1
+      .prepare("UPDATE renders SET status = ?, r2_key = COALESCE(?, r2_key), error = ?, updated_at = ?, finished_at = ? WHERE id = ? AND user_id = ? AND status NOT IN ('succeeded', 'cancelled')")
+      .bind(renderStatus, a.r2Key ?? null, a.error ?? null, at, finished, a.renderId, a.userId),
+  ]);
+}
+
+/** The assembly's Lambda handle, if this render already started one. */
+export async function startedAssembly(d1: D1Database, renderId: string, userId: string): Promise<{ externalId: string; request: string } | null> {
+  const row = await d1
+    .prepare("SELECT external_id, request FROM render_jobs WHERE render_id = ? AND user_id = ? AND attempt = 1 AND external_id IS NOT NULL")
+    .bind(renderId, userId)
+    .first<{ external_id: string; request: string }>();
+  return row ? { externalId: row.external_id, request: row.request } : null;
+}

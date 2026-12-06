@@ -172,6 +172,14 @@ export const IMAGE_MODELS: Record<ImageModelId, ImageModel> = {
     routes: [{ provider: "atlas", ids: { image: "black-forest-labs/flux-2-pro/edit" }, price: { image: 0.03 } }],
     estimateProvider: "atlas",
   },
+  "flux-2-pro": {
+    id: "flux-2-pro",
+    label: "FLUX.2 Pro",
+    maxImages: 0,
+    edit: false,
+    routes: [{ provider: "atlas", ids: { image: "black-forest-labs/flux-2-pro/text-to-image" }, price: { image: 0.03 } }],
+    estimateProvider: "atlas",
+  },
   "seedream-4.7-edit": {
     id: "seedream-4.7-edit",
     label: "Seedream 4.7 Edit",
@@ -192,8 +200,14 @@ export const IMAGE_MODELS: Record<ImageModelId, ImageModel> = {
 
 /** Owner picks (2026-12-05): which image model does which job. */
 export const IMAGE_ROLES = {
+  /** Cast references from a photo, and every full-body image (made from the headshot). */
   castSheet: "nano-banana-2-edit",
+  /** A headshot with no photo to start from (Nano Banana 2 on Atlas only edits). */
+  castText: "flux-2-pro",
+  /** A first frame with cast references attached. */
   firstFrame: "flux-2-pro-edit",
+  /** A first frame with no one from the cast in it. */
+  frameText: "flux-2-pro",
   storyboard: "flux-schnell",
 } as const satisfies Record<string, ImageModelId>;
 

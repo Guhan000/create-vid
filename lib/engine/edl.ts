@@ -1,0 +1,170 @@
+/**
+ * Plan + finished pieces → EDL (R1a · A5). Pure; tested.
+ *
+ * - Clips play back to back in plan order; overlays move from beat time to
+ *   timeline time; template beats become title cards.
+ * - Narration for a beat starts with its beat, or just after the narration
+ *   before it ends, so lines never overlap. If it runs past the picture, the
+ *   last frame holds until it ends: every line is kept.
+ * - A beat whose voice was converted plays the new voice and its sound
+ *   effects, with the clip's own sound off.
+ * - Music runs under everything and dips under speech.
+ * - Captions: narration words first; dialogue words where no narration plays.
+ */
+import type { TimedWord } from "@/lib/audio/elevenlabs";
+import { EDL_FPS, EDL_SIZES, type Edl, type EdlAspect, type EdlAudio, type EdlCaptionStyle, type EdlTransition, type EdlWord } from "./edl-types";
+import type { EpisodePlan } from "./plan";
+
+export type EdlInputs = {
+  /** beatId → video URL. Missing = placeholder card. */
+  clips: Record<string, string>;
+  /** beatId → narration audio, its length and word times (from the audio's start). */
+  narration: Record<string, { src: string; seconds: number; words: TimedWord[] }>;
+  /** beatId → converted voice (clip sound off). */
+  voices: Record<string, string>;
+  /** beatId → sound effects played under a converted voice. */
+  sfx: Record<string, string>;
+  /** beatId → spoken words in the clip, from the clip's start. */
+  dialogue: Record<string, TimedWord[]>;
+  music?: string;
+};
+
+export const END_CARD_SECONDS = 2.5;
+const NARRATION_GAP = 0.15;
+const TAIL = 0.4;
+const MUSIC = { level: 0.22, ducked: 0.07 };
+
+const r3 = (n: number) => Math.round(n * 1000) / 1000;
+
+export function captionStyleFor(plan: Pick<EpisodePlan, "captionStyle" | "narration" | "beats">): EdlCaptionStyle {
+  const s = plan.captionStyle.toLowerCase().replace(/[\s_]+/g, "-");
+  if (["word-pop", "pop", "word"].includes(s)) return "word-pop";
+  if (["phrase", "karaoke", "highlight"].includes(s)) return "phrase";
+  if (["subtitles", "subtitle", "classic", "sentence"].includes(s)) return "subtitles";
+  if (["none", "off", "no"].includes(s)) return "none";
+  // auto: narrated videos get word-pop, dialogue-led ones subtitles (the reference samples).
+  const narrated = plan.narration?.voice === "narrator" && plan.beats.some((b) => b.narration?.trim());
+  return narrated ? "word-pop" : "subtitles";
+}
+
+export function transitionFrom(text: string | undefined): EdlTransition {
+  if (!text) return "cut";
+  if (/fade|dissolve|cross|dip/i.test(text)) return "fade";
+  if (/flash|white|whip/i.test(text)) return "flash";
+  return "cut";
+}
+
+const aspectOf = (a: string): EdlAspect => (a in EDL_SIZES ? (a as EdlAspect) : "9:16");
+
+/** Merge overlapping [start, end] windows. */
+export function mergeWindows(windows: [number, number][], pad = 0.2): [number, number][] {
+  const sorted = windows.map(([a, b]) => [Math.max(0, a - pad), b + pad] as [number, number]).sort((x, y) => x[0] - y[0]);
+  const out: [number, number][] = [];
+  for (const w of sorted) {
+    const last = out[out.length - 1];
+    if (last && w[0] <= last[1]) last[1] = Math.max(last[1], w[1]);
+    else out.push([w[0], w[1]]);
+  }
+  return out.map(([a, b]) => [r3(a), r3(b)]);
+}
+
+export function buildEdl(plan: EpisodePlan, inputs: EdlInputs): Edl {
+  const aspect = aspectOf(plan.aspect);
+  const [width, height] = EDL_SIZES[aspect];
+  const edl: Edl = {
+    version: 1,
+    fps: EDL_FPS,
+    width,
+    height,
+    aspect,
+    seconds: 0,
+    title: plan.title,
+    clips: [],
+    cards: [],
+    audio: [],
+    overlays: [],
+    captions: { style: captionStyleFor(plan), language: plan.language, words: [] },
+    duck: [],
+    music: MUSIC,
+  };
+  const narrationWords: EdlWord[] = [];
+  const dialogueWords: EdlWord[] = [];
+  const narrationWindows: [number, number][] = [];
+  let t = 0;
+  let narrationEnd = 0;
+  let prevTransition: string | undefined;
+  plan.beats.forEach((beat) => {
+    const from = r3(t);
+    if (beat.source === "template") {
+      const title = beat.overlays.find((o) => o.kind === "title")?.text ?? beat.summary ?? beat.prompt;
+      edl.cards.push({ id: beat.id, kind: "title", text: title, from, seconds: beat.seconds });
+      // Its title overlay is the card itself.
+      beat.overlays.filter((o) => o.kind !== "title").forEach((o, i) => edl.overlays.push({ id: `${beat.id}-o${i}`, kind: o.kind, text: o.text, from: r3(from + o.at), until: r3(from + o.until) }));
+    } else {
+      const converted = inputs.voices[beat.id];
+      edl.clips.push({
+        id: beat.id,
+        src: inputs.clips[beat.id] ?? null,
+        from,
+        seconds: beat.seconds,
+        trimStart: 0,
+        volume: converted ? 0 : 1,
+        transitionIn: transitionFrom(prevTransition),
+        ...(inputs.clips[beat.id] ? {} : { label: beat.summary ?? beat.id }),
+      });
+      if (converted) edl.audio.push({ id: `${beat.id}-voice`, kind: "voice", src: converted, from, seconds: beat.seconds, volume: 1 });
+      if (converted && inputs.sfx[beat.id]) edl.audio.push({ id: `${beat.id}-sfx`, kind: "sfx", src: inputs.sfx[beat.id], from, seconds: beat.seconds, volume: 0.6 });
+      beat.overlays.forEach((o, i) => edl.overlays.push({ id: `${beat.id}-o${i}`, kind: o.kind, text: o.text, from: r3(from + o.at), until: r3(from + o.until) }));
+      for (const w of inputs.dialogue[beat.id] ?? []) {
+        if (w.start < beat.seconds) dialogueWords.push({ text: w.text, start: r3(from + w.start), end: r3(from + Math.min(w.end, beat.seconds)) });
+      }
+    }
+    const n = inputs.narration[beat.id];
+    if (n) {
+      const start = r3(Math.max(from, narrationEnd > 0 ? narrationEnd + NARRATION_GAP : 0));
+      edl.audio.push({ id: `${beat.id}-narration`, kind: "narration", src: n.src, from: start, volume: 1 });
+      narrationEnd = start + n.seconds;
+      narrationWindows.push([start, r3(narrationEnd)]);
+      for (const w of n.words) narrationWords.push({ text: w.text, start: r3(start + w.start), end: r3(start + w.end) });
+    }
+    prevTransition = beat.transitionOut;
+    t += beat.seconds;
+  });
+
+  // Narration past the picture: hold the last frame (or card) until it ends.
+  let end = t;
+  if (narrationEnd + TAIL > end) {
+    const extra = r3(narrationEnd + TAIL - end);
+    const lastClip = edl.clips[edl.clips.length - 1];
+    const lastCard = edl.cards[edl.cards.length - 1];
+    if (lastCard && (!lastClip || lastCard.from > lastClip.from)) lastCard.seconds = r3(lastCard.seconds + extra);
+    else if (lastClip) lastClip.hold = extra;
+    end = r3(end + extra);
+  }
+  if (plan.endCard?.text.trim()) {
+    edl.cards.push({ id: "end", kind: "end", text: plan.endCard.text.trim(), from: r3(end), seconds: END_CARD_SECONDS });
+    end = r3(end + END_CARD_SECONDS);
+  }
+  edl.seconds = r3(end);
+  if (inputs.music) {
+    const music: EdlAudio = { id: "music", kind: "music", src: inputs.music, from: 0, seconds: edl.seconds, volume: MUSIC.level, loop: true };
+    edl.audio.push(music);
+  }
+
+  // Captions: narration words, then dialogue words outside narration.
+  const inNarration = (w: EdlWord) => narrationWindows.some(([a, b]) => w.start < b && w.end > a);
+  edl.captions.words = edl.captions.style === "none" ? [] : [...narrationWords, ...dialogueWords.filter((w) => !inNarration(w))].sort((a, b) => a.start - b.start);
+  edl.duck = mergeWindows([...narrationWindows, ...wordWindows(dialogueWords)]);
+  return edl;
+}
+
+/** Dialogue words grouped into speech windows (a gap over 0.6 s starts a new one). */
+function wordWindows(words: EdlWord[]): [number, number][] {
+  const out: [number, number][] = [];
+  for (const w of [...words].sort((a, b) => a.start - b.start)) {
+    const last = out[out.length - 1];
+    if (last && w.start - last[1] <= 0.6) last[1] = Math.max(last[1], w.end);
+    else out.push([w.start, w.end]);
+  }
+  return out;
+}

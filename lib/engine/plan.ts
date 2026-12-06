@@ -82,7 +82,30 @@ export type PlanBeat = {
   transitionOut?: string;
 };
 
-export type PlanCast = { id: string; name: string; look: string; sheetKey?: string; voice?: string };
+export type PlanCast = {
+  id: string;
+  name: string;
+  look: string;
+  /** Older plans: one reference image (read as the headshot). */
+  sheetKey?: string;
+  /** A voice description ("warm low female voice"), or "native". */
+  voice?: string;
+  /**
+   * Reference images, R2 keys (A4): the user's photo if any, then a headshot
+   * and a full-body image made once and reused in later runs and episodes.
+   */
+  refs?: { photo?: string; headshot?: string; fullBody?: string };
+  /** The ElevenLabs voice chosen for this character. */
+  voiceId?: string;
+  /** A short sample of that voice (R2 key), given to the video model as an audio reference. */
+  voiceSample?: string;
+  voiceSampleSeconds?: number;
+};
+
+/** How a character's voice stays the same across clips (lab compares a and b, plan §5.4). */
+export type VoiceLock = "reference" | "convert" | "off";
+/** How faces stay the same: reference images in every clip, or a first frame drawn from them. */
+export type Consistency = "refs" | "frame";
 
 export type PlanNarration = {
   voice: "none" | "narrator";
@@ -92,6 +115,8 @@ export type PlanNarration = {
   voiceStyle?: string;
   /** The cast member who narrates in first person, if any. */
   castId?: string;
+  /** The ElevenLabs voice (A4). */
+  voiceId?: string;
 };
 export type PlanPlace = { id: string; look: string; plateKey?: string };
 
@@ -114,6 +139,10 @@ export type EpisodePlan = {
   story?: { logline?: string; hook?: string; ending?: string };
   /** What was kept from the user's own words, and anything to check. */
   notes?: string[];
+  /** Default: "reference" where the model takes audio references, else "off". */
+  voiceLock?: VoiceLock;
+  /** Default: "refs" where the model has a reference mode (not Pruna), else "frame". */
+  consistency?: Consistency;
   cast: PlanCast[];
   places: PlanPlace[];
   beats: PlanBeat[];
@@ -253,6 +282,8 @@ function parseBeat(raw: unknown, i: number, castIds: Set<string>, model: VideoMo
 }
 
 const strOr = (v: unknown) => (typeof v === "string" && v.trim() ? v : undefined);
+const pickStrings = <K extends string>(o: Obj, keys: K[]): Partial<Record<K, string>> =>
+  Object.fromEntries(keys.flatMap((k) => (strOr(o[k]) ? [[k, o[k] as string]] : []))) as Partial<Record<K, string>>;
 
 function parseFrame(f: Obj): FrameSpec {
   const subjects = Array.isArray(f.subjects) ? f.subjects.filter(isObj) : [];
@@ -275,6 +306,7 @@ function parseNarration(n: unknown): PlanNarration | undefined {
     ...(n.pronoun !== undefined ? { pronoun: oneOf(n.pronoun, ["he", "she", "they"] as const, "narration.pronoun") } : {}),
     ...(strOr(n.voiceStyle) ? { voiceStyle: n.voiceStyle as string } : {}),
     ...(strOr(n.castId) ? { castId: n.castId as string } : {}),
+    ...(strOr(n.voiceId) ? { voiceId: n.voiceId as string } : {}),
   };
 }
 
@@ -298,6 +330,10 @@ export function parseEpisodePlan(raw: unknown): EpisodePlan {
       look: text(c.look, `cast[${i}].look`, ""),
       ...(typeof c.sheetKey === "string" ? { sheetKey: c.sheetKey } : {}),
       ...(typeof c.voice === "string" ? { voice: c.voice } : {}),
+      ...(isObj(c.refs) && Object.keys(pickStrings(c.refs, ["photo", "headshot", "fullBody"])).length ? { refs: pickStrings(c.refs, ["photo", "headshot", "fullBody"]) } : {}),
+      ...(strOr(c.voiceId) ? { voiceId: c.voiceId as string } : {}),
+      ...(strOr(c.voiceSample) ? { voiceSample: c.voiceSample as string } : {}),
+      ...(typeof c.voiceSampleSeconds === "number" && c.voiceSampleSeconds > 0 ? { voiceSampleSeconds: c.voiceSampleSeconds } : {}),
     };
   });
   const castIds = new Set(cast.map((c) => c.id));
@@ -325,6 +361,8 @@ export function parseEpisodePlan(raw: unknown): EpisodePlan {
     ...(parseNarration(raw.narration) ? { narration: parseNarration(raw.narration) } : {}),
     ...(isObj(raw.story) ? { story: { ...(strOr(raw.story.logline) ? { logline: raw.story.logline as string } : {}), ...(strOr(raw.story.hook) ? { hook: raw.story.hook as string } : {}), ...(strOr(raw.story.ending) ? { ending: raw.story.ending as string } : {}) } } : {}),
     ...(Array.isArray(raw.notes) ? { notes: strings(raw.notes, "notes") } : {}),
+    ...(raw.voiceLock !== undefined ? { voiceLock: oneOf(raw.voiceLock, ["reference", "convert", "off"] as const, "voiceLock") } : {}),
+    ...(raw.consistency !== undefined ? { consistency: oneOf(raw.consistency, ["refs", "frame"] as const, "consistency") } : {}),
     cast,
     places,
     beats,

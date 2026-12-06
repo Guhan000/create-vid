@@ -1,55 +1,39 @@
 /**
- * One episode render (R1a · A2): plan → credit holds → beats in parallel →
- * settle or refund each beat. Written against a tiny StepLike so the same
- * code runs as a Cloudflare Workflow (workers/studio-engine.ts) and in Node
- * tests. Frames, audio and assembly join in A4–A5.
+ * One episode render (R1a · A2–A5), as Workflow steps:
  *
- * Step results are small JSON. Each beat polls inside a step for up to
- * `sliceMs` (Workflows count steps, so polling every 5 s as separate steps
- * would run out of them), and every step can be replayed safely: the runner
- * re-reads render_jobs, holds are idempotent per render id, and a beat is
- * finalized only once.
+ *   prepare      plan → voices cast → assets planned → shots, renders, credits
+ *   hold         one credit hold per beat + one for assembly (all or nothing)
+ *   assets       cast headshots + full bodies, voice samples, first frames
+ *   finalize     beats re-planned with the references that really exist
+ *   beats ∥ narration ∥ music
+ *   captions, voice conversion (after the clips exist)
+ *   assemble     EDL → studio_timeline → Remotion Lambda → R2
+ *   finish       settle or refund the assembly hold, episode ready or failed
+ *
+ * Written against a tiny StepLike so the same code runs as a Cloudflare
+ * Workflow (workers/studio-engine.ts) and in Node tests. Step results are
+ * small JSON, and every step can be replayed safely: the runner re-reads
+ * render_jobs, holds are idempotent per render id, and a beat or the
+ * assembly is finalized only once. A re-run (new runId) only redoes what
+ * isn't ready: ready shots, cast references and voices are kept.
  */
 import { refundCredits, reserveCredits, settleCredits } from "@/lib/credits/ledger";
 import { estimateUsd, validateRequest } from "@/lib/providers/catalog";
-import type { CopyOutput } from "@/lib/providers/copy";
-import type { Gate } from "@/lib/providers/jobs";
-import { abandonJob, advanceJob, overdueJob, type JobProgress, type RunnerDeps } from "@/lib/providers/runner";
-import { ProviderRequestError, type ProviderAdapter, type ProviderId, type VideoRequest } from "@/lib/providers/types";
-import { creditsForRequest } from "./credits";
+import { ProviderRequestError, type VideoRequest } from "@/lib/providers/types";
+import { planAssets, planKeys, type Asset } from "./assets";
+import { assemblyCredits, creditsForRequest } from "./credits";
+import { buildEdl, END_CARD_SECONDS } from "./edl";
+import { driveJob, iso, nowMs, type EngineDeps, type FinalProgress, type StepLike } from "./episode-jobs";
+import { convertBeats, runAssembly, runAssets, runCaptions, runConversions, runMusic, runNarration, type AssetResult } from "./episode-media";
+import { mediaUrl } from "./media";
 import { parseEpisodePlan, PlanError, tierModel, type EpisodePlan, type PlanBeat } from "./plan";
-import { d1JobStore, hasLiveAttempt, loadEpisode, providerSpendToday, setEpisodeStatus } from "./store";
+import { loadEpisode, setEpisodeStatus } from "./store";
+import { castVoices } from "./voices";
+
+export { DEFAULT_TIMING, type EngineDeps, type EngineTiming, type StepLike } from "./episode-jobs";
+export { mediaUrl } from "./media";
 
 export const CREDIT_SOURCE = "studio_render";
-
-export type StepLike = {
-  do<T>(name: string, fn: () => Promise<T>): Promise<T>;
-  sleep(name: string, seconds: number): Promise<void>;
-};
-
-export type EngineTiming = { pollMs: number; sliceMs: number; overdueAfterMs: number; abandonAfterMs: number };
-export const DEFAULT_TIMING: EngineTiming = {
-  pollMs: 5_000,
-  sliceMs: 150_000,
-  overdueAfterMs: 15 * 60_000,
-  abandonAfterMs: 60 * 60_000,
-};
-const MAX_SLICES = 40;
-
-export type EngineDeps = {
-  d1: D1Database;
-  adapters: Partial<Record<ProviderId, ProviderAdapter>>;
-  mock: boolean;
-  gate: Gate;
-  copy: CopyOutput;
-  /** Public base URL of the media bucket: plan refs given as R2 keys become URLs under it. */
-  mediaBaseUrl: string;
-  maxUsdPerDay: number;
-  now?: () => Date;
-  /** Sleep inside a step between status checks (tests pass a fake). */
-  wait?: (ms: number) => Promise<void>;
-  timing?: EngineTiming;
-};
 
 export type EpisodeInput = { episodeId: string; userId: string; runId: string };
 
@@ -63,27 +47,40 @@ export type BeatJob = {
   outputKey: string;
 };
 
+type Hold = { renderId: string; credits: number; lines: Record<string, unknown>[] };
+
 type Prepared =
-  | { ok: true; beats: BeatJob[]; estimateCredits: number; skipped: { beatId: string; reason: string }[] }
+  | {
+      ok: true;
+      plan: EpisodePlan;
+      beats: BeatJob[];
+      assets: Asset[];
+      /** Beats already ready from an earlier run. */
+      keep: string[];
+      estimateCredits: number;
+      skipped: { beatId: string; reason: string }[];
+      assembly: Hold;
+    }
   | { ok: false; message: string };
 
-export type BeatOutcome = { beatId: string; state: "succeeded" | "refused" | "failed"; message?: string; costUsd?: number; provider?: ProviderId };
+export type BeatOutcome = { beatId: string; state: "succeeded" | "refused" | "failed"; message?: string; costUsd?: number; provider?: string };
 export type EpisodeOutcome = {
+  /** ready = assembled · partial = some clips made, not assembled · failed = nothing made. */
   status: "ready" | "partial" | "failed";
   message?: string;
   beats: BeatOutcome[];
   creditsCharged: number;
   costUsd: number;
+  /** R2 key of the finished video. */
+  output?: string;
+  warnings: string[];
 };
-
-const nowMs = (deps: EngineDeps) => (deps.now?.() ?? new Date()).getTime();
-const iso = (deps: EngineDeps) => (deps.now?.() ?? new Date()).toISOString();
-const timing = (deps: EngineDeps) => deps.timing ?? DEFAULT_TIMING;
 
 export function renderIdFor(input: EpisodeInput, beatId: string): string {
   return `${input.episodeId}:${input.runId}:${beatId}`;
 }
 
+const assemblyIdFor = (input: EpisodeInput) => `${input.episodeId}:${input.runId}:assembly`;
 const FINAL = new Set(["succeeded", "failed", "cancelled"]);
 
 async function renderStatus(d1: D1Database, renderId: string, userId: string): Promise<string | null> {
@@ -91,44 +88,58 @@ async function renderStatus(d1: D1Database, renderId: string, userId: string): P
   return row?.status ?? null;
 }
 
-export function mediaUrl(base: string, ref: string): string {
-  return /^https:\/\//.test(ref) ? ref : `${base.replace(/\/$/, "")}/${ref.replace(/^\//, "")}`;
-}
-
 export function beatRequest(plan: EpisodePlan, beat: PlanBeat, mediaBaseUrl: string): VideoRequest {
   const model = tierModel(plan);
   const url = (ref: string) => mediaUrl(mediaBaseUrl, ref);
   const refs = beat.refs ?? {};
+  const mode = beat.mode ?? "text";
   return {
     kind: "video",
     model: model.id,
-    mode: beat.mode ?? "text",
+    mode,
     prompt: beat.prompt,
     seconds: beat.seconds,
     resolution: model.resolution,
     aspect: plan.aspect,
-    ...(refs.firstFrame ? { firstFrameUrl: url(refs.firstFrame) } : {}),
-    ...(refs.lastFrame ? { lastFrameUrl: url(refs.lastFrame) } : {}),
-    ...(refs.images?.length ? { refImages: refs.images.map(url) } : {}),
-    ...(refs.videos?.length ? { refVideos: refs.videos.map(url) } : {}),
-    ...(refs.audios?.length ? { refAudios: refs.audios.map(url) } : {}),
+    // A model call takes frames or references, not both (provider-apis.md §1.3).
+    ...(mode === "frame" && refs.firstFrame ? { firstFrameUrl: url(refs.firstFrame) } : {}),
+    ...(mode === "frame" && refs.lastFrame ? { lastFrameUrl: url(refs.lastFrame) } : {}),
+    ...(mode === "refs" && refs.images?.length ? { refImages: refs.images.map(url) } : {}),
+    ...(mode === "refs" && refs.videos?.length ? { refVideos: refs.videos.map(url) } : {}),
+    ...(mode === "refs" && refs.audios?.length ? { refAudios: refs.audios.map(url) } : {}),
     audio: true,
     ...(beat.sensitive ? { sensitive: true } : {}),
     seedKey: beat.id,
   };
 }
 
-/** Load and check the plan, write shots and beat renders, work out credits. */
+const assetCtx = (deps: EngineDeps, input: EpisodeInput) => ({ userId: input.userId, episodeId: input.episodeId, runId: input.runId, mediaBaseUrl: deps.mediaBaseUrl });
+
+/** Load and check the plan, cast voices, plan assets, write shots and renders, work out credits. */
 export async function prepareEpisode(deps: EngineDeps, input: EpisodeInput): Promise<Prepared> {
   const { d1 } = deps;
   const episode = await loadEpisode(d1, input.episodeId, input.userId);
   if (!episode) return { ok: false, message: "Episode not found." };
-  let plan: EpisodePlan;
+  let parsed: EpisodePlan;
   try {
-    plan = parseEpisodePlan(JSON.parse(episode.plan));
+    parsed = parseEpisodePlan(JSON.parse(episode.plan));
   } catch (err) {
     return { ok: false, message: err instanceof PlanError || err instanceof SyntaxError ? `The plan can't be rendered: ${err.message}` : String(err) };
   }
+  // Ready shots stay, unless this run rendered them (a replayed step reports them again).
+  const { results: shotRows } = await d1
+    .prepare("SELECT position, beat_id, status FROM studio_shots WHERE episode_id = ? AND user_id = ?")
+    .bind(input.episodeId, input.userId)
+    .all<{ position: number; beat_id: string; status: string }>();
+  const keep = new Set<string>();
+  for (const [position, beat] of parsed.beats.entries()) {
+    const row = shotRows.find((r) => r.position === position);
+    if (beat.source !== "ai_video" || row?.beat_id !== beat.id || row.status !== "ready") continue;
+    const ran = await d1.prepare("SELECT 1 AS x FROM renders WHERE id = ? AND user_id = ?").bind(renderIdFor(input, beat.id), input.userId).first();
+    if (!ran) keep.add(beat.id);
+  }
+  const voices = await deps.voices().catch(() => []);
+  const { plan, assets } = planAssets(castVoices(parsed, voices), assetCtx(deps, input), undefined, keep);
   const model = tierModel(plan);
   const beats: BeatJob[] = [];
   const skipped: { beatId: string; reason: string }[] = [];
@@ -151,16 +162,13 @@ export async function prepareEpisode(deps: EngineDeps, input: EpisodeInput): Pro
         plan.tier, beat.source === "ai_video" ? model.id : null, beat.seconds, iso(deps),
       )
       .run();
+    // Stock and still beats come later (R2); template beats are drawn by Remotion.
+    if (beat.source !== "ai_video" || keep.has(beat.id)) continue;
     const shot = await d1
-      .prepare("SELECT id, status FROM studio_shots WHERE episode_id = ? AND position = ? AND user_id = ?")
+      .prepare("SELECT id FROM studio_shots WHERE episode_id = ? AND position = ? AND user_id = ?")
       .bind(input.episodeId, position, input.userId)
-      .first<{ id: string; status: string }>();
+      .first<{ id: string }>();
     if (!shot) throw new Error("Shot row missing after upsert");
-    // Stock, template and still beats are made in A4/A5. A ready shot is kept,
-    // unless this run already rendered it (a replayed step reports it again).
-    if (beat.source !== "ai_video") continue;
-    const ran = await d1.prepare("SELECT 1 AS x FROM renders WHERE id = ? AND user_id = ?").bind(renderIdFor(input, beat.id), input.userId).first();
-    if (shot.status === "ready" && !ran) continue;
     const request = beatRequest(plan, beat, deps.mediaBaseUrl);
     try {
       validateRequest(request);
@@ -190,25 +198,41 @@ export async function prepareEpisode(deps: EngineDeps, input: EpisodeInput): Pro
       outputKey: `studio/${input.userId}/episodes/${input.episodeId}/${beat.id}/${renderId}.mp4`,
     });
   }
-  const estimateCredits = beats.reduce((s, b) => s + b.credits, 0);
+  // Overhead (cast images, frames, voice, captions, Remotion): one hold, settled when the video is assembled.
+  const assemblyId = assemblyIdFor(input);
+  const overhead = assemblyCredits(plan.beats.map((b) => b.seconds));
+  await d1
+    .prepare("INSERT OR IGNORE INTO renders (id, user_id, episode_id, kind, status, duration_s, credits_reserved, charge_ref) VALUES (?, ?, ?, 'episode', 'queued', ?, ?, ?)")
+    .bind(assemblyId, input.userId, input.episodeId, plan.beats.reduce((a, b) => a + b.seconds, 0), overhead, assemblyId)
+    .run();
+  const estimateCredits = beats.reduce((s, b) => s + b.credits, 0) + overhead;
   await setEpisodeStatus(d1, input.episodeId, input.userId, "rendering", { estimateCredits }, deps.now);
-  return { ok: true, beats, estimateCredits, skipped };
+  return {
+    ok: true,
+    plan,
+    beats,
+    assets,
+    keep: [...keep],
+    estimateCredits,
+    skipped,
+    assembly: { renderId: assemblyId, credits: overhead, lines: [{ assembly: true, seconds: plan.beats.reduce((a, b) => a + b.seconds, 0) }] },
+  };
 }
 
-/** One hold per beat. All or nothing: a short balance gives every hold back. */
-export async function holdCredits(deps: EngineDeps, input: EpisodeInput, beats: BeatJob[]): Promise<{ ok: true } | { ok: false; message: string }> {
-  const held: BeatJob[] = [];
-  for (const beat of beats) {
-    // A replayed step: beats this run already finished keep their settled/refunded hold.
-    if (FINAL.has((await renderStatus(deps.d1, beat.renderId, input.userId)) ?? "")) continue;
+/** One hold per beat plus the assembly hold. All or nothing: a short balance gives every hold back. */
+export async function holdCredits(deps: EngineDeps, input: EpisodeInput, holds: Hold[]): Promise<{ ok: true } | { ok: false; message: string }> {
+  const held: Hold[] = [];
+  for (const hold of holds) {
+    // A replayed step: renders this run already finished keep their settled/refunded hold.
+    if (FINAL.has((await renderStatus(deps.d1, hold.renderId, input.userId)) ?? "")) continue;
     const res = await reserveCredits(
       deps.d1,
-      { userId: input.userId, reference: beat.renderId, amount: beat.credits, source: CREDIT_SOURCE, lines: [{ beatId: beat.beatId, model: beat.request.model, seconds: beat.request.seconds }] },
+      { userId: input.userId, reference: hold.renderId, amount: hold.credits, source: CREDIT_SOURCE, lines: hold.lines },
       { now: deps.now?.() },
     );
     if (!res.ok) {
-      for (const b of held) {
-        await refundCredits(deps.d1, { userId: input.userId, reference: b.renderId, reason: "Episode not started: not enough credits", source: CREDIT_SOURCE }, { now: deps.now?.() });
+      for (const h of held) {
+        await refundCredits(deps.d1, { userId: input.userId, reference: h.renderId, reason: "Episode not started: not enough credits", source: CREDIT_SOURCE }, { now: deps.now?.() });
       }
       await deps.d1
         .prepare("UPDATE renders SET status = 'cancelled', error = ?, updated_at = ? WHERE episode_id = ? AND user_id = ? AND id LIKE ?")
@@ -217,45 +241,79 @@ export async function holdCredits(deps: EngineDeps, input: EpisodeInput, beats: 
       await setEpisodeStatus(deps.d1, input.episodeId, input.userId, "planned", {}, deps.now);
       return { ok: false, message: res.error ?? "Not enough credits." };
     }
-    held.push(beat);
+    held.push(hold);
   }
   return { ok: true };
 }
 
-function runnerDeps(deps: EngineDeps, beat: BeatJob, userId: string): RunnerDeps {
-  return {
-    adapters: deps.adapters,
-    mock: deps.mock,
-    gate: deps.gate,
-    copy: deps.copy,
-    now: deps.now,
-    store: d1JobStore(deps.d1, { renderId: beat.renderId, userId, request: beat.request, estimateUsd: beat.estimateUsd }),
-  };
+/** Refund a beat that can no longer run and record why. */
+async function failBeat(deps: EngineDeps, beat: BeatJob, userId: string, reason: string, state: "failed" | "refused" = "failed"): Promise<BeatOutcome> {
+  const { d1 } = deps;
+  const at = iso(deps);
+  await refundCredits(d1, { userId, reference: beat.renderId, reason: reason.slice(0, 300), source: CREDIT_SOURCE }, { now: deps.now?.() });
+  await d1.batch([
+    d1.prepare("UPDATE studio_shots SET status = ?, error = ?, updated_at = ? WHERE id = ? AND user_id = ?").bind(state, reason, at, beat.shotId, userId),
+    d1.prepare("UPDATE renders SET status = 'failed', error = ?, updated_at = ?, finished_at = ? WHERE id = ? AND user_id = ?").bind(reason, at, at, beat.renderId, userId),
+  ]);
+  return { beatId: beat.beatId, state, message: reason };
 }
 
-/** One runner step for a beat, with the deadline and daily-cap rules. */
-async function advanceOnce(deps: EngineDeps, beat: BeatJob, userId: string, startedAt: number): Promise<JobProgress> {
-  const spec = { key: beat.renderId, request: beat.request, outputKey: beat.outputKey };
-  const run = runnerDeps(deps, beat, userId);
-  const elapsed = nowMs(deps) - startedAt;
-  try {
-    if (elapsed > timing(deps).abandonAfterMs) return await abandonJob(run, spec, "Gave up after an hour without a result.");
-    if (!(await hasLiveAttempt(deps.d1, beat.renderId, userId))) {
-      const spent = await providerSpendToday(deps.d1, deps.now);
-      if (!deps.mock && spent + beat.estimateUsd > deps.maxUsdPerDay) {
-        return { state: "failed", message: `Daily provider spend cap ($${deps.maxUsdPerDay}) reached. Try again tomorrow or raise PROVIDER_MAX_USD_PER_DAY.` };
-      }
+type Finalized = { plan: EpisodePlan; beats: BeatJob[]; failed: BeatOutcome[]; warnings: string[] };
+
+/** After the assets: re-plan beats with what exists, save the plan (for reuse), record the cast. */
+async function finalizeAssets(deps: EngineDeps, input: EpisodeInput, prepared: Extract<Prepared, { ok: true }>, results: Record<string, AssetResult>): Promise<Finalized> {
+  const { d1 } = deps;
+  const failedKeys = new Set(Object.values(results).filter((r) => !r.ok).map((r) => r.key));
+  const have = new Set(planKeys(prepared.plan).filter((k) => !failedKeys.has(k)));
+  const measured: EpisodePlan = {
+    ...prepared.plan,
+    cast: prepared.plan.cast.map((c) => {
+      const r = results[`voice-${c.id}`];
+      return r?.ok && r.seconds ? { ...c, voiceSampleSeconds: r.seconds } : c;
+    }),
+  };
+  const keep = new Set(prepared.keep);
+  const { plan } = planAssets(measured, assetCtx(deps, input), have, keep);
+  const beats: BeatJob[] = [];
+  const failed: BeatOutcome[] = [];
+  for (const job of prepared.beats) {
+    const beat = plan.beats.find((b) => b.id === job.beatId)!;
+    const request = beatRequest(plan, beat, deps.mediaBaseUrl);
+    if (FINAL.has((await renderStatus(d1, job.renderId, input.userId)) ?? "")) {
+      beats.push({ ...job, request });
+      continue;
     }
-    if (elapsed > timing(deps).overdueAfterMs) return await overdueJob(run, spec);
-    return await advanceJob(run, spec);
-  } catch (err) {
-    if (err instanceof ProviderRequestError) return { state: "failed", message: err.message };
-    throw err;
+    try {
+      validateRequest(request);
+      beats.push({ ...job, request, estimateUsd: estimateUsd(request) });
+      await d1
+        .prepare("UPDATE studio_shots SET mode = ?, prompt = ?, refs = ?, updated_at = ? WHERE id = ? AND user_id = ?")
+        .bind(beat.mode ?? null, beat.prompt, JSON.stringify(beat.refs ?? {}), iso(deps), job.shotId, input.userId)
+        .run();
+    } catch (err) {
+      const why = Object.values(results).find((r) => !r.ok && r.name === `frame-${job.beatId}`)?.message;
+      failed.push(await failBeat(deps, job, input.userId, `${err instanceof Error ? err.message : String(err)}${why ? ` (${why})` : ""}`));
+    }
   }
+  // The plan keeps the references and voices, so later runs and episodes reuse them.
+  await d1.prepare("UPDATE studio_episodes SET plan = ?, updated_at = ? WHERE id = ? AND user_id = ?").bind(JSON.stringify(plan), iso(deps), input.episodeId, input.userId).run();
+  const episode = await loadEpisode(d1, input.episodeId, input.userId);
+  for (const c of plan.cast) {
+    if (!c.refs?.headshot) continue;
+    await d1
+      .prepare(
+        `INSERT INTO studio_cast (id, user_id, name, kind, reference_keys, voice_id, notes) VALUES (?, ?, ?, 'character', ?, ?, ?)
+         ON CONFLICT (id) DO UPDATE SET name = excluded.name, reference_keys = excluded.reference_keys, voice_id = excluded.voice_id, notes = excluded.notes, updated_at = ?`,
+      )
+      .bind(`${episode?.project_id ?? input.episodeId}:${c.id}`, input.userId, c.name, JSON.stringify([c.refs.headshot, c.refs.fullBody].filter(Boolean)), c.voiceId ?? null, c.look.slice(0, 1000), iso(deps))
+      .run();
+  }
+  const warnings = Object.values(results).filter((r) => !r.ok).map((r) => `${r.name}: ${r.message ?? "failed"}`);
+  return { plan, beats, failed, warnings };
 }
 
 /** Settle or refund one beat and record it. Runs once per beat (later calls see a final render). */
-async function finalizeBeat(deps: EngineDeps, beat: BeatJob, userId: string, p: Extract<JobProgress, { state: "succeeded" | "refused" | "failed" }>): Promise<BeatOutcome> {
+async function finalizeBeat(deps: EngineDeps, beat: BeatJob, userId: string, p: FinalProgress): Promise<BeatOutcome> {
   const { d1 } = deps;
   const done = await d1
     .prepare("SELECT r.status, r.error, s.status AS shot_status FROM renders r JOIN studio_shots s ON s.id = r.shot_id WHERE r.id = ? AND r.user_id = ?")
@@ -283,30 +341,7 @@ async function finalizeBeat(deps: EngineDeps, beat: BeatJob, userId: string, p: 
     return { beatId: beat.beatId, state: "succeeded", costUsd: p.costUsd, provider: p.provider };
   }
   const reason = p.state === "refused" ? `Refused by the model: ${p.message}` : p.message;
-  await refundCredits(d1, { userId, reference: beat.renderId, reason: reason.slice(0, 300), source: CREDIT_SOURCE }, { now: deps.now?.() });
-  await d1.batch([
-    d1.prepare("UPDATE studio_shots SET status = ?, error = ?, updated_at = ? WHERE id = ? AND user_id = ?").bind(p.state === "refused" ? "refused" : "failed", reason, at, beat.shotId, userId),
-    d1.prepare("UPDATE renders SET status = 'failed', error = ?, updated_at = ?, finished_at = ? WHERE id = ? AND user_id = ?").bind(reason, at, at, beat.renderId, userId),
-  ]);
-  return { beatId: beat.beatId, state: p.state, message: reason };
-}
-
-type SliceResult = { done: true; outcome: BeatOutcome } | { done: false; sleepS?: number };
-
-/** Polls one beat for up to sliceMs inside a single step. */
-async function beatSlice(deps: EngineDeps, beat: BeatJob, userId: string, startedAt: number): Promise<SliceResult> {
-  const t = timing(deps);
-  const wait = deps.wait ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
-  const sliceEnd = nowMs(deps) + t.sliceMs;
-  for (;;) {
-    const p = await advanceOnce(deps, beat, userId, startedAt);
-    if (p.state === "succeeded" || p.state === "refused" || p.state === "failed") {
-      return { done: true, outcome: await finalizeBeat(deps, beat, userId, p) };
-    }
-    if (p.state === "waiting") return { done: false, sleepS: p.retryAfterS };
-    if (nowMs(deps) + t.pollMs >= sliceEnd) return { done: false };
-    await wait(t.pollMs);
-  }
+  return failBeat(deps, beat, userId, reason, p.state === "refused" ? "refused" : "failed");
 }
 
 async function runBeat(step: StepLike, deps: EngineDeps, beat: BeatJob, userId: string): Promise<BeatOutcome> {
@@ -319,35 +354,119 @@ async function runBeat(step: StepLike, deps: EngineDeps, beat: BeatJob, userId: 
     ]);
     return nowMs(deps);
   });
-  for (let i = 0; i < MAX_SLICES; i++) {
-    const r = await step.do(`beat ${beat.beatId} #${i}`, () => beatSlice(deps, beat, userId, startedAt));
-    if (r.done) return r.outcome;
-    if (r.sleepS) await step.sleep(`beat ${beat.beatId} wait #${i}`, r.sleepS);
+  if (FINAL.has((await renderStatus(deps.d1, beat.renderId, userId)) ?? "")) {
+    return step.do(`beat ${beat.beatId} done`, () => finalizeBeat(deps, beat, userId, { state: "failed", message: "" }));
   }
-  return step.do(`beat ${beat.beatId} give up`, async () => {
-    const p = await abandonJob(runnerDeps(deps, beat, userId), { key: beat.renderId, request: beat.request, outputKey: beat.outputKey }, "No result in time.");
-    return finalizeBeat(deps, beat, userId, p as Extract<JobProgress, { state: "failed" }>);
-  });
+  const p = await driveJob(step, deps, `beat ${beat.beatId}`, beat, userId, startedAt);
+  return step.do(`beat ${beat.beatId} done`, () => finalizeBeat(deps, beat, userId, p));
+}
+
+/** Clip URL of every beat with a selected version (this run's and earlier runs'). */
+async function clipUrls(deps: EngineDeps, input: EpisodeInput): Promise<Record<string, string>> {
+  const { results } = await deps.d1
+    .prepare(
+      `SELECT s.beat_id, v.r2_key FROM studio_shots s JOIN studio_shot_versions v ON v.shot_id = s.id AND v.selected = 1
+       WHERE s.episode_id = ? AND s.user_id = ? AND s.status = 'ready' AND v.r2_key IS NOT NULL`,
+    )
+    .bind(input.episodeId, input.userId)
+    .all<{ beat_id: string; r2_key: string }>();
+  return Object.fromEntries(results.map((r) => [r.beat_id, mediaUrl(deps.mediaBaseUrl, r.r2_key)]));
 }
 
 export async function runEpisode(step: StepLike, deps: EngineDeps, input: EpisodeInput): Promise<EpisodeOutcome> {
   const prepared = await step.do("prepare", () => prepareEpisode(deps, input));
-  if (!prepared.ok) return { status: "failed", message: prepared.message, beats: [], creditsCharged: 0, costUsd: 0 };
-  const held = await step.do("hold credits", () => holdCredits(deps, input, prepared.beats));
-  if (!held.ok) return { status: "failed", message: held.message, beats: [], creditsCharged: 0, costUsd: 0 };
-  const outcomes = await Promise.all(prepared.beats.map((beat) => runBeat(step, deps, beat, input.userId)));
+  if (!prepared.ok) return { status: "failed", message: prepared.message, beats: [], creditsCharged: 0, costUsd: 0, warnings: [] };
+  const holds: Hold[] = [
+    ...prepared.beats.map((b) => ({ renderId: b.renderId, credits: b.credits, lines: [{ beatId: b.beatId, model: b.request.model, seconds: b.request.seconds }] })),
+    prepared.assembly,
+  ];
+  const held = await step.do("hold credits", () => holdCredits(deps, input, holds));
+  if (!held.ok) return { status: "failed", message: held.message, beats: [], creditsCharged: 0, costUsd: 0, warnings: [] };
+
+  const assetResults = await runAssets(step, deps, input, prepared.assets);
+  const fin = await step.do("finalize assets", () => finalizeAssets(deps, input, prepared, assetResults));
+  const plan = fin.plan;
+
+  const musicSeconds = plan.beats.reduce((a, b) => a + b.seconds, 0) + (plan.endCard ? END_CARD_SECONDS : 0) + 3;
+  const [outcomes, narration, music] = await Promise.all([
+    Promise.all(fin.beats.map((beat) => runBeat(step, deps, beat, input.userId))),
+    runNarration(step, deps, input, plan),
+    runMusic(step, deps, input, plan, musicSeconds),
+  ]);
+  const beatsOut: BeatOutcome[] = [...outcomes, ...fin.failed, ...prepared.skipped.map((s) => ({ beatId: s.beatId, state: "failed" as const, message: s.reason }))];
+  const warnings = [...fin.warnings, ...(music.message ? [music.message] : [])];
+  const allBeats = beatsOut.every((b) => b.state === "succeeded");
+  const narrationOk = narration.every((n) => n.ok);
+
+  let output: string | undefined;
+  let message: string | undefined;
+  if (!allBeats) {
+    message = "Some clips are missing: regenerate them, then the video is put together.";
+  } else if (!narrationOk) {
+    message = narration.find((n) => !n.ok)?.message ?? "The narration failed.";
+  } else {
+    const clips = await step.do("clips", () => clipUrls(deps, input));
+    const captions = await runCaptions(step, deps, input, plan, clips);
+    const converted = convertBeats(plan).length ? await runConversions(step, deps, input, plan, clips) : { voices: {}, sfx: {}, warnings: [] };
+    warnings.push(...captions.warnings, ...converted.warnings);
+    const edl = await step.do("edl", async () => {
+      const built = buildEdl(plan, {
+        clips,
+        narration: Object.fromEntries(narration.filter((n) => n.ok && n.src).map((n) => [n.beatId, { src: n.src!, seconds: n.seconds ?? 0, words: n.words ?? [] }])),
+        voices: converted.voices,
+        sfx: converted.sfx,
+        dialogue: captions.words,
+        ...(music.ok && music.src ? { music: music.src } : {}),
+      });
+      await deps.d1
+        .prepare(
+          `INSERT INTO studio_timeline (id, user_id, episode_id, edl, version, updated_at) VALUES (?, ?, ?, ?, 1, ?)
+           ON CONFLICT (episode_id) DO UPDATE SET edl = excluded.edl, version = studio_timeline.version + 1, updated_at = excluded.updated_at`,
+        )
+        .bind(crypto.randomUUID(), input.userId, input.episodeId, JSON.stringify(built), iso(deps))
+        .run();
+      return built;
+    });
+    const assembled = await runAssembly(step, deps, input, edl, prepared.assembly.renderId);
+    if (assembled.ok) output = assembled.key;
+    else message = assembled.message;
+  }
+
   return step.do("finish", async () => {
-    const all: BeatOutcome[] = [...outcomes, ...prepared.skipped.map((s) => ({ beatId: s.beatId, state: "failed" as const, message: s.reason }))];
-    const ok = all.filter((b) => b.state === "succeeded");
-    const status: EpisodeOutcome["status"] = ok.length === all.length ? "ready" : ok.length ? "partial" : "failed";
-    // A5 assembles; until then an episode with every beat is "ready", a partial one waits for regenerate.
-    await setEpisodeStatus(deps.d1, input.episodeId, input.userId, status === "ready" ? "ready" : "failed", {}, deps.now);
-    const charged = prepared.beats.filter((b) => ok.some((o) => o.beatId === b.beatId)).reduce((s, b) => s + b.credits, 0);
+    const { d1 } = deps;
+    const at = iso(deps);
+    const assemblyId = prepared.assembly.renderId;
+    if (output) {
+      if ((await renderStatus(d1, assemblyId, input.userId)) !== "succeeded") {
+        await settleCredits(d1, { userId: input.userId, reference: assemblyId, source: CREDIT_SOURCE }, { now: deps.now?.() });
+        await d1
+          .prepare("UPDATE renders SET status = 'succeeded', r2_key = ?, credits_charged = credits_reserved, error = NULL, updated_at = ?, finished_at = ? WHERE id = ? AND user_id = ?")
+          .bind(output, at, at, assemblyId, input.userId)
+          .run();
+        await d1.prepare("UPDATE render_jobs SET status = 'succeeded', finished_at = ?, updated_at = ? WHERE render_id = ? AND user_id = ? AND status = 'running'").bind(at, at, assemblyId, input.userId).run();
+      }
+    } else if (!FINAL.has((await renderStatus(d1, assemblyId, input.userId)) ?? "")) {
+      await refundCredits(d1, { userId: input.userId, reference: assemblyId, reason: (message ?? "Not assembled").slice(0, 300), source: CREDIT_SOURCE }, { now: deps.now?.() });
+      await d1.prepare("UPDATE renders SET status = 'cancelled', error = ?, updated_at = ?, finished_at = ? WHERE id = ? AND user_id = ?").bind(message ?? "Not assembled", at, at, assemblyId, input.userId).run();
+      await d1.prepare("UPDATE render_jobs SET status = 'failed', error = ?, finished_at = ?, updated_at = ? WHERE render_id = ? AND user_id = ? AND status = 'running'").bind(message ?? null, at, at, assemblyId, input.userId).run();
+    }
+    await setEpisodeStatus(d1, input.episodeId, input.userId, output ? "ready" : "failed", {}, deps.now);
+    const ok = beatsOut.filter((b) => b.state === "succeeded");
+    const charged =
+      prepared.beats.filter((b) => ok.some((o) => o.beatId === b.beatId)).reduce((s, b) => s + b.credits, 0) + (output ? prepared.assembly.credits : 0);
+    const cost = await d1
+      .prepare("SELECT COALESCE(SUM(cost_usd), 0) AS usd FROM render_jobs WHERE user_id = ? AND render_id LIKE ? AND status = 'succeeded'")
+      .bind(input.userId, `${input.episodeId}:${input.runId}:%`)
+      .first<{ usd: number }>();
+    const status: EpisodeOutcome["status"] = output ? "ready" : ok.length || prepared.keep.length ? "partial" : "failed";
     return {
       status,
-      beats: all,
+      ...(message ? { message } : {}),
+      beats: beatsOut,
       creditsCharged: charged,
-      costUsd: Math.round(ok.reduce((s, b) => s + (b.costUsd ?? 0), 0) * 10_000) / 10_000,
+      costUsd: Math.round((cost?.usd ?? 0) * 10_000) / 10_000,
+      ...(output ? { output } : {}),
+      warnings,
     };
   });
 }

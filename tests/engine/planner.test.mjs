@@ -325,6 +325,8 @@ await test("Gemini on Atlas: schema first, plain JSON on a 400, thoughts skipped
 });
 
 // ---------------------------------------------------------------- D1: plan → save → render
+const EL = await loadScriptModule("lib/audio/elevenlabs.ts");
+const ASM = await loadScriptModule("lib/engine/assemble.ts");
 const proxy = await getPlatformProxy({ configPath: "wrangler.studio-test.jsonc", persist: false, envFiles: [] });
 try {
   const d1 = proxy.env.DB;
@@ -349,17 +351,22 @@ try {
     const saved = await PE.planAndSaveEpisode({ d1, llm: llmWith(story()), mediaBaseUrl: "https://media.example.test" }, { episodeId: ep, userId: U });
     const row = await one("select status, title, estimate_credits, plan from studio_episodes where id = ?", ep);
     assert.deepEqual([row.status, row.title, row.estimate_credits], ["planned", "Who's There", saved.estimateCredits]);
-    // Three 10 s Seedance 2.5 Flash beats at 452 credits each (the per-second table rounds up: 46/s).
-    assert.equal(saved.estimateCredits, 3 * 452);
+    // Three 10 s Seedance 2.5 Flash beats at 452 credits each (the per-second table rounds up: 46/s),
+    // plus the assembly overhead (4 credits a second).
+    assert.equal(saved.estimateCredits, 3 * 452 + 4 * 30);
     let clock = Date.parse("2026-12-06T10:00:00Z");
     const deps = {
-      d1, mock: true, gate: Prov.memoryGate(), copy: async () => ({ bytes: 1 }), mediaBaseUrl: "https://media.example.test", maxUsdPerDay: 10,
+      d1, mock: true, gate: Prov.memoryGate(), copy: async () => ({ bytes: 1 }), save: async () => ({ bytes: 1 }), mediaBaseUrl: "https://media.example.test", maxUsdPerDay: 10,
+      audio: EL.mockAudio({ fixtureBaseUrl: "https://media.example.test/fx" }), assembler: ASM.mockAssembler(),
+      voices: async () => [{ voiceId: "v1", name: "A", description: "", labels: { gender: "female" } }, { voiceId: "v2", name: "B", description: "", labels: { gender: "male" } }],
       adapters: { mock: M.mockAdapter({ fixtureBaseUrl: "https://media.example.test/fx", now: () => clock }) },
       now: () => new Date(clock), wait: async (ms) => { clock += ms; },
     };
     const step = { do: async (_n, fn) => JSON.parse(JSON.stringify(await fn())), sleep: async (_n, s) => { clock += s * 1000; } };
     const out = await E.runEpisode(step, deps, { episodeId: ep, userId: U, runId: "r1" });
-    assert.equal(out.status, "ready");
+    assert.equal(out.status, "ready", out.message);
+    assert.ok(out.output, "assembled");
+    // What the Plan screen showed is what the render charged.
     assert.equal(out.creditsCharged, saved.estimateCredits);
     assert.equal((await one("select balance from credit_accounts where user_id = ?", U)).balance, 5000 - saved.estimateCredits);
   });

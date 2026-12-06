@@ -6,9 +6,11 @@
  * - a small authenticated API the app calls: plan an episode, check or
  *   rewrite a script, start and watch renders
  *
- * Providers run in mock mode ($0) unless PROVIDER_MODE=live; the planner
- * (Gemini 4 Hydrogen on Atlas) runs only when PLANNER_MODE=live, otherwise
- * plans are built from the brief in code ($0). Nothing here is
+ * Providers and ElevenLabs run in mock mode ($0) unless PROVIDER_MODE=live;
+ * the planner (Gemini 4 Hydrogen on Atlas) runs only when PLANNER_MODE=live,
+ * otherwise plans are built from the brief in code ($0); the final video is
+ * put together on Remotion Lambda only when ASSEMBLY_MODE=lambda, otherwise
+ * the mock stands the first clip in for it. Nothing here is
  * used by the live app or the prod Workers. Config and deploy:
  * wrangler.studio-engine-dev.jsonc, docs/studio/environments.md.
  */
@@ -16,7 +18,10 @@ import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from "cloud
 import { durableGate } from "../lib/engine/gate";
 import { runEpisode, type EngineDeps, type EpisodeInput, type StepLike } from "../lib/engine/episode";
 import { providerSetup, type ProviderEnv } from "../lib/providers";
-import { r2Copier, type BucketLike } from "../lib/providers/copy";
+import { r2Copier, r2Saver, type BucketLike } from "../lib/providers/copy";
+import { elevenLabs, mockAudio, type AudioClient } from "../lib/audio/elevenlabs";
+import { lambdaAssembler, mockAssembler, type Assembler } from "../lib/engine/assemble";
+import { parseVoiceList, VOICE_CATALOG_KEY, type VoiceOption } from "../lib/engine/voices";
 import { geminiAtlas, type LlmClient } from "../lib/llm/gemini";
 import { planAndSaveEpisode, PlanRefused } from "../lib/engine/plan-episode";
 import { PlanError, type EngineTier } from "../lib/engine/plan";
@@ -37,7 +42,50 @@ type Env = ProviderEnv & {
   PROVIDER_MAX_USD_PER_DAY?: string;
   /** "live" = plan with Gemini 4 Hydrogen (needs ATLAS_API_KEY); anything else = plans built in code, $0. */
   PLANNER_MODE?: string;
+  /** Narration, voice samples, captions, music (live mode only). */
+  ELEVENLABS_API_KEY?: string;
+  /** "lambda" = assemble on Remotion Lambda (needs the REMOTION_* settings); anything else = mock. */
+  ASSEMBLY_MODE?: string;
+  REMOTION_AWS_REGION?: string;
+  REMOTION_FUNCTION_NAME?: string;
+  /** The dev Remotion site (remotion lambda sites create … --site-name creatvid-studio-dev). */
+  REMOTION_SERVE_URL?: string;
+  REMOTION_FRAMES_PER_LAMBDA?: string;
 };
+
+/** Stand-in voices for mock mode when the voice snapshot isn't in the bucket. */
+const MOCK_VOICES: VoiceOption[] = [
+  { voiceId: "mock-voice-female", name: "Mock female", description: "warm narrator", labels: { gender: "female", age: "young", use_case: "narration" } },
+  { voiceId: "mock-voice-male", name: "Mock male", description: "deep calm", labels: { gender: "male", age: "middle_aged", use_case: "conversational" } },
+  { voiceId: "mock-voice-old", name: "Mock elder", description: "gravelly", labels: { gender: "male", age: "old", use_case: "characters" } },
+];
+
+function audioClient(env: Env, mock: boolean): AudioClient | null {
+  if (mock) return mockAudio({ fixtureBaseUrl: env.MOCK_FIXTURE_BASE_URL?.trim() || "https://media.creatvid.com/studio-fixtures" });
+  const key = env.ELEVENLABS_API_KEY?.trim();
+  return key ? elevenLabs({ apiKey: key }) : null;
+}
+
+function assembler(env: Env): Assembler {
+  if (env.ASSEMBLY_MODE?.trim() !== "lambda") return mockAssembler();
+  const region = env.REMOTION_AWS_REGION?.trim();
+  const functionName = env.REMOTION_FUNCTION_NAME?.trim();
+  const serveUrl = env.REMOTION_SERVE_URL?.trim();
+  if (!region || !functionName || !serveUrl) throw new Error("ASSEMBLY_MODE=lambda needs REMOTION_AWS_REGION, REMOTION_FUNCTION_NAME and REMOTION_SERVE_URL.");
+  const frames = Number(env.REMOTION_FRAMES_PER_LAMBDA);
+  return lambdaAssembler({ region, functionName, serveUrl, ...(Number.isInteger(frames) && frames > 0 ? { framesPerLambda: frames } : {}) });
+}
+
+async function voiceList(env: Env, mock: boolean): Promise<VoiceOption[]> {
+  try {
+    const obj = await env.MEDIA.get(VOICE_CATALOG_KEY);
+    const voices = obj ? parseVoiceList(await obj.json()) : [];
+    if (voices.length) return voices;
+  } catch {
+    // Missing or broken snapshot: fall through.
+  }
+  return mock ? MOCK_VOICES : [];
+}
 
 function planner(env: Env): LlmClient | null {
   return env.PLANNER_MODE?.trim() === "live" && env.ATLAS_API_KEY?.trim() ? geminiAtlas({ apiKey: env.ATLAS_API_KEY }) : null;
@@ -74,6 +122,10 @@ export function engineDeps(env: Env): EngineDeps {
     mock: setup.mock,
     gate: durableGate(env.PROVIDER_GATE, setup.limits),
     copy: r2Copier(env.MEDIA as unknown as BucketLike),
+    save: r2Saver(env.MEDIA as unknown as BucketLike),
+    audio: audioClient(env, setup.mock),
+    assembler: assembler(env),
+    voices: () => voiceList(env, setup.mock),
     mediaBaseUrl: env.MEDIA_PUBLIC_BASE_URL,
     // No cap set = $0 of live spend allowed (safe default).
     maxUsdPerDay: Number.isFinite(cap) && cap >= 0 ? cap : 0,

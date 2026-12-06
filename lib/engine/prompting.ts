@@ -81,10 +81,23 @@ function castOf(plan: EpisodePlan, beat: PlanBeat): PlanCast[] {
   return beat.castIds.map((id) => plan.cast.find((c) => c.id === id)).filter((c): c is PlanCast => Boolean(c));
 }
 
-/** {{image:N}} for a cast member whose reference image is attached to this beat. */
-function refToken(beat: PlanBeat, cast: PlanCast): string | null {
-  const i = cast.sheetKey ? (beat.refs?.images ?? []).indexOf(cast.sheetKey) : -1;
-  return i >= 0 ? `{{image:${i + 1}}}` : null;
+/** The cast member's reference images attached to this beat, as {{image:N}} tokens (headshot, then full body). */
+function refTokens(beat: PlanBeat, cast: PlanCast): string[] {
+  const images = beat.refs?.images ?? [];
+  const keys = [cast.refs?.headshot ?? cast.sheetKey, cast.refs?.fullBody].filter((k): k is string => Boolean(k));
+  return keys.map((k) => images.indexOf(k)).filter((i) => i >= 0).map((i) => `{{image:${i + 1}}}`);
+}
+
+/** "{{image:1}} and {{image:2}}" */
+function refText(beat: PlanBeat, cast: PlanCast): string | null {
+  const t = refTokens(beat, cast);
+  return t.length ? t.join(" and ") : null;
+}
+
+/** {{audio:N}} when this cast member's voice sample is attached to the beat. */
+function voiceToken(beat: PlanBeat, cast: PlanCast): string | null {
+  const i = cast.voiceSample ? (beat.refs?.audios ?? []).indexOf(cast.voiceSample) : -1;
+  return i >= 0 ? `{{audio:${i + 1}}}` : null;
 }
 
 function speakerName(plan: EpisodePlan, line: PlanLine): string {
@@ -113,8 +126,11 @@ function seedancePrompt(plan: EpisodePlan, beat: PlanBeat): string {
   const shots = shotsOf(beat);
   const out: string[] = [sentence(`${plan.look}, ${ORIENTATION[plan.aspect] ?? ""} ${plan.aspect} frame`)];
   for (const c of cast) {
-    const ref = refToken(beat, c);
-    if (c.look || ref) out.push(sentence(`${c.name}: ${[c.look, ref ? `exactly as the character in ${ref}` : ""].filter(Boolean).join(", ")}`));
+    const ref = refText(beat, c);
+    const voice = voiceToken(beat, c);
+    if (c.look || ref || voice) {
+      out.push(sentence(`${c.name}: ${[c.look, ref ? `exactly as the character in ${ref}` : "", voice ? `speaking with the voice in ${voice}` : ""].filter(Boolean).join(", ")}`));
+    }
   }
   if (place?.look) out.push(sentence(`Setting: ${place.look}`));
   shots.forEach((sh, i) => {
@@ -153,8 +169,11 @@ function magiPrompt(plan: EpisodePlan, beat: PlanBeat): string {
   const out: string[] = [open.replace(/\s+/g, " ")];
   if (place?.look) out.push(sentence(`Setting: ${place.look}`));
   for (const c of cast) {
-    const ref = refToken(beat, c);
-    if (c.look || ref) out.push(sentence(`The same ${c.name} in every shot: ${[c.look, ref ? `as in ${ref}` : ""].filter(Boolean).join(", ")}`));
+    const ref = refText(beat, c);
+    const voice = voiceToken(beat, c);
+    if (c.look || ref || voice) {
+      out.push(sentence(`The same ${c.name} in every shot: ${[c.look, ref ? `as in ${ref}` : "", voice ? `with the voice heard in ${voice}` : ""].filter(Boolean).join(", ")}`));
+    }
   }
   shots.forEach((sh, i) => {
     const parts = [`Shot ${i + 1}, ${fmt(sh.at)}-${fmt(sh.until)} s: ${[sh.framing, sh.camera].filter(Boolean).join(", ")}${sh.framing || sh.camera ? " as " : ""}${sentence(sh.action.replace(/^./, (c) => (sh.framing || sh.camera ? c.toLowerCase() : c)))}`];
@@ -201,16 +220,18 @@ export function composeVideoPrompt(model: VideoModelId, plan: EpisodePlan, beat:
 // ---------------------------------------------------------------- images
 /**
  * FLUX.2 first frame as its JSON prompt. FLUX.2 has no negative prompts, so
- * the constraints are written as what to show. `refs`: cast ids in the order
- * their reference images are attached (image 1, image 2…).
+ * the constraints are written as what to show. `refs`: the cast id of each
+ * attached reference image, in order (image 1, image 2…; a character may
+ * have two: headshot and full body).
  */
 export function firstFramePrompt(plan: EpisodePlan, beat: PlanBeat, refs: string[] = []): string {
   const f = beat.frame;
   const castText = (id?: string) => {
     const c = id ? plan.cast.find((x) => x.id === id) : undefined;
     if (!c) return "";
-    const i = refs.indexOf(c.id);
-    return `${c.name}${i >= 0 ? ` (the character from image ${i + 1})` : ""}: ${c.look}. `;
+    const at = refs.flatMap((id, i) => (id === c.id ? [i + 1] : []));
+    const from = at.length > 1 ? ` (the character from images ${at.slice(0, -1).join(", ")} and ${at[at.length - 1]})` : at.length ? ` (the character from image ${at[0]})` : "";
+    return `${c.name}${from}: ${c.look}. `;
   };
   const fallbackSubjects: FrameSpec["subjects"] = castOf(plan, beat).map((c) => ({ castId: c.id, description: "" }));
   const subjects = (f?.subjects ?? fallbackSubjects).map((s) => ({

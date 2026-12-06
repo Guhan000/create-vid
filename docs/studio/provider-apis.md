@@ -198,6 +198,20 @@ That settles every **verify** above: response wrapper, schema support, the tasks
 
 ---
 
+## 7b. ElevenLabs (A4: narration, voice samples, voice change, music, captions)
+
+Plain `fetch` from the Worker (`lib/audio/elevenlabs.ts`); the SDK is too big for it. Endpoints and fields come from the installed SDK 2.43 types, since the docs site refuses automated reads.
+
+| Use | Call | Notes |
+|---|---|---|
+| Narration, voice samples | `POST /v1/text-to-speech/{voice}/with-timestamps` | `eleven_multilingual_v2`; returns base64 audio + character timing (→ word captions, no STT needed). `speed` only when a line must fit its beat, at most 1.15 (range 0.7–1.2). No `language_code` for this model |
+| Voice change (voice lock "convert") | `POST /v1/speech-to-speech/{voice}` | `eleven_multilingual_sts_v2`, `remove_background_noise`. We send the clip itself; clips over 40 MB keep their own voice. **Verify:** that it takes an mp4 |
+| Captions for dialogue | `POST /v1/speech-to-text` | `scribe_v2`, `cloud_storage_url` (no upload), word timestamps; spacing and audio events dropped |
+| Music bed | `POST /v1/music` | `music_v1`, `force_instrumental`, at least 3 s |
+| Sound effects | `POST /v1/sound-generation` | from the beat's `sound` line, voice-change beats only |
+
+Costs in `AUDIO_USD` are placeholders until the lab reads the real ones off the ElevenLabs usage page. Every call is logged as a render (kind `audio`) with a job row, so the lab sees them per episode.
+
 ## 8. Prompt guides (read 2026-12-06, used by `lib/engine/prompting.ts`)
 
 The planner model writes content: shots, lines, sound and the first frame. Code writes each model's syntax, so a tier change re-writes the prompts without planning again.

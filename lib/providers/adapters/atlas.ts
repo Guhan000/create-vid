@@ -58,6 +58,8 @@ export function atlasImageBody(route: Route, request: ImageRequest): Record<stri
       return { model: id, prompt: request.prompt, images: request.images, aspect_ratio: request.aspect, resolution: "1k", output_format: "png", ...seed };
     case "flux-2-pro-edit":
       return { model: id, prompt: request.prompt, images: request.images, size: `${width}*${height}`, output_format: "png", ...seed };
+    case "flux-2-pro":
+      return { model: id, prompt: request.prompt, size: `${width}*${height}`, output_format: "png", ...seed };
     case "seedream-4.7-edit":
       return { model: id, prompt: request.prompt, images: request.images, size: `${width}*${height}` };
     case "flux-schnell":

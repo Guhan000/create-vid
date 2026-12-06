@@ -82,10 +82,28 @@ npm run studio:db:migrate:dev        # applies 0004_engine_r1a (shots/renders/jo
 # Mock outputs: any short MP4 and PNG, uploaded once
 npx wrangler r2 object put creat-vid1/studio-fixtures/clip.mp4 --file <a short .mp4> --remote
 npx wrangler r2 object put creat-vid1/studio-fixtures/image.png --file <a .png> --remote
+# Mock audio (A4): any short mp3s; voice.mp3 stands in for every narration, sample and converted voice
+npx wrangler r2 object put creat-vid1/studio-fixtures/voice.mp3 --file <a short .mp3> --remote
+npx wrangler r2 object put creat-vid1/studio-fixtures/music.mp3 --file <an .mp3 of 30 s or more> --remote
+npx wrangler r2 object put creat-vid1/studio-fixtures/sfx.mp3 --file <a short .mp3> --remote
 # Shared token for the app → engine API (e.g. openssl rand -hex 32); the app gets the same value in A6
 npx wrangler secret put ENGINE_TOKEN -c wrangler.studio-engine-dev.jsonc
-npx wrangler deploy -c wrangler.studio-engine-dev.jsonc
+WRANGLER_BUILD_PLATFORM=node WRANGLER_BUILD_CONDITIONS=workerd npx wrangler deploy -c wrangler.studio-engine-dev.jsonc
 ```
+
+The two build variables are needed from A5 on, the same as for the video executor: the engine bundles the Remotion Lambda client. Every `wrangler deploy` of this config below takes them too.
+
+**Assembly (A5).** With `ASSEMBLY_MODE` `mock` (the default), the "final video" is the first clip, so mock runs cost nothing. To assemble for real on Remotion Lambda (same AWS account as Classic, a separate site so Classic's is untouched):
+
+```bash
+npx remotion lambda sites create remotion/index.tsx --site-name creatvid-studio-dev   # prints the serve URL
+npx wrangler secret put REMOTION_AWS_ACCESS_KEY_ID -c wrangler.studio-engine-dev.jsonc
+npx wrangler secret put REMOTION_AWS_SECRET_ACCESS_KEY -c wrangler.studio-engine-dev.jsonc
+WRANGLER_BUILD_PLATFORM=node WRANGLER_BUILD_CONDITIONS=workerd npx wrangler deploy -c wrangler.studio-engine-dev.jsonc \
+  --var ASSEMBLY_MODE:lambda --var REMOTION_AWS_REGION:<region> --var REMOTION_FUNCTION_NAME:<function> --var REMOTION_SERVE_URL:<serve url>
+```
+
+Use the region and function name Classic already renders with. Re-run `sites create` with the same site name after any change under `remotion/studio/`.
 
 Going live on dev (real providers, real spend under the cap):
 
@@ -93,10 +111,13 @@ Going live on dev (real providers, real spend under the cap):
 npx wrangler secret put ATLAS_API_KEY -c wrangler.studio-engine-dev.jsonc
 npx wrangler secret put LOOPLING_API_KEY -c wrangler.studio-engine-dev.jsonc
 npx wrangler secret put REPLICATE_API_TOKEN -c wrangler.studio-engine-dev.jsonc
-npx wrangler deploy -c wrangler.studio-engine-dev.jsonc --var PROVIDER_MODE:live --var PLANNER_MODE:live
+npx wrangler secret put ELEVENLABS_API_KEY -c wrangler.studio-engine-dev.jsonc   # narration, voice samples, voice change, music, captions
+WRANGLER_BUILD_PLATFORM=node WRANGLER_BUILD_CONDITIONS=workerd npx wrangler deploy -c wrangler.studio-engine-dev.jsonc --var PROVIDER_MODE:live --var PLANNER_MODE:live
 # or only the planner live, with mock renders:
-npx wrangler deploy -c wrangler.studio-engine-dev.jsonc --var PLANNER_MODE:live
+WRANGLER_BUILD_PLATFORM=node WRANGLER_BUILD_CONDITIONS=workerd npx wrangler deploy -c wrangler.studio-engine-dev.jsonc --var PLANNER_MODE:live
 ```
+
+Audio follows `PROVIDER_MODE`: mock audio is the fixture mp3s, live audio is ElevenLabs. Voices are cast from the catalog snapshot already in the bucket (`voice-previews/elevenlabs/catalog.json`).
 
 - **Rollback:** deploy again without `--var PROVIDER_MODE:live` (back to mock). To stop the engine entirely: `npx wrangler delete creatvid-studio-engine-dev`.
 - **Check `MEDIA_PUBLIC_BASE_URL`** in the config: it must equal the dev app's `R2_PUBLIC_BASE_URL`. Providers fetch frames and references from there.
@@ -137,6 +158,9 @@ ESLint blocks `drizzle-orm/d1`, `@/lib/db/client` and `@/lib/db/system` in `app/
 | `EMAIL` (Cloudflare Email binding), `AUTH_EMAIL_FROM` | Worker binding / var | M2 |
 | `SOCIAL_TOKEN_ENCRYPTION_KEY` | Worker secret, **same value as today** (tokens are copied as ciphertext) | M3 |
 | `PROVIDER_MODE` (`mock` / `live`), `PROVIDER_MAX_USD_PER_DAY` | var | R-phases |
+| `ATLAS_API_KEY`, `LOOPLING_API_KEY`, `REPLICATE_API_TOKEN`, `ELEVENLABS_API_KEY` | engine Worker secret | R1a |
+| `ASSEMBLY_MODE` (`mock` / `lambda`), `REMOTION_AWS_REGION`, `REMOTION_FUNCTION_NAME`, `REMOTION_SERVE_URL`, `REMOTION_FRAMES_PER_LAMBDA` | engine Worker var | R1a A5 |
+| `REMOTION_AWS_ACCESS_KEY_ID`, `REMOTION_AWS_SECRET_ACCESS_KEY` | engine Worker secret | R1a A5 |
 
 Secrets are set by the owner with `npx wrangler secret put …`. They never go in the repo.
 

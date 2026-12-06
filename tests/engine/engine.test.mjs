@@ -24,6 +24,13 @@ const G = await loadScriptModule("lib/engine/gate.ts");
 const P = await loadScriptModule("lib/providers/index.ts");
 const M = await loadScriptModule("lib/providers/adapters/mock.ts");
 const Cat = await loadScriptModule("lib/studio/catalog.ts");
+const EL = await loadScriptModule("lib/audio/elevenlabs.ts");
+const ASM = await loadScriptModule("lib/engine/assemble.ts");
+const VOICES = [
+  { voiceId: "v-female", name: "Ava", description: "", labels: { gender: "female", age: "young" } },
+  { voiceId: "v-narrator", name: "June", description: "warm storyteller", labels: { gender: "female", age: "middle_aged", use_case: "narration" } },
+  { voiceId: "v-male", name: "Leo", description: "", labels: { gender: "male", age: "young" } },
+];
 
 try {
   const d1 = proxy.env.DB;
@@ -136,12 +143,17 @@ try {
     };
   };
   const copied = [];
+  const saved = [];
   const deps = (over = {}) => ({
     d1,
     adapters: { mock: M.mockAdapter({ fixtureBaseUrl: "https://media.example.test/fx", now: () => clock }) },
     mock: true,
     gate: P.memoryGate(),
-    copy: async ({ key }) => { copied.push(key); return { bytes: 1 }; },
+    copy: async ({ key, url }) => { copied.push({ key, url }); return { bytes: 1 }; },
+    save: async ({ key }) => { saved.push(key); return { bytes: 1 }; },
+    audio: EL.mockAudio({ fixtureBaseUrl: "https://media.example.test/fx" }),
+    assembler: ASM.mockAssembler(),
+    voices: async () => VOICES,
     mediaBaseUrl: "https://media.example.test",
     maxUsdPerDay: 10,
     now,
@@ -150,7 +162,8 @@ try {
   });
   const balance = async (u) => (await one("select balance from credit_accounts where user_id = ?", u)).balance;
 
-  await test("episode: ok / refused / failed beats → settle one, refund two, replay changes nothing", async () => {
+  const OVERHEAD = 4 * 34; // assembly hold: 4 credits a second over the beats (10+10+10+4 s)
+  await test("episode: ok / refused / failed beats → settle one, refund two, replay changes nothing; a re-run assembles", async () => {
     const U = await newUser(5000);
     const ep = await newEpisode(U, plan([
       beat("b1"),
@@ -161,20 +174,28 @@ try {
     const input = { episodeId: ep, userId: U, runId: "r1" };
     const out = await E.runEpisode(fakeStep(), deps(), input);
     assert.equal(out.status, "partial");
+    assert.match(out.message, /Some clips are missing/);
     assert.deepEqual(out.beats.map((b) => `${b.beatId}:${b.state}`), ["b1:succeeded", "b2:refused", "b3:failed"]);
     assert.equal(out.creditsCharged, 452);
-    assert.equal(out.costUsd, 1.693);
+    // The clip plus Detective Cat's headshot (FLUX.2 Pro $0.03) and full body (Nano Banana 2 $0.08).
+    assert.equal(out.costUsd, 1.803);
     assert.equal(await balance(U), 5000 - 452);
     const shots = await all("select beat_id, status, source from studio_shots where episode_id = ? order by position", ep);
     assert.deepEqual(shots.map((s) => `${s.beat_id}:${s.status}`), ["b1:ready", "b2:refused", "b3:failed", "b4:planned"]);
     const version = await one("select v.provider, v.r2_key, v.selected, v.credits from studio_shot_versions v join studio_shots s on s.id = v.shot_id where s.episode_id = ?", ep);
     assert.deepEqual({ ...version }, { provider: "mock", r2_key: `studio/${U}/episodes/${ep}/b1/${ep}:r1:b1.mp4`, selected: 1, credits: 452 });
     const holds = await all("select reference_id, charge_state from credit_transactions where user_id = ? and type = 'debit' order by reference_id", U);
-    assert.deepEqual(holds.map((h) => `${h.reference_id.split(":").slice(1).join(":")}:${h.charge_state}`), ["r1:b1:settled", "r1:b2:refunded", "r1:b3:refunded"]);
+    assert.deepEqual(holds.map((h) => `${h.reference_id.split(":").slice(1).join(":")}:${h.charge_state}`), ["r1:assembly:refunded", "r1:b1:settled", "r1:b2:refunded", "r1:b3:refunded"]);
+    const cast = await all("select kind, status, r2_key from renders where episode_id = ? and kind = 'image' order by id", ep);
+    assert.deepEqual(cast.map((r) => `${r.r2_key.split("/").pop()}:${r.status}`), ["cat-fullbody.png:succeeded", "cat-headshot.png:succeeded"]);
     const job = await one("select provider, status, estimate_usd, shot_version_id is not null as linked from render_jobs where render_id = ?", `${ep}:r1:b1`);
     assert.deepEqual({ ...job }, { provider: "mock", status: "succeeded", estimate_usd: 1.693, linked: 1 });
     const req = JSON.parse((await one("select request from render_jobs where render_id = ?", `${ep}:r1:b3`)).request);
-    assert.deepEqual(req.refImages, ["https://media.example.test/studio/u/cast/cat.png"]);
+    // The cast's headshot and full body, then the image the user attached.
+    assert.deepEqual(req.refImages, [`https://media.example.test/studio/${U}/episodes/${ep}/cast/cat-headshot.png`, `https://media.example.test/studio/${U}/episodes/${ep}/cast/cat-fullbody.png`, "https://media.example.test/studio/u/cast/cat.png"]);
+    const savedPlan = JSON.parse((await one("select plan from studio_episodes where id = ?", ep)).plan);
+    assert.equal(savedPlan.cast[0].refs.headshot, `studio/${U}/episodes/${ep}/cast/cat-headshot.png`, "references are kept on the plan");
+    assert.deepEqual(JSON.parse((await one("select reference_keys from studio_cast where user_id = ?", U)).reference_keys).length, 2);
     assert.equal((await one("select status from studio_episodes where id = ?", ep)).status, "failed");
 
     // The same run replayed (Workflow restart): no new holds, charges or jobs.
@@ -184,13 +205,23 @@ try {
     assert.equal(await balance(U), 5000 - 452);
     assert.equal((await all("select id from render_jobs")).length, jobsBefore);
 
-    // A new run re-renders only what isn't ready.
-    const fixed = plan([beat("b1"), beat("b2", "Cut to the vault"), beat("b3", "Alarm"), { id: "b4", seconds: 4, source: "template", prompt: "", castIds: [], dialogue: [], overlays: [] }]);
+    // A new run re-renders only what isn't ready, reuses the cast images, and assembles.
+    const fixed = { ...savedPlan, beats: [beat("b1"), beat("b2", "Cut to the vault"), beat("b3", "Alarm"), { id: "b4", seconds: 4, source: "template", prompt: "", castIds: [], dialogue: [], overlays: [] }] };
     await run("update studio_episodes set plan = ? where id = ?", JSON.stringify(fixed), ep);
-    const second = await E.runEpisode(fakeStep(), deps(), { ...input, runId: "r2" });
+    const step2 = fakeStep();
+    const second = await E.runEpisode(step2, deps(), { ...input, runId: "r2" });
     assert.deepEqual(second.beats.map((b) => `${b.beatId}:${b.state}`), ["b2:succeeded", "b3:succeeded"]);
+    assert.ok(!step2.names.some((n) => n.startsWith("asset ")), "no cast image is made again");
     assert.equal(second.status, "ready");
-    assert.equal(await balance(U), 5000 - 452 * 3);
+    assert.equal(second.output, `studio/${U}/episodes/${ep}/final-r2.mp4`);
+    assert.equal(second.creditsCharged, 452 * 2 + OVERHEAD);
+    assert.equal(await balance(U), 5000 - 452 * 3 - OVERHEAD);
+    const edl = JSON.parse((await one("select edl from studio_timeline where episode_id = ?", ep)).edl);
+    assert.deepEqual(edl.clips.map((c) => c.id), ["b1", "b2", "b3"]);
+    assert.ok(edl.clips[0].src.endsWith(`${ep}:r1:b1.mp4`), "b1 comes from the first run");
+    assert.deepEqual(edl.cards.map((c) => [c.kind, c.from]), [["title", 30]]);
+    assert.equal((await one("select status from studio_episodes where id = ?", ep)).status, "ready");
+    assert.equal((await one("select status, r2_key from renders where id = ?", `${ep}:r2:assembly`)).r2_key, second.output);
   });
 
   await test("not enough credits: nothing is held or started", async () => {
@@ -201,17 +232,98 @@ try {
     assert.match(out.message, /Not enough credits/);
     assert.equal(await balance(U), 500);
     assert.equal((await all("select id from render_jobs where user_id = ?", U)).length, 0);
-    assert.deepEqual((await all("select status from renders where episode_id = ?", ep)).map((r) => r.status), ["cancelled", "cancelled"]);
+    assert.deepEqual((await all("select status from renders where episode_id = ?", ep)).map((r) => r.status), ["cancelled", "cancelled", "cancelled"]);
     assert.equal((await one("select status from studio_episodes where id = ?", ep)).status, "planned");
   });
 
-  await test("a plan the model can't run fails that beat before any hold", async () => {
+  await test("Good (Pruna): first frames drawn per beat; a failed frame refunds its beat before it renders", async () => {
     const U = await newUser(5000);
-    const ep = await newEpisode(U, plan([beat("b1"), beat("b2", "x", { mode: "frame" })]));
+    const shots = (action) => [{ at: 0, until: 5, framing: "wide", camera: "locked-off", action }];
+    const ep = await newEpisode(U, plan([beat("b1", "", { seconds: 5, shots: shots("Cat lights a match") }), beat("b2", "", { seconds: 5, castIds: [], summary: "An empty alley [mock:fail]", shots: shots("Rain on the alley") })], { tier: "good" }));
     const out = await E.runEpisode(fakeStep(), deps(), { episodeId: ep, userId: U, runId: "r1" });
     assert.deepEqual(out.beats.map((b) => `${b.beatId}:${b.state}`), ["b1:succeeded", "b2:failed"]);
     assert.match(out.beats[1].message, /first frame/);
-    assert.equal(await balance(U), 5000 - 452);
+    assert.match(out.beats[1].message, /mock: generation failed/);
+    const frame = JSON.parse((await one("select request from render_jobs where render_id = ?", `${ep}:r1:frame-b1`)).request);
+    assert.equal(frame.model, "flux-2-pro-edit");
+    assert.equal(frame.images.length, 2);
+    const b1 = JSON.parse((await one("select request from render_jobs where render_id = ?", `${ep}:r1:b1`)).request);
+    assert.deepEqual([b1.mode, b1.firstFrameUrl], ["frame", `https://media.example.test/studio/${U}/episodes/${ep}/b1/frame-r1.png`]);
+    assert.match(b1.prompt, /^Use the provided image as the exact first frame/);
+    // Pruna 5 s = $0.125 → 34 credits; b2 and the assembly are refunded.
+    assert.equal(await balance(U), 5000 - 34);
+    assert.equal((await one("select status from studio_shots where episode_id = ? and beat_id = 'b2'", ep)).status, "failed");
+  });
+
+  await test("full episode: voices cast, samples as audio references, narration, music, captions, assembly", async () => {
+    const U = await newUser(5000);
+    const story = plan(
+      [
+        beat("b1", "", {
+          seconds: 8, castIds: ["mia", "leo"],
+          shots: [{ at: 0, until: 4, framing: "medium", camera: "locked-off", action: "Mia reads the chart" }, { at: 4, until: 8, framing: "close-up", camera: "push-in", action: "Leo looks up" }],
+          dialogue: [{ speaker: "mia", text: "You're up late again, Leo.", shot: 0 }, { speaker: "leo", text: "I don't sleep much anymore.", shot: 1 }],
+          narration: "She never asked why he was awake.",
+          overlays: [{ kind: "lower_third", text: "Mia — night nurse", at: 0.5, until: 3 }],
+        }),
+        beat("b2", "", { seconds: 6, castIds: [], shots: [{ at: 0, until: 6, framing: "wide", camera: "slow pan", action: "An empty corridor" }], narration: "Room four had been empty for years." }),
+      ],
+      {
+        cast: [
+          { id: "mia", name: "Mia", look: "a young woman in teal nurse scrubs" },
+          { id: "leo", name: "Leo", look: "a young man in a hospital gown" },
+        ],
+        narration: { voice: "narrator", person: "third", pronoun: "she", voiceStyle: "warm storyteller" },
+        musicMood: "Suspense",
+        endCard: { text: "To be continued" },
+      },
+    );
+    const ep = await newEpisode(U, story);
+    const out = await E.runEpisode(fakeStep(), deps(), { episodeId: ep, userId: U, runId: "r1" });
+    assert.equal(out.status, "ready", out.message);
+    assert.deepEqual(out.warnings, []);
+    const saved = JSON.parse((await one("select plan from studio_episodes where id = ?", ep)).plan);
+    assert.deepEqual(saved.cast.map((c) => c.voiceId), ["v-female", "v-male"]);
+    assert.equal(saved.narration.voiceId, "v-narrator");
+    const b1 = JSON.parse((await one("select request from render_jobs where render_id = ?", `${ep}:r1:b1`)).request);
+    assert.deepEqual([b1.mode, b1.refImages.length, b1.refAudios.length], ["refs", 4, 2]);
+    assert.ok(b1.refAudios[0].endsWith("/cast/mia-voice-v-female.mp3"));
+    assert.match(b1.prompt, /Mia: .*speaking with the voice in \{\{audio:1\}\}/);
+    const audio = await all("select r.id, j.model, j.status from renders r join render_jobs j on j.render_id = r.id where r.episode_id = ? and r.kind = 'audio' order by r.id", ep);
+    assert.deepEqual(audio.map((a) => `${a.id.split(":").pop()}:${a.model}`), ["captions-b1:speech-to-text", "music:music", "narration-b1:narration", "narration-b2:narration", "voice-leo:voice-sample", "voice-mia:voice-sample"]);
+    const edl = JSON.parse((await one("select edl from studio_timeline where episode_id = ?", ep)).edl);
+    assert.deepEqual(edl.audio.map((a) => a.kind), ["narration", "narration", "music"]);
+    assert.equal(edl.captions.style, "word-pop");
+    assert.equal(edl.captions.words[0].text, "She");
+    assert.deepEqual(edl.overlays.map((o) => o.kind), ["lower_third"]);
+    assert.equal(edl.cards.at(-1).kind, "end");
+    assert.equal(out.creditsCharged, (await one("select credits_reserved from renders where id = ?", `${ep}:r1:b1`)).credits_reserved + (await one("select credits_reserved from renders where id = ?", `${ep}:r1:b2`)).credits_reserved + 4 * 14);
+    assert.equal(await balance(U), 5000 - out.creditsCharged);
+  });
+
+  await test("voice lock (b): one speaker's voice converted, the clip muted, effects added; a narration failure stops assembly only", async () => {
+    const U = await newUser(5000);
+    const p = plan(
+      [beat("b1", "", { seconds: 6, castIds: ["cat"], sound: "rain on a tin roof", shots: [{ at: 0, until: 6, framing: "close-up", camera: "locked-off", action: "Cat talks" }], dialogue: [{ speaker: "cat", text: "Nobody leaves this room." }] })],
+      { voiceLock: "convert", captionStyle: "none" },
+    );
+    const ep = await newEpisode(U, p);
+    const out = await E.runEpisode(fakeStep(), deps(), { episodeId: ep, userId: U, runId: "r1" });
+    assert.equal(out.status, "ready", out.message);
+    const edl = JSON.parse((await one("select edl from studio_timeline where episode_id = ?", ep)).edl);
+    assert.equal(edl.clips[0].volume, 0);
+    assert.deepEqual(edl.audio.map((a) => a.kind), ["voice", "sfx"]);
+    const b1 = JSON.parse((await one("select request from render_jobs where render_id = ?", `${ep}:r1:b1`)).request);
+    assert.equal(b1.refAudios, undefined, "no voice sample in convert mode");
+
+    const U2 = await newUser(5000);
+    const ep2 = await newEpisode(U2, plan([beat("b1", "", { seconds: 6, castIds: [], shots: [{ at: 0, until: 6, framing: "wide", camera: "locked-off", action: "Night" }], narration: "It began [mock:audio-fail]" })], { narration: { voice: "narrator" } }));
+    const out2 = await E.runEpisode(fakeStep(), deps(), { episodeId: ep2, userId: U2, runId: "r1" });
+    assert.equal(out2.status, "partial");
+    assert.match(out2.message, /Narration failed/);
+    // The clip is made and charged; the assembly hold comes back.
+    assert.equal(await balance(U2), 5000 - (await one("select credits_reserved from renders where id = ?", `${ep2}:r1:b1`)).credits_reserved);
+    assert.equal((await one("select status from renders where id = ?", `${ep2}:r1:assembly`)).status, "cancelled");
   });
 
   await test("live mode: the daily spend cap stops new provider jobs and refunds", async () => {
@@ -230,11 +342,12 @@ try {
     const live = M.mockAdapter({ fixtureBaseUrl: "https://media.example.test/fx", now: () => clock, runMs: 20_000 });
     const step = fakeStep();
     const out = await E.runEpisode(step, deps({ mock: false, adapters: { loopling: live, atlas: live }, maxUsdPerDay: 100 }), { episodeId: ep, userId: U, runId: "r1" });
-    assert.deepEqual([out.beats[0].state, out.beats[0].provider, out.costUsd], ["succeeded", "loopling", 1.3]);
+    // The clip on Loopling ($1.30) and the cast images on Atlas ($0.11).
+    assert.deepEqual([out.beats[0].state, out.beats[0].provider, out.costUsd], ["succeeded", "loopling", 1.41]);
     // Polled inside one step, not one step per check.
     assert.ok(step.names.filter((s) => s.startsWith("beat b1 #")).length <= 2);
     const spent = await (await loadScriptModule("lib/engine/store.ts")).providerSpendToday(d1, now);
-    assert.ok(spent >= 1.3);
+    assert.ok(spent >= 1.41);
   });
 
   await test("another user's episode can't be rendered", async () => {

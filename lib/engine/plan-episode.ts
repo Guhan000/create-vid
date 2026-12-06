@@ -5,7 +5,7 @@
  */
 import type { LlmClient } from "@/lib/llm/gemini";
 import type { Aspect, VideoModelId } from "@/lib/providers/types";
-import { creditsForRequest } from "./credits";
+import { assemblyCredits, creditsForRequest } from "./credits";
 import { beatRequest } from "./episode";
 import { parseEpisodePlan, type EngineTier, type EpisodePlan } from "./plan";
 import { planEpisode, type PlanResult } from "./planner";
@@ -37,9 +37,30 @@ export class PlanRefused extends Error {
   }
 }
 
-/** Credits the plan's AI video beats would hold (the same formula the render uses). */
+/** Credits a render would hold: every AI video beat plus the assembly overhead (the same formula the render uses). */
 export function planCredits(plan: EpisodePlan, mediaBaseUrl: string): number {
-  return plan.beats.filter((b) => b.source === "ai_video").reduce((sum, b) => sum + creditsForRequest(beatRequest(plan, b, mediaBaseUrl)), 0);
+  const beats = plan.beats.filter((b) => b.source === "ai_video").reduce((sum, b) => sum + creditsForRequest(beatRequest(plan, b, mediaBaseUrl)), 0);
+  return beats + assemblyCredits(plan.beats.map((b) => b.seconds));
+}
+
+/** Characters from the previous episode keep their reference images and voice (matched by name). */
+export function carryCast(plan: EpisodePlan, previous: EpisodePlan | null): EpisodePlan {
+  if (!previous) return plan;
+  const byName = new Map(previous.cast.map((c) => [c.name.trim().toLowerCase(), c]));
+  return {
+    ...plan,
+    cast: plan.cast.map((c) => {
+      const p = byName.get(c.name.trim().toLowerCase());
+      if (!p) return c;
+      return {
+        ...c,
+        ...(p.refs ? { refs: p.refs } : {}),
+        ...(p.voiceId ? { voiceId: p.voiceId } : {}),
+        ...(p.voiceSample ? { voiceSample: p.voiceSample, ...(p.voiceSampleSeconds ? { voiceSampleSeconds: p.voiceSampleSeconds } : {}) } : {}),
+      };
+    }),
+    ...(plan.narration && previous.narration?.voiceId && !plan.narration.voiceId ? { narration: { ...plan.narration, voiceId: previous.narration.voiceId } } : {}),
+  };
 }
 
 export async function planAndSaveEpisode(
@@ -61,6 +82,7 @@ export async function planAndSaveEpisode(
 
   // A series episode continues the one before it.
   let previous: string | undefined;
+  let previousPlan: EpisodePlan | null = null;
   if (ep.number > 1) {
     const prev = await d1
       .prepare("SELECT plan FROM studio_episodes WHERE project_id = ? AND user_id = ? AND number = ?")
@@ -68,6 +90,7 @@ export async function planAndSaveEpisode(
       .first<{ plan: string }>();
     try {
       const p = prev ? parseEpisodePlan(JSON.parse(prev.plan)) : null;
+      previousPlan = p;
       if (p) previous = JSON.stringify({ title: p.title, story: p.story, look: p.look, cast: p.cast.map((c) => ({ name: c.name, look: c.look, voice: c.voice })), beats: p.beats.map((b) => b.summary).filter(Boolean) }).slice(0, 6000);
     } catch {
       previous = undefined;
@@ -90,6 +113,7 @@ export async function planAndSaveEpisode(
     },
     deps.llm,
   );
+  result.plan = carryCast(result.plan, previousPlan);
   const estimateCredits = planCredits(result.plan, deps.mediaBaseUrl);
   const at = (deps.now?.() ?? new Date()).toISOString();
   const saved = await d1

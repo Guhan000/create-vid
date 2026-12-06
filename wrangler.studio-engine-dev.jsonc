@@ -28,8 +28,16 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ProviderGate"] }],
   // Outputs go under studio/<user>/... in the same bucket the dev app serves.
   "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "creat-vid1" }],
+  "alias": {
+    // Remotion's Lambda client (assembly): the ESM build loads node builtins
+    // with createRequire(import.meta.url), which fails in workerd; the CJS
+    // build works (same as wrangler.video-executor.jsonc).
+    "@remotion/lambda-client": "./node_modules/@remotion/lambda-client/dist/cjs/index.js"
+  },
   "secrets": {
-    // ENGINE_TOKEN is required. Provider keys are needed only with PROVIDER_MODE=live.
+    // ENGINE_TOKEN is required. Provider keys (ATLAS_API_KEY, LOOPLING_API_KEY,
+    // REPLICATE_API_TOKEN, ELEVENLABS_API_KEY) only with PROVIDER_MODE=live;
+    // REMOTION_AWS_ACCESS_KEY_ID / REMOTION_AWS_SECRET_ACCESS_KEY only with ASSEMBLY_MODE=lambda.
     "required": ["ENGINE_TOKEN"]
   },
   "observability": { "enabled": true, "head_sampling_rate": 1 },
@@ -44,6 +52,13 @@
     "MOCK_FIXTURE_BASE_URL": "https://media.creatvid.com/studio-fixtures",
     "PROVIDER_LIMIT_LOOPLING": "8",
     "PROVIDER_LIMIT_ATLAS": "20",
-    "PROVIDER_LIMIT_REPLICATE": "20"
+    "PROVIDER_LIMIT_REPLICATE": "20",
+    // "lambda" = put the video together on Remotion Lambda (dev site); else the mock stands the first clip in.
+    "ASSEMBLY_MODE": "mock",
+    "REMOTION_AWS_REGION": "",
+    "REMOTION_FUNCTION_NAME": "",
+    // Set after deploying the dev site: npx remotion lambda sites create remotion/index.tsx --site-name creatvid-studio-dev
+    "REMOTION_SERVE_URL": "",
+    "REMOTION_FRAMES_PER_LAMBDA": "240"
   }
 }
