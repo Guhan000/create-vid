@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, CalendarPlus, CircleNotch, ClosedCaptioning, Coins, Crown, DownloadSimple, FlagCheckered, FloppyDisk, Lightning, MusicNotes, Sparkle, StarFour, WarningCircle } from "@phosphor-icons/react";
 import type { EpisodePlan, PlanBeat, PlanCast } from "@/lib/engine/plan";
+import { STUDIO_MUSIC_MOODS } from "@/lib/studio/catalog";
 import type { PlanEdits } from "@/lib/studio/make";
 import type { MakeView } from "@/lib/studio/make-view";
 import { block, btnGhost, btnPrimary, btnSecondary, focusRing, pageWrap } from "../../_components/ui";
@@ -383,7 +384,14 @@ export function MakeScreen({ initial, balance, lab }: { initial: MakeView; balan
               <label className="flex items-center gap-1">
                 <MusicNotes size={16} weight="fill" className="flex-none text-st-text-3" />
                 <span className="sr-only">Music</span>
-                <input value={draft.musicMood ?? ""} disabled={locked} placeholder="No music" onChange={(e) => setDraft({ ...draft, musicMood: e.target.value })} className={field} />
+                <select value={draft.musicMood ?? ""} disabled={locked} onChange={(e) => setDraft({ ...draft, musicMood: e.target.value })} className={field}>
+                  <option value="">No music</option>
+                  {[...STUDIO_MUSIC_MOODS, ...(draft.musicMood && !(STUDIO_MUSIC_MOODS as readonly string[]).includes(draft.musicMood) ? [draft.musicMood] : [])].map((m) => (
+                    <option key={m} value={m}>
+                      {m}
+                    </option>
+                  ))}
+                </select>
               </label>
               <label className="flex items-center gap-1">
                 <FlagCheckered size={16} weight="fill" className="flex-none text-st-text-3" />

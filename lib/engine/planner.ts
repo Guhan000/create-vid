@@ -217,7 +217,7 @@ function readStory(raw: unknown, brief: Brief, s: PlannerSettings): Story {
     ...(mapCast(str(n.castId)) ? { castId: mapCast(str(n.castId)) } : {}),
   };
   const a = isObj(raw.analysis) ? raw.analysis : undefined;
-  const mood = MUSIC_MOODS.find((m) => m.toLowerCase() === str(raw.musicMood).toLowerCase());
+  const mood = matchMood(str(raw.musicMood));
   return {
     title: str(raw.title, 120),
     ...(str(raw.logline) ? { logline: str(raw.logline, 500) } : {}),
@@ -564,6 +564,28 @@ export function plannerSettings(input: PlanInput): PlannerSettings {
 }
 
 // ------------------------------------------------------------------ assemble
+/** A mood from the model's words: exact, else the first listed mood it names ("dark suspense score" → Suspense). */
+export function matchMood(text: string): (typeof MUSIC_MOODS)[number] | undefined {
+  const t = text.trim().toLowerCase();
+  if (!t) return undefined;
+  return MUSIC_MOODS.find((m) => m.toLowerCase() === t) ?? MUSIC_MOODS.find((m) => t.includes(m.toLowerCase()));
+}
+
+/** The mood when the planner gave none (or none we know), by format. */
+export function defaultMood(format: string): (typeof MUSIC_MOODS)[number] {
+  return format === "drama" ? "Dramatic" : "Cinematic";
+}
+
+/** Music switch from the Create box: off drops the mood; on makes sure there is one. */
+export function settleMusic<P extends { format: string; musicMood?: string }>(plan: P, on: boolean): P {
+  if (!on) {
+    const { musicMood: _drop, ...rest } = plan;
+    void _drop;
+    return rest as P;
+  }
+  return plan.musicMood?.trim() ? plan : { ...plan, musicMood: defaultMood(plan.format) };
+}
+
 export async function planEpisode(input: PlanInput, llm: LlmClient | null): Promise<PlanResult> {
   const brief = readBrief({ mode: input.mode, text: input.text, pickerSeconds: input.targetSeconds });
   if (!brief.text) throw new PlanError(input.mode === "script" ? "The script is empty." : "The idea is empty.");

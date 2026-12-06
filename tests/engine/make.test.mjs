@@ -48,6 +48,20 @@ await test("rows: picker format rides in style_lock; 4:5 sits in a 9:16 project;
   assert.equal(M.rowsForBrief({ ...brief, format: "episode" }).project.format, "series");
 });
 
+await test("music: on by default; off is kept in style_lock; the plan gets a mood when on, none when off", async () => {
+  const P = await loadScriptModule("lib/engine/planner.ts");
+  assert.equal(M.checkBrief(U, { text: "x" }).brief.music, true);
+  const off = M.checkBrief(U, { text: "x", music: false }).brief;
+  assert.equal(off.music, false);
+  assert.deepEqual(M.rowsForBrief(off).project.styleLock, { format: "auto", look: "auto", music: false });
+  assert.deepEqual(M.rowsForBrief(M.checkBrief(U, { text: "x" }).brief).project.styleLock, { format: "auto", look: "auto" });
+  assert.deepEqual([P.matchMood("Suspense"), P.matchMood("dark suspense score"), P.matchMood("lofi chill"), P.matchMood("polka"), P.matchMood("")], ["Suspense", "Suspense", "Lofi", undefined, undefined]);
+  assert.equal(P.settleMusic({ format: "drama" }, true).musicMood, "Dramatic");
+  assert.equal(P.settleMusic({ format: "clip" }, true).musicMood, "Cinematic");
+  assert.equal(P.settleMusic({ format: "clip", musicMood: "Cozy" }, true).musicMood, "Cozy");
+  assert.equal("musicMood" in P.settleMusic({ format: "clip", musicMood: "Cozy" }, false), false);
+});
+
 await test("cast photos: the user's images go to the cast in order, never over a photo already set", () => {
   const p = plan();
   p.cast[0].refs = { photo: "studio/u/uploads/mine.png" };

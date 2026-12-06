@@ -18,6 +18,7 @@ import {
   Lightning,
   LockSimple,
   MagicWand,
+  MusicNotes,
   MaskHappy,
   MicrophoneStage,
   Package,
@@ -189,6 +190,7 @@ export const CreateBox = forwardRef<CreateBoxHandle, { planId: string | null }>(
   const [length, setLength] = useState<StudioLength>("30");
   const [aspect, setAspect] = useState<StudioAspect>("9:16");
   const [tier, setTier] = useState<StudioTier>("better");
+  const [music, setMusic] = useState(true);
   const [refs, setRefs] = useState<Ref[]>([]);
   const [drag, setDrag] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -254,7 +256,7 @@ export const CreateBox = forwardRef<CreateBoxHandle, { planId: string | null }>(
     if (busy || uploading) return;
     setBusy("create");
     setNote(null);
-    const r = await createEpisodeAction({ mode, text: prompt, format, look, length, aspect, tier, refs: refs.flatMap((x) => (x.key ? [x.key] : [])) });
+    const r = await createEpisodeAction({ mode, text: prompt, format, look, length, aspect, tier, music, refs: refs.flatMap((x) => (x.key ? [x.key] : [])) });
     if (!r.ok) {
       setBusy(null);
       setNote(r.error);
@@ -481,6 +483,10 @@ export const CreateBox = forwardRef<CreateBoxHandle, { planId: string | null }>(
                     <span className="font-mono text-[12.5px]">{STUDIO_LENGTHS.find((l) => l.id === length)?.label}</span>
                   </button>
                 </OptionMenu>
+                <button type="button" aria-pressed={music} onClick={() => setMusic((m) => !m)} className={`${pillClass} ${music ? "" : "text-st-text-3"}`}>
+                  <MusicNotes size={14} weight="fill" className={music ? "text-st-text-2" : "text-st-text-3"} />
+                  <span className={music ? "" : "line-through decoration-st-text-3"}>Music</span>
+                </button>
                 {mode === "script" ? (
                   <button type="button" disabled={!prompt.trim() || busy !== null} onClick={() => void runCheck()} className={`${pillClass} disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-st-hover`}>
                     {busy === "check" ? <CircleNotch size={14} weight="bold" className="animate-spin motion-reduce:animate-none" /> : <MagicWand size={14} weight="fill" className="text-st-text-2" />}

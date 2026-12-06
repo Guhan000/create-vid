@@ -20,6 +20,8 @@ export type CreateBrief = {
   tier: StudioTier;
   /** R2 keys of images the user attached (studio/<user>/uploads/…). */
   refs: string[];
+  /** Background music on (the planner picks the mood) or off. */
+  music: boolean;
 };
 
 export const MAX_INPUT_CHARS = { idea: 2000, script: 20000 } as const;
@@ -54,6 +56,7 @@ export function checkBrief(userId: string, raw: Partial<CreateBrief>): { ok: tru
       length: pick(LENGTHS, raw.length, "30"),
       aspect: pick(ASPECTS, raw.aspect, "9:16"),
       tier: pick(TIERS, raw.tier, "better"),
+      music: raw.music !== false,
       refs,
     },
   };
@@ -72,7 +75,7 @@ export function rowsForBrief(brief: CreateBrief, opts: { lab?: string } = {}) {
       format: projectFormat,
       aspect: brief.aspect === "4:5" ? "9:16" : brief.aspect,
       status: "active",
-      styleLock: { format: brief.format, look: brief.look, ...(opts.lab ? { lab: opts.lab } : {}) },
+      styleLock: { format: brief.format, look: brief.look, ...(brief.music === false ? { music: false } : {}), ...(opts.lab ? { lab: opts.lab } : {}) },
     },
     episode: {
       number: 1,

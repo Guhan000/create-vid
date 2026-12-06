@@ -15,7 +15,9 @@ import type { Brief, ParsedScript } from "./brief";
 import { MODEL_WRITING_NOTES, SHOT_WRITING_RULES } from "./prompting";
 import type { VideoModelId } from "@/lib/providers/types";
 
-export const MUSIC_MOODS = ["Cinematic", "Suspense", "Dramatic", "Inspirational", "Cozy", "Quirky", "Action", "Lofi"] as const;
+import { STUDIO_MUSIC_MOODS } from "@/lib/studio/catalog";
+
+export const MUSIC_MOODS = STUDIO_MUSIC_MOODS;
 
 /** Style sentence per Studio look ("auto": the planner picks). */
 export const LOOK_STYLES: Record<string, string> = {

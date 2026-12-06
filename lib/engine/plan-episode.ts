@@ -8,7 +8,7 @@ import type { Aspect, VideoModelId } from "@/lib/providers/types";
 import { assemblyCredits, creditsForRequest } from "./credits";
 import { beatRequest } from "./beat-request";
 import { parseEpisodePlan, type EngineTier, type EpisodePlan } from "./plan";
-import { planEpisode, type PlanResult } from "./planner";
+import { planEpisode, settleMusic, type PlanResult } from "./planner";
 
 const ASPECTS = ["9:16", "16:9", "1:1", "4:5", "3:4", "4:3", "21:9"];
 const TIERS = ["good", "better", "best"];
@@ -26,6 +26,8 @@ type EpisodeBrief = {
   number: number;
   project_id: string;
   format: string;
+  /** Create box music switch (style_lock.music); null = on. */
+  music: number | null;
 };
 
 export type PlanSaved = Omit<PlanResult, "brief"> & { estimateCredits: number };
@@ -82,7 +84,8 @@ export async function planAndSaveEpisode(
   const ep = await d1
     .prepare(
       `SELECT e.input_mode, e.input, e.target_seconds, e.status, e.tier, e.look, e.aspect, e.language, e.caption_style, e.number, e.project_id,
-              COALESCE(json_extract(p.style_lock, '$.format'), p.format) AS format
+              COALESCE(json_extract(p.style_lock, '$.format'), p.format) AS format,
+              json_extract(p.style_lock, '$.music') AS music
        FROM studio_episodes e JOIN studio_projects p ON p.id = e.project_id AND p.user_id = e.user_id
        WHERE e.id = ? AND e.user_id = ?`,
     )
@@ -125,7 +128,7 @@ export async function planAndSaveEpisode(
     },
     deps.llm,
   );
-  result.plan = carryCast(result.plan, previousPlan);
+  result.plan = settleMusic(carryCast(result.plan, previousPlan), ep.music !== 0);
   const estimateCredits = planCredits(result.plan, deps.mediaBaseUrl);
   const at = (deps.now?.() ?? new Date()).toISOString();
   const saved = await d1

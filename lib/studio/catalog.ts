@@ -6,6 +6,9 @@
  */
 import type { BillingPlanId } from "@/lib/billing/credits";
 
+/** Background music moods (the planner picks one; the Make page can change it). */
+export const STUDIO_MUSIC_MOODS = ["Cinematic", "Suspense", "Dramatic", "Inspirational", "Cozy", "Quirky", "Action", "Lofi"] as const;
+
 export const STUDIO_ENTRIES = [
   { id: "anything", label: "Anything" },
   { id: "presets", label: "Presets" },
