@@ -101,7 +101,7 @@ export function sampleText(plan: EpisodePlan, castId: string): string {
 export function planKeys(plan: EpisodePlan): string[] {
   return [
     ...plan.cast.flatMap((c) => [c.refs?.photo, c.refs?.headshot, c.refs?.fullBody, c.sheetKey, c.voiceSample]),
-    ...plan.beats.flatMap((b) => [b.refs?.firstFrame, b.refs?.lastFrame, b.refs?.cutout, ...(b.refs?.images ?? []), ...(b.refs?.audios ?? [])]),
+    ...plan.beats.flatMap((b) => [b.refs?.firstFrame, b.refs?.lastFrame, b.refs?.cutout, b.stock?.key, ...(b.refs?.images ?? []), ...(b.refs?.audios ?? [])]),
   ].filter((k): k is string => Boolean(k));
 }
 

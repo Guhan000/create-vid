@@ -2,7 +2,7 @@
 // frames and transitions; title and end cards; overlays; captions; and the
 // mix (clip sound, narration, converted voices, effects, music that dips
 // under speech). The Classic MainVideo composition is separate and untouched.
-import { AbsoluteFill, Audio, Freeze, interpolate, OffthreadVideo, Sequence, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, Audio, Freeze, interpolate, Loop, OffthreadVideo, Sequence, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import type { Edl, EdlClip } from "../../lib/engine/edl-types";
 import { Captions } from "./captions";
 import { BODY_FONT, DISPLAY_FONT } from "./fonts";
@@ -50,6 +50,10 @@ const ClipLayer: React.FC<{ clip: EdlClip; index: number; frames: number; fadeOu
     <AbsoluteFill>
       {clip.src && clip.kind === "image" ? (
         <StillLayer src={clip.src} layer={clip.layer} motion={clip.motion ?? "push-in"} frames={frames} media={media} />
+      ) : clip.src && clip.loop && clip.sourceSeconds ? (
+        <Loop durationInFrames={Math.max(1, Math.round(clip.sourceSeconds * fps))}>
+          <OffthreadVideo src={media(clip.src)} volume={clip.volume} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+        </Loop>
       ) : clip.src ? (
         <OffthreadVideo src={media(clip.src)} startFrom={Math.round(clip.trimStart * fps)} volume={clip.volume} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
       ) : (

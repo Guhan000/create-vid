@@ -19,6 +19,8 @@ import { templateHeadline } from "./templates";
 export type EdlInputs = {
   /** beatId → video URL. Missing = placeholder card. */
   clips: Record<string, string>;
+  /** Stock beats: beatId → the copied clip and its own length (a shorter clip loops). */
+  stock?: Record<string, { src: string; seconds: number }>;
   /** Still beats: beatId → the image URL and, for parallax, the subject cut-out (R2a · A2). */
   stills?: Record<string, { src: string; layer?: string }>;
   /** beatId → narration audio, its length and word times (from the audio's start). */
@@ -129,6 +131,21 @@ export function buildEdl(plan: EpisodePlan, inputs: EdlInputs): Edl {
         motion,
         ...(motion === "parallax" && still?.layer ? { layer: still.layer } : {}),
         ...(still ? {} : { label: beat.summary ?? beat.id }),
+      });
+      beat.overlays.forEach((o, i) => edl.overlays.push({ id: `${beat.id}-o${i}`, kind: o.kind, text: o.text, from: r3(from + o.at), until: r3(from + o.until) }));
+    } else if (beat.source === "stock") {
+      const stock = inputs.stock?.[beat.id];
+      edl.clips.push({
+        id: beat.id,
+        src: stock?.src ?? null,
+        from,
+        seconds: beat.seconds,
+        trimStart: 0,
+        // Stock sound is random: narration and music carry the clip.
+        volume: 0,
+        transitionIn: transitionFrom(prevTransition),
+        ...(stock && stock.seconds + 0.05 < beat.seconds ? { loop: true, sourceSeconds: r3(stock.seconds) } : {}),
+        ...(stock ? {} : { label: beat.summary ?? beat.id }),
       });
       beat.overlays.forEach((o, i) => edl.overlays.push({ id: `${beat.id}-o${i}`, kind: o.kind, text: o.text, from: r3(from + o.at), until: r3(from + o.until) }));
     } else {

@@ -1,6 +1,7 @@
 /**
  * One episode render (R1a · A2–A5), as Workflow steps:
  *
+ *   stock        stock clips searched and copied (or turned into stills)
  *   prepare      plan → voices cast → assets planned → shots, renders, credits
  *   hold         one credit hold per beat + one for assembly (all or nothing)
  *   assets       cast headshots + full bodies, voice samples, first frames
@@ -24,6 +25,7 @@ import { planAssets, planKeys, type Asset } from "./assets";
 import { assemblyCredits, creditsForRequest } from "./credits";
 import { buildEdl, END_CARD_SECONDS } from "./edl";
 import { driveJob, iso, nowMs, type EngineDeps, type FinalProgress, type StepLike } from "./episode-jobs";
+import { runStock } from "./episode-stock";
 import { convertBeats, runAssembly, runAssets, runCaptions, runConversions, runMusic, runNarration, type AssetResult } from "./episode-media";
 import { mediaUrl } from "./media";
 import { beatRequest } from "./beat-request";
@@ -391,6 +393,8 @@ async function clipUrls(deps: EngineDeps, input: EpisodeInput): Promise<Record<s
 }
 
 export async function runEpisode(step: StepLike, deps: EngineDeps, input: EpisodeInput): Promise<EpisodeOutcome> {
+  // Stock clips are found (or turned into stills) before anything is priced.
+  await runStock(step, deps, input);
   const prepared = await step.do("prepare", () => prepareEpisode(deps, input));
   if (!prepared.ok) return { status: "failed", message: prepared.message, beats: [], creditsCharged: 0, costUsd: 0, warnings: [] };
   const holds: Hold[] = [
@@ -434,6 +438,7 @@ export async function runEpisode(step: StepLike, deps: EngineDeps, input: Episod
     const edl = await step.do("edl", async () => {
       const built = buildEdl(plan, {
         clips,
+        stock: Object.fromEntries(plan.beats.flatMap((b) => (b.source === "stock" && b.stock?.key ? [[b.id, { src: mediaUrl(deps.mediaBaseUrl, b.stock.key), seconds: b.stock.seconds ?? b.seconds }]] : []))),
         narration: Object.fromEntries(narration.filter((n) => n.ok && n.src).map((n) => [n.beatId, { src: n.src!, seconds: n.seconds ?? 0, words: n.words ?? [] }])),
         voices: converted.voices,
         sfx: converted.sfx,

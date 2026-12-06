@@ -31,6 +31,8 @@ export type EdlClip = {
   layer?: string;
   /** A short stock clip plays again from its start to fill the beat. */
   loop?: boolean;
+  /** With loop: the clip's own length, seconds. */
+  sourceSeconds?: number;
   /** Timeline start, seconds. */
   from: number;
   seconds: number;

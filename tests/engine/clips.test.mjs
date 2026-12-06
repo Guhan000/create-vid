@@ -1,6 +1,6 @@
 // Studio R2a (cheap clip types), pure parts, $0: the template catalog and
-// its props checks, bad templates becoming title cards, and template cards
-// in the EDL.
+// its props checks, bad templates becoming title cards, template cards in
+// the EDL, animated stills, and stock search, scoring and fallback.
 import assert from "node:assert/strict";
 import { loadScriptModule } from "../../scripts/load-script-module.mjs";
 
@@ -16,6 +16,8 @@ const EDL = await loadScriptModule("lib/engine/edl.ts");
 const A = await loadScriptModule("lib/engine/assets.ts");
 const Cat = await loadScriptModule("lib/providers/catalog.ts");
 const Still = await loadScriptModule("remotion/studio/still.tsx");
+const Stock = await loadScriptModule("lib/engine/stock.ts");
+const ES = await loadScriptModule("lib/engine/episode-stock.ts");
 
 const plan = (beats, over = {}) => ({
   version: 1, title: "Explainer", format: "explainer", look: "cinematic", aspect: "9:16", language: "en",
@@ -169,6 +171,81 @@ await test("still motions: each move stays inside the frame (no black edges) and
   const fg = Still.subjectTransform(1).scale - Still.subjectTransform(0).scale;
   assert.ok(fg > bg * 1.5);
   assert.equal(Still.subjectTransform(0).scale, Still.stillTransform("parallax", 0).scale, "the layers line up at the first frame");
+});
+
+// ------------------------------------------------------------------ A3
+const cand = (over) => ({ provider: "pexels", sourceId: "1", sourceUrl: "https://x/1", downloadUrl: "https://x/1.mp4", seconds: 8, width: 1080, height: 1920, author: null, query: "q", ...over });
+const stockIn = (over = {}) => ({ query: "q", aspect: "9:16", orientation: "portrait", seconds: 6, ...over });
+
+await test("stock: shapes, queries from the clip's words, planner query first", () => {
+  assert.deepEqual(["9:16", "16:9", "1:1", "4:5", "21:9"].map(Stock.orientationFor), ["portrait", "landscape", "square", "portrait", "landscape"]);
+  assert.deepEqual(Stock.stockQueries({ query: "  rainy  city street!! ", summary: "Rain falls over the city", title: "City life" }), ["rainy city street", "falls rain city", "city life"]);
+  assert.deepEqual(Stock.stockQueries({ summary: "the of a" }), []);
+  assert.deepEqual(Stock.stockQueries({ query: "Ocean", summary: "ocean" }), ["Ocean"]);
+});
+
+await test("stock: the right shape wins, then length; used clips and wrong shapes are skipped", () => {
+  const wide = cand({ sourceId: "w", width: 1920, height: 1080, seconds: 6 });
+  const tall = cand({ sourceId: "t", seconds: 7 });
+  const short = cand({ sourceId: "s", seconds: 2 });
+  assert.equal(Stock.pickStock([wide, short, tall], stockIn()).sourceId, "t");
+  assert.equal(Stock.pickStock([wide, tall], stockIn({ exclude: new Set(["pexels:t"]) })), null, "a 16:9 clip is never cropped into 9:16");
+  assert.equal(Stock.pickStock([wide], stockIn({ aspect: "16:9", orientation: "landscape" })).sourceId, "w");
+});
+
+await test("stock: live search tries Pexels, then Pixabay when Pexels fails; mock finds the fixture", async () => {
+  const calls = [];
+  const fetchImpl = async (url, init) => {
+    calls.push(url.split("?")[0]);
+    if (url.includes("pexels")) {
+      assert.equal(init.headers.Authorization, "pk");
+      return new Response("nope", { status: 500 });
+    }
+    assert.match(url, /key=xk/);
+    return Response.json({ hits: [{ id: 9, pageURL: "https://pixabay.com/v/9", duration: 12, user: "ann", videos: { large: { url: "https://cdn/9-l.mp4", width: 1080, height: 1920, size: 9e6 }, tiny: { url: "https://cdn/9-t.mp4", width: 360, height: 640 } } }] });
+  };
+  const live = Stock.liveStock({ pexelsKey: "pk", pixabayKey: "xk", fetch: fetchImpl });
+  const found = await live.find(stockIn({ query: "sunrise" }));
+  assert.deepEqual(calls, ["https://api.pexels.com/v1/videos/search", "https://pixabay.com/api/videos/"]);
+  assert.deepEqual([found.provider, found.downloadUrl, found.seconds, found.author], ["pixabay", "https://cdn/9-l.mp4", 12, "ann"]);
+  assert.equal(Stock.stockSetup({ STOCK_MODE: "mock", PEXELS_API_KEY: "pk" }).mode, "mock");
+  assert.equal(Stock.stockSetup({}).mode, "mock", "mock unless STOCK_MODE=live");
+  assert.equal(await Stock.stockSetup({ STOCK_MODE: "live" }).find(stockIn()), null, "live with no key finds nothing");
+  const mock = Stock.mockStock({ fixtureBaseUrl: "https://fx/" });
+  assert.equal((await mock.find(stockIn())).downloadUrl, "https://fx/clip.mp4");
+  assert.equal(await mock.find(stockIn({ query: "x [mock:none]" })), null);
+});
+
+await test("stock: the plan keeps the search; results fill it in or turn the clip into a still", () => {
+  const stockBeat = (id, stock) => ({ id, seconds: 6, source: "stock", prompt: "", summary: "Waves at dawn", castIds: [], dialogue: [], overlays: [], ...(stock ? { stock } : {}) });
+  const p = Plan.parseEpisodePlan(plan([stockBeat("a", { query: " waves ", orientation: "sideways" }), stockBeat("b"), stockBeat("c", { query: "x", key: "studio/k.mp4", seconds: 4 })]));
+  assert.deepEqual(p.beats.map((b) => b.stock), [{ query: "waves" }, { query: "" }, { query: "x", key: "studio/k.mp4", seconds: 4 }]);
+  assert.ok(A.planKeys(p).includes("studio/k.mp4"));
+  const todo = ES.stockTodo(p);
+  assert.deepEqual(todo.map((t) => [t.beatId, t.queries[0], t.orientation]), [["a", "waves", "portrait"], ["b", "waves dawn", "portrait"]]);
+  const next = ES.applyStock(p, [
+    { beatId: "a", ok: true, stock: { query: "waves", key: "studio/a.mp4", seconds: 9 } },
+    { beatId: "b", ok: false, query: "waves dawn", reason: 'no stock clip matched "waves dawn".' },
+  ]);
+  assert.equal(next.beats[0].stock.key, "studio/a.mp4");
+  assert.deepEqual([next.beats[1].source, next.beats[1].motion, "stock" in next.beats[1]], ["still", "push-in", false]);
+  assert.deepEqual(next.notes, ['Clip 2 is an animated still: no stock clip matched "waves dawn".']);
+  assert.doesNotThrow(() => Plan.parseEpisodePlan(next));
+});
+
+await test("stock in the EDL: muted, looped only when shorter than the clip", () => {
+  const p = Plan.parseEpisodePlan(plan([
+    { id: "a", seconds: 8, source: "stock", prompt: "", castIds: [], dialogue: [], overlays: [], stock: { query: "x" } },
+    { id: "b", seconds: 5, source: "stock", prompt: "", castIds: [], dialogue: [], overlays: [], stock: { query: "y" } },
+    { id: "c", seconds: 5, source: "stock", prompt: "", summary: "Missing", castIds: [], dialogue: [], overlays: [], stock: { query: "z" } },
+  ]));
+  const edl = EDL.buildEdl(p, { clips: {}, stock: { a: { src: "https://m/a.mp4", seconds: 3.2 }, b: { src: "https://m/b.mp4", seconds: 20 } }, narration: {}, voices: {}, sfx: {}, dialogue: {} });
+  assert.deepEqual(edl.clips.map((c) => [c.id, c.src, c.volume, c.loop ?? false, c.sourceSeconds ?? null, c.from]), [
+    ["a", "https://m/a.mp4", 0, true, 3.2, 0],
+    ["b", "https://m/b.mp4", 0, false, null, 8],
+    ["c", null, 0, false, null, 13],
+  ]);
+  assert.equal(edl.clips[2].label, "Missing");
 });
 
 if (failed) {

@@ -8,8 +8,8 @@ Branch: `studio-r2-r3` (from `revamp-v1`). Nothing is merged or deployed by the 
 | Step | State | Commit | What changed |
 |---|---|---|---|
 | A1 | done | 863b1a0 | Template library: 10 Remotion templates, catalog and props checks (`lib/engine/templates.ts`), dark/light/bold themes, template cards in the EDL, preview compositions |
-| A2 | done | (this commit) | Animated stills: `source: "still"` with `motion` (push in, pull out, pans, parallax); the image is planned as an asset (cast references or text, at the video's shape); parallax cut-out (mock-only until the model is confirmed); Remotion still layer; still motions preview |
-| A3 | | | |
+| A2 | done | 7e6d17c | Animated stills: `source: "still"` with `motion` (push in, pull out, pans, parallax); the image is planned as an asset (cast references or text, at the video's shape); parallax cut-out (mock-only until the model is confirmed); Remotion still layer; still motions preview |
+| A3 | done | (this commit) | Stock footage: Pexels then Pixabay search and scoring ported to a Worker-safe `lib/engine/stock.ts` (plain fetch), `beat.stock = { query, orientation }`, a new `stock` step before prepare that streams the chosen clip into R2, `STOCK_MODE=mock\|live` + `PEXELS_API_KEY`/`PIXABAY_API_KEY` engine settings, nothing found → animated still with a plan note, short clips loop in Remotion |
 | A4 | | | |
 | A5 | | | |
 | A6 | | | |
@@ -37,6 +37,11 @@ Branch: `studio-r2-r3` (from `revamp-v1`). Nothing is merged or deployed by the 
 - **A2 still image:** a still beat's image is stored in `refs.firstFrame` and its cut-out in a new `refs.cutout`, so the existing asset and key plumbing carries them. An image made in an earlier run is kept on the next run.
 - **A2 cut-out model (D4):** the catalog has a `background-removal` image model on Replicate with a placeholder id (`to-confirm/background-removal`, $0.005 placeholder price). `cutoutReady()` is false while the id is a placeholder, and the engine plans cut-outs only in mock mode or once it is confirmed. The Replicate adapter has no input builder for it yet, so even a misconfigured live call is refused before it is sent. Until then parallax stills render as a push-in.
 - **A2 still prompt:** the still uses the first-frame JSON prompt with a still-specific composition ("the key moment… room around the edges for a slow camera move"), drawn at the video's own shape (image models take 4:5 too).
+- **A3 when stock runs:** stock clips are searched and copied in their own steps before `prepare`, so a clip that becomes a still is priced and planned as a still in the same run. Steps run one after another so one video never uses the same stock clip twice. A later run keeps a clip it already has.
+- **A3 queries:** the planner's query first, then keywords from the clip's summary, narration and prompt, then from the title (at most 3, Classic's keyword rules). Each query tries Pexels, then Pixabay; a site that errors (down, bad key) is skipped, not retried. Nothing found, or a copy that fails → the clip becomes a push-in still with a plan note ("Clip 3 is an animated still: no stock clip matched …").
+- **A3 shape:** a clip of the wrong shape is never picked (cropping 16:9 into 9:16 loses most of it), Classic's rule kept strictly. Stock sound is muted (narration and music carry it). A clip shorter than its slot loops (Remotion `Loop`); a longer one is cut.
+- **A3 settings:** `STOCK_MODE=live` searches for real; with no key set it finds nothing, so stock clips become stills. Any other value (or none) is the mock: the fixture `clip.mp4`, 10 s.
+- **A3 credit line:** the plan keeps the clip's page, site and author (`stock.sourceUrl`, `provider`, `author`) for a later credits list; nothing shows it yet.
 - **A1 tests:** pure R2a tests live in a new `tests/engine/clips.test.mjs`, added to `npm run test:studio-engine`.
 
 ## Things the owner must do
@@ -44,7 +49,9 @@ Branch: `studio-r2-r3` (from `revamp-v1`). Nothing is merged or deployed by the 
 - Look at the templates in Remotion Studio (`npm run remotion:studio`): `StudioTemplate-<id>` (each template) and `StudioTemplates-all-dark|light|bold|16x9` (all ten in a row). The cloud run could not render stills: Chromium in the sandbox can't load Google Fonts through the network proxy.
 - Confirm the background-removal model (id and price) for parallax, then set it in `IMAGE_MODELS["background-removal"]` in `lib/providers/catalog.ts` and add its input to the Replicate adapter. Until then parallax stills are a push-in in live runs.
 - Look at the still motions in Remotion Studio: `StudioStills-9x16`.
+- For real stock footage: set `STOCK_MODE=live` and `PEXELS_API_KEY` and/or `PIXABAY_API_KEY` on the dev engine, then redeploy it (commands in the checklist at the end).
 
 ## Known gaps
 
+- Stock clips were tested with the mock and a fake Pexels/Pixabay; no real search ran (no keys in the cloud run).
 - Templates were type-checked and tested through the EDL, but not looked at as rendered frames in this run (see above).

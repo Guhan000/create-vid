@@ -20,6 +20,7 @@ import { runEpisode, type EngineDeps, type EpisodeInput, type StepLike } from ".
 import { providerSetup, type ProviderEnv } from "../lib/providers";
 import { r2Copier, r2Saver, type BucketLike } from "../lib/providers/copy";
 import { elevenLabs, mockAudio, type AudioClient } from "../lib/audio/elevenlabs";
+import { stockSetup } from "../lib/engine/stock";
 import { lambdaAssembler, mockAssembler, type Assembler } from "../lib/engine/assemble";
 import { parseVoiceList, VOICE_CATALOG_KEY, type VoiceOption } from "../lib/engine/voices";
 import type { LlmClient } from "../lib/llm/gemini";
@@ -57,6 +58,10 @@ type Env = ProviderEnv & {
   /** The dev Remotion site (remotion lambda sites create … --site-name creatvid-studio-dev). */
   REMOTION_SERVE_URL?: string;
   REMOTION_FRAMES_PER_LAMBDA?: string;
+  /** "live" = search Pexels and Pixabay for stock clips (free; needs a key below); anything else = the fixture clip. */
+  STOCK_MODE?: string;
+  PEXELS_API_KEY?: string;
+  PIXABAY_API_KEY?: string;
 };
 
 /** Stand-in voices for mock mode when the voice snapshot isn't in the bucket. */
@@ -132,6 +137,7 @@ export function engineDeps(env: Env): EngineDeps {
     audio: audioClient(env, setup.mock),
     assembler: assembler(env),
     voices: () => voiceList(env, setup.mock),
+    stock: stockSetup(env),
     mediaBaseUrl: env.MEDIA_PUBLIC_BASE_URL,
     ...(env.CHAIN_FRAMES?.trim() === "on"
       ? {

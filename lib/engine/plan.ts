@@ -14,6 +14,23 @@ export type BeatSource = "ai_video" | "stock" | "template" | "still";
 export type StillMotion = "push-in" | "pull-out" | "pan-left" | "pan-right" | "parallax";
 export const STILL_MOTIONS: StillMotion[] = ["push-in", "pull-out", "pan-left", "pan-right", "parallax"];
 
+/**
+ * A stock clip (R2a · A3): what to search for, and once found, the copy in
+ * R2 and where it came from. `key` is set by the engine.
+ */
+export type PlanStock = {
+  query: string;
+  orientation?: "portrait" | "landscape" | "square";
+  key?: string;
+  /** The stock clip's own length (a shorter clip loops to fill the beat). */
+  seconds?: number;
+  provider?: string;
+  /** "provider:id", so one video doesn't use the same stock clip twice. */
+  clipId?: string;
+  sourceUrl?: string;
+  author?: string;
+};
+
 export type PlanOverlay = {
   kind: "phone" | "chat" | "counter" | "title" | "lower_third" | "caption_card";
   text: string;
@@ -83,6 +100,8 @@ export type PlanBeat = {
   template?: PlanTemplate;
   /** still beats: the camera move Remotion draws over the image. */
   motion?: StillMotion;
+  /** stock beats: the search and, once found, the clip. */
+  stock?: PlanStock;
   /**
    * R2 keys (studio/…) or https URLs. A still beat's image is `firstFrame`
    * and its subject cut-out (parallax) is `cutout`.
@@ -219,6 +238,25 @@ const oneOf = <T extends string>(v: unknown, allowed: readonly T[], field: strin
   if (typeof v === "string" && (allowed as readonly string[]).includes(v)) return v as T;
   throw new PlanError(`${field} must be one of ${allowed.join(", ")}.`);
 };
+const ORIENTATIONS = ["portrait", "landscape", "square"] as const;
+
+/** A stock beat's search; a missing or empty query is filled from the clip's words by the engine. */
+function parseStock(raw: unknown): PlanStock | undefined {
+  if (!isObj(raw)) return undefined;
+  const query = typeof raw.query === "string" ? raw.query.replace(/\s+/g, " ").trim().slice(0, 100) : "";
+  const seconds = typeof raw.seconds === "number" && Number.isFinite(raw.seconds) && raw.seconds > 0 ? raw.seconds : undefined;
+  return {
+    query,
+    ...((ORIENTATIONS as readonly unknown[]).includes(raw.orientation) ? { orientation: raw.orientation as PlanStock["orientation"] } : {}),
+    ...(typeof raw.key === "string" && raw.key ? { key: raw.key } : {}),
+    ...(seconds ? { seconds } : {}),
+    ...(typeof raw.provider === "string" && raw.provider ? { provider: raw.provider } : {}),
+    ...(typeof raw.clipId === "string" && raw.clipId ? { clipId: raw.clipId } : {}),
+    ...(typeof raw.sourceUrl === "string" && raw.sourceUrl ? { sourceUrl: raw.sourceUrl } : {}),
+    ...(typeof raw.author === "string" && raw.author ? { author: raw.author } : {}),
+  };
+}
+
 const num = (v: unknown, field: string, min: number, max: number): number => {
   if (typeof v !== "number" || !Number.isFinite(v) || v < min || v > max) throw new PlanError(`${field} must be a number from ${min} to ${max}.`);
   return v;
@@ -290,6 +328,7 @@ function parseBeat(raw: unknown, i: number, castIds: Set<string>, model: VideoMo
     source,
     ...(source === "ai_video" ? { mode: oneOf(raw.mode, MODES, `${at}.mode`, "text") } : {}),
     ...(source === "still" ? { motion: STILL_MOTIONS.includes(raw.motion as StillMotion) ? (raw.motion as StillMotion) : "push-in" } : {}),
+    ...(source === "stock" ? { stock: parseStock(raw.stock) ?? { query: "" } } : {}),
     prompt: text(raw.prompt, `${at}.prompt`, ""),
     castIds: beatCast,
     ...(typeof raw.placeId === "string" ? { placeId: raw.placeId } : {}),

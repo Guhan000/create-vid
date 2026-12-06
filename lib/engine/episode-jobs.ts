@@ -10,6 +10,7 @@ import type { CopyOutput, SaveMedia } from "@/lib/providers/copy";
 import type { Gate } from "@/lib/providers/jobs";
 import { ProviderRequestError, type MediaRequest, type ProviderAdapter, type ProviderId } from "@/lib/providers/types";
 import type { Assembler } from "./assemble";
+import type { StockSearch } from "./stock";
 import { d1JobStore, hasLiveAttempt, providerSpendToday } from "./store";
 import type { VoiceOption } from "./voices";
 
@@ -40,6 +41,8 @@ export type EngineDeps = {
   assembler: Assembler;
   /** The account's ElevenLabs voices (R2 snapshot); [] when missing. */
   voices: () => Promise<VoiceOption[]>;
+  /** Stock footage search (R2a · A3): mock or Pexels/Pixabay. Undefined = stock clips become stills. */
+  stock?: StockSearch;
   /** Public base URL of the media bucket: plan refs given as R2 keys become URLs under it. */
   mediaBaseUrl: string;
   maxUsdPerDay: number;

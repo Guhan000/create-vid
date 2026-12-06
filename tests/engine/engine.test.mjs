@@ -402,6 +402,48 @@ try {
     assert.equal(await store.providerSpendToday(d1, now), before);
   });
 
+  await test("stock clips: found ones are copied and looped to fill the clip; nothing found becomes a still with a note", async () => {
+    const S = await loadScriptModule("lib/engine/stock.ts");
+    const U = await newUser(5000);
+    const stockBeat = (id, query, seconds) => ({ id, seconds, source: "stock", prompt: "", summary: "A busy street", castIds: [], dialogue: [], overlays: [], narration: "The city never sleeps.", stock: { query } });
+    const ep = await newEpisode(U, plan([beat("b1"), stockBeat("s1", "city street at night", 12), stockBeat("s2", "[mock:none] purple elephant", 5)]));
+    copied.length = 0;
+    const mock = S.mockStock({ fixtureBaseUrl: "https://media.example.test/fx" });
+    const tried = [];
+    // Finds only the first clip's query; the second clip's queries all come back empty.
+    const stock = { mode: "mock", find: async (i) => (tried.push(i.query), i.query === "city street at night" ? mock.find(i) : null) };
+    const step = fakeStep();
+    const out = await E.runEpisode(step, deps({ stock }), { episodeId: ep, userId: U, runId: "r1" });
+    assert.deepEqual(out.beats.map((b) => `${b.beatId}:${b.state}`), ["b1:succeeded"], "only the AI clip is a provider render");
+    assert.ok(step.names.includes("stock s1") && step.names.includes("stock s2"));
+    const key = `studio/${U}/episodes/${ep}/s1/stock-r1.mp4`;
+    assert.ok(copied.some((c) => c.key === key && c.url === "https://media.example.test/fx/clip.mp4"), "the stock clip is streamed into R2");
+    const saved = JSON.parse((await one("select plan from studio_episodes where id = ?", ep)).plan);
+    assert.deepEqual(saved.beats[1].stock, { query: "city street at night", orientation: "portrait", key, seconds: S.MOCK_STOCK_SECONDS, provider: "mock", clipId: "mock:fixture", sourceUrl: "https://media.example.test/fx/clip.mp4" });
+    assert.deepEqual([saved.beats[2].source, saved.beats[2].motion, saved.beats[2].stock], ["still", "push-in", undefined]);
+    assert.ok(saved.notes.some((n) => /Clip 3 is an animated still: no stock clip matched "\[mock:none\] purple elephant"/.test(n)));
+    assert.equal(tried.length, 4, "the planner's query, then keywords from the clip, then from the title");
+    const shots = await all("select beat_id, source from studio_shots where episode_id = ? order by position", ep);
+    assert.deepEqual(shots.map((s) => `${s.beat_id}:${s.source}`), ["b1:ai_video", "s1:stock", "s2:still"]);
+    const edl = JSON.parse((await one("select edl from studio_timeline where episode_id = ?", ep)).edl);
+    const s1 = edl.clips.find((c) => c.id === "s1");
+    assert.deepEqual([s1.src, s1.volume, s1.loop, s1.sourceSeconds], [`https://media.example.test/${key}`, 0, true, S.MOCK_STOCK_SECONDS]);
+    assert.equal(edl.clips.find((c) => c.id === "s2").kind, "image");
+    // A later run keeps the clip: nothing is searched again.
+    const again = fakeStep();
+    await E.runEpisode(again, deps({ stock: S.mockStock({ fixtureBaseUrl: "https://media.example.test/fx" }) }), { episodeId: ep, userId: U, runId: "r2" });
+    assert.ok(!again.names.some((n) => n.startsWith("stock s")));
+  });
+
+  await test("stock without a searcher: stock clips become stills", async () => {
+    const U = await newUser(5000);
+    const ep = await newEpisode(U, plan([beat("b1"), { id: "s1", seconds: 5, source: "stock", prompt: "", castIds: [], dialogue: [], overlays: [], stock: { query: "ocean waves" } }]));
+    await E.runEpisode(fakeStep(), deps(), { episodeId: ep, userId: U, runId: "r1" });
+    const saved = JSON.parse((await one("select plan from studio_episodes where id = ?", ep)).plan);
+    assert.equal(saved.beats[1].source, "still");
+    assert.ok(saved.notes.some((n) => /stock footage isn't set up/.test(n)));
+  });
+
   await test("another user's episode can't be rendered", async () => {
     const owner = await newUser(5000), other = await newUser(5000);
     const ep = await newEpisode(owner, plan([beat("b1")]));
