@@ -9,8 +9,8 @@ Branch: `studio-r2-r3` (from `revamp-v1`). Nothing is merged or deployed by the 
 |---|---|---|---|
 | A1 | done | 863b1a0 | Template library: 10 Remotion templates, catalog and props checks (`lib/engine/templates.ts`), dark/light/bold themes, template cards in the EDL, preview compositions |
 | A2 | done | 7e6d17c | Animated stills: `source: "still"` with `motion` (push in, pull out, pans, parallax); the image is planned as an asset (cast references or text, at the video's shape); parallax cut-out (mock-only until the model is confirmed); Remotion still layer; still motions preview |
-| A3 | done | (this commit) | Stock footage: Pexels then Pixabay search and scoring ported to a Worker-safe `lib/engine/stock.ts` (plain fetch), `beat.stock = { query, orientation }`, a new `stock` step before prepare that streams the chosen clip into R2, `STOCK_MODE=mock\|live` + `PEXELS_API_KEY`/`PIXABAY_API_KEY` engine settings, nothing found → animated still with a plan note, short clips loop in Remotion |
-| A4 | | | |
+| A3 | done | 25c586d | Stock footage: Pexels then Pixabay search and scoring ported to a Worker-safe `lib/engine/stock.ts` (plain fetch), `beat.stock = { query, orientation }`, a new `stock` step before prepare that streams the chosen clip into R2, `STOCK_MODE=mock\|live` + `PEXELS_API_KEY`/`PIXABAY_API_KEY` engine settings, nothing found → animated still with a plan note, short clips loop in Remotion |
+| A4 | done | (this commit) | Planner picks the clip type: `lib/engine/clip-types.ts` (format mix, Visuals wins, speaking faces are AI video, stock never shows the cast); story pass gets the types, rules and the graphics catalog and returns `clipType`, `stockQuery`, `motion`, `graphic` and a graphics theme; code turns scenes into still, stock and graphic clips; new formats Explainer and Motion graphics; new looks 2D cartoon, Storybook, Comic (D5); Visuals read from `style_lock.visuals` |
 | A5 | | | |
 | A6 | | | |
 | A7 | | | |
@@ -42,6 +42,12 @@ Branch: `studio-r2-r3` (from `revamp-v1`). Nothing is merged or deployed by the 
 - **A3 shape:** a clip of the wrong shape is never picked (cropping 16:9 into 9:16 loses most of it), Classic's rule kept strictly. Stock sound is muted (narration and music carry it). A clip shorter than its slot loops (Remotion `Loop`); a longer one is cut.
 - **A3 settings:** `STOCK_MODE=live` searches for real; with no key set it finds nothing, so stock clips become stills. Any other value (or none) is the mock: the fixture `clip.mp4`, 10 s.
 - **A3 credit line:** the plan keeps the clip's page, site and author (`stock.sourceUrl`, `provider`, `author`) for a later credits list; nothing shows it yet.
+- **A4 who decides:** the planner suggests a type per scene; code settles it (`settleClipType`): a scene with a dialogue line is always AI video; the user's Visuals choice limits the types (AI video / Animated stills / Graphics & stock); on Auto the format does (Drama, Clip: AI video; Narrated: stills, AI video, graphics; Explainer: stock, graphics; Motion graphics: graphics; Auto, Episode, Long film: any). A type outside what's allowed becomes the format's usual one.
+- **A4 stock and the cast:** a stock pick with cast in it becomes a still where stills are allowed (stock is someone else's footage); with Graphics & stock it stays stock and the cast is dropped from that clip.
+- **A4 rhythm without the model (mock planner):** Narrated: AI video for every third clip from the first, stills between; Explainer and Graphics & stock: a title graphic first, then stock and kinetic-text graphics in turn; Motion graphics: a title, then kinetic text of each part.
+- **A4 clip lengths:** AI video scenes next to each other are grouped into model-sized clips as before. A still or stock scene over 12 s is cut into pieces of about 8 s (each still piece gets the next camera move). Graphics are never cut. A lone AI scene shorter than the model's minimum, with no lines, becomes a still where stills are allowed, instead of being stretched.
+- **A4 Visuals storage:** the Create box's Visuals goes in `studio_projects.style_lock.visuals` (no schema change, like `format` and `music`); the planner reads it. The pill itself comes in A6.
+- **A4 new formats:** Explainer and Motion graphics are single videos (project format `clip`), with default music Inspirational and Action. Motion graphics is not forced silent; the preset (B1) asks for no voice.
 - **A1 tests:** pure R2a tests live in a new `tests/engine/clips.test.mjs`, added to `npm run test:studio-engine`.
 
 ## Things the owner must do

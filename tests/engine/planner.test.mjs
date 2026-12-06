@@ -19,6 +19,7 @@ async function test(name, fn) {
 const B = await loadScriptModule("lib/engine/brief.ts");
 const P = await loadScriptModule("lib/engine/planner.ts");
 const Pr = await loadScriptModule("lib/engine/prompting.ts");
+const Prs = await loadScriptModule("lib/engine/planner-prompts.ts");
 const SC = await loadScriptModule("lib/engine/script-check.ts");
 const G = await loadScriptModule("lib/llm/gemini.ts");
 const PE = await loadScriptModule("lib/engine/plan-episode.ts");
@@ -306,6 +307,107 @@ await test("a bad reply is retried once; two bad replies or an HTTP error fall b
   const r4 = await P.planEpisode({ ...base, mode: "idea", text: "x", targetSeconds: 30 }, G.scriptedLlm({ story: [story()], shots: ["{}", "{}"] }));
   assert.equal(r4.fallback, false);
   assert.deepEqual(r4.plan.beats.flatMap((b) => b.dialogue.map((d) => d.text)), ["Who's there?", "Tofu, you monster."]);
+});
+
+// ---------------------------------------------------------------- R2a · A4 clip types
+const typesOf = (plan) => plan.beats.map((b) => b.source);
+await test("clip types without the model: each format's own mix (mock planner)", async () => {
+  const run = (format, visuals, seconds = 60) => P.planEpisode({ ...base, format, ...(visuals ? { visuals } : {}), mode: "idea", text: "Why octopuses are so clever", targetSeconds: seconds }, null);
+  const drama = await run("drama");
+  assert.ok(typesOf(drama.plan).every((t) => t === "ai_video"));
+  const narrated = await run("narrated");
+  assert.ok(typesOf(narrated.plan).includes("still") && typesOf(narrated.plan).includes("ai_video"), typesOf(narrated.plan).join());
+  assert.ok(narrated.plan.beats.filter((b) => b.source === "still").every((b) => b.motion));
+  const explainer = await run("explainer");
+  assert.equal(explainer.plan.beats[0].source, "template");
+  assert.deepEqual(explainer.plan.beats[0].template, { id: "title", props: { text: "Why octopuses are so clever" } });
+  assert.ok(typesOf(explainer.plan).includes("stock"));
+  assert.ok(explainer.plan.beats.filter((b) => b.source === "stock").every((b) => b.stock && b.castIds.length === 0));
+  const motion = await run("motion", undefined, 30);
+  assert.ok(typesOf(motion.plan).every((t) => t === "template"), typesOf(motion.plan).join());
+  assert.equal(motion.plan.beats.reduce((a, b) => a + b.seconds, 0), 30, "graphics keep the length");
+  // The user's Visuals wins over the format.
+  assert.ok(typesOf((await run("drama", "stills")).plan).every((t) => t === "still"));
+  assert.ok(typesOf((await run("explainer", "ai_video")).plan).every((t) => t === "ai_video"));
+  assert.ok(typesOf((await run("narrated", "graphics")).plan).every((t) => t === "stock" || t === "template"));
+});
+
+const typed = (types, over = {}) => story({
+  narration: { voice: "narrator", person: "third", pronoun: "she", voiceStyle: "warm", castId: "" },
+  lines: [
+    { id: "L1", kind: "dialogue", speaker: "mia", text: "Who's there?", delivery: "whispered" },
+    { id: "L2", kind: "narration", speaker: "", text: "The flat was never quiet for long.", delivery: "" },
+    { id: "L3", kind: "narration", speaker: "", text: "Ninety percent of break-ins are cats.", delivery: "" },
+  ],
+  beats: [
+    { summary: "Mia wakes to a crash.", seconds: 8, placeId: "flat", castIds: ["mia"], lineIds: ["L1"], onScreenText: "", clipType: types[0] },
+    { summary: "Rain over the city.", seconds: 8, placeId: "flat", castIds: [], lineIds: ["L2"], onScreenText: "", clipType: types[1], stockQuery: "rainy city at night" },
+    { summary: "The numbers.", seconds: 6, placeId: "flat", castIds: [], lineIds: ["L3"], onScreenText: "", clipType: types[2], graphic: { id: "stat", props: { value: 90, suffix: "%", label: "of break-ins are cats" } } },
+    { summary: "Tofu on the counter.", seconds: 8, placeId: "flat", castIds: ["cat"], lineIds: [], onScreenText: "", clipType: types[3], motion: "parallax" },
+  ],
+  graphicsTheme: "bold", graphicsColor: "teal",
+  ...over,
+});
+
+await test("clip types from the model: kept where allowed; dialogue always AI video; stock never shows the cast", async () => {
+  const llm = llmWith(typed(["still", "stock", "graphic", "stock"]));
+  const r = await P.planEpisode({ ...base, format: "auto", mode: "idea", text: "A noise at night", targetSeconds: 30 }, llm);
+  assert.deepEqual(typesOf(r.plan), ["ai_video", "stock", "template", "still"], "a speaking beat is AI video; stock with the cat in it is a still");
+  const [talk, stock, graphic, still] = r.plan.beats;
+  assert.equal(talk.dialogue[0].text, "Who's there?");
+  assert.deepEqual(stock.stock, { query: "rainy city at night" });
+  assert.deepEqual([stock.dialogue, stock.narration], [[], "The flat was never quiet for long."]);
+  assert.deepEqual(graphic.template, { id: "stat", props: { value: 90, suffix: "%", label: "of break-ins are cats" } });
+  assert.deepEqual(r.plan.graphics, { theme: "bold", color: "teal" });
+  assert.deepEqual([still.motion, still.castIds], ["parallax", ["cat"]]);
+  assert.ok(still.frame, "a still keeps its frame (the picture)");
+  assert.ok(!still.shots && !still.mode && !stock.shots, "only AI clips have shots");
+  assert.match(talk.prompt, /Mia/);
+  assert.equal(still.prompt, "Tofu on the counter.");
+  // The story pass is told the types, the catalog and the rules; the shots pass gets each beat's type.
+  const [storyCall, shotsCall] = llm.calls;
+  assert.match(storyCall.system, /CLIP TYPES/);
+  assert.match(storyCall.system, /- bar_chart: /);
+  assert.match(storyCall.system, /needs "ai_video": still, stock and graphic beats carry narration only/);
+  assert.match(shotsCall.user, /"clipType":"stock"/);
+});
+
+await test("clip types: the format limits the model (Drama: AI video; Motion: graphics), Visuals wins, a bad graphic becomes a title card", async () => {
+  const drama = await P.planEpisode({ ...base, format: "drama", mode: "idea", text: "x", targetSeconds: 30 }, llmWith(typed(["still", "stock", "graphic", "still"])));
+  assert.ok(typesOf(drama.plan).every((t) => t === "ai_video"));
+  const stills = await P.planEpisode({ ...base, format: "drama", visuals: "stills", mode: "idea", text: "x", targetSeconds: 30 }, llmWith(typed(["ai_video", "ai_video", "ai_video", "ai_video"])));
+  assert.deepEqual(typesOf(stills.plan), ["ai_video", "still", "still", "still"], "only the speaking beat stays AI video");
+  const bad = typed(["graphic", "graphic", "graphic", "graphic"], {});
+  bad.beats[2].graphic = { id: "bar_chart", props: { bars: [{ label: "only one", value: 3 }] } };
+  const motion = await P.planEpisode({ ...base, format: "motion", mode: "idea", text: "x", targetSeconds: 30 }, llmWith(bad));
+  assert.deepEqual(typesOf(motion.plan), ["ai_video", "template", "template", "template"]);
+  assert.equal(motion.plan.beats[2].template.id, "title");
+  assert.ok(motion.plan.notes.some((n) => /Clip 3 became a title card: Bar chart: bars needs 2-6 items/.test(n)));
+  assert.equal(motion.plan.beats[1].template.id, "kinetic", "a graphic beat with no graphic gets kinetic text of its narration");
+  assert.equal(motion.plan.beats[1].template.props.text, "The flat was never quiet for long.");
+});
+
+await test("clip types: a long still scene is cut into pieces; a lone short AI scene with no lines becomes a still", async () => {
+  const long = story({
+    lines: [{ id: "L1", kind: "narration", speaker: "", text: "It began with the rain.", delivery: "" }],
+    narration: { voice: "narrator", person: "third", pronoun: "they", voiceStyle: "", castId: "" },
+    beats: [
+      { summary: "Rain on the window.", seconds: 20, placeId: "flat", castIds: [], lineIds: ["L1"], onScreenText: "", clipType: "still" },
+      { summary: "A glance.", seconds: 2, placeId: "flat", castIds: ["mia"], lineIds: [], onScreenText: "", clipType: "ai_video" },
+      { summary: "Graphic.", seconds: 8, placeId: "flat", castIds: [], lineIds: [], onScreenText: "", clipType: "graphic", graphic: { id: "quote", props: { text: "Rain is just the sky remembering." } } },
+    ],
+  });
+  const r = await P.planEpisode({ ...base, format: "narrated", mode: "idea", text: "x", targetSeconds: 30 }, llmWith(long));
+  assert.deepEqual(r.plan.beats.map((b) => `${b.source}:${b.seconds}`), ["still:7", "still:7", "still:6", "still:2", "template:8"], "the 2 s scene is shorter than any video model's clip");
+  assert.deepEqual(r.plan.beats.slice(0, 3).map((b) => b.motion), ["push-in", "pan-right", "pull-out"], "each piece moves differently");
+  assert.equal(r.plan.beats[0].narration, "It began with the rain.");
+  assert.equal(total(r.plan), 30);
+});
+
+await test("new looks: 2D cartoon, Storybook and Comic have a style; new formats have a music mood", () => {
+  for (const look of ["2d-cartoon", "storybook", "comic"]) assert.ok((Prs.LOOK_STYLES[look] ?? "").length > 20, look);
+  assert.equal(P.defaultMood("explainer"), "Inspirational");
+  assert.equal(P.defaultMood("motion"), "Action");
 });
 
 await test("prompting: reference tokens, FLUX.2 first frame JSON, cast portraits", () => {

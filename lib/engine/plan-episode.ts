@@ -28,6 +28,8 @@ type EpisodeBrief = {
   format: string;
   /** Create box music switch (style_lock.music); null = on. */
   music: number | null;
+  /** Create box Visuals (style_lock.visuals, R2a · D3); null = auto. */
+  visuals: string | null;
 };
 
 export type PlanSaved = Omit<PlanResult, "brief"> & { estimateCredits: number };
@@ -85,7 +87,8 @@ export async function planAndSaveEpisode(
     .prepare(
       `SELECT e.input_mode, e.input, e.target_seconds, e.status, e.tier, e.look, e.aspect, e.language, e.caption_style, e.number, e.project_id,
               COALESCE(json_extract(p.style_lock, '$.format'), p.format) AS format,
-              json_extract(p.style_lock, '$.music') AS music
+              json_extract(p.style_lock, '$.music') AS music,
+              json_extract(p.style_lock, '$.visuals') AS visuals
        FROM studio_episodes e JOIN studio_projects p ON p.id = e.project_id AND p.user_id = e.user_id
        WHERE e.id = ? AND e.user_id = ?`,
     )
@@ -124,6 +127,7 @@ export async function planAndSaveEpisode(
       tier: (TIERS.includes(ep.tier) ? ep.tier : "better") as EngineTier,
       ...(input.videoModel ? { videoModel: input.videoModel } : {}),
       captionStyle: ep.caption_style,
+      visuals: ep.visuals ?? "auto",
       ...(previous ? { previous } : {}),
     },
     deps.llm,

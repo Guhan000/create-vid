@@ -38,7 +38,9 @@ import {
   type PlanOverlay,
   type PlanPlace,
 } from "./plan";
+import { allowedTypes, fallbackGraphic, motionFor, settleClipType, type ClipType } from "./clip-types";
 import { composeVideoPrompt } from "./prompting";
+import { BOLD_COLORS, TEMPLATE_THEMES, type BoldColor, type TemplateTheme } from "./templates";
 import {
   LOOK_STYLES,
   MUSIC_MOODS,
@@ -63,6 +65,8 @@ export type PlanInput = {
   tier: EngineTier;
   videoModel?: VideoModelId;
   captionStyle: string;
+  /** What the clips are made of (R2a · D3): auto, ai_video, stills, graphics. */
+  visuals?: string;
   previous?: string;
 };
 
@@ -79,7 +83,20 @@ export type PlanResult = {
 
 // ------------------------------------------------------------------ internals
 type Line = { id: string; kind: "dialogue" | "narration"; speaker?: string; text: string; delivery?: string };
-type StoryBeat = { summary: string; seconds: number; placeId?: string; castIds: string[]; lineIds: string[]; onScreenText?: string; action?: string };
+type StoryBeat = {
+  summary: string;
+  seconds: number;
+  placeId?: string;
+  castIds: string[];
+  lineIds: string[];
+  onScreenText?: string;
+  action?: string;
+  /** The planner's pick (R2a · A4); code settles it against the format and the user's Visuals. */
+  clipType?: string;
+  stockQuery?: string;
+  motion?: string;
+  graphic?: { id: string; props: unknown };
+};
 type Story = {
   title: string;
   logline?: string;
@@ -93,6 +110,7 @@ type Story = {
   lines: Line[];
   beats: StoryBeat[];
   endCardText?: string;
+  graphics?: { theme: TemplateTheme; color?: BoldColor };
   analysis?: unknown;
 };
 type ShotDraft = { seconds: number; framing: string; camera: string; action: string; lineIds: string[] };
@@ -207,6 +225,10 @@ function readStory(raw: unknown, brief: Brief, s: PlannerSettings): Story {
     castIds: list(b.castIds).map((x) => mapCast(String(x))).filter((x): x is string => Boolean(x)),
     lineIds: list(b.lineIds).map((x) => lineIdMap.get(String(x).toLowerCase())).filter((x): x is string => Boolean(x)),
     ...(str(b.onScreenText) ? { onScreenText: str(b.onScreenText, 300) } : {}),
+    ...(str(b.clipType) ? { clipType: str(b.clipType, 20) } : {}),
+    ...(str(b.stockQuery) ? { stockQuery: str(b.stockQuery, 100) } : {}),
+    ...(str(b.motion) ? { motion: str(b.motion, 20) } : {}),
+    ...(isObj(b.graphic) && typeof b.graphic.id === "string" ? { graphic: { id: b.graphic.id, props: b.graphic.props } } : {}),
   }));
   if (!beats.length) throw new PlanError("story: no beats");
   if (brief.mode === "idea" && !lines.length && beats.every((b) => !b.summary)) throw new PlanError("story: empty");
@@ -221,6 +243,8 @@ function readStory(raw: unknown, brief: Brief, s: PlannerSettings): Story {
   };
   const a = isObj(raw.analysis) ? raw.analysis : undefined;
   const mood = matchMood(str(raw.musicMood));
+  const theme = TEMPLATE_THEMES.find((t) => t === str(raw.graphicsTheme));
+  const color = str(raw.graphicsColor) in BOLD_COLORS ? (str(raw.graphicsColor) as BoldColor) : undefined;
   return {
     title: str(raw.title, 120),
     ...(str(raw.logline) ? { logline: str(raw.logline, 500) } : {}),
@@ -234,6 +258,7 @@ function readStory(raw: unknown, brief: Brief, s: PlannerSettings): Story {
     lines,
     beats,
     ...(str(raw.endCardText) ? { endCardText: str(raw.endCardText, 200) } : {}),
+    ...(theme ? { graphics: { theme, ...(theme === "bold" ? { color: color ?? "blue" } : {}) } } : {}),
     ...(a ? { analysis: a } : {}),
   };
 }
@@ -272,6 +297,10 @@ function fixStoryBeats(story: Story, brief: Brief): StoryBeat[] {
         lineIds: sc.lineIds.filter((id) => spoken.has(id)),
         ...(m?.onScreenText ? { onScreenText: m.onScreenText } : {}),
         ...(action ? { action } : {}),
+        ...(m?.clipType ? { clipType: m.clipType } : {}),
+        ...(m?.stockQuery ? { stockQuery: m.stockQuery } : {}),
+        ...(m?.motion ? { motion: m.motion } : {}),
+        ...(m?.graphic ? { graphic: m.graphic } : {}),
       };
     });
   } else {
@@ -565,6 +594,7 @@ export function plannerSettings(input: PlanInput): PlannerSettings {
     modelMin: spec.minSeconds,
     modelMax: spec.maxSeconds,
     captionStyle: input.captionStyle,
+    visuals: input.visuals ?? "auto",
     ...(input.previous ? { previous: input.previous } : {}),
   };
 }
@@ -579,6 +609,8 @@ export function matchMood(text: string): (typeof MUSIC_MOODS)[number] | undefine
 
 /** The mood when the planner gave none (or none we know), by format. */
 export function defaultMood(format: string): (typeof MUSIC_MOODS)[number] {
+  if (format === "explainer") return "Inspirational";
+  if (format === "motion") return "Action";
   return format === "drama" ? "Dramatic" : "Cinematic";
 }
 
@@ -613,6 +645,9 @@ export async function planEpisode(input: PlanInput, llm: LlmClient | null): Prom
   if (!story) story = fallbackStory(brief, s);
   const beats = fixStoryBeats(story, brief);
   const seconds = storySeconds(story, beats, brief);
+  // Each scene's clip type: the planner's pick, settled against the format, the user's Visuals and who speaks.
+  const spokenIn = (b: StoryBeat) => b.lineIds.some((id) => story!.lines.find((l) => l.id === id)?.kind === "dialogue");
+  const types: ClipType[] = beats.map((b, i) => settleClipType(b.clipType, { format: input.format, visuals: s.visuals, index: i, hasDialogue: spokenIn(b), hasCast: b.castIds.length > 0 }));
 
   let drafts: BeatDraft[] | null = null;
   if (llm && !fallback) {
@@ -621,7 +656,7 @@ export async function planEpisode(input: PlanInput, llm: LlmClient | null): Prom
       cast: story.cast,
       places: story.places,
       lines: story.lines,
-      beats: beats.map((b, i) => ({ index: i, seconds: seconds[i], summary: b.summary, placeId: b.placeId, castIds: b.castIds, lineIds: b.lineIds, onScreenText: b.onScreenText })),
+      beats: beats.map((b, i) => ({ index: i, clipType: types[i], seconds: seconds[i], summary: b.summary, placeId: b.placeId, castIds: b.castIds, lineIds: b.lineIds, onScreenText: b.onScreenText })),
     };
     drafts = await askJson(
       llm,
@@ -644,7 +679,38 @@ export async function planEpisode(input: PlanInput, llm: LlmClient | null): Prom
       return shot;
     });
   });
-  const clips = groupClips(sceneShots, s.modelMin, s.modelMax, warnings);
+  // AI video scenes next to each other are grouped into clips the model can make; every other scene is its own clip.
+  const units: { type: ClipType; shots: Shot[] }[] = [];
+  let run: Shot[][] = [];
+  const stillOk = allowedTypes(input.format, s.visuals).includes("still");
+  const flush = () => {
+    if (!run.length) return;
+    const runSeconds = run.flat().reduce((a, sh) => a + sh.seconds, 0);
+    // Too short for the video model with nobody speaking: a still says it as well.
+    if (runSeconds < s.modelMin && stillOk && run.every((sc) => sc.every((sh) => !sh.lineIds.length))) {
+      for (const sc of run) units.push({ type: "still", shots: [{ ...sc[0], seconds: sc.reduce((a, sh) => a + sh.seconds, 0) }] });
+    } else {
+      for (const c of groupClips(run, s.modelMin, s.modelMax, warnings)) units.push({ type: "ai_video", shots: c });
+    }
+    run = [];
+  };
+  sceneShots.forEach((shots, i) => {
+    if (types[i] === "ai_video") {
+      run.push(shots);
+      return;
+    }
+    flush();
+    // A long still or stock scene is cut into pieces of about 8 s, so the picture keeps changing.
+    const total = shots.reduce((a, sh) => a + sh.seconds, 0);
+    const parts = types[i] !== "graphic" && total > 12 ? Math.ceil(total / 8) : 1;
+    let at = 0;
+    for (const len of apportion(total, new Array(parts).fill(1), new Array(parts).fill(1))) {
+      units.push({ type: types[i], shots: [{ ...shots[0], sceneAt: at, seconds: len, lineIds: [] }] });
+      at += len;
+    }
+  });
+  flush();
+  const clips = units.map((u) => u.shots);
   const clipsOfScene = beats.map((_, i) => clips.map((c, k) => (c.some((sh) => sh.scene === i) ? k : -1)).filter((k) => k >= 0));
   const model = VIDEO_MODELS[s.model];
   const mode = model.modes.includes("text") ? "text" : "frame";
@@ -663,12 +729,26 @@ export async function planEpisode(input: PlanInput, llm: LlmClient | null): Prom
     ...(story.musicMood ? { musicMood: story.musicMood } : {}),
     ...(story.endCardText ? { endCard: { text: story.endCardText } } : {}),
     narration: story.narration,
+    ...(story.graphics ? { graphics: story.graphics } : {}),
     ...(story.logline || story.hook || story.ending ? { story: { ...(story.logline ? { logline: story.logline } : {}), ...(story.hook ? { hook: story.hook } : {}), ...(story.ending ? { ending: story.ending } : {}) } } : {}),
     cast: story.cast,
     places: story.places,
   };
 
   const castIds = new Set(story.cast.map((c) => c.id));
+  /** A still, stock or graphic clip: no shots or dialogue; narration and overlays as for any clip. */
+  const otherBeat = (k: number, type: Exclude<ClipType, "ai_video">, clip: Shot[], scenesIn: number[], narration: string[], overlays: PlanOverlay[], frame: FrameSpec | undefined): PlanBeat => {
+    const scene = beats[clip[0].scene];
+    const seconds = clip.reduce((a, sh) => a + sh.seconds, 0);
+    const summary = [...new Set(scenesIn.map((i) => beats[i].summary).filter(Boolean))].join(" / ").slice(0, 900);
+    const base = { id: `b${k + 1}`, seconds, prompt: summary, summary, dialogue: [], ...(narration.length ? { narration: narration.join(" ") } : {}), ...(scene.placeId ? { placeId: scene.placeId } : {}) };
+    if (type === "still") {
+      return { ...base, source: "still", motion: motionFor(scene.motion, k), castIds: scene.castIds.filter((id) => castIds.has(id)), overlays, ...(frame ? { frame } : {}), ...(scenesIn.some((i) => drafts![i].sensitive) ? { sensitive: true } : {}) };
+    }
+    if (type === "stock") return { ...base, source: "stock", stock: { query: scene.stockQuery ?? "" }, castIds: [], overlays };
+    const graphic = scene.graphic ?? fallbackGraphic(k, { title: story!.title || brief.text.split(/[.!?\n]/)[0], summary: scene.summary, narration: narration.join(" ") });
+    return { ...base, source: "template", template: graphic as PlanBeat["template"], castIds: [], overlays: overlays.filter((o) => o.kind !== "title") };
+  };
   const planBeats: PlanBeat[] = clips.map((clip, k) => {
     const scenesIn = [...new Set(clip.map((sh) => sh.scene))];
     let t = 0;
@@ -716,9 +796,11 @@ export async function planEpisode(input: PlanInput, llm: LlmClient | null): Prom
     const endsOn = sceneEnds ? drafts![lastShot.scene].endsOn : undefined;
     // Continuous with the clip before: the rest of a split scene, or a scene the planner marks as the same moment in the same place.
     const prevLast = k > 0 ? clips[k - 1][clips[k - 1].length - 1] : null;
-    const chain = Boolean(prevLast && (clip[0].sceneAt > 0 || (d0.sameMoment && (beats[clip[0].scene].placeId ?? "") === (beats[prevLast.scene].placeId ?? ""))));
+    const chain = Boolean(prevLast && units[k].type === "ai_video" && units[k - 1].type === "ai_video" && (clip[0].sceneAt > 0 || (d0.sameMoment && (beats[clip[0].scene].placeId ?? "") === (beats[prevLast.scene].placeId ?? ""))));
     const speakers = dialogue.map((l) => l.speaker).filter((id) => castIds.has(id));
     const beatCast = [...new Set([...scenesIn.flatMap((i) => beats[i].castIds), ...speakers])].filter((id) => castIds.has(id));
+    const type = units[k].type;
+    if (type !== "ai_video") return otherBeat(k, type, clip, scenesIn, narration, overlays, frame);
     const beat: PlanBeat = {
       id: `b${k + 1}`,
       seconds: t,
@@ -756,7 +838,7 @@ export async function planEpisode(input: PlanInput, llm: LlmClient | null): Prom
     const earlier = planBeats.slice(0, k).findIndex((p) => (p.placeId ?? "") === (b.placeId ?? "") && (p.shots ?? []).some((sh) => ENTRANCE.test(sh.action)));
     if (earlier >= 0) warnings.push(`Clip ${k + 1} opens on an entrance, but clip ${earlier + 1} already showed one in the same place; check it on the Plan screen.`);
   });
-  for (const b of planBeats) b.prompt = composeVideoPrompt(s.model, { ...planBase, beats: planBeats }, b);
+  for (const b of planBeats) if (b.source === "ai_video") b.prompt = composeVideoPrompt(s.model, { ...planBase, beats: planBeats }, b);
 
   const plan = parseEpisodePlan({ ...planBase, notes: [...brief.notes, ...warnings], beats: planBeats });
   return { plan, brief, costUsd: Math.round(cost.usd * 1e6) / 1e6, fallback, ...(story.analysis ? { analysis: story.analysis } : {}), warnings };

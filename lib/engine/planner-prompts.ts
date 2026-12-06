@@ -12,7 +12,9 @@
  *    (lib/engine/prompting.ts); these passes write the content.
  */
 import type { Brief, ParsedScript } from "./brief";
+import { clipTypeRules } from "./clip-types";
 import { MODEL_WRITING_NOTES, SHOT_WRITING_RULES } from "./prompting";
+import { TEMPLATE_IDS, templateCatalogText } from "./templates";
 import type { VideoModelId } from "@/lib/providers/types";
 
 import { STUDIO_MUSIC_MOODS } from "@/lib/studio/catalog";
@@ -28,7 +30,13 @@ export const LOOK_STYLES: Record<string, string> = {
   documentary: "handheld documentary realism, natural available light, true-to-life color, observational framing",
   vhs: "1990s VHS home video, soft focus, color bleed, scan lines, date-stamp-free",
   claymation: "stop-motion claymation, handmade clay characters with fingerprints, miniature sets, warm practical light",
+  "2d-cartoon": "bold 2D cartoon animation, clean thick outlines, flat bright colors, simple shapes, big expressive faces",
+  storybook: "storybook illustration, soft watercolor and gouache textures, warm gentle palette, hand-painted picture-book feel",
+  comic: "comic book art, confident inked line work, halftone shading, bold flat colors, dramatic panel-like framing",
 };
+
+/** How a format reads in the instructions. */
+const FORMAT_NAMES: Record<string, string> = { auto: "short-form", motion: "motion graphics", film: "short film" };
 
 export type PlannerSettings = {
   format: string;
@@ -40,6 +48,8 @@ export type PlannerSettings = {
   modelMin: number;
   modelMax: number;
   captionStyle: string;
+  /** What the clips are made of: auto, ai_video, stills, graphics (R2a · D3). */
+  visuals: string;
   /** A previous episode's plan summary, for series. */
   previous?: string;
 };
@@ -151,11 +161,22 @@ export const STORY_SCHEMA = {
           castIds: { type: "array", items: { type: "string" } },
           lineIds: { type: "array", items: { type: "string" }, description: "The lines spoken in this beat, in order." },
           onScreenText: { type: "string", description: "Words the viewer must read here (a text message, a sign), exactly as the brief writes them; else empty." },
+          clipType: { type: "string", enum: ["ai_video", "still", "stock", "graphic"] },
+          stockQuery: { type: "string", description: "stock only: 2-5 plain words to search footage with; else empty." },
+          motion: { type: "string", enum: ["push-in", "pull-out", "pan-left", "pan-right", "parallax", "none"], description: "still only: the camera move." },
+          graphic: {
+            type: "object",
+            description: "graphic only: { id, props } from the GRAPHICS list.",
+            properties: { id: { type: "string", enum: [...TEMPLATE_IDS] }, props: { type: "object" } },
+            required: ["id", "props"],
+          },
         },
-        required: ["summary", "seconds", "placeId", "castIds", "lineIds", "onScreenText"],
+        required: ["summary", "seconds", "placeId", "castIds", "lineIds", "onScreenText", "clipType"],
       },
     },
     endCardText: { type: "string", description: "Only when the brief asks for closing text; else empty." },
+    graphicsTheme: { type: "string", enum: ["dark", "light", "bold"] },
+    graphicsColor: { type: "string", enum: ["red", "blue", "green", "purple", "orange", "pink", "teal"] },
   },
   required: ["analysis", "title", "logline", "look", "musicMood", "narration", "cast", "places", "lines", "beats", "endCardText"],
 } as const;
@@ -164,7 +185,7 @@ export function storySystem(brief: Brief, s: PlannerSettings): string {
   const rules = userRules(brief);
   const look = LOOK_STYLES[s.look];
   return [
-    `You are the head writer of a ${s.aspect} ${s.format === "auto" ? "short-form" : s.format} video for social platforms: a story that stops the scroll and gets watched to the end. ${SAFETY}`,
+    `You are the head writer of a ${s.aspect} ${FORMAT_NAMES[s.format] ?? s.format} video for social platforms: a story that stops the scroll and gets watched to the end. ${SAFETY}`,
     rules.length
       ? `THE USER'S RULES COME FIRST. Keep every one of these exactly, even where you would choose differently:\n- ${rules.join("\n- ")}`
       : "The brief states no timing, scene count or narration angle: those are your decisions.",
@@ -192,6 +213,7 @@ export function storySystem(brief: Brief, s: PlannerSettings): string {
     "places: as few as the story needs (one place per 20-30 seconds at most); every extra place is harder to keep consistent.",
     `look: ${look ? `the user chose this style, use it: "${look}".` : "pick the style that fits the brief best (photoreal cinematic unless the brief suggests otherwise)."}`,
     "Never put production notes (camera, music, subtitles, aspect ratio, durations) inside summaries or lines.",
+    clipTypeRules(s.format, s.visuals, templateCatalogText(s.format)),
     s.previous ? `SERIES: this continues an earlier episode; keep its cast, looks, voices, world and tone, and tell a new complete story. Earlier episode: ${s.previous}` : "",
   ].filter(Boolean).join("\n\n");
 }
@@ -293,6 +315,7 @@ export function shotsSystem(brief: Brief, s: PlannerSettings, look: string): str
     `frame: the beat's first frame, rich and specific but with ONE clear focus (at most 2 people described in detail; others briefly in the background). Concrete colors, materials, light sources, time of day; a real lens (24-85mm) and focus target. Expressions fit the moment. It must match the look exactly: "${look}". The composition suits a ${s.aspect} frame.`,
     "overlays: only for words the viewer must read (a text message, a counter, a title the brief asks for), timed in seconds from the beat's start. Phone and chat overlays carry the message text. Never repeat dialogue as an overlay.",
     "Keep each place, outfit and important object identical in every beat. Say counts in words (\"ten skeletons\").",
+    "Each beat has a clipType. \"ai_video\" beats get full shots. A \"still\" beat is one picture: write one shot for its camera move and make its frame especially rich (it is the whole picture). \"stock\" and \"graphic\" beats need one simple shot and no overlays; their frame can be brief.",
   ].join("\n\n");
 }
 

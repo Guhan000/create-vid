@@ -31,6 +31,8 @@ export const STUDIO_FORMATS = [
   { id: "clip", label: "Clip" },
   { id: "drama", label: "Drama" },
   { id: "narrated", label: "Narrated" },
+  { id: "explainer", label: "Explainer" },
+  { id: "motion", label: "Motion graphics" },
   { id: "episode", label: "Episode" },
   { id: "film", label: "Long film" },
 ] as const;
@@ -46,8 +48,25 @@ export const STUDIO_LOOKS = [
   { id: "documentary", label: "Documentary" },
   { id: "vhs", label: "Retro VHS" },
   { id: "claymation", label: "Claymation" },
+  { id: "2d-cartoon", label: "2D cartoon" },
+  { id: "storybook", label: "Storybook" },
+  { id: "comic", label: "Comic" },
 ] as const;
 export type StudioLook = (typeof STUDIO_LOOKS)[number]["id"];
+
+/**
+ * What the clips are made of (R2a · D3). On Auto the planner picks per clip
+ * (drama and characters: AI video; narration and explainers: a mix). The
+ * user's choice wins over the format's own mix, except that a clip where
+ * someone speaks a line is always AI video.
+ */
+export const STUDIO_VISUALS = [
+  { id: "auto", label: "Auto", hint: "Picked for each clip" },
+  { id: "ai_video", label: "AI video", hint: "Every clip made by the video model" },
+  { id: "stills", label: "Animated stills", hint: "Pictures with camera moves, cheaper" },
+  { id: "graphics", label: "Graphics & stock", hint: "Text, charts and real footage, cheapest" },
+] as const;
+export type StudioVisuals = (typeof STUDIO_VISUALS)[number]["id"];
 
 export const STUDIO_LENGTHS = [
   { id: "15", label: "15s" },

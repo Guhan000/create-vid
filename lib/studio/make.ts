@@ -6,7 +6,7 @@
  */
 import { parseEpisodePlan, type EpisodePlan } from "@/lib/engine/plan";
 import type { StudioAspect, StudioFormat, StudioLength, StudioLook, StudioTier } from "./catalog";
-import { lengthSeconds, STUDIO_CAPTIONS, STUDIO_TIERS, tierUnlocked, type StudioCaption } from "./catalog";
+import { lengthSeconds, STUDIO_CAPTIONS, STUDIO_FORMATS, STUDIO_LOOKS, STUDIO_TIERS, tierUnlocked, type StudioCaption } from "./catalog";
 
 // ------------------------------------------------------------------ create
 
@@ -26,8 +26,8 @@ export type CreateBrief = {
 };
 
 export const MAX_INPUT_CHARS = { idea: 2000, script: 20000 } as const;
-const FORMATS: StudioFormat[] = ["auto", "clip", "drama", "narrated", "episode", "film"];
-const LOOKS: StudioLook[] = ["auto", "cinematic", "3d-animated", "anime", "noir", "documentary", "vhs", "claymation"];
+const FORMATS: StudioFormat[] = STUDIO_FORMATS.map((f) => f.id);
+const LOOKS: StudioLook[] = STUDIO_LOOKS.map((l) => l.id);
 const LENGTHS: StudioLength[] = ["15", "30", "60", "90", "long"];
 const ASPECTS: StudioAspect[] = ["9:16", "16:9", "1:1", "4:5"];
 const TIERS: StudioTier[] = ["good", "better", "best"];

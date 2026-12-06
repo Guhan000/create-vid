@@ -6,6 +6,7 @@ import { motion, useReducedMotion } from "motion/react";
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import {
   CaretDown,
+  ChartBar,
   Check,
   CircleNotch,
   Coins,
@@ -25,6 +26,7 @@ import {
   Package,
   Palette,
   PawPrint,
+  Presentation,
   Question,
   Sparkle,
   StarFour,
@@ -66,7 +68,7 @@ const IDEAS: Record<StudioEntry, string[]> = {
 };
 
 const ENTRY_ICONS: Record<StudioEntry, Icon> = { anything: Sparkle, presets: MagicWand, series: FilmSlate };
-const FORMAT_ICONS: Record<StudioFormat, Icon> = { auto: Sparkle, clip: VideoCamera, drama: MaskHappy, narrated: MicrophoneStage, episode: TelevisionSimple, film: FilmStrip };
+const FORMAT_ICONS: Record<StudioFormat, Icon> = { auto: Sparkle, clip: VideoCamera, drama: MaskHappy, narrated: MicrophoneStage, explainer: Presentation, motion: ChartBar, episode: TelevisionSimple, film: FilmStrip };
 const TIER_ICONS: Record<StudioTier, Icon> = { good: Lightning, better: StarFour, best: Crown };
 const MAX_REFS = 4;
 
