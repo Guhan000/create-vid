@@ -131,6 +131,41 @@ await test("idea: two passes → valid plan, exact length, lines in order, promp
   assert.equal(r.plan.beats[0].frame.camera.lens, "35mm");
 });
 
+await test("continuity: each clip opens where the last one ended; a repeated entrance is flagged; the rules reach the model", async () => {
+  const states = ["Mia bolts upright in bed, phone in hand", "Mia still in the bedroom doorway, phone torch on", "Mia at the kitchen door, Tofu on the counter"];
+  const shots = (req) => {
+    const r = shotsFor(req);
+    r.beats.forEach((b, i) => {
+      b.startsFrom = states[i];
+      b.endsOn = states[i + 1] ?? "Mia laughing, Tofu in her arms";
+      if (i === 2) b.shots[0].action = "Mia enters the kitchen and opens the door";
+      if (i === 1) b.shots[1].action = "She walks into the hallway";
+    });
+    return r;
+  };
+  const llm = llmWith(story(), shots);
+  for (const tier of ["best", "better", "good"]) {
+    const r = await P.planEpisode({ ...base, tier, mode: "idea", text: "a girl hears a noise at night", targetSeconds: 30 }, llmWith(story(), shots));
+    assert.deepEqual(r.plan.beats.map((b) => b.continuity?.startsFrom), states, tier);
+    assert.match(r.plan.beats[0].prompt, /At 0 s, already mid-action: Mia bolts upright in bed, phone in hand\./, tier);
+    assert.match(r.plan.beats[1].prompt, /Continues straight on from the previous clip; at 0 s: Mia still in the bedroom doorway, phone torch on\./, tier);
+    assert.match(r.plan.beats[1].prompt, /no wounds, blood or restraints unless/i, tier);
+    assert.ok(r.warnings.some((w) => /Clip 3 opens on an entrance, but clip 2 already showed one/.test(w)), tier);
+  }
+  const r = await P.planEpisode({ ...base, mode: "idea", text: "x", targetSeconds: 30 }, llm);
+  assert.equal(r.plan.beats[1].continuity.endsOn, "Mia at the kitchen door, Tofu on the counter");
+  const shotsCall = llm.calls.find((c) => c.task === "shots");
+  assert.match(shotsCall.system, /OPENING: beat 0's first shot shows the main subject mid-action/);
+  assert.match(shotsCall.system, /CONTINUITY: the beats play back to back/);
+  assert.match(shotsCall.system, /never add an injury, gore, restraint or weapon/);
+  assert.deepEqual(shotsCall.schema.properties.beats.items.required.slice(-2), ["startsFrom", "endsOn"]);
+  const ff = JSON.parse((await loadScriptModule("lib/engine/prompting.ts")).firstFramePrompt(r.plan, r.plan.beats[1]));
+  assert.equal(ff.moment, "Mia still in the bedroom doorway, phone torch on");
+  // An old plan without continuity still parses and prompts as before.
+  const old = (await loadScriptModule("lib/engine/plan.ts")).parseEpisodePlan({ ...r.plan, beats: r.plan.beats.map(({ continuity, ...b }) => b) });
+  assert.equal(old.beats[0].continuity, undefined);
+});
+
 await test("same plan, each model's syntax: MAGI-2 and Pruna", async () => {
   const magi = await P.planEpisode({ ...base, tier: "better", mode: "idea", text: "x", targetSeconds: 30 }, llmWith(story()));
   const m = magi.plan.beats[0].prompt;

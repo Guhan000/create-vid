@@ -56,6 +56,7 @@ export const SHOT_WRITING_RULES = [
   "Write actions as what the camera sees (strong verbs, body language, objects), not feelings or backstory. No static talking heads: people move, react, handle things.",
   "Never rely on readable text in the picture (signs, screens, letters): words the viewer must read go in overlays and are added in editing.",
   "Name the visual style the same way in every beat; never mix styles.",
+  "Every visible detail (props, wounds, blood, restraints, weapons, costumes) comes from the story: never add an injury, gore, restraint or weapon the story doesn't call for.",
   "Sound: the clip's ambience and effects with their causes (\"rain on the tin roof, a door slam as she leaves\"). Never music (the music bed is added in editing).",
 ].join("\n");
 
@@ -119,6 +120,14 @@ function linesIn(beat: PlanBeat, shot: number, shotCount: number): PlanLine[] {
 
 const lineLanguage = (plan: EpisodePlan, l: PlanLine) => l.language ?? plan.language;
 
+/** Where the clip opens, so clips follow on from each other (no repeated entrances). */
+function openingLine(plan: EpisodePlan, beat: PlanBeat): string | null {
+  const from = beat.continuity?.startsFrom?.trim();
+  if (!from) return null;
+  const k = plan.beats.findIndex((b) => b.id === beat.id);
+  return k > 0 ? sentence(`Continues straight on from the previous clip; at 0 s: ${from.replace(/[.\s]+$/, "")}`) : sentence(`At 0 s, already mid-action: ${from.replace(/[.\s]+$/, "")}`);
+}
+
 // ---------------------------------------------------------------- Seedance
 function seedancePrompt(plan: EpisodePlan, beat: PlanBeat): string {
   const cast = castOf(plan, beat);
@@ -133,6 +142,8 @@ function seedancePrompt(plan: EpisodePlan, beat: PlanBeat): string {
     }
   }
   if (place?.look) out.push(sentence(`Setting: ${place.look}`));
+  const opening = openingLine(plan, beat);
+  if (opening) out.push(opening);
   shots.forEach((sh, i) => {
     const head = i === 0 ? `Shot 1 (${fmt(sh.at)}-${fmt(sh.until)} s)` : `Cut to Shot ${i + 1} (${fmt(sh.at)}-${fmt(sh.until)} s)`;
     const parts = [`${head}: ${[sh.framing, sh.camera].filter(Boolean).join(", ")}${sh.framing || sh.camera ? ". " : ""}${sentence(sh.action)}`];
@@ -150,6 +161,7 @@ function seedancePrompt(plan: EpisodePlan, beat: PlanBeat): string {
     cast.length ? "each character appears only once: characters with completely identical appearance, clothing and accessories are prohibited" : "",
     cast.length ? "keep every face, hairstyle, outfit and body proportion identical in every shot" : "",
     "natural anatomy and physics with no morphing, extra fingers or limbs, and no flicker",
+    "no wounds, blood or restraints unless the shots above describe them",
     "no background music",
   ].filter(Boolean);
   out.push(sentence(constraints.join("; ").replace(/^./, (c) => c.toUpperCase())));
@@ -175,6 +187,8 @@ function magiPrompt(plan: EpisodePlan, beat: PlanBeat): string {
       out.push(sentence(`The same ${c.name} in every shot: ${[c.look, ref ? `as in ${ref}` : "", voice ? `with the voice heard in ${voice}` : ""].filter(Boolean).join(", ")}`));
     }
   }
+  const opening = openingLine(plan, beat);
+  if (opening) out.push(opening);
   shots.forEach((sh, i) => {
     const parts = [`Shot ${i + 1}, ${fmt(sh.at)}-${fmt(sh.until)} s: ${[sh.framing, sh.camera].filter(Boolean).join(", ")}${sh.framing || sh.camera ? " as " : ""}${sentence(sh.action.replace(/^./, (c) => (sh.framing || sh.camera ? c.toLowerCase() : c)))}`];
     for (const l of linesIn(beat, i, shots.length)) {
@@ -186,7 +200,7 @@ function magiPrompt(plan: EpisodePlan, beat: PlanBeat): string {
   });
   out.push(sentence(`Audio: ${beat.sound ? `only live sound cut to the picture: ${beat.sound.trim().replace(/[.\s]+$/, "")}` : "only natural live sound"}`));
   out.push(beat.dialogue.length ? "Only one person speaks at a time." : "No voices.");
-  out.push("No music, no subtitles, no captions, no logos, no watermarks, no readable text. Natural anatomy, no morphing.");
+  out.push("No music, no subtitles, no captions, no logos, no watermarks, no readable text. Natural anatomy, no morphing. No wounds, blood or restraints unless a shot above describes them.");
   return out.join("\n");
 }
 
@@ -195,6 +209,8 @@ function prunaPrompt(plan: EpisodePlan, beat: PlanBeat): string {
   const cast = castOf(plan, beat);
   const shots = shotsOf(beat);
   const out: string[] = ["Use the provided image as the exact first frame.", sentence(plan.look)];
+  const opening = openingLine(plan, beat);
+  if (opening) out.push(opening);
   shots.forEach((sh, i) => {
     if (i > 0) out.push(`HARD CUT at ${sh.at.toFixed(2)} seconds.`);
     const parts = [`[Shot ${i + 1}] ${sh.at.toFixed(2)}–${sh.until.toFixed(2)} seconds: ${sentence(sh.action)}`];
@@ -206,7 +222,7 @@ function prunaPrompt(plan: EpisodePlan, beat: PlanBeat): string {
   });
   if (cast.length) out.push(sentence(`Visual consistency: ${cast.map((c) => (c.look ? `${c.name} (${c.look})` : c.name)).join("; ")} stay${cast.length === 1 ? "s" : ""} identical in every shot`));
   out.push(sentence(`Sound design: ${beat.sound?.trim() || "natural ambience of the scene"}. Music: none`));
-  out.push("Constraints: no subtitles, captions, on-screen text, logos or watermarks; no duplicated characters; natural anatomy without morphing.");
+  out.push("Constraints: no subtitles, captions, on-screen text, logos or watermarks; no duplicated characters; natural anatomy without morphing; no wounds, blood or restraints unless a shot above describes them.");
   return out.join("\n");
 }
 
@@ -242,6 +258,7 @@ export function firstFramePrompt(plan: EpisodePlan, beat: PlanBeat, refs: string
   }));
   const json = {
     scene: f?.scene ?? beat.summary ?? shotsOf(beat)[0].action,
+    ...(beat.continuity?.startsFrom ? { moment: beat.continuity.startsFrom } : {}),
     subjects,
     style: `${plan.look}; ultra-detailed, razor-sharp focus, rich color, clean unbranded surfaces with blank signage, natural anatomy`,
     ...(f?.palette ? { color_palette: f.palette } : {}),

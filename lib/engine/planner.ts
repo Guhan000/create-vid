@@ -96,7 +96,10 @@ type Story = {
   analysis?: unknown;
 };
 type ShotDraft = { seconds: number; framing: string; camera: string; action: string; lineIds: string[] };
-type BeatDraft = { shots: ShotDraft[]; sound?: string; frame?: FrameSpec; overlays: PlanOverlay[]; sensitive: boolean };
+type BeatDraft = { shots: ShotDraft[]; sound?: string; frame?: FrameSpec; overlays: PlanOverlay[]; sensitive: boolean; startsFrom?: string; endsOn?: string };
+
+/** Actions that should happen once: a clip that opens on one again likely repeats the previous clip. */
+const ENTRANCE = /\b(enter(s|ing)?|walk(s|ing)? (in|into|through)|come(s)? in|step(s|ping)? (in|into|inside)|open(s|ing)? the door|arriv(es|ing)|burst(s|ing)? in)\b/i;
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -379,6 +382,8 @@ function readShots(raw: unknown, count: number): BeatDraft[] {
         until: Math.max(0, Number(o.until) || 0),
       })),
       sensitive: b.sensitive === true,
+      ...(str(b.startsFrom) ? { startsFrom: str(b.startsFrom, 500) } : {}),
+      ...(str(b.endsOn) ? { endsOn: str(b.endsOn, 500) } : {}),
     };
   });
   if (out.filter(Boolean).length < Math.ceil(count / 2)) throw new PlanError("shots: most beats missing");
@@ -703,6 +708,11 @@ export async function planEpisode(input: PlanInput, llm: LlmClient | null): Prom
     }
     const d0 = drafts![clip[0].scene];
     const frame = d0.frame ? (clip[0].sceneAt === 0 ? d0.frame : { ...d0.frame, scene: clip[0].action }) : undefined;
+    // Where the clip starts and ends: the scene's own words when the clip starts or ends with the scene.
+    const lastShot = clip[clip.length - 1];
+    const sceneEnds = lastShot.sceneAt + lastShot.seconds >= sceneShots[lastShot.scene].reduce((a, x) => a + x.seconds, 0) - 0.01;
+    const startsFrom = clip[0].sceneAt === 0 ? d0.startsFrom : undefined;
+    const endsOn = sceneEnds ? drafts![lastShot.scene].endsOn : undefined;
     const speakers = dialogue.map((l) => l.speaker).filter((id) => castIds.has(id));
     const beatCast = [...new Set([...scenesIn.flatMap((i) => beats[i].castIds), ...speakers])].filter((id) => castIds.has(id));
     const beat: PlanBeat = {
@@ -721,6 +731,7 @@ export async function planEpisode(input: PlanInput, llm: LlmClient | null): Prom
       ...(narration.length ? { narration: narration.join(" ") } : {}),
       overlays,
       ...(scenesIn.some((i) => drafts![i].sensitive) ? { sensitive: true } : {}),
+      ...(startsFrom || endsOn ? { continuity: { ...(startsFrom ? { startsFrom } : {}), ...(endsOn ? { endsOn } : {}) } } : {}),
     };
     const speech = dialogue.reduce((a, l) => a + speechSeconds(l.text, "dialogue"), 0);
     if (speech > t - 0.5) warnings.push(`Clip ${k + 1} (${t} s) has about ${Math.round(speech)} s of dialogue; every line is kept, but it may feel rushed.`);
@@ -734,6 +745,13 @@ export async function planEpisode(input: PlanInput, llm: LlmClient | null): Prom
     const narrationSeconds = speechSeconds(narrationText, "narration");
     if (narrationSeconds > planBase.targetSeconds * 1.05) warnings.push(`The narration needs about ${Math.round(narrationSeconds)} s, more than the ${planBase.targetSeconds} s video; every line is kept.`);
   }
+  // A clip that opens on an entrance after an earlier clip in the same place already showed one.
+  planBeats.forEach((b, k) => {
+    const first = b.shots?.[0]?.action ?? "";
+    if (k === 0 || !ENTRANCE.test(first)) return;
+    const earlier = planBeats.slice(0, k).findIndex((p) => (p.placeId ?? "") === (b.placeId ?? "") && (p.shots ?? []).some((sh) => ENTRANCE.test(sh.action)));
+    if (earlier >= 0) warnings.push(`Clip ${k + 1} opens on an entrance, but clip ${earlier + 1} already showed one in the same place; check it on the Plan screen.`);
+  });
   for (const b of planBeats) b.prompt = composeVideoPrompt(s.model, { ...planBase, beats: planBeats }, b);
 
   const plan = parseEpisodePlan({ ...planBase, notes: [...brief.notes, ...warnings], beats: planBeats });

@@ -80,6 +80,8 @@ export type PlanBeat = {
   /** Real person or franchise character (never routed to Loopling). */
   sensitive?: boolean;
   transitionOut?: string;
+  /** Where everyone is at the clip's first and last second, so clips follow on from each other. */
+  continuity?: { startsFrom?: string; endsOn?: string };
 };
 
 export type PlanCast = {
@@ -163,6 +165,15 @@ export const ENGINE_TIERS: Record<EngineTier, { models: { id: VideoModelId; reso
 export function tierModel(plan: Pick<EpisodePlan, "tier" | "videoModel">): { id: VideoModelId; resolution: string } {
   const models = ENGINE_TIERS[plan.tier].models;
   return models.find((m) => m.id === plan.videoModel) ?? models[0];
+}
+
+function continuityOf(raw: unknown): PlanBeat["continuity"] | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const o = raw as Record<string, unknown>;
+  const pick = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim().slice(0, 500) : undefined);
+  const startsFrom = pick(o.startsFrom);
+  const endsOn = pick(o.endsOn);
+  return startsFrom || endsOn ? { ...(startsFrom ? { startsFrom } : {}), ...(endsOn ? { endsOn } : {}) } : undefined;
 }
 
 export class PlanError extends Error {
@@ -278,6 +289,7 @@ function parseBeat(raw: unknown, i: number, castIds: Set<string>, model: VideoMo
     ...(refs ? { refs } : {}),
     ...(raw.sensitive === true ? { sensitive: true } : {}),
     ...(typeof raw.transitionOut === "string" ? { transitionOut: raw.transitionOut } : {}),
+    ...(continuityOf(raw.continuity) ? { continuity: continuityOf(raw.continuity) } : {}),
   };
 }
 
