@@ -8,6 +8,7 @@ import { Captions } from "./captions";
 import { BODY_FONT, DISPLAY_FONT } from "./fonts";
 import { Card, Overlay } from "./overlays";
 import { PALETTE } from "./palette";
+import { TemplateCard } from "./templates";
 
 export type StudioEpisodeProps = { edl: Edl };
 
@@ -100,7 +101,11 @@ export const StudioEpisode: React.FC<StudioEpisodeProps> = ({ edl }) => {
         })}
       {edl.cards.map((card) => (
         <Sequence key={card.id} from={f(card.from)} durationInFrames={Math.max(1, f(card.seconds))} name={`card ${card.id}`}>
-          <Card card={card} durationFrames={Math.max(1, f(card.seconds))} />
+          {card.kind === "template" && card.template ? (
+            <TemplateCard template={card.template} durationFrames={Math.max(1, f(card.seconds))} />
+          ) : (
+            <Card card={card} durationFrames={Math.max(1, f(card.seconds))} />
+          )}
         </Sequence>
       ))}
       {edl.overlays.map((o) => (

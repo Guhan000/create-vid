@@ -11,7 +11,8 @@ import { Composition } from "remotion";
 import { MainVideo } from "./MainVideo";
 import { EDL_FPS, STUDIO_COMPOSITION_ID, type EdlAspect } from "../lib/engine/edl-types";
 import { StudioEpisode, type StudioEpisodeProps } from "./studio/StudioEpisode";
-import { fixtureEdl } from "./studio/fixture";
+import { fixtureEdl, templateEdl } from "./studio/fixture";
+import { TEMPLATE_IDS } from "../lib/engine/templates";
 
 const studioMetadata = ({ props }: { props: StudioEpisodeProps }) => ({
   width: props.edl.width,
@@ -77,6 +78,43 @@ export const RemotionRoot: React.FC = () => {
           calculateMetadata={studioMetadata}
         />
       ))}
+      {/* Template library (R2a · A1): each template with sample props, then all ten in the light and bold themes. */}
+      {TEMPLATE_IDS.map((id) => (
+        <Composition
+          key={id}
+          id={`StudioTemplate-${id.replace(/_/g, "-")}`}
+          component={StudioEpisode}
+          fps={EDL_FPS}
+          width={1080}
+          height={1920}
+          durationInFrames={30}
+          defaultProps={{ edl: templateEdl([id]) }}
+          calculateMetadata={studioMetadata}
+        />
+      ))}
+      {(["dark", "light", "bold"] as const).map((theme) => (
+        <Composition
+          key={theme}
+          id={`StudioTemplates-all-${theme}`}
+          component={StudioEpisode}
+          fps={EDL_FPS}
+          width={1080}
+          height={1920}
+          durationInFrames={30}
+          defaultProps={{ edl: templateEdl("all", "9:16", theme, "purple") }}
+          calculateMetadata={studioMetadata}
+        />
+      ))}
+      <Composition
+        id="StudioTemplates-all-16x9"
+        component={StudioEpisode}
+        fps={EDL_FPS}
+        width={1920}
+        height={1080}
+        durationInFrames={30}
+        defaultProps={{ edl: templateEdl("all", "16:9") }}
+        calculateMetadata={studioMetadata}
+      />
     </>
   );
 };

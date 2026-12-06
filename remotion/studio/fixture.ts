@@ -4,7 +4,8 @@
 // ("static:studio-fixture/…"); without, beats draw placeholder cards.
 import { buildEdl } from "../../lib/engine/edl";
 import type { Edl, EdlAspect, EdlCaptionStyle } from "../../lib/engine/edl-types";
-import type { EpisodePlan } from "../../lib/engine/plan";
+import type { EpisodePlan, PlanBeat } from "../../lib/engine/plan";
+import { TEMPLATE_IDS, TEMPLATE_SAMPLES, TEMPLATES, type BoldColor, type PlanTemplate, type TemplateId, type TemplateTheme } from "../../lib/engine/templates";
 
 const words = (text: string, start: number, perWord = 0.36) =>
   text.split(/\s+/).map((w, i) => ({ text: w, start: Math.round((start + i * perWord) * 1000) / 1000, end: Math.round((start + i * perWord + perWord * 0.9) * 1000) / 1000 }));
@@ -84,4 +85,38 @@ export function fixtureEdl(aspect: EdlAspect, opts: { media?: boolean; captions?
   });
   // Without media files there is nothing to play: keep the timing and captions, drop the audio.
   return m ? edl : { ...edl, audio: [] };
+}
+
+/**
+ * Template previews (R2a · A1): one template with its sample props, or all
+ * ten back to back, in a theme. Seen in `npm run remotion:studio`, no Lambda.
+ */
+export function templateEdl(ids: TemplateId[] | "all", aspect: EdlAspect = "9:16", theme: TemplateTheme = "dark", color: BoldColor = "blue"): Edl {
+  const list = ids === "all" ? TEMPLATE_IDS : ids;
+  const beats: PlanBeat[] = list.map((id) => ({
+    id: `t-${id}`.replace(/_/g, "-"),
+    seconds: Math.min(TEMPLATES[id].maxSeconds, Math.max(TEMPLATES[id].minSeconds, 5)),
+    source: "template",
+    prompt: "",
+    castIds: [],
+    dialogue: [],
+    overlays: [],
+    template: { id, props: TEMPLATE_SAMPLES[id] } as PlanTemplate,
+  }));
+  const plan: EpisodePlan = {
+    version: 1,
+    title: "Templates",
+    format: "motion",
+    look: "graphics",
+    aspect,
+    language: "en",
+    targetSeconds: beats.reduce((a, b) => a + b.seconds, 0),
+    tier: "good",
+    captionStyle: "none",
+    graphics: { theme, ...(theme === "bold" ? { color } : {}) },
+    cast: [],
+    places: [],
+    beats,
+  };
+  return buildEdl(plan, { clips: {}, narration: {}, voices: {}, sfx: {}, dialogue: {} });
 }

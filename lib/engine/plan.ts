@@ -6,6 +6,7 @@
  */
 import { VIDEO_MODELS } from "@/lib/providers/catalog";
 import type { Aspect, VideoMode, VideoModelId } from "@/lib/providers/types";
+import { BOLD_COLORS, checkTemplate, TEMPLATE_THEMES, type BoldColor, type PlanTemplate, type TemplateTheme } from "./templates";
 
 export type EngineTier = "good" | "better" | "best";
 export type BeatSource = "ai_video" | "stock" | "template" | "still";
@@ -75,6 +76,8 @@ export type PlanBeat = {
   dialogue: PlanLine[];
   narration?: string;
   overlays: PlanOverlay[];
+  /** template beats (R2a · A1): the graphic and its words and numbers. Older plans have none (a title card from the overlay). */
+  template?: PlanTemplate;
   /** R2 keys (studio/…) or https URLs. */
   refs?: { firstFrame?: string; lastFrame?: string; images?: string[]; videos?: string[]; audios?: string[] };
   /** Real person or franchise character (never routed to Loopling). */
@@ -136,6 +139,8 @@ export type EpisodePlan = {
   captionStyle: string;
   musicMood?: string;
   endCard?: { text: string };
+  /** The graphics' theme, one for the whole video (R2a · A1). */
+  graphics?: { theme: TemplateTheme; color?: BoldColor };
   narration?: PlanNarration;
   /** The planner's story notes, shown on the Plan screen. */
   story?: { logline?: string; hook?: string; ending?: string };
@@ -211,7 +216,21 @@ const num = (v: unknown, field: string, min: number, max: number): number => {
   return v;
 };
 
-function parseBeat(raw: unknown, i: number, castIds: Set<string>, model: VideoModelId): PlanBeat {
+/** A template beat's graphic: checked against the catalog; a bad one becomes a title card with a note. */
+function parseTemplate(raw: Obj, i: number, notes: string[]): { template?: PlanTemplate; theme?: TemplateTheme } {
+  if (raw.template === undefined) return {};
+  const checked = checkTemplate(raw.template);
+  if (checked.ok) {
+    const { theme, ...template } = checked.template;
+    return { template: template as PlanTemplate, ...(theme ? { theme } : {}) };
+  }
+  const fallback = (typeof raw.summary === "string" && raw.summary.trim()) || (typeof raw.narration === "string" && raw.narration.trim()) || "";
+  const text = fallback.replace(/\s+/g, " ").trim().slice(0, 80) || "…";
+  notes.push(`Clip ${i + 1} became a title card: ${checked.reason}.`);
+  return { template: { id: "title", props: { text } } };
+}
+
+function parseBeat(raw: unknown, i: number, castIds: Set<string>, model: VideoModelId, notes: string[] = [], themes: TemplateTheme[] = []): PlanBeat {
   const at = `beats[${i}]`;
   if (!isObj(raw)) throw new PlanError(`${at} must be an object.`);
   const source = oneOf(raw.source, SOURCES, `${at}.source`, "ai_video");
@@ -252,6 +271,8 @@ function parseBeat(raw: unknown, i: number, castIds: Set<string>, model: VideoMo
     if (Math.abs(last - seconds) > 0.01) throw new PlanError(`${at}.shots must end at ${seconds} s.`);
   }
   const id = text(raw.id, `${at}.id`);
+  const graphic = source === "template" ? parseTemplate(raw, i, notes) : {};
+  if (graphic.theme) themes.push(graphic.theme);
   // Beat ids end up in R2 keys and render ids.
   if (!/^[a-z0-9_-]{1,32}$/i.test(id)) throw new PlanError(`${at}.id must be 1–32 letters, digits, - or _.`);
   return {
@@ -287,6 +308,7 @@ function parseBeat(raw: unknown, i: number, castIds: Set<string>, model: VideoMo
         until: num(o.until, `${at}.overlays[${j}].until`, from, seconds),
       };
     }),
+    ...(graphic.template ? { template: graphic.template } : {}),
     ...(refs ? { refs } : {}),
     ...(raw.sensitive === true ? { sensitive: true } : {}),
     ...(typeof raw.transitionOut === "string" ? { transitionOut: raw.transitionOut } : {}),
@@ -323,6 +345,15 @@ function parseNarration(n: unknown): PlanNarration | undefined {
   };
 }
 
+/** One theme per video: the plan's, else the first a template asked for. */
+function parseGraphics(raw: unknown, fromBeat: TemplateTheme | undefined): EpisodePlan["graphics"] | undefined {
+  const o = isObj(raw) ? raw : {};
+  const theme = TEMPLATE_THEMES.includes(o.theme as TemplateTheme) ? (o.theme as TemplateTheme) : fromBeat;
+  if (!theme) return undefined;
+  const color = typeof o.color === "string" && o.color in BOLD_COLORS ? (o.color as BoldColor) : undefined;
+  return { theme, ...(theme === "bold" ? { color: color ?? "blue" } : {}) };
+}
+
 export function parseEpisodePlan(raw: unknown): EpisodePlan {
   if (!isObj(raw)) throw new PlanError("The plan must be an object.");
   if (raw.version !== 1) throw new PlanError("Unknown plan version.");
@@ -354,7 +385,10 @@ export function parseEpisodePlan(raw: unknown): EpisodePlan {
     if (!isObj(p)) throw new PlanError(`places[${i}] must be an object.`);
     return { id: text(p.id, `places[${i}].id`), look: text(p.look, `places[${i}].look`, ""), ...(typeof p.plateKey === "string" ? { plateKey: p.plateKey } : {}) };
   });
-  const beats = raw.beats.map((b, i) => parseBeat(b, i, castIds, model));
+  const planNotes = Array.isArray(raw.notes) ? strings(raw.notes, "notes") : undefined;
+  const newNotes: string[] = [];
+  const themes: TemplateTheme[] = [];
+  const beats = raw.beats.map((b, i) => parseBeat(b, i, castIds, model, newNotes, themes));
   if (!beats.length) throw new PlanError("The plan has no beats.");
   const ids = new Set(beats.map((b) => b.id));
   if (ids.size !== beats.length) throw new PlanError("Beat ids must be unique.");
@@ -371,9 +405,10 @@ export function parseEpisodePlan(raw: unknown): EpisodePlan {
     captionStyle: text(raw.captionStyle, "captionStyle", "auto"),
     ...(typeof raw.musicMood === "string" ? { musicMood: raw.musicMood } : {}),
     ...(isObj(raw.endCard) && typeof raw.endCard.text === "string" ? { endCard: { text: raw.endCard.text } } : {}),
+    ...(parseGraphics(raw.graphics, themes[0]) ? { graphics: parseGraphics(raw.graphics, themes[0]) } : {}),
     ...(parseNarration(raw.narration) ? { narration: parseNarration(raw.narration) } : {}),
     ...(isObj(raw.story) ? { story: { ...(strOr(raw.story.logline) ? { logline: raw.story.logline as string } : {}), ...(strOr(raw.story.hook) ? { hook: raw.story.hook as string } : {}), ...(strOr(raw.story.ending) ? { ending: raw.story.ending as string } : {}) } } : {}),
-    ...(Array.isArray(raw.notes) ? { notes: strings(raw.notes, "notes") } : {}),
+    ...(planNotes || newNotes.length ? { notes: [...(planNotes ?? []), ...newNotes.filter((n) => !planNotes?.includes(n))] } : {}),
     ...(raw.voiceLock !== undefined ? { voiceLock: oneOf(raw.voiceLock, ["reference", "convert", "off"] as const, "voiceLock") } : {}),
     ...(raw.consistency !== undefined ? { consistency: oneOf(raw.consistency, ["refs", "frame"] as const, "consistency") } : {}),
     cast,

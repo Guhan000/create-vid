@@ -3,9 +3,11 @@
  * draws, in timeline seconds (R1a · A5). Built by lib/engine/edl.ts, stored
  * in studio_timeline.edl, rendered by remotion/studio/StudioEpisode.tsx.
  *
- * No imports on purpose: Remotion's bundler can't resolve "@/..." paths, so
- * the composition imports this file by relative path.
+ * Only relative imports on purpose: Remotion's bundler can't resolve "@/..."
+ * paths, so the composition imports this file by relative path.
  */
+
+import type { BoldColor, TemplateId, TemplateTheme } from "./templates";
 
 export const STUDIO_COMPOSITION_ID = "StudioEpisode";
 export const EDL_FPS = 30;
@@ -32,8 +34,18 @@ export type EdlClip = {
   label?: string;
 };
 
-/** Text cards: template beats (title cards) and the end card. */
-export type EdlCard = { id: string; kind: "title" | "end"; text: string; from: number; seconds: number };
+/** A motion-graphics template drawn full frame (R2a · A1). */
+export type EdlTemplate = {
+  id: TemplateId;
+  props: Record<string, unknown>;
+  theme: TemplateTheme;
+  color?: BoldColor;
+  /** Narration words over the card, seconds from its start (kinetic text follows them). */
+  words?: EdlWord[];
+};
+
+/** Text cards: older template beats (title cards), templates, and the end card. */
+export type EdlCard = { id: string; kind: "title" | "end" | "template"; text: string; from: number; seconds: number; template?: EdlTemplate };
 
 export type EdlAudio = {
   id: string;

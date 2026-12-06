@@ -14,6 +14,7 @@
 import type { TimedWord } from "@/lib/audio/elevenlabs";
 import { EDL_FPS, EDL_SIZES, type Edl, type EdlAspect, type EdlAudio, type EdlCaptionStyle, type EdlTransition, type EdlWord } from "./edl-types";
 import type { EpisodePlan } from "./plan";
+import { templateHeadline } from "./templates";
 
 export type EdlInputs = {
   /** beatId → video URL. Missing = placeholder card. */
@@ -95,7 +96,17 @@ export function buildEdl(plan: EpisodePlan, inputs: EdlInputs): Edl {
   let prevTransition: string | undefined;
   plan.beats.forEach((beat) => {
     const from = r3(t);
-    if (beat.source === "template") {
+    if (beat.source === "template" && beat.template) {
+      edl.cards.push({
+        id: beat.id,
+        kind: "template",
+        text: templateHeadline(beat.template),
+        from,
+        seconds: beat.seconds,
+        template: { id: beat.template.id, props: beat.template.props as Record<string, unknown>, theme: plan.graphics?.theme ?? "dark", ...(plan.graphics?.color ? { color: plan.graphics.color } : {}) },
+      });
+      beat.overlays.forEach((o, i) => edl.overlays.push({ id: `${beat.id}-o${i}`, kind: o.kind, text: o.text, from: r3(from + o.at), until: r3(from + o.until) }));
+    } else if (beat.source === "template") {
       const title = beat.overlays.find((o) => o.kind === "title")?.text ?? beat.summary ?? beat.prompt;
       edl.cards.push({ id: beat.id, kind: "title", text: title, from, seconds: beat.seconds });
       // Its title overlay is the card itself.
@@ -151,9 +162,20 @@ export function buildEdl(plan: EpisodePlan, inputs: EdlInputs): Edl {
     edl.audio.push(music);
   }
 
+  // Kinetic text follows the narration spoken over it.
+  for (const card of edl.cards) {
+    if (card.template?.id !== "kinetic") continue;
+    const end = card.from + card.seconds;
+    const over = narrationWords.filter((w) => w.start >= card.from - 0.05 && w.start < end);
+    if (over.length) card.template.words = over.map((w) => ({ text: w.text, start: r3(w.start - card.from), end: r3(Math.min(w.end, end) - card.from) }));
+  }
+
   // Captions: narration words, then dialogue words outside narration.
   const inNarration = (w: EdlWord) => narrationWindows.some(([a, b]) => w.start < b && w.end > a);
-  edl.captions.words = edl.captions.style === "none" ? [] : [...narrationWords, ...dialogueWords.filter((w) => !inNarration(w))].sort((a, b) => a.start - b.start);
+  // Kinetic text already shows its words: no captions on top of it.
+  const kinetic = edl.cards.filter((c) => c.template?.words?.length).map((c) => [c.from, c.from + c.seconds] as const);
+  const onKinetic = (w: EdlWord) => kinetic.some(([a, b]) => w.start >= a - 0.05 && w.start < b);
+  edl.captions.words = edl.captions.style === "none" ? [] : [...narrationWords, ...dialogueWords.filter((w) => !inNarration(w))].filter((w) => !onKinetic(w)).sort((a, b) => a.start - b.start);
   edl.duck = mergeWindows([...narrationWindows, ...wordWindows(dialogueWords)]);
   return edl;
 }
