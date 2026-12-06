@@ -181,6 +181,45 @@ await test("planner: the recipe reaches the story and shots prompts; the preset'
   assert.equal(plain.plan.musicMood, "Cozy", "without a preset the planner's mood stays");
 });
 
+// ---------------------------------------------------------------- B5 every preset
+const Plan = await loadScriptModule("lib/engine/plan.ts");
+const planFor = (preset, llm = null, choices = {}) => {
+  const d = preset.defaults;
+  const c = Pre.presetChoices(preset, choices);
+  const text = preset.inputs.find((i) => i.kind === "text").example;
+  return P.planEpisode({ mode: "idea", text, targetSeconds: Number(d.length), format: d.format, look: d.look, aspect: d.aspect, language: "en", tier: d.tier, captionStyle: d.captionStyle, visuals: d.visuals, recipe: Pre.presetRecipe(preset, c), musicMood: Pre.presetMood(preset, c), ...(d.voice ? { voice: d.voice } : {}) }, llm);
+};
+
+await test("every preset gives a valid plan with the mock planner, shaped by its defaults", async () => {
+  for (const preset of Pre.STUDIO_PRESETS) {
+    const { plan } = await planFor(preset);
+    assert.deepEqual(Plan.parseEpisodePlan(JSON.parse(JSON.stringify(plan))), plan, `${preset.id}: the plan round-trips the contract`);
+    const d = preset.defaults;
+    assert.deepEqual([plan.format, plan.aspect, plan.tier, plan.captionStyle], [d.format, d.aspect, d.tier, d.captionStyle], preset.id);
+    assert.equal(plan.musicMood, d.musicMood, `${preset.id}: mood`);
+    assert.equal(plan.beats.reduce((a, b) => a + b.seconds, 0), Number(d.length), `${preset.id}: length`);
+    const types = new Set(plan.beats.map((b) => b.source));
+    if (preset.id === "split-screen-motivation") {
+      assert.deepEqual([...types], ["template"], "templates only");
+      assert.deepEqual(plan.narration, { voice: "none" });
+      assert.ok(plan.beats.every((b) => !b.narration && !b.dialogue.length), "no voice");
+    }
+    if (preset.id === "explainer") assert.ok([...types].every((t) => t === "stock" || t === "template"), `explainer: ${[...types]}`);
+    if (preset.id === "narrated-story") assert.ok(types.has("still"), "narrated: stills");
+    if (["glow-up-revenge", "food-object-comedy", "romance-drama", "anime-moment", "hero-action"].includes(preset.id)) assert.deepEqual([...types], ["ai_video"], preset.id);
+  }
+});
+
+await test("every preset's recipe reaches both planner passes (scripted model)", async () => {
+  for (const preset of Pre.STUDIO_PRESETS) {
+    const llm = G.scriptedLlm({ story: [storyReply()], shots: shotsReply });
+    await planFor(preset, llm, { genre: "heist", era: "90s" });
+    const recipe = Pre.presetRecipe(preset, Pre.presetChoices(preset, { genre: "heist", era: "90s" }));
+    assert.ok(llm.calls[0].system.includes(recipe), `${preset.id}: story pass`);
+    if (llm.calls[1]) assert.ok(llm.calls[1].system.includes(recipe), `${preset.id}: shots pass`);
+  }
+});
+
 const proxy = await getPlatformProxy({ configPath: "wrangler.studio-test.jsonc", persist: false, envFiles: [] });
 try {
   const d1 = proxy.env.DB;
