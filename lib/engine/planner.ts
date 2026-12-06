@@ -96,7 +96,7 @@ type Story = {
   analysis?: unknown;
 };
 type ShotDraft = { seconds: number; framing: string; camera: string; action: string; lineIds: string[] };
-type BeatDraft = { shots: ShotDraft[]; sound?: string; frame?: FrameSpec; overlays: PlanOverlay[]; sensitive: boolean; startsFrom?: string; endsOn?: string };
+type BeatDraft = { shots: ShotDraft[]; sound?: string; frame?: FrameSpec; overlays: PlanOverlay[]; sensitive: boolean; startsFrom?: string; endsOn?: string; sameMoment?: boolean };
 
 /** Actions that should happen once: a clip that opens on one again likely repeats the previous clip. */
 const ENTRANCE = /\b(enter(s|ing)?|walk(s|ing)? (in|into|through)|come(s)? in|step(s|ping)? (in|into|inside)|open(s|ing)? the door|arriv(es|ing)|burst(s|ing)? in)\b/i;
@@ -384,6 +384,7 @@ function readShots(raw: unknown, count: number): BeatDraft[] {
       sensitive: b.sensitive === true,
       ...(str(b.startsFrom) ? { startsFrom: str(b.startsFrom, 500) } : {}),
       ...(str(b.endsOn) ? { endsOn: str(b.endsOn, 500) } : {}),
+      ...(b.sameMoment === true ? { sameMoment: true } : {}),
     };
   });
   if (out.filter(Boolean).length < Math.ceil(count / 2)) throw new PlanError("shots: most beats missing");
@@ -713,6 +714,9 @@ export async function planEpisode(input: PlanInput, llm: LlmClient | null): Prom
     const sceneEnds = lastShot.sceneAt + lastShot.seconds >= sceneShots[lastShot.scene].reduce((a, x) => a + x.seconds, 0) - 0.01;
     const startsFrom = clip[0].sceneAt === 0 ? d0.startsFrom : undefined;
     const endsOn = sceneEnds ? drafts![lastShot.scene].endsOn : undefined;
+    // Continuous with the clip before: the rest of a split scene, or a scene the planner marks as the same moment in the same place.
+    const prevLast = k > 0 ? clips[k - 1][clips[k - 1].length - 1] : null;
+    const chain = Boolean(prevLast && (clip[0].sceneAt > 0 || (d0.sameMoment && (beats[clip[0].scene].placeId ?? "") === (beats[prevLast.scene].placeId ?? ""))));
     const speakers = dialogue.map((l) => l.speaker).filter((id) => castIds.has(id));
     const beatCast = [...new Set([...scenesIn.flatMap((i) => beats[i].castIds), ...speakers])].filter((id) => castIds.has(id));
     const beat: PlanBeat = {
@@ -731,7 +735,7 @@ export async function planEpisode(input: PlanInput, llm: LlmClient | null): Prom
       ...(narration.length ? { narration: narration.join(" ") } : {}),
       overlays,
       ...(scenesIn.some((i) => drafts![i].sensitive) ? { sensitive: true } : {}),
-      ...(startsFrom || endsOn ? { continuity: { ...(startsFrom ? { startsFrom } : {}), ...(endsOn ? { endsOn } : {}) } } : {}),
+      ...(startsFrom || endsOn || chain ? { continuity: { ...(startsFrom ? { startsFrom } : {}), ...(endsOn ? { endsOn } : {}), ...(chain ? { chain: true } : {}) } } : {}),
     };
     const speech = dialogue.reduce((a, l) => a + speechSeconds(l.text, "dialogue"), 0);
     if (speech > t - 0.5) warnings.push(`Clip ${k + 1} (${t} s) has about ${Math.round(speech)} s of dialogue; every line is kept, but it may feel rushed.`);

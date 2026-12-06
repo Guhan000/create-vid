@@ -81,7 +81,7 @@ export type PlanBeat = {
   sensitive?: boolean;
   transitionOut?: string;
   /** Where everyone is at the clip's first and last second, so clips follow on from each other. */
-  continuity?: { startsFrom?: string; endsOn?: string };
+  continuity?: { startsFrom?: string; endsOn?: string; /** Same place and moment as the clip before: may start from its last frame. */ chain?: boolean };
 };
 
 export type PlanCast = {
@@ -173,7 +173,8 @@ function continuityOf(raw: unknown): PlanBeat["continuity"] | undefined {
   const pick = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim().slice(0, 500) : undefined);
   const startsFrom = pick(o.startsFrom);
   const endsOn = pick(o.endsOn);
-  return startsFrom || endsOn ? { ...(startsFrom ? { startsFrom } : {}), ...(endsOn ? { endsOn } : {}) } : undefined;
+  const chain = o.chain === true;
+  return startsFrom || endsOn || chain ? { ...(startsFrom ? { startsFrom } : {}), ...(endsOn ? { endsOn } : {}), ...(chain ? { chain } : {}) } : undefined;
 }
 
 export class PlanError extends Error {

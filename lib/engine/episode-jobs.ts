@@ -43,6 +43,11 @@ export type EngineDeps = {
   /** Public base URL of the media bucket: plan refs given as R2 keys become URLs under it. */
   mediaBaseUrl: string;
   maxUsdPerDay: number;
+  /**
+   * Frame chaining (CHAIN_FRAMES=on): the URL of one frame of a stored clip
+   * (R2 key, seconds). Undefined = chaining off; clips run side by side.
+   */
+  frameGrab?: (videoKey: string, atSeconds: number) => string;
   now?: () => Date;
   /** Sleep inside a step between status checks (tests pass a fake). */
   wait?: (ms: number) => Promise<void>;

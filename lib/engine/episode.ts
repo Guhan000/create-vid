@@ -27,6 +27,7 @@ import { driveJob, iso, nowMs, type EngineDeps, type FinalProgress, type StepLik
 import { convertBeats, runAssembly, runAssets, runCaptions, runConversions, runMusic, runNarration, type AssetResult } from "./episode-media";
 import { mediaUrl } from "./media";
 import { beatRequest } from "./beat-request";
+import { chainable, chainedBeat, grabChainFrame } from "./chain";
 import { parseEpisodePlan, PlanError, tierModel, type EpisodePlan } from "./plan";
 import { loadEpisode, setEpisodeStatus } from "./store";
 import { castVoices } from "./voices";
@@ -338,6 +339,45 @@ async function runBeat(step: StepLike, deps: EngineDeps, beat: BeatJob, userId: 
   return step.do(`beat ${beat.beatId} done`, () => finalizeBeat(deps, beat, userId, p));
 }
 
+/**
+ * Runs this run's clips. With chaining on, a clip marked as continuing the one
+ * before it waits for that clip, then starts from its last frame; every other
+ * clip starts at once. A missing previous clip or frame means the clip runs
+ * as planned.
+ */
+async function runBeats(step: StepLike, deps: EngineDeps, input: EpisodeInput, plan: EpisodePlan, jobs: BeatJob[]): Promise<BeatOutcome[]> {
+  const started = new Map<string, Promise<BeatOutcome>>();
+  for (const job of plan.beats.map((b) => jobs.find((j) => j.beatId === b.id)).filter((j): j is BeatJob => Boolean(j))) {
+    const index = plan.beats.findIndex((b) => b.id === job.beatId);
+    if (!deps.frameGrab || !chainable(plan, index)) {
+      started.set(job.beatId, runBeat(step, deps, job, input.userId));
+      continue;
+    }
+    const prev = plan.beats[index - 1];
+    const before = started.get(prev.id);
+    started.set(
+      job.beatId,
+      (async () => {
+        const prevOutcome = before ? await before : null;
+        if (prevOutcome && prevOutcome.state !== "succeeded") return runBeat(step, deps, job, input.userId);
+        const chained = await step.do(`chain ${job.beatId}`, async () => {
+          if (FINAL.has((await renderStatus(deps.d1, job.renderId, input.userId)) ?? "")) return null;
+          const key = await grabChainFrame(deps, input, prev, job.beatId);
+          if (!key) return null;
+          const beat = chainedBeat(plan, plan.beats[index], key);
+          await deps.d1
+            .prepare("UPDATE studio_shots SET mode = ?, prompt = ?, refs = ?, updated_at = ? WHERE id = ? AND user_id = ?")
+            .bind(beat.mode ?? null, beat.prompt, JSON.stringify(beat.refs ?? {}), iso(deps), job.shotId, input.userId)
+            .run();
+          return beatRequest({ ...plan, beats: plan.beats.map((b) => (b.id === beat.id ? beat : b)) }, beat, deps.mediaBaseUrl);
+        });
+        return runBeat(step, deps, chained ? { ...job, request: chained } : job, input.userId);
+      })(),
+    );
+  }
+  return Promise.all(jobs.map((j) => started.get(j.beatId)!));
+}
+
 /** Clip URL of every beat with a selected version (this run's and earlier runs'). */
 async function clipUrls(deps: EngineDeps, input: EpisodeInput): Promise<Record<string, string>> {
   const { results } = await deps.d1
@@ -371,7 +411,7 @@ export async function runEpisode(step: StepLike, deps: EngineDeps, input: Episod
 
   const musicSeconds = plan.beats.reduce((a, b) => a + b.seconds, 0) + (plan.endCard ? END_CARD_SECONDS : 0) + 3;
   const [outcomes, narration, music] = await Promise.all([
-    Promise.all(fin.beats.map((beat) => runBeat(step, deps, beat, input.userId))),
+    runBeats(step, deps, input, plan, fin.beats),
     runNarration(step, deps, input, plan),
     runMusic(step, deps, input, plan, musicSeconds),
   ]);

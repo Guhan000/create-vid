@@ -158,12 +158,35 @@ await test("continuity: each clip opens where the last one ended; a repeated ent
   assert.match(shotsCall.system, /OPENING: beat 0's first shot shows the main subject mid-action/);
   assert.match(shotsCall.system, /CONTINUITY: the beats play back to back/);
   assert.match(shotsCall.system, /never add an injury, gore, restraint or weapon/);
-  assert.deepEqual(shotsCall.schema.properties.beats.items.required.slice(-2), ["startsFrom", "endsOn"]);
+  assert.deepEqual(shotsCall.schema.properties.beats.items.required.slice(-3), ["startsFrom", "endsOn", "sameMoment"]);
   const ff = JSON.parse((await loadScriptModule("lib/engine/prompting.ts")).firstFramePrompt(r.plan, r.plan.beats[1]));
   assert.equal(ff.moment, "Mia still in the bedroom doorway, phone torch on");
   // An old plan without continuity still parses and prompts as before.
-  const old = (await loadScriptModule("lib/engine/plan.ts")).parseEpisodePlan({ ...r.plan, beats: r.plan.beats.map(({ continuity, ...b }) => b) });
+  const old = (await loadScriptModule("lib/engine/plan.ts")).parseEpisodePlan({ ...r.plan, beats: r.plan.beats.map((b) => ({ ...b, continuity: undefined })) });
   assert.equal(old.beats[0].continuity, undefined);
+});
+
+await test("chaining marks: same moment + same place chains; a new place or the first clip doesn't; frame URL and rules", async () => {
+  const shots = (req) => {
+    const r = shotsFor(req);
+    r.beats.forEach((b, i) => { b.startsFrom = `state ${i}`; b.endsOn = `state ${i + 1}`; b.sameMoment = i > 0; });
+    return r;
+  };
+  const places = story({ places: [{ id: "flat", look: "dark flat" }, { id: "street", look: "wet street" }] });
+  places.beats[2].placeId = "street";
+  const r = await P.planEpisode({ ...base, mode: "idea", text: "x", targetSeconds: 30 }, llmWith(places, shots));
+  assert.deepEqual(r.plan.beats.map((b) => Boolean(b.continuity?.chain)), [false, true, false]);
+  const Ch = await loadScriptModule("lib/engine/chain.ts");
+  assert.equal(Ch.mediaFrameUrl("https://media.creatvid.com/", "studio/u/e/b1/x.mp4", 9.9), "https://media.creatvid.com/cdn-cgi/media/mode=frame,time=9.90s,format=jpg/studio/u/e/b1/x.mp4");
+  assert.equal(Ch.chainable(r.plan, 1), true);
+  assert.equal(Ch.chainable(r.plan, 0), false);
+  assert.equal(Ch.chainable(r.plan, 2), false);
+  const userFrame = { ...r.plan, beats: r.plan.beats.map((b, i) => (i === 1 ? { ...b, refs: { firstFrame: "studio/u/uploads/mine.png" } } : b)) };
+  assert.equal(Ch.chainable(userFrame, 1), false, "the user's own first frame wins");
+  const chained = Ch.chainedBeat(r.plan, r.plan.beats[1], "studio/u/e/b2/chain-r1.jpg");
+  assert.deepEqual([chained.mode, chained.refs], ["frame", { firstFrame: "studio/u/e/b2/chain-r1.jpg" }]);
+  assert.doesNotMatch(chained.prompt, /\{\{image:/);
+  assert.match(chained.prompt, /Continues straight on from the previous clip; at 0 s: state 1/);
 });
 
 await test("same plan, each model's syntax: MAGI-2 and Pruna", async () => {

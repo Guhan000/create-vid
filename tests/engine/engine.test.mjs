@@ -336,6 +336,47 @@ try {
     assert.equal(await balance(U), 5000);
   });
 
+  await test("frame chaining: a continuing clip waits for the one before and starts from its last frame; off, or after a failure, it runs as planned", async () => {
+    const grab = (key, at) => `https://media.example.test/cdn-cgi/media/mode=frame,time=${at.toFixed(2)}s,format=jpg/${key}`;
+    const three = (first = "Wide shot.") => plan([
+      beat("b1", first),
+      beat("b2", "Close-up.", { continuity: { startsFrom: "the cat still at the vault door", chain: true } }),
+      beat("b3", "Insert.", { continuity: { startsFrom: "a new street, next morning" } }),
+    ]);
+    // On: b2 chains, b3 doesn't.
+    let U = await newUser(9000);
+    let ep = await newEpisode(U, three());
+    copied.length = 0;
+    const step = fakeStep();
+    let out = await E.runEpisode(step, deps({ frameGrab: grab }), { episodeId: ep, userId: U, runId: "r1" });
+    assert.deepEqual(out.beats.map((b) => `${b.beatId}:${b.state}`).sort(), ["b1:succeeded", "b2:succeeded", "b3:succeeded"]);
+    const chainCopy = copied.find((c) => c.key.endsWith("/b2/chain-r1.jpg"));
+    assert.match(chainCopy.url, /^https:\/\/media\.example\.test\/cdn-cgi\/media\/mode=frame,time=9\.90s,format=jpg\/studio\/.+\/b1\/.+\.mp4$/);
+    assert.ok(step.names.indexOf("chain b2") > step.names.indexOf("beat b1 done"), "b2 waits for b1");
+    assert.ok(!step.names.includes("chain b3"));
+    const req = JSON.parse((await one("select request from render_jobs where render_id = ?", `${ep}:r1:b2`)).request);
+    assert.equal(req.mode, "frame");
+    assert.match(req.firstFrameUrl, /\/b2\/chain-r1\.jpg$/);
+    assert.equal((await one("select mode from studio_shots where episode_id = ? and beat_id = 'b2'", ep)).mode, "frame");
+    assert.notEqual(JSON.parse((await one("select request from render_jobs where render_id = ?", `${ep}:r1:b3`)).request).mode, "frame", "a new scene keeps its own mode");
+
+    // Off (no frameGrab): no chain step, b2 as planned.
+    U = await newUser(9000);
+    ep = await newEpisode(U, three());
+    const off = fakeStep();
+    await E.runEpisode(off, deps(), { episodeId: ep, userId: U, runId: "r1" });
+    assert.ok(!off.names.some((n) => n.startsWith("chain ")));
+    assert.notEqual(JSON.parse((await one("select request from render_jobs where render_id = ?", `${ep}:r1:b2`)).request).mode, "frame");
+
+    // The clip before was refused: b2 still runs, as planned.
+    U = await newUser(9000);
+    ep = await newEpisode(U, three("[mock:refuse] Wide shot."));
+    const after = fakeStep();
+    out = await E.runEpisode(after, deps({ frameGrab: grab }), { episodeId: ep, userId: U, runId: "r1" });
+    assert.deepEqual(out.beats.map((b) => `${b.beatId}:${b.state}`).sort(), ["b1:refused", "b2:succeeded", "b3:succeeded"]);
+    assert.ok(!after.names.includes("chain b2"));
+  });
+
   await test("live mode under the cap runs on the first route (Loopling) and counts spend", async () => {
     const U = await newUser(5000);
     const ep = await newEpisode(U, plan([beat("b1")]));

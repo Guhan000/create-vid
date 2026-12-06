@@ -46,6 +46,8 @@
     // "live" = plan with PLANNER_MODEL on Atlas (needs ATLAS_API_KEY, ~$0.10 a minute of video); else plans are built in code, $0.
     "PLANNER_MODE": "mock",
     "PLANNER_MODEL": "zai-org/glm-5.4",
+    // "on" = a clip that continues the one before starts from its last frame (Cloudflare Media Transformations on the media zone must be enabled).
+    "CHAIN_FRAMES": "off",
     // Live provider spend allowed per UTC day across all dev renders.
     "PROVIDER_MAX_USD_PER_DAY": "10",
     // Must equal the dev app's R2_PUBLIC_BASE_URL.

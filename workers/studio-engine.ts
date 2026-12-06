@@ -24,6 +24,7 @@ import { lambdaAssembler, mockAssembler, type Assembler } from "../lib/engine/as
 import { parseVoiceList, VOICE_CATALOG_KEY, type VoiceOption } from "../lib/engine/voices";
 import type { LlmClient } from "../lib/llm/gemini";
 import { atlasPlanner } from "../lib/llm/atlas";
+import { mediaFrameUrl } from "../lib/engine/chain";
 import { planAndSaveEpisode, PlanRefused } from "../lib/engine/plan-episode";
 import { PlanError, type EngineTier } from "../lib/engine/plan";
 import { checkScript, rewriteScript } from "../lib/engine/script-check";
@@ -45,6 +46,8 @@ type Env = ProviderEnv & {
   PLANNER_MODE?: string;
   /** Atlas model id for planning (default zai-org/glm-5.4). */
   PLANNER_MODEL?: string;
+  /** "on" = a clip that continues the one before starts from its last frame (needs Media Transformations on the media zone). */
+  CHAIN_FRAMES?: string;
   /** Narration, voice samples, captions, music (live mode only). */
   ELEVENLABS_API_KEY?: string;
   /** "lambda" = assemble on Remotion Lambda (needs the REMOTION_* settings); anything else = mock. */
@@ -130,6 +133,13 @@ export function engineDeps(env: Env): EngineDeps {
     assembler: assembler(env),
     voices: () => voiceList(env, setup.mock),
     mediaBaseUrl: env.MEDIA_PUBLIC_BASE_URL,
+    ...(env.CHAIN_FRAMES?.trim() === "on"
+      ? {
+          frameGrab: setup.mock
+            ? () => `${(env.MOCK_FIXTURE_BASE_URL?.trim() || "https://media.creatvid.com/studio-fixtures").replace(/\/$/, "")}/image.png`
+            : (key: string, at: number) => mediaFrameUrl(env.MEDIA_PUBLIC_BASE_URL, key, at),
+        }
+      : {}),
     // No cap set = $0 of live spend allowed (safe default).
     maxUsdPerDay: Number.isFinite(cap) && cap >= 0 ? cap : 0,
   };
