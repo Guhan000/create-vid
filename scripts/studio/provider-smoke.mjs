@@ -11,15 +11,16 @@
  * Checks: atlas (Seedance 2.5 Flash, 4 s 480p, ~$0.31) · loopling (Seedance
  * 2.0 Fast, 4 s 480p, ~$0.19) · image (FLUX Schnell $0.003, then FLUX.2 Pro
  * Edit on it $0.03) · tasks (Atlas recent tasks, free) · gemini (one JSON
- * call to Gemini 4 Hydrogen, < $0.01) · planner (the real A3 planner on one
- * 30 s idea and one script check, about $0.10; only with --only=planner).
+ * call to Gemini 4 Hydrogen, < $0.01) · llm (one JSON call to the planner
+ * model, PLANNER_MODEL or GLM 5.4, < $0.01) · planner (the real A3 planner
+ * on one 30 s idea and one script check, about $0.10; only with --only=planner).
  * Keys are read from the environment and
  * never printed. Nothing is downloaded or stored.
  */
 import { loadScriptModule } from "../load-script-module.mjs";
 
 const args = process.argv.slice(2);
-const only = (args.find((a) => a.startsWith("--only="))?.slice(7) ?? "atlas,loopling,image,tasks,gemini").split(",");
+const only = (args.find((a) => a.startsWith("--only="))?.slice(7) ?? "atlas,loopling,image,tasks,llm").split(",");
 if (!args.includes("--yes")) {
   console.log("This spends about $0.55 on real providers. Re-run with --yes to go ahead.\nChecks:", only.join(", "));
   process.exit(0);
@@ -110,11 +111,28 @@ if (only.includes("gemini") && ATLAS) {
   await ask({});
 }
 
+if (only.includes("llm") && ATLAS) {
+  await loggingFetch("https://api.atlascloud.ai/v1/chat/completions", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${ATLAS}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: process.env.PLANNER_MODEL?.trim() || "zai-org/glm-5.4",
+      messages: [
+        { role: "system", content: 'You plan short videos. Reply with one JSON object only: {"title": string, "beats": [{"seconds": integer, "line": string}]}' },
+        { role: "user", content: "Plan a 20-second video about a paper boat in the rain: a title and 2 beats." },
+      ],
+      temperature: 0.7,
+      max_tokens: 1024,
+      response_format: { type: "json_object" },
+    }),
+  });
+}
+
 if (only.includes("planner") && ATLAS) {
-  const { geminiAtlas } = await loadScriptModule("lib/llm/gemini.ts");
+  const { atlasPlanner } = await loadScriptModule("lib/llm/atlas.ts");
   const { planEpisode } = await loadScriptModule("lib/engine/planner.ts");
   const { checkScript } = await loadScriptModule("lib/engine/script-check.ts");
-  const llm = geminiAtlas({ apiKey: ATLAS });
+  const llm = atlasPlanner({ apiKey: ATLAS, model: process.env.PLANNER_MODEL });
   const base = { format: "drama", look: "auto", aspect: "9:16", language: "en", tier: "best", captionStyle: "auto" };
   const started = Date.now();
   const r = await planEpisode({ ...base, mode: "idea", targetSeconds: 30, text: "A night-shift nurse realises the patient she's been talking to all week died years ago. Narrate it as she." }, llm);

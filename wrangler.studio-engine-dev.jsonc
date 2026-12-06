@@ -45,6 +45,7 @@
     "PROVIDER_MODE": "mock",
     // "live" = plan with Gemini 4 Hydrogen on Atlas (needs ATLAS_API_KEY, ~$0.15 a minute of video); else plans are built in code, $0.
     "PLANNER_MODE": "mock",
+    "PLANNER_MODEL": "zai-org/glm-5.4",
     // Live provider spend allowed per UTC day across all dev renders.
     "PROVIDER_MAX_USD_PER_DAY": "10",
     // Must equal the dev app's R2_PUBLIC_BASE_URL.

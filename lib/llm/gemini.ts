@@ -49,10 +49,17 @@ export class LlmError extends Error {
   }
 }
 
-export function llmCostUsd(u: LlmUsage): number {
+export type LlmPrice = { input: number; output: number; cached: number };
+
+export function llmCostUsd(u: LlmUsage, price: LlmPrice = GEMINI_PRICE): number {
   const fresh = Math.max(0, u.inputTokens - u.cachedTokens);
-  const usd = fresh * GEMINI_PRICE.input + u.cachedTokens * GEMINI_PRICE.cached + (u.outputTokens + u.thoughtTokens) * GEMINI_PRICE.output;
+  const usd = fresh * price.input + u.cachedTokens * price.cached + (u.outputTokens + u.thoughtTokens) * price.output;
   return Math.round(usd * 1e6) / 1e6;
+}
+
+/** The system text plus the JSON schema the reply must match (Atlas takes no schema field). */
+export function schemaInstruction(system: string, schema: object): string {
+  return `${system}\n\nReply with one JSON object only (no prose, no code fence) that matches this JSON schema:\n${JSON.stringify(schema)}`;
 }
 
 /** JSON out of a model reply: plain, fenced, or with prose around one object. */
@@ -76,10 +83,24 @@ export function parseJsonReply(text: string): unknown {
   }
 }
 
-type ChatReply = {
+export type ChatReply = {
   choices?: { message?: { content?: string | { text?: string }[] | null }; finish_reason?: string }[];
   usage?: { prompt_tokens?: number; completion_tokens?: number; prompt_tokens_details?: { cached_tokens?: number } };
 };
+
+/** An OpenAI chat.completion reply → parsed JSON, usage and cost. */
+export function chatResult(body: ChatReply, price: LlmPrice): LlmJsonResult {
+  const choice = body.choices?.[0];
+  const c = choice?.message?.content;
+  const text = typeof c === "string" ? c : Array.isArray(c) ? c.map((p) => p?.text ?? "").join("") : "";
+  const reason = choice?.finish_reason;
+  if (reason === "content_filter" || reason === "sensitive") throw new LlmError(`The planner refused the brief (${reason}).`, "blocked");
+  if (!text.trim()) throw new LlmError(`The planner returned nothing${reason ? ` (${reason})` : ""}.`, "empty");
+  const u = body.usage ?? {};
+  // completion_tokens already include any thinking.
+  const usage: LlmUsage = { inputTokens: u.prompt_tokens ?? 0, outputTokens: u.completion_tokens ?? 0, thoughtTokens: 0, cachedTokens: u.prompt_tokens_details?.cached_tokens ?? 0 };
+  return { value: parseJsonReply(text), usage, costUsd: llmCostUsd(usage, price) };
+}
 type GeminiReply = ChatReply & {
   candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] }; finishReason?: string }[];
   promptFeedback?: { blockReason?: string };
@@ -94,7 +115,7 @@ export function geminiAtlas(opts: { apiKey: string; fetch?: FetchLike; baseUrl?:
   const url = `${(opts.baseUrl ?? "https://api.atlascloud.ai").replace(/\/$/, "")}/v1/models/${opts.model ?? GEMINI_MODEL}:generateContent`;
 
   function call(req: LlmJsonRequest): Promise<Response> {
-    const system = `${req.system}\n\nReply with one JSON object only (no prose, no code fence) that matches this JSON schema:\n${JSON.stringify(req.schema)}`;
+    const system = schemaInstruction(req.system, req.schema);
     return doFetch(url, {
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
@@ -118,18 +139,7 @@ export function geminiAtlas(opts: { apiKey: string; fetch?: FetchLike; baseUrl?:
       let body = (await res.json()) as GeminiReply;
       if (body.data && !body.candidates && !body.choices) body = body.data;
       if (body.promptFeedback?.blockReason) throw new LlmError(`The planner refused the brief (${body.promptFeedback.blockReason}).`, "blocked");
-      const choice = body.choices?.[0];
-      if (choice) {
-        const c = choice.message?.content;
-        const text = typeof c === "string" ? c : Array.isArray(c) ? c.map((p) => p?.text ?? "").join("") : "";
-        const reason = choice.finish_reason;
-        if (reason === "content_filter") throw new LlmError("The planner refused the brief (content_filter).", "blocked");
-        if (!text.trim()) throw new LlmError(`The planner returned nothing${reason ? ` (${reason})` : ""}.`, "empty");
-        const u = body.usage ?? {};
-        // completion_tokens already include any thinking.
-        const usage: LlmUsage = { inputTokens: u.prompt_tokens ?? 0, outputTokens: u.completion_tokens ?? 0, thoughtTokens: 0, cachedTokens: u.prompt_tokens_details?.cached_tokens ?? 0 };
-        return { value: parseJsonReply(text), usage, costUsd: llmCostUsd(usage) };
-      }
+      if (body.choices?.length) return chatResult(body, GEMINI_PRICE);
       const candidate = body.candidates?.[0];
       const text = (candidate?.content?.parts ?? []).filter((p) => !p.thought && typeof p.text === "string").map((p) => p.text).join("");
       if (!text.trim()) {

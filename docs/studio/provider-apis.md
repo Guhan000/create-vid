@@ -93,6 +93,7 @@ Sources: atlascloud.ai/docs (predictions, errors, webhooks, upload-files, data-r
 - **Checked live 2026-12-06:** any other field (`responseMimeType`, `responseSchema`, `thinkingConfig`) gets HTTP 400 "bad request". `generationConfig` takes only `maxOutputTokens` and `temperature`.
 - **Reply:** OpenAI `chat.completion` shape: `choices[0].message.content`, `finish_reason` (`stop`/`length`/`content_filter`), `usage.prompt_tokens`/`completion_tokens`.
 - **Still unknown:** thinking level, whether caching is automatic.
+- **2026-12-06:** Atlas answers 400 even to its own minimal example for this account, so the planner now runs on GLM 5.4 through Atlas's chat route (`POST /v1/chat/completions`, `model: zai-org/glm-5.4`, $1.40 in / $4.40 out per 1M) via `PLANNER_MODEL`; see `lib/llm/atlas.ts`.
 - **What we do:**
   - Put the JSON schema in the system instruction and ask for one JSON object.
   - Validate every reply with our zod schema.

@@ -7,7 +7,7 @@
  *   rewrite a script, start and watch renders
  *
  * Providers and ElevenLabs run in mock mode ($0) unless PROVIDER_MODE=live;
- * the planner (Gemini 4 Hydrogen on Atlas) runs only when PLANNER_MODE=live,
+ * the planner (PLANNER_MODEL on Atlas, default GLM 5.4) runs only when PLANNER_MODE=live,
  * otherwise plans are built from the brief in code ($0); the final video is
  * put together on Remotion Lambda only when ASSEMBLY_MODE=lambda, otherwise
  * the mock stands the first clip in for it. Nothing here is
@@ -22,7 +22,8 @@ import { r2Copier, r2Saver, type BucketLike } from "../lib/providers/copy";
 import { elevenLabs, mockAudio, type AudioClient } from "../lib/audio/elevenlabs";
 import { lambdaAssembler, mockAssembler, type Assembler } from "../lib/engine/assemble";
 import { parseVoiceList, VOICE_CATALOG_KEY, type VoiceOption } from "../lib/engine/voices";
-import { geminiAtlas, type LlmClient } from "../lib/llm/gemini";
+import type { LlmClient } from "../lib/llm/gemini";
+import { atlasPlanner } from "../lib/llm/atlas";
 import { planAndSaveEpisode, PlanRefused } from "../lib/engine/plan-episode";
 import { PlanError, type EngineTier } from "../lib/engine/plan";
 import { checkScript, rewriteScript } from "../lib/engine/script-check";
@@ -42,6 +43,8 @@ type Env = ProviderEnv & {
   PROVIDER_MAX_USD_PER_DAY?: string;
   /** "live" = plan with Gemini 4 Hydrogen (needs ATLAS_API_KEY); anything else = plans built in code, $0. */
   PLANNER_MODE?: string;
+  /** Atlas model id for planning (default zai-org/glm-5.4). */
+  PLANNER_MODEL?: string;
   /** Narration, voice samples, captions, music (live mode only). */
   ELEVENLABS_API_KEY?: string;
   /** "lambda" = assemble on Remotion Lambda (needs the REMOTION_* settings); anything else = mock. */
@@ -88,7 +91,7 @@ async function voiceList(env: Env, mock: boolean): Promise<VoiceOption[]> {
 }
 
 function planner(env: Env): LlmClient | null {
-  return env.PLANNER_MODE?.trim() === "live" && env.ATLAS_API_KEY?.trim() ? geminiAtlas({ apiKey: env.ATLAS_API_KEY }) : null;
+  return env.PLANNER_MODE?.trim() === "live" && env.ATLAS_API_KEY?.trim() ? atlasPlanner({ apiKey: env.ATLAS_API_KEY, model: env.PLANNER_MODEL }) : null;
 }
 
 type ScriptBody = { text?: string; targetSeconds?: number; format?: string; look?: string; aspect?: string; language?: string; tier?: string; captionStyle?: string };

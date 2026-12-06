@@ -73,7 +73,7 @@ Studio renders run on `creatvid-studio-engine-dev` (`workers/studio-engine.ts`, 
 
 It uses the dev D1 and writes outputs under `studio/<user>/…` in the media bucket. Prod has no engine until cutover.
 
-**Providers are in mock mode ($0) unless `PROVIDER_MODE` is `live`. The planner is too: with `PLANNER_MODE` not `live`, plans are built from the brief in code ($0). With `PLANNER_MODE` `live` (needs `ATLAS_API_KEY`), Gemini 4 Hydrogen plans, at about $0.15 per minute of video.** Live spend is capped per UTC day by `PROVIDER_MAX_USD_PER_DAY` (default 10).
+**Providers are in mock mode ($0) unless `PROVIDER_MODE` is `live`. The planner is too: with `PLANNER_MODE` not `live`, plans are built from the brief in code ($0). With `PLANNER_MODE` `live` (needs `ATLAS_API_KEY`), the Atlas model in `PLANNER_MODEL` plans: GLM 5.4 (`zai-org/glm-5.4`) by default, about $0.10 per minute of video. Gemini 4 Hydrogen returned HTTP 400 for this account on 2026-12-06 (even Atlas's own example); to switch back once Atlas enables it, deploy with `--var PLANNER_MODEL:google/gemini-4-hydrogen`.** Live spend is capped per UTC day by `PROVIDER_MAX_USD_PER_DAY` (default 10).
 
 There's nothing to click until the planner (A3) and screens (A6) land, so deploying it can wait. When you're ready (owner):
 

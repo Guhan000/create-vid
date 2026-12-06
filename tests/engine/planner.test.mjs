@@ -329,6 +329,33 @@ await test("Gemini on Atlas: only documented fields, schema in the instructions,
   await assert.rejects(G.geminiAtlas({ apiKey: "" }).json({ task: "t", system: "", user: "", schema: {} }), (e) => e.kind === "config");
 });
 
+await test("Atlas chat planner: GLM 5.4 by default, JSON mode then plain on a 400, schema in the system message, cost at GLM rates", async () => {
+  const A = await loadScriptModule("lib/llm/atlas.ts");
+  const sent = [];
+  const fake = async (url, init) => {
+    const body = JSON.parse(init.body);
+    sent.push({ url, body });
+    if (body.response_format) return new Response('{"code":400,"msg":"bad request"}', { status: 400 });
+    return Response.json({ choices: [{ message: { role: "assistant", content: '{"title":"Boat"}' }, finish_reason: "stop" }], usage: { prompt_tokens: 10_000, completion_tokens: 1000 } });
+  };
+  const llm = A.atlasPlanner({ apiKey: "k", fetch: fake });
+  assert.equal(llm.id, "atlas:zai-org/glm-5.4");
+  const r = await llm.json({ task: "story", system: "sys", user: "u", schema: { type: "object" }, temperature: 0.9 });
+  assert.deepEqual(r.value, { title: "Boat" });
+  assert.equal(sent.length, 2);
+  assert.equal(sent[0].url, "https://api.atlascloud.ai/v1/chat/completions");
+  assert.deepEqual([sent[0].body.model, sent[0].body.response_format, sent[1].body.response_format, sent[1].body.temperature], ["zai-org/glm-5.4", { type: "json_object" }, undefined, 0.9]);
+  assert.deepEqual(sent[1].body.messages.map((m) => m.role), ["system", "user"]);
+  assert.match(sent[1].body.messages[0].content, /^sys\n\nReply with one JSON object only[\s\S]*\{"type":"object"\}$/);
+  // 10000 × $1.4/M + 1000 × $4.4/M
+  assert.equal(r.costUsd, 0.0184);
+  assert.equal(A.atlasPlanner({ apiKey: "k", model: "google/gemini-4-hydrogen" }).id, "gemini-atlas");
+  assert.equal(A.atlasPlanner({ apiKey: "k", model: " moonshotai/kimi-k3.1-pro " }).id, "atlas:moonshotai/kimi-k3.1-pro");
+  const down = A.atlasPlanner({ apiKey: "k", fetch: async () => new Response("nope", { status: 503 }) });
+  await assert.rejects(down.json({ task: "t", system: "", user: "", schema: {} }), (e) => e.kind === "http" && e.status === 503);
+  await assert.rejects(A.atlasPlanner({ apiKey: " " }).json({ task: "t", system: "", user: "", schema: {} }), (e) => e.kind === "config");
+});
+
 // ---------------------------------------------------------------- D1: plan → save → render
 const EL = await loadScriptModule("lib/audio/elevenlabs.ts");
 const ASM = await loadScriptModule("lib/engine/assemble.ts");
