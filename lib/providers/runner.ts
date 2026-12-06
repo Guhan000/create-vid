@@ -187,7 +187,7 @@ async function check(deps: RunnerDeps, spec: JobSpec, cur: JobAttempt): Promise<
       if (!fresh) throw err;
       await deps.copy({ url: fresh, key: spec.outputKey, contentType });
     }
-    const done = await finish(deps, cur, { status: "succeeded", costUsd: jobCostUsd(route, spec.request, st.billedSeconds) });
+    const done = await finish(deps, cur, { status: "succeeded", costUsd: route.provider === "mock" ? 0 : jobCostUsd(route, spec.request, st.billedSeconds) });
     return succeeded(spec, done);
   }
   if (st.reason === "refused") {

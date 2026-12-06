@@ -177,8 +177,8 @@ try {
     assert.match(out.message, /Some clips are missing/);
     assert.deepEqual(out.beats.map((b) => `${b.beatId}:${b.state}`), ["b1:succeeded", "b2:refused", "b3:failed"]);
     assert.equal(out.creditsCharged, 452);
-    // The clip plus Detective Cat's headshot (FLUX.2 Pro $0.03) and full body (Nano Banana 2 $0.08).
-    assert.equal(out.costUsd, 1.803);
+    // Mock mode spends nothing (real prices are checked in the live-mode tests below).
+    assert.equal(out.costUsd, 0);
     assert.equal(await balance(U), 5000 - 452);
     const shots = await all("select beat_id, status, source from studio_shots where episode_id = ? order by position", ep);
     assert.deepEqual(shots.map((s) => `${s.beat_id}:${s.status}`), ["b1:ready", "b2:refused", "b3:failed", "b4:planned"]);
@@ -348,6 +348,17 @@ try {
     assert.ok(step.names.filter((s) => s.startsWith("beat b1 #")).length <= 2);
     const spent = await (await loadScriptModule("lib/engine/store.ts")).providerSpendToday(d1, now);
     assert.ok(spent >= 1.41);
+  });
+
+  await test("mock renders cost $0 and never count toward the daily cap", async () => {
+    const store = await loadScriptModule("lib/engine/store.ts");
+    const before = await store.providerSpendToday(d1, now);
+    const U = await newUser(5000);
+    const ep = await newEpisode(U, plan([beat("b1")]));
+    const out = await E.runEpisode(fakeStep(), deps(), { episodeId: ep, userId: U, runId: "r1" });
+    assert.equal(out.beats[0].state, "succeeded");
+    assert.equal((await one("select coalesce(sum(cost_usd), 0) usd from render_jobs where user_id = ?", U)).usd, 0);
+    assert.equal(await store.providerSpendToday(d1, now), before);
   });
 
   await test("another user's episode can't be rendered", async () => {

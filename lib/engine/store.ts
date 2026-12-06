@@ -74,6 +74,7 @@ export function d1JobStore(
 /**
  * Provider USD committed today (UTC): finished jobs at their real cost, jobs
  * still running at their estimate. Compared with PROVIDER_MAX_USD_PER_DAY.
+ * Mock jobs cost nothing and never count.
  */
 export async function providerSpendToday(d1: D1Database, now?: () => Date): Promise<number> {
   const day = nowIso(now).slice(0, 10) + "T00:00:00.000Z";
@@ -81,7 +82,7 @@ export async function providerSpendToday(d1: D1Database, now?: () => Date): Prom
     .prepare(
       `SELECT COALESCE(SUM(CASE WHEN status = 'succeeded' THEN cost_usd
                                 WHEN status IN ('submitting', 'running') THEN estimate_usd ELSE 0 END), 0) AS usd
-       FROM render_jobs WHERE created_at >= ?`,
+       FROM render_jobs WHERE created_at >= ? AND provider <> 'mock'`,
     )
     .bind(day)
     .first<{ usd: number }>();
