@@ -122,6 +122,20 @@ Audio follows `PROVIDER_MODE`: mock audio is the fixture mp3s, live audio is Ele
 - **Rollback:** deploy again without `--var PROVIDER_MODE:live` (back to mock). To stop the engine entirely: `npx wrangler delete creatvid-studio-engine-dev`.
 - **Check `MEDIA_PUBLIC_BASE_URL`** in the config: it must equal the dev app's `R2_PUBLIC_BASE_URL`. Providers fetch frames and references from there.
 
+## Dev app ↔ engine (A6)
+
+The app (`next dev` with `NEXT_PUBLIC_AUTH_BACKEND=studio`) calls the engine Worker over HTTPS. Add to the dev app's `.env.local`:
+
+| Variable | Value |
+|---|---|
+| `STUDIO_ENGINE_URL` | the engine's URL, e.g. `https://creatvid-studio-engine-dev.<your-subdomain>.workers.dev` (printed by its deploy) |
+| `STUDIO_ENGINE_TOKEN` | the same value you gave the engine's `ENGINE_TOKEN` secret |
+| `STUDIO_LAB_EMAILS` | your email (comma-separated list); opens `/lab` and the lab panel on `/make/[id]` |
+
+Already needed and already set for Classic: `R2_BUCKET_NAME`, `R2_PUBLIC_BASE_URL` and the R2 S3 keys (uploads go to `studio/<user>/uploads/`). Without the two engine variables, Generate answers "Video making isn't switched on here yet."
+
+Pages: Home's Create box → `/make/[id]` (plan, edit, render, result), `/lab` (owner only). Studio videos also appear in Library and Schedule.
+
 ## Schema rules
 
 - **Source of truth:** `lib/db/schema/*.ts` (Drizzle). Migrations are generated into `db/migrations/` and never edited by hand after they've been applied to dev.
@@ -161,6 +175,7 @@ ESLint blocks `drizzle-orm/d1`, `@/lib/db/client` and `@/lib/db/system` in `app/
 | `ATLAS_API_KEY`, `LOOPLING_API_KEY`, `REPLICATE_API_TOKEN`, `ELEVENLABS_API_KEY` | engine Worker secret | R1a |
 | `ASSEMBLY_MODE` (`mock` / `lambda`), `REMOTION_AWS_REGION`, `REMOTION_FUNCTION_NAME`, `REMOTION_SERVE_URL`, `REMOTION_FRAMES_PER_LAMBDA` | engine Worker var | R1a A5 |
 | `REMOTION_AWS_ACCESS_KEY_ID`, `REMOTION_AWS_SECRET_ACCESS_KEY` | engine Worker secret | R1a A5 |
+| `STUDIO_ENGINE_URL`, `STUDIO_ENGINE_TOKEN`, `STUDIO_LAB_EMAILS` | app env (`.env.local` on dev; Worker vars/secrets at cutover) | R1a A6 |
 
 Secrets are set by the owner with `npx wrangler secret put …`. They never go in the repo.
 

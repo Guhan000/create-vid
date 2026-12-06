@@ -65,14 +65,14 @@ export function checkBrief(userId: string, raw: Partial<CreateBrief>): { ok: tru
  * (drama, narrated…) rides in style_lock, where the planner reads it.
  * Projects keep 9:16/16:9/1:1; a 4:5 episode sits in a 9:16 project.
  */
-export function rowsForBrief(brief: CreateBrief) {
+export function rowsForBrief(brief: CreateBrief, opts: { lab?: string } = {}) {
   const projectFormat = brief.format === "episode" ? "series" : brief.format === "film" ? "film" : "clip";
   return {
     project: {
       format: projectFormat,
       aspect: brief.aspect === "4:5" ? "9:16" : brief.aspect,
       status: "active",
-      styleLock: { format: brief.format, look: brief.look },
+      styleLock: { format: brief.format, look: brief.look, ...(opts.lab ? { lab: opts.lab } : {}) },
     },
     episode: {
       number: 1,

@@ -83,9 +83,9 @@ function toEpisode(r: EpisodeRow): MakeEpisode {
 const EPISODE_COLS = "id, project_id, title, status, input_mode, input, script, target_seconds, tier, look, aspect, plan, estimate_credits, created_at, updated_at";
 
 /** A new project and its first episode, status "draft" (the planner runs next). */
-export async function createEpisode(d1: D1Database, userId: string, brief: CreateBrief): Promise<string> {
+export async function createEpisode(d1: D1Database, userId: string, brief: CreateBrief, opts: { lab?: string } = {}): Promise<string> {
   const db = userDb(d1, userId);
-  const rows = rowsForBrief(brief);
+  const rows = rowsForBrief(brief, opts);
   const project = await db.projects.create(rows.project);
   try {
     const episode = await db.episodes.create({ ...rows.episode, projectId: project.id });
@@ -234,4 +234,34 @@ export async function finishedEpisodes(d1: D1Database, userId: string, limit = 6
 
 export async function finishedEpisode(d1: D1Database, userId: string, id: string): Promise<FinishedEpisode | null> {
   return d1.prepare(`${FINISHED} AND e.id = ?`).bind(userId, id).first<FinishedEpisode>();
+}
+
+export type LabEpisode = MakeEpisode & { lab: string; totals: { usd: number; credits: number } | null; runSeconds: number | null; output: string | null };
+
+/** Lab comparisons (one episode per tier, same idea), newest group first. */
+export async function labEpisodes(d1: D1Database, userId: string, groups = 8): Promise<LabEpisode[]> {
+  const { results } = await d1
+    .prepare(
+      `SELECT ${EPISODE_COLS.split(", ").map((c) => `e.${c}`).join(", ")}, json_extract(p.style_lock, '$.lab') AS lab
+       FROM studio_episodes e JOIN studio_projects p ON p.id = e.project_id AND p.user_id = e.user_id
+       WHERE e.user_id = ? AND json_extract(p.style_lock, '$.lab') IN (
+         SELECT DISTINCT json_extract(p2.style_lock, '$.lab') FROM studio_projects p2
+         WHERE p2.user_id = ? AND json_extract(p2.style_lock, '$.lab') IS NOT NULL ORDER BY p2.created_at DESC LIMIT ?)
+       ORDER BY e.created_at DESC`,
+    )
+    .bind(userId, userId, groups)
+    .all<EpisodeRow & { lab: string }>();
+  return Promise.all(
+    results.map(async (r) => {
+      const [run, out] = await Promise.all([latestRun(d1, userId, r.id), latestOutput(d1, userId, r.id)]);
+      const runId = run ? runOf(run.id) : null;
+      return {
+        ...toEpisode(r),
+        lab: r.lab,
+        totals: runId ? await runTotals(d1, userId, r.id, runId) : null,
+        runSeconds: run?.finished_at ? Math.round((Date.parse(run.finished_at) - Date.parse(run.created_at)) / 1000) : null,
+        output: out?.r2_key ?? null,
+      };
+    }),
+  );
 }
