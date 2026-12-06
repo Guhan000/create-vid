@@ -304,11 +304,11 @@ await test("mock mode is the default and costs nothing to run", async () => {
   const copied = [];
   const deps = { adapters: setup.adapters, store: P.memoryJobStore(), gate: P.memoryGate(), mock: true, copy: async ({ key }) => { copied.push(key); return { bytes: 1 }; } };
   const ok = await runToEnd(deps, spec());
-  assert.deepEqual([ok.state, ok.provider, ok.costUsd], ["succeeded", "mock", 1.693]);
+  assert.deepEqual([ok.state, ok.provider, ok.costUsd], ["succeeded", "mock", 0]);
   const refused = await runToEnd(deps, spec({ key: "b2", request: flash({ prompt: "x [mock:refuse]" }) }));
   assert.equal(refused.state, "refused");
   const img = await runToEnd(deps, { key: "i1", outputKey: "studio/u/i1.png", request: { kind: "image", model: "nano-banana-2-edit", prompt: "sheet", aspect: "9:16", images: [IMG] } });
-  assert.equal(img.costUsd, 0.08);
+  assert.equal(img.costUsd, 0, "mock images cost nothing too");
   assert.equal(P.providerSetup({ PROVIDER_MODE: "live" }).mock, false);
 });
 
