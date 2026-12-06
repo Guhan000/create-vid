@@ -6,7 +6,7 @@
  */
 import { parseEpisodePlan, type EpisodePlan } from "@/lib/engine/plan";
 import type { StudioAspect, StudioFormat, StudioLength, StudioLook, StudioTier } from "./catalog";
-import { lengthSeconds } from "./catalog";
+import { lengthSeconds, STUDIO_TIERS, tierUnlocked } from "./catalog";
 
 // ------------------------------------------------------------------ create
 
@@ -36,6 +36,17 @@ export function ownUpload(userId: string, key: unknown): string | null {
   if (typeof key !== "string") return null;
   const prefix = `studio/${userId}/uploads/`;
   return key.startsWith(prefix) && /^[\w./-]+$/.test(key) && !key.includes("..") && key.length < 200 ? key : null;
+}
+
+/**
+ * Server-side tier lock: the Create box hides locked tiers, but the server
+ * decides. Lab users (STUDIO_LAB_EMAILS) may test every tier.
+ */
+export function tierBlocked(tier: string, planId: string | null | undefined, labUser = false): string | null {
+  if (labUser) return null;
+  const t = STUDIO_TIERS.find((x) => x.id === tier);
+  if (!t || tierUnlocked(t.id, planId)) return null;
+  return `${t.label} (${t.model}) needs the ${t.minPlan ? t.minPlan[0].toUpperCase() + t.minPlan.slice(1) : ""} plan or higher. Pick another model or upgrade.`;
 }
 
 /** Checks the Create box's choices. Returns a message for the user when something is off. */

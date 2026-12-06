@@ -62,6 +62,15 @@ await test("music: on by default; off is kept in style_lock; the plan gets a moo
   assert.equal("musicMood" in P.settleMusic({ format: "clip", musicMood: "Cozy" }, false), false);
 });
 
+await test("tier lock on the server: Best needs Pro or higher; lab users test every tier", () => {
+  assert.equal(M.tierBlocked("good", null), null);
+  assert.equal(M.tierBlocked("better", "creator"), null);
+  assert.match(M.tierBlocked("best", "creator"), /^Best \(Seedance 2\.5 Flash\) needs the Pro plan or higher/);
+  assert.match(M.tierBlocked("best", null), /Pro plan/);
+  assert.equal(M.tierBlocked("best", "pro"), null);
+  assert.equal(M.tierBlocked("best", "creator", true), null);
+});
+
 await test("cast photos: the user's images go to the cast in order, never over a photo already set", () => {
   const p = plan();
   p.cast[0].refs = { photo: "studio/u/uploads/mine.png" };

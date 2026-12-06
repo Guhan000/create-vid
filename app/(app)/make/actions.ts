@@ -48,15 +48,20 @@ async function limit(kind: "plan" | "script", userId: string): Promise<string | 
 export async function createEpisodeAction(raw: Partial<CreateBrief>): Promise<ActionResult<{ id: string }>> {
   const s = await session();
   if (!s) return { ok: false, error: "Sign in to make a video." };
-  const [{ checkBrief }, { createEpisode }, { engineConfigured }] = await Promise.all([
+  const [{ checkBrief, tierBlocked }, { createEpisode }, { engineConfigured }, { refreshAccount }, { isLabUser }] = await Promise.all([
     import("@/lib/studio/make"),
     import("@/lib/studio/make-store"),
     import("@/lib/studio/engine-client"),
+    import("@/lib/credits/ledger"),
+    import("@/lib/studio/lab"),
   ]);
   if (!engineConfigured()) return { ok: false, error: "Video making isn't switched on here yet." };
   const checked = checkBrief(s.user.id, raw);
   if (!checked.ok) return checked;
   try {
+    const account = await refreshAccount(s.d1, s.user.id).catch(() => null);
+    const blocked = tierBlocked(checked.brief.tier, account?.plan_id, isLabUser(s.user.email));
+    if (blocked) return { ok: false, error: blocked };
     return { ok: true, id: await createEpisode(s.d1, s.user.id, checked.brief) };
   } catch (err) {
     return fail(err, "Couldn't start that video. Try again.");
@@ -116,11 +121,12 @@ export async function renderAction(id: string, opts: { remake?: string } = {}): 
   const s = await session();
   if (!s) return { ok: false, error: "Sign in again." };
   if (!UUID.test(id)) return { ok: false, error: "Episode not found." };
-  const [{ engine }, store, { newRunId }, { refreshAccount }] = await Promise.all([
+  const [{ engine }, store, { newRunId, tierBlocked }, { refreshAccount }, { isLabUser }] = await Promise.all([
     import("@/lib/studio/engine-client"),
     import("@/lib/studio/make-store"),
     import("@/lib/studio/make"),
     import("@/lib/credits/ledger"),
+    import("@/lib/studio/lab"),
   ]);
   const ep = await store.loadEpisode(s.d1, s.user.id, id);
   if (!ep?.plan) return { ok: false, error: "Plan this video first." };
@@ -131,6 +137,9 @@ export async function renderAction(id: string, opts: { remake?: string } = {}): 
   if (opts.remake) shots = shots.map((sh) => (sh.beat_id === opts.remake ? { ...sh, status: "planned" } : sh));
   const need = store.nextRunCredits(ep.plan, shots, process.env.R2_PUBLIC_BASE_URL ?? "");
   const account = await refreshAccount(s.d1, s.user.id).catch(() => null);
+  // The tier is checked again here: a plan can change after the video was made.
+  const blocked = tierBlocked(ep.tier, account?.plan_id, isLabUser(s.user.email));
+  if (blocked) return { ok: false, error: blocked };
   if (!account || account.balance < need) {
     return { ok: false, error: `This needs ${need.toLocaleString("en-US")} credits; you have ${(account?.balance ?? 0).toLocaleString("en-US")}.`, needCredits: need };
   }
