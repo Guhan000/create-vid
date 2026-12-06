@@ -19,14 +19,14 @@
  * isn't ready: ready shots, cast references and voices are kept.
  */
 import { refundCredits, reserveCredits, settleCredits } from "@/lib/credits/ledger";
-import { estimateUsd, validateRequest } from "@/lib/providers/catalog";
+import { cutoutReady, estimateUsd, validateRequest } from "@/lib/providers/catalog";
 import { ProviderRequestError, type VideoRequest } from "@/lib/providers/types";
-import { planAssets, planKeys, type Asset } from "./assets";
+import { billedAsset, planAssets, planKeys, type Asset } from "./assets";
 import { assemblyCredits, creditsForRequest } from "./credits";
 import { buildEdl, END_CARD_SECONDS } from "./edl";
 import { driveJob, iso, nowMs, type EngineDeps, type FinalProgress, type StepLike } from "./episode-jobs";
 import { runStock } from "./episode-stock";
-import { convertBeats, runAssembly, runAssets, runCaptions, runConversions, runMusic, runNarration, type AssetResult } from "./episode-media";
+import { convertBeats, runAssembly, runAssets, runCaptions, runConversions, runMusic, runNarration, STUDIO_CREDIT_SOURCE, type AssetResult } from "./episode-media";
 import { mediaUrl } from "./media";
 import { beatRequest } from "./beat-request";
 import { chainable, chainedBeat, grabChainFrame } from "./chain";
@@ -38,7 +38,7 @@ export { DEFAULT_TIMING, type EngineDeps, type EngineTiming, type StepLike } fro
 export { mediaUrl } from "./media";
 export { beatRequest } from "./beat-request";
 
-export const CREDIT_SOURCE = "studio_render";
+export const CREDIT_SOURCE = STUDIO_CREDIT_SOURCE;
 
 export type EpisodeInput = { episodeId: string; userId: string; runId: string };
 
@@ -53,6 +53,8 @@ export type BeatJob = {
 };
 
 type Hold = { renderId: string; credits: number; lines: Record<string, unknown>[] };
+/** A still's picture (or its cut-out) with its own credit hold (R2a · A5). */
+type ImageHold = Hold & { name: string; beatId?: string };
 
 type Prepared =
   | {
@@ -65,6 +67,8 @@ type Prepared =
       estimateCredits: number;
       skipped: { beatId: string; reason: string }[];
       assembly: Hold;
+      /** Still pictures this run makes, each held and settled on its own. */
+      images: ImageHold[];
     }
   | { ok: false; message: string };
 
@@ -93,7 +97,8 @@ async function renderStatus(d1: D1Database, renderId: string, userId: string): P
   return row?.status ?? null;
 }
 
-const assetCtx = (deps: EngineDeps, input: EpisodeInput) => ({ userId: input.userId, episodeId: input.episodeId, runId: input.runId, mediaBaseUrl: deps.mediaBaseUrl });
+// Parallax cut-outs run in mock mode, or live once the owner confirmed the model (D4).
+const assetCtx = (deps: EngineDeps, input: EpisodeInput) => ({ userId: input.userId, episodeId: input.episodeId, runId: input.runId, mediaBaseUrl: deps.mediaBaseUrl, cutout: deps.mock || cutoutReady() });
 
 /** Load and check the plan, cast voices, plan assets, write shots and renders, work out credits. */
 export async function prepareEpisode(deps: EngineDeps, input: EpisodeInput): Promise<Prepared> {
@@ -142,7 +147,7 @@ export async function prepareEpisode(deps: EngineDeps, input: EpisodeInput): Pro
         plan.tier, beat.source === "ai_video" ? model.id : null, beat.seconds, iso(deps),
       )
       .run();
-    // Stock and still beats come later (R2); template beats are drawn by Remotion.
+    // Stills are image assets, stock was copied before, graphics are drawn by Remotion.
     if (beat.source !== "ai_video" || keep.has(beat.id)) continue;
     const shot = await d1
       .prepare("SELECT id FROM studio_shots WHERE episode_id = ? AND position = ? AND user_id = ?")
@@ -178,6 +183,18 @@ export async function prepareEpisode(deps: EngineDeps, input: EpisodeInput): Pro
       outputKey: `studio/${input.userId}/episodes/${input.episodeId}/${beat.id}/${renderId}.mp4`,
     });
   }
+  // Still pictures: one hold each, settled when the picture exists (D18).
+  const images: ImageHold[] = [];
+  for (const asset of assets.filter(billedAsset)) {
+    const credits = creditsForRequest(asset.request);
+    if (!credits) continue;
+    const renderId = `${input.episodeId}:${input.runId}:${asset.name}`;
+    await d1
+      .prepare("INSERT OR IGNORE INTO renders (id, user_id, episode_id, kind, status, credits_reserved, charge_ref) VALUES (?, ?, ?, 'image', 'queued', ?, ?)")
+      .bind(renderId, input.userId, input.episodeId, credits, renderId)
+      .run();
+    images.push({ renderId, credits, name: asset.name, ...(asset.beatId ? { beatId: asset.beatId } : {}), lines: [{ image: asset.name, model: asset.request.model }] });
+  }
   // Overhead (cast images, frames, voice, captions, Remotion): one hold, settled when the video is assembled.
   const assemblyId = assemblyIdFor(input);
   const overhead = assemblyCredits(plan.beats.map((b) => b.seconds));
@@ -185,7 +202,7 @@ export async function prepareEpisode(deps: EngineDeps, input: EpisodeInput): Pro
     .prepare("INSERT OR IGNORE INTO renders (id, user_id, episode_id, kind, status, duration_s, credits_reserved, charge_ref) VALUES (?, ?, ?, 'episode', 'queued', ?, ?, ?)")
     .bind(assemblyId, input.userId, input.episodeId, plan.beats.reduce((a, b) => a + b.seconds, 0), overhead, assemblyId)
     .run();
-  const estimateCredits = beats.reduce((s, b) => s + b.credits, 0) + overhead;
+  const estimateCredits = beats.reduce((s, b) => s + b.credits, 0) + images.reduce((s, h) => s + h.credits, 0) + overhead;
   await setEpisodeStatus(d1, input.episodeId, input.userId, "rendering", { estimateCredits }, deps.now);
   return {
     ok: true,
@@ -195,6 +212,7 @@ export async function prepareEpisode(deps: EngineDeps, input: EpisodeInput): Pro
     keep: [...keep],
     estimateCredits,
     skipped,
+    images,
     assembly: { renderId: assemblyId, credits: overhead, lines: [{ assembly: true, seconds: plan.beats.reduce((a, b) => a + b.seconds, 0) }] },
   };
 }
@@ -274,6 +292,17 @@ async function finalizeAssets(deps: EngineDeps, input: EpisodeInput, prepared: E
       const why = Object.values(results).find((r) => !r.ok && r.name === `frame-${job.beatId}`)?.message;
       failed.push(await failBeat(deps, job, input.userId, `${err instanceof Error ? err.message : String(err)}${why ? ` (${why})` : ""}`));
     }
+  }
+  // Stills, stock and graphics: ready when their picture or clip exists; a still with no picture stops assembly.
+  for (const [position, beat] of plan.beats.entries()) {
+    if (beat.source === "ai_video") continue;
+    const ready = beat.source === "still" ? Boolean(beat.refs?.firstFrame) : beat.source === "stock" ? Boolean(beat.stock?.key) : true;
+    const why = ready ? null : beat.source === "still" ? (results[`still-${beat.id}`]?.message ?? "The picture was not made.") : "No stock clip was found.";
+    await d1
+      .prepare("UPDATE studio_shots SET status = ?, error = ?, refs = ?, updated_at = ? WHERE episode_id = ? AND position = ? AND beat_id = ? AND user_id = ?")
+      .bind(ready ? "ready" : "failed", why, JSON.stringify(beat.refs ?? {}), iso(deps), input.episodeId, position, beat.id, input.userId)
+      .run();
+    if (!ready) failed.push({ beatId: beat.id, state: "failed", message: why ?? "" });
   }
   // The plan keeps the references and voices, so later runs and episodes reuse them.
   await d1.prepare("UPDATE studio_episodes SET plan = ?, updated_at = ? WHERE id = ? AND user_id = ?").bind(JSON.stringify(plan), iso(deps), input.episodeId, input.userId).run();
@@ -399,6 +428,7 @@ export async function runEpisode(step: StepLike, deps: EngineDeps, input: Episod
   if (!prepared.ok) return { status: "failed", message: prepared.message, beats: [], creditsCharged: 0, costUsd: 0, warnings: [] };
   const holds: Hold[] = [
     ...prepared.beats.map((b) => ({ renderId: b.renderId, credits: b.credits, lines: [{ beatId: b.beatId, model: b.request.model, seconds: b.request.seconds }] })),
+    ...prepared.images.map(({ renderId, credits, lines }) => ({ renderId, credits, lines })),
     prepared.assembly,
   ];
   const held = await step.do("hold credits", async () => {
@@ -438,6 +468,7 @@ export async function runEpisode(step: StepLike, deps: EngineDeps, input: Episod
     const edl = await step.do("edl", async () => {
       const built = buildEdl(plan, {
         clips,
+        stills: Object.fromEntries(plan.beats.flatMap((b) => (b.source === "still" && b.refs?.firstFrame ? [[b.id, { src: mediaUrl(deps.mediaBaseUrl, b.refs.firstFrame), ...(b.refs.cutout ? { layer: mediaUrl(deps.mediaBaseUrl, b.refs.cutout) } : {}) }]] : []))),
         stock: Object.fromEntries(plan.beats.flatMap((b) => (b.source === "stock" && b.stock?.key ? [[b.id, { src: mediaUrl(deps.mediaBaseUrl, b.stock.key), seconds: b.stock.seconds ?? b.seconds }]] : []))),
         narration: Object.fromEntries(narration.filter((n) => n.ok && n.src).map((n) => [n.beatId, { src: n.src!, seconds: n.seconds ?? 0, words: n.words ?? [] }])),
         voices: converted.voices,
@@ -480,7 +511,9 @@ export async function runEpisode(step: StepLike, deps: EngineDeps, input: Episod
     await setEpisodeStatus(d1, input.episodeId, input.userId, output ? "ready" : "failed", {}, deps.now);
     const ok = beatsOut.filter((b) => b.state === "succeeded");
     const charged =
-      prepared.beats.filter((b) => ok.some((o) => o.beatId === b.beatId)).reduce((s, b) => s + b.credits, 0) + (output ? prepared.assembly.credits : 0);
+      prepared.beats.filter((b) => ok.some((o) => o.beatId === b.beatId)).reduce((s, b) => s + b.credits, 0) +
+      prepared.images.filter((h) => assetResults[h.name]?.ok).reduce((s, h) => s + h.credits, 0) +
+      (output ? prepared.assembly.credits : 0);
     const cost = await d1
       .prepare("SELECT COALESCE(SUM(cost_usd), 0) AS usd FROM render_jobs WHERE user_id = ? AND render_id LIKE ? AND status = 'succeeded'")
       .bind(input.userId, `${input.episodeId}:${input.runId}:%`)

@@ -181,7 +181,7 @@ try {
     assert.equal(out.costUsd, 0);
     assert.equal(await balance(U), 5000 - 452);
     const shots = await all("select beat_id, status, source from studio_shots where episode_id = ? order by position", ep);
-    assert.deepEqual(shots.map((s) => `${s.beat_id}:${s.status}`), ["b1:ready", "b2:refused", "b3:failed", "b4:planned"]);
+    assert.deepEqual(shots.map((s) => `${s.beat_id}:${s.status}`), ["b1:ready", "b2:refused", "b3:failed", "b4:ready"], "a graphic needs nothing made: it is ready (R2a · A5)");
     const version = await one("select v.provider, v.r2_key, v.selected, v.credits from studio_shot_versions v join studio_shots s on s.id = v.shot_id where s.episode_id = ?", ep);
     assert.deepEqual({ ...version }, { provider: "mock", r2_key: `studio/${U}/episodes/${ep}/b1/${ep}:r1:b1.mp4`, selected: 1, credits: 452 });
     const holds = await all("select reference_id, charge_state from credit_transactions where user_id = ? and type = 'debit' order by reference_id", U);
@@ -433,6 +433,50 @@ try {
     const again = fakeStep();
     await E.runEpisode(again, deps({ stock: S.mockStock({ fixtureBaseUrl: "https://media.example.test/fx" }) }), { episodeId: ep, userId: U, runId: "r2" });
     assert.ok(!again.names.some((n) => n.startsWith("stock s")));
+  });
+
+  await test("stills: each picture is held and settled; a refused one is refunded and stops assembly; estimates match the holds", async () => {
+    const PE = await loadScriptModule("lib/engine/plan-episode.ts");
+    const U = await newUser(5000);
+    const still = (id, summary, over = {}) => ({ id, seconds: 6, source: "still", prompt: summary, summary, castIds: [], dialogue: [], overlays: [], motion: "push-in", ...over });
+    const graphic = { id: "g1", seconds: 4, source: "template", prompt: "", castIds: [], dialogue: [], overlays: [], template: { id: "stat", props: { value: 42, label: "doors in the house" } } };
+    const first = plan([beat("b1"), still("s1", "Rain on a window", { motion: "parallax" }), still("s2", "A locked door [mock:refuse]"), graphic]);
+    const ep = await newEpisode(U, first);
+    const base = "https://media.example.test";
+    const estimate = PE.planCredits(Plan.parseEpisodePlan(first), base);
+    const perStill = PE.stillCredits(Plan.parseEpisodePlan(plan([still("x", "x")])), base);
+    assert.ok(perStill > 0 && perStill < 10, `a still costs a few image credits (${perStill})`);
+    assert.equal(estimate, 452 + 2 * perStill + 4 * 26, "AI clip + two stills + assembly; the graphic costs only assembly");
+
+    const out = await E.runEpisode(fakeStep(), deps(), { episodeId: ep, userId: U, runId: "r1" });
+    assert.equal(out.status, "partial");
+    assert.deepEqual(out.beats.filter((b) => b.state !== "succeeded").map((b) => b.beatId), ["s2"]);
+    assert.match(out.beats.find((b) => b.beatId === "s2").message, /Refused by the image model/);
+    assert.equal((await one("select estimate_credits from studio_episodes where id = ?", ep)).estimate_credits, estimate, "the Make page estimate is what was held");
+    const holds = await all("select reference_id, charge_state from credit_transactions where user_id = ? and type = 'debit' order by reference_id", U);
+    assert.deepEqual(holds.map((h) => `${h.reference_id.split(":").slice(2).join(":")}:${h.charge_state}`), ["assembly:refunded", "b1:settled", "still-s1:settled", "still-s2:refunded"], "the mock cut-out is free: no hold");
+    assert.equal(out.creditsCharged, 452 + perStill);
+    assert.equal(await balance(U), 5000 - 452 - perStill);
+    const shots = await all("select beat_id, status from studio_shots where episode_id = ? order by position", ep);
+    assert.deepEqual(shots.map((r) => `${r.beat_id}:${r.status}`), ["b1:ready", "s1:ready", "s2:failed", "g1:ready"]);
+
+    // Fixed and run again: the made still and its cut-out are kept; only s2 is made and held.
+    const saved = JSON.parse((await one("select plan from studio_episodes where id = ?", ep)).plan);
+    assert.ok(saved.beats[1].refs.firstFrame.endsWith("/s1/still-r1.png") && saved.beats[1].refs.cutout.endsWith("/s1/cutout-r1.png"));
+    saved.beats[2] = still("s2", "A locked door");
+    await run("update studio_episodes set plan = ? where id = ?", JSON.stringify(saved), ep);
+    assert.equal(PE.pendingCredits(Plan.parseEpisodePlan(saved), ["b1"], base), perStill + 4 * 26);
+    const step = fakeStep();
+    const second = await E.runEpisode(step, deps(), { episodeId: ep, userId: U, runId: "r2" });
+    assert.equal(second.status, "ready");
+    assert.deepEqual(step.names.filter((n) => n.startsWith("asset ") && n.endsWith(" start")), ["asset still-s2 start"]);
+    assert.equal(second.creditsCharged, perStill + 4 * 26);
+    const edl = JSON.parse((await one("select edl from studio_timeline where episode_id = ?", ep)).edl);
+    const [c1, c2, c3] = edl.clips;
+    assert.deepEqual([c1.id, c1.kind ?? "video"], ["b1", "video"]);
+    assert.deepEqual([c2.kind, c2.motion, c2.src, c2.layer], ["image", "parallax", `${base}/${saved.beats[1].refs.firstFrame}`, `${base}/${saved.beats[1].refs.cutout}`]);
+    assert.deepEqual([c3.kind, c3.motion, c3.src.endsWith("/s2/still-r2.png"), c3.from], ["image", "push-in", true, 16]);
+    assert.deepEqual(edl.cards.map((c) => [c.kind, c.template?.id, c.from]), [["template", "stat", 22]]);
   });
 
   await test("stock without a searcher: stock clips become stills", async () => {

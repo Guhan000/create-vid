@@ -12,7 +12,8 @@
 import { isAudioError, wordsFromAlignment, type AudioOut, type TimedWord } from "@/lib/audio/elevenlabs";
 import { estimateUsd } from "@/lib/providers/catalog";
 import { seedFrom } from "@/lib/providers/adapters/shared";
-import type { Asset, ImageAsset } from "./assets";
+import { billedAsset, type Asset, type ImageAsset } from "./assets";
+import { refundCredits, settleCredits } from "@/lib/credits/ledger";
 import { speechSeconds } from "./brief";
 import type { Edl } from "./edl-types";
 import { driveJob, iso, nowMs, timing, type EngineDeps, type FinalProgress, type StepLike } from "./episode-jobs";
@@ -21,6 +22,9 @@ import type { EpisodePlan } from "./plan";
 import { recordDirectJob, startedAssembly } from "./store";
 
 export type RunInput = { episodeId: string; userId: string; runId: string };
+
+/** The credit ledger source for Studio renders (episode.ts uses the same). */
+export const STUDIO_CREDIT_SOURCE = "studio_render";
 
 export type AssetResult = { name: string; key: string; ok: boolean; seconds?: number; message?: string };
 
@@ -48,9 +52,14 @@ async function runImageAsset(step: StepLike, deps: EngineDeps, input: RunInput, 
   return step.do(`asset ${asset.name} done`, async () => {
     const ok = p.state === "succeeded";
     const message = ok ? undefined : p.state === "refused" ? `Refused by the image model: ${p.message}` : p.message;
+    // A still's hold (R2a · A5): charged when the picture exists, given back when it doesn't. Both are no-ops when nothing was held.
+    if (billedAsset(asset)) {
+      if (ok) await settleCredits(deps.d1, { userId: input.userId, reference: id, source: STUDIO_CREDIT_SOURCE }, { now: deps.now?.() });
+      else await refundCredits(deps.d1, { userId: input.userId, reference: id, reason: (message ?? "The picture was not made").slice(0, 300), source: STUDIO_CREDIT_SOURCE }, { now: deps.now?.() });
+    }
     await deps.d1
-      .prepare("UPDATE renders SET status = ?, r2_key = ?, error = ?, updated_at = ?, finished_at = ? WHERE id = ? AND user_id = ? AND status NOT IN ('succeeded', 'failed')")
-      .bind(ok ? "succeeded" : "failed", ok ? asset.key : null, message ?? null, iso(deps), iso(deps), id, input.userId)
+      .prepare("UPDATE renders SET status = ?, r2_key = ?, error = ?, credits_charged = CASE WHEN ? THEN credits_reserved ELSE 0 END, updated_at = ?, finished_at = ? WHERE id = ? AND user_id = ? AND status NOT IN ('succeeded', 'failed')")
+      .bind(ok ? "succeeded" : "failed", ok ? asset.key : null, message ?? null, ok ? 1 : 0, iso(deps), iso(deps), id, input.userId)
       .run();
     return { name: asset.name, key: asset.key, ok, ...(message ? { message } : {}) };
   });

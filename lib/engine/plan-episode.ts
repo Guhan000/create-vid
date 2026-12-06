@@ -5,6 +5,8 @@
  */
 import type { LlmClient } from "@/lib/llm/gemini";
 import type { Aspect, VideoModelId } from "@/lib/providers/types";
+import { cutoutReady } from "@/lib/providers/catalog";
+import { billedAsset, planAssets } from "./assets";
 import { assemblyCredits, creditsForRequest } from "./credits";
 import { beatRequest } from "./beat-request";
 import { parseEpisodePlan, type EngineTier, type EpisodePlan } from "./plan";
@@ -41,21 +43,32 @@ export class PlanRefused extends Error {
   }
 }
 
-/** Credits a render would hold: every AI video beat plus the assembly overhead (the same formula the render uses). */
+/**
+ * Image credits for the animated stills a run would make (R2a · A5): the
+ * same assets and prices the engine holds. A still already made is kept, so
+ * it costs nothing again. Stock and graphics cost no more than assembly (D18).
+ */
+export function stillCredits(plan: EpisodePlan, mediaBaseUrl: string): number {
+  if (!plan.beats.some((b) => b.source === "still")) return 0;
+  const { assets } = planAssets(plan, { userId: "estimate", episodeId: "estimate", runId: "estimate", mediaBaseUrl, cutout: cutoutReady() });
+  return assets.filter(billedAsset).reduce((sum, a) => sum + creditsForRequest(a.request), 0);
+}
+
+/** Credits a render would hold: every AI video beat, the stills, plus the assembly overhead (the same formula the render uses). */
 export function planCredits(plan: EpisodePlan, mediaBaseUrl: string): number {
   const beats = plan.beats.filter((b) => b.source === "ai_video").reduce((sum, b) => sum + creditsForRequest(beatRequest(plan, b, mediaBaseUrl)), 0);
-  return beats + assemblyCredits(plan.beats.map((b) => b.seconds));
+  return beats + stillCredits(plan, mediaBaseUrl) + assemblyCredits(plan.beats.map((b) => b.seconds));
 }
 
 /**
  * Credits the next run holds: the AI video beats that aren't ready yet
- * (already-made clips are kept) plus the assembly overhead, which every run
+ * (already-made clips are kept), stills not made yet, plus the assembly overhead, which every run
  * pays because it puts the whole video together again.
  */
 export function pendingCredits(plan: EpisodePlan, readyBeatIds: Iterable<string>, mediaBaseUrl: string): number {
   const ready = new Set(readyBeatIds);
   const beats = plan.beats.filter((b) => b.source === "ai_video" && !ready.has(b.id)).reduce((sum, b) => sum + creditsForRequest(beatRequest(plan, b, mediaBaseUrl)), 0);
-  return beats + assemblyCredits(plan.beats.map((b) => b.seconds));
+  return beats + stillCredits(plan, mediaBaseUrl) + assemblyCredits(plan.beats.map((b) => b.seconds));
 }
 
 /** Characters from the previous episode keep their reference images and voice (matched by name). */

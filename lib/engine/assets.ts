@@ -23,7 +23,7 @@
  * falls back to fewer references or to text, and fails only when its model
  * has nothing left to start from (Pruna without a first frame).
  */
-import { generationAspect, IMAGE_ROLES, VIDEO_MODELS } from "@/lib/providers/catalog";
+import { cutoutReady, generationAspect, IMAGE_ROLES, VIDEO_MODELS } from "@/lib/providers/catalog";
 import type { ImageRequest } from "@/lib/providers/types";
 import { speechSeconds } from "./brief";
 import { mediaUrl } from "./media";
@@ -95,6 +95,16 @@ export function sampleText(plan: EpisodePlan, castId: string): string {
     words += line.split(/\s+/).length;
   }
   return out.join(" ").split(/\s+/).slice(0, 40).join(" ");
+}
+
+/**
+ * Images that cost the user credits (R2a · A5, D18): an animated still's
+ * picture, and its cut-out once the cut-out model is confirmed (the mock
+ * cut-out runs free). Cast references and first frames stay in the assembly
+ * overhead, as before.
+ */
+export function billedAsset(asset: Asset): asset is ImageAsset {
+  return asset.kind === "image" && (asset.name.startsWith("still-") || (asset.name.startsWith("cutout-") && cutoutReady()));
 }
 
 /** Every R2 key the plan's cast and beats point at. */
