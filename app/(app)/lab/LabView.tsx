@@ -20,6 +20,8 @@ type LabRow = {
   title: string;
   estimate: number;
   beats: number;
+  /** What the clips are made of, e.g. "3 AI video · 2 still". */
+  mix: string;
   seconds: number;
   usd: number | null;
   credits: number | null;
@@ -61,6 +63,12 @@ function Cell({ e }: { e: LabRow }) {
         <dd className="text-right text-st-text-2">
           {e.beats} beats · {Math.round(e.seconds)}s
         </dd>
+        {e.mix ? (
+          <>
+            <dt className="text-st-text-3">clips</dt>
+            <dd className="text-right text-st-text-2">{e.mix}</dd>
+          </>
+        ) : null}
         <dt className="text-st-text-3">estimate</dt>
         <dd className="text-right text-st-text-2">{e.estimate.toLocaleString("en-US")} cr</dd>
         <dt className="text-st-text-3">charged</dt>

@@ -11,8 +11,8 @@ Branch: `studio-r2-r3` (from `revamp-v1`). Nothing is merged or deployed by the 
 | A2 | done | 7e6d17c | Animated stills: `source: "still"` with `motion` (push in, pull out, pans, parallax); the image is planned as an asset (cast references or text, at the video's shape); parallax cut-out (mock-only until the model is confirmed); Remotion still layer; still motions preview |
 | A3 | done | 25c586d | Stock footage: Pexels then Pixabay search and scoring ported to a Worker-safe `lib/engine/stock.ts` (plain fetch), `beat.stock = { query, orientation }`, a new `stock` step before prepare that streams the chosen clip into R2, `STOCK_MODE=mock\|live` + `PEXELS_API_KEY`/`PIXABAY_API_KEY` engine settings, nothing found → animated still with a plan note, short clips loop in Remotion |
 | A4 | done | cd45f97 | Planner picks the clip type: `lib/engine/clip-types.ts` (format mix, Visuals wins, speaking faces are AI video, stock never shows the cast); story pass gets the types, rules and the graphics catalog and returns `clipType`, `stockQuery`, `motion`, `graphic` and a graphics theme; code turns scenes into still, stock and graphic clips; new formats Explainer and Motion graphics; new looks 2D cartoon, Storybook, Comic (D5); Visuals read from `style_lock.visuals` |
-| A5 | done | (this commit) | Engine and assembly: a still's picture (and its confirmed cut-out) gets its own credit hold, settled when made and refunded when not; stills, stock and graphics shots are marked ready (or failed); a still with no picture stops assembly like a missing clip; the EDL gets stills (with the cut-out layer) and stock; the estimate (`planCredits`, `pendingCredits`) counts only jobs that really run |
-| A6 | | | |
+| A5 | done | 5287154 | Engine and assembly: a still's picture (and its confirmed cut-out) gets its own credit hold, settled when made and refunded when not; stills, stock and graphics shots are marked ready (or failed); a still with no picture stops assembly like a missing clip; the EDL gets stills (with the cut-out layer) and stock; the estimate (`planCredits`, `pendingCredits`) counts only jobs that really run |
+| A6 | done | (this commit) | Create box: Visuals pill (Auto · AI video · Animated stills · Graphics & stock) and the new formats and looks; Make page: each clip card shows its type with **Change to…** (saved at once so the credits update), a camera-move menu for stills, the search words for stock, the words of a graphic; `OptionMenu` moved to its own component; Lab shows each video's clip mix |
 | A7 | | | |
 | B1 | | | |
 | B2 | | | |
@@ -52,6 +52,10 @@ Branch: `studio-r2-r3` (from `revamp-v1`). Nothing is merged or deployed by the 
 - **A5 estimate:** the Make page's number runs the same asset planning as the engine, so it equals what a run holds; a still made in an earlier run costs nothing again.
 - **A5 a failed still:** its hold is refunded, its shot is marked failed and the video isn't put together (the same rule as a missing AI clip), so a placeholder never ships. Running again makes only what's missing.
 - **A5 intended change:** a graphic (template) shot is now marked ready after the assets step instead of staying "planned"; the R1 engine test's expectation was changed to match.
+- **A6 Change to…:** switching a clip's type saves the plan right away (so the credit total on the page is the server's), and the clip is made again. A clip where someone speaks can't leave AI video (the option is locked with the reason). Back to AI video, the clip's length is kept within what the model makes and it gets one shot from its summary to start from.
+- **A6 graphic fields:** the page edits the words of a graphic (its text fields, a list one line per item); numbers stay as the planner set them. The server checks the edited graphic like a plan's and refuses one that doesn't fit, with the reason.
+- **A6 stock search:** new search words drop the clip found before; the next run searches again (free).
+- **A6 shared menu:** the Create box's `OptionMenu` moved, unchanged, to `app/(app)/_components/OptionMenu.tsx` so the Make page uses the same menu.
 - **A1 tests:** pure R2a tests live in a new `tests/engine/clips.test.mjs`, added to `npm run test:studio-engine`.
 
 ## Things the owner must do
@@ -63,5 +67,6 @@ Branch: `studio-r2-r3` (from `revamp-v1`). Nothing is merged or deployed by the 
 
 ## Known gaps
 
+- The Create box and Make page changes were type-checked, linted and their rules tested, but not opened in a browser in this run.
 - Stock clips were tested with the mock and a fake Pexels/Pixabay; no real search ran (no keys in the cloud run).
 - Templates were type-checked and tested through the EDL, but not looked at as rendered frames in this run (see above).

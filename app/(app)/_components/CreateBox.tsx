@@ -3,7 +3,6 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { motion, useReducedMotion } from "motion/react";
-import * as Menu from "@radix-ui/react-dropdown-menu";
 import {
   CaretDown,
   ChartBar,
@@ -16,8 +15,8 @@ import {
   Ghost,
   type Icon,
   ImageSquare,
+  Images,
   Lightning,
-  LockSimple,
   ClosedCaptioning,
   MagicWand,
   MusicNotes,
@@ -43,6 +42,7 @@ import {
   STUDIO_LENGTHS,
   STUDIO_CAPTIONS,
   STUDIO_LOOKS,
+  STUDIO_VISUALS,
   STUDIO_TIERS,
   estimateCredits,
   OVERHEAD_CREDITS_PER_SECOND,
@@ -53,11 +53,13 @@ import {
   type StudioFormat,
   type StudioLength,
   type StudioLook,
+  type StudioVisuals,
   type StudioTier,
 } from "@/lib/studio/catalog";
 import { readDefaults } from "@/lib/studio/defaults";
 import type { EngineScriptCheck } from "@/lib/studio/engine-client";
 import { checkScriptAction, createEpisodeAction, rewriteScriptAction } from "../make/actions";
+import { OptionMenu } from "./OptionMenu";
 import { focusRing as focus } from "./ui";
 import { uploadStudioImage } from "./upload";
 
@@ -118,53 +120,11 @@ function useTypewriter(lines: string[], paused: boolean) {
   return reduced || typed.lines !== lines ? (lines[0] ?? "") : typed.text;
 }
 
-const menuPanel = "st-pop studio-root z-[30] min-w-56 rounded-xl border border-st-line bg-st-elevated p-1 text-[14px] shadow-[0_20px_48px_rgba(0,0,0,0.55)]";
 
 function AspectGlyph({ aspect, size = 14 }: { aspect: string; size?: number }) {
   const [w, h] = aspect.split(":").map(Number);
   const scale = size / Math.max(w, h);
   return <span aria-hidden style={{ width: w * scale, height: h * scale }} className="flex-none rounded-[2px] border-[1.5px] border-current" />;
-}
-
-type Option<T> = { id: T; label: string; hint?: string; icon?: React.ReactNode };
-
-function OptionMenu<T extends string>({ label, value, options, onChange, locked, stacked, children }: { label: string; value: T; options: readonly Option<T>[]; onChange: (v: T) => void; locked?: (id: T) => boolean; /** Hint on its own line (longer descriptions). */ stacked?: boolean; children: React.ReactElement }) {
-  return (
-    <Menu.Root>
-      <Menu.Trigger asChild>{children}</Menu.Trigger>
-      <Menu.Portal>
-        <Menu.Content align="start" sideOffset={6} className={menuPanel}>
-          <Menu.Label className="px-2.5 pb-1 pt-1.5 text-[12px] text-st-text-3">{label}</Menu.Label>
-          {options.map((o) => {
-            const off = locked?.(o.id) ?? false;
-            const on = o.id === value;
-            return (
-              <Menu.Item
-                key={o.id}
-                disabled={off}
-                onSelect={() => onChange(o.id)}
-                className={`flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 outline-none data-[disabled]:cursor-not-allowed data-[highlighted]:bg-st-hover data-[disabled]:opacity-45 ${stacked ? "max-w-[300px] py-2" : "h-9"} ${on ? "text-st-text" : "text-st-text-2"}`}
-              >
-                {o.icon ? <span className={`grid w-4 place-items-center ${on ? "text-st-gold" : "text-st-text-3"}`}>{o.icon}</span> : null}
-                {stacked ? (
-                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span>{o.label}</span>
-                    {o.hint ? <span className="text-[12px] leading-snug text-st-text-3">{o.hint}</span> : null}
-                  </span>
-                ) : (
-                  <span className="flex-1 truncate">
-                    {o.label}
-                    {o.hint ? <span className="font-mono text-[12px] text-st-text-3"> {o.hint}</span> : null}
-                  </span>
-                )}
-                {off ? <LockSimple size={14} weight="fill" /> : on ? <Check size={14} weight="bold" className="text-st-gold" /> : null}
-              </Menu.Item>
-            );
-          })}
-        </Menu.Content>
-      </Menu.Portal>
-    </Menu.Root>
-  );
 }
 
 /** A setting card: filled icon, small mono label, the current value. */
@@ -204,6 +164,7 @@ export const CreateBox = forwardRef<CreateBoxHandle, { planId: string | null }>(
   const [tier, setTier] = useState<StudioTier>("better");
   const [music, setMusic] = useState(true);
   const [captions, setCaptions] = useState<StudioCaption>("auto");
+  const [visuals, setVisuals] = useState<StudioVisuals>("auto");
   const [refs, setRefs] = useState<Ref[]>([]);
   const [drag, setDrag] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -269,7 +230,7 @@ export const CreateBox = forwardRef<CreateBoxHandle, { planId: string | null }>(
     if (busy || uploading) return;
     setBusy("create");
     setNote(null);
-    const r = await createEpisodeAction({ mode, text: prompt, format, look, length, aspect, tier, music, captionStyle: captions, refs: refs.flatMap((x) => (x.key ? [x.key] : [])) });
+    const r = await createEpisodeAction({ mode, text: prompt, format, look, length, aspect, tier, music, captionStyle: captions, visuals, refs: refs.flatMap((x) => (x.key ? [x.key] : [])) });
     if (!r.ok) {
       setBusy(null);
       setNote(r.error);
@@ -500,6 +461,12 @@ export const CreateBox = forwardRef<CreateBoxHandle, { planId: string | null }>(
                   <button type="button" className={`${pillClass} ${captions === "none" ? "text-st-text-3" : ""}`}>
                     <ClosedCaptioning size={14} weight="fill" className={captions === "none" ? "text-st-text-3" : "text-st-text-2"} />
                     <span className={captions === "none" ? "line-through decoration-st-text-3" : ""}>{captions === "auto" || captions === "none" ? "Captions" : STUDIO_CAPTIONS.find((c) => c.id === captions)?.label}</span>
+                  </button>
+                </OptionMenu>
+                <OptionMenu label="Visuals" value={visuals} onChange={setVisuals} options={STUDIO_VISUALS} stacked>
+                  <button type="button" className={pillClass}>
+                    <Images size={14} weight="fill" className="text-st-text-2" />
+                    {visuals === "auto" ? "Visuals" : STUDIO_VISUALS.find((v) => v.id === visuals)?.label}
                   </button>
                 </OptionMenu>
                 <button type="button" aria-pressed={music} onClick={() => setMusic((m) => !m)} className={`${pillClass} ${music ? "" : "text-st-text-3"}`}>

@@ -4,9 +4,10 @@
  * - Plan-screen edits → a new plan, plus which clips must be made again
  * - render rows → the progress people see
  */
-import { parseEpisodePlan, type EpisodePlan } from "@/lib/engine/plan";
-import type { StudioAspect, StudioFormat, StudioLength, StudioLook, StudioTier } from "./catalog";
-import { lengthSeconds, STUDIO_CAPTIONS, STUDIO_FORMATS, STUDIO_LOOKS, STUDIO_TIERS, tierUnlocked, type StudioCaption } from "./catalog";
+import { parseEpisodePlan, STILL_MOTIONS, type EpisodePlan, type StillMotion } from "@/lib/engine/plan";
+import type { StudioAspect, StudioFormat, StudioLength, StudioLook, StudioTier, StudioVisuals } from "./catalog";
+import { lengthSeconds, STUDIO_CAPTIONS, STUDIO_FORMATS, STUDIO_LOOKS, STUDIO_TIERS, STUDIO_VISUALS, tierUnlocked, type StudioCaption } from "./catalog";
+import { clipTypeOf, setGraphicFields, switchClipType, type ClipType } from "./clip-edit";
 
 // ------------------------------------------------------------------ create
 
@@ -23,6 +24,8 @@ export type CreateBrief = {
   /** Background music on (the planner picks the mood) or off. */
   music: boolean;
   captionStyle: StudioCaption;
+  /** What the clips are made of (R2a · D3); auto lets the planner pick per clip. */
+  visuals: StudioVisuals;
 };
 
 export const MAX_INPUT_CHARS = { idea: 2000, script: 20000 } as const;
@@ -70,6 +73,7 @@ export function checkBrief(userId: string, raw: Partial<CreateBrief>): { ok: tru
       tier: pick(TIERS, raw.tier, "better"),
       music: raw.music !== false,
       captionStyle: pick(STUDIO_CAPTIONS.map((c) => c.id), raw.captionStyle, "auto"),
+      visuals: pick(STUDIO_VISUALS.map((v) => v.id), raw.visuals, "auto"),
       refs,
     },
   };
@@ -88,7 +92,7 @@ export function rowsForBrief(brief: CreateBrief, opts: { lab?: string } = {}) {
       format: projectFormat,
       aspect: brief.aspect === "4:5" ? "9:16" : brief.aspect,
       status: "active",
-      styleLock: { format: brief.format, look: brief.look, ...(brief.music === false ? { music: false } : {}), ...(opts.lab ? { lab: opts.lab } : {}) },
+      styleLock: { format: brief.format, look: brief.look, ...(brief.music === false ? { music: false } : {}), ...(brief.visuals && brief.visuals !== "auto" ? { visuals: brief.visuals } : {}), ...(opts.lab ? { lab: opts.lab } : {}) },
     },
     episode: {
       number: 1,
@@ -129,7 +133,22 @@ export type PlanEdits = {
   /** "" removes the end card. */
   endCard?: string;
   cast?: { id: string; look?: string; /** an upload key, or null to remove the photo */ photo?: string | null }[];
-  beats?: { id: string; summary?: string; narration?: string; dialogue?: string[]; shots?: string[]; overlays?: string[] }[];
+  beats?: {
+    id: string;
+    summary?: string;
+    narration?: string;
+    dialogue?: string[];
+    shots?: string[];
+    overlays?: string[];
+    /** R2a · A6: what the clip is made of ("Change to…"). */
+    type?: ClipType;
+    /** Stills: the camera move. */
+    motion?: StillMotion;
+    /** Stock: what to search for (a new query finds a new clip, free). */
+    stockQuery?: string;
+    /** Graphics: the words in its text fields. */
+    graphic?: Record<string, string | string[]>;
+  }[];
 };
 
 export const CAPTION_STYLES = STUDIO_CAPTIONS;
@@ -184,8 +203,18 @@ export function applyPlanEdits(plan: EpisodePlan, edits: PlanEdits, userId: stri
   }
 
   for (const e of edits.beats ?? []) {
-    const b = next.beats.find((x) => x.id === e.id);
-    if (!b) continue;
+    const at = next.beats.findIndex((x) => x.id === e.id);
+    if (at < 0) continue;
+    // A new clip type first (it throws when someone speaks in the clip); the words below apply to the new clip.
+    if (e.type && ["ai_video", "still", "stock", "graphic"].includes(e.type) && e.type !== clipTypeOf(next.beats[at])) {
+      next.beats[at] = switchClipType(next, next.beats[at], e.type);
+      remake.add(e.id);
+    }
+    const b = next.beats[at];
+    if (b.source === "still" && e.motion && STILL_MOTIONS.includes(e.motion)) b.motion = e.motion;
+    const query = clean(e.stockQuery, 100);
+    if (b.source === "stock" && query && query !== b.stock?.query) b.stock = { query };
+    if (b.source === "template" && b.template && e.graphic && typeof e.graphic === "object") b.template = setGraphicFields(b.template, e.graphic);
     const summary = clean(e.summary, 200);
     if (summary) b.summary = summary;
     const narration = clean(e.narration, 1200);

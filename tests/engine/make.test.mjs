@@ -139,6 +139,54 @@ await test("next-run credits: made clips are kept; assembly is paid on every run
   assert.equal(all, PE.planCredits(p, "https://m"));
 });
 
+// ---------------------------------------------------------------- R2a · A6
+await test("Visuals: checked, auto by default, kept in style_lock only when chosen", () => {
+  assert.equal(M.checkBrief(U, { text: "x" }).brief.visuals, "auto");
+  assert.equal(M.checkBrief(U, { text: "x", visuals: "everything" }).brief.visuals, "auto");
+  const { brief } = M.checkBrief(U, { text: "x", visuals: "graphics", format: "explainer", look: "storybook" });
+  assert.deepEqual([brief.format, brief.look], ["explainer", "storybook"]);
+  assert.deepEqual(M.rowsForBrief(brief).project.styleLock, { format: "explainer", look: "storybook", visuals: "graphics" });
+  assert.equal(M.rowsForBrief({ ...brief, visuals: "auto" }).project.styleLock.visuals, undefined);
+});
+
+await test("Change to…: a clip switches type, is made again, and the credits follow; a speaking clip stays AI video", () => {
+  const p = plan();
+  const before = PE.pendingCredits(p, ["b1", "b2"], "https://m");
+  const still = M.applyPlanEdits(p, { beats: [{ id: "b2", type: "still" }] }, U);
+  const b2 = still.plan.beats[1];
+  assert.deepEqual([b2.source, b2.motion, b2.shots, b2.mode, b2.summary === p.beats[1].summary], ["still", "push-in", undefined, undefined, true]);
+  assert.deepEqual(still.remake, ["b2"]);
+  const stillCost = PE.pendingCredits(still.plan, ["b1"], "https://m");
+  assert.ok(stillCost > before && stillCost < PE.pendingCredits(p, ["b1"], "https://m"), "a still costs a little; less than the AI clip it replaced");
+  const stock = M.applyPlanEdits(p, { beats: [{ id: "b2", type: "stock" }] }, U).plan.beats[1];
+  assert.deepEqual([stock.source, stock.castIds, stock.stock.query.length > 0], ["stock", [], true]);
+  assert.equal(PE.pendingCredits(M.applyPlanEdits(p, { beats: [{ id: "b2", type: "graphic" }] }, U).plan, ["b1"], "https://m"), before, "graphics and stock cost only assembly");
+  const graphic = M.applyPlanEdits(p, { beats: [{ id: "b2", type: "graphic" }] }, U).plan.beats[1];
+  assert.deepEqual([graphic.source, graphic.template.id], ["template", "kinetic"]);
+  assert.throws(() => M.applyPlanEdits(p, { beats: [{ id: "b1", type: "still" }] }, U), /Someone speaks in this clip/);
+  // Back to AI video: within the model's lengths, with one shot to start from.
+  const short = M.applyPlanEdits(p, { beats: [{ id: "b3", type: "ai_video" }] }, U).plan.beats[2];
+  assert.deepEqual([short.source, short.seconds, short.shots.length, short.mode], ["ai_video", 4, 1, "text"]);
+});
+
+await test("edits: still motion, stock search and graphic words; a graphic that doesn't fit is refused", () => {
+  const p = M.applyPlanEdits(plan(), { beats: [{ id: "b2", type: "still" }] }, U).plan;
+  assert.equal(M.applyPlanEdits(p, { beats: [{ id: "b2", motion: "parallax" }] }, U).plan.beats[1].motion, "parallax");
+  assert.equal(M.applyPlanEdits(p, { beats: [{ id: "b2", motion: "spin" }] }, U).plan.beats[1].motion, "push-in");
+  const withStock = structuredClone(p);
+  withStock.beats[1] = { ...withStock.beats[1], source: "stock", stock: { query: "rain", key: "studio/k.mp4", seconds: 9 } };
+  delete withStock.beats[1].motion;
+  const searched = M.applyPlanEdits(Plan.parseEpisodePlan(withStock), { beats: [{ id: "b2", stockQuery: "snowy street" }] }, U);
+  assert.deepEqual(searched.plan.beats[1].stock, { query: "snowy street" }, "a new search drops the old clip");
+  assert.deepEqual(searched.remake, []);
+  const listPlan = structuredClone(plan());
+  listPlan.beats[2] = { ...listPlan.beats[2], template: { id: "list", props: { title: "Top tips", items: ["Sleep", "Walk"] } } };
+  const lp = Plan.parseEpisodePlan(listPlan);
+  const edited = M.applyPlanEdits(lp, { beats: [{ id: "b3", graphic: { title: "Best tips", items: ["Sleep more", "Walk daily"] } }] }, U);
+  assert.deepEqual(edited.plan.beats[2].template, { id: "list", props: { title: "Best tips", items: ["Sleep more", "Walk daily"] } });
+  assert.throws(() => M.applyPlanEdits(lp, { beats: [{ id: "b3", graphic: { items: ["x".repeat(61), "y"] } }] }, U), /List/);
+});
+
 // ---------------------------------------------------------------- D1 store
 const proxy = await getPlatformProxy({ configPath: "wrangler.studio-test.jsonc", persist: false, envFiles: [] });
 try {

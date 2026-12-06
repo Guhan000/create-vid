@@ -5,8 +5,9 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, CalendarPlus, CircleNotch, ClosedCaptioning, Coins, Crown, DownloadSimple, FlagCheckered, FloppyDisk, Lightning, MusicNotes, Sparkle, StarFour, WarningCircle } from "@phosphor-icons/react";
 import type { EpisodePlan, PlanBeat, PlanCast } from "@/lib/engine/plan";
-import { STUDIO_CAPTIONS, STUDIO_MUSIC_MOODS } from "@/lib/studio/catalog";
+import { STUDIO_CAPTIONS, STUDIO_LOOKS, STUDIO_MUSIC_MOODS } from "@/lib/studio/catalog";
 import type { PlanEdits } from "@/lib/studio/make";
+import { clipTypeOf, graphicFields, switchClipType, type ClipType } from "@/lib/studio/clip-edit";
 import type { MakeView } from "@/lib/studio/make-view";
 import { block, btnGhost, btnPrimary, btnSecondary, focusRing, pageWrap } from "../../_components/ui";
 import { uploadStudioImage } from "../../_components/upload";
@@ -14,7 +15,7 @@ import { planEpisodeAction, renderAction, savePlanAction } from "../actions";
 import { BeatCard, CastCard, cssAspect, field, Stages } from "./parts";
 
 const TIER = { good: { label: "Good", icon: Lightning }, better: { label: "Better", icon: StarFour }, best: { label: "Best", icon: Crown } } as const;
-const LOOK_LABEL: Record<string, string> = { "3d-animated": "3D animated", vhs: "Retro VHS" };
+const LOOK_LABEL: Record<string, string> = Object.fromEntries(STUDIO_LOOKS.map((l) => [l.id, l.label]));
 const POLL_MS = 4000;
 
 function editsFrom(p: EpisodePlan): PlanEdits {
@@ -24,7 +25,18 @@ function editsFrom(p: EpisodePlan): PlanEdits {
     musicMood: p.musicMood ?? "",
     endCard: p.endCard?.text ?? "",
     cast: p.cast.map((c) => ({ id: c.id, look: c.look, photo: c.refs?.photo ?? null })),
-    beats: p.beats.map((b) => ({ id: b.id, summary: b.summary ?? "", narration: b.narration ?? "", dialogue: b.dialogue.map((d) => d.text), shots: (b.shots ?? []).map((s) => s.action), overlays: b.overlays.map((o) => o.text) })),
+    beats: p.beats.map((b) => ({
+      id: b.id,
+      summary: b.summary ?? "",
+      narration: b.narration ?? "",
+      dialogue: b.dialogue.map((d) => d.text),
+      shots: (b.shots ?? []).map((s) => s.action),
+      overlays: b.overlays.map((o) => o.text),
+      type: clipTypeOf(b),
+      ...(b.motion ? { motion: b.motion } : {}),
+      ...(b.stock ? { stockQuery: b.stock.query } : {}),
+      ...(b.template ? { graphic: graphicFields(b.template) } : {}),
+    })),
   };
 }
 
@@ -140,10 +152,10 @@ export function MakeScreen({ initial, balance, lab }: { initial: MakeView; balan
     };
   }, [rendering, refresh, router]);
 
-  async function save(): Promise<boolean> {
-    if (!draft || !dirty) return true;
+  async function save(edited: EpisodePlan | null = draft): Promise<boolean> {
+    if (!edited || !plan || JSON.stringify(editsFrom(edited)) === JSON.stringify(editsFrom(plan))) return true;
     setBusy("save");
-    const r = await savePlanAction(ep.id, editsFrom(draft));
+    const r = await savePlanAction(ep.id, editsFrom(edited));
     setBusy(null);
     if (!r.ok) {
       setError({ text: r.error });
@@ -183,6 +195,20 @@ export function MakeScreen({ initial, balance, lab }: { initial: MakeView; balan
   }
 
   const setBeat = (b: PlanBeat) => setDraft((d) => (d ? { ...d, beats: d.beats.map((x) => (x.id === b.id ? b : x)) } : d));
+  /** "Change to…": the clip changes type and the plan is saved at once, so the credits shown are right. */
+  async function switchBeat(b: PlanBeat, to: ClipType) {
+    if (!draft) return;
+    setError(null);
+    let next: EpisodePlan;
+    try {
+      next = { ...draft, beats: draft.beats.map((x) => (x.id === b.id ? switchClipType(draft, x, to) : x)) };
+    } catch (err) {
+      setError({ text: err instanceof Error ? err.message : "That clip can't change." });
+      return;
+    }
+    setDraft(next);
+    await save(next);
+  }
   const setCast = (c: PlanCast) => setDraft((d) => (d ? { ...d, cast: d.cast.map((x) => (x.id === c.id ? c : x)) } : d));
 
   const tier = TIER[(plan?.tier ?? ep.tier) as keyof typeof TIER] ?? TIER.better;
@@ -268,6 +294,7 @@ export function MakeScreen({ initial, balance, lab }: { initial: MakeView; balan
                     locked={locked}
                     onChange={setBeat}
                     onRemake={() => void render(b.id)}
+                    onSwitch={(to) => void switchBeat(b, to)}
                     remakeBusy={busy !== null}
                   />
                 );
