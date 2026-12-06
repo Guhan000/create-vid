@@ -6,6 +6,16 @@
  */
 import type { BillingPlanId } from "@/lib/billing/credits";
 
+/** Caption styles (Create box and Make page). `hint` says what each looks like. */
+export const STUDIO_CAPTIONS = [
+  { id: "auto", label: "Auto", hint: "Big words for narration, subtitles for dialogue" },
+  { id: "word-pop", label: "Big words", hint: "1–3 bold words at a time, the spoken one in gold" },
+  { id: "phrase", label: "Highlight", hint: "A short phrase with the spoken word highlighted" },
+  { id: "subtitles", label: "Subtitles", hint: "Full sentences in a box at the bottom" },
+  { id: "none", label: "Off", hint: "No captions" },
+] as const;
+export type StudioCaption = (typeof STUDIO_CAPTIONS)[number]["id"];
+
 /** Background music moods (the planner picks one; the Make page can change it). */
 export const STUDIO_MUSIC_MOODS = ["Cinematic", "Suspense", "Dramatic", "Inspirational", "Cozy", "Quirky", "Action", "Lofi"] as const;
 

@@ -38,6 +38,10 @@ await test("Create box: checks the input, keeps only the user's own uploads, pic
   assert.equal(r.ok, true);
   assert.deepEqual([r.brief.text, r.brief.tier, r.brief.aspect, r.brief.length, r.brief.refs], ["A cat", "better", "9:16", "30", [`studio/${U}/uploads/a.png`]]);
   assert.equal(M.checkBrief(U, { mode: "script", text: "x".repeat(15000) }).ok, true, "scripts may be long");
+  assert.equal(r.brief.captionStyle, "auto");
+  assert.equal(M.checkBrief(U, { text: "x", captionStyle: "subtitles" }).brief.captionStyle, "subtitles");
+  assert.equal(M.checkBrief(U, { text: "x", captionStyle: "rainbow" }).brief.captionStyle, "auto");
+  assert.equal(M.rowsForBrief(M.checkBrief(U, { text: "x", captionStyle: "none" }).brief).episode.captionStyle, "none");
 });
 
 await test("rows: picker format rides in style_lock; 4:5 sits in a 9:16 project; refs wait on the episode", () => {

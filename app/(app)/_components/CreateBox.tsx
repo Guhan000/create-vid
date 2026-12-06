@@ -17,6 +17,7 @@ import {
   ImageSquare,
   Lightning,
   LockSimple,
+  ClosedCaptioning,
   MagicWand,
   MusicNotes,
   MaskHappy,
@@ -38,12 +39,14 @@ import {
   STUDIO_ENTRIES,
   STUDIO_FORMATS,
   STUDIO_LENGTHS,
+  STUDIO_CAPTIONS,
   STUDIO_LOOKS,
   STUDIO_TIERS,
   estimateCredits,
   OVERHEAD_CREDITS_PER_SECOND,
   tierUnlocked,
   type StudioAspect,
+  type StudioCaption,
   type StudioEntry,
   type StudioFormat,
   type StudioLength,
@@ -123,7 +126,7 @@ function AspectGlyph({ aspect, size = 14 }: { aspect: string; size?: number }) {
 
 type Option<T> = { id: T; label: string; hint?: string; icon?: React.ReactNode };
 
-function OptionMenu<T extends string>({ label, value, options, onChange, locked, children }: { label: string; value: T; options: readonly Option<T>[]; onChange: (v: T) => void; locked?: (id: T) => boolean; children: React.ReactElement }) {
+function OptionMenu<T extends string>({ label, value, options, onChange, locked, stacked, children }: { label: string; value: T; options: readonly Option<T>[]; onChange: (v: T) => void; locked?: (id: T) => boolean; /** Hint on its own line (longer descriptions). */ stacked?: boolean; children: React.ReactElement }) {
   return (
     <Menu.Root>
       <Menu.Trigger asChild>{children}</Menu.Trigger>
@@ -138,13 +141,20 @@ function OptionMenu<T extends string>({ label, value, options, onChange, locked,
                 key={o.id}
                 disabled={off}
                 onSelect={() => onChange(o.id)}
-                className={`flex h-9 cursor-pointer items-center gap-2.5 rounded-lg px-2.5 outline-none data-[disabled]:cursor-not-allowed data-[highlighted]:bg-st-hover data-[disabled]:opacity-45 ${on ? "text-st-text" : "text-st-text-2"}`}
+                className={`flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 outline-none data-[disabled]:cursor-not-allowed data-[highlighted]:bg-st-hover data-[disabled]:opacity-45 ${stacked ? "max-w-[300px] py-2" : "h-9"} ${on ? "text-st-text" : "text-st-text-2"}`}
               >
                 {o.icon ? <span className={`grid w-4 place-items-center ${on ? "text-st-gold" : "text-st-text-3"}`}>{o.icon}</span> : null}
-                <span className="flex-1 truncate">
-                  {o.label}
-                  {o.hint ? <span className="font-mono text-[12px] text-st-text-3"> {o.hint}</span> : null}
-                </span>
+                {stacked ? (
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span>{o.label}</span>
+                    {o.hint ? <span className="text-[12px] leading-snug text-st-text-3">{o.hint}</span> : null}
+                  </span>
+                ) : (
+                  <span className="flex-1 truncate">
+                    {o.label}
+                    {o.hint ? <span className="font-mono text-[12px] text-st-text-3"> {o.hint}</span> : null}
+                  </span>
+                )}
                 {off ? <LockSimple size={14} weight="fill" /> : on ? <Check size={14} weight="bold" className="text-st-gold" /> : null}
               </Menu.Item>
             );
@@ -191,6 +201,7 @@ export const CreateBox = forwardRef<CreateBoxHandle, { planId: string | null }>(
   const [aspect, setAspect] = useState<StudioAspect>("9:16");
   const [tier, setTier] = useState<StudioTier>("better");
   const [music, setMusic] = useState(true);
+  const [captions, setCaptions] = useState<StudioCaption>("auto");
   const [refs, setRefs] = useState<Ref[]>([]);
   const [drag, setDrag] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -256,7 +267,7 @@ export const CreateBox = forwardRef<CreateBoxHandle, { planId: string | null }>(
     if (busy || uploading) return;
     setBusy("create");
     setNote(null);
-    const r = await createEpisodeAction({ mode, text: prompt, format, look, length, aspect, tier, music, refs: refs.flatMap((x) => (x.key ? [x.key] : [])) });
+    const r = await createEpisodeAction({ mode, text: prompt, format, look, length, aspect, tier, music, captionStyle: captions, refs: refs.flatMap((x) => (x.key ? [x.key] : [])) });
     if (!r.ok) {
       setBusy(null);
       setNote(r.error);
@@ -481,6 +492,12 @@ export const CreateBox = forwardRef<CreateBoxHandle, { planId: string | null }>(
                   <button type="button" className={pillClass}>
                     <Timer size={14} weight="fill" className="text-st-text-2" />
                     <span className="font-mono text-[12.5px]">{STUDIO_LENGTHS.find((l) => l.id === length)?.label}</span>
+                  </button>
+                </OptionMenu>
+                <OptionMenu label="Captions" value={captions} onChange={setCaptions} options={STUDIO_CAPTIONS} stacked>
+                  <button type="button" className={`${pillClass} ${captions === "none" ? "text-st-text-3" : ""}`}>
+                    <ClosedCaptioning size={14} weight="fill" className={captions === "none" ? "text-st-text-3" : "text-st-text-2"} />
+                    <span className={captions === "none" ? "line-through decoration-st-text-3" : ""}>{captions === "auto" || captions === "none" ? "Captions" : STUDIO_CAPTIONS.find((c) => c.id === captions)?.label}</span>
                   </button>
                 </OptionMenu>
                 <button type="button" aria-pressed={music} onClick={() => setMusic((m) => !m)} className={`${pillClass} ${music ? "" : "text-st-text-3"}`}>

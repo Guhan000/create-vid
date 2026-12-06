@@ -6,7 +6,7 @@
  */
 import { parseEpisodePlan, type EpisodePlan } from "@/lib/engine/plan";
 import type { StudioAspect, StudioFormat, StudioLength, StudioLook, StudioTier } from "./catalog";
-import { lengthSeconds, STUDIO_TIERS, tierUnlocked } from "./catalog";
+import { lengthSeconds, STUDIO_CAPTIONS, STUDIO_TIERS, tierUnlocked, type StudioCaption } from "./catalog";
 
 // ------------------------------------------------------------------ create
 
@@ -22,6 +22,7 @@ export type CreateBrief = {
   refs: string[];
   /** Background music on (the planner picks the mood) or off. */
   music: boolean;
+  captionStyle: StudioCaption;
 };
 
 export const MAX_INPUT_CHARS = { idea: 2000, script: 20000 } as const;
@@ -68,6 +69,7 @@ export function checkBrief(userId: string, raw: Partial<CreateBrief>): { ok: tru
       aspect: pick(ASPECTS, raw.aspect, "9:16"),
       tier: pick(TIERS, raw.tier, "better"),
       music: raw.music !== false,
+      captionStyle: pick(STUDIO_CAPTIONS.map((c) => c.id), raw.captionStyle, "auto"),
       refs,
     },
   };
@@ -98,6 +100,7 @@ export function rowsForBrief(brief: CreateBrief, opts: { lab?: string } = {}) {
       status: "draft",
       tier: brief.tier,
       look: brief.look,
+      captionStyle: brief.captionStyle,
       aspect: brief.aspect,
     },
   };
@@ -129,13 +132,7 @@ export type PlanEdits = {
   beats?: { id: string; summary?: string; narration?: string; dialogue?: string[]; shots?: string[]; overlays?: string[] }[];
 };
 
-export const CAPTION_STYLES = [
-  { id: "auto", label: "Auto" },
-  { id: "word-pop", label: "Word pop" },
-  { id: "phrase", label: "Phrase" },
-  { id: "subtitles", label: "Subtitles" },
-  { id: "none", label: "None" },
-] as const;
+export const CAPTION_STYLES = STUDIO_CAPTIONS;
 
 const clean = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : undefined);
 

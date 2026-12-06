@@ -5,22 +5,14 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, CalendarPlus, CircleNotch, ClosedCaptioning, Coins, Crown, DownloadSimple, FlagCheckered, FloppyDisk, Lightning, MusicNotes, Sparkle, StarFour, WarningCircle } from "@phosphor-icons/react";
 import type { EpisodePlan, PlanBeat, PlanCast } from "@/lib/engine/plan";
-import { STUDIO_MUSIC_MOODS } from "@/lib/studio/catalog";
+import { STUDIO_CAPTIONS, STUDIO_MUSIC_MOODS } from "@/lib/studio/catalog";
 import type { PlanEdits } from "@/lib/studio/make";
 import type { MakeView } from "@/lib/studio/make-view";
 import { block, btnGhost, btnPrimary, btnSecondary, focusRing, pageWrap } from "../../_components/ui";
-import { Segmented } from "../../_components/Segmented";
 import { uploadStudioImage } from "../../_components/upload";
 import { planEpisodeAction, renderAction, savePlanAction } from "../actions";
 import { BeatCard, CastCard, cssAspect, field, Stages } from "./parts";
 
-const CAPTIONS = [
-  { id: "auto", label: "Auto" },
-  { id: "word-pop", label: "Pop" },
-  { id: "phrase", label: "Phrase" },
-  { id: "subtitles", label: "Subtitles" },
-  { id: "none", label: "Off" },
-];
 const TIER = { good: { label: "Good", icon: Lightning }, better: { label: "Better", icon: StarFour }, best: { label: "Best", icon: Crown } } as const;
 const LOOK_LABEL: Record<string, string> = { "3d-animated": "3D animated", vhs: "Retro VHS" };
 const POLL_MS = 4000;
@@ -205,6 +197,18 @@ export function MakeScreen({ initial, balance, lab }: { initial: MakeView; balan
   const hasOutput = Boolean(view.output);
   const allReady = Boolean(plan && plan.beats.every((b) => b.source !== "ai_video" || view.readyBeats.includes(b.id)));
   const renderLabel = !hasOutput ? "Render" : allReady && !dirty ? "Put together again" : "Update video";
+  const toMake = plan ? plan.beats.filter((b) => b.source === "ai_video" && !view.readyBeats.includes(b.id)).length : 0;
+  /** What the main button will do, in one line. */
+  const renderNote = !plan
+    ? null
+    : !hasOutput
+      ? `Makes ${toMake} clip${toMake === 1 ? "" : "s"}, then the voice, music, captions and the final video.`
+      : allReady && !dirty
+        ? "Keeps every clip. Redoes the voice, music, captions and the final video."
+        : dirty
+          ? "Saves your changes, makes any changed clips again and keeps the rest, then puts the video together."
+          : `Makes the ${toMake} missing clip${toMake === 1 ? "" : "s"} and keeps the rest, then puts the video together.`;
+  const captionHint = STUDIO_CAPTIONS.find((c) => c.id === draft?.captionStyle)?.hint ?? STUDIO_CAPTIONS[0].hint;
   const short = balance !== null && balance < view.nextCredits;
   /** The photo being edited, else the saved photo, else the headshot the engine made. */
   const castImage = (c: PlanCast): string | null => {
@@ -292,22 +296,27 @@ export function MakeScreen({ initial, balance, lab }: { initial: MakeView; balan
                   </p>
                 ) : null}
                 <div className="flex items-baseline justify-between gap-3">
-                  <span className="flex items-center gap-1.5 font-mono text-[22px] text-st-text">
-                    <Coins size={18} weight="fill" className="text-st-gold" />
-                    {plan ? view.nextCredits.toLocaleString("en-US") : "—"}
+                  <span className="flex items-baseline gap-1.5 text-st-text">
+                    <Coins size={18} weight="fill" className="self-center text-st-gold" />
+                    <span className="font-mono text-[22px]">{plan ? view.nextCredits.toLocaleString("en-US") : "—"}</span>
+                    <span className="text-[13px] text-st-text-3">credits</span>
                   </span>
                   {balance !== null ? <span className={`font-mono text-[12.5px] ${short ? "text-st-danger" : "text-st-text-3"}`}>{balance.toLocaleString("en-US")} left</span> : null}
                 </div>
-                {dirty ? (
-                  <button type="button" disabled={busy !== null} onClick={() => void save()} className={btnSecondary}>
-                    {busy === "save" ? <CircleNotch size={16} weight="bold" className="animate-spin motion-reduce:animate-none" /> : <FloppyDisk size={16} weight="fill" />}
-                    Save changes
-                  </button>
-                ) : null}
                 <button type="button" disabled={!plan || busy !== null || !view.engineReady} onClick={() => void render()} className={`${btnPrimary} h-12 text-[15px]`}>
                   {busy === "render" ? <CircleNotch size={17} weight="bold" className="animate-spin motion-reduce:animate-none" /> : null}
                   {renderLabel}
                 </button>
+                {renderNote ? <p className="-mt-1 text-[12.5px] leading-snug text-st-text-3">{renderNote}</p> : null}
+                {dirty ? (
+                  <div className="flex items-center justify-between gap-2 rounded-xl bg-st-hover px-3 py-2">
+                    <span className="text-[12.5px] text-st-text-2">Unsaved changes</span>
+                    <button type="button" disabled={busy !== null} onClick={() => void save()} className={`flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px] text-st-text hover:bg-st-active ${focusRing}`}>
+                      {busy === "save" ? <CircleNotch size={14} weight="bold" className="animate-spin motion-reduce:animate-none" /> : <FloppyDisk size={14} weight="fill" />}
+                      Save
+                    </button>
+                  </div>
+                ) : null}
                 {error && plan ? (
                   <p role="alert" className="text-[13px] leading-snug text-st-danger">
                     {error.text}{" "}
@@ -374,17 +383,44 @@ export function MakeScreen({ initial, balance, lab }: { initial: MakeView; balan
             </section>
           ) : null}
 
-          {/* Finish */}
+          {/* Finishing touches: none of these remake clips */}
           {draft ? (
-            <section className={`${block} flex flex-col gap-3 p-4`}>
-              <div className="flex items-center gap-2">
-                <ClosedCaptioning size={16} weight="fill" className="flex-none text-st-text-3" />
-                <Segmented id="captions" label="Captions" size="sm" items={CAPTIONS.map((c) => ({ ...c, disabled: locked }))} value={draft.captionStyle} onChange={(v) => setDraft({ ...draft, captionStyle: v })} />
+            <section className={`${block} flex flex-col gap-5 p-4`}>
+              <div className="flex flex-col gap-0.5">
+                <h2 className="text-[14px] font-semibold text-st-text">Finishing touches</h2>
+                <p className="text-[12.5px] leading-snug text-st-text-3">Changing these only puts the video together again. No clips are made again.</p>
               </div>
-              <label className="flex items-center gap-1">
-                <MusicNotes size={16} weight="fill" className="flex-none text-st-text-3" />
-                <span className="sr-only">Music</span>
-                <select value={draft.musicMood ?? ""} disabled={locked} onChange={(e) => setDraft({ ...draft, musicMood: e.target.value })} className={field}>
+
+              <fieldset className="flex flex-col gap-2" disabled={locked}>
+                <legend className="mb-2 flex items-center gap-1.5 text-[13px] text-st-text">
+                  <ClosedCaptioning size={15} weight="fill" className="text-st-text-3" />
+                  Captions
+                </legend>
+                <div className="flex flex-wrap gap-1.5">
+                  {STUDIO_CAPTIONS.map((c) => {
+                    const on = draft.captionStyle === c.id;
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() => setDraft({ ...draft, captionStyle: c.id })}
+                        className={`h-8 rounded-lg border px-2.5 text-[13px] transition-colors disabled:opacity-50 ${focusRing} ${on ? "border-st-gold/60 bg-st-active text-st-text" : "border-st-line text-st-text-2 hover:border-st-line-strong hover:text-st-text"}`}
+                      >
+                        {c.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="text-[12.5px] leading-snug text-st-text-3">{captionHint}</p>
+              </fieldset>
+
+              <label className="flex flex-col gap-2">
+                <span className="flex items-center gap-1.5 text-[13px] text-st-text">
+                  <MusicNotes size={15} weight="fill" className="text-st-text-3" />
+                  Music
+                </span>
+                <select value={draft.musicMood ?? ""} disabled={locked} onChange={(e) => setDraft({ ...draft, musicMood: e.target.value })} className={`h-9 rounded-lg border border-st-line bg-st-hover px-2.5 text-[14px] text-st-text outline-none hover:border-st-line-strong focus:border-st-line-strong disabled:opacity-50 ${focusRing}`}>
                   <option value="">No music</option>
                   {[...STUDIO_MUSIC_MOODS, ...(draft.musicMood && !(STUDIO_MUSIC_MOODS as readonly string[]).includes(draft.musicMood) ? [draft.musicMood] : [])].map((m) => (
                     <option key={m} value={m}>
@@ -392,11 +428,23 @@ export function MakeScreen({ initial, balance, lab }: { initial: MakeView; balan
                     </option>
                   ))}
                 </select>
+                <span className="text-[12.5px] leading-snug text-st-text-3">{draft.musicMood ? "An instrumental track under the whole video, quieter while people speak." : "The video plays with its own sound and voices only."}</span>
               </label>
-              <label className="flex items-center gap-1">
-                <FlagCheckered size={16} weight="fill" className="flex-none text-st-text-3" />
-                <span className="sr-only">End card</span>
-                <input value={draft.endCard?.text ?? ""} disabled={locked} placeholder="No end card" onChange={(e) => setDraft({ ...draft, endCard: e.target.value ? { text: e.target.value } : undefined })} className={field} />
+
+              <label className="flex flex-col gap-2">
+                <span className="flex items-center gap-1.5 text-[13px] text-st-text">
+                  <FlagCheckered size={15} weight="fill" className="text-st-text-3" />
+                  End card
+                </span>
+                <input
+                  value={draft.endCard?.text ?? ""}
+                  disabled={locked}
+                  maxLength={120}
+                  placeholder="Follow for part 2"
+                  onChange={(e) => setDraft({ ...draft, endCard: e.target.value ? { text: e.target.value } : undefined })}
+                  className={`h-9 rounded-lg border border-st-line bg-st-hover px-2.5 text-[14px] text-st-text outline-none placeholder:text-st-text-3 hover:border-st-line-strong focus:border-st-line-strong disabled:opacity-50 ${focusRing}`}
+                />
+                <span className="text-[12.5px] leading-snug text-st-text-3">A closing line on screen at the very end. Leave it empty for none.</span>
               </label>
             </section>
           ) : null}
