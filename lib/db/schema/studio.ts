@@ -101,10 +101,29 @@ export const studioCast = sqliteTable(
     notes: text("notes").notNull().default(""),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
+    /**
+     * R3 saved characters (0005). No CHECKs on purpose (adding one rebuilds
+     * the table); lib/studio/characters validates. `saved` = shown in the
+     * library (D13: a character from a finished video stays hidden until the
+     * user saves it); `consent` = the D12 box was ticked for uploaded photos;
+     * `status` = the character job (ready, making, failed).
+     */
+    look: text("look").notNull().default(""),
+    headshotKey: text("headshot_key"),
+    fullBodyKey: text("full_body_key"),
+    voiceSampleKey: text("voice_sample_key"),
+    source: text("source").notNull().default("generated"),
+    saved: integer("saved", { mode: "boolean" }).notNull().default(false),
+    consent: integer("consent", { mode: "boolean" }).notNull().default(false),
+    archived: integer("archived", { mode: "boolean" }).notNull().default(false),
+    originEpisodeId: text("origin_episode_id"),
+    status: text("status").notNull().default("ready"),
+    error: text("error"),
   },
   (t) => [
     check("studio_cast_kind_check", sql`${t.kind} in ('character', 'location', 'product')`),
     index("studio_cast_user_idx").on(t.userId),
+    index("studio_cast_library_idx").on(t.userId, t.saved, t.archived),
   ],
 );
 
@@ -133,6 +152,8 @@ export const studioEpisodes = sqliteTable(
     language: text("language").notNull().default("en"),
     captionStyle: text("caption_style").notNull().default("auto"),
     estimateCredits: integer("estimate_credits").notNull().default(0),
+    /** R3 (0005): what happened, written by the planner after the episode is ready (series memory). */
+    summary: text("summary").notNull().default(""),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

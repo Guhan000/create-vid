@@ -36,6 +36,13 @@
       "when": 1796546848230,
       "tag": "0004_engine_r1a",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1796589086566,
+      "tag": "0005_r3_cast_series",
+      "breakpoints": true
     }
   ]
 }

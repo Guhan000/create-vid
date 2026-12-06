@@ -21,6 +21,7 @@ export type EpisodeRow = {
   aspect: string;
   plan: string;
   estimate_credits: number;
+  summary: string;
   created_at: string;
   updated_at: string;
 };
@@ -40,6 +41,8 @@ export type MakeEpisode = {
   /** The user's images from the Create box. */
   refs: string[];
   plan: EpisodePlan | null;
+  /** R3: what happened in this episode (written after it is ready; series memory). */
+  summary: string;
   createdAt: string;
   updatedAt: string;
 };
@@ -75,12 +78,13 @@ function toEpisode(r: EpisodeRow): MakeEpisode {
     estimateCredits: r.estimate_credits,
     refs,
     plan,
+    summary: r.summary ?? "",
     createdAt: r.created_at,
     updatedAt: r.updated_at,
   };
 }
 
-const EPISODE_COLS = "id, project_id, title, status, input_mode, input, script, target_seconds, tier, look, aspect, plan, estimate_credits, created_at, updated_at";
+const EPISODE_COLS = "id, project_id, title, status, input_mode, input, script, target_seconds, tier, look, aspect, plan, estimate_credits, summary, created_at, updated_at";
 
 /** `studio_presets` rows (global, not per user): they only hide or reorder the presets in code (D7). */
 export async function presetRows(d1: D1Database): Promise<{ slug: string; active: number; sort: number }[]> {
