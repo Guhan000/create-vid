@@ -332,6 +332,22 @@ await test("clip types without the model: each format's own mix (mock planner)",
   assert.ok(typesOf((await run("narrated", "graphics")).plan).every((t) => t === "stock" || t === "template"));
 });
 
+await test("credits by clip type (D18): graphics and stock cost only assembly; stills add image credits; no video credits", async () => {
+  const C = await loadScriptModule("lib/engine/credits.ts");
+  const run = (format, visuals) => P.planEpisode({ ...base, tier: "better", format, ...(visuals ? { visuals } : {}), mode: "idea", text: "Why octopuses are so clever", targetSeconds: 30 }, null);
+  const assembly = (plan) => C.assemblyCredits(plan.beats.map((b) => b.seconds));
+  const graphics = (await run("explainer", "graphics")).plan;
+  assert.equal(PE.planCredits(graphics, "https://m"), assembly(graphics), "graphics & stock: the per-second assembly charge only");
+  const motion = (await run("motion")).plan;
+  assert.equal(PE.planCredits(motion, "https://m"), assembly(motion));
+  const stills = (await run("narrated", "stills")).plan;
+  const images = PE.stillCredits(stills, "https://m");
+  assert.ok(images > 0, "stills cost image credits");
+  assert.equal(PE.planCredits(stills, "https://m"), images + assembly(stills), "stills: image credits plus assembly, no video credits");
+  const ai = (await run("narrated", "ai_video")).plan;
+  assert.ok(PE.planCredits(ai, "https://m") > PE.planCredits(stills, "https://m"), "AI video costs more than stills");
+});
+
 const typed = (types, over = {}) => story({
   narration: { voice: "narrator", person: "third", pronoun: "she", voiceStyle: "warm", castId: "" },
   lines: [

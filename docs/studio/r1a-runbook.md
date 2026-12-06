@@ -44,6 +44,9 @@ npx wrangler secret put ELEVENLABS_API_KEY             -c wrangler.studio-engine
 npx wrangler secret put REMOTION_AWS_ACCESS_KEY_ID     -c wrangler.studio-engine-dev.jsonc   # same keys as Classic's Remotion
 npx wrangler secret put REMOTION_AWS_SECRET_ACCESS_KEY -c wrangler.studio-engine-dev.jsonc
 # optional, later: LOOPLING_API_KEY (cheaper route for Best and Better; off without it)
+# stock footage (R2a), one or both; only used with STOCK_MODE:live (§2):
+npx wrangler secret put PEXELS_API_KEY                 -c wrangler.studio-engine-dev.jsonc   # free key: pexels.com/api
+npx wrangler secret put PIXABAY_API_KEY                -c wrangler.studio-engine-dev.jsonc   # free key: pixabay.com/api/docs
 ```
 
 ### 1.3 App env (`.env.local` on dev)
@@ -68,6 +71,11 @@ Then put the Serve URL in `REMOTION_SERVE_URL` in `wrangler.studio-engine-dev.js
 - Region `us-east-1` and function `remotion-render-4-0-448-mem3008mb-disk8192mb-240sec` are already in the config. The function's Remotion version must equal this branch's (`npx remotion versions`; 4.0.448 today). After a Remotion upgrade, deploy a new function with `npm run remotion:lambda:deploy-function -- --region us-east-1` and update the name.
 - Re-run `sites create` after changing anything under `remotion/` (same site name updates it).
 - **Never run `npm run remotion:lambda:deploy-site` from this branch.** It deploys to Classic's site name (`creat-vid`) and would replace prod's video template.
+- **R2a changed `remotion/studio/`** (graphic templates, still camera moves, looping stock clips). Update only the Studio site, then redeploy the engine so it uses the same Serve URL:
+  ```
+  npx remotion lambda sites create remotion/index.tsx --site-name creatvid-studio-dev --region us-east-1
+  ```
+  Never `--site-name creat-vid` (Classic's).
 
 ## 2. Deploy the engine
 
@@ -88,8 +96,18 @@ WRANGLER_BUILD_PLATFORM=node WRANGLER_BUILD_CONDITIONS=workerd npx wrangler depl
 | `PROVIDER_MODE` | Fixture clips, images and audio ($0) | `live`: Atlas, Replicate, ElevenLabs | Per clip, see §4 |
 | `ASSEMBLY_MODE` | The first clip stands in for the final video | `lambda`: real assembly | A few cents of AWS per render |
 | `PROVIDER_MAX_USD_PER_DAY` | 10 | Any number | Safety cap on live provider spend per UTC day (resets 05:30 IST). Mock jobs never count |
+| `STOCK_MODE` | Every stock clip is the fixture `clip.mp4` ($0) | `live`: Pexels, then Pixabay (keys in §1.2). With no key every stock clip becomes an animated still | $0 (free APIs) |
 
-Suggested ladder: all mock → `PLANNER_MODE:live` → add `PROVIDER_MODE:live` → add `ASSEMBLY_MODE:lambda`.
+Suggested ladder: all mock → `PLANNER_MODE:live` → add `PROVIDER_MODE:live` → add `ASSEMBLY_MODE:lambda` → add `STOCK_MODE:live`.
+
+### Parallax cut-out model (R2a, D4)
+
+The parallax camera move on a still needs a background-removal image model. Its id in `lib/providers/catalog.ts` (`IMAGE_ROLES.cutout`) starts with `to-confirm/` until you pick one. Until then:
+
+- Mock runs make the cut-out from the fixture image ($0).
+- Live runs skip the cut-out: a parallax still plays as a plain push-in, and no cut-out credits are held.
+
+To turn it on, replace the `to-confirm/background-removal` id with the confirmed Replicate model id and its price, then redeploy the engine (§2). `cutoutReady()` then returns true and cut-outs are billed as images.
 
 ## 3. Checks
 
@@ -156,6 +174,9 @@ A 15 s Good video is about $0.70, a 15 s Best video about $3.
 | Final video is 10 s / one clip | `ASSEMBLY_MODE` is mock | Deploy with `--var ASSEMBLY_MODE:lambda` |
 | No music | Music off, or no mood | Pick a mood on the Make page, **Put together again** |
 | "Video making isn't switched on here yet." | App env missing | §1.3, restart `next dev` |
+| Plan note `Clip N is an animated still: stock footage isn't set up on the engine.` | `STOCK_MODE` is not `live`, or no stock key | §1.2 keys, deploy with `--var STOCK_MODE:live` |
+| Plan note `Clip N is an animated still: no stock clip matched "…"` | Pexels and Pixabay found nothing in the right shape | Change the clip's search on the Make page, or switch it to another type |
+| Graphics or still moves look wrong in the final video | The Studio Remotion site is older than the branch | Re-run `sites create … --site-name creatvid-studio-dev` (§1.4) |
 
 ## 6. Roll back
 
