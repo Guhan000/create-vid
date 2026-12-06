@@ -13,8 +13,8 @@ Branch: `studio-r2-r3` (from `revamp-v1`). Nothing is merged or deployed by the 
 | A4 | done | cd45f97 | Planner picks the clip type: `lib/engine/clip-types.ts` (format mix, Visuals wins, speaking faces are AI video, stock never shows the cast); story pass gets the types, rules and the graphics catalog and returns `clipType`, `stockQuery`, `motion`, `graphic` and a graphics theme; code turns scenes into still, stock and graphic clips; new formats Explainer and Motion graphics; new looks 2D cartoon, Storybook, Comic (D5); Visuals read from `style_lock.visuals` |
 | A5 | done | 5287154 | Engine and assembly: a still's picture (and its confirmed cut-out) gets its own credit hold, settled when made and refunded when not; stills, stock and graphics shots are marked ready (or failed); a still with no picture stops assembly like a missing clip; the EDL gets stills (with the cut-out layer) and stock; the estimate (`planCredits`, `pendingCredits`) counts only jobs that really run |
 | A6 | done | e757b60 | Create box: Visuals pill (Auto · AI video · Animated stills · Graphics & stock) and the new formats and looks; Make page: each clip card shows its type with **Change to…** (saved at once so the credits update), a camera-move menu for stills, the search words for stock, the words of a graphic; `OptionMenu` moved to its own component; Lab shows each video's clip mix |
-| A7 | done | (this commit) | `npm run build` passes. Tests: credits by clip type (graphics and stock only assembly, stills add image credits) on top of A1–A6's (template props, sources per format, Visuals wins, dialogue never on a still, stock → still, parallax fallback, mixed EDL); runbook: stock keys, `STOCK_MODE`, the cut-out model, redeploying only the Studio Remotion site |
-| B1 | | | |
+| A7 | done | dab27e1 | `npm run build` passes. Tests: credits by clip type (graphics and stock only assembly, stills add image credits) on top of A1–A6's (template props, sources per format, Visuals wins, dialogue never on a still, stock → still, parallax fallback, mixed EDL); runbook: stock keys, `STOCK_MODE`, the cut-out model, redeploying only the Studio Remotion site |
+| B1 | done | (this commit) | Preset catalog `lib/studio/presets.ts`: the 9 presets (D6) with name, line, icon name, gradient cover (D8), inputs (text with an example, photo with its consent line, chips), defaults (format, look, length, aspect, tier, captions, music mood, visuals, voice), a planner recipe and a series hook; `visiblePresets` applies `studio_presets` rows (D7); tests in `tests/engine/presets.test.mjs` |
 | B2 | | | |
 | B3 | | | |
 | B4 | | | |
@@ -56,6 +56,11 @@ Branch: `studio-r2-r3` (from `revamp-v1`). Nothing is merged or deployed by the 
 - **A6 graphic fields:** the page edits the words of a graphic (its text fields, a list one line per item); numbers stay as the planner set them. The server checks the edited graphic like a plan's and refuses one that doesn't fit, with the reason.
 - **A6 stock search:** new search words drop the clip found before; the next run searches again (free).
 - **A6 shared menu:** the Create box's `OptionMenu` moved, unchanged, to `app/(app)/_components/OptionMenu.tsx` so the Make page uses the same menu.
+- **B1 icons:** presets name their icon as a string (`paw-print`, `lightning`…) so `lib/studio/presets.ts` stays pure for the engine and the browser; the UI maps names to Phosphor fill icons.
+- **B1 voice:** presets carry an optional `voice` default: `narrator` (Narrated story, Explainer) or `none` (Split-screen motivation, which has no voice at all).
+- **B1 pet consent:** the pet preset's photo uses "This is my pet, or I have the owner's permission." instead of the D12 person line, which reads oddly for a pet. Every photo of a person uses the D12 line.
+- **B1 pet text:** the pet preset's text field (name and extras) is optional; empty, the brief becomes "My pet starring in a <genre> movie moment".
+- **B1 split-screen:** "templates only" is the Motion graphics format with Visuals on Auto (graphics only), not the Graphics & stock pill, which would allow stock.
 - **A1 tests:** pure R2a tests live in a new `tests/engine/clips.test.mjs`, added to `npm run test:studio-engine`.
 
 ## Things the owner must do
