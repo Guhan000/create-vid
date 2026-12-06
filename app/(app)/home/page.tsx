@@ -11,19 +11,22 @@ import { pageWrap } from "../_components/ui";
 export const metadata: Metadata = { title: "Home" };
 
 export default async function HomePage() {
-  const [{ requireStudioUser }, { getStudioD1 }, { userDb }, { r2PublicUrl }, { presetRows }, { visiblePresets }] = await Promise.all([
+  const [{ requireStudioUser }, { getStudioD1 }, { userDb }, { r2PublicUrl }, { presetRows }, { visiblePresets }, { presetCreditsFor }, { isLabUser }] = await Promise.all([
     import("@/lib/auth/session"),
     import("@/lib/db/runtime"),
     import("@/lib/db"),
     import("@/lib/studio/media"),
     import("@/lib/studio/make-store"),
     import("@/lib/studio/presets"),
+    import("@/lib/studio/preset-credits"),
+    import("@/lib/studio/lab"),
   ]);
   const user = await requireStudioUser("/home");
   const d1 = await getStudioD1();
   const db = userDb(d1, user.id);
   const [account, recent, rows] = await Promise.all([db.credits.account(), db.legacyVideos.latest(6), presetRows(d1).catch(() => [])]);
   const presets = visiblePresets(rows).map((p) => p.id);
+  const credits = await presetCreditsFor(presets, account?.planId ?? null, isLabUser(user.email));
 
   return (
     <div className={`${pageWrap} gap-16`}>
@@ -32,7 +35,7 @@ export default async function HomePage() {
         <h1 className="st-display text-center text-[34px] sm:text-[46px]">Direct your next story</h1>
       </section>
 
-      <HomeCreate planId={account?.planId ?? null} presets={presets} credits={{}} />
+      <HomeCreate planId={account?.planId ?? null} presets={presets} credits={credits} />
 
       {recent.length ? (
         <section aria-labelledby="recent-h" className="flex flex-col gap-4">

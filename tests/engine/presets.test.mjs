@@ -18,6 +18,7 @@ const M = await loadScriptModule("lib/studio/make.ts");
 const P = await loadScriptModule("lib/engine/planner.ts");
 const PE = await loadScriptModule("lib/engine/plan-episode.ts");
 const G = await loadScriptModule("lib/llm/gemini.ts");
+const PC = await loadScriptModule("lib/studio/preset-credits.ts");
 
 process.env.CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV = "false";
 process.env.WRANGLER_SEND_METRICS = "false";
@@ -211,6 +212,41 @@ try {
     await run("insert into studio_presets (id, slug, name, active, sort) values ('p1', 'hero-action', 'Hero action', 0, 0)");
     assert.deepEqual([...(await S.hiddenPresets(d1))], ["hero-action"]);
     assert.ok(!Pre.visiblePresets(await S.presetRows(d1)).some((p) => p.id === "hero-action"));
+  });
+
+  await test("from-credits (B4): each preset's number is what the Plan screen shows for its defaults", async () => {
+    for (const preset of Pre.STUDIO_PRESETS) {
+      const text = preset.inputs.find((i) => i.kind === "text");
+      const pic = `studio/${user}/uploads/${preset.id}.png`;
+      const needsPhoto = preset.inputs.some((i) => i.kind === "photo" && i.required);
+      const r = M.checkBrief(user, { presetId: preset.id, presetInputs: { text: text.example, ...(needsPhoto ? { photo: pic, consent: true } : {}) } }, { tierOk: () => true });
+      assert.ok(r.ok, `${preset.id}: ${r.error}`);
+      const id = await S.createEpisode(d1, user, r.brief);
+      const saved = await PE.planAndSaveEpisode({ d1, llm: null, mediaBaseUrl: "https://media.example.test" }, { episodeId: id, userId: user });
+      // The Plan screen: the saved plan with the user's photo on the cast (planEpisodeAction), its next-run credits.
+      const shown = PE.pendingCredits(M.castPhotos(saved.plan, r.brief.refs), [], "https://media.example.test");
+      const from = await PC.presetCredits(preset);
+      assert.equal(from, shown, `${preset.id}: from ${from}, Plan screen ${shown}`);
+      if (!needsPhoto) assert.equal(saved.estimateCredits, from, `${preset.id}: the saved estimate too`);
+      assert.ok(from > 0, preset.id);
+    }
+    // Graphics-only and stills presets cost less than an AI video one of the same length.
+    const by = async (id) => PC.presetCredits(Pre.presetById(id));
+    assert.ok((await by("split-screen-motivation")) < (await by("anime-moment")));
+    assert.equal(await by("split-screen-motivation"), 4 * 30, "templates only: the per-second assembly charge (D18)");
+    assert.ok((await by("explainer")) < (await by("food-object-comedy")));
+  });
+
+  await test("from-credits: the tier this user gets (Best drops to Better below Pro)", async () => {
+    const hero = Pre.presetById("hero-action");
+    assert.equal(PC.presetTier(hero, "creator"), "better");
+    assert.equal(PC.presetTier(hero, "pro"), "best");
+    assert.equal(PC.presetTier(hero, "creator", true), "best", "lab users");
+    const below = await PC.presetCreditsFor(["hero-action", "nope"], "creator");
+    const pro = await PC.presetCreditsFor(["hero-action"], "pro");
+    assert.deepEqual(Object.keys(below), ["hero-action"]);
+    assert.equal(below["hero-action"], await PC.presetCredits(hero, "better"));
+    assert.ok(pro["hero-action"] > below["hero-action"]);
   });
 } finally {
   await proxy.dispose();
