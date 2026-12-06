@@ -14,8 +14,8 @@ Branch: `studio-r2-r3` (from `revamp-v1`). Nothing is merged or deployed by the 
 | A5 | done | 5287154 | Engine and assembly: a still's picture (and its confirmed cut-out) gets its own credit hold, settled when made and refunded when not; stills, stock and graphics shots are marked ready (or failed); a still with no picture stops assembly like a missing clip; the EDL gets stills (with the cut-out layer) and stock; the estimate (`planCredits`, `pendingCredits`) counts only jobs that really run |
 | A6 | done | e757b60 | Create box: Visuals pill (Auto · AI video · Animated stills · Graphics & stock) and the new formats and looks; Make page: each clip card shows its type with **Change to…** (saved at once so the credits update), a camera-move menu for stills, the search words for stock, the words of a graphic; `OptionMenu` moved to its own component; Lab shows each video's clip mix |
 | A7 | done | dab27e1 | `npm run build` passes. Tests: credits by clip type (graphics and stock only assembly, stills add image credits) on top of A1–A6's (template props, sources per format, Visuals wins, dialogue never on a still, stock → still, parallax fallback, mixed EDL); runbook: stock keys, `STOCK_MODE`, the cut-out model, redeploying only the Studio Remotion site |
-| B1 | done | (this commit) | Preset catalog `lib/studio/presets.ts`: the 9 presets (D6) with name, line, icon name, gradient cover (D8), inputs (text with an example, photo with its consent line, chips), defaults (format, look, length, aspect, tier, captions, music mood, visuals, voice), a planner recipe and a series hook; `visiblePresets` applies `studio_presets` rows (D7); tests in `tests/engine/presets.test.mjs` |
-| B2 | | | |
+| B1 | done | 7665d3b | Preset catalog `lib/studio/presets.ts`: the 9 presets (D6) with name, line, icon name, gradient cover (D8), inputs (text with an example, photo with its consent line, chips), defaults (format, look, length, aspect, tier, captions, music mood, visuals, voice), a planner recipe and a series hook; `visiblePresets` applies `studio_presets` rows (D7); tests in `tests/engine/presets.test.mjs` |
+| B2 | done | (this commit) | `CreateBrief` gains `presetId` and `presetInputs`; `checkBrief` checks them against the preset (text, own photo with consent, chips) and fills untouched settings from its defaults; a preset on Best drops to Better below Pro; hidden presets are refused; the project saves `source_preset` and the chips, mood and voice in `style_lock`; the planner gets the recipe in both passes, the preset's mood wins and voice "none" plans a silent video |
 | B3 | | | |
 | B4 | | | |
 | B5 | | | |
@@ -61,6 +61,9 @@ Branch: `studio-r2-r3` (from `revamp-v1`). Nothing is merged or deployed by the 
 - **B1 pet consent:** the pet preset's photo uses "This is my pet, or I have the owner's permission." instead of the D12 person line, which reads oddly for a pet. Every photo of a person uses the D12 line.
 - **B1 pet text:** the pet preset's text field (name and extras) is optional; empty, the brief becomes "My pet starring in a <genre> movie moment".
 - **B1 split-screen:** "templates only" is the Motion graphics format with Visuals on Auto (graphics only), not the Graphics & stock pill, which would allow stock.
+- **B2 storage:** the preset's chips, its music mood and its voice live in `studio_projects.style_lock` (`preset`, `musicMood`, `voice`) next to `source_preset`; no schema change. The recipe itself is built from the code at plan time, so a recipe fix reaches old projects too.
+- **B2 photo:** a preset uses only its own photo field (not the Create box's images); it becomes the first cast member's photo through the existing `castPhotos`.
+- **B2 "untouched":** the preset sheet sends only the settings the user changed; anything missing or invalid takes the preset's default. Only a tier the preset chose falls back to Better; a tier the user picked is checked by `tierBlocked` as before.
 - **A1 tests:** pure R2a tests live in a new `tests/engine/clips.test.mjs`, added to `npm run test:studio-engine`.
 
 ## Things the owner must do

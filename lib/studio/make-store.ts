@@ -83,6 +83,16 @@ function toEpisode(r: EpisodeRow): MakeEpisode {
 const EPISODE_COLS = "id, project_id, title, status, input_mode, input, script, target_seconds, tier, look, aspect, plan, estimate_credits, created_at, updated_at";
 
 /** A new project and its first episode, status "draft" (the planner runs next). */
+/** `studio_presets` rows (global, not per user): they only hide or reorder the presets in code (D7). */
+export async function presetRows(d1: D1Database): Promise<{ slug: string; active: number; sort: number }[]> {
+  const { results } = await d1.prepare("SELECT slug, active, sort FROM studio_presets").all<{ slug: string; active: number; sort: number }>();
+  return results;
+}
+
+export async function hiddenPresets(d1: D1Database): Promise<Set<string>> {
+  return new Set((await presetRows(d1)).filter((r) => !r.active).map((r) => r.slug));
+}
+
 export async function createEpisode(d1: D1Database, userId: string, brief: CreateBrief, opts: { lab?: string } = {}): Promise<string> {
   const db = userDb(d1, userId);
   const rows = rowsForBrief(brief, opts);

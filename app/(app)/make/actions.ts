@@ -48,7 +48,7 @@ async function limit(kind: "plan" | "script", userId: string): Promise<string | 
 export async function createEpisodeAction(raw: Partial<CreateBrief>): Promise<ActionResult<{ id: string }>> {
   const s = await session();
   if (!s) return { ok: false, error: "Sign in to make a video." };
-  const [{ checkBrief, tierBlocked }, { createEpisode }, { engineConfigured }, { refreshAccount }, { isLabUser }] = await Promise.all([
+  const [{ checkBrief, tierBlocked }, { createEpisode, hiddenPresets }, { engineConfigured }, { refreshAccount }, { isLabUser }] = await Promise.all([
     import("@/lib/studio/make"),
     import("@/lib/studio/make-store"),
     import("@/lib/studio/engine-client"),
@@ -56,11 +56,16 @@ export async function createEpisodeAction(raw: Partial<CreateBrief>): Promise<Ac
     import("@/lib/studio/lab"),
   ]);
   if (!engineConfigured()) return { ok: false, error: "Video making isn't switched on here yet." };
-  const checked = checkBrief(s.user.id, raw);
-  if (!checked.ok) return checked;
   try {
     const account = await refreshAccount(s.d1, s.user.id).catch(() => null);
-    const blocked = tierBlocked(checked.brief.tier, account?.plan_id, isLabUser(s.user.email));
+    const lab = isLabUser(s.user.email);
+    // A preset that starts on Best drops to Better below Pro; a tier the user picked is checked as always.
+    const checked = checkBrief(s.user.id, raw, {
+      tierOk: (tier) => !tierBlocked(tier, account?.plan_id, lab),
+      ...(raw.presetId ? { hiddenPresets: await hiddenPresets(s.d1).catch(() => new Set<string>()) } : {}),
+    });
+    if (!checked.ok) return checked;
+    const blocked = tierBlocked(checked.brief.tier, account?.plan_id, lab);
     if (blocked) return { ok: false, error: blocked };
     return { ok: true, id: await createEpisode(s.d1, s.user.id, checked.brief) };
   } catch (err) {

@@ -8,6 +8,7 @@ import { parseEpisodePlan, STILL_MOTIONS, type EpisodePlan, type StillMotion } f
 import type { StudioAspect, StudioFormat, StudioLength, StudioLook, StudioTier, StudioVisuals } from "./catalog";
 import { lengthSeconds, STUDIO_CAPTIONS, STUDIO_FORMATS, STUDIO_LOOKS, STUDIO_TIERS, STUDIO_VISUALS, tierUnlocked, type StudioCaption } from "./catalog";
 import { clipTypeOf, setGraphicFields, switchClipType, type ClipType } from "./clip-edit";
+import { presetById, presetChoices, presetMood, type MusicMood } from "./presets";
 
 // ------------------------------------------------------------------ create
 
@@ -26,6 +27,20 @@ export type CreateBrief = {
   captionStyle: StudioCaption;
   /** What the clips are made of (R2a · D3); auto lets the planner pick per clip. */
   visuals: StudioVisuals;
+  /** R2b: the preset this video starts from (lib/studio/presets.ts). */
+  presetId?: string;
+  /** The preset's fields: text, photo (an upload key), consent, and each chip's pick. */
+  presetInputs?: Record<string, string | boolean>;
+};
+
+/** What a preset adds to the project (style_lock), checked. */
+export type PresetBrief = { id: string; choices: Record<string, string>; musicMood: MusicMood; voice?: "narrator" | "none" };
+
+export type CheckBriefOptions = {
+  /** False when the user's plan can't use a tier: a preset's default tier then drops to Better. */
+  tierOk?: (tier: StudioTier) => boolean;
+  /** Presets switched off in studio_presets. */
+  hiddenPresets?: ReadonlySet<string>;
 };
 
 export const MAX_INPUT_CHARS = { idea: 2000, script: 20000 } as const;
@@ -54,29 +69,73 @@ export function tierBlocked(tier: string, planId: string | null | undefined, lab
 }
 
 /** Checks the Create box's choices. Returns a message for the user when something is off. */
-export function checkBrief(userId: string, raw: Partial<CreateBrief>): { ok: true; brief: CreateBrief } | { ok: false; error: string } {
+export function checkBrief(userId: string, raw: Partial<CreateBrief>, opts: CheckBriefOptions = {}): { ok: true; brief: CreateBrief } | { ok: false; error: string } {
+  if (raw.presetId !== undefined && raw.presetId !== null && raw.presetId !== "") return checkPresetBrief(userId, raw, opts);
   const mode = raw.mode === "script" ? "script" : "idea";
   const text = typeof raw.text === "string" ? raw.text.trim() : "";
   if (!text) return { ok: false, error: mode === "script" ? "Write or paste your script first." : "Describe your video first." };
   if (text.length > MAX_INPUT_CHARS[mode]) return { ok: false, error: `Keep it under ${MAX_INPUT_CHARS[mode].toLocaleString("en-US")} characters.` };
-  const pick = <T extends string>(list: readonly T[], v: unknown, fallback: T): T => (list.includes(v as T) ? (v as T) : fallback);
   const refs = (Array.isArray(raw.refs) ? raw.refs : []).map((k) => ownUpload(userId, k)).filter((k): k is string => Boolean(k)).slice(0, 4);
+  return { ok: true, brief: { mode, text, ...settingsFrom(raw), refs } };
+}
+
+const pick = <T extends string>(list: readonly T[], v: unknown, fallback: T): T => (list.includes(v as T) ? (v as T) : fallback);
+
+/** The settings: the user's pick when it is valid, else the fallback (the app's, or a preset's). */
+function settingsFrom(raw: Partial<CreateBrief>, d: Partial<Omit<CreateBrief, "mode" | "text" | "refs">> = {}) {
   return {
-    ok: true,
-    brief: {
-      mode,
-      text,
-      format: pick(FORMATS, raw.format, "auto"),
-      look: pick(LOOKS, raw.look, "auto"),
-      length: pick(LENGTHS, raw.length, "30"),
-      aspect: pick(ASPECTS, raw.aspect, "9:16"),
-      tier: pick(TIERS, raw.tier, "better"),
-      music: raw.music !== false,
-      captionStyle: pick(STUDIO_CAPTIONS.map((c) => c.id), raw.captionStyle, "auto"),
-      visuals: pick(STUDIO_VISUALS.map((v) => v.id), raw.visuals, "auto"),
-      refs,
-    },
+    format: pick(FORMATS, raw.format, d.format ?? "auto"),
+    look: pick(LOOKS, raw.look, d.look ?? "auto"),
+    length: pick(LENGTHS, raw.length, d.length ?? "30"),
+    aspect: pick(ASPECTS, raw.aspect, d.aspect ?? "9:16"),
+    tier: pick(TIERS, raw.tier, d.tier ?? "better"),
+    music: raw.music === undefined ? d.music !== false : raw.music !== false,
+    captionStyle: pick(STUDIO_CAPTIONS.map((c) => c.id), raw.captionStyle, d.captionStyle ?? "auto"),
+    visuals: pick(STUDIO_VISUALS.map((v) => v.id), raw.visuals, d.visuals ?? "auto"),
   };
+}
+
+/**
+ * A preset's brief (R2b · B2): its fields are checked against the preset,
+ * its defaults fill every setting the user didn't touch, and a photo must
+ * be the user's own upload with consent ticked (D12). A preset that starts
+ * on Best drops to Better when the user's plan can't use Best.
+ */
+function checkPresetBrief(userId: string, raw: Partial<CreateBrief>, opts: CheckBriefOptions): { ok: true; brief: CreateBrief } | { ok: false; error: string } {
+  const preset = presetById(raw.presetId);
+  if (!preset || opts.hiddenPresets?.has(preset.id)) return { ok: false, error: "That preset isn't available right now. Pick another one." };
+  const inputs = raw.presetInputs && typeof raw.presetInputs === "object" ? raw.presetInputs : {};
+  const choices = presetChoices(preset, inputs);
+  let text = "";
+  let photo: string | null = null;
+  for (const field of preset.inputs) {
+    if (field.kind === "text") {
+      text = typeof inputs.text === "string" ? inputs.text.trim() : typeof raw.text === "string" ? raw.text.trim() : "";
+      if (text.length > field.max) return { ok: false, error: `Keep it under ${field.max.toLocaleString("en-US")} characters.` };
+      if (!text && field.required) return { ok: false, error: `Write a few words for "${field.label}" first.` };
+    } else if (field.kind === "photo") {
+      const key = inputs.photo;
+      if (key !== undefined && key !== null && key !== "") {
+        photo = ownUpload(userId, key);
+        if (!photo) return { ok: false, error: "That photo isn't one of your uploads. Upload it again." };
+        if (inputs.consent !== true) return { ok: false, error: `Tick "${field.consent}" to use the photo.` };
+      } else if (field.required) {
+        return { ok: false, error: `Add ${field.label.toLowerCase()} first.` };
+      }
+    }
+  }
+  if (!text) text = preset.fallbackText?.(choices) ?? preset.name;
+  const settings = settingsFrom(raw, { ...preset.defaults, music: true });
+  if (raw.tier === undefined && opts.tierOk && !opts.tierOk(settings.tier)) settings.tier = "better";
+  return { ok: true, brief: { mode: "idea", text, ...settings, refs: photo ? [photo] : [], presetId: preset.id, presetInputs: { ...choices, ...(photo ? { photo, consent: true } : {}) } } };
+}
+
+/** What a preset adds to the project row, from a checked brief. */
+export function presetBrief(brief: CreateBrief): PresetBrief | null {
+  const preset = brief.presetId ? presetById(brief.presetId) : null;
+  if (!preset) return null;
+  const choices = presetChoices(preset, brief.presetInputs);
+  return { id: preset.id, choices, musicMood: presetMood(preset, choices), ...(preset.defaults.voice ? { voice: preset.defaults.voice } : {}) };
 }
 
 /**
@@ -87,12 +146,21 @@ export function checkBrief(userId: string, raw: Partial<CreateBrief>): { ok: tru
  */
 export function rowsForBrief(brief: CreateBrief, opts: { lab?: string } = {}) {
   const projectFormat = brief.format === "episode" ? "series" : brief.format === "film" ? "film" : "clip";
+  const preset = presetBrief(brief);
   return {
     project: {
       format: projectFormat,
       aspect: brief.aspect === "4:5" ? "9:16" : brief.aspect,
       status: "active",
-      styleLock: { format: brief.format, look: brief.look, ...(brief.music === false ? { music: false } : {}), ...(brief.visuals && brief.visuals !== "auto" ? { visuals: brief.visuals } : {}), ...(opts.lab ? { lab: opts.lab } : {}) },
+      ...(preset ? { sourcePreset: preset.id } : {}),
+      styleLock: {
+        format: brief.format,
+        look: brief.look,
+        ...(brief.music === false ? { music: false } : {}),
+        ...(brief.visuals && brief.visuals !== "auto" ? { visuals: brief.visuals } : {}),
+        ...(preset ? { preset: { id: preset.id, choices: preset.choices }, musicMood: preset.musicMood, ...(preset.voice ? { voice: preset.voice } : {}) } : {}),
+        ...(opts.lab ? { lab: opts.lab } : {}),
+      },
     },
     episode: {
       number: 1,

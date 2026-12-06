@@ -11,6 +11,7 @@ import { assemblyCredits, creditsForRequest } from "./credits";
 import { beatRequest } from "./beat-request";
 import { parseEpisodePlan, type EngineTier, type EpisodePlan } from "./plan";
 import { planEpisode, settleMusic, type PlanResult } from "./planner";
+import { presetById, presetChoices, presetRecipe } from "@/lib/studio/presets";
 
 const ASPECTS = ["9:16", "16:9", "1:1", "4:5", "3:4", "4:3", "21:9"];
 const TIERS = ["good", "better", "best"];
@@ -32,6 +33,11 @@ type EpisodeBrief = {
   music: number | null;
   /** Create box Visuals (style_lock.visuals, R2a · D3); null = auto. */
   visuals: string | null;
+  /** R2b: the preset (studio_projects.source_preset), its chips, music mood and voice (style_lock). */
+  source_preset: string | null;
+  preset_choices: string | null;
+  music_mood: string | null;
+  voice: string | null;
 };
 
 export type PlanSaved = Omit<PlanResult, "brief"> & { estimateCredits: number };
@@ -101,7 +107,11 @@ export async function planAndSaveEpisode(
       `SELECT e.input_mode, e.input, e.target_seconds, e.status, e.tier, e.look, e.aspect, e.language, e.caption_style, e.number, e.project_id,
               COALESCE(json_extract(p.style_lock, '$.format'), p.format) AS format,
               json_extract(p.style_lock, '$.music') AS music,
-              json_extract(p.style_lock, '$.visuals') AS visuals
+              json_extract(p.style_lock, '$.visuals') AS visuals,
+              p.source_preset,
+              json_extract(p.style_lock, '$.preset.choices') AS preset_choices,
+              json_extract(p.style_lock, '$.musicMood') AS music_mood,
+              json_extract(p.style_lock, '$.voice') AS voice
        FROM studio_episodes e JOIN studio_projects p ON p.id = e.project_id AND p.user_id = e.user_id
        WHERE e.id = ? AND e.user_id = ?`,
     )
@@ -128,6 +138,14 @@ export async function planAndSaveEpisode(
     }
   }
 
+  // A preset's recipe goes to the planner; its music mood and voice win over the planner's picks.
+  const preset = presetById(ep.source_preset);
+  let choices: Record<string, unknown> = {};
+  try {
+    choices = ep.preset_choices ? (JSON.parse(ep.preset_choices) as Record<string, unknown>) : {};
+  } catch {
+    choices = {};
+  }
   const result = await planEpisode(
     {
       mode: ep.input_mode === "script" ? "script" : "idea",
@@ -142,6 +160,9 @@ export async function planAndSaveEpisode(
       captionStyle: ep.caption_style,
       visuals: ep.visuals ?? "auto",
       ...(previous ? { previous } : {}),
+      ...(preset ? { recipe: presetRecipe(preset, presetChoices(preset, choices)) } : {}),
+      ...(ep.music_mood ? { musicMood: ep.music_mood } : {}),
+      ...(ep.voice === "none" || ep.voice === "narrator" ? { voice: ep.voice } : {}),
     },
     deps.llm,
   );

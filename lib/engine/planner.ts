@@ -68,6 +68,12 @@ export type PlanInput = {
   /** What the clips are made of (R2a · D3): auto, ai_video, stills, graphics. */
   visuals?: string;
   previous?: string;
+  /** R2b: a preset's recipe for the story and shots passes. */
+  recipe?: string;
+  /** R2b: a preset's music mood (wins over the planner's). */
+  musicMood?: string;
+  /** R2b: "none" plans a video with no voice at all (no narration, no lines). */
+  voice?: "narrator" | "none";
 };
 
 export type PlanResult = {
@@ -596,6 +602,7 @@ export function plannerSettings(input: PlanInput): PlannerSettings {
     captionStyle: input.captionStyle,
     visuals: input.visuals ?? "auto",
     ...(input.previous ? { previous: input.previous } : {}),
+    ...(input.recipe ? { recipe: input.recipe } : {}),
   };
 }
 
@@ -622,6 +629,19 @@ export function settleMusic<P extends { format: string; musicMood?: string }>(pl
     return rest as P;
   }
   return plan.musicMood?.trim() ? plan : { ...plan, musicMood: defaultMood(plan.format) };
+}
+
+/** A video with no voice (a preset's "none"): narration and lines go; the words on screen carry it. */
+export function silent<P extends { narration?: EpisodePlan["narration"]; beats: PlanBeat[] }>(plan: P): P {
+  return {
+    ...plan,
+    narration: { voice: "none" },
+    beats: plan.beats.map((b) => {
+      const { narration: _n, ...rest } = b;
+      void _n;
+      return { ...rest, dialogue: [] };
+    }),
+  };
 }
 
 export async function planEpisode(input: PlanInput, llm: LlmClient | null): Promise<PlanResult> {
@@ -726,7 +746,7 @@ export async function planEpisode(input: PlanInput, llm: LlmClient | null): Prom
     tier: input.tier,
     ...(input.videoModel ? { videoModel: input.videoModel } : {}),
     captionStyle: input.captionStyle,
-    ...(story.musicMood ? { musicMood: story.musicMood } : {}),
+    ...(matchMood(input.musicMood ?? "") ? { musicMood: matchMood(input.musicMood ?? "") } : story.musicMood ? { musicMood: story.musicMood } : {}),
     ...(story.endCardText ? { endCard: { text: story.endCardText } } : {}),
     narration: story.narration,
     ...(story.graphics ? { graphics: story.graphics } : {}),
@@ -840,6 +860,6 @@ export async function planEpisode(input: PlanInput, llm: LlmClient | null): Prom
   });
   for (const b of planBeats) if (b.source === "ai_video") b.prompt = composeVideoPrompt(s.model, { ...planBase, beats: planBeats }, b);
 
-  const plan = parseEpisodePlan({ ...planBase, notes: [...brief.notes, ...warnings], beats: planBeats });
+  const plan = parseEpisodePlan(input.voice === "none" ? silent({ ...planBase, notes: [...brief.notes, ...warnings], beats: planBeats }) : { ...planBase, notes: [...brief.notes, ...warnings], beats: planBeats });
   return { plan, brief, costUsd: Math.round(cost.usd * 1e6) / 1e6, fallback, ...(story.analysis ? { analysis: story.analysis } : {}), warnings };
 }
