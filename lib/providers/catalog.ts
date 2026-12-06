@@ -155,6 +155,9 @@ export const VIDEO_MODELS: Record<VideoModelId, VideoModel> = {
   },
 };
 
+/** Marks a model id the owner hasn't confirmed yet. */
+export const CUTOUT_PLACEHOLDER = "to-confirm/";
+
 export const IMAGE_MODELS: Record<ImageModelId, ImageModel> = {
   "nano-banana-2-edit": {
     id: "nano-banana-2-edit",
@@ -188,6 +191,20 @@ export const IMAGE_MODELS: Record<ImageModelId, ImageModel> = {
     routes: [{ provider: "atlas", ids: { image: "bytedance/seedream-v4.7/edit" }, price: { image: 0.03 } }],
     estimateProvider: "atlas",
   },
+  /**
+   * Subject cut-out for parallax stills (R2a · A2, D4). The model id and price
+   * are placeholders until the owner confirms them: `cutoutReady()` stays
+   * false, so live runs draw parallax stills as a push-in and never call it.
+   * Mock runs use it at $0.
+   */
+  "background-removal": {
+    id: "background-removal",
+    label: "Background removal",
+    maxImages: 1,
+    edit: true,
+    routes: [{ provider: "replicate", ids: { image: `${CUTOUT_PLACEHOLDER}background-removal` }, price: { image: 0.005 } }],
+    estimateProvider: "replicate",
+  },
   "flux-schnell": {
     id: "flux-schnell",
     label: "FLUX Schnell",
@@ -209,7 +226,14 @@ export const IMAGE_ROLES = {
   /** A first frame with no one from the cast in it. */
   frameText: "flux-2-pro",
   storyboard: "flux-schnell",
+  /** The subject cut out of a still, for parallax (D4: mock-only until confirmed). */
+  cutout: "background-removal",
 } as const satisfies Record<string, ImageModelId>;
+
+/** The cut-out model has a confirmed id (not the placeholder), so live runs may use it. */
+export function cutoutReady(): boolean {
+  return IMAGE_MODELS[IMAGE_ROLES.cutout].routes.every((r) => !r.ids.image?.startsWith(CUTOUT_PLACEHOLDER));
+}
 
 const ratio = (a: Aspect) => {
   const [w, h] = a.split(":").map(Number);

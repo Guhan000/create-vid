@@ -8,7 +8,7 @@
 export type ProviderId = "loopling" | "atlas" | "replicate" | "mock";
 
 export type VideoModelId = "seedance-2.5-flash" | "seedance-2.0-fast" | "magi-2" | "pruna-p-video-2-pro";
-export type ImageModelId = "nano-banana-2-edit" | "flux-2-pro-edit" | "flux-2-pro" | "seedream-4.7-edit" | "flux-schnell";
+export type ImageModelId = "nano-banana-2-edit" | "flux-2-pro-edit" | "flux-2-pro" | "seedream-4.7-edit" | "flux-schnell" | "background-removal";
 
 /** text: prompt only · frame: first (and last) frame · refs: reference images/clips/audio. */
 export type VideoMode = "text" | "frame" | "refs";

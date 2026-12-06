@@ -19,6 +19,8 @@ import { templateHeadline } from "./templates";
 export type EdlInputs = {
   /** beatId → video URL. Missing = placeholder card. */
   clips: Record<string, string>;
+  /** Still beats: beatId → the image URL and, for parallax, the subject cut-out (R2a · A2). */
+  stills?: Record<string, { src: string; layer?: string }>;
   /** beatId → narration audio, its length and word times (from the audio's start). */
   narration: Record<string, { src: string; seconds: number; words: TimedWord[] }>;
   /** beatId → converted voice (clip sound off). */
@@ -111,6 +113,24 @@ export function buildEdl(plan: EpisodePlan, inputs: EdlInputs): Edl {
       edl.cards.push({ id: beat.id, kind: "title", text: title, from, seconds: beat.seconds });
       // Its title overlay is the card itself.
       beat.overlays.filter((o) => o.kind !== "title").forEach((o, i) => edl.overlays.push({ id: `${beat.id}-o${i}`, kind: o.kind, text: o.text, from: r3(from + o.at), until: r3(from + o.until) }));
+    } else if (beat.source === "still") {
+      const still = inputs.stills?.[beat.id];
+      // Parallax needs the cut-out; without it the still pushes in.
+      const motion = beat.motion === "parallax" && !still?.layer ? "push-in" : (beat.motion ?? "push-in");
+      edl.clips.push({
+        id: beat.id,
+        kind: "image",
+        src: still?.src ?? null,
+        from,
+        seconds: beat.seconds,
+        trimStart: 0,
+        volume: 0,
+        transitionIn: transitionFrom(prevTransition),
+        motion,
+        ...(motion === "parallax" && still?.layer ? { layer: still.layer } : {}),
+        ...(still ? {} : { label: beat.summary ?? beat.id }),
+      });
+      beat.overlays.forEach((o, i) => edl.overlays.push({ id: `${beat.id}-o${i}`, kind: o.kind, text: o.text, from: r3(from + o.at), until: r3(from + o.until) }));
     } else {
       const converted = inputs.voices[beat.id];
       edl.clips.push({

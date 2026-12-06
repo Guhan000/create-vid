@@ -8,6 +8,7 @@ import { Captions } from "./captions";
 import { BODY_FONT, DISPLAY_FONT } from "./fonts";
 import { Card, Overlay } from "./overlays";
 import { PALETTE } from "./palette";
+import { StillLayer } from "./still";
 import { TemplateCard } from "./templates";
 
 export type StudioEpisodeProps = { edl: Edl };
@@ -47,7 +48,9 @@ const ClipLayer: React.FC<{ clip: EdlClip; index: number; frames: number; fadeOu
   const flash = clip.transitionIn === "flash" ? interpolate(frame, [0, 6], [0.85, 0], { extrapolateRight: "clamp" }) : 0;
   return (
     <AbsoluteFill>
-      {clip.src ? (
+      {clip.src && clip.kind === "image" ? (
+        <StillLayer src={clip.src} layer={clip.layer} motion={clip.motion ?? "push-in"} frames={frames} media={media} />
+      ) : clip.src ? (
         <OffthreadVideo src={media(clip.src)} startFrom={Math.round(clip.trimStart * fps)} volume={clip.volume} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
       ) : (
         <Placeholder label={clip.label ?? clip.id} index={index} />

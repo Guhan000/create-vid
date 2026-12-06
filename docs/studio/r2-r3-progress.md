@@ -7,8 +7,8 @@ Branch: `studio-r2-r3` (from `revamp-v1`). Nothing is merged or deployed by the 
 
 | Step | State | Commit | What changed |
 |---|---|---|---|
-| A1 | done | (this commit) | Template library: 10 Remotion templates, catalog and props checks (`lib/engine/templates.ts`), dark/light/bold themes, template cards in the EDL, preview compositions |
-| A2 | | | |
+| A1 | done | 863b1a0 | Template library: 10 Remotion templates, catalog and props checks (`lib/engine/templates.ts`), dark/light/bold themes, template cards in the EDL, preview compositions |
+| A2 | done | (this commit) | Animated stills: `source: "still"` with `motion` (push in, pull out, pans, parallax); the image is planned as an asset (cast references or text, at the video's shape); parallax cut-out (mock-only until the model is confirmed); Remotion still layer; still motions preview |
 | A3 | | | |
 | A4 | | | |
 | A5 | | | |
@@ -34,11 +34,16 @@ Branch: `studio-r2-r3` (from `revamp-v1`). Nothing is merged or deployed by the 
 - **A1 split-screen counter as a full clip:** 1 or 2 panels (label + number, counting up) and an optional caption. The overlay version is unchanged.
 - **A1 kinetic text:** the EDL gives the kinetic card the narration words spoken over it, so the words appear with the voice; with no narration the words are spread over the first 70% of the clip. Captions are left out over kinetic text so the words aren't shown twice.
 - **A1 older plans:** a `template` beat with no `template` field still draws the old title card from its title overlay.
+- **A2 still image:** a still beat's image is stored in `refs.firstFrame` and its cut-out in a new `refs.cutout`, so the existing asset and key plumbing carries them. An image made in an earlier run is kept on the next run.
+- **A2 cut-out model (D4):** the catalog has a `background-removal` image model on Replicate with a placeholder id (`to-confirm/background-removal`, $0.005 placeholder price). `cutoutReady()` is false while the id is a placeholder, and the engine plans cut-outs only in mock mode or once it is confirmed. The Replicate adapter has no input builder for it yet, so even a misconfigured live call is refused before it is sent. Until then parallax stills render as a push-in.
+- **A2 still prompt:** the still uses the first-frame JSON prompt with a still-specific composition ("the key moment… room around the edges for a slow camera move"), drawn at the video's own shape (image models take 4:5 too).
 - **A1 tests:** pure R2a tests live in a new `tests/engine/clips.test.mjs`, added to `npm run test:studio-engine`.
 
 ## Things the owner must do
 
 - Look at the templates in Remotion Studio (`npm run remotion:studio`): `StudioTemplate-<id>` (each template) and `StudioTemplates-all-dark|light|bold|16x9` (all ten in a row). The cloud run could not render stills: Chromium in the sandbox can't load Google Fonts through the network proxy.
+- Confirm the background-removal model (id and price) for parallax, then set it in `IMAGE_MODELS["background-removal"]` in `lib/providers/catalog.ts` and add its input to the Replicate adapter. Until then parallax stills are a push-in in live runs.
+- Look at the still motions in Remotion Studio: `StudioStills-9x16`.
 
 ## Known gaps
 

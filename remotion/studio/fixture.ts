@@ -120,3 +120,25 @@ export function templateEdl(ids: TemplateId[] | "all", aspect: EdlAspect = "9:16
   };
   return buildEdl(plan, { clips: {}, narration: {}, voices: {}, sfx: {}, dialogue: {} });
 }
+
+/** A drawn scene and its subject on transparency (SVG data URLs), so the still motions preview with no media files. */
+function sampleStill(subjectOnly: boolean): string {
+  const scene = subjectOnly
+    ? ""
+    : `<defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b2a4a"/><stop offset="0.6" stop-color="#e58a3a"/><stop offset="1" stop-color="#2a1a12"/></linearGradient></defs>
+       <rect width="1080" height="1920" fill="url(#s)"/><circle cx="760" cy="760" r="140" fill="#ffd27a"/>
+       <path d="M0 1250 L260 980 L520 1220 L800 900 L1080 1180 L1080 1920 L0 1920 Z" fill="#3b2a3f"/>
+       <rect y="1500" width="1080" height="420" fill="#1d1414"/>`;
+  const subject = `<g fill="#0c0c10"><circle cx="540" cy="1050" r="95"/><path d="M400 1700 Q400 1180 540 1160 Q680 1180 680 1700 Z"/></g>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920">${scene}${subject}</svg>`;
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+}
+
+/** Still motions (R2a · A2): every camera move, then parallax with its cut-out. */
+export function stillsEdl(aspect: EdlAspect = "9:16"): Edl {
+  const motions = ["push-in", "pull-out", "pan-left", "pan-right", "parallax"] as const;
+  const beats: PlanBeat[] = motions.map((motion) => ({ id: `s-${motion}`, seconds: 4, source: "still", motion, prompt: "", summary: motion, castIds: [], dialogue: [], overlays: [{ kind: "lower_third", text: motion, at: 0.3, until: 3.6 }] }));
+  const plan: EpisodePlan = { version: 1, title: "Stills", format: "narrated", look: "cinematic", aspect, language: "en", targetSeconds: 20, tier: "good", captionStyle: "none", cast: [], places: [], beats };
+  const stills = Object.fromEntries(beats.map((b) => [b.id, { src: sampleStill(false), ...(b.motion === "parallax" ? { layer: sampleStill(true) } : {}) }]));
+  return buildEdl(plan, { clips: {}, stills, narration: {}, voices: {}, sfx: {}, dialogue: {} });
+}

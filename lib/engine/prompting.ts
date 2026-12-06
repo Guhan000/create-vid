@@ -240,7 +240,7 @@ export function composeVideoPrompt(model: VideoModelId, plan: EpisodePlan, beat:
  * attached reference image, in order (image 1, image 2…; a character may
  * have two: headshot and full body).
  */
-export function firstFramePrompt(plan: EpisodePlan, beat: PlanBeat, refs: string[] = []): string {
+export function firstFramePrompt(plan: EpisodePlan, beat: PlanBeat, refs: string[] = [], opts: { still?: boolean } = {}): string {
   const f = beat.frame;
   const castText = (id?: string) => {
     const c = id ? plan.cast.find((x) => x.id === id) : undefined;
@@ -265,7 +265,7 @@ export function firstFramePrompt(plan: EpisodePlan, beat: PlanBeat, refs: string
     ...(f?.lighting ? { lighting: f.lighting } : {}),
     ...(f?.mood ? { mood: f.mood } : {}),
     ...(f?.background ? { background: f.background } : {}),
-    composition: `${f?.composition ?? "layered foreground, subject and background with depth"}; ${ORIENTATION[plan.aspect] ?? ""} ${plan.aspect} frame, the moment just before the action starts`,
+    composition: `${f?.composition ?? "layered foreground, subject and background with depth"}; ${ORIENTATION[plan.aspect] ?? ""} ${plan.aspect} frame, ${opts.still ? "the key moment of the scene, the subject clearly separated from the background, with room around the edges for a slow camera move" : "the moment just before the action starts"}`,
     camera: { angle: f?.camera?.angle ?? "eye level", lens: f?.camera?.lens ?? "35mm", depth_of_field: f?.camera?.focus ?? "focus on the main subject, gentle background falloff" },
   };
   return JSON.stringify(json);

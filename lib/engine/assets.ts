@@ -38,7 +38,7 @@ const MAX_REF_CAST = 4;
 
 export type ImageAsset = {
   kind: "image";
-  /** Unique in the run: cast-<id>-headshot, cast-<id>-fullbody, frame-<beatId>. */
+  /** Unique in the run: cast-<id>-headshot, cast-<id>-fullbody, frame-<beatId>, still-<beatId>, cutout-<beatId>. */
   name: string;
   key: string;
   request: ImageRequest;
@@ -60,7 +60,14 @@ export type VoiceSampleAsset = {
 
 export type Asset = ImageAsset | VoiceSampleAsset;
 
-export type AssetContext = { userId: string; episodeId: string; runId: string; mediaBaseUrl: string };
+export type AssetContext = {
+  userId: string;
+  episodeId: string;
+  runId: string;
+  mediaBaseUrl: string;
+  /** Parallax cut-outs may run (mock mode, or the owner confirmed the model, D4). */
+  cutout?: boolean;
+};
 
 export type AssetPlan = { plan: EpisodePlan; assets: Asset[]; voiceLock: VoiceLock; consistency: Consistency };
 
@@ -94,7 +101,7 @@ export function sampleText(plan: EpisodePlan, castId: string): string {
 export function planKeys(plan: EpisodePlan): string[] {
   return [
     ...plan.cast.flatMap((c) => [c.refs?.photo, c.refs?.headshot, c.refs?.fullBody, c.sheetKey, c.voiceSample]),
-    ...plan.beats.flatMap((b) => [b.refs?.firstFrame, b.refs?.lastFrame, ...(b.refs?.images ?? []), ...(b.refs?.audios ?? [])]),
+    ...plan.beats.flatMap((b) => [b.refs?.firstFrame, b.refs?.lastFrame, b.refs?.cutout, ...(b.refs?.images ?? []), ...(b.refs?.audios ?? [])]),
   ].filter((k): k is string => Boolean(k));
 }
 
@@ -113,8 +120,8 @@ export function planAssets(input: EpisodePlan, ctx: AssetContext, have?: Set<str
   const assets: Asset[] = [];
   const url = (key: string) => mediaUrl(ctx.mediaBaseUrl, key);
 
-  // Characters seen in AI clips still to render need references.
-  const onScreen = new Set(input.beats.filter((b) => b.source === "ai_video" && !keep.has(b.id)).flatMap((b) => b.castIds));
+  // Characters seen in AI clips or stills still to make need references.
+  const onScreen = new Set(input.beats.filter((b) => (b.source === "ai_video" && !keep.has(b.id)) || (b.source === "still" && !b.refs?.firstFrame)).flatMap((b) => b.castIds));
   const speakers = new Set(input.beats.flatMap((b) => b.dialogue.map((l) => l.speaker)));
   const cast: PlanCast[] = input.cast.map((c) => {
     if (!onScreen.has(c.id) || !c.look.trim()) return c;
@@ -186,7 +193,53 @@ export function planAssets(input: EpisodePlan, ctx: AssetContext, have?: Set<str
   const audioBudget = AUDIO_REF_SECONDS[model.id] ?? DEFAULT_AUDIO_REF_SECONDS;
   const castAssetNames = (id: string) => assets.filter((a) => a.kind === "image" && a.castId === id).map((a) => a.name);
 
+  /**
+   * An animated still (R2a · A2): one image at the video's shape, drawn from
+   * the cast's references when they are in it, else from text; for parallax,
+   * the subject cut out of it. An image made in an earlier run is kept.
+   */
+  const planStill = (beat: PlanBeat): PlanBeat => {
+    const dir = `studio/${ctx.userId}/episodes/${ctx.episodeId}/${beat.id}`;
+    const withRefs = beat.castIds.map((id) => castById.get(id)).filter((c): c is PlanCast => Boolean(c && headshotOf(c))).slice(0, MAX_REF_CAST);
+    const castImages = withRefs.flatMap((c) => [c.refs?.headshot, c.refs?.fullBody].filter((k): k is string => Boolean(k))).slice(0, 8);
+    const imageCast = withRefs.flatMap((c) => [c.refs?.headshot, c.refs?.fullBody].filter(Boolean).map(() => c.id)).slice(0, 8);
+    const earlier = beat.refs?.firstFrame;
+    const image = earlier ?? `${dir}/still-${ctx.runId}.png`;
+    const stillName = `still-${beat.id}`;
+    if (!earlier && !have) {
+      assets.push({
+        kind: "image",
+        name: stillName,
+        key: image,
+        beatId: beat.id,
+        after: withRefs.flatMap((c) => castAssetNames(c.id)),
+        request: castImages.length
+          ? { kind: "image", model: IMAGE_ROLES.firstFrame, prompt: firstFramePrompt(plan, beat, imageCast, { still: true }), aspect: plan.aspect, images: castImages.map(url), ...(beat.sensitive ? { sensitive: true } : {}), seedKey: `${ctx.episodeId}:${stillName}` }
+          : { kind: "image", model: IMAGE_ROLES.frameText, prompt: firstFramePrompt(plan, beat, [], { still: true }), aspect: plan.aspect, ...(beat.sensitive ? { sensitive: true } : {}), seedKey: `${ctx.episodeId}:${stillName}` },
+      });
+    }
+    let cutout = beat.refs?.cutout;
+    if (beat.motion === "parallax" && !cutout && ctx.cutout) {
+      cutout = `${dir}/cutout-${ctx.runId}.png`;
+      if (!have) {
+        assets.push({
+          kind: "image",
+          name: `cutout-${beat.id}`,
+          key: cutout,
+          beatId: beat.id,
+          after: earlier ? [] : [stillName],
+          request: { kind: "image", model: IMAGE_ROLES.cutout, prompt: "Cut out the main subject in the foreground; make everything else transparent.", aspect: plan.aspect, images: [url(image)], seedKey: `${ctx.episodeId}:cutout-${beat.id}` },
+        });
+      }
+    }
+    const refs = { ...(exists(image) ? { firstFrame: image } : {}), ...(exists(cutout) ? { cutout } : {}) };
+    const { refs: _old, ...rest } = beat;
+    void _old;
+    return Object.keys(refs).length ? { ...rest, refs } : rest;
+  };
+
   const beats: PlanBeat[] = plan.beats.map((beat) => {
+    if (beat.source === "still") return planStill(beat);
     if (beat.source !== "ai_video" || keep.has(beat.id)) return beat;
     const userFrame = beat.refs?.firstFrame && !beat.refs.firstFrame.includes("/frame-") ? beat.refs.firstFrame : undefined;
     const withRefs = beat.castIds

@@ -11,7 +11,7 @@ import { Composition } from "remotion";
 import { MainVideo } from "./MainVideo";
 import { EDL_FPS, STUDIO_COMPOSITION_ID, type EdlAspect } from "../lib/engine/edl-types";
 import { StudioEpisode, type StudioEpisodeProps } from "./studio/StudioEpisode";
-import { fixtureEdl, templateEdl } from "./studio/fixture";
+import { fixtureEdl, stillsEdl, templateEdl } from "./studio/fixture";
 import { TEMPLATE_IDS } from "../lib/engine/templates";
 
 const studioMetadata = ({ props }: { props: StudioEpisodeProps }) => ({
@@ -105,6 +105,17 @@ export const RemotionRoot: React.FC = () => {
           calculateMetadata={studioMetadata}
         />
       ))}
+      {/* Animated stills (R2a · A2): push in, pull out, pans and parallax on a drawn scene. */}
+      <Composition
+        id="StudioStills-9x16"
+        component={StudioEpisode}
+        fps={EDL_FPS}
+        width={1080}
+        height={1920}
+        durationInFrames={30}
+        defaultProps={{ edl: stillsEdl("9:16") }}
+        calculateMetadata={studioMetadata}
+      />
       <Composition
         id="StudioTemplates-all-16x9"
         component={StudioEpisode}

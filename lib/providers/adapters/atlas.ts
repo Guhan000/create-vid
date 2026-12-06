@@ -5,7 +5,7 @@
  */
 import { isContentModerationMessage } from "@/lib/video-workflow/errors";
 import { generationAspect, imageSize, routeModelId, VIDEO_MODELS } from "../catalog";
-import type { FetchLike, ImageRequest, MediaRequest, ProviderAdapter, Route, StatusResult, SubmitResult, VideoRequest } from "../types";
+import { ProviderRequestError, type FetchLike, type ImageRequest, type MediaRequest, type ProviderAdapter, type Route, type StatusResult, type SubmitResult, type VideoRequest } from "../types";
 import { citeRefs, obj, readJson, retryAfter, seedFrom, sendSubmit, str } from "./shared";
 
 export const ATLAS_BASE_URL = "https://api.atlascloud.ai";
@@ -64,6 +64,9 @@ export function atlasImageBody(route: Route, request: ImageRequest): Record<stri
       return { model: id, prompt: request.prompt, images: request.images, size: `${width}*${height}` };
     case "flux-schnell":
       return { model: id, prompt: request.prompt, size: `${width}*${height}`, num_images: 1, ...seed };
+    case "background-removal":
+      // Not an Atlas model (R2a · A2): its route is on Replicate and unconfirmed.
+      throw new ProviderRequestError("Background removal has no Atlas route.");
   }
 }
 

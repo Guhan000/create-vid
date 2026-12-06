@@ -13,6 +13,9 @@ async function test(name, fn) {
 const T = await loadScriptModule("lib/engine/templates.ts");
 const Plan = await loadScriptModule("lib/engine/plan.ts");
 const EDL = await loadScriptModule("lib/engine/edl.ts");
+const A = await loadScriptModule("lib/engine/assets.ts");
+const Cat = await loadScriptModule("lib/providers/catalog.ts");
+const Still = await loadScriptModule("remotion/studio/still.tsx");
 
 const plan = (beats, over = {}) => ({
   version: 1, title: "Explainer", format: "explainer", look: "cinematic", aspect: "9:16", language: "en",
@@ -106,6 +109,66 @@ await test("EDL: template beats become template cards in the video's theme; kine
   assert.equal(edl.cards[1].template.words, undefined, "only kinetic text takes the words");
   assert.ok(edl.captions.words.every((x) => x.start >= 4), "no captions over the kinetic text");
   assert.ok(edl.captions.words.length > 0, "captions still run over the other graphics");
+});
+
+// ------------------------------------------------------------------ A2
+const ctx = { userId: "u1", episodeId: "ep1", runId: "r1", mediaBaseUrl: "https://media.test" };
+const still = (id, over = {}) => ({ id, seconds: 6, source: "still", prompt: "", summary: "A lighthouse at dusk", castIds: [], dialogue: [], overlays: [], ...over });
+const stillPlan = (beats, over = {}) => plan(beats, { format: "narrated", aspect: "4:5", cast: [{ id: "mia", name: "Mia", look: "a young woman in a yellow raincoat" }], ...over });
+
+await test("stills: the motion is kept (push-in by default); one image at the video's shape, from the cast's references or from text", () => {
+  const p = Plan.parseEpisodePlan(stillPlan([still("b1", { castIds: ["mia"], motion: "pan-left" }), still("b2"), still("b3", { motion: "spin" })]));
+  assert.deepEqual(p.beats.map((b) => b.motion), ["pan-left", "push-in", "push-in"]);
+  assert.equal(p.beats[0].mode, undefined, "a still has no video mode");
+  const { plan: out, assets } = A.planAssets(p, ctx);
+  assert.deepEqual(assets.map((a) => a.name), ["cast-mia-headshot", "cast-mia-fullbody", "still-b1", "still-b2", "still-b3"]);
+  const s1 = assets.find((a) => a.name === "still-b1");
+  assert.equal(s1.request.model, "flux-2-pro-edit");
+  assert.equal(s1.request.aspect, "4:5", "drawn at the video's own shape");
+  assert.deepEqual(s1.after, ["cast-mia-headshot", "cast-mia-fullbody"]);
+  assert.equal(s1.request.images.length, 2);
+  assert.match(JSON.parse(s1.request.prompt).composition, /room around the edges for a slow camera move/);
+  const s2 = assets.find((a) => a.name === "still-b2");
+  assert.deepEqual([s2.request.model, s2.request.images], ["flux-2-pro", undefined]);
+  assert.equal(out.beats[0].refs.firstFrame, "studio/u1/episodes/ep1/b1/still-r1.png");
+  // A still made in an earlier run is kept, and its cast needs no new pictures.
+  const again = A.planAssets(Plan.parseEpisodePlan({ ...out, beats: out.beats.slice(0, 1) }), { ...ctx, runId: "r2" });
+  assert.deepEqual(again.assets, []);
+  assert.equal(again.plan.beats[0].refs.firstFrame, "studio/u1/episodes/ep1/b1/still-r1.png");
+});
+
+await test("parallax: a cut-out only when allowed (mock, or a confirmed model); a failed one falls back to a push-in", () => {
+  assert.equal(Cat.cutoutReady(), false, "the cut-out model is a placeholder until the owner confirms it");
+  const p = Plan.parseEpisodePlan(stillPlan([still("b1", { motion: "parallax" })]));
+  assert.deepEqual(A.planAssets(p, ctx).assets.map((a) => a.name), ["still-b1"], "no cut-out when not allowed");
+  const allowed = A.planAssets(p, { ...ctx, cutout: true });
+  const cut = allowed.assets.find((a) => a.name === "cutout-b1");
+  assert.deepEqual([cut.request.model, cut.after, cut.request.images], ["background-removal", ["still-b1"], ["https://media.test/studio/u1/episodes/ep1/b1/still-r1.png"]]);
+  assert.equal(allowed.plan.beats[0].refs.cutout, "studio/u1/episodes/ep1/b1/cutout-r1.png");
+  // The cut-out failed: the beat keeps its image and draws a push-in.
+  const have = new Set(A.planKeys(allowed.plan).filter((k) => !k.includes("cutout")));
+  const after = A.planAssets(allowed.plan, { ...ctx, cutout: true }, have);
+  assert.deepEqual(after.plan.beats[0].refs, { firstFrame: "studio/u1/episodes/ep1/b1/still-r1.png" });
+  const edl = EDL.buildEdl(after.plan, { clips: {}, stills: { b1: { src: "https://media.test/still.png" } }, narration: {}, voices: {}, sfx: {}, dialogue: {} });
+  assert.deepEqual([edl.clips[0].kind, edl.clips[0].motion, edl.clips[0].layer, edl.clips[0].volume], ["image", "push-in", undefined, 0]);
+  const withLayer = EDL.buildEdl(allowed.plan, { clips: {}, stills: { b1: { src: "https://m/s.png", layer: "https://m/c.png" } }, narration: {}, voices: {}, sfx: {}, dialogue: {} });
+  assert.deepEqual([withLayer.clips[0].motion, withLayer.clips[0].layer], ["parallax", "https://m/c.png"]);
+});
+
+await test("still motions: each move stays inside the frame (no black edges) and the subject moves more than the background", () => {
+  for (const m of ["push-in", "pull-out", "pan-left", "pan-right", "parallax"]) {
+    for (const p of [0, 0.5, 1]) {
+      const t = Still.stillTransform(m, p);
+      // Scaled by s, the image covers a shift of up to (s - 1) / 2 of the frame each side.
+      assert.ok(Math.abs(t.x) / 100 <= (t.scale - 1) / 2 + 1e-9, `${m} at ${p}: x ${t.x} within scale ${t.scale}`);
+    }
+  }
+  assert.ok(Still.stillTransform("push-in", 1).scale > Still.stillTransform("push-in", 0).scale);
+  assert.ok(Still.stillTransform("pull-out", 1).scale < Still.stillTransform("pull-out", 0).scale);
+  const bg = Still.stillTransform("parallax", 1).scale - Still.stillTransform("parallax", 0).scale;
+  const fg = Still.subjectTransform(1).scale - Still.subjectTransform(0).scale;
+  assert.ok(fg > bg * 1.5);
+  assert.equal(Still.subjectTransform(0).scale, Still.stillTransform("parallax", 0).scale, "the layers line up at the first frame");
 });
 
 if (failed) {

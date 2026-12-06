@@ -10,6 +10,9 @@ import { BOLD_COLORS, checkTemplate, TEMPLATE_THEMES, type BoldColor, type PlanT
 
 export type EngineTier = "good" | "better" | "best";
 export type BeatSource = "ai_video" | "stock" | "template" | "still";
+/** How an animated still moves (R2a · A2). Parallax needs a cut-out of the subject; without one it is a push-in. */
+export type StillMotion = "push-in" | "pull-out" | "pan-left" | "pan-right" | "parallax";
+export const STILL_MOTIONS: StillMotion[] = ["push-in", "pull-out", "pan-left", "pan-right", "parallax"];
 
 export type PlanOverlay = {
   kind: "phone" | "chat" | "counter" | "title" | "lower_third" | "caption_card";
@@ -78,8 +81,13 @@ export type PlanBeat = {
   overlays: PlanOverlay[];
   /** template beats (R2a · A1): the graphic and its words and numbers. Older plans have none (a title card from the overlay). */
   template?: PlanTemplate;
-  /** R2 keys (studio/…) or https URLs. */
-  refs?: { firstFrame?: string; lastFrame?: string; images?: string[]; videos?: string[]; audios?: string[] };
+  /** still beats: the camera move Remotion draws over the image. */
+  motion?: StillMotion;
+  /**
+   * R2 keys (studio/…) or https URLs. A still beat's image is `firstFrame`
+   * and its subject cut-out (parallax) is `cutout`.
+   */
+  refs?: { firstFrame?: string; lastFrame?: string; images?: string[]; videos?: string[]; audios?: string[]; cutout?: string };
   /** Real person or franchise character (never routed to Loopling). */
   sensitive?: boolean;
   transitionOut?: string;
@@ -247,6 +255,7 @@ function parseBeat(raw: unknown, i: number, castIds: Set<string>, model: VideoMo
   const refs = refsRaw && {
     ...(typeof refsRaw.firstFrame === "string" ? { firstFrame: refsRaw.firstFrame } : {}),
     ...(typeof refsRaw.lastFrame === "string" ? { lastFrame: refsRaw.lastFrame } : {}),
+    ...(typeof refsRaw.cutout === "string" ? { cutout: refsRaw.cutout } : {}),
     images: strings(refsRaw.images, `${at}.refs.images`),
     videos: strings(refsRaw.videos, `${at}.refs.videos`),
     audios: strings(refsRaw.audios, `${at}.refs.audios`),
@@ -280,6 +289,7 @@ function parseBeat(raw: unknown, i: number, castIds: Set<string>, model: VideoMo
     seconds,
     source,
     ...(source === "ai_video" ? { mode: oneOf(raw.mode, MODES, `${at}.mode`, "text") } : {}),
+    ...(source === "still" ? { motion: STILL_MOTIONS.includes(raw.motion as StillMotion) ? (raw.motion as StillMotion) : "push-in" } : {}),
     prompt: text(raw.prompt, `${at}.prompt`, ""),
     castIds: beatCast,
     ...(typeof raw.placeId === "string" ? { placeId: raw.placeId } : {}),

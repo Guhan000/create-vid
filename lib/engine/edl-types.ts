@@ -17,10 +17,20 @@ export type EdlCaptionStyle = "word-pop" | "phrase" | "subtitles" | "none";
 export type EdlTransition = "cut" | "fade" | "flash";
 export type EdlOverlayKind = "phone" | "chat" | "counter" | "title" | "lower_third" | "caption_card";
 
+/** The camera move over an animated still (R2a · A2). */
+export type EdlMotion = "push-in" | "pull-out" | "pan-left" | "pan-right" | "parallax";
+
 export type EdlClip = {
   id: string;
-  /** Video URL; null draws a placeholder card (a beat still to come, or a preview). */
+  /** Video (or image) URL; null draws a placeholder card (a beat still to come, or a preview). */
   src: string | null;
+  /** "image": an animated still with a camera move. Absent = video. */
+  kind?: "video" | "image";
+  motion?: EdlMotion;
+  /** Parallax: the subject cut out of the still (PNG with transparency). */
+  layer?: string;
+  /** A short stock clip plays again from its start to fill the beat. */
+  loop?: boolean;
   /** Timeline start, seconds. */
   from: number;
   seconds: number;
