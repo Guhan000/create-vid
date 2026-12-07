@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, CalendarPlus, MagicWand, CircleNotch, ClosedCaptioning, Coins, Crown, DownloadSimple, FlagCheckered, FloppyDisk, Lightning, MusicNotes, Sparkle, StarFour, WarningCircle } from "@phosphor-icons/react";
+import { ArrowLeft, CalendarPlus, FilmSlate, MagicWand, CircleNotch, ClosedCaptioning, Coins, Crown, DownloadSimple, FlagCheckered, FloppyDisk, Lightning, MusicNotes, Sparkle, StarFour, WarningCircle } from "@phosphor-icons/react";
 import type { EpisodePlan, PlanBeat, PlanCast } from "@/lib/engine/plan";
 import { STUDIO_CAPTIONS, STUDIO_LOOKS, STUDIO_MUSIC_MOODS } from "@/lib/studio/catalog";
 import type { PlanEdits } from "@/lib/studio/make";
@@ -14,6 +14,10 @@ import { uploadStudioImage } from "../../_components/upload";
 import { planEpisodeAction, renderAction, savePlanAction } from "../actions";
 import { saveCharacterAction } from "../../library/characters/actions";
 import { BeatCard, CastCard, cssAspect, field, Stages } from "./parts";
+import { SeriesSetupSheet } from "../../series/SeriesSetupSheet";
+
+/** R3: the series this episode is in, and its Schedule link (next free slot and the series' platforms). */
+export type MakeSeries = { id: string; title: string; number: number; scheduleHref: string | null };
 
 const TIER = { good: { label: "Good", icon: Lightning }, better: { label: "Better", icon: StarFour }, best: { label: "Best", icon: Crown } } as const;
 const LOOK_LABEL: Record<string, string> = Object.fromEntries(STUDIO_LOOKS.map((l) => [l.id, l.label]));
@@ -75,7 +79,7 @@ function Planning({ input, error, onRetry }: { input: string; error: string | nu
   );
 }
 
-export function MakeScreen({ initial, balance, lab, presetId = null }: { initial: MakeView; balance: number | null; lab: boolean; /** R2b: the preset this video started from ("Make another"). */ presetId?: string | null }) {
+export function MakeScreen({ initial, balance, lab, presetId = null, series = null }: { initial: MakeView; balance: number | null; lab: boolean; /** R2b: the preset this video started from ("Make another"). */ presetId?: string | null; series?: MakeSeries | null }) {
   const router = useRouter();
   const [view, setView] = useState(initial);
   const [draft, setDraft] = useState<EpisodePlan | null>(initial.plan);
@@ -84,6 +88,7 @@ export function MakeScreen({ initial, balance, lab, presetId = null }: { initial
   const [error, setError] = useState<{ text: string; billing?: boolean } | null>(null);
   const [photoUrls, setPhotoUrls] = useState<Record<string, string>>({});
   const [confirmReplan, setConfirmReplan] = useState(false);
+  const [seriesSheet, setSeriesSheet] = useState(false);
   const planned = useRef(false);
 
   const ep = view.episode;
@@ -247,9 +252,9 @@ export function MakeScreen({ initial, balance, lab, presetId = null }: { initial
 
   return (
     <div className={`${pageWrap} gap-6`}>
-      <Link href="/home" className={`${btnGhost} -ml-3 h-9 w-fit px-3 text-[13px]`}>
+      <Link href={series ? `/series/${series.id}` : "/home"} className={`${btnGhost} -ml-3 h-9 w-fit px-3 text-[13px]`}>
         <ArrowLeft size={15} weight="bold" />
-        Home
+        {series ? `${series.title} · Episode ${series.number}` : "Home"}
       </Link>
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-8">
@@ -270,16 +275,27 @@ export function MakeScreen({ initial, balance, lab, presetId = null }: { initial
                   <DownloadSimple size={17} weight="bold" />
                   Download
                 </a>
-                <Link href={`/schedule?video=ep:${ep.id}`} className={`${btnSecondary} flex-1`}>
+                <Link href={series?.scheduleHref ?? `/schedule?video=ep:${ep.id}`} className={`${btnSecondary} flex-1`}>
                   <CalendarPlus size={17} weight="fill" />
                   Schedule
                 </Link>
                 {presetId ? (
-                  <Link href={`/presets?preset=${encodeURIComponent(presetId)}`} className={`${btnGhost} w-full`}>
+                  <Link href={`/presets?preset=${encodeURIComponent(presetId)}`} className={`${btnGhost} flex-1`}>
                     <MagicWand size={17} weight="fill" />
                     Make another
                   </Link>
                 ) : null}
+                {series ? (
+                  <Link href={`/series/${series.id}`} className={`${btnGhost} flex-1`}>
+                    <FilmSlate size={17} weight="fill" />
+                    Next episode
+                  </Link>
+                ) : (
+                  <button type="button" onClick={() => setSeriesSheet(true)} className={`${btnGhost} flex-1`}>
+                    <FilmSlate size={17} weight="fill" />
+                    Make it a series
+                  </button>
+                )}
               </div>
             </div>
           ) : null}
@@ -503,6 +519,7 @@ export function MakeScreen({ initial, balance, lab, presetId = null }: { initial
           ) : null}
         </aside>
       </div>
+      {seriesSheet ? <SeriesSetupSheet episodeId={ep.id} onClose={() => setSeriesSheet(false)} /> : null}
     </div>
   );
 }

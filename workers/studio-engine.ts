@@ -29,6 +29,7 @@ import type { LlmClient } from "../lib/llm/gemini";
 import { atlasPlanner } from "../lib/llm/atlas";
 import { mediaFrameUrl } from "../lib/engine/chain";
 import { planAndSaveEpisode, PlanRefused } from "../lib/engine/plan-episode";
+import { seriesDraft } from "../lib/engine/series-memory";
 import { PlanError, type EngineTier } from "../lib/engine/plan";
 import { checkScript, rewriteScript } from "../lib/engine/script-check";
 import type { Aspect } from "../lib/providers/types";
@@ -142,6 +143,7 @@ export function engineDeps(env: Env): EngineDeps {
     voices: () => voiceList(env, setup.mock),
     stock: stockSetup(env),
     mediaBaseUrl: env.MEDIA_PUBLIC_BASE_URL,
+    planner: planner(env),
     ...(env.CHAIN_FRAMES?.trim() === "on"
       ? {
           frameGrab: setup.mock
@@ -201,6 +203,13 @@ export default {
       if (url.pathname === "/script/check") return Response.json(await checkScript(input, llm));
       if (!llm) return Response.json({ error: "Rewrite needs the live planner (PLANNER_MODE=live)." }, { status: 409 });
       return Response.json(await rewriteScript(input, llm));
+    }
+    if (request.method === "POST" && url.pathname === "/series/draft") {
+      const body = (await request.json().catch(() => ({}))) as { episodeId?: string; userId?: string };
+      if (!body.episodeId || !UUID.test(body.episodeId) || !body.userId) return Response.json({ error: "episodeId (uuid) and userId are required" }, { status: 400 });
+      const draft = await seriesDraft(env.DB, planner(env), { episodeId: body.episodeId, userId: body.userId });
+      if (!draft) return Response.json({ error: "This video has no plan yet." }, { status: 404 });
+      return Response.json(draft);
     }
     if (request.method === "POST" && url.pathname === "/episodes/start") {
       const body = (await request.json().catch(() => ({}))) as Partial<EpisodeInput>;

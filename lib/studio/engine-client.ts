@@ -6,6 +6,8 @@
  * - STUDIO_ENGINE_TOKEN: the same value as the engine's ENGINE_TOKEN secret
  * Server-side only (actions and route handlers): the token never reaches the browser.
  */
+
+import type { SeriesBible } from "@/lib/engine/series";
 export class EngineUnavailable extends Error {
   constructor(message: string, readonly status = 503) {
     super(message);
@@ -82,6 +84,8 @@ export type EngineRunStatus = {
   };
 };
 
+export type EngineSeriesDraft = { bible: SeriesBible; summary: string; costUsd: number; fallback: boolean };
+
 export type ScriptBrief = { text: string; targetSeconds: number; format?: string; look?: string; aspect?: string; language?: string; tier?: string };
 
 export const engine = {
@@ -91,6 +95,8 @@ export const engine = {
   status: (episodeId: string, runId: string) => call<EngineRunStatus>(`/episodes/status?instance=${encodeURIComponent(`ep-${episodeId}-${runId}`)}`, { method: "GET" }),
   checkScript: (brief: ScriptBrief) => call<EngineScriptCheck>("/script/check", { method: "POST", body: brief, timeoutMs: 120_000 }),
   rewriteScript: (brief: ScriptBrief) => call<EngineScriptRewrite>("/script/rewrite", { method: "POST", body: brief, timeoutMs: 180_000 }),
+  /** R3: the series bible draft and episode 1's summary, for the Make it a series sheet (D14). */
+  seriesDraft: (episodeId: string, userId: string) => call<EngineSeriesDraft>("/series/draft", { method: "POST", body: { episodeId, userId }, timeoutMs: 120_000 }),
   /** R3: makes a saved character's images and/or voice sample (a credit hold settled at the end). */
   character: (castId: string, userId: string, opts: { runId: string; images: boolean; voice: boolean }) =>
     call<{ instanceId: string; runId: string }>("/characters/start", { method: "POST", body: { castId, userId, ...opts } }),

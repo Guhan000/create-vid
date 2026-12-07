@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { MakeScreen } from "./MakeScreen";
+import { MakeScreen, type MakeSeries } from "./MakeScreen";
+import { scheduleHref } from "@/lib/studio/schedule-link";
 
 export const metadata: Metadata = { title: "Make" };
 
@@ -22,5 +23,14 @@ export default async function MakePage({ params, searchParams }: { params: Promi
   const [view, account] = await Promise.all([makeView(d1, user.id, id, { runHint: run, withTotals: lab }), refreshAccount(d1, user.id).catch(() => null)]);
   if (!view) notFound();
   const presetId = await projectPreset(d1, user.id, view.episode.projectId).catch(() => null);
-  return <MakeScreen key={id} initial={view} balance={account?.balance ?? null} lab={lab} presetId={presetId} />;
+  return <MakeScreen key={id} initial={view} balance={account?.balance ?? null} lab={lab} presetId={presetId} series={await seriesOf(d1, user.id, id)} />;
+}
+
+/** R3: the episode's series, with a Schedule link at the next free release slot and the series' platforms. */
+async function seriesOf(d1: D1Database, userId: string, episodeId: string): Promise<MakeSeries | null> {
+  const { episodeSeries, nextReleaseSlot } = await import("@/lib/studio/series");
+  const s = await episodeSeries(d1, userId, episodeId).catch(() => null);
+  if (!s) return null;
+  const slot = await nextReleaseSlot(d1, userId, s.id).catch(() => null);
+  return { ...s, scheduleHref: scheduleHref(episodeId, slot) };
 }

@@ -15,6 +15,7 @@ import { presetById, presetChoices, presetRecipe } from "@/lib/studio/presets";
 import { charactersById, type SavedCharacter } from "@/lib/studio/characters";
 import { speechSeconds } from "./brief";
 import { sampleLine } from "./character-assets";
+import { fallbackSummary, parseBible, seriesContext, withPreviously } from "./series";
 
 const ASPECTS = ["9:16", "16:9", "1:1", "4:5", "3:4", "4:3", "21:9"];
 const TIERS = ["good", "better", "best"];
@@ -43,6 +44,10 @@ type EpisodeBrief = {
   voice: string | null;
   /** R3: saved characters picked in the Cast pill (style_lock.cast). */
   saved_cast: string | null;
+  /** R3: the project's own format ('series' for a series) and title, and the "Previously on…" switch. */
+  project_format: string;
+  project_title: string;
+  previously_on: number | null;
 };
 
 /** Up to 4 saved characters per video (R3 · C3). */
@@ -171,7 +176,9 @@ export async function planAndSaveEpisode(
               json_extract(p.style_lock, '$.preset.choices') AS preset_choices,
               json_extract(p.style_lock, '$.musicMood') AS music_mood,
               json_extract(p.style_lock, '$.voice') AS voice,
-              json_extract(p.style_lock, '$.cast') AS saved_cast
+              json_extract(p.style_lock, '$.cast') AS saved_cast,
+              p.format AS project_format, p.title AS project_title,
+              json_extract(p.style_lock, '$.previouslyOn') AS previously_on
        FROM studio_episodes e JOIN studio_projects p ON p.id = e.project_id AND p.user_id = e.user_id
        WHERE e.id = ? AND e.user_id = ?`,
     )
@@ -184,17 +191,35 @@ export async function planAndSaveEpisode(
   // A series episode continues the one before it.
   let previous: string | undefined;
   let previousPlan: EpisodePlan | null = null;
+  let previousSummary = "";
   if (ep.number > 1) {
     const prev = await d1
-      .prepare("SELECT plan FROM studio_episodes WHERE project_id = ? AND user_id = ? AND number = ?")
+      .prepare("SELECT plan, title, summary FROM studio_episodes WHERE project_id = ? AND user_id = ? AND number = ?")
       .bind(ep.project_id, input.userId, ep.number - 1)
-      .first<{ plan: string }>();
+      .first<{ plan: string; title: string; summary: string }>();
     try {
       const p = prev ? parseEpisodePlan(JSON.parse(prev.plan)) : null;
       previousPlan = p;
+      previousSummary = prev?.summary ?? "";
       if (p) previous = JSON.stringify({ title: p.title, story: p.story, look: p.look, cast: p.cast.map((c) => ({ name: c.name, look: c.look, voice: c.voice })), beats: p.beats.map((b) => b.summary).filter(Boolean) }).slice(0, 6000);
     } catch {
       previous = undefined;
+    }
+    // R3 · C5: a series gets its bible, the last episode's summary and final moment, and the open threads.
+    if (ep.project_format === "series") {
+      const b = await d1
+        .prepare("SELECT characters, world, plot_so_far, open_threads FROM studio_series_bible WHERE project_id = ? AND user_id = ?")
+        .bind(ep.project_id, input.userId)
+        .first<{ characters: string; world: string; plot_so_far: string; open_threads: string }>();
+      const json = (v: string) => {
+        try {
+          return JSON.parse(v);
+        } catch {
+          return null;
+        }
+      };
+      const bible = b ? parseBible({ characters: json(b.characters), world: json(b.world), plotSoFar: b.plot_so_far, openThreads: json(b.open_threads) }) : null;
+      previous = seriesContext({ title: ep.project_title, number: ep.number, bible, last: prev ? { title: prev.title, summary: previousSummary, plan: previousPlan } : null });
     }
   }
 
@@ -230,6 +255,10 @@ export async function planAndSaveEpisode(
     deps.llm,
   );
   result.plan = settleMusic(savedCastRefs(carryCast(result.plan, previousPlan), savedCast), ep.music !== 0);
+  // R3 · C6: "Previously on…" before episode 2+, when the series has it on.
+  if (ep.project_format === "series" && ep.number > 1 && ep.previously_on === 1) {
+    result.plan = parseEpisodePlan(withPreviously(result.plan, ep.project_title, previousSummary || (previousPlan ? fallbackSummary(previousPlan) : "")));
+  }
   const estimateCredits = planCredits(result.plan, deps.mediaBaseUrl);
   const at = (deps.now?.() ?? new Date()).toISOString();
   const saved = await d1

@@ -6,6 +6,7 @@
  */
 import { abandonJob, advanceJob, overdueJob, type JobProgress, type RunnerDeps } from "@/lib/providers/runner";
 import type { AudioClient } from "@/lib/audio/elevenlabs";
+import type { LlmClient } from "@/lib/llm/gemini";
 import type { CopyOutput, SaveMedia } from "@/lib/providers/copy";
 import type { Gate } from "@/lib/providers/jobs";
 import { ProviderRequestError, type MediaRequest, type ProviderAdapter, type ProviderId } from "@/lib/providers/types";
@@ -51,6 +52,8 @@ export type EngineDeps = {
    * (R2 key, seconds). Undefined = chaining off; clips run side by side.
    */
   frameGrab?: (videoKey: string, atSeconds: number) => string;
+  /** R3: the planner model for series memory (an episode's summary, the bible update). Null or missing = code, at $0. */
+  planner?: LlmClient | null;
   now?: () => Date;
   /** Sleep inside a step between status checks (tests pass a fake). */
   wait?: (ms: number) => Promise<void>;

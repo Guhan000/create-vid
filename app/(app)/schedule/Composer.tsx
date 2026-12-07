@@ -10,7 +10,7 @@ import type { TikTokPrivacyLevel, YouTubePrivacyStatus } from "@/lib/types/datab
 import { btnGhost, btnPrimary, focusRing as focus } from "../_components/ui";
 import { schedulePost, tiktokOptions } from "./actions";
 import { PLATFORMS, PlatformIcon, type Platform } from "./platforms";
-import type { ScheduleData } from "./types";
+import type { ScheduleData, SchedulePrefill } from "./types";
 import { cn } from "@/lib/utils";
 
 const LIMIT = { youtubeTitle: 100, youtube: 5000, instagram: 2200, facebookTitle: 255, facebook: 5000, threads: 500, tiktok: 2200 };
@@ -71,12 +71,12 @@ function tomorrowAt(zone: string, hour: number) {
 
 const SECTION = "flex flex-col gap-4 border-b border-st-line px-5 py-5 last:border-b-0 sm:px-6";
 
-export function Composer({ data, initialVideoId, initialDay, onClose, onDone }: { data: ScheduleData; initialVideoId: string | null; initialDay: Date | null; onClose: () => void; onDone: () => void }) {
+export function Composer({ data, initialVideoId, initialDay, prefill = null, onClose, onDone }: { data: ScheduleData; initialVideoId: string | null; initialDay: Date | null; /** R3: a series episode's next release slot and platforms. */ prefill?: SchedulePrefill | null; onClose: () => void; onDone: () => void }) {
   const [videoId, setVideoId] = useState(initialVideoId ?? data.videos[0]?.id ?? "");
   const video = data.videos.find((v) => v.id === videoId) ?? null;
   const connected = (p: Platform) => data.accounts.filter((a) => a.platform === p && a.status === "connected");
 
-  const [picked, setPicked] = useState<Platform[]>([]);
+  const [picked, setPicked] = useState<Platform[]>(() => (prefill?.platforms ?? []).filter((p): p is Platform => PLATFORMS.some((x) => x.id === p) && data.availability[p as Platform] && connected(p as Platform).length > 0));
   const [accountIds, setAccountIds] = useState<Partial<Record<Platform, string>>>(() => Object.fromEntries(PLATFORMS.map((p) => [p.id, connected(p.id)[0]?.id ?? ""])));
   const [caption, setCaption] = useState("");
   const [ytTitle, setYtTitle] = useState(video?.title.slice(0, LIMIT.youtubeTitle) ?? "");
@@ -92,9 +92,13 @@ export function Composer({ data, initialVideoId, initialDay, onClose, onDone }: 
   const [ttLoaded, setTtLoaded] = useState<{ account: string; info: TikTokCreatorInfo | null } | null>(null);
 
   const deviceZone = useMemo(() => browserTimeZone(), []);
-  const [zone, setZone] = useState(() => readSavedScheduleZone() || deviceZone);
+  const [zone, setZone] = useState(() => prefill?.zone || readSavedScheduleZone() || deviceZone);
   const [when, setWhen] = useState(() => {
-    const z = readSavedScheduleZone() || browserTimeZone();
+    const z = prefill?.zone || readSavedScheduleZone() || browserTimeZone();
+    if (prefill) {
+      const at = zonedWallTimeToUtc(prefill.at, z);
+      if (at && at.date.getTime() > now() + 5 * 60_000) return prefill.at;
+    }
     if (!initialDay) return soon(z);
     const day = `${initialDay.getFullYear()}-${String(initialDay.getMonth() + 1).padStart(2, "0")}-${String(initialDay.getDate()).padStart(2, "0")}T10:00`;
     const at = zonedWallTimeToUtc(day, z);

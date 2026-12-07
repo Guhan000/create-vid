@@ -5,7 +5,7 @@ import type { ScheduleData } from "./types";
 
 export const metadata: Metadata = { title: "Schedule" };
 
-type Search = Promise<{ connect?: string; reason?: string; video?: string }>;
+type Search = Promise<{ connect?: string; reason?: string; video?: string; at?: string; zone?: string; platforms?: string }>;
 
 const NAMES: Record<string, string> = { youtube: "YouTube", tiktok: "TikTok", instagram: "Instagram", facebook: "Facebook", threads: "Threads" };
 
@@ -22,7 +22,7 @@ function connectNotice(connect?: string, reason?: string): { tone: "good" | "bad
 const str = (v: unknown) => (typeof v === "string" && v ? v : null);
 
 export default async function SchedulePage({ searchParams }: { searchParams: Search }) {
-  const { connect, reason, video } = await searchParams;
+  const { connect, reason, video, at, zone, platforms } = await searchParams;
   const [{ requireStudioUser }, { getStudioD1 }, { userDb }, { r2PublicUrl }, { socialPlatformAvailability }, { finishedEpisodes }] = await Promise.all([
     import("@/lib/auth/session"),
     import("@/lib/db/runtime"),
@@ -82,5 +82,8 @@ export default async function SchedulePage({ searchParams }: { searchParams: Sea
     })),
   };
 
-  return <ScheduleView data={data} notice={connectNotice(connect, reason)} openVideoId={video && data.videos.some((v) => v.id === video) ? video : null} />;
+  const openVideoId = video && data.videos.some((v) => v.id === video) ? video : null;
+  // R3: a series episode's Schedule button sends its next release slot and platforms.
+  const prefill = openVideoId && at && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(at) && zone && /^[A-Za-z_]+\/[A-Za-z_]+$/.test(zone) ? { at, zone, platforms: (platforms ?? "").split(",").filter(Boolean).slice(0, 5) } : null;
+  return <ScheduleView data={data} notice={connectNotice(connect, reason)} openVideoId={openVideoId} prefill={prefill} />;
 }

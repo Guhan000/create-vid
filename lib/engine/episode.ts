@@ -33,6 +33,7 @@ import { chainable, chainedBeat, grabChainFrame } from "./chain";
 import { parseEpisodePlan, PlanError, tierModel, type EpisodePlan } from "./plan";
 import { loadEpisode, setEpisodeStatus } from "./store";
 import { castVoices } from "./voices";
+import { recordEpisodeMemory } from "./series-memory";
 
 export { DEFAULT_TIMING, type EngineDeps, type EngineTiming, type StepLike } from "./episode-jobs";
 export { mediaUrl } from "./media";
@@ -490,7 +491,7 @@ export async function runEpisode(step: StepLike, deps: EngineDeps, input: Episod
     else message = assembled.message;
   }
 
-  return step.do("finish", async () => {
+  const finished = await step.do("finish", async () => {
     const { d1 } = deps;
     const at = iso(deps);
     const assemblyId = prepared.assembly.renderId;
@@ -529,4 +530,15 @@ export async function runEpisode(step: StepLike, deps: EngineDeps, input: Episod
       warnings,
     };
   });
+  // R3 · C5: a finished series episode gets its summary, and the bible is brought up to date. Never fails the video.
+  if (finished.status === "ready") {
+    await step.do("series memory", async () => {
+      try {
+        return await recordEpisodeMemory(deps.d1, deps.planner ?? null, { episodeId: input.episodeId, userId: input.userId }, deps.now?.());
+      } catch (err) {
+        return { updated: false, costUsd: 0, error: err instanceof Error ? err.message.slice(0, 200) : "failed" };
+      }
+    });
+  }
+  return finished;
 }

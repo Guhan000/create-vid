@@ -227,7 +227,7 @@ export function storySystem(brief: Brief, s: PlannerSettings): string {
     clipTypeRules(s.format, s.visuals, templateCatalogText(s.format)),
     s.recipe ?? "",
     savedCastRule(s.savedCast),
-    s.previous ? `SERIES: this continues an earlier episode; keep its cast, looks, voices, world and tone, and tell a new complete story. Earlier episode: ${s.previous}` : "",
+    s.previous ? `SERIES: this continues an earlier episode; keep its cast, looks, voices, world and tone, and tell a new complete story that picks up where the last one ended. Earlier episode (and the series bible, when there is one): ${s.previous}` : "",
   ].filter(Boolean).join("\n\n");
 }
 

@@ -26,7 +26,7 @@ import { block, btnGhost, btnIcon, btnPrimary, btnSecondary, focusRing as focus,
 import { cancelPost, disconnectChannel, retryTarget } from "./actions";
 import { Composer } from "./Composer";
 import { PLATFORMS, PlatformIcon, StatusBadge, UPCOMING, platformOf } from "./platforms";
-import type { ActionResult, ChannelAccount, ScheduleData, SchedulePost } from "./types";
+import type { ActionResult, ChannelAccount, ScheduleData, SchedulePost, SchedulePrefill } from "./types";
 import { cn } from "@/lib/utils";
 
 const noop = () => () => {};
@@ -48,7 +48,7 @@ const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 type Confirm = { title: string; line: string; action: string; run: () => Promise<ActionResult> };
 
-export function ScheduleView({ data, notice, openVideoId }: { data: ScheduleData; notice: { tone: "good" | "bad"; text: string } | null; openVideoId: string | null }) {
+export function ScheduleView({ data, notice, openVideoId, prefill = null }: { data: ScheduleData; notice: { tone: "good" | "bad"; text: string } | null; openVideoId: string | null; prefill?: SchedulePrefill | null }) {
   const router = useRouter();
   const mounted = useMounted();
   const phone = usePhone();
@@ -169,6 +169,7 @@ export function ScheduleView({ data, notice, openVideoId }: { data: ScheduleData
           data={data}
           initialVideoId={composer.videoId}
           initialDay={composer.day}
+          prefill={composer.videoId && composer.videoId === openVideoId ? prefill : null}
           onClose={() => setComposer({ open: false, videoId: null, day: null })}
           onDone={() => {
             setComposer({ open: false, videoId: null, day: null });

@@ -27,6 +27,10 @@ const P = await loadScriptModule("lib/engine/planner.ts");
 const PE = await loadScriptModule("lib/engine/plan-episode.ts");
 const A = await loadScriptModule("lib/engine/assets.ts");
 const G = await loadScriptModule("lib/llm/gemini.ts");
+const SR = await loadScriptModule("lib/engine/series.ts");
+const SM = await loadScriptModule("lib/engine/series-memory.ts");
+const Plan = await loadScriptModule("lib/engine/plan.ts");
+const SL = await loadScriptModule("lib/studio/schedule-link.ts");
 const U = "user-1";
 const up = (name, u = U) => `studio/${u}/uploads/${name}`;
 
@@ -136,6 +140,95 @@ await test("saved cast reach the plan with their pictures and voice, so no new s
   assert.equal(PE.savedCastRefs(plan, []), plan);
 });
 
+// ---------------------------------------------------------------- C4–C6 series (pure)
+const ep1Plan = (over = {}) => ({
+  version: 1, title: "The Vault", format: "drama", look: "cinematic", aspect: "9:16", language: "en", targetSeconds: 20, tier: "better", captionStyle: "auto", musicMood: "Suspense",
+  story: { logline: "Mia robs the vault her father guards", ending: "Who tipped off the police?" },
+  cast: [{ id: "mia", name: "Mia", look: "red scarf", refs: { headshot: "mh.png", fullBody: "mf.png" }, voiceId: "EXAVITQu4vr4xnSDxMaL" }, { id: "dad", name: "Dad", look: "old guard" }],
+  places: [{ id: "vault", look: "a bank vault" }],
+  beats: [
+    { id: "b1", source: "ai_video", seconds: 10, prompt: "x", summary: "Mia slips into the bank", castIds: ["mia"], dialogue: [], overlays: [], mode: "text", shots: [{ at: 0, until: 10, framing: "wide", camera: "static", action: "x" }] },
+    { id: "b2", source: "ai_video", seconds: 10, prompt: "x", summary: "Dad catches her at the vault door", castIds: ["mia", "dad"], dialogue: [], overlays: [], mode: "text", shots: [{ at: 0, until: 10, framing: "wide", camera: "static", action: "x" }], continuity: { endsOn: "Mia and Dad face each other as sirens wail outside" } },
+  ],
+  ...over,
+});
+
+await test("bible: drafted by the model (D14), or built from episode 1 in code; checked and trimmed", async () => {
+  const plan = Plan.parseEpisodePlan(ep1Plan());
+  const code = await SR.draftBible(plan, null);
+  assert.equal(code.fallback, true);
+  assert.equal(code.costUsd, 0);
+  assert.deepEqual(code.bible.characters.map((c) => [c.name, c.look]), [["Mia", "red scarf"], ["Dad", "old guard"]]);
+  assert.deepEqual(code.bible.world, { setting: "a bank vault", tone: "Suspense", look: "cinematic" });
+  assert.equal(code.summary, "Mia robs the vault her father guards. Mia slips into the bank. Dad catches her at the vault door.");
+  assert.equal(code.bible.plotSoFar, `Episode 1: ${code.summary}`);
+  assert.deepEqual(code.bible.openThreads, ["Who tipped off the police?"]);
+  const reply = { summary: "Mia tries the vault.", characters: [{ name: "Mia", look: "red scarf", role: "thief" }], world: { setting: "Chicago", tone: "tense", look: "noir" }, plotSoFar: "Mia was caught.", openThreads: ["Who called the police?", "x".repeat(300)] };
+  const llm = G.scriptedLlm({ bible: [reply] });
+  const model = await SR.draftBible(plan, llm);
+  assert.equal(model.fallback, false);
+  assert.match(llm.calls[0].user, /Dad catches her at the vault door/);
+  assert.equal(model.summary, "Mia tries the vault.");
+  assert.equal(model.bible.openThreads[1].length, 200, "trimmed to the limit");
+  const bad = await SR.draftBible(plan, G.scriptedLlm({ bible: [new Error("down")] }));
+  assert.equal(bad.fallback, true, "a failed call falls back to code");
+  assert.deepEqual(SR.parseBible({ characters: [{ name: "" }, "x", { name: "A", look: 3 }], openThreads: "no" }), { characters: [{ name: "A", look: "", role: "" }], world: { setting: "", tone: "", look: "" }, plotSoFar: "", openThreads: [] });
+});
+
+await test("bible update after an episode: plot extended, threads updated, existing characters never changed", async () => {
+  const bible = { characters: [{ name: "Mia", look: "red scarf", role: "thief" }], world: { setting: "Chicago", tone: "tense", look: "noir" }, plotSoFar: "Episode 1: Mia was caught.", openThreads: ["Who called the police?"] };
+  const ep2 = Plan.parseEpisodePlan(ep1Plan({ title: "The Escape", story: { logline: "Mia escapes custody" }, cast: [{ id: "mia", name: "Mia", look: "red scarf" }, { id: "dad", name: "Dad", look: "old guard" }, { id: "det", name: "Detective Ross", look: "grey suit" }] }));
+  const reply = { summary: "Mia escapes.", characters: [{ name: "Mia", look: "BLONDE NOW", role: "x" }, { name: "Detective Ross", look: "grey suit", role: "hunter" }], world: { setting: "", tone: "", look: "" }, plotSoFar: "Episode 1: caught. Episode 2: escaped.", openThreads: ["Ross is on her trail"] };
+  const llm = G.scriptedLlm({ "bible-update": [reply] });
+  const up = await SR.updateBible(bible, ep2, 2, llm);
+  assert.match(llm.calls[0].system, /Episode 2 just finished/);
+  assert.deepEqual(up.bible.characters.map((c) => [c.name, c.look]), [["Mia", "red scarf"], ["Detective Ross", "grey suit"]], "Mia's look kept; Ross added");
+  assert.deepEqual(up.bible.world, bible.world, "an empty world from the model keeps the old one");
+  assert.deepEqual([up.bible.plotSoFar, up.bible.openThreads, up.summary], ["Episode 1: caught. Episode 2: escaped.", ["Ross is on her trail"], "Mia escapes."]);
+  const code = await SR.updateBible(bible, ep2, 2, null);
+  assert.equal(code.bible.plotSoFar, `Episode 1: Mia was caught.\nEpisode 2: ${code.summary}`);
+  assert.deepEqual(code.bible.openThreads, ["What happens after: Mia and Dad face each other as sirens wail outside"]);
+  assert.ok(code.bible.characters.some((c) => c.name === "Detective Ross"));
+});
+
+await test("episode N gets the bible, the last summary, its final moment and the open threads", () => {
+  const bible = SR.parseBible({ characters: [{ name: "Mia", look: "red scarf" }], world: { setting: "Chicago" }, plotSoFar: "Mia was caught.", openThreads: ["Who called the police?"] });
+  const ctx = JSON.parse(SR.seriesContext({ title: "Heist Girl", number: 2, bible, last: { title: "The Vault", summary: "Mia is caught by her own father.", plan: Plan.parseEpisodePlan(ep1Plan()) } }));
+  assert.deepEqual(ctx.lastEpisode, { title: "The Vault", summary: "Mia is caught by her own father.", endsOn: "Mia and Dad face each other as sirens wail outside" });
+  assert.deepEqual(ctx.openThreads, ["Who called the police?"]);
+  assert.equal(ctx.bible.plotSoFar, "Mia was caught.");
+  assert.equal(ctx.episode, 2);
+});
+
+await test("Previously on… (C6): a 3 s title card first, from the summary; a valid plan", () => {
+  const plan = Plan.parseEpisodePlan(ep1Plan());
+  const out = Plan.parseEpisodePlan(SR.withPreviously(plan, "Heist Girl", "Mia broke into the vault her father guards, and he caught her red-handed as the alarms went off. Then more."));
+  assert.equal(out.beats.length, 3);
+  const card = out.beats[0];
+  assert.deepEqual([card.id, card.seconds, card.source, card.template.id], ["previously", 3, "template", "title"]);
+  assert.equal(card.template.props.kicker, "Previously on Heist Girl");
+  assert.ok(card.template.props.text.length <= 80 && card.template.props.text.endsWith("…"));
+  assert.equal(SR.withPreviously(out, "Heist Girl", "Short one.").beats.filter((b) => b.id === "previously").length, 1, "never twice");
+  assert.equal(SR.withPreviously(plan, "X", "").beats.length, 2, "no summary, no card");
+});
+
+await test("release plan next slots (D15): US time zones, DST, weekdays, weekly, taken slots, manual", () => {
+  const from = new Date("2026-10-30T12:00:00Z"); // Friday; US DST ends Sunday Nov 1
+  const iso = (ds) => ds.map((d) => d.toISOString());
+  const ny = (o) => SR.parseReleasePlan({ timezone: "America/New_York", timeLocal: "19:00", ...o });
+  assert.deepEqual(iso(SR.nextSlots(ny({ cadence: "daily" }), from, 3)), ["2026-10-30T23:00:00.000Z", "2026-10-31T23:00:00.000Z", "2026-11-02T00:00:00.000Z"], "7 PM stays 7 PM across DST");
+  assert.deepEqual(iso(SR.nextSlots(ny({ cadence: "weekdays" }), from, 3)), ["2026-10-30T23:00:00.000Z", "2026-11-03T00:00:00.000Z", "2026-11-04T00:00:00.000Z"]);
+  assert.deepEqual(iso(SR.nextSlots(ny({ cadence: "weekly", weekday: 3 }), from, 2)), ["2026-11-05T00:00:00.000Z", "2026-11-12T00:00:00.000Z"]);
+  assert.deepEqual(iso(SR.nextSlots(ny({ cadence: "weekly" }), from, 2)), ["2026-10-31T23:00:00.000Z", "2026-11-08T00:00:00.000Z"], "no day set: tomorrow's weekday");
+  assert.deepEqual(iso(SR.nextSlots(ny({ cadence: "daily" }), from, 1, [new Date("2026-10-30T23:30:00Z")])), ["2026-10-31T23:00:00.000Z"], "a taken slot is skipped");
+  assert.deepEqual(iso(SR.nextSlots(ny({ cadence: "daily" }), new Date("2026-10-30T22:50:00Z"), 1)), ["2026-10-31T23:00:00.000Z"], "at least 15 minutes out");
+  assert.deepEqual(iso(SR.nextSlots(SR.parseReleasePlan({ cadence: "daily", timezone: "America/Los_Angeles", timeLocal: "09:00" }), from, 1)), ["2026-10-30T16:00:00.000Z"]);
+  assert.deepEqual(SR.nextSlots(ny({ cadence: "manual" }), from, 3), []);
+  assert.deepEqual(SR.parseReleasePlan({ cadence: "hourly", timeLocal: "25:00", timezone: "Europe/Paris", platforms: ["youtube", "x", "youtube"] }), { cadence: "weekly", timeLocal: "19:00", timezone: "America/New_York", platforms: ["youtube"] });
+  assert.equal(SL.scheduleHref("e1", { at: new Date("2026-11-02T00:00:00Z"), timezone: "America/New_York", platforms: ["youtube", "tiktok"] }), "/schedule?video=ep%3Ae1&at=2026-11-01T19%3A00&zone=America%2FNew_York&platforms=youtube%2Ctiktok");
+  assert.equal(SL.scheduleHref("e1", null), "/schedule?video=ep%3Ae1");
+});
+
 const proxy = await getPlatformProxy({ configPath: "wrangler.studio-test.jsonc", persist: false, envFiles: [] });
 try {
   const d1 = proxy.env.DB;
@@ -228,6 +321,88 @@ try {
     assert.equal(saved.plan.cast[0].look, "30, silver hair, leather jacket");
     assert.equal((await C.usedIn(d1, user, [nova]))[nova], 1);
   });
+
+  await test("Make it a series (C4): the project converts, the video stays episode 1, the cast is saved, bible and release plan stored", async () => {
+    const S = await loadScriptModule("lib/studio/series.ts");
+    const project = crypto.randomUUID(), ep = crypto.randomUUID();
+    await run("insert into studio_projects (id, user_id, format, style_lock) values (?, ?, 'clip', ?)", project, user, JSON.stringify({ format: "drama", look: "cinematic" }));
+    await run("insert into studio_episodes (id, user_id, project_id, number, title, target_seconds, plan, status, tier, look, caption_style) values (?, ?, ?, 1, 'The Vault', 20, ?, 'planned', 'good', 'cinematic', 'word-pop')", ep, user, project, JSON.stringify(ep1Plan()));
+    const setup = await S.seriesSetup(d1, user, ep);
+    assert.deepEqual([setup.setup.title, setup.setup.episodeSeconds, setup.setup.cast.map((c) => c.name), setup.setup.seriesId], ["The Vault", 15, ["Mia", "Dad"], null]);
+    const input = { ...S.checkSeriesInput({ title: " Heist  Girl ", episodeSeconds: 30, release: { cadence: "daily", platforms: ["youtube"] }, previouslyOn: true }), bible: (await SR.draftBible(Plan.parseEpisodePlan(ep1Plan()), null)).bible, summary: "Mia is caught." };
+    assert.equal(input.title, "Heist Girl");
+    assert.equal(S.checkSeriesInput({ title: "x", episodeSeconds: 45 }).error, "Pick an episode length.");
+    assert.equal((await S.makeSeries(d1, user, ep, input)).error, "Finish the video first, then make it a series.");
+    await run("update studio_episodes set status = 'ready' where id = ?", ep);
+    assert.equal((await S.makeSeries(d1, other, ep, input)).error, "Video not found.");
+    const made = await S.makeSeries(d1, user, ep, input, new Date("2026-10-30T12:00:00Z"));
+    assert.ok(made.ok, made.error);
+    assert.equal(made.seriesId, project);
+    assert.equal(made.savedCast.length, 1, "Mia has pictures; Dad has none yet, so only Mia is saved");
+    const p = await d1.prepare("select format, title, style_lock from studio_projects where id = ?").bind(project).first();
+    const lock = JSON.parse(p.style_lock);
+    assert.deepEqual([p.format, p.title, lock.format, lock.episodeSeconds, lock.cast, lock.previouslyOn, lock.look], ["series", "Heist Girl", "episode", 30, made.savedCast, true, "cinematic"]);
+    const e1 = await d1.prepare("select number, summary, plan from studio_episodes where id = ?").bind(ep).first();
+    assert.equal(e1.number, 1);
+    assert.equal(e1.summary, "Mia is caught.");
+    assert.equal(JSON.parse(e1.plan).cast[0].savedId, made.savedCast[0], "episode 1 knows its saved cast");
+    assert.equal((await C.usedIn(d1, user, made.savedCast))[made.savedCast[0]], 1);
+    const view = await S.loadSeries(d1, user, project);
+    assert.deepEqual([view.bible.version, view.bible.characters.length, view.release.cadence, view.release.platforms, view.release.nextAt], [1, 2, "daily", ["youtube"], "2026-10-30T23:00:00.000Z"]);
+    assert.equal(await S.loadSeries(d1, other, project), null);
+    assert.equal((await S.makeSeries(d1, user, ep, input)).seriesId, project, "again: the same series");
+    assert.deepEqual((await S.listSeries(d1, user)).map((x) => [x.title, x.episodes]), [["Heist Girl", 1]]);
+    assert.equal((await S.seriesSetup(d1, user, ep)).setup.seriesId, project);
+
+    // C5: write episode 2 → planned with the bible and the last ending, "Previously on…" first.
+    assert.equal((await S.writeEpisode(d1, other, project, "")).error, "Series not found.");
+    const w = await S.writeEpisode(d1, user, project, "");
+    assert.ok(w.ok, w.error);
+    assert.equal(w.number, 2);
+    const e2 = await d1.prepare("select number, input, target_seconds, tier, look, caption_style, status from studio_episodes where id = ?").bind(w.id).first();
+    assert.deepEqual({ ...e2 }, { number: 2, input: 'Episode 2 of "Heist Girl": continue the story from where the last episode ended.', target_seconds: 30, tier: "good", look: "cinematic", caption_style: "word-pop", status: "draft" });
+    assert.equal((await S.writeEpisode(d1, user, project, "")).error, "Finish episode 2 first.");
+    const llm = G.scriptedLlm({ story: [storyReply({ title: "The Escape" })], shots: shotsReply });
+    const planned = await PE.planAndSaveEpisode({ d1, llm, mediaBaseUrl: "https://m" }, { episodeId: w.id, userId: user });
+    const sys = llm.calls[0].system;
+    assert.match(sys, /SERIES: this continues/);
+    assert.match(sys, /Mia and Dad face each other as sirens wail outside/, "the last ending");
+    assert.match(sys, /Mia is caught\./, "the last summary");
+    assert.match(sys, /Who tipped off the police\?/, "the open threads");
+    assert.equal(planned.plan.beats[0].id, "previously");
+    assert.equal(planned.plan.beats[0].template.props.text, "Mia is caught.");
+    const mia = planned.plan.cast.find((c) => c.name === "Mia");
+    assert.deepEqual([mia.savedId, mia.refs?.headshot, mia.voiceId], [made.savedCast[0], "mh.png", "EXAVITQu4vr4xnSDxMaL"], "the saved cast keeps its pictures and voice");
+    await S.setPreviouslyOn(d1, user, project, false);
+    const again = await PE.planAndSaveEpisode({ d1, llm: G.scriptedLlm({ story: [storyReply()], shots: shotsReply }), mediaBaseUrl: "https://m" }, { episodeId: w.id, userId: user });
+    assert.notEqual(again.plan.beats[0].id, "previously", "off: no card");
+
+    // After episode 2 is ready: its summary, the bible updated (version + 1); once only.
+    assert.deepEqual(await SM.recordEpisodeMemory(d1, null, { episodeId: w.id, userId: user }), { updated: false, costUsd: 0 }, "not ready yet");
+    await run("update studio_episodes set status = 'ready' where id = ?", w.id);
+    const mem = await SM.recordEpisodeMemory(d1, null, { episodeId: w.id, userId: user });
+    assert.equal(mem.updated, true);
+    const v2 = await S.loadSeries(d1, user, project);
+    assert.equal(v2.bible.version, 2);
+    assert.match(v2.bible.plotSoFar, /\nEpisode 2: /);
+    assert.ok(v2.episodes[1].summary.length > 0);
+    assert.equal((await SM.recordEpisodeMemory(d1, null, { episodeId: w.id, userId: user })).updated, false, "once per episode");
+    assert.equal((await SM.recordEpisodeMemory(d1, null, { episodeId: ep, userId: other })).updated, false);
+
+    // Bible edits, the release plan and the next free slot for an episode's Schedule button.
+    assert.ok(await S.saveBible(d1, user, project, { ...v2.bible, plotSoFar: "Edited." }));
+    assert.ok(!(await S.saveBible(d1, other, project, {})));
+    assert.equal((await S.loadSeries(d1, user, project)).bible.version, 3);
+    const rp = await S.saveReleasePlan(d1, user, project, { cadence: "weekly", weekday: 3, timeLocal: "18:30", timezone: "America/Chicago", platforms: ["tiktok"] }, new Date("2026-10-30T12:00:00Z"));
+    assert.equal(rp.nextAt, "2026-11-05T00:30:00.000Z", "Wednesday 6:30 PM CST");
+    const loaded = await S.loadSeries(d1, user, project);
+    assert.equal(loaded.release.weekday, 3, "weekly day read back from the next slot");
+    await run("insert into scheduled_posts (id, user_id, episode_id, title, scheduled_at) values (?, ?, ?, 'E1', '2026-11-05T00:30:00.000Z')", crypto.randomUUID(), user, ep);
+    const slot = await S.nextReleaseSlot(d1, user, project, new Date("2026-10-30T12:00:00Z"));
+    assert.deepEqual([slot.at.toISOString(), slot.timezone, slot.platforms], ["2026-11-12T00:30:00.000Z", "America/Chicago", ["tiktok"]], "the next free slot");
+    assert.deepEqual((await S.episodeSeries(d1, user, w.id)), { id: project, title: "Heist Girl", number: 2 });
+    assert.equal(await S.episodeSeries(d1, other, w.id), null);
+  });
   // ---------------------------------------------------------------- C2 the character job
   let clock = Date.parse("2026-12-06T10:00:00Z");
   const now = () => new Date(clock);
@@ -291,6 +466,7 @@ try {
     assert.equal((await C.getCharacter(d1, poor, pid)).status, "failed");
     assert.equal(await d1.prepare("select count(*) n from renders where user_id = ?").bind(poor).first().then((x) => x.n), 0, "nothing made");
   });
+
 } finally {
   await proxy.dispose();
 }

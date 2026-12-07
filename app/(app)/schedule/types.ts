@@ -37,4 +37,6 @@ export type ScheduleData = {
   videos: ScheduleVideo[];
   posts: SchedulePost[];
 };
+/** A series episode's suggested post (R3 · C5): the next free release slot as a wall time in `zone`, and the series' platforms. */
+export type SchedulePrefill = { at: string; zone: string; platforms: string[] };
 export type ActionResult<T = object> = ({ ok: true } & T) | { ok: false; error: string };
