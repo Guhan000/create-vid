@@ -43,6 +43,13 @@
       "when": 1796589086566,
       "tag": "0005_r3_cast_series",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1796663775145,
+      "tag": "0006_r4_editor_share",
+      "breakpoints": true
     }
   ]
 }

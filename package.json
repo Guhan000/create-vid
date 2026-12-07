@@ -65,7 +65,7 @@
     "studio:db:migrate:local": "wrangler d1 migrations apply creatvid-dev --local --config wrangler.studio-dev.jsonc",
     "studio:db:migrate:dev": "wrangler d1 migrations apply creatvid-dev --remote --config wrangler.studio-dev.jsonc",
     "test:studio-providers": "node tests/providers/providers.test.mjs",
-    "test:studio-engine": "node tests/engine/engine.test.mjs && node tests/engine/planner.test.mjs && node tests/engine/media.test.mjs && node tests/engine/make.test.mjs && node tests/engine/clips.test.mjs && node tests/engine/presets.test.mjs && node tests/engine/series.test.mjs",
+    "test:studio-engine": "node tests/engine/engine.test.mjs && node tests/engine/planner.test.mjs && node tests/engine/media.test.mjs && node tests/engine/make.test.mjs && node tests/engine/clips.test.mjs && node tests/engine/presets.test.mjs && node tests/engine/series.test.mjs && node tests/engine/timeline.test.mjs",
     "test:studio-db": "node tests/db/access.test.mjs && node tests/db/auth.test.mjs && node tests/db/credits.test.mjs && node tests/db/billing.test.mjs && node tests/db/social.test.mjs && node tests/db/import.test.mjs && node tests/db/schema.test.mjs",
     "credits-scheduler:dev": "wrangler dev --config wrangler.credit-scheduler.jsonc --test-scheduled",
     "credits-scheduler:secrets:prod": "node scripts/validate-credit-scheduler-env.mjs .env.credits-workflow.prod && wrangler secret bulk .env.credits-workflow.prod --config wrangler.credit-scheduler.jsonc --env production",

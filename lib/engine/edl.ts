@@ -12,7 +12,7 @@
  * - Captions: narration words first; dialogue words where no narration plays.
  */
 import type { TimedWord } from "@/lib/audio/elevenlabs";
-import { EDL_FPS, EDL_SIZES, type Edl, type EdlAspect, type EdlAudio, type EdlCaptionStyle, type EdlTransition, type EdlWord } from "./edl-types";
+import { EDL_FPS, EDL_SIZES, type Edl, type EdlAspect, type EdlAudio, type EdlCaptionStyle, type EdlSpeech, type EdlTransition, type EdlWord } from "./edl-types";
 import type { EpisodePlan } from "./plan";
 import { templateHeadline } from "./templates";
 
@@ -95,6 +95,7 @@ export function buildEdl(plan: EpisodePlan, inputs: EdlInputs): Edl {
   const narrationWords: EdlWord[] = [];
   const dialogueWords: EdlWord[] = [];
   const narrationWindows: [number, number][] = [];
+  const speech: EdlSpeech[] = [];
   let t = 0;
   let narrationEnd = 0;
   let prevTransition: string | undefined;
@@ -107,14 +108,15 @@ export function buildEdl(plan: EpisodePlan, inputs: EdlInputs): Edl {
         text: templateHeadline(beat.template),
         from,
         seconds: beat.seconds,
+        beatId: beat.id,
         template: { id: beat.template.id, props: beat.template.props as Record<string, unknown>, theme: plan.graphics?.theme ?? "dark", ...(plan.graphics?.color ? { color: plan.graphics.color } : {}) },
       });
-      beat.overlays.forEach((o, i) => edl.overlays.push({ id: `${beat.id}-o${i}`, kind: o.kind, text: o.text, from: r3(from + o.at), until: r3(from + o.until) }));
+      beat.overlays.forEach((o, i) => edl.overlays.push({ id: `${beat.id}-o${i}`, kind: o.kind, text: o.text, from: r3(from + o.at), until: r3(from + o.until), clipId: beat.id }));
     } else if (beat.source === "template") {
       const title = beat.overlays.find((o) => o.kind === "title")?.text ?? beat.summary ?? beat.prompt;
-      edl.cards.push({ id: beat.id, kind: "title", text: title, from, seconds: beat.seconds });
+      edl.cards.push({ id: beat.id, kind: "title", text: title, from, seconds: beat.seconds, beatId: beat.id });
       // Its title overlay is the card itself.
-      beat.overlays.filter((o) => o.kind !== "title").forEach((o, i) => edl.overlays.push({ id: `${beat.id}-o${i}`, kind: o.kind, text: o.text, from: r3(from + o.at), until: r3(from + o.until) }));
+      beat.overlays.filter((o) => o.kind !== "title").forEach((o, i) => edl.overlays.push({ id: `${beat.id}-o${i}`, kind: o.kind, text: o.text, from: r3(from + o.at), until: r3(from + o.until), clipId: beat.id }));
     } else if (beat.source === "still") {
       const still = inputs.stills?.[beat.id];
       // Parallax needs the cut-out; without it the still pushes in.
@@ -122,6 +124,8 @@ export function buildEdl(plan: EpisodePlan, inputs: EdlInputs): Edl {
       edl.clips.push({
         id: beat.id,
         kind: "image",
+        type: "still",
+        beatId: beat.id,
         src: still?.src ?? null,
         from,
         seconds: beat.seconds,
@@ -132,11 +136,13 @@ export function buildEdl(plan: EpisodePlan, inputs: EdlInputs): Edl {
         ...(motion === "parallax" && still?.layer ? { layer: still.layer } : {}),
         ...(still ? {} : { label: beat.summary ?? beat.id }),
       });
-      beat.overlays.forEach((o, i) => edl.overlays.push({ id: `${beat.id}-o${i}`, kind: o.kind, text: o.text, from: r3(from + o.at), until: r3(from + o.until) }));
+      beat.overlays.forEach((o, i) => edl.overlays.push({ id: `${beat.id}-o${i}`, kind: o.kind, text: o.text, from: r3(from + o.at), until: r3(from + o.until), clipId: beat.id }));
     } else if (beat.source === "stock") {
       const stock = inputs.stock?.[beat.id];
       edl.clips.push({
         id: beat.id,
+        type: "stock",
+        beatId: beat.id,
         src: stock?.src ?? null,
         from,
         seconds: beat.seconds,
@@ -147,11 +153,13 @@ export function buildEdl(plan: EpisodePlan, inputs: EdlInputs): Edl {
         ...(stock && stock.seconds + 0.05 < beat.seconds ? { loop: true, sourceSeconds: r3(stock.seconds) } : {}),
         ...(stock ? {} : { label: beat.summary ?? beat.id }),
       });
-      beat.overlays.forEach((o, i) => edl.overlays.push({ id: `${beat.id}-o${i}`, kind: o.kind, text: o.text, from: r3(from + o.at), until: r3(from + o.until) }));
+      beat.overlays.forEach((o, i) => edl.overlays.push({ id: `${beat.id}-o${i}`, kind: o.kind, text: o.text, from: r3(from + o.at), until: r3(from + o.until), clipId: beat.id }));
     } else {
       const converted = inputs.voices[beat.id];
       edl.clips.push({
         id: beat.id,
+        type: "ai",
+        beatId: beat.id,
         src: inputs.clips[beat.id] ?? null,
         from,
         seconds: beat.seconds,
@@ -160,20 +168,27 @@ export function buildEdl(plan: EpisodePlan, inputs: EdlInputs): Edl {
         transitionIn: transitionFrom(prevTransition),
         ...(inputs.clips[beat.id] ? {} : { label: beat.summary ?? beat.id }),
       });
-      if (converted) edl.audio.push({ id: `${beat.id}-voice`, kind: "voice", src: converted, from, seconds: beat.seconds, volume: 1 });
-      if (converted && inputs.sfx[beat.id]) edl.audio.push({ id: `${beat.id}-sfx`, kind: "sfx", src: inputs.sfx[beat.id], from, seconds: beat.seconds, volume: 0.6 });
-      beat.overlays.forEach((o, i) => edl.overlays.push({ id: `${beat.id}-o${i}`, kind: o.kind, text: o.text, from: r3(from + o.at), until: r3(from + o.until) }));
+      if (converted) edl.audio.push({ id: `${beat.id}-voice`, kind: "voice", src: converted, from, seconds: beat.seconds, volume: 1, clipId: beat.id });
+      if (converted && inputs.sfx[beat.id]) edl.audio.push({ id: `${beat.id}-sfx`, kind: "sfx", src: inputs.sfx[beat.id], from, seconds: beat.seconds, volume: 0.6, clipId: beat.id });
+      beat.overlays.forEach((o, i) => edl.overlays.push({ id: `${beat.id}-o${i}`, kind: o.kind, text: o.text, from: r3(from + o.at), until: r3(from + o.until), clipId: beat.id }));
       for (const w of inputs.dialogue[beat.id] ?? []) {
-        if (w.start < beat.seconds) dialogueWords.push({ text: w.text, start: r3(from + w.start), end: r3(from + Math.min(w.end, beat.seconds)) });
+        if (w.start < beat.seconds) dialogueWords.push({ text: w.text, start: r3(from + w.start), end: r3(from + Math.min(w.end, beat.seconds)), clipId: beat.id });
       }
     }
     const n = inputs.narration[beat.id];
     if (n) {
       const start = r3(Math.max(from, narrationEnd > 0 ? narrationEnd + NARRATION_GAP : 0));
-      edl.audio.push({ id: `${beat.id}-narration`, kind: "narration", src: n.src, from: start, volume: 1 });
+      const line = `${beat.id}-narration`;
+      edl.audio.push({
+        id: line, kind: "narration", src: n.src, from: start, volume: 1, clipId: beat.id,
+        ...(beat.narration?.trim() ? { text: beat.narration.trim() } : {}),
+        ...(n.seconds ? { duration: r3(n.seconds) } : {}),
+        ...(plan.narration?.voiceId ? { voiceId: plan.narration.voiceId } : {}),
+      });
       narrationEnd = start + n.seconds;
       narrationWindows.push([start, r3(narrationEnd)]);
-      for (const w of n.words) narrationWords.push({ text: w.text, start: r3(start + w.start), end: r3(start + w.end) });
+      speech.push({ start: r3(start - 0.2), end: r3(narrationEnd + 0.2), clipId: beat.id, line });
+      for (const w of n.words) narrationWords.push({ text: w.text, start: r3(start + w.start), end: r3(start + w.end), clipId: beat.id, line });
     }
     prevTransition = beat.transitionOut;
     t += beat.seconds;
@@ -214,6 +229,11 @@ export function buildEdl(plan: EpisodePlan, inputs: EdlInputs): Edl {
   const onKinetic = (w: EdlWord) => kinetic.some(([a, b]) => w.start >= a - 0.05 && w.start < b);
   edl.captions.words = edl.captions.style === "none" ? [] : [...narrationWords, ...dialogueWords.filter((w) => !inNarration(w))].filter((w) => !onKinetic(w)).sort((a, b) => a.start - b.start);
   edl.duck = mergeWindows([...narrationWindows, ...wordWindows(dialogueWords)]);
+  // R4: the same windows, each with its clip, so the editor can move them.
+  for (const clip of edl.clips) {
+    for (const [a, b] of wordWindows(dialogueWords.filter((w) => w.clipId === clip.id))) speech.push({ start: r3(Math.max(0, a - 0.2)), end: r3(b + 0.2), clipId: clip.id });
+  }
+  edl.speech = speech.map((w) => ({ ...w, start: Math.max(0, w.start) })).sort((x, y) => x.start - y.start);
   return edl;
 }
 

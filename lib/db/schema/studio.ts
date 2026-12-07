@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, index, integer, real, sqliteTable, text, unique } from "drizzle-orm/sqlite-core";
+import { check, index, integer, real, sqliteTable, text, unique, uniqueIndex } from "drizzle-orm/sqlite-core";
 import { createdAt, updatedAt, uuidPk } from "./_shared";
 import { user } from "./auth";
 
@@ -65,12 +65,16 @@ export const studioProjects = sqliteTable(
     sourcePreset: text("source_preset"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
+    /** R4 (0006): the public series page (/s/<share_slug>). */
+    shareSlug: text("share_slug"),
+    shared: integer("shared", { mode: "boolean" }).notNull().default(false),
   },
   (t) => [
     check("studio_projects_format_check", sql`${t.format} in ('clip', 'series', 'film', 'longform')`),
     check("studio_projects_aspect_check", sql`${t.aspect} in ('9:16', '16:9', '1:1')`),
     check("studio_projects_status_check", sql`${t.status} in ('draft', 'active', 'archived')`),
     index("studio_projects_user_idx").on(t.userId, t.updatedAt),
+    uniqueIndex("studio_projects_share_slug_unique").on(t.shareSlug),
   ],
 );
 
@@ -154,6 +158,14 @@ export const studioEpisodes = sqliteTable(
     estimateCredits: integer("estimate_credits").notNull().default(0),
     /** R3 (0005): what happened, written by the planner after the episode is ready (series memory). */
     summary: text("summary").notNull().default(""),
+    /**
+     * R4 (0006): the public watch page (/v/<share_slug>). `shared` = the
+     * owner turned Share on; `share_idea` = the prompt is copied by "Make one
+     * like this" (off by default). The slug stays when sharing is turned off.
+     */
+    shareSlug: text("share_slug"),
+    shared: integer("shared", { mode: "boolean" }).notNull().default(false),
+    shareIdea: integer("share_idea", { mode: "boolean" }).notNull().default(false),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -163,6 +175,7 @@ export const studioEpisodes = sqliteTable(
     check("studio_episodes_seconds_check", sql`${t.targetSeconds} between 5 and 3600`),
     check("studio_episodes_status_check", sql`${t.status} in ('draft', 'planned', 'rendering', 'ready', 'failed', 'published')`),
     index("studio_episodes_user_idx").on(t.userId),
+    uniqueIndex("studio_episodes_share_slug_unique").on(t.shareSlug),
   ],
 );
 
@@ -229,6 +242,8 @@ export const studioTimeline = sqliteTable(
     edl: json<Json>("edl", "{}"),
     version: integer("version").notNull().default(1),
     updatedAt: updatedAt(),
+    /** R4 (0006): the editor changed this timeline; Export and later runs keep it (E-D2, E-D3). */
+    edited: integer("edited", { mode: "boolean" }).notNull().default(false),
   },
 );
 
