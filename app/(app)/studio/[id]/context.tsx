@@ -4,6 +4,7 @@ import { createContext, useContext } from "react";
 import type { EditorView } from "@/lib/studio/editor";
 import type { Playhead } from "./playhead";
 import type { TimelineApi } from "./useTimeline";
+import type { RunInfo, RunKind } from "./useRun";
 
 export type PanelId = "scenes" | "text" | "captions" | "voice" | "audio";
 
@@ -23,6 +24,12 @@ export type EditorCtx = {
   setBalance: (n: number | null) => void;
   /** Lets a panel know which beat's takes and prices are current after a pick or a remake. */
   setView: (fn: (v: EditorView) => EditorView) => void;
+  /** Fresh words, takes and prices for the clips (after a new clip or a remake). */
+  refreshBeats: () => Promise<void>;
+  /** The run the editor started (Export, Make again), followed until it ends. */
+  run: RunInfo | null;
+  startRun: (id: string, kind: RunKind, label: string) => void;
+  clearRun: () => void;
 };
 
 const Ctx = createContext<EditorCtx | null>(null);

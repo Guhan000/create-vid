@@ -26,6 +26,9 @@ export function useTimeline(episodeId: string, initial: { edl: Edl; version: num
   const busy = useRef(false);
   const blocked = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** While the engine changes the timeline (Make again), edits wait: its swap would refuse them. */
+  const lockedBy = useRef<string | null>(null);
+  const [locked, setLocked] = useState<string | null>(null);
 
   latest.current = hist.present;
 
@@ -91,8 +94,8 @@ export function useTimeline(episodeId: string, initial: { edl: Edl; version: num
 
   /** One edit. A refused edit (EdlEditError) shows its message and changes nothing. */
   const apply = useCallback((edit: (edl: Edl) => Edl): boolean => {
-    if (blocked.current) {
-      setNotice("Changed elsewhere, reload.");
+    if (blocked.current || lockedBy.current) {
+      setNotice(lockedBy.current ?? "Changed elsewhere, reload.");
       return false;
     }
     try {
@@ -116,8 +119,12 @@ export function useTimeline(episodeId: string, initial: { edl: Edl; version: num
     setState("saved");
   }, []);
 
-  const undo = useCallback(() => !blocked.current && setHist((h) => undoHistory(h)), []);
-  const redo = useCallback(() => !blocked.current && setHist((h) => redoHistory(h)), []);
+  const undo = useCallback(() => !blocked.current && !lockedBy.current && setHist((h) => undoHistory(h)), []);
+  const redo = useCallback(() => !blocked.current && !lockedBy.current && setHist((h) => redoHistory(h)), []);
+  const lock = useCallback((why: string | null) => {
+    lockedBy.current = why;
+    setLocked(why);
+  }, []);
 
   const reload = useCallback(async () => {
     const r = await reloadTimelineAction(episodeId);
@@ -139,6 +146,8 @@ export function useTimeline(episodeId: string, initial: { edl: Edl; version: num
     canUndo: hist.past.length > 0,
     canRedo: hist.future.length > 0,
     state,
+    locked,
+    lock,
     notice,
     setNotice,
     version: () => version.current,

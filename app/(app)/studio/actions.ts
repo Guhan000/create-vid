@@ -11,6 +11,7 @@
 import { revalidatePath } from "next/cache";
 import type { Edl } from "@/lib/engine/edl-types";
 import type { EngineStockMatch } from "@/lib/studio/engine-client";
+import type { ClipVersion, EditorBeat } from "@/lib/studio/editor";
 import { renderAction } from "../make/actions";
 
 export type ActionResult<T = object> = ({ ok: true } & T) | { ok: false; error: string; conflict?: boolean; needCredits?: number };
@@ -73,6 +74,17 @@ export async function reloadTimelineAction(id: string): Promise<ActionResult<{ e
   const [row, ep] = await Promise.all([timelineRow(s.d1, s.user.id, id), loadEpisode(s.d1, s.user.id, id)]);
   if (!row) return { ok: false, error: "This video has no timeline yet." };
   return { ok: true, edl: normalizeEdl(row.edl, ep?.plan), version: row.version };
+}
+
+/** The clips' words, takes and prices as they are now (after a new clip, a pick or a remake). */
+export async function editorBeatsAction(id: string): Promise<ActionResult<{ beats: EditorBeat[]; versions: Record<string, ClipVersion[]>; output: string | null }>> {
+  const s = await session();
+  if (!s) return { ok: false, error: "Sign in again." };
+  if (!UUID.test(id)) return { ok: false, error: "Video not found." };
+  const { editorView } = await import("@/lib/studio/editor");
+  const v = await editorView(s.d1, s.user.id, id);
+  if (!v) return { ok: false, error: "Video not found." };
+  return { ok: true, beats: v.beats, versions: v.versions, output: v.output };
 }
 
 /** Versions (free): another take of an AI clip becomes the selected one. The editor swaps it into the clip's slot. */

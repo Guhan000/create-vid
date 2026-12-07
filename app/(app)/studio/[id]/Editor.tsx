@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
@@ -9,6 +9,7 @@ import {
   ArrowUUpRight,
   CaretDown,
   CheckCircle,
+  CircleNotch,
   ClosedCaptioning,
   CloudArrowUp,
   FilmStrip,
@@ -28,6 +29,8 @@ import { Playhead } from "./playhead";
 import { ScenesPanel } from "./ScenesPanel";
 import { Timeline, useEditorKeys } from "./Timeline";
 import { useTimeline, type SaveState } from "./useTimeline";
+import { useRun, type RunInfo } from "./useRun";
+import { editorBeatsAction } from "../actions";
 
 /** The player and the composition's fonts load in the browser only. */
 const Preview = dynamic(() => import("./Preview").then((m) => m.Preview), {
@@ -67,10 +70,38 @@ export function Editor({ initial, balance: startBalance }: { initial: EditorView
     setSelected((cur) => (add ? [...cur.filter((x) => !ids.includes(x)), ...ids.filter((x) => !cur.includes(x))] : ids));
   }, []);
   const setView = useCallback((fn: (v: EditorView) => EditorView) => setViewState((v) => ({ ...v, ...fn(v) }) as typeof v), []);
+  const refreshBeats = useCallback(async () => {
+    const r = await editorBeatsAction(initial.episode.id);
+    if (r.ok) setViewState((v) => ({ ...v, beats: r.beats, versions: r.versions, output: r.output ?? v.output }));
+  }, [initial.episode.id]);
+
+  const onFinish = useCallback(
+    (r: RunInfo) => {
+      if (r.kind === "remake") {
+        tl.lock(null);
+        void tl.reload();
+        void refreshBeats();
+        if (r.state === "failed") tl.setNotice(r.message ?? "That didn't work. Credits for anything not made went back.");
+      } else if (r.state === "done" && r.output) {
+        setViewState((v) => ({ ...v, output: r.output }));
+      }
+    },
+    [tl, refreshBeats],
+  );
+  const { run, start: startRun, clear: clearRun } = useRun(initial.episode.id, onFinish);
+
+  // Opened while the video is being made: wait for that run before editing.
+  const opened = useRef(false);
+  useEffect(() => {
+    if (opened.current || initial.episode.status !== "rendering") return;
+    opened.current = true;
+    tl.lock("This video is being made. Edits open when it's done.");
+    startRun("", "remake", "This video is being made");
+  }, [initial.episode.status, tl, startRun]);
 
   const ctx: EditorCtx = useMemo(
-    () => ({ view, tl, playhead, selected, select, linked, setLinked, panel, openPanel: setPanel, balance, setBalance, setView }),
-    [view, tl, playhead, selected, select, linked, panel, balance, setView],
+    () => ({ view, tl, playhead, selected, select, linked, setLinked, panel, openPanel: setPanel, balance, setBalance, setView, refreshBeats, run, startRun, clearRun }),
+    [view, tl, playhead, selected, select, linked, panel, balance, setView, refreshBeats, run, startRun, clearRun],
   );
   const Panel = PANELS[panel];
 
@@ -85,6 +116,13 @@ export function Editor({ initial, balance: startBalance }: { initial: EditorView
             <button type="button" onClick={() => void tl.reload()} className={cn(btnSecondary, "h-8")}>
               Reload
             </button>
+          </div>
+        ) : run?.state === "running" ? (
+          <div role="status" className="flex items-center gap-3 border-b border-st-line px-4 py-2 text-[13.5px] text-st-text-2">
+            <CircleNotch size={16} weight="bold" className="animate-spin text-st-gold" />
+            <span className="flex-1">
+              {run.label}. {run.kind === "remake" ? "Edits open again when it's done." : "You can keep editing."}
+            </span>
           </div>
         ) : tl.notice ? (
           <div role="status" className="flex items-center gap-3 border-b border-st-line px-4 py-2 text-[13.5px] text-st-text-2">
