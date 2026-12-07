@@ -1,9 +1,12 @@
-import { type NextRequest } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { isStudioAuth } from "@/lib/auth/backend";
 import { studioSession } from "@/lib/auth/middleware";
+import { isWatchPath } from "@/lib/studio/watch-path";
 import { updateSession } from "@/lib/supabase/middleware";
 
 export async function middleware(request: NextRequest) {
+  // R4 watch pages (/v/<slug>, /s/<slug> and their remix links): public, no session.
+  if (isWatchPath(request.nextUrl.pathname)) return NextResponse.next({ request });
   // NEXT_PUBLIC_AUTH_BACKEND=studio (dev only until cutover): Better Auth on D1.
   if (isStudioAuth) return studioSession(request);
   return await updateSession(request);

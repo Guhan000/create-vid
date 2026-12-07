@@ -1,0 +1,175 @@
+/**
+ * Public watch pages and sharing (R4 · W1–W3).
+ *
+ * The reads here are the only Studio reads not scoped by user_id: a visitor
+ * has no account. Each one finds a row by its share slug AND `shared = 1`, so
+ * an unshared or unknown slug reads as nothing (the page 404s). What they
+ * return is the public shape only: no user id, email, credits, plan or
+ * prompt. The idea (the episode's input) leaves only through remixSeed, and
+ * only when the owner ticked Share my idea (W-D3).
+ *
+ * The writes (W2) are scoped by user_id like every other Studio write.
+ */
+import { lengthSeconds, STUDIO_ASPECTS, STUDIO_CAPTIONS, STUDIO_FORMATS, STUDIO_LENGTHS, STUDIO_LOOKS, STUDIO_TIERS, STUDIO_VISUALS } from "./catalog";
+import type { StudioAspect, StudioCaption, StudioFormat, StudioLength, StudioLook, StudioTier, StudioVisuals } from "./catalog";
+import { frameUrl } from "./frames";
+import { r2PublicUrl } from "./media";
+import { presetById } from "./presets";
+
+/** W-D2: the watch pages stay out of search engines. Flip this to open them later. */
+export const WATCH_INDEXABLE = false;
+
+/** W-D1: 10 characters of base62, random and unguessable (about 59 bits). */
+export const SHARE_SLUG = /^[0-9A-Za-z]{10}$/;
+const BASE62 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+
+export function newShareSlug(random: (n: number) => Uint8Array = (n) => crypto.getRandomValues(new Uint8Array(n))): string {
+  let out = "";
+  // Rejection sampling keeps every character equally likely (248 = 4 × 62).
+  while (out.length < 10) {
+    for (const b of random(16)) {
+      if (b < 248 && out.length < 10) out += BASE62[b % 62];
+    }
+  }
+  return out;
+}
+
+// ------------------------------------------------------------------ reads
+
+export type WatchVideo = {
+  slug: string;
+  title: string;
+  videoUrl: string;
+  poster: string | null;
+  aspect: string;
+  /** The series page, when this video is an episode of a shared series. */
+  series: { slug: string; title: string } | null;
+};
+
+export type WatchSeries = {
+  slug: string;
+  title: string;
+  aspect: string;
+  episodes: { number: number; title: string; videoUrl: string; poster: string | null }[];
+};
+
+const OUTPUT_SQL = "SELECT r2_key FROM renders r WHERE r.episode_id = e.id AND r.user_id = e.user_id AND r.kind = 'episode' AND r.status = 'succeeded' AND r.r2_key IS NOT NULL ORDER BY r.finished_at DESC, r.id DESC LIMIT 1";
+
+/** A frame from about a second in: the poster. */
+export const posterFor = (videoUrl: string) => frameUrl(videoUrl, 1, 720);
+/** The link preview (W-D2): the same frame, cut to 1200 × 630. */
+export const previewFor = (videoUrl: string) => frameUrl(videoUrl, 1, 1200, 630);
+
+const titleOr = (t: string | null | undefined, fallback: string) => (t ?? "").trim() || fallback;
+
+/** A shared video by its slug, or null (unknown, not shared, or no finished video yet). */
+export async function sharedVideo(d1: D1Database, slug: string): Promise<WatchVideo | null> {
+  if (!SHARE_SLUG.test(slug)) return null;
+  const row = await d1
+    .prepare(
+      `SELECT e.title, e.aspect, (${OUTPUT_SQL}) AS r2_key, p.format, p.title AS series_title, p.shared AS series_shared, p.share_slug AS series_slug
+       FROM studio_episodes e JOIN studio_projects p ON p.id = e.project_id AND p.user_id = e.user_id
+       WHERE e.share_slug = ? AND e.shared = 1`,
+    )
+    .bind(slug)
+    .first<{ title: string; aspect: string; r2_key: string | null; format: string; series_title: string; series_shared: number; series_slug: string | null }>();
+  const videoUrl = r2PublicUrl(row?.r2_key ?? null);
+  if (!row || !videoUrl) return null;
+  const series = row.format === "series" && row.series_shared && row.series_slug ? { slug: row.series_slug, title: titleOr(row.series_title, "The series") } : null;
+  return { slug, title: titleOr(row.title, "A CreatVid video"), videoUrl, poster: posterFor(videoUrl), aspect: row.aspect, series };
+}
+
+/** A shared series by its slug, with its finished episodes in order, or null (also when none is finished yet). */
+export async function sharedSeries(d1: D1Database, slug: string): Promise<WatchSeries | null> {
+  if (!SHARE_SLUG.test(slug)) return null;
+  const project = await d1
+    .prepare("SELECT id, user_id, title, aspect FROM studio_projects WHERE share_slug = ? AND shared = 1 AND format = 'series'")
+    .bind(slug)
+    .first<{ id: string; user_id: string; title: string; aspect: string }>();
+  if (!project) return null;
+  const { results } = await d1
+    .prepare(`SELECT e.number, e.title, (${OUTPUT_SQL}) AS r2_key FROM studio_episodes e WHERE e.project_id = ? AND e.user_id = ? ORDER BY e.number`)
+    .bind(project.id, project.user_id)
+    .all<{ number: number; title: string; r2_key: string | null }>();
+  const episodes = results.flatMap((r) => {
+    const videoUrl = r2PublicUrl(r.r2_key);
+    return videoUrl ? [{ number: r.number, title: titleOr(r.title, `Episode ${r.number}`), videoUrl, poster: posterFor(videoUrl) }] : [];
+  });
+  if (!episodes.length) return null;
+  return { slug, title: titleOr(project.title, episodes[0].title), aspect: project.aspect, episodes };
+}
+
+// ------------------------------------------------------------------ remix (W3)
+
+/** What "Make one like this" fills in: the settings and preset, and the idea only when it was shared. */
+export type RemixSeed = {
+  format: StudioFormat;
+  look: StudioLook;
+  length: StudioLength;
+  aspect: StudioAspect;
+  tier: StudioTier;
+  music: boolean;
+  captionStyle: StudioCaption;
+  visuals: StudioVisuals;
+  preset: { id: string; choices: Record<string, string> } | null;
+  idea: { mode: "idea" | "script"; text: string } | null;
+};
+
+type SeedRow = { input_mode: string; input: string; share_idea: number; target_seconds: number; tier: string; look: string; aspect: string; caption_style: string; style_lock: string; format: string };
+
+const pick = <T extends string>(list: readonly { id: string }[], v: unknown, fallback: T): T => (typeof v === "string" && list.some((x) => x.id === v) ? (v as T) : fallback);
+
+/** The length pill closest to the video's target (anything over 90 s is the long one). */
+export function lengthFor(seconds: number): StudioLength {
+  const short = STUDIO_LENGTHS.filter((l) => l.id !== "long");
+  if (!Number.isFinite(seconds) || seconds > lengthSeconds("90")) return seconds > 0 ? "long" : "30";
+  return short.reduce((best, l) => (Math.abs(Number(l.id) - seconds) < Math.abs(Number(best.id) - seconds) ? l : best), short[0]).id;
+}
+
+/** Pure: a stored episode and project → the seed. Unknown values fall back to the Create box defaults. */
+export function seedFrom(row: SeedRow, opts: { series?: boolean } = {}): RemixSeed {
+  let lock: Record<string, unknown> = {};
+  try {
+    const raw = JSON.parse(row.style_lock || "{}");
+    if (raw && typeof raw === "object" && !Array.isArray(raw)) lock = raw as Record<string, unknown>;
+  } catch {
+    lock = {};
+  }
+  const p = lock.preset as { id?: unknown; choices?: unknown } | undefined;
+  const preset = p && presetById(p.id) ? { id: String(p.id), choices: Object.fromEntries(Object.entries(p.choices && typeof p.choices === "object" ? (p.choices as Record<string, unknown>) : {}).filter((e): e is [string, string] => typeof e[1] === "string")) } : null;
+  const format = opts.series || row.format === "series" ? "episode" : pick<StudioFormat>(STUDIO_FORMATS, lock.format, "auto");
+  const text = row.input.trim();
+  return {
+    format,
+    look: pick<StudioLook>(STUDIO_LOOKS, row.look, "auto"),
+    length: lengthFor(row.target_seconds),
+    aspect: pick<StudioAspect>(STUDIO_ASPECTS, row.aspect, "9:16"),
+    tier: pick<StudioTier>(STUDIO_TIERS, row.tier, "better"),
+    music: lock.music !== false,
+    captionStyle: pick<StudioCaption>(STUDIO_CAPTIONS, row.caption_style, "auto"),
+    visuals: pick<StudioVisuals>(STUDIO_VISUALS, lock.visuals, "auto"),
+    preset,
+    idea: row.share_idea && text && !opts.series ? { mode: row.input_mode === "script" ? "script" : "idea", text } : null,
+  };
+}
+
+const SEED_COLS = "e.input_mode, e.input, e.share_idea, e.target_seconds, e.tier, e.look, e.aspect, e.caption_style, p.style_lock, p.format";
+
+/** The seed for a shared video's slug, or a shared series' slug (its first episode, never the idea). Null when not shared. */
+export async function remixSeed(d1: D1Database, slug: string): Promise<RemixSeed | null> {
+  if (!SHARE_SLUG.test(slug)) return null;
+  const video = await d1
+    .prepare(`SELECT ${SEED_COLS} FROM studio_episodes e JOIN studio_projects p ON p.id = e.project_id AND p.user_id = e.user_id WHERE e.share_slug = ? AND e.shared = 1`)
+    .bind(slug)
+    .first<SeedRow>();
+  if (video) return seedFrom(video);
+  const first = await d1
+    .prepare(`SELECT ${SEED_COLS} FROM studio_projects p JOIN studio_episodes e ON e.project_id = p.id AND e.user_id = p.user_id WHERE p.share_slug = ? AND p.shared = 1 AND p.format = 'series' ORDER BY e.number LIMIT 1`)
+    .bind(slug)
+    .first<SeedRow>();
+  return first ? seedFrom(first, { series: true }) : null;
+}
+
+/** `/home?from=` and the cv_from cookie carry a slug; anything else is ignored. */
+export const REMIX_COOKIE = "cv_from";
+export const remixSlug = (v: unknown): string | null => (typeof v === "string" && SHARE_SLUG.test(v) ? v : null);

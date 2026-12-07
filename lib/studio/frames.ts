@@ -6,7 +6,7 @@
  */
 import type { EdlClip } from "../engine/edl-types";
 
-export function frameUrl(src: string, atSeconds: number, width = 160): string | null {
+export function frameUrl(src: string, atSeconds: number, width = 160, height?: number): string | null {
   let u: URL;
   try {
     u = new URL(src);
@@ -17,7 +17,7 @@ export function frameUrl(src: string, atSeconds: number, width = 160): string | 
   const path = u.pathname.replace(/^\/+/, "");
   if (!path || path.startsWith("cdn-cgi/")) return null;
   const t = Math.max(0, Math.round(atSeconds * 10) / 10).toFixed(1);
-  return `${u.origin}/cdn-cgi/media/mode=frame,time=${t}s,width=${width},fit=cover,format=jpg/${path}`;
+  return `${u.origin}/cdn-cgi/media/mode=frame,time=${t}s,width=${width}${height ? `,height=${height}` : ""},fit=cover,format=jpg/${path}`;
 }
 
 /** `count` thumbnails spread over a clip (a filmstrip). Stills repeat their picture. */
