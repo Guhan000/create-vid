@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Plus, SquaresFour } from "@phosphor-icons/react/dist/ssr";
+import { PencilSimpleLine, Plus, SquaresFour } from "@phosphor-icons/react/dist/ssr";
 import { EmptyState } from "../_components/EmptyState";
 import { PageHeader } from "../_components/PageHeader";
 import { Segmented } from "../_components/Segmented";
@@ -131,8 +131,14 @@ export default async function LibraryPage({ searchParams }: { searchParams: Sear
       {episodes.length ? (
         <ul aria-label="Studio videos" className="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6">
           {episodes.map((e, i) => (
-            <li key={e.id}>
+            <li key={e.id} className="flex flex-col gap-1.5">
               <VideoTile index={i} href={`/make/${e.id}`} title={e.title || e.input.split("\n")[0]?.slice(0, 60) || "Untitled"} src={outputOf.get(e.id) ?? null} meta={e.status === "rendering" ? "Rendering" : outputOf.get(e.id) ? "Studio" : "Plan"} />
+              {outputOf.get(e.id) && e.status !== "rendering" ? (
+                <Link href={`/studio/${e.id}`} className="flex w-fit items-center gap-1 px-0.5 text-[12.5px] text-st-text-2 hover:text-st-text">
+                  <PencilSimpleLine size={13} weight="fill" className="text-st-gold" />
+                  Open in editor
+                </Link>
+              ) : null}
             </li>
           ))}
         </ul>

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, CalendarPlus, FilmSlate, MagicWand, CircleNotch, ClosedCaptioning, Coins, Crown, DownloadSimple, FlagCheckered, FloppyDisk, Lightning, MusicNotes, Sparkle, StarFour, WarningCircle } from "@phosphor-icons/react";
+import { ArrowLeft, CalendarPlus, FilmSlate, MagicWand, CircleNotch, ClosedCaptioning, Coins, Crown, DownloadSimple, FlagCheckered, FloppyDisk, Lightning, MusicNotes, PencilSimpleLine, Sparkle, StarFour, WarningCircle } from "@phosphor-icons/react";
 import type { EpisodePlan, PlanBeat, PlanCast } from "@/lib/engine/plan";
 import { STUDIO_CAPTIONS, STUDIO_LOOKS, STUDIO_MUSIC_MOODS } from "@/lib/studio/catalog";
 import type { PlanEdits } from "@/lib/studio/make";
@@ -278,6 +278,10 @@ export function MakeScreen({ initial, balance, lab, presetId = null, series = nu
                 <Link href={series?.scheduleHref ?? `/schedule?video=ep:${ep.id}`} className={`${btnSecondary} flex-1`}>
                   <CalendarPlus size={17} weight="fill" />
                   Schedule
+                </Link>
+                <Link href={`/studio/${ep.id}`} className={`${btnSecondary} flex-1`}>
+                  <PencilSimpleLine size={17} weight="fill" />
+                  Open in editor
                 </Link>
                 {presetId ? (
                   <Link href={`/presets?preset=${encodeURIComponent(presetId)}`} className={`${btnGhost} flex-1`}>

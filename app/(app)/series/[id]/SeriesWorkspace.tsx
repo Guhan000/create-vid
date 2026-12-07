@@ -139,6 +139,12 @@ export function SeriesWorkspace({ series, cast, upcoming }: { series: Omit<Serie
                       Schedule
                     </Link>
                   ) : null}
+                  {e.videoUrl ? (
+                    <Link href={`/studio/${e.id}`} className={`${btnGhost} h-9 text-[13px]`}>
+                      <PencilSimpleLine size={15} weight="fill" />
+                      Edit
+                    </Link>
+                  ) : null}
                   <Link href={`/make/${e.id}`} className={`${btnGhost} h-9 text-[13px]`}>
                     Open
                   </Link>

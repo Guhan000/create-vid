@@ -16,6 +16,8 @@ const T = await loadScriptModule("lib/studio/timeline-edit.ts");
 const P = await loadScriptModule("lib/studio/edl-parse.ts");
 const EDL = await loadScriptModule("lib/engine/edl.ts");
 const Plan = await loadScriptModule("lib/engine/plan.ts");
+const H = await loadScriptModule("lib/studio/editor-history.ts");
+const F = await loadScriptModule("lib/studio/frames.ts");
 
 const U = "user-1";
 const BASE = "https://media.test";
@@ -293,6 +295,34 @@ await test("every edit in a row stays valid (a long session)", () => {
     valid(edl, `after step ${i + 1}`);
     assert.doesNotThrow(() => P.parseEdl(edl, RULES), `parseEdl after step ${i + 1}`);
   }
+});
+
+await test("undo history keeps 100 steps; redo clears on a new edit (E-D12)", () => {
+  let h = H.startHistory(0);
+  for (let i = 1; i <= 130; i++) h = H.pushHistory(h, i);
+  assert.equal(h.present, 130);
+  assert.equal(h.past.length, H.HISTORY_LIMIT);
+  assert.equal(h.past[0], 30, "the oldest steps drop");
+  for (let i = 0; i < 150; i++) h = H.undoHistory(h);
+  assert.equal(h.present, 30, "undo stops at the oldest kept step");
+  h = H.redoHistory(H.redoHistory(h));
+  assert.equal(h.present, 32);
+  h = H.pushHistory(h, 99);
+  assert.equal(h.future.length, 0);
+  assert.equal(H.redoHistory(h), h);
+  assert.equal(H.pushHistory(h, 99), h, "the same state is not a step");
+});
+
+await test("thumbnails come from Media Transformations; fixtures have none (E-D9)", () => {
+  assert.equal(F.frameUrl("https://media.test/studio/u/a.mp4", 1.26), "https://media.test/cdn-cgi/media/mode=frame,time=1.3s,width=160,fit=cover,format=jpg/studio/u/a.mp4");
+  assert.equal(F.frameUrl("static:clip.mp4", 1), null);
+  assert.equal(F.frameUrl("http://media.test/a.mp4", 1), null);
+  const strip = F.filmstrip({ src: "https://media.test/studio/u/a.mp4", kind: "video", trimStart: 2, seconds: 4, sourceSeconds: 5 }, 4);
+  assert.equal(strip.length, 4);
+  assert.match(strip[0], /time=2\.5s/);
+  assert.match(strip[3], /time=4\.9s/, "never past the clip's own end");
+  assert.deepEqual(F.filmstrip({ src: "https://media.test/p.png", kind: "image", trimStart: 0, seconds: 3 }, 2), ["https://media.test/p.png", "https://media.test/p.png"]);
+  assert.deepEqual(F.filmstrip({ src: "static:x.mp4", kind: "video", trimStart: 0, seconds: 3 }, 2), []);
 });
 
 if (failed) { console.error(`${failed} timeline test(s) failed`); process.exit(1); }
