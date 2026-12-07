@@ -67,6 +67,12 @@ export async function createEpisodeAction(raw: Partial<CreateBrief>): Promise<Ac
     if (!checked.ok) return checked;
     const blocked = tierBlocked(checked.brief.tier, account?.plan_id, lab);
     if (blocked) return { ok: false, error: blocked };
+    // Saved characters (R3 · C3): only the user's own, saved and ready.
+    if (checked.brief.castIds?.length) {
+      const { charactersById } = await import("@/lib/studio/characters");
+      const found = await charactersById(s.d1, s.user.id, checked.brief.castIds);
+      if (found.length !== checked.brief.castIds.length) return { ok: false, error: "A character you picked isn't ready yet or isn't in your library. Pick again." };
+    }
     return { ok: true, id: await createEpisode(s.d1, s.user.id, checked.brief) };
   } catch (err) {
     return fail(err, "Couldn't start that video. Try again.");

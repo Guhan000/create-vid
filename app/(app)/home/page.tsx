@@ -11,7 +11,7 @@ import { pageWrap } from "../_components/ui";
 export const metadata: Metadata = { title: "Home" };
 
 export default async function HomePage() {
-  const [{ requireStudioUser }, { getStudioD1 }, { userDb }, { r2PublicUrl }, { presetRows }, { visiblePresets }, { presetCreditsFor }, { isLabUser }] = await Promise.all([
+  const [{ requireStudioUser }, { getStudioD1 }, { userDb }, { r2PublicUrl }, { presetRows }, { visiblePresets }, { presetCreditsFor }, { isLabUser }, { listCharacters }] = await Promise.all([
     import("@/lib/auth/session"),
     import("@/lib/db/runtime"),
     import("@/lib/db"),
@@ -20,11 +20,14 @@ export default async function HomePage() {
     import("@/lib/studio/presets"),
     import("@/lib/studio/preset-credits"),
     import("@/lib/studio/lab"),
+    import("@/lib/studio/characters"),
   ]);
   const user = await requireStudioUser("/home");
   const d1 = await getStudioD1();
   const db = userDb(d1, user.id);
-  const [account, recent, rows] = await Promise.all([db.credits.account(), db.legacyVideos.latest(6), presetRows(d1).catch(() => [])]);
+  const [account, recent, rows, saved] = await Promise.all([db.credits.account(), db.legacyVideos.latest(6), presetRows(d1).catch(() => []), listCharacters(d1, user.id).catch(() => [])]);
+  // The Cast pill (R3 · C3): saved characters that are ready.
+  const characters = saved.filter((c) => c.status === "ready").map((c) => ({ id: c.id, name: c.name, faceUrl: r2PublicUrl(c.headshotKey ?? c.photoKeys[0] ?? null) }));
   const presets = visiblePresets(rows).map((p) => p.id);
   const credits = await presetCreditsFor(presets, account?.planId ?? null, isLabUser(user.email));
 
@@ -35,7 +38,7 @@ export default async function HomePage() {
         <h1 className="st-display text-center text-[34px] sm:text-[46px]">Direct your next story</h1>
       </section>
 
-      <HomeCreate planId={account?.planId ?? null} presets={presets} credits={credits} />
+      <HomeCreate planId={account?.planId ?? null} presets={presets} credits={credits} characters={characters} />
 
       {recent.length ? (
         <section aria-labelledby="recent-h" className="flex flex-col gap-4">

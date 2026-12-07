@@ -180,8 +180,9 @@ export function planAssets(input: EpisodePlan, ctx: AssetContext, have?: Set<str
     void _old;
     let next: PlanCast = { ...rest, refs: kept };
     if (voiceLock === "reference" && consistency === "refs" && speakers.has(c.id) && c.voiceId && spec.refs.audios > 0) {
-      // The sample belongs to the voice: a new voice gets a new sample.
-      const key = c.voiceSample?.includes(`-voice-${c.voiceId}.`) ? c.voiceSample : `${castDir(ctx)}/${c.id}-voice-${c.voiceId}.mp3`;
+      // The sample belongs to the voice: a new voice gets a new sample. A saved character's library sample (…/voice-<id>-<run>.mp3) is reused.
+      const ownSample = c.voiceSample?.includes(`-voice-${c.voiceId}.`) || (c.savedId && c.voiceSample?.includes(`/characters/${c.savedId}/voice-${c.voiceId}-`));
+      const key = ownSample ? c.voiceSample! : `${castDir(ctx)}/${c.id}-voice-${c.voiceId}.mp3`;
       const text = sampleText(input, c.id);
       const planned = key === c.voiceSample;
       if (!planned && !have && text) assets.push({ kind: "voice_sample", name: `voice-${c.id}`, key, castId: c.id, voiceId: c.voiceId, text, language: input.language });

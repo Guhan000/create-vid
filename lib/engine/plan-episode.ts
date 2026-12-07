@@ -12,6 +12,9 @@ import { beatRequest } from "./beat-request";
 import { parseEpisodePlan, type EngineTier, type EpisodePlan } from "./plan";
 import { planEpisode, settleMusic, type PlanResult } from "./planner";
 import { presetById, presetChoices, presetRecipe } from "@/lib/studio/presets";
+import { charactersById, type SavedCharacter } from "@/lib/studio/characters";
+import { speechSeconds } from "./brief";
+import { sampleLine } from "./character-assets";
 
 const ASPECTS = ["9:16", "16:9", "1:1", "4:5", "3:4", "4:3", "21:9"];
 const TIERS = ["good", "better", "best"];
@@ -38,7 +41,26 @@ type EpisodeBrief = {
   preset_choices: string | null;
   music_mood: string | null;
   voice: string | null;
+  /** R3: saved characters picked in the Cast pill (style_lock.cast). */
+  saved_cast: string | null;
 };
+
+/** Up to 4 saved characters per video (R3 · C3). */
+export const MAX_SAVED_CAST = 4;
+
+/** The Cast pill's ids from style_lock.cast, checked (ids only; ownership is checked by the query). */
+export function savedCastIds(raw: unknown): string[] {
+  let v = raw;
+  if (typeof v === "string") {
+    try {
+      v = JSON.parse(v);
+    } catch {
+      return [];
+    }
+  }
+  if (!Array.isArray(v)) return [];
+  return [...new Set(v.filter((x): x is string => typeof x === "string" && /^[0-9a-f-]{36}$/i.test(x)))].slice(0, MAX_SAVED_CAST);
+}
 
 export type PlanSaved = Omit<PlanResult, "brief"> & { estimateCredits: number };
 
@@ -97,6 +119,43 @@ export function carryCast(plan: EpisodePlan, previous: EpisodePlan | null): Epis
   };
 }
 
+/**
+ * Saved characters keep their library pictures and voice (R3 · C3): the
+ * plan's cast member with a `savedId` gets the character's photo,
+ * headshot, full body, voice and voice sample, so the assets step makes no
+ * new sheet. The library wins over an earlier episode's references.
+ */
+export function savedCastRefs(plan: EpisodePlan, characters: SavedCharacter[]): EpisodePlan {
+  if (!characters.length) return plan;
+  const byId = new Map(characters.map((c) => [c.id, c]));
+  return {
+    ...plan,
+    cast: plan.cast.map((c) => {
+      const saved = c.savedId ? byId.get(c.savedId) : undefined;
+      if (!saved) return c;
+      const refs = {
+        ...(saved.photoKeys[0] ? { photo: saved.photoKeys[0] } : {}),
+        ...(saved.headshotKey ? { headshot: saved.headshotKey } : {}),
+        ...(saved.fullBodyKey ? { fullBody: saved.fullBodyKey } : {}),
+      };
+      const { refs: _r, voiceId: _v, voiceSample: _s, voiceSampleSeconds: _ss, sheetKey: _k, ...rest } = c;
+      void _r;
+      void _v;
+      void _s;
+      void _ss;
+      void _k;
+      return {
+        ...rest,
+        name: saved.name,
+        look: saved.look.trim() || c.look,
+        ...(Object.keys(refs).length ? { refs } : {}),
+        ...(saved.voiceId ? { voiceId: saved.voiceId } : {}),
+        ...(saved.voiceId && saved.voiceSampleKey ? { voiceSample: saved.voiceSampleKey, voiceSampleSeconds: Math.round(speechSeconds(sampleLine(saved.name), "narration")) } : {}),
+      };
+    }),
+  };
+}
+
 export async function planAndSaveEpisode(
   deps: { d1: D1Database; llm: LlmClient | null; mediaBaseUrl: string; now?: () => Date },
   input: { episodeId: string; userId: string; videoModel?: VideoModelId },
@@ -111,7 +170,8 @@ export async function planAndSaveEpisode(
               p.source_preset,
               json_extract(p.style_lock, '$.preset.choices') AS preset_choices,
               json_extract(p.style_lock, '$.musicMood') AS music_mood,
-              json_extract(p.style_lock, '$.voice') AS voice
+              json_extract(p.style_lock, '$.voice') AS voice,
+              json_extract(p.style_lock, '$.cast') AS saved_cast
        FROM studio_episodes e JOIN studio_projects p ON p.id = e.project_id AND p.user_id = e.user_id
        WHERE e.id = ? AND e.user_id = ?`,
     )
@@ -146,6 +206,8 @@ export async function planAndSaveEpisode(
   } catch {
     choices = {};
   }
+  // Saved characters from the Cast pill: the user's own, ready ones only.
+  const savedCast = await charactersById(d1, input.userId, savedCastIds(ep.saved_cast));
   const result = await planEpisode(
     {
       mode: ep.input_mode === "script" ? "script" : "idea",
@@ -163,10 +225,11 @@ export async function planAndSaveEpisode(
       ...(preset ? { recipe: presetRecipe(preset, presetChoices(preset, choices)) } : {}),
       ...(ep.music_mood ? { musicMood: ep.music_mood } : {}),
       ...(ep.voice === "none" || ep.voice === "narrator" ? { voice: ep.voice } : {}),
+      ...(savedCast.length ? { savedCast: savedCast.map((c) => ({ savedId: c.id, name: c.name, look: c.look })) } : {}),
     },
     deps.llm,
   );
-  result.plan = settleMusic(carryCast(result.plan, previousPlan), ep.music !== 0);
+  result.plan = settleMusic(savedCastRefs(carryCast(result.plan, previousPlan), savedCast), ep.music !== 0);
   const estimateCredits = planCredits(result.plan, deps.mediaBaseUrl);
   const at = (deps.now?.() ?? new Date()).toISOString();
   const saved = await d1

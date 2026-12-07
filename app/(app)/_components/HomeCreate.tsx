@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { useRef } from "react";
 import { ArrowRight } from "@phosphor-icons/react";
+import type { CastChoice } from "./CastMenu";
 import { CreateBox, type CreateBoxHandle } from "./CreateBox";
 import { PresetGallery } from "./PresetGallery";
 import { focusRing as focus } from "./ui";
 
 /** Home's create panel plus the presets shelf under it (R2b · B3). The Presets chip scrolls to the shelf. */
-export function HomeCreate({ planId, presets, credits }: { planId: string | null; presets: string[]; credits: Record<string, number> }) {
+export function HomeCreate({ planId, presets, credits, characters }: { planId: string | null; presets: string[]; credits: Record<string, number>; characters: CastChoice[] }) {
   const box = useRef<CreateBoxHandle>(null);
   const shelf = useRef<HTMLElement>(null);
   return (
@@ -17,6 +18,7 @@ export function HomeCreate({ planId, presets, credits }: { planId: string | null
         <CreateBox
           ref={box}
           planId={planId}
+          characters={characters}
           onPresets={() => shelf.current?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" })}
         />
       </div>

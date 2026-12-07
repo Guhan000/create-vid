@@ -31,6 +31,7 @@ import {
   StarFour,
   TelevisionSimple,
   Timer,
+  UsersThree,
   VideoCamera,
   WarningCircle,
   X,
@@ -59,6 +60,7 @@ import {
 import { readDefaults } from "@/lib/studio/defaults";
 import type { EngineScriptCheck } from "@/lib/studio/engine-client";
 import { checkScriptAction, createEpisodeAction, rewriteScriptAction } from "../make/actions";
+import { CastMenu, type CastChoice } from "./CastMenu";
 import { OptionMenu } from "./OptionMenu";
 import { focusRing as focus } from "./ui";
 import { uploadStudioImage } from "./upload";
@@ -149,7 +151,10 @@ export type CreateBoxHandle = { usePreset: (prompt: string, format: StudioFormat
 
 type Ref = { name: string; url: string; key?: string; uploading: boolean };
 
-export const CreateBox = forwardRef<CreateBoxHandle, { planId: string | null; /** The Presets chip: show the preset shelf (Home). */ onPresets?: () => void }>(function CreateBox({ planId, onPresets }, ref) {
+export const CreateBox = forwardRef<
+  CreateBoxHandle,
+  { planId: string | null; /** The Presets chip: show the preset shelf (Home). */ onPresets?: () => void; /** Saved characters for the Cast pill (R3). */ characters?: CastChoice[] }
+>(function CreateBox({ planId, onPresets, characters = [] }, ref) {
   const reduce = useReducedMotion();
   const router = useRouter();
   const [entry, setEntry] = useState<StudioEntry>("anything");
@@ -165,6 +170,7 @@ export const CreateBox = forwardRef<CreateBoxHandle, { planId: string | null; /*
   const [music, setMusic] = useState(true);
   const [captions, setCaptions] = useState<StudioCaption>("auto");
   const [visuals, setVisuals] = useState<StudioVisuals>("auto");
+  const [castIds, setCastIds] = useState<string[]>([]);
   const [refs, setRefs] = useState<Ref[]>([]);
   const [drag, setDrag] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -230,7 +236,7 @@ export const CreateBox = forwardRef<CreateBoxHandle, { planId: string | null; /*
     if (busy || uploading) return;
     setBusy("create");
     setNote(null);
-    const r = await createEpisodeAction({ mode, text: prompt, format, look, length, aspect, tier, music, captionStyle: captions, visuals, refs: refs.flatMap((x) => (x.key ? [x.key] : [])) });
+    const r = await createEpisodeAction({ mode, text: prompt, format, look, length, aspect, tier, music, captionStyle: captions, visuals, refs: refs.flatMap((x) => (x.key ? [x.key] : [])), ...(castIds.length ? { castIds } : {}) });
     if (!r.ok) {
       setBusy(null);
       setNote(r.error);
@@ -472,6 +478,25 @@ export const CreateBox = forwardRef<CreateBoxHandle, { planId: string | null; /*
                     {visuals === "auto" ? "Visuals" : STUDIO_VISUALS.find((v) => v.id === visuals)?.label}
                   </button>
                 </OptionMenu>
+                <CastMenu characters={characters} value={castIds} onChange={setCastIds}>
+                  <button type="button" className={pillClass}>
+                    {(() => {
+                      const picked = characters.filter((c) => castIds.includes(c.id));
+                      const faces = picked.filter((c) => c.faceUrl).slice(0, 3);
+                      return faces.length ? (
+                        <span className="flex -space-x-1.5">
+                          {faces.map((c) => (
+                            // eslint-disable-next-line @next/next/no-img-element -- R2 media
+                            <img key={c.id} src={c.faceUrl!} alt="" className="size-5 rounded-full object-cover ring-2 ring-st-hover" />
+                          ))}
+                        </span>
+                      ) : (
+                        <UsersThree size={14} weight="fill" className={picked.length ? "text-st-gold" : "text-st-text-2"} />
+                      );
+                    })()}
+                    {castIds.length === 1 ? (characters.find((c) => c.id === castIds[0])?.name ?? "Cast") : castIds.length ? `Cast · ${castIds.length}` : "Cast"}
+                  </button>
+                </CastMenu>
                 <button type="button" aria-pressed={music} onClick={() => setMusic((m) => !m)} className={`${pillClass} ${music ? "" : "text-st-text-3"}`}>
                   <MusicNotes size={14} weight="fill" className={music ? "text-st-text-2" : "text-st-text-3"} />
                   <span className={music ? "" : "line-through decoration-st-text-3"}>Music</span>

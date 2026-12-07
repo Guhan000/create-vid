@@ -74,7 +74,12 @@ export type PlanInput = {
   musicMood?: string;
   /** R2b: "none" plans a video with no voice at all (no narration, no lines). */
   voice?: "narrator" | "none";
+  /** R3: characters the user picked from their library (the Cast pill), in order. Kept with their exact names and looks. */
+  savedCast?: SavedCastInput[];
 };
+
+/** A saved character as the planner sees it (R3 · C3). `savedId` is its studio_cast id. */
+export type SavedCastInput = { savedId: string; name: string; look: string };
 
 export type PlanResult = {
   plan: EpisodePlan;
@@ -603,7 +608,40 @@ export function plannerSettings(input: PlanInput): PlannerSettings {
     visuals: input.visuals ?? "auto",
     ...(input.previous ? { previous: input.previous } : {}),
     ...(input.recipe ? { recipe: input.recipe } : {}),
+    ...(input.savedCast?.length ? { savedCast: input.savedCast.map((c) => ({ name: c.name, look: c.look })) } : {}),
   };
+}
+
+/**
+ * Saved characters in the story (R3 · C3): each keeps its exact name and
+ * look and carries its `savedId`. One the story already has (by name or
+ * first name) is that cast member; one it left out is added and joins the
+ * scenes with nobody in them (or the first scene when every scene has
+ * someone), so a picked character is always on screen.
+ */
+function withSavedCast(story: Story, saved: SavedCastInput[]): Story {
+  if (!saved.length) return story;
+  const cast = story.cast.map((c) => ({ ...c }));
+  const used = new Set(cast.map((c) => c.id));
+  for (const s of saved) {
+    const first = s.name.trim().split(/\s+/)[0] ?? "";
+    const id = resolveSpeaker(s.name, cast) ?? resolveSpeaker(first, cast);
+    const hit = id ? cast.find((c) => c.id === id && !c.savedId) : undefined;
+    if (hit) {
+      hit.name = s.name;
+      if (s.look.trim()) hit.look = s.look;
+      hit.savedId = s.savedId;
+      continue;
+    }
+    const newId = uniqueId(slug(s.name), used);
+    cast.push({ id: newId, name: s.name, look: s.look, savedId: s.savedId });
+  }
+  const inBeats = new Set(story.beats.flatMap((b) => b.castIds));
+  const missing = cast.filter((c) => c.savedId && !inBeats.has(c.id)).map((c) => c.id);
+  if (!missing.length || !story.beats.length) return { ...story, cast };
+  const empty = story.beats.some((b) => !b.castIds.length);
+  const beats = story.beats.map((b, i) => (empty ? !b.castIds.length : i === 0) ? { ...b, castIds: [...b.castIds, ...missing] } : b);
+  return { ...story, cast, beats };
 }
 
 // ------------------------------------------------------------------ assemble
@@ -663,6 +701,7 @@ export async function planEpisode(input: PlanInput, llm: LlmClient | null): Prom
   }
   const fallback = !story;
   if (!story) story = fallbackStory(brief, s);
+  story = withSavedCast(story, input.savedCast ?? []);
   const beats = fixStoryBeats(story, brief);
   const seconds = storySeconds(story, beats, brief);
   // Each scene's clip type: the planner's pick, settled against the format, the user's Visuals and who speaks.

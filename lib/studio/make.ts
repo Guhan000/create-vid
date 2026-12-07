@@ -31,7 +31,21 @@ export type CreateBrief = {
   presetId?: string;
   /** The preset's fields: text, photo (an upload key), consent, and each chip's pick. */
   presetInputs?: Record<string, string | boolean>;
+  /** R3: saved characters from the library (the Cast pill), up to 4. The server checks they are the user's own and ready. */
+  castIds?: string[];
 };
+
+export const MAX_CAST_PICKS = 4;
+const CAST_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The Cast pill's picks: ids, no repeats, at most 4. */
+function castPicks(raw: unknown): { ok: true; ids: string[] } | { ok: false; error: string } {
+  if (raw === undefined || raw === null) return { ok: true, ids: [] };
+  if (!Array.isArray(raw) || raw.some((x) => typeof x !== "string" || !CAST_ID.test(x))) return { ok: false, error: "Pick your characters from the Cast list." };
+  const ids = [...new Set(raw as string[])];
+  if (ids.length > MAX_CAST_PICKS) return { ok: false, error: `Pick up to ${MAX_CAST_PICKS} characters.` };
+  return { ok: true, ids };
+}
 
 /** What a preset adds to the project (style_lock), checked. */
 export type PresetBrief = { id: string; choices: Record<string, string>; musicMood: MusicMood; voice?: "narrator" | "none" };
@@ -70,13 +84,19 @@ export function tierBlocked(tier: string, planId: string | null | undefined, lab
 
 /** Checks the Create box's choices. Returns a message for the user when something is off. */
 export function checkBrief(userId: string, raw: Partial<CreateBrief>, opts: CheckBriefOptions = {}): { ok: true; brief: CreateBrief } | { ok: false; error: string } {
-  if (raw.presetId !== undefined && raw.presetId !== null && raw.presetId !== "") return checkPresetBrief(userId, raw, opts);
+  const picks = castPicks(raw.castIds);
+  if (!picks.ok) return picks;
+  const cast = picks.ids.length ? { castIds: picks.ids } : {};
+  if (raw.presetId !== undefined && raw.presetId !== null && raw.presetId !== "") {
+    const r = checkPresetBrief(userId, raw, opts);
+    return r.ok ? { ok: true, brief: { ...r.brief, ...cast } } : r;
+  }
   const mode = raw.mode === "script" ? "script" : "idea";
   const text = typeof raw.text === "string" ? raw.text.trim() : "";
   if (!text) return { ok: false, error: mode === "script" ? "Write or paste your script first." : "Describe your video first." };
   if (text.length > MAX_INPUT_CHARS[mode]) return { ok: false, error: `Keep it under ${MAX_INPUT_CHARS[mode].toLocaleString("en-US")} characters.` };
   const refs = (Array.isArray(raw.refs) ? raw.refs : []).map((k) => ownUpload(userId, k)).filter((k): k is string => Boolean(k)).slice(0, 4);
-  return { ok: true, brief: { mode, text, ...settingsFrom(raw), refs } };
+  return { ok: true, brief: { mode, text, ...settingsFrom(raw), refs, ...cast } };
 }
 
 const pick = <T extends string>(list: readonly T[], v: unknown, fallback: T): T => (list.includes(v as T) ? (v as T) : fallback);
@@ -159,6 +179,7 @@ export function rowsForBrief(brief: CreateBrief, opts: { lab?: string } = {}) {
         ...(brief.music === false ? { music: false } : {}),
         ...(brief.visuals && brief.visuals !== "auto" ? { visuals: brief.visuals } : {}),
         ...(preset ? { preset: { id: preset.id, choices: preset.choices }, musicMood: preset.musicMood, ...(preset.voice ? { voice: preset.voice } : {}) } : {}),
+        ...(brief.castIds?.length ? { cast: brief.castIds } : {}),
         ...(opts.lab ? { lab: opts.lab } : {}),
       },
     },
