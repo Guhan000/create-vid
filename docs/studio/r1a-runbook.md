@@ -10,7 +10,7 @@ Do these once, in order. Each step is safe to repeat.
 
 | # | What | Command or place |
 |---|---|---|
-| 1 | Dev D1 migrations (0004 = engine tables) | `npm run studio:db:migrate:dev` |
+| 1 | Dev D1 migrations (0004 = engine tables, 0005 = saved characters and series, R3) | `npm run studio:db:migrate:dev` |
 | 2 | Mock fixtures in R2 (5 small files) | See §1.1 |
 | 3 | Engine secrets | See §1.2 |
 | 4 | App env in `.env.local`, then restart `next dev` | `STUDIO_ENGINE_URL`, `STUDIO_ENGINE_TOKEN`, `STUDIO_LAB_EMAILS` (§1.3) |
@@ -109,6 +109,12 @@ The parallax camera move on a still needs a background-removal image model. Its 
 
 To turn it on, replace the `to-confirm/background-removal` id with the confirmed Replicate model id and its price, then redeploy the engine (§2). `cutoutReady()` then returns true and cut-outs are billed as images.
 
+### Saved characters and series (R3)
+
+- Migration `0005_r3_cast_series.sql` adds columns only (no table rebuilds): run `npm run studio:db:migrate:dev` before using the Characters tab or series.
+- No new engine settings. Redeploy the engine (§2) so it has the character job, `POST /series/draft` and the `series memory` step. With `PLANNER_MODE` not `live`, the bible, episode summaries and bible updates are written in code ($0).
+- No Remotion change in R3: the "Previously on" card is the existing title template.
+
 ## 3. Checks
 
 ### 3.1 Smoke (in your terminal; keys from the shell, never printed)
@@ -137,6 +143,21 @@ node scripts/studio/provider-smoke.mjs --yes --only=atlas,image,tasks   # video 
 | 11 | Too few credits | "This needs N credits" message, nothing charged |
 | 12 | Best on a Creator account (not a lab email) | Refused: "Best … needs the Pro plan or higher" |
 | 13 | `/lab` | One idea planned on every ticked tier, side by side; open each to render |
+
+### 3.2b Saved characters and series (R3, mock is enough)
+
+| # | Do | Expect |
+|---|---|---|
+| 1 | Library → Characters → New character (described look + a voice) | Price shown first; card shows "Making…", then a face and a voice with a play button |
+| 2 | Same with 1-4 photos | Needs the consent box; the face matches the photos |
+| 3 | Home → Cast pill → pick the character → Generate | Plan's cast has the character with its name and look; no new headshot is made for it |
+| 4 | Make a second video with the same character | Library card says "Used in 2 videos" |
+| 5 | Finished video → **Save character** on a cast member | Shows in the Characters tab |
+| 6 | Finished video → **Make it a series** | Sheet with title, length, cast, bible draft, release plan; Make it a series opens `/series/<id>` with episode 1 |
+| 7 | `/series/<id>` → **Write episode 2** | Make page plans it; the plan picks up from episode 1's ending, same cast and voices |
+| 8 | Turn on "Previously on…", write episode 3 | The video starts with a 3 s "Previously on <series>" card |
+| 9 | After episode 2 is ready | Its summary shows on the Episodes tab; Bible tab version went up, plot so far has "Episode 2: …" |
+| 10 | **Schedule** on a ready episode | Composer opens at the next release slot, in the series' time zone, with its platforms picked (if connected) |
 
 ### 3.3 The 5 test prompts
 

@@ -467,6 +467,27 @@ try {
     assert.equal(await d1.prepare("select count(*) n from renders where user_id = ?").bind(poor).first().then((x) => x.n), 0, "nothing made");
   });
 
+  await test("C7: a series episode renders in mock with its Previously on card, then its summary and the bible update are written ($0)", async () => {
+    const S = await loadScriptModule("lib/studio/series.ts");
+    const E = await loadScriptModule("lib/engine/episode.ts");
+    const [project] = (await S.listSeries(d1, user)).map((x) => x.id);
+    await S.setPreviouslyOn(d1, user, project, true);
+    const w = await S.writeEpisode(d1, user, project, "Mia hides in the subway");
+    assert.ok(w.ok, w.error);
+    const planned = await PE.planAndSaveEpisode({ d1, llm: null, mediaBaseUrl: "https://media.example.test" }, { episodeId: w.id, userId: user });
+    assert.equal(planned.plan.beats[0].id, "previously");
+    const before = (await S.loadSeries(d1, user, project)).bible.version;
+    const step = fakeStep();
+    const out = await E.runEpisode(step, deps({ voices: async () => [{ voiceId: "v1", name: "A", description: "", labels: { gender: "female" } }, { voiceId: "v2", name: "B", description: "", labels: { gender: "male" } }] }), { episodeId: w.id, userId: user, runId: "r1" });
+    assert.equal(out.status, "ready", out.message);
+    assert.ok(step.names.includes("series memory"));
+    const view = await S.loadSeries(d1, user, project);
+    const ep = view.episodes.find((e) => e.id === w.id);
+    assert.deepEqual([ep.status, ep.summary.length > 0, view.bible.version], ["ready", true, before + 1]);
+    assert.match(view.bible.plotSoFar, new RegExp(`Episode ${w.number}: `));
+    const edl = JSON.parse((await d1.prepare("select edl from studio_timeline where episode_id = ?").bind(w.id).first()).edl);
+    assert.ok(JSON.stringify(edl).includes("Previously on Heist Girl"), "the card is in the cut");
+  });
 } finally {
   await proxy.dispose();
 }

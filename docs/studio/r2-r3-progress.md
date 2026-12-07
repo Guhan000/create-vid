@@ -22,10 +22,10 @@ Branch: `studio-r2-r3` (from `revamp-v1`). Nothing is merged or deployed by the 
 | C1 | done | 51e0d4f | Migration `0005_r3_cast_series.sql` (columns only, no rebuild) with schema and snapshot: `studio_cast` gains look, headshot, full body, voice sample, source, saved, consent, archived, origin episode, status and error; `studio_episodes` gains summary. `lib/studio/characters.ts`: form checks (D12 consent, own uploads), library list, edit, archive, the job's result, **Save character** from a video (D13). New `tests/db/schema.test.mjs` checks migrations, schema and snapshot match |
 | C2 | done | 4bdeae4 | Characters tab in the Library (Videos / Characters): face, name, voice with a play button, "used in N videos", edit, make again, archive and restore. New character from 1 to 4 photos with consent, or a described look, plus a catalog voice with previews; the price is shown first. Engine job (`lib/engine/character-job.ts`, `POST /characters/start`) makes a headshot, a full body and a voice sample under one credit hold, settled at the end or refunded. **Save character** on a finished video's cast list |
 | C3 | done | 73775f0 | Cast pill in the Create box (pick up to 4 saved characters, with faces); the brief carries `castIds` (checked, stored in `style_lock.cast`; the server keeps only the user's own ready characters); the planner is told to keep their exact names and looks and may add others; code makes each one the matching cast member (or adds it, on screen) with its `savedId`; `savedCastRefs` gives them the library photo, headshot, full body, voice and sample, so no new sheet or sample is made |
-| C4 | done | (this commit) | **Make it a series** on a finished video opens a setup sheet filled in from it (title, episode length, shape, cast, the bible draft from the planner on the engine (`POST /series/draft`, code draft at $0 in mock), release plan, the Previously on switch); the project becomes `format = 'series'`, the video stays episode 1 with its summary, its cast is saved to the library (with `savedId` in its plan) and locked in `style_lock.cast`; bible and release plan rows stored (`lib/studio/series.ts`) |
-| C5 | done | (this commit) | `/series` cards (newest finished episode as the cover) replace the empty state; `/series/[id]` tabs Episodes (status, summary, Schedule, **Write episode N** with an optional direction), Bible (editable, version), Cast (faces, voices with play), Schedule (cadence, day, time, US time zone, platforms, next slots). Episode N is planned with the bible, the last summary and final moment, and the open threads (`seriesContext`); the saved cast keep pictures and voices. After an episode is ready the engine writes its summary and updates the bible (`series memory` step). Schedule opens the composer at the next free slot with the series' platforms |
-| C6 | done | (this commit) | "Previously on <series>": a 3 s title card from the last episode's summary at the start of episode 2+, off by default, a switch in the setup sheet and on the Episodes tab (`style_lock.previouslyOn`) |
-| C7 | | | |
+| C4 | done | 04ab876 | **Make it a series** on a finished video opens a setup sheet filled in from it (title, episode length, shape, cast, the bible draft from the planner on the engine (`POST /series/draft`, code draft at $0 in mock), release plan, the Previously on switch); the project becomes `format = 'series'`, the video stays episode 1 with its summary, its cast is saved to the library (with `savedId` in its plan) and locked in `style_lock.cast`; bible and release plan rows stored (`lib/studio/series.ts`) |
+| C5 | done | 04ab876 | `/series` cards (newest finished episode as the cover) replace the empty state; `/series/[id]` tabs Episodes (status, summary, Schedule, **Write episode N** with an optional direction), Bible (editable, version), Cast (faces, voices with play), Schedule (cadence, day, time, US time zone, platforms, next slots). Episode N is planned with the bible, the last summary and final moment, and the open threads (`seriesContext`); the saved cast keep pictures and voices. After an episode is ready the engine writes its summary and updates the bible (`series memory` step). Schedule opens the composer at the next free slot with the series' platforms |
+| C6 | done | 04ab876 | "Previously on <series>": a 3 s title card from the last episode's summary at the start of episode 2+, off by default, a switch in the setup sheet and on the Episodes tab (`style_lock.previouslyOn`) |
+| C7 | done | (this commit) | Tests (all in `tests/engine/series.test.mjs` and `tests/db/schema.test.mjs`): migration, schema and snapshot match; library CRUD and consent; the character job holds and settles; saved cast reach the plan with pictures and voice; the planner gets the bible and the last ending; the bible update after an episode; release-plan slots in US time zones across DST; Make it a series converts a project and keeps episode 1; a series episode renders end to end in mock with its Previously on card and writes its memory. Runbook §1, §2 and §3.2b updated. `npm run build` passes |
 
 ## Decisions made in the run
 
@@ -98,9 +98,75 @@ Branch: `studio-r2-r3` (from `revamp-v1`). Nothing is merged or deployed by the 
 - Confirm the background-removal model (id and price) for parallax, then set it in `IMAGE_MODELS["background-removal"]` in `lib/providers/catalog.ts` and add its input to the Replicate adapter. Until then parallax stills are a push-in in live runs.
 - Look at the still motions in Remotion Studio: `StudioStills-9x16`.
 - For real stock footage: set `STOCK_MODE=live` and `PEXELS_API_KEY` and/or `PIXABAY_API_KEY` on the dev engine, then redeploy it (commands in the checklist at the end).
+- Apply migration `0005_r3_cast_series.sql` to dev D1 (checklist step 2), then redeploy the engine (step 3): it carries the character job, `POST /series/draft` and the series memory step. No new engine settings.
 
 ## Known gaps
 
 - The Create box and Make page changes were type-checked, linted and their rules tested, but not opened in a browser in this run.
 - Stock clips were tested with the mock and a fake Pexels/Pixabay; no real search ran (no keys in the cloud run).
+- R3 screens (Cast pill, Characters tab, Make it a series sheet, `/series`, `/series/[id]`, the Schedule prefill) were type-checked, linted and built, and their rules tested on an in-memory D1, but not opened in a browser in this run.
+- The live planner's bible draft, episode summary and bible update were tested with scripted model replies only (no Atlas key here). The code fallback is what mock mode shows.
+- Series posting stays a button (D15): nothing posts automatically. The composer is prefilled; the user still confirms.
 - Templates were type-checked and tested through the EDL, but not looked at as rendered frames in this run (see above).
+
+## Verification checklist (for the owner, one stretch)
+
+Run these on your machine. Nothing here was run by the cloud run except step 1's tests.
+
+**1. Pull, install, test**
+```bash
+git fetch origin && git checkout studio-r2-r3 && git pull
+npm install
+npx tsc --noEmit -p .
+npm run test:studio-engine && npm run test:studio-providers && npm run test:studio-db
+npm run build
+```
+
+**2. Apply migration 0005 to dev D1** (columns only; 0004 must already be applied)
+```bash
+npx wrangler d1 migrations list creatvid-dev --remote --config wrangler.studio-dev.jsonc     # shows 0005_r3_cast_series as pending
+npx wrangler d1 migrations apply creatvid-dev --remote --config wrangler.studio-dev.jsonc    # same as: npm run studio:db:migrate:dev
+npx wrangler d1 execute creatvid-dev --remote --config wrangler.studio-dev.jsonc \
+  --command "select name from pragma_table_info('studio_cast') where name in ('headshot_key','saved','consent','status')"   # 4 rows
+```
+
+**3. Engine settings and redeploy** (dev engine only)
+```bash
+# stock footage keys (free), one or both:
+npx wrangler secret put PEXELS_API_KEY  -c wrangler.studio-engine-dev.jsonc
+npx wrangler secret put PIXABAY_API_KEY -c wrangler.studio-engine-dev.jsonc
+# mock first (everything $0, stock = fixture clip):
+WRANGLER_BUILD_PLATFORM=node WRANGLER_BUILD_CONDITIONS=workerd npx wrangler deploy -c wrangler.studio-engine-dev.jsonc
+# later, live (see runbook §2 for each switch):
+WRANGLER_BUILD_PLATFORM=node WRANGLER_BUILD_CONDITIONS=workerd npx wrangler deploy -c wrangler.studio-engine-dev.jsonc \
+  --var PROVIDER_MODE:live --var PLANNER_MODE:live --var ASSEMBLY_MODE:lambda --var STOCK_MODE:live \
+  --var REMOTION_SERVE_URL:<creatvid-studio-dev serve url> --var PROVIDER_MAX_USD_PER_DAY:20
+```
+
+**Redeploy the Studio Remotion site** (R2a changed `remotion/studio/`; `creatvid-studio-dev` only, never `creat-vid`, never `npm run remotion:lambda:deploy-site`)
+```bash
+npx remotion lambda sites create remotion/index.tsx --site-name creatvid-studio-dev --region us-east-1
+npx remotion lambda sites ls --region us-east-1      # the Serve URL for REMOTION_SERVE_URL above
+```
+
+**4. Look at the graphics and still moves** (no Lambda)
+```bash
+npm run remotion:studio
+```
+Open `StudioTemplate-<id>` (each of the 10), `StudioTemplates-all-dark`, `-light`, `-bold`, `-16x9`, and `StudioStills-9x16`.
+
+**5. Mock run (free; engine deployed without live vars)** — `npm run dev`, signed in with a Studio account:
+- one video per new format: Explainer, Motion graphics, and Narrated with Visuals = Animated stills; each clip card shows its type and **Change to…** updates the credits
+- each of the 9 presets from `/presets` (the card's "from N credits" equals the Plan screen's number at its default length)
+- a saved character: Library → Characters → New character; then cast it with the Cast pill in two videos ("Used in 2 videos")
+- Make it a series on a finished video → `/series/<id>` → Write episode 2 (turn on "Previously on…" first) → after it is ready, its summary shows and the Bible tab's version goes up → Schedule opens at the next slot
+- the full table is in `docs/studio/r1a-runbook.md` §3.2 and §3.2b
+
+**6. A few real runs, when budget allows** (live engine from step 3)
+- an Explainer (stock + graphics; almost no provider cost)
+- a Narrated story with Animated stills (image credits only)
+- one preset on Better
+- episode 2 of a series (check it picks up from episode 1's ending, same faces and voices)
+
+**7. Send what's wrong**, with the Make page link or the plan's "Raw plan" (lab users), and it gets fixed on this branch.
+
