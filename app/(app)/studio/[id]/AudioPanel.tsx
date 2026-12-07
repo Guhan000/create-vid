@@ -41,14 +41,21 @@ export function CommitSlider({ label, value, onCommit, max = 1, disabled }: { la
 
 function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
-    <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)} className={`relative h-5 w-9 flex-none rounded-full transition-colors ${focusRing} ${on ? "bg-st-gold" : "bg-st-active"}`}>
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label={label}
+      onClick={() => onChange(!on)}
+      className={`relative h-5 w-9 flex-none rounded-full transition-colors ${focusRing} ${on ? "bg-st-gold" : "bg-st-active"}`}
+    >
       <span className={`absolute top-0.5 size-4 rounded-full transition-[left] ${on ? "left-[18px] bg-st-ink" : "left-0.5 bg-st-text-3"}`} />
     </button>
   );
 }
 
 /** Audio (E7): music mood, volume and dip; each clip's own sound; fade out at the end. */
-export function AudioPanel() {
+export function AudioPanel({ musicOnly }: { musicOnly?: boolean } = {}) {
   const { tl } = useEditor();
   const edl = tl.edl;
   const track = edl.audio.find((a) => a.kind === "music");
@@ -60,12 +67,7 @@ export function AudioPanel() {
       <PanelSection title="Music">
         <label className="flex flex-col gap-1.5 text-[12.5px] text-st-text-2">
           Mood
-          <select
-            aria-label="Music mood"
-            value={remake ?? ""}
-            onChange={(e) => tl.apply((x) => setMusic(x, { remake: e.target.value || null }))}
-            className={cn(field, "py-1.5")}
-          >
+          <select aria-label="Music mood" value={remake ?? ""} onChange={(e) => tl.apply((x) => setMusic(x, { remake: e.target.value || null }))} className={cn(field, "py-1.5")}>
             <option value="">{track ? "Keep the current track" : "No music"}</option>
             {STUDIO_MUSIC_MOODS.map((m) => (
               <option key={m} value={m}>
@@ -85,37 +87,41 @@ export function AudioPanel() {
         />
       </PanelSection>
 
-      <PanelSection title="Clip sound">
-        {clips.length ? (
-          <ul className="flex flex-col gap-2">
-            {clips.map((it) => {
-              const n = mainTrack(edl).indexOf(it);
-              const v = it.clip!.volume;
-              return (
-                <li key={it.id} className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    aria-label={v > 0 ? `Mute clip ${n + 1}` : `Unmute clip ${n + 1}`}
-                    onClick={() => tl.apply((x) => setClipVolume(x, it.id, v > 0 ? 0 : 1))}
-                    className={cn(btnGhost, "size-8 flex-none px-0")}
-                  >
-                    {v > 0 ? <SpeakerSimpleHigh size={15} weight="fill" /> : <SpeakerSimpleSlash size={15} weight="fill" className="text-st-text-3" />}
-                  </button>
-                  <div className="min-w-0 flex-1">
-                    <CommitSlider label={`Clip ${n + 1} · ${TYPE_LABEL[clipTypeOf(it)]}`} value={v} onCommit={(x) => tl.apply((e) => setClipVolume(e, it.id, x))} />
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        ) : (
-          <p className="text-[13px] text-st-text-3">No clip has its own sound.</p>
-        )}
-      </PanelSection>
+      {musicOnly ? null : (
+        <>
+          <PanelSection title="Clip sound">
+            {clips.length ? (
+              <ul className="flex flex-col gap-2">
+                {clips.map((it) => {
+                  const n = mainTrack(edl).indexOf(it);
+                  const v = it.clip!.volume;
+                  return (
+                    <li key={it.id} className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        aria-label={v > 0 ? `Mute clip ${n + 1}` : `Unmute clip ${n + 1}`}
+                        onClick={() => tl.apply((x) => setClipVolume(x, it.id, v > 0 ? 0 : 1))}
+                        className={cn(btnGhost, "size-8 flex-none px-0")}
+                      >
+                        {v > 0 ? <SpeakerSimpleHigh size={15} weight="fill" /> : <SpeakerSimpleSlash size={15} weight="fill" className="text-st-text-3" />}
+                      </button>
+                      <div className="min-w-0 flex-1">
+                        <CommitSlider label={`Clip ${n + 1} · ${TYPE_LABEL[clipTypeOf(it)]}`} value={v} onCommit={(x) => tl.apply((e) => setClipVolume(e, it.id, x))} />
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p className="text-[13px] text-st-text-3">No clip has its own sound.</p>
+            )}
+          </PanelSection>
 
-      <PanelSection title="Ending" aside={<Switch label="Fade out at the end" on={Boolean(edl.fadeOut)} onChange={(on) => tl.apply((x) => setFadeOut(x, on))} />}>
-        <p className="text-[13px] text-st-text-2">Fade the picture and sound out over the last second.</p>
-      </PanelSection>
+          <PanelSection title="Ending" aside={<Switch label="Fade out at the end" on={Boolean(edl.fadeOut)} onChange={(on) => tl.apply((x) => setFadeOut(x, on))} />}>
+            <p className="text-[13px] text-st-text-2">Fade the picture and sound out over the last second.</p>
+          </PanelSection>
+        </>
+      )}
     </>
   );
 }
