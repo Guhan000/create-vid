@@ -142,7 +142,7 @@ export async function runNarration(step: StepLike, deps: EngineDeps, input: RunI
 // ---------------------------------------------------------------------- music
 export type MusicResult = { ok: boolean; src?: string; key?: string; message?: string; off?: boolean };
 
-export function musicPrompt(plan: EpisodePlan): string | null {
+export function musicPrompt(plan: Pick<EpisodePlan, "musicMood" | "look" | "format">): string | null {
   const mood = plan.musicMood?.trim();
   if (!mood || /^(none|off|no music)$/i.test(mood)) return null;
   return `Instrumental ${mood.toLowerCase()} background score for a ${plan.look} ${plan.format} video. Sits under dialogue and narration: no vocals, no lyrics, steady energy, a clean ending.`;

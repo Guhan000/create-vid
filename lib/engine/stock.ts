@@ -42,7 +42,17 @@ export type StockSearch = {
   mode: "mock" | "live";
   /** The best clip for the query, or null when nothing fits. Errors from one site fall through to the other. */
   find(input: StockSearchInput): Promise<StockCandidate | null>;
+  /** R4 · E-D8: the usable clips of the right shape, best first, for the editor's search (at most `limit`). */
+  list(input: StockSearchInput, limit?: number): Promise<StockCandidate[]>;
 };
+
+/** Usable candidates of the right shape, best first. */
+export function rankStock(candidates: StockCandidate[], input: StockSearchInput, limit = 12): StockCandidate[] {
+  return candidates
+    .filter((c) => c.seconds > 0 && aspectScore(c, input) >= 0)
+    .sort((a, b) => scoreStock(b, input) - scoreStock(a, input))
+    .slice(0, limit);
+}
 
 const TIMEOUT_MS = 15_000;
 /** Larger files are slow to copy and decode (Classic's limit). */
@@ -206,6 +216,10 @@ export function mockStock(config: { fixtureBaseUrl: string }): StockSearch {
       const [w, h] = input.orientation === "landscape" ? [1920, 1080] : input.orientation === "square" ? [1080, 1080] : [1080, 1920];
       return { provider: "mock", sourceId: "fixture", sourceUrl: `${base}/clip.mp4`, downloadUrl: `${base}/clip.mp4`, seconds: MOCK_STOCK_SECONDS, width: w, height: h, author: null, query: input.query };
     },
+    async list(input) {
+      const one = await this.find(input);
+      return one ? [one] : [];
+    },
   };
 }
 
@@ -227,6 +241,17 @@ export function liveStock(config: { pexelsKey?: string; pixabayKey?: string; fet
         }
       }
       return null;
+    },
+    async list(input, limit = 12) {
+      const all: StockCandidate[] = [];
+      for (const search of sites) {
+        try {
+          all.push(...(await search(input)));
+        } catch {
+          // As in find: skip a site that errors.
+        }
+      }
+      return rankStock(all, input, limit);
     },
   };
 }

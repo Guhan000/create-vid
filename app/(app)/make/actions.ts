@@ -128,7 +128,7 @@ export async function savePlanAction(id: string, edits: PlanEdits): Promise<Acti
 }
 
 /** Starts a run: clips not made yet, then voice, music and the final video. */
-export async function renderAction(id: string, opts: { remake?: string } = {}): Promise<ActionResult<{ runId: string }>> {
+export async function renderAction(id: string, opts: { remake?: string; keepEdits?: boolean } = {}): Promise<ActionResult<{ runId: string }>> {
   const s = await session();
   if (!s) return { ok: false, error: "Sign in again." };
   if (!UUID.test(id)) return { ok: false, error: "Episode not found." };
@@ -158,7 +158,8 @@ export async function renderAction(id: string, opts: { remake?: string } = {}): 
   if (opts.remake) await store.remakeBeats(s.d1, s.user.id, id, [opts.remake]);
   const runId = newRunId();
   try {
-    await engine.start(id, s.user.id, runId);
+    // R4 · E-D3: an edited timeline is kept unless the user chose to start over.
+    await engine.start(id, s.user.id, runId, { keepEdits: opts.keepEdits !== false });
   } catch (err) {
     // Back to where it was: nothing started.
     await store.settleStuck(s.d1, s.user.id, id, ep.status === "ready" || ep.status === "failed" ? ep.status : "planned");

@@ -34,6 +34,7 @@ import { parseEpisodePlan, PlanError, tierModel, type EpisodePlan } from "./plan
 import { loadEpisode, setEpisodeStatus } from "./store";
 import { castVoices } from "./voices";
 import { recordEpisodeMemory } from "./series-memory";
+import { timelineForRun } from "./timeline-jobs";
 
 export { DEFAULT_TIMING, type EngineDeps, type EngineTiming, type StepLike } from "./episode-jobs";
 export { mediaUrl } from "./media";
@@ -41,7 +42,8 @@ export { beatRequest } from "./beat-request";
 
 export const CREDIT_SOURCE = STUDIO_CREDIT_SOURCE;
 
-export type EpisodeInput = { episodeId: string; userId: string; runId: string };
+/** `keepEdits` (R4 · E-D3): on an edited timeline, keep the edits (default) or start over from the plan. */
+export type EpisodeInput = { episodeId: string; userId: string; runId: string; keepEdits?: boolean };
 
 export type BeatJob = {
   beatId: string;
@@ -477,14 +479,8 @@ export async function runEpisode(step: StepLike, deps: EngineDeps, input: Episod
         dialogue: captions.words,
         ...(music.ok && music.src ? { music: music.src } : {}),
       });
-      await deps.d1
-        .prepare(
-          `INSERT INTO studio_timeline (id, user_id, episode_id, edl, version, updated_at) VALUES (?, ?, ?, ?, 1, ?)
-           ON CONFLICT (episode_id) DO UPDATE SET edl = excluded.edl, version = studio_timeline.version + 1, updated_at = excluded.updated_at`,
-        )
-        .bind(crypto.randomUUID(), input.userId, input.episodeId, JSON.stringify(built), iso(deps))
-        .run();
-      return built;
+      // R4 · E-D3: an edited timeline is kept (remade clips swap into their slots) unless the run starts over.
+      return timelineForRun(deps, input, built);
     });
     const assembled = await runAssembly(step, deps, input, edl, prepared.assembly.renderId);
     if (assembled.ok) output = assembled.key;

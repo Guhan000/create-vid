@@ -19,6 +19,8 @@ import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from "cloud
 import { durableGate } from "../lib/engine/gate";
 import { runEpisode, type EngineDeps, type EpisodeInput, type StepLike } from "../lib/engine/episode";
 import { runCharacterJob, type CharacterJobInput } from "../lib/engine/character-job";
+import { copyStock, revoiceLines, runExport, type ExportInput, type RevoiceInput, type StockMatch } from "../lib/engine/timeline-jobs";
+import { orientationFor } from "../lib/engine/stock";
 import { providerSetup, type ProviderEnv } from "../lib/providers";
 import { r2Copier, r2Saver, type BucketLike } from "../lib/providers/copy";
 import { elevenLabs, mockAudio, type AudioClient } from "../lib/audio/elevenlabs";
@@ -41,7 +43,7 @@ type Env = ProviderEnv & {
   MEDIA: R2Bucket;
   PROVIDER_GATE: DurableObjectNamespace;
   /** Episode renders, and saved-character jobs (payload kind "character"), share one Workflow (no config change). */
-  STUDIO_EPISODE: Workflow<EpisodeInput | CharacterJobInput>;
+  STUDIO_EPISODE: Workflow<EpisodeInput | CharacterJobInput | ExportInput>;
   /** Shared secret the app sends as a bearer token. */
   ENGINE_TOKEN?: string;
   /** Public base URL of the MEDIA bucket (the dev app's R2_PUBLIC_BASE_URL). */
@@ -156,14 +158,16 @@ export function engineDeps(env: Env): EngineDeps {
   };
 }
 
-export class StudioEpisodeWorkflow extends WorkflowEntrypoint<Env, EpisodeInput | CharacterJobInput> {
-  async run(event: WorkflowEvent<EpisodeInput | CharacterJobInput>, step: WorkflowStep) {
+export class StudioEpisodeWorkflow extends WorkflowEntrypoint<Env, EpisodeInput | CharacterJobInput | ExportInput> {
+  async run(event: WorkflowEvent<EpisodeInput | CharacterJobInput | ExportInput>, step: WorkflowStep) {
     const steps: StepLike = {
       do: (name, fn) => step.do(name, STEP_CONFIG, fn as never) as never,
       sleep: (name, seconds) => step.sleep(name, `${Math.max(1, Math.round(seconds))} seconds`),
     };
     const payload = event.payload;
     if ("kind" in payload && payload.kind === "character") return runCharacterJob(steps, engineDeps(this.env), payload);
+    // R4 · E8: Export puts the stored (edited) timeline together; same status endpoint as a render.
+    if ("kind" in payload && payload.kind === "export") return runExport(steps, engineDeps(this.env), payload);
     return runEpisode(steps, engineDeps(this.env), payload as EpisodeInput);
   }
 }
@@ -219,7 +223,7 @@ export default {
       }
       const id = `ep-${body.episodeId}-${runId}`;
       try {
-        await env.STUDIO_EPISODE.create({ id, params: { episodeId: body.episodeId, userId: body.userId, runId } });
+        await env.STUDIO_EPISODE.create({ id, params: { episodeId: body.episodeId, userId: body.userId, runId, ...(body.keepEdits === false ? { keepEdits: false } : {}) } });
       } catch (err) {
         // Same runId twice: the render already exists, report it.
         if (!/already exists/i.test(String(err))) throw err;
@@ -239,6 +243,51 @@ export default {
         if (!/already exists/i.test(String(err))) throw err;
       }
       return Response.json({ instanceId: id, runId });
+    }
+    // ------------------------------------------------------------ R4 editor
+    if (request.method === "POST" && url.pathname === "/timeline/export") {
+      const body = (await request.json().catch(() => ({}))) as Partial<ExportInput>;
+      const runId = body.runId ?? `x${crypto.randomUUID().slice(0, 7)}`;
+      if (!body.episodeId || !UUID.test(body.episodeId) || !body.userId || !RUN.test(runId)) {
+        return Response.json({ error: "episodeId (uuid), userId and an optional runId (a-z0-9-, ≤16) are required" }, { status: 400 });
+      }
+      const id = `ep-${body.episodeId}-${runId}`;
+      try {
+        await env.STUDIO_EPISODE.create({ id, params: { kind: "export", episodeId: body.episodeId, userId: body.userId, runId } });
+      } catch (err) {
+        if (!/already exists/i.test(String(err))) throw err;
+      }
+      return Response.json({ instanceId: id, runId });
+    }
+    if (request.method === "POST" && url.pathname === "/lines/revoice") {
+      const body = (await request.json().catch(() => ({}))) as Partial<RevoiceInput>;
+      if (!body.episodeId || !UUID.test(body.episodeId) || !body.userId || !body.runId || !RUN.test(body.runId) || typeof body.voiceId !== "string" || !Array.isArray(body.lines)) {
+        return Response.json({ error: "episodeId (uuid), userId, runId, voiceId and lines are required" }, { status: 400 });
+      }
+      const out = await revoiceLines(engineDeps(env), {
+        episodeId: body.episodeId,
+        userId: body.userId,
+        runId: body.runId,
+        voiceId: body.voiceId.slice(0, 80),
+        ...(typeof body.languageCode === "string" ? { languageCode: body.languageCode.slice(0, 12) } : {}),
+        lines: body.lines.filter((l) => l && typeof l.id === "string" && typeof l.text === "string"),
+      });
+      return out.ok ? Response.json(out) : Response.json({ error: out.message }, { status: out.status });
+    }
+    if (request.method === "POST" && url.pathname === "/stock/search") {
+      const body = (await request.json().catch(() => ({}))) as { query?: string; aspect?: string; seconds?: number };
+      const query = typeof body.query === "string" ? body.query.trim().slice(0, 80) : "";
+      if (!query) return Response.json({ error: "query is required" }, { status: 400 });
+      const aspect = ["9:16", "16:9", "1:1", "4:5"].includes(body.aspect ?? "") ? body.aspect! : "9:16";
+      const seconds = Math.min(60, Math.max(1, Number(body.seconds) || 5));
+      const found = await stockSetup(env).list({ query, aspect, orientation: orientationFor(aspect), seconds }, 12);
+      return Response.json({ matches: found.map(({ provider, sourceId, sourceUrl, downloadUrl, seconds: s, width, height, author }) => ({ provider, sourceId, sourceUrl, downloadUrl, seconds: s, width, height, author })) });
+    }
+    if (request.method === "POST" && url.pathname === "/stock/copy") {
+      const body = (await request.json().catch(() => ({}))) as { userId?: string; match?: StockMatch };
+      if (!body.userId || !body.match || typeof body.match.downloadUrl !== "string") return Response.json({ error: "userId and match are required" }, { status: 400 });
+      const out = await copyStock(engineDeps(env), { userId: body.userId, match: body.match }, env.MOCK_FIXTURE_BASE_URL?.trim() || "https://media.creatvid.com/studio-fixtures");
+      return out.ok ? Response.json(out) : Response.json({ error: out.message }, { status: 422 });
     }
     if (request.method === "GET" && url.pathname === "/episodes/status") {
       const id = url.searchParams.get("instance") ?? "";

@@ -7,7 +7,8 @@ Branch: `studio-r4` (from `studio-r2-r3`, then `git merge --no-edit origin/revam
 
 | Step | State | Commit | What changed |
 |---|---|---|---|
-| E1 | done | (this commit) | Migration `0006_r4_editor_share.sql` (columns and two unique indexes, no rebuild) with schema and snapshot: `studio_timeline.edited`, `studio_episodes.share_slug/shared/share_idea`, `studio_projects.share_slug/shared`. `lib/studio/timeline-edit.ts`: pure edits (reorder, trim, split, duplicate, delete, add clip/graphic/still/stock/upload/AI placeholder, overlays with 2 lanes, caption words, captions style/position/size/hide per clip, volumes, music, end card, shape and fit, re-voice a line, swap a remade clip, snap) that keep the EDL valid (`edlProblems`). `lib/studio/edl-parse.ts`: `parseEdl` rebuilds every saved EDL and refuses media that isn't the user's own. EDL gains optional R4 fields; `buildEdl` fills them; older timelines are filled by `normalizeEdl` |
+| E1 | done | cee9195 | Migration `0006_r4_editor_share.sql` (columns and two unique indexes, no rebuild) with schema and snapshot: `studio_timeline.edited`, `studio_episodes.share_slug/shared/share_idea`, `studio_projects.share_slug/shared`. `lib/studio/timeline-edit.ts`: pure edits (reorder, trim, split, duplicate, delete, add clip/graphic/still/stock/upload/AI placeholder, overlays with 2 lanes, caption words, captions style/position/size/hide per clip, volumes, music, end card, shape and fit, re-voice a line, swap a remade clip, snap) that keep the EDL valid (`edlProblems`). `lib/studio/edl-parse.ts`: `parseEdl` rebuilds every saved EDL and refuses media that isn't the user's own. EDL gains optional R4 fields; `buildEdl` fills them; older timelines are filled by `normalizeEdl` |
+| E2 | done | (this commit) | Engine: `POST /timeline/export` (Workflow payload `kind: "export"`, polled like a render: one assembly hold for the main track's seconds, settled or refunded; a new music mood is made inside it), `POST /lines/revoice` (TTS per line with word times, its own hold, all or nothing), `POST /stock/search` (free; mock returns the fixture) and `POST /stock/copy`; `/episodes/start` takes `keepEdits`; the EDL step keeps an edited timeline and swaps remade clips into their slots (`swapRemade`, E-D3). App: `lib/studio/editor.ts` (editor view, versioned save through `parseEdl`, versions, recent editable videos, prices), `app/(app)/studio/actions.ts` (save, reload, pick a version, export, re-voice, stock search and pick, add an AI clip or still, Make again, remake a clip with a new line, voices); Make page's `renderAction` takes `keepEdits`; `makeView.timelineEdited`. Tests: `tests/engine/editor.test.mjs` |
 
 ## Decisions made in the run
 
@@ -20,9 +21,17 @@ Branch: `studio-r4` (from `studio-r2-r3`, then `git merge --no-edit origin/revam
 - **E1 parseEdl media rule:** a src must be `<media host>/studio/<user id>/…` (no `..`, no encoded dots), a `static:<file>` preview fixture, or under a configured fixture host (the mock's). Stock clips are allowed once copied under the user's prefix.
 - **E1 share slugs:** unique indexes on `share_slug` in both tables (NULL until first shared, and SQLite allows many NULLs), so two shares can never collide.
 
+- **E2 stock copy endpoint:** the plan lists `/stock/search` only; picking a clip needs it copied into the user's R2 prefix (parseEdl allows nothing else), so the engine also has `POST /stock/copy`. It copies only from the stock sites' file hosts (`videos.pexels.com`, `player.vimeo.com`, `cdn.pixabay.com`) or the fixture host, over https, to `studio/<user>/stock/<provider>-<id>.mp4`.
+- **E2 export:** the run id starts with `x` and the Workflow instance is `ep-<episode>-<run>`, so the Make page's status poll and run history work unchanged. Export claims the episode (`rendering`) like Render does. It holds `assemblyCredits` for the main track (the end card is free, as in a render). A failed export refunds the hold and sets the episode back to `ready` when an earlier video exists (`failed` otherwise), so the last good video stays.
+- **E2 re-voice price:** `revoiceCredits(text)` = the ElevenLabs TTS rate (`AUDIO_USD.speechPer1kChars`) through the credit formula, at least 1 credit a line. All lines of one request are held together and refunded together if any fails. The new words also go into the plan's narration (and a new narrator voice into `plan.narration.voiceId`), so later runs speak them.
+- **E2 new AI clips and stills** become plan beats at the end of the plan (shots are stored by plan position; a beat in the middle would mark every later clip to be made again). Their place in the video is the timeline's: a placeholder clip with the beat's id that the next run fills (the same swap as E-D3). "Start over from the plan" puts them at the end.
+- **E2 Make again:** an AI clip is marked to make again; a still's picture is dropped from the plan so the next run makes it. Either way it is a render that keeps the edits, so it also makes any planned clip not made yet; the price shown is what that run holds (`pendingCredits`).
+- **E2 a character's line:** **Remake clip with this line** saves the new words in the plan (`applyPlanEdits`) and renders that clip again, keeping the edits.
+
 ## Owner to do
 
 - Apply migration `0006_r4_editor_share.sql` to dev D1 (after `0005` if not done yet). Commands at the end.
+- Redeploy the Studio engine (new endpoints `/timeline/export`, `/lines/revoice`, `/stock/search`, `/stock/copy`; the Workflow runs exports). No new settings or bindings.
 
 ## Known gaps
 

@@ -36,6 +36,8 @@ export type MakeView = {
   assemblyCredits: number;
   run: RunView | null;
   output: { url: string; runId: string; finishedAt: string | null } | null;
+  /** R4: the editor changed the timeline, so Render asks to keep the edits or start over (E-D3). */
+  timelineEdited: boolean;
   /** Owner-only lab numbers. */
   totals?: { usd: number; credits: number };
   engineReady: boolean;
@@ -46,7 +48,12 @@ const url = (key?: string | null) => (key ? r2PublicUrl(key) : null);
 export async function makeView(d1: D1Database, userId: string, episodeId: string, opts: { runHint?: string; withTotals?: boolean } = {}): Promise<MakeView | null> {
   let ep = await loadEpisode(d1, userId, episodeId);
   if (!ep) return null;
-  const [shots, last, out] = await Promise.all([loadShots(d1, userId, episodeId), latestRun(d1, userId, episodeId), latestOutput(d1, userId, episodeId)]);
+  const [shots, last, out, tl] = await Promise.all([
+    loadShots(d1, userId, episodeId),
+    latestRun(d1, userId, episodeId),
+    latestOutput(d1, userId, episodeId),
+    d1.prepare("SELECT edited FROM studio_timeline WHERE episode_id = ? AND user_id = ?").bind(episodeId, userId).first<{ edited: number }>().catch(() => null),
+  ]);
   const hint = opts.runHint && /^[a-z0-9-]{1,16}$/i.test(opts.runHint) ? opts.runHint : undefined;
   const runId = hint ?? (last ? runOf(last.id) : undefined);
 
@@ -113,6 +120,7 @@ export async function makeView(d1: D1Database, userId: string, episodeId: string
     assemblyCredits: plan ? assemblyCredits(plan.beats.map((b) => b.seconds)) : 0,
     run,
     output: out?.r2_key && url(out.r2_key) ? { url: url(out.r2_key)!, runId: runOf(out.id), finishedAt: out.finished_at } : null,
+    timelineEdited: Boolean(tl?.edited),
     ...(opts.withTotals && runId ? { totals: await runTotals(d1, userId, episodeId, runId) } : {}),
     engineReady: engineConfigured(),
   };

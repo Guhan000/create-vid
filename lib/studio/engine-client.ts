@@ -91,7 +91,9 @@ export type ScriptBrief = { text: string; targetSeconds: number; format?: string
 export const engine = {
   /** Plans the episode and saves the plan on it. Live planning takes up to a minute or two. */
   plan: (episodeId: string, userId: string) => call<EnginePlanSaved>("/episodes/plan", { method: "POST", body: { episodeId, userId }, timeoutMs: 240_000 }),
-  start: (episodeId: string, userId: string, runId: string) => call<{ instanceId: string; runId: string }>("/episodes/start", { method: "POST", body: { episodeId, userId, runId } }),
+  /** `keepEdits: false` (R4 · E-D3): "Start over from the plan" on an edited timeline. */
+  start: (episodeId: string, userId: string, runId: string, opts: { keepEdits?: boolean } = {}) =>
+    call<{ instanceId: string; runId: string }>("/episodes/start", { method: "POST", body: { episodeId, userId, runId, ...(opts.keepEdits === false ? { keepEdits: false } : {}) } }),
   status: (episodeId: string, runId: string) => call<EngineRunStatus>(`/episodes/status?instance=${encodeURIComponent(`ep-${episodeId}-${runId}`)}`, { method: "GET" }),
   checkScript: (brief: ScriptBrief) => call<EngineScriptCheck>("/script/check", { method: "POST", body: brief, timeoutMs: 120_000 }),
   rewriteScript: (brief: ScriptBrief) => call<EngineScriptRewrite>("/script/rewrite", { method: "POST", body: brief, timeoutMs: 180_000 }),
@@ -100,4 +102,15 @@ export const engine = {
   /** R3: makes a saved character's images and/or voice sample (a credit hold settled at the end). */
   character: (castId: string, userId: string, opts: { runId: string; images: boolean; voice: boolean }) =>
     call<{ instanceId: string; runId: string }>("/characters/start", { method: "POST", body: { castId, userId, ...opts } }),
+  /** R4 · E8: puts the stored timeline together (assembly credits only). Polled like a render. */
+  exportTimeline: (episodeId: string, userId: string, runId: string) => call<{ instanceId: string; runId: string }>("/timeline/export", { method: "POST", body: { episodeId, userId, runId } }),
+  /** R4 · E-D7: new narration audio for these lines, under its own hold. */
+  revoice: (body: { episodeId: string; userId: string; runId: string; voiceId: string; languageCode?: string; lines: { id: string; text: string }[] }) =>
+    call<EngineRevoice>("/lines/revoice", { method: "POST", body, timeoutMs: 120_000 }),
+  /** R4 · E-D8: stock clips for a search (free). */
+  stockSearch: (query: string, aspect: string, seconds: number) => call<{ matches: EngineStockMatch[] }>("/stock/search", { method: "POST", body: { query, aspect, seconds }, timeoutMs: 30_000 }),
+  stockCopy: (userId: string, match: EngineStockMatch) => call<{ ok: true; src: string; seconds: number }>("/stock/copy", { method: "POST", body: { userId, match }, timeoutMs: 120_000 }),
 };
+
+export type EngineRevoice = { ok: true; credits: number; lines: { id: string; src: string; duration: number; words: { text: string; start: number; end: number }[]; text: string; voiceId: string }[] };
+export type EngineStockMatch = { provider: string; sourceId: string; sourceUrl: string; downloadUrl: string; seconds: number; width: number; height: number; author: string | null };

@@ -9,6 +9,7 @@
 import { estimateUsd } from "@/lib/providers/catalog";
 import type { MediaRequest } from "@/lib/providers/types";
 import { OVERHEAD_CREDITS_PER_SECOND } from "@/lib/studio/catalog";
+import { AUDIO_USD } from "@/lib/audio/elevenlabs";
 
 export { OVERHEAD_CREDITS_PER_SECOND };
 export const CREDIT_USD = 50 / 4000;
@@ -27,4 +28,9 @@ export function creditsForRequest(request: MediaRequest): number {
 /** The assembly hold: overhead for every second of the plan's beats. */
 export function assemblyCredits(beatSeconds: number[]): number {
   return Math.ceil(OVERHEAD_CREDITS_PER_SECOND * beatSeconds.reduce((a, b) => a + b, 0));
+}
+
+/** R4 · E-D7: re-voicing one narration line (text to speech at the ElevenLabs rate), at least 1 credit. */
+export function revoiceCredits(text: string): number {
+  return Math.max(1, creditsForUsd((text.trim().length / 1000) * AUDIO_USD.speechPer1kChars));
 }
