@@ -173,3 +173,76 @@ export async function remixSeed(d1: D1Database, slug: string): Promise<RemixSeed
 /** `/home?from=` and the cv_from cookie carry a slug; anything else is ignored. */
 export const REMIX_COOKIE = "cv_from";
 export const remixSlug = (v: unknown): string | null => (typeof v === "string" && SHARE_SLUG.test(v) ? v : null);
+
+// ------------------------------------------------------------------ share controls (W2)
+
+export type ShareState = { slug: string | null; shared: boolean; idea: boolean };
+export type ShareResult = { ok: true; share: ShareState } | { ok: false; error: string };
+
+const isUnique = (err: unknown) => /UNIQUE constraint failed/i.test(err instanceof Error ? err.message : String(err));
+
+/** A slug no video or series uses yet. */
+async function freeSlug(d1: D1Database, random?: (n: number) => Uint8Array): Promise<string> {
+  for (let i = 0; i < 5; i++) {
+    const slug = newShareSlug(random);
+    const used = await d1.prepare("SELECT 1 AS x FROM studio_episodes WHERE share_slug = ?1 UNION ALL SELECT 1 AS x FROM studio_projects WHERE share_slug = ?1 LIMIT 1").bind(slug).first();
+    if (!used) return slug;
+  }
+  throw new Error("Couldn't make a share link. Try again.");
+}
+
+/**
+ * Turns a video's sharing on or off, and Share my idea (W-D3). The first time
+ * it is shared it gets its slug, which it keeps: off and on again is the
+ * same link. Only a finished video can be shared. Scoped by user_id.
+ */
+export async function setVideoShare(d1: D1Database, userId: string, episodeId: string, patch: { shared?: boolean; idea?: boolean }, random?: (n: number) => Uint8Array): Promise<ShareResult> {
+  const row = await d1
+    .prepare(`SELECT e.share_slug, e.shared, e.share_idea, (${OUTPUT_SQL}) AS r2_key FROM studio_episodes e WHERE e.id = ? AND e.user_id = ?`)
+    .bind(episodeId, userId)
+    .first<{ share_slug: string | null; shared: number; share_idea: number; r2_key: string | null }>();
+  if (!row) return { ok: false, error: "Video not found." };
+  if (patch.shared && !row.r2_key) return { ok: false, error: "Finish the video first, then share it." };
+  const next = { shared: patch.shared ?? Boolean(row.shared), idea: patch.idea ?? Boolean(row.share_idea) };
+  for (let attempt = 0; ; attempt++) {
+    const slug = row.share_slug ?? (next.shared ? await freeSlug(d1, random) : null);
+    try {
+      await d1.prepare("UPDATE studio_episodes SET share_slug = ?, shared = ?, share_idea = ? WHERE id = ? AND user_id = ?").bind(slug, next.shared ? 1 : 0, next.idea ? 1 : 0, episodeId, userId).run();
+      return { ok: true, share: { slug, ...next } };
+    } catch (err) {
+      if (!isUnique(err) || row.share_slug || attempt >= 2) throw err;
+    }
+  }
+}
+
+/** Turns a series page on or off (W2). Shares the series page and its finished episodes. Scoped by user_id. */
+export async function setSeriesShare(d1: D1Database, userId: string, projectId: string, shared: boolean, random?: (n: number) => Uint8Array): Promise<ShareResult> {
+  const row = await d1
+    .prepare(
+      `SELECT p.share_slug, p.shared, p.format, EXISTS (SELECT 1 FROM studio_episodes e JOIN renders r ON r.episode_id = e.id AND r.user_id = e.user_id AND r.kind = 'episode' AND r.status = 'succeeded' AND r.r2_key IS NOT NULL
+       WHERE e.project_id = p.id AND e.user_id = p.user_id) AS ready FROM studio_projects p WHERE p.id = ? AND p.user_id = ?`,
+    )
+    .bind(projectId, userId)
+    .first<{ share_slug: string | null; shared: number; format: string; ready: number }>();
+  if (!row || row.format !== "series") return { ok: false, error: "Series not found." };
+  if (shared && !row.ready) return { ok: false, error: "Finish an episode first, then share the series." };
+  for (let attempt = 0; ; attempt++) {
+    const slug = row.share_slug ?? (shared ? await freeSlug(d1, random) : null);
+    try {
+      await d1.prepare("UPDATE studio_projects SET share_slug = ?, shared = ? WHERE id = ? AND user_id = ?").bind(slug, shared ? 1 : 0, projectId, userId).run();
+      return { ok: true, share: { slug, shared, idea: false } };
+    } catch (err) {
+      if (!isUnique(err) || row.share_slug || attempt >= 2) throw err;
+    }
+  }
+}
+
+/** The share state of the user's own videos (the Library tiles). */
+export async function videoShares(d1: D1Database, userId: string, episodeIds: string[]): Promise<Record<string, ShareState>> {
+  if (!episodeIds.length) return {};
+  const { results } = await d1
+    .prepare(`SELECT id, share_slug, shared, share_idea FROM studio_episodes WHERE user_id = ? AND id IN (${episodeIds.map(() => "?").join(", ")})`)
+    .bind(userId, ...episodeIds)
+    .all<{ id: string; share_slug: string | null; shared: number; share_idea: number }>();
+  return Object.fromEntries(results.map((r) => [r.id, { slug: r.share_slug, shared: Boolean(r.shared), idea: Boolean(r.share_idea) }]));
+}

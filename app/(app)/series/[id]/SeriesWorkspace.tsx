@@ -7,6 +7,7 @@ import { ArrowLeft, CalendarPlus, CheckCircle, CircleNotch, FloppyDisk, PencilSi
 import type { ReleasePlan, SeriesBible } from "@/lib/engine/series";
 import type { SeriesView } from "@/lib/studio/series";
 import { Segmented } from "../../_components/Segmented";
+import { ShareButton } from "../../_components/Share";
 import { block, btnGhost, btnPrimary, btnSecondary, pageWrap } from "../../_components/ui";
 import { previouslyOnAction, saveBibleAction, saveReleaseAction, writeEpisodeAction } from "../actions";
 import { BibleEditor, clock, field, label, ReleaseEditor } from "../parts";
@@ -92,11 +93,14 @@ export function SeriesWorkspace({ series, cast, upcoming }: { series: Omit<Serie
         <ArrowLeft size={15} weight="bold" />
         Series
       </Link>
-      <header className="flex flex-col gap-1.5">
-        <h1 className="st-title text-[26px] sm:text-[30px]">{series.title}</h1>
-        <p className="text-[14px] text-st-text-2">
-          {series.episodes.length} {series.episodes.length === 1 ? "episode" : "episodes"} · {series.episodeSeconds} s each · {series.aspect}
-        </p>
+      <header className="flex items-start justify-between gap-4">
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <h1 className="st-title text-[26px] sm:text-[30px]">{series.title}</h1>
+          <p className="text-[14px] text-st-text-2">
+            {series.episodes.length} {series.episodes.length === 1 ? "episode" : "episodes"} · {series.episodeSeconds} s each · {series.aspect}
+          </p>
+        </div>
+        {series.episodes.some((e) => e.videoUrl) ? <ShareButton kind="series" id={series.id} initial={series.share} className="h-9 flex-none px-3" /> : null}
       </header>
 
       <Segmented

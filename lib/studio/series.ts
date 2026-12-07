@@ -184,10 +184,15 @@ export type SeriesView = {
   episodes: SeriesEpisode[];
   bible: SeriesBible & { version: number };
   release: ReleasePlan & { nextAt: string | null };
+  /** R4 (W2): the public series page. */
+  share: { slug: string | null; shared: boolean; idea: boolean };
 };
 
 export async function loadSeries(d1: D1Database, userId: string, projectId: string): Promise<SeriesView | null> {
-  const p = await d1.prepare("SELECT id, title, aspect, style_lock FROM studio_projects WHERE id = ? AND user_id = ? AND format = 'series'").bind(projectId, userId).first<{ id: string; title: string; aspect: string; style_lock: string }>();
+  const p = await d1
+    .prepare("SELECT id, title, aspect, style_lock, share_slug, shared FROM studio_projects WHERE id = ? AND user_id = ? AND format = 'series'")
+    .bind(projectId, userId)
+    .first<{ id: string; title: string; aspect: string; style_lock: string; share_slug: string | null; shared: number }>();
   if (!p) return null;
   const lock = isObj(parse(p.style_lock)) ? (parse(p.style_lock) as Obj) : {};
   const [{ results: eps }, bible, release] = await Promise.all([
@@ -217,6 +222,7 @@ export async function loadSeries(d1: D1Database, userId: string, projectId: stri
     episodes: eps.map((e) => ({ id: e.id, number: e.number, title: e.title, status: e.status, summary: e.summary, outputKey: e.output, scheduledAt: e.scheduled_at })),
     bible: { ...parseBible(bible ? { characters: parse(bible.characters), world: parse(bible.world), plotSoFar: bible.plot_so_far, openThreads: parse(bible.open_threads) } : {}), version: bible?.version ?? 0 },
     release: { ...rp, nextAt: release?.next_at ?? null },
+    share: { slug: p.share_slug ?? null, shared: Boolean(p.shared), idea: false },
   };
 }
 

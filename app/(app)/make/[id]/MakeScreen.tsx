@@ -9,6 +9,7 @@ import { STUDIO_CAPTIONS, STUDIO_LOOKS, STUDIO_MUSIC_MOODS } from "@/lib/studio/
 import type { PlanEdits } from "@/lib/studio/make";
 import { clipTypeOf, graphicFields, switchClipType, type ClipType } from "@/lib/studio/clip-edit";
 import type { MakeView } from "@/lib/studio/make-view";
+import { ShareButton } from "../../_components/Share";
 import { block, btnGhost, btnPrimary, btnSecondary, focusRing, pageWrap } from "../../_components/ui";
 import { uploadStudioImage } from "../../_components/upload";
 import { planEpisodeAction, renderAction, savePlanAction } from "../actions";
@@ -286,6 +287,7 @@ export function MakeScreen({ initial, balance, lab, presetId = null, series = nu
                   <PencilSimpleLine size={17} weight="fill" />
                   Open in editor
                 </Link>
+                <ShareButton kind="video" id={ep.id} initial={view.share} wrapClassName="flex-1" className="w-full" />
                 {presetId ? (
                   <Link href={`/presets?preset=${encodeURIComponent(presetId)}`} className={`${btnGhost} flex-1`}>
                     <MagicWand size={17} weight="fill" />

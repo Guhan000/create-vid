@@ -31,7 +31,7 @@ const Placeholder: React.FC<{ label: string; index: number }> = ({ label, index 
       }}
     >
       <div style={{ fontFamily: DISPLAY_FONT, fontSize: 30 * unit, letterSpacing: 4 * unit, color: PALETTE.gold, textTransform: "uppercase", marginBottom: 18 * unit }}>
-        Beat {index + 1}
+        Clip {index + 1}
       </div>
       <div style={{ fontFamily: BODY_FONT, fontSize: 44 * unit, fontWeight: 600, color: PALETTE.textSecondary, textAlign: "center", lineHeight: 1.3, opacity: interpolate(frame, [0, 12], [0, 1], { extrapolateRight: "clamp" }) }}>
         {label}

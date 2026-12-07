@@ -38,6 +38,8 @@ export type MakeView = {
   output: { url: string; runId: string; finishedAt: string | null } | null;
   /** R4: the editor changed the timeline, so Render asks to keep the edits or start over (E-D3). */
   timelineEdited: boolean;
+  /** R4 (W2): the public link, for the Share button under the finished video. */
+  share: { slug: string | null; shared: boolean; idea: boolean };
   /** Owner-only lab numbers. */
   totals?: { usd: number; credits: number };
   engineReady: boolean;
@@ -48,11 +50,12 @@ const url = (key?: string | null) => (key ? r2PublicUrl(key) : null);
 export async function makeView(d1: D1Database, userId: string, episodeId: string, opts: { runHint?: string; withTotals?: boolean } = {}): Promise<MakeView | null> {
   let ep = await loadEpisode(d1, userId, episodeId);
   if (!ep) return null;
-  const [shots, last, out, tl] = await Promise.all([
+  const [shots, last, out, tl, sh] = await Promise.all([
     loadShots(d1, userId, episodeId),
     latestRun(d1, userId, episodeId),
     latestOutput(d1, userId, episodeId),
     d1.prepare("SELECT edited FROM studio_timeline WHERE episode_id = ? AND user_id = ?").bind(episodeId, userId).first<{ edited: number }>().catch(() => null),
+    d1.prepare("SELECT share_slug, shared, share_idea FROM studio_episodes WHERE id = ? AND user_id = ?").bind(episodeId, userId).first<{ share_slug: string | null; shared: number; share_idea: number }>().catch(() => null),
   ]);
   const hint = opts.runHint && /^[a-z0-9-]{1,16}$/i.test(opts.runHint) ? opts.runHint : undefined;
   const runId = hint ?? (last ? runOf(last.id) : undefined);
@@ -121,6 +124,7 @@ export async function makeView(d1: D1Database, userId: string, episodeId: string
     run,
     output: out?.r2_key && url(out.r2_key) ? { url: url(out.r2_key)!, runId: runOf(out.id), finishedAt: out.finished_at } : null,
     timelineEdited: Boolean(tl?.edited),
+    share: { slug: sh?.share_slug ?? null, shared: Boolean(sh?.shared), idea: Boolean(sh?.share_idea) },
     ...(opts.withTotals && runId ? { totals: await runTotals(d1, userId, episodeId, runId) } : {}),
     engineReady: engineConfigured(),
   };

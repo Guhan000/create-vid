@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PencilSimpleLine, Plus, SquaresFour } from "@phosphor-icons/react/dist/ssr";
 import { EmptyState } from "../_components/EmptyState";
+import { ShareButton } from "../_components/Share";
 import { PageHeader } from "../_components/PageHeader";
 import { Segmented } from "../_components/Segmented";
 import { VideoTile } from "../_components/VideoTile";
@@ -70,12 +71,13 @@ export default async function LibraryPage({ searchParams }: { searchParams: Sear
     );
   }
   const page = Math.max(1, Number.parseInt(rawPage ?? "1", 10) || 1);
-  const [{ requireStudioUser }, { getStudioD1 }, { userDb }, { r2PublicUrl }, { listEpisodes, finishedEpisodes }] = await Promise.all([
+  const [{ requireStudioUser }, { getStudioD1 }, { userDb }, { r2PublicUrl }, { listEpisodes, finishedEpisodes }, { videoShares }] = await Promise.all([
     import("@/lib/auth/session"),
     import("@/lib/db/runtime"),
     import("@/lib/db"),
     import("@/lib/studio/media"),
     import("@/lib/studio/make-store"),
+    import("@/lib/studio/share"),
   ]);
   const user = await requireStudioUser("/library");
   const d1 = await getStudioD1();
@@ -87,6 +89,7 @@ export default async function LibraryPage({ searchParams }: { searchParams: Sear
     type || page > 1 ? [] : finishedEpisodes(d1, user.id, 12).catch(() => []),
   ]);
   const outputOf = new Map(finished.map((e) => [e.id, r2PublicUrl(e.r2_key)]));
+  const shares = await videoShares(d1, user.id, finished.map((e) => e.id)).catch(() => ({}) as Awaited<ReturnType<typeof videoShares>>);
   const hasMore = rows.length > PAGE * page;
   const videos = rows.slice(0, PAGE * page);
 
@@ -134,10 +137,13 @@ export default async function LibraryPage({ searchParams }: { searchParams: Sear
             <li key={e.id} className="flex flex-col gap-1.5">
               <VideoTile index={i} href={`/make/${e.id}`} title={e.title || e.input.split("\n")[0]?.slice(0, 60) || "Untitled"} src={outputOf.get(e.id) ?? null} meta={e.status === "rendering" ? "Rendering" : outputOf.get(e.id) ? "Studio" : "Plan"} />
               {outputOf.get(e.id) && e.status !== "rendering" ? (
-                <Link href={`/studio/${e.id}`} className="flex w-fit items-center gap-1 px-0.5 text-[12.5px] text-st-text-2 hover:text-st-text">
-                  <PencilSimpleLine size={13} weight="fill" className="text-st-gold" />
-                  Open in editor
-                </Link>
+                <div className="flex items-center justify-between gap-1">
+                  <Link href={`/studio/${e.id}`} className="flex w-fit items-center gap-1 px-0.5 text-[12.5px] text-st-text-2 hover:text-st-text">
+                    <PencilSimpleLine size={13} weight="fill" className="text-st-gold" />
+                    Open in editor
+                  </Link>
+                  <ShareButton kind="video" id={e.id} initial={shares[e.id]} align="right" className="h-7 gap-1 rounded-lg border-transparent bg-transparent px-1.5 text-[12.5px] text-st-text-2 hover:text-st-text" />
+                </div>
               ) : null}
             </li>
           ))}

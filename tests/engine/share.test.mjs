@@ -140,6 +140,63 @@ try {
     await share("studio_projects", P, "ClipProj01");
     assert.equal(await SH.sharedSeries(d1, "ClipProj01"), null);
   });
+  await test("share controls: only a finished video, only the owner; the slug is made once and kept off and on", async () => {
+    const U = await newUser();
+    const P = await project(U);
+    const draft = await episode(U, P, { number: 1, output: false });
+    assert.deepEqual(await SH.setVideoShare(d1, U, draft, { shared: true }), { ok: false, error: "Finish the video first, then share it." });
+    const ep = await episode(U, P, { number: 2 });
+    assert.deepEqual(await SH.setVideoShare(d1, await newUser(), ep, { shared: true }), { ok: false, error: "Video not found." });
+    const on = await SH.setVideoShare(d1, U, ep, { shared: true });
+    assert.equal(on.ok, true);
+    assert.match(on.share.slug, /^[0-9A-Za-z]{10}$/);
+    assert.deepEqual(on.share, { slug: on.share.slug, shared: true, idea: false });
+    assert.equal((await SH.sharedVideo(d1, on.share.slug)).title, "Night Shift");
+    const idea = await SH.setVideoShare(d1, U, ep, { idea: true });
+    assert.deepEqual(idea.share, { slug: on.share.slug, shared: true, idea: true });
+    const off = await SH.setVideoShare(d1, U, ep, { shared: false });
+    assert.deepEqual(off.share, { slug: on.share.slug, shared: false, idea: true });
+    assert.equal(await SH.sharedVideo(d1, on.share.slug), null);
+    const again = await SH.setVideoShare(d1, U, ep, { shared: true });
+    assert.equal(again.share.slug, on.share.slug);
+    // Turning sharing off on a never-shared video makes no slug.
+    const other = await episode(U, P, { number: 3 });
+    assert.deepEqual((await SH.setVideoShare(d1, U, other, { shared: false })).share, { slug: null, shared: false, idea: false });
+    assert.deepEqual(await SH.videoShares(d1, U, [ep, other]), { [ep]: again.share, [other]: { slug: null, shared: false, idea: false } });
+    assert.deepEqual(await SH.videoShares(d1, await newUser(), [ep]), {});
+  });
+
+  await test("a new slug skips one already used by a video or a series", async () => {
+    const U = await newUser();
+    const P = await project(U, { format: "series" });
+    const a = await episode(U, P, { number: 1 });
+    const b = await episode(U, P, { number: 2 });
+    await share("studio_projects", P, "0000000000", 0);
+    let call = 0;
+    // First draw: all zeros (taken by the series), then all ones.
+    const rnd = (n) => new Uint8Array(n).fill(call++ === 0 ? 0 : 1);
+    assert.equal((await SH.setVideoShare(d1, U, a, { shared: true }, rnd)).share.slug, "1111111111");
+    call = 0;
+    assert.equal((await SH.setVideoShare(d1, U, b, { shared: true }, (n) => new Uint8Array(n).fill(call++ < 2 ? 1 : 2))).share.slug, "2222222222");
+  });
+
+  await test("series sharing: a series only, with a finished episode; the page goes away when turned off", async () => {
+    const U = await newUser();
+    const clip = await project(U);
+    await episode(U, clip);
+    assert.deepEqual(await SH.setSeriesShare(d1, U, clip, true), { ok: false, error: "Series not found." });
+    const P = await project(U, { format: "series", title: "Grandma Heist" });
+    const e1 = await episode(U, P, { number: 1, output: false });
+    assert.deepEqual(await SH.setSeriesShare(d1, U, P, true), { ok: false, error: "Finish an episode first, then share the series." });
+    await run("insert into renders (id, user_id, episode_id, kind, status, r2_key, finished_at) values (?, ?, ?, 'episode', 'succeeded', 'k/out.mp4', ?)", crypto.randomUUID(), U, e1, new Date().toISOString());
+    assert.deepEqual(await SH.setSeriesShare(d1, await newUser(), P, true), { ok: false, error: "Series not found." });
+    const on = await SH.setSeriesShare(d1, U, P, true);
+    assert.equal(on.ok, true);
+    assert.equal((await SH.sharedSeries(d1, on.share.slug)).title, "Grandma Heist");
+    const off = await SH.setSeriesShare(d1, U, P, false);
+    assert.equal(off.share.slug, on.share.slug);
+    assert.equal(await SH.sharedSeries(d1, on.share.slug), null);
+  });
 } finally {
   await proxy.dispose();
 }

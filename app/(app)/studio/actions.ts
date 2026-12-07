@@ -12,6 +12,7 @@ import { revalidatePath } from "next/cache";
 import type { Edl } from "@/lib/engine/edl-types";
 import type { EngineStockMatch } from "@/lib/studio/engine-client";
 import type { ClipVersion, EditorBeat } from "@/lib/studio/editor";
+import type { ShareState } from "@/lib/studio/share";
 import { renderAction } from "../make/actions";
 
 export type ActionResult<T = object> = ({ ok: true } & T) | { ok: false; error: string; conflict?: boolean; needCredits?: number };
@@ -309,4 +310,33 @@ export async function voicesAction(): Promise<ActionResult<{ voices: { id: strin
   if (!s) return { ok: false, error: "Sign in again." };
   const { studioVoices } = await import("@/lib/studio/voices");
   return { ok: true, voices: await studioVoices().catch(() => []) };
+}
+
+/** Share (W2): a video's public link and Share my idea. Only a finished video can be shared. */
+export async function shareVideoAction(id: string, patch: { shared?: boolean; idea?: boolean }): Promise<ActionResult<{ share: ShareState }>> {
+  const s = await session();
+  if (!s) return { ok: false, error: "Sign in again." };
+  if (!UUID.test(id)) return { ok: false, error: "Video not found." };
+  const clean = { ...(typeof patch?.shared === "boolean" ? { shared: patch.shared } : {}), ...(typeof patch?.idea === "boolean" ? { idea: patch.idea } : {}) };
+  try {
+    const { setVideoShare } = await import("@/lib/studio/share");
+    const r = await setVideoShare(s.d1, s.user.id, id, clean);
+    if (r.ok) revalidatePath("/library");
+    return r;
+  } catch (err) {
+    return fail(err, "Couldn't change sharing. Try again.");
+  }
+}
+
+/** Share (W2): a series page with its finished episodes. */
+export async function shareSeriesAction(id: string, shared: boolean): Promise<ActionResult<{ share: ShareState }>> {
+  const s = await session();
+  if (!s) return { ok: false, error: "Sign in again." };
+  if (!UUID.test(id) || typeof shared !== "boolean") return { ok: false, error: "Series not found." };
+  try {
+    const { setSeriesShare } = await import("@/lib/studio/share");
+    return await setSeriesShare(s.d1, s.user.id, id, shared);
+  } catch (err) {
+    return fail(err, "Couldn't change sharing. Try again.");
+  }
 }

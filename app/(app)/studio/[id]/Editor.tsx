@@ -24,6 +24,7 @@ import { cropWarning, setShape, setTitle } from "@/lib/studio/timeline-edit";
 import { cn } from "@/lib/utils";
 import { OptionMenu } from "../../_components/OptionMenu";
 import { Segmented } from "../../_components/Segmented";
+import { SharePanel, ShareButton } from "../../_components/Share";
 import { btnGhost, btnSecondary, focusRing } from "../../_components/ui";
 import { EditorProvider, useEditor, type EditorCtx, type PanelId } from "./context";
 import { Playhead } from "./playhead";
@@ -245,7 +246,7 @@ function PhoneEditor() {
       </div>
       {tab === "captions" ? <CaptionsPanel /> : <AudioPanel musicOnly />}
       <div className="sticky bottom-20 z-[5] border-t border-st-line bg-st-surface/95 p-3 backdrop-blur md:bottom-0">
-        <ExportButton compact />
+        <ExportButton compact shareSlot={<ExportShare />} />
       </div>
     </div>
   );
@@ -307,8 +308,25 @@ function SaveBadge({ state }: { state: SaveState }) {
   );
 }
 
+/** Share (W2), kept in the editor's view so the top bar and the Export panel agree. */
+function useShare() {
+  const { view, setView } = useEditor();
+  return { value: view.share, onChange: (share: EditorView["share"]) => setView((v) => ({ ...v, share })) };
+}
+
+function ExportShare() {
+  const { view } = useEditor();
+  const share = useShare();
+  return (
+    <div className="border-t border-st-line pt-3">
+      <SharePanel kind="video" id={view.episode.id} {...share} />
+    </div>
+  );
+}
+
 function TopBar({ compact }: { compact?: boolean }) {
   const { tl, view } = useEditor();
+  const share = useShare();
   const [title, setTitleText] = useState(tl.edl.title || view.episode.title);
   const shape = SHAPES.find((s) => s.id === tl.edl.aspect) ?? SHAPES[0];
   const commitTitle = () => {
@@ -351,9 +369,10 @@ function TopBar({ compact }: { compact?: boolean }) {
         <button type="button" aria-label="Redo" title="Redo (Shift+Ctrl+Z)" disabled={!tl.canRedo} onClick={tl.redo} className={cn(btnGhost, "size-9 px-0")}>
           <ArrowUUpRight size={18} weight="bold" />
         </button>
+        {compact || !view.output ? null : <ShareButton kind="video" id={view.episode.id} {...share} className="ml-1 h-9 px-3" />}
         {compact ? null : (
           <span className="ml-1">
-            <ExportButton />
+            <ExportButton shareSlot={<ExportShare />} />
           </span>
         )}
       </div>
