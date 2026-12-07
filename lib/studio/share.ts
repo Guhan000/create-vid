@@ -14,7 +14,7 @@ import { lengthSeconds, STUDIO_ASPECTS, STUDIO_CAPTIONS, STUDIO_FORMATS, STUDIO_
 import type { StudioAspect, StudioCaption, StudioFormat, StudioLength, StudioLook, StudioTier, StudioVisuals } from "./catalog";
 import { frameUrl } from "./frames";
 import { r2PublicUrl } from "./media";
-import { presetById } from "./presets";
+import { presetById, presetChoices } from "./presets";
 
 /** W-D2: the watch pages stay out of search engines. Flip this to open them later. */
 export const WATCH_INDEXABLE = false;
@@ -122,7 +122,8 @@ const pick = <T extends string>(list: readonly { id: string }[], v: unknown, fal
 /** The length pill closest to the video's target (anything over 90 s is the long one). */
 export function lengthFor(seconds: number): StudioLength {
   const short = STUDIO_LENGTHS.filter((l) => l.id !== "long");
-  if (!Number.isFinite(seconds) || seconds > lengthSeconds("90")) return seconds > 0 ? "long" : "30";
+  if (!Number.isFinite(seconds) || seconds <= 0) return "30";
+  if (seconds > lengthSeconds("90")) return "long";
   return short.reduce((best, l) => (Math.abs(Number(l.id) - seconds) < Math.abs(Number(best.id) - seconds) ? l : best), short[0]).id;
 }
 
@@ -136,7 +137,9 @@ export function seedFrom(row: SeedRow, opts: { series?: boolean } = {}): RemixSe
     lock = {};
   }
   const p = lock.preset as { id?: unknown; choices?: unknown } | undefined;
-  const preset = p && presetById(p.id) ? { id: String(p.id), choices: Object.fromEntries(Object.entries(p.choices && typeof p.choices === "object" ? (p.choices as Record<string, unknown>) : {}).filter((e): e is [string, string] => typeof e[1] === "string")) } : null;
+  const known = p ? presetById(p.id) : undefined;
+  // Only the preset's own chip picks (never a photo or anything else stored beside them).
+  const preset = known ? { id: known.id, choices: presetChoices(known, p?.choices && typeof p.choices === "object" ? (p.choices as Record<string, unknown>) : {}) } : null;
   const format = opts.series || row.format === "series" ? "episode" : pick<StudioFormat>(STUDIO_FORMATS, lock.format, "auto");
   const text = row.input.trim();
   return {
@@ -171,8 +174,31 @@ export async function remixSeed(d1: D1Database, slug: string): Promise<RemixSeed
 }
 
 /** `/home?from=` and the cv_from cookie carry a slug; anything else is ignored. */
-export const REMIX_COOKIE = "cv_from";
+export { REMIX_COOKIE } from "./watch-path";
+/** The cookie lasts an hour: long enough to sign up, short enough not to surprise later. */
+export const REMIX_COOKIE_MAX_AGE = 60 * 60;
 export const remixSlug = (v: unknown): string | null => (typeof v === "string" && SHARE_SLUG.test(v) ? v : null);
+
+/** Where "Make one like this" lands: the Create box on Home with the slug (W3). */
+export const remixHome = (slug: string) => `/home?from=${encodeURIComponent(slug)}`;
+
+/** The slug Home prefills from: `?from=` first, then the cookie set by the remix link (it survives sign-up). */
+export function remixFrom(query: unknown, cookie: unknown): string | null {
+  return remixSlug(Array.isArray(query) ? query[0] : query) ?? remixSlug(cookie);
+}
+
+/**
+ * The seed as the Create box gets it for this user: a tier their plan doesn't
+ * unlock falls back to Better, and a preset that isn't on their shelf is
+ * dropped (its settings still fill the box).
+ */
+export function seedForUser(seed: RemixSeed, opts: { tierOk: (t: StudioTier) => boolean; presets: readonly string[] }): RemixSeed {
+  return {
+    ...seed,
+    tier: opts.tierOk(seed.tier) ? seed.tier : "better",
+    preset: seed.preset && opts.presets.includes(seed.preset.id) ? seed.preset : null,
+  };
+}
 
 // ------------------------------------------------------------------ share controls (W2)
 

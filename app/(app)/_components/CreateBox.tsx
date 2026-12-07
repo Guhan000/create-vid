@@ -59,6 +59,7 @@ import {
 } from "@/lib/studio/catalog";
 import { readDefaults } from "@/lib/studio/defaults";
 import type { EngineScriptCheck } from "@/lib/studio/engine-client";
+import type { RemixSeed } from "@/lib/studio/share";
 import { checkScriptAction, createEpisodeAction, rewriteScriptAction } from "../make/actions";
 import { CastMenu, type CastChoice } from "./CastMenu";
 import { OptionMenu } from "./OptionMenu";
@@ -153,23 +154,28 @@ type Ref = { name: string; url: string; key?: string; uploading: boolean };
 
 export const CreateBox = forwardRef<
   CreateBoxHandle,
-  { planId: string | null; /** The Presets chip: show the preset shelf (Home). */ onPresets?: () => void; /** Saved characters for the Cast pill (R3). */ characters?: CastChoice[] }
->(function CreateBox({ planId, onPresets, characters = [] }, ref) {
+  {
+    planId: string | null;
+    /** The Presets chip: show the preset shelf (Home). */ onPresets?: () => void;
+    /** Saved characters for the Cast pill (R3). */ characters?: CastChoice[];
+    /** "Make one like this" (R4 · W3): a shared video's settings, and its idea if shared. */ seed?: RemixSeed | null;
+  }
+>(function CreateBox({ planId, onPresets, characters = [], seed = null }, ref) {
   const reduce = useReducedMotion();
   const router = useRouter();
   const [entry, setEntry] = useState<StudioEntry>("anything");
-  const [mode, setMode] = useState<"idea" | "script">("idea");
-  const [prompt, setPrompt] = useState("");
+  const [mode, setMode] = useState<"idea" | "script">(seed?.idea?.mode ?? "idea");
+  const [prompt, setPrompt] = useState(seed?.idea?.text ?? "");
   const [busy, setBusy] = useState<null | "create" | "check" | "rewrite">(null);
   const [check, setCheck] = useState<EngineScriptCheck | null>(null);
-  const [format, setFormat] = useState<StudioFormat>("auto");
-  const [look, setLook] = useState<StudioLook>("auto");
-  const [length, setLength] = useState<StudioLength>("30");
-  const [aspect, setAspect] = useState<StudioAspect>("9:16");
-  const [tier, setTier] = useState<StudioTier>("better");
-  const [music, setMusic] = useState(true);
-  const [captions, setCaptions] = useState<StudioCaption>("auto");
-  const [visuals, setVisuals] = useState<StudioVisuals>("auto");
+  const [format, setFormat] = useState<StudioFormat>(seed?.format ?? "auto");
+  const [look, setLook] = useState<StudioLook>(seed?.look ?? "auto");
+  const [length, setLength] = useState<StudioLength>(seed?.length ?? "30");
+  const [aspect, setAspect] = useState<StudioAspect>(seed?.aspect ?? "9:16");
+  const [tier, setTier] = useState<StudioTier>(seed?.tier ?? "better");
+  const [music, setMusic] = useState(seed?.music ?? true);
+  const [captions, setCaptions] = useState<StudioCaption>(seed?.captionStyle ?? "auto");
+  const [visuals, setVisuals] = useState<StudioVisuals>(seed?.visuals ?? "auto");
   const [castIds, setCastIds] = useState<string[]>([]);
   const [refs, setRefs] = useState<Ref[]>([]);
   const [drag, setDrag] = useState(false);
@@ -193,13 +199,16 @@ export const CreateBox = forwardRef<
   }));
 
   // Saved defaults from Settings (browser storage), applied once after mount.
+  // A seed from "Make one like this" wins over them.
+  const seeded = Boolean(seed);
   useEffect(() => {
+    if (seeded) return;
     const d = readDefaults();
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time sync from localStorage
     setLength(d.length);
     setAspect(d.aspect);
     setTier(tierUnlocked(d.tier, planId) ? d.tier : "better");
-  }, [planId]);
+  }, [planId, seeded]);
 
   const refsNow = useRef(refs);
   useEffect(() => {

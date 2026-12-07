@@ -7,6 +7,7 @@ import { CaretDown, Check, CircleNotch, ImageSquare, MagicWand, X } from "@phosp
 import { STUDIO_ASPECTS, STUDIO_CAPTIONS, STUDIO_LENGTHS, STUDIO_LOOKS, STUDIO_TIERS, STUDIO_VISUALS, tierUnlocked, type StudioAspect, type StudioCaption, type StudioLength, type StudioLook, type StudioTier, type StudioVisuals } from "@/lib/studio/catalog";
 import type { CreateBrief } from "@/lib/studio/make";
 import type { StudioPreset } from "@/lib/studio/presets";
+import type { RemixSeed } from "@/lib/studio/share";
 import { createEpisodeAction } from "../make/actions";
 import { OptionMenu } from "./OptionMenu";
 import { PresetCover } from "./PresetCard";
@@ -36,15 +37,18 @@ function Pill<T extends string>({ label, value, options, onChange, locked }: { l
  * opens the Plan screen (D9). Only settings the user changes are sent; the
  * server fills the rest from the preset.
  */
-export function PresetSheet({ preset, planId, credits, onClose }: { preset: StudioPreset; planId: string | null; credits: number | null; onClose: () => void }) {
+export function PresetSheet({ preset, planId, credits, seed = null, onClose }: { preset: StudioPreset; planId: string | null; credits: number | null; /** "Make one like this" (R4 · W3): the shared video's chips and settings, and its idea if shared. */ seed?: RemixSeed | null; onClose: () => void }) {
   const router = useRouter();
   const d = preset.defaults;
-  const [text, setText] = useState("");
-  const [chips, setChips] = useState<Record<string, string>>(() => Object.fromEntries(preset.inputs.flatMap((i) => (i.kind === "chips" ? [[i.id, i.default]] : []))));
+  const s = seed?.preset?.id === preset.id ? seed : null;
+  const [text, setText] = useState(s?.idea?.text ?? "");
+  const [chips, setChips] = useState<Record<string, string>>(() => ({ ...Object.fromEntries(preset.inputs.flatMap((i) => (i.kind === "chips" ? [[i.id, i.default]] : []))), ...(s?.preset?.choices ?? {}) }));
   const [photo, setPhoto] = useState<{ url: string; key?: string } | null>(null);
   const [consent, setConsent] = useState(false);
-  const [settings, setSettings] = useState<Settings>({ look: d.look, length: d.length, aspect: d.aspect, tier: tierUnlocked(d.tier, planId) ? d.tier : "better", captionStyle: d.captionStyle, visuals: d.visuals, music: true });
-  const [touched, setTouched] = useState<Partial<Settings>>({});
+  // A seed's settings count as changed, so they are sent and win over the preset's own.
+  const seeded: Settings | null = s ? { look: s.look, length: s.length, aspect: s.aspect, tier: s.tier, captionStyle: s.captionStyle, visuals: s.visuals, music: s.music } : null;
+  const [settings, setSettings] = useState<Settings>(seeded ?? { look: d.look, length: d.length, aspect: d.aspect, tier: tierUnlocked(d.tier, planId) ? d.tier : "better", captionStyle: d.captionStyle, visuals: d.visuals, music: true });
+  const [touched, setTouched] = useState<Partial<Settings>>(seeded ?? {});
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
