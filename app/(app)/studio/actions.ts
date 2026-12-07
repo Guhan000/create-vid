@@ -294,6 +294,15 @@ export async function remakeWithLineAction(id: string, beatId: string, lineIndex
   return renderAction(id, { remake: beatId, keepEdits: true });
 }
 
+/** What re-voicing these lines costs (shown before anything is spent). */
+export async function revoicePriceAction(texts: string[]): Promise<ActionResult<{ credits: number }>> {
+  const s = await session();
+  if (!s) return { ok: false, error: "Sign in again." };
+  if (!Array.isArray(texts) || !texts.length || texts.length > 60) return { ok: false, error: "Pick 1 to 60 lines." };
+  const { revoicePrice } = await import("@/lib/studio/editor");
+  return { ok: true, credits: revoicePrice(texts.map((t) => String(t).slice(0, 1000))) };
+}
+
 /** The narrator voices, with previews (no TTS call to browse). */
 export async function voicesAction(): Promise<ActionResult<{ voices: { id: string; name: string; hint: string; previewUrl: string }[] }>> {
   const s = await session();

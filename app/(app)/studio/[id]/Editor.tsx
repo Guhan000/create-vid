@@ -28,6 +28,9 @@ import { EditorProvider, useEditor, type EditorCtx, type PanelId } from "./conte
 import { Playhead } from "./playhead";
 import { ScenesPanel } from "./ScenesPanel";
 import { TextPanel } from "./TextPanel";
+import { CaptionsPanel } from "./CaptionsPanel";
+import { VoicePanel } from "./VoicePanel";
+import { AudioPanel } from "./AudioPanel";
 import { Timeline, useEditorKeys } from "./Timeline";
 import { useTimeline, type SaveState } from "./useTimeline";
 import { useRun, type RunInfo } from "./useRun";
@@ -54,8 +57,7 @@ const RAIL: { id: PanelId; label: string; icon: typeof FilmStrip }[] = [
   { id: "audio", label: "Audio", icon: MusicNotes },
 ];
 
-/** Panels that later steps fill in register here. */
-const PANELS: Partial<Record<PanelId, React.FC>> = { scenes: ScenesPanel, text: TextPanel };
+const PANELS: Record<PanelId, React.FC> = { scenes: ScenesPanel, text: TextPanel, captions: CaptionsPanel, voice: VoicePanel, audio: AudioPanel };
 
 /** The timeline editor at /studio/[id] (R4 · E3). */
 export function Editor({ initial, balance: startBalance }: { initial: EditorView & { timeline: NonNullable<EditorView["timeline"]> }; balance: number | null }) {
@@ -155,7 +157,7 @@ export function Editor({ initial, balance: startBalance }: { initial: EditorView
             })}
           </nav>
           <aside aria-label={RAIL.find((r) => r.id === panel)?.label} className="w-[340px] flex-none overflow-y-auto border-r border-st-line">
-            {Panel ? <Panel /> : null}
+            <Panel />
           </aside>
           <PreviewArea />
         </div>

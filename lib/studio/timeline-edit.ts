@@ -632,10 +632,40 @@ export function retimeWord(input: Edl, index: number, start: number, end: number
 export const CAPTION_STYLES: EdlCaptionStyle[] = ["word-pop", "phrase", "subtitles", "none"];
 
 export function setCaptions(input: Edl, patch: { style?: EdlCaptionStyle; position?: EdlCaptionPosition; size?: EdlCaptionSize }): Edl {
-  const edl = clone(input);
-  if (patch.style && CAPTION_STYLES.includes(patch.style)) edl.captions.style = patch.style;
+  let edl = clone(input);
+  if (patch.style && CAPTION_STYLES.includes(patch.style)) {
+    if (edl.captions.style === "none" && patch.style !== "none") edl = fillCaptionWords(edl);
+    edl.captions.style = patch.style;
+  }
   if (patch.position && ["bottom", "middle", "top"].includes(patch.position)) edl.captions.position = patch.position;
   if (patch.size && ["s", "m", "l"].includes(patch.size)) edl.captions.size = patch.size;
+  return edl;
+}
+
+/**
+ * Words for narration lines that have none (a video made with captions
+ * off keeps no word times): spread over the line's length by the size of
+ * each word. Close enough to read along; Re-voice gives exact times.
+ */
+export function fillCaptionWords(input: Edl): Edl {
+  const edl = clone(input);
+  const voiced = new Set(edl.captions.words.map((w) => w.line).filter(Boolean));
+  const added: EdlWord[] = [];
+  for (const a of edl.audio) {
+    if (a.kind !== "narration" || !a.text?.trim() || voiced.has(a.id)) continue;
+    const length = Math.min(finite(a.duration) ? a.duration : (a.seconds ?? 0), edl.seconds - a.from);
+    const parts = a.text.trim().split(/\s+/).slice(0, 400);
+    if (!(length > 0.2) || !parts.length) continue;
+    const weight = parts.map((p) => p.length + 1);
+    const total = weight.reduce((x, y) => x + y, 0);
+    let t = a.from;
+    parts.forEach((text, i) => {
+      const d = (length * weight[i]) / total;
+      added.push({ text: text.slice(0, 40), start: r3(t), end: r3(Math.min(edl.seconds, t + d)), line: a.id, ...(a.clipId ? { clipId: a.clipId } : {}) });
+      t += d;
+    });
+  }
+  if (added.length) edl.captions.words = [...edl.captions.words, ...added].sort((x, y) => x.start - y.start);
   return edl;
 }
 

@@ -3,7 +3,7 @@
 // - phrase: up to 5 words, the spoken word on a highlight
 // - subtitles: whole sentences in a box at the bottom, up to two lines
 import { interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
-import type { EdlCaptionStyle, EdlWord } from "../../lib/engine/edl-types";
+import type { EdlCaptionPosition, EdlCaptionSize, EdlCaptionStyle, EdlWord } from "../../lib/engine/edl-types";
 import { BODY_FONT } from "./fonts";
 import { PALETTE } from "./palette";
 
@@ -35,11 +35,28 @@ export function chunkWords(words: EdlWord[], maxWords: number, maxChars = Infini
   });
 }
 
-export const Captions: React.FC<{ style: EdlCaptionStyle; words: EdlWord[] }> = ({ style, words }) => {
+/** R4 · E7: the words still shown (captions can be hidden over a clip). */
+export function visibleWords(words: EdlWord[], hidden?: string[]): EdlWord[] {
+  if (!hidden?.length) return words;
+  const off = new Set(hidden);
+  return words.filter((w) => !w.clipId || !off.has(w.clipId));
+}
+
+/** R4 · E7: where captions sit. "bottom" (or none given) is where R1–R3 put them. */
+export function captionPlacement(style: EdlCaptionStyle, position: EdlCaptionPosition | undefined, portrait: boolean): React.CSSProperties {
+  if (position === "top") return { top: portrait ? "11%" : "8%" };
+  if (position === "middle") return style === "subtitles" ? { top: "44%" } : { top: "40%" };
+  return style === "subtitles" ? { bottom: portrait ? "11%" : "7%" } : { top: portrait ? "60%" : "66%" };
+}
+
+export const CAPTION_SCALE: Record<EdlCaptionSize, number> = { s: 0.8, m: 1, l: 1.2 };
+
+export const Captions: React.FC<{ style: EdlCaptionStyle; words: EdlWord[]; position?: EdlCaptionPosition; size?: EdlCaptionSize; hidden?: string[] }> = ({ style, words: all, position, size, hidden }) => {
   const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
   const t = frame / fps;
-  const unit = Math.min(width, height) / 1080;
+  const unit = (Math.min(width, height) / 1080) * CAPTION_SCALE[size ?? "m"];
+  const words = visibleWords(all, hidden);
   if (style === "none" || !words.length) return null;
   const chunks = style === "word-pop" ? chunkWords(words, 3, 18) : style === "phrase" ? chunkWords(words, 5, 30) : chunkWords(words, 14, 84);
   const chunk = chunks.find((c) => t >= c.start && t < c.end);
@@ -48,7 +65,7 @@ export const Captions: React.FC<{ style: EdlCaptionStyle; words: EdlWord[] }> = 
 
   if (style === "subtitles") {
     return (
-      <div style={{ position: "absolute", left: "8%", right: "8%", bottom: portrait ? "11%" : "7%", display: "flex", justifyContent: "center" }}>
+      <div style={{ position: "absolute", left: "8%", right: "8%", ...captionPlacement(style, position, portrait), display: "flex", justifyContent: "center" }}>
         <div
           style={{
             fontFamily: BODY_FONT,
@@ -73,7 +90,7 @@ export const Captions: React.FC<{ style: EdlCaptionStyle; words: EdlWord[] }> = 
   const pop = spring({ frame: frame - Math.round(chunk.start * fps), fps, config: { damping: 14, stiffness: 220, mass: 0.6 } });
   const scale = style === "word-pop" ? interpolate(pop, [0, 1], [0.82, 1]) : 1;
   return (
-    <div style={{ position: "absolute", left: "6%", right: "6%", top: portrait ? "60%" : "66%", display: "flex", justifyContent: "center" }}>
+    <div style={{ position: "absolute", left: "6%", right: "6%", ...captionPlacement(style, position, portrait), display: "flex", justifyContent: "center" }}>
       <div
         style={{
           fontFamily: BODY_FONT,

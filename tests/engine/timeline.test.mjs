@@ -18,6 +18,8 @@ const EDL = await loadScriptModule("lib/engine/edl.ts");
 const Plan = await loadScriptModule("lib/engine/plan.ts");
 const H = await loadScriptModule("lib/studio/editor-history.ts");
 const F = await loadScriptModule("lib/studio/frames.ts");
+const Cap = await loadScriptModule("remotion/studio/captions.tsx");
+const Ep = await loadScriptModule("remotion/studio/StudioEpisode.tsx");
 
 const U = "user-1";
 const BASE = "https://media.test";
@@ -323,6 +325,45 @@ await test("thumbnails come from Media Transformations; fixtures have none (E-D9
   assert.match(strip[3], /time=4\.9s/, "never past the clip's own end");
   assert.deepEqual(F.filmstrip({ src: "https://media.test/p.png", kind: "image", trimStart: 0, seconds: 3 }, 2), ["https://media.test/p.png", "https://media.test/p.png"]);
   assert.deepEqual(F.filmstrip({ src: "static:x.mp4", kind: "video", trimStart: 0, seconds: 3 }, 2), []);
+});
+
+await test("captions: place and size are drawn; hidden clips show no words; R1–R3 placement unchanged (E7)", () => {
+  assert.deepEqual(Cap.captionPlacement("word-pop", undefined, true), { top: "60%" }, "no position = where R1–R3 drew them");
+  assert.deepEqual(Cap.captionPlacement("subtitles", "bottom", false), { bottom: "7%" });
+  assert.deepEqual(Cap.captionPlacement("phrase", "top", true), { top: "11%" });
+  assert.deepEqual(Cap.captionPlacement("subtitles", "middle", true), { top: "44%" });
+  assert.ok(Cap.CAPTION_SCALE.l > Cap.CAPTION_SCALE.m && Cap.CAPTION_SCALE.m > Cap.CAPTION_SCALE.s);
+  const words = [{ text: "a", start: 0, end: 1, clipId: "b1" }, { text: "b", start: 1, end: 2, clipId: "b2" }, { text: "c", start: 2, end: 3 }];
+  assert.deepEqual(Cap.visibleWords(words, ["b1"]).map((w) => w.text), ["b", "c"]);
+  assert.equal(Cap.visibleWords(words, undefined), words);
+});
+
+await test("fade out: picture and sound fade over the last second only when on (E7)", () => {
+  assert.equal(Ep.endFade({ seconds: 10 }, 9.9), 1);
+  assert.equal(Ep.endFade({ seconds: 10, fadeOut: true }, 5), 1);
+  assert.equal(Ep.endFade({ seconds: 10, fadeOut: true }, 9.5), 0.5);
+  assert.equal(Ep.endFade({ seconds: 10, fadeOut: true }, 10), 0);
+  const on = T.setFadeOut(base(), true);
+  assert.equal(on.fadeOut, true);
+  assert.equal("fadeOut" in T.setFadeOut(on, false), false);
+});
+
+await test("captions turned on for a video made without them: words spread over each narration line (E7)", () => {
+  const off = T.setCaptions(base(), { style: "none" });
+  off.captions.words = [];
+  const on = T.setCaptions(off, { style: "phrase" });
+  valid(on, "after turning captions on");
+  const narr = on.audio.filter((a) => a.kind === "narration" && a.text);
+  assert.ok(narr.length > 0);
+  for (const a of narr) {
+    const ws = on.captions.words.filter((w) => w.line === a.id);
+    assert.equal(ws.map((w) => w.text).join(" "), a.text.trim().split(/\s+/).join(" "));
+    assert.ok(Math.abs(ws[0].start - a.from) < 0.002, "starts with the line");
+    assert.ok(ws.at(-1).end <= Math.min(a.from + a.duration, on.seconds) + 0.002, "ends with the line");
+    for (const w of ws) assert.equal(w.clipId, a.clipId);
+  }
+  const again = T.setCaptions(on, { style: "word-pop" });
+  assert.equal(again.captions.words.length, on.captions.words.length, "a style change with words keeps them");
 });
 
 if (failed) { console.error(`${failed} timeline test(s) failed`); process.exit(1); }

@@ -40,9 +40,11 @@ const Placeholder: React.FC<{ label: string; index: number }> = ({ label, index 
   );
 };
 
-const ClipLayer: React.FC<{ clip: EdlClip; index: number; frames: number; fadeOut: boolean }> = ({ clip, index, frames, fadeOut }) => {
+const ClipLayer: React.FC<{ clip: EdlClip; index: number; frames: number; fadeOut: boolean; ends?: Pick<Edl, "fadeOut" | "seconds"> }> = ({ clip, index, frames, fadeOut, ends }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
+  // R4 · E7: the clip's own sound fades with the video's ending.
+  const volume = ends?.fadeOut && clip.volume ? (f: number) => clip.volume * endFade(ends, clip.from + f / fps) : clip.volume;
   const fadeIn = clip.transitionIn === "fade" ? interpolate(frame, [0, TRANSITION_FRAMES], [1, 0], { extrapolateRight: "clamp" }) : 0;
   const fadeEnd = fadeOut ? interpolate(frame, [frames - TRANSITION_FRAMES, frames], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) : 0;
   const flash = clip.transitionIn === "flash" ? interpolate(frame, [0, 6], [0.85, 0], { extrapolateRight: "clamp" }) : 0;
@@ -52,10 +54,10 @@ const ClipLayer: React.FC<{ clip: EdlClip; index: number; frames: number; fadeOu
         <StillLayer src={clip.src} layer={clip.layer} motion={clip.motion ?? "push-in"} frames={frames} media={media} />
       ) : clip.src && clip.loop && clip.sourceSeconds ? (
         <Loop durationInFrames={Math.max(1, Math.round(clip.sourceSeconds * fps))}>
-          <OffthreadVideo src={media(clip.src)} volume={clip.volume} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+          <OffthreadVideo src={media(clip.src)} volume={volume} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
         </Loop>
       ) : clip.src ? (
-        <OffthreadVideo src={media(clip.src)} startFrom={Math.round(clip.trimStart * fps)} volume={clip.volume} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+        <OffthreadVideo src={media(clip.src)} startFrom={Math.round(clip.trimStart * fps)} volume={volume} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
       ) : (
         <Placeholder label={clip.label ?? clip.id} index={index} />
       )}
@@ -79,6 +81,19 @@ export function musicVolume(edl: Edl, t: number): number {
   return Math.max(0, v * Math.max(0, edge));
 }
 
+/** R4 · E7: with `fadeOut`, picture and sound fade over the last second (1 = no fade). */
+export function endFade(edl: Pick<Edl, "fadeOut" | "seconds">, t: number): number {
+  if (!edl.fadeOut) return 1;
+  return Math.max(0, Math.min(1, (edl.seconds - t) / 1));
+}
+
+const FadeToBlack: React.FC<{ edl: Edl }> = ({ edl }) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const o = 1 - endFade(edl, frame / fps);
+  return o > 0 ? <AbsoluteFill style={{ background: "#000", opacity: o }} /> : null;
+};
+
 export const StudioEpisode: React.FC<StudioEpisodeProps> = ({ edl }) => {
   const { fps } = useVideoConfig();
   const f = (s: number) => Math.round(s * fps);
@@ -90,7 +105,7 @@ export const StudioEpisode: React.FC<StudioEpisodeProps> = ({ edl }) => {
         const fadeOut = Boolean(next && next.transitionIn === "fade" && Math.abs(next.from - (clip.from + clip.seconds)) < 0.01);
         return (
           <Sequence key={clip.id} from={f(clip.from)} durationInFrames={frames} name={`clip ${clip.id}`}>
-            <ClipLayer clip={clip} index={i} frames={frames} fadeOut={fadeOut} />
+            <ClipLayer clip={clip} index={i} frames={frames} fadeOut={fadeOut} ends={edl} />
           </Sequence>
         );
       })}
@@ -120,15 +135,20 @@ export const StudioEpisode: React.FC<StudioEpisodeProps> = ({ edl }) => {
           <Overlay overlay={o} durationFrames={Math.max(1, f(o.until - o.from))} />
         </Sequence>
       ))}
-      <Captions style={edl.captions.style} words={edl.captions.words} />
+      <Captions style={edl.captions.style} words={edl.captions.words} position={edl.captions.position} size={edl.captions.size} hidden={edl.captions.hidden} />
+      {edl.fadeOut ? <FadeToBlack edl={edl} /> : null}
       {edl.audio.map((a) =>
         a.kind === "music" ? (
           <Sequence key={a.id} from={f(a.from)} durationInFrames={Math.max(1, f(a.seconds ?? edl.seconds - a.from))} name="music">
-            <Audio src={media(a.src)} loop={a.loop} volume={(frame) => musicVolume(edl, a.from + frame / fps)} />
+            <Audio src={media(a.src)} loop={a.loop} volume={(frame) => musicVolume(edl, a.from + frame / fps) * endFade(edl, a.from + frame / fps)} />
           </Sequence>
         ) : (
           <Sequence key={a.id} from={f(a.from)} {...(a.seconds ? { durationInFrames: Math.max(1, f(a.seconds)) } : {})} name={`${a.kind} ${a.id}`}>
-            <Audio src={media(a.src)} volume={a.volume} />
+            <Audio
+              src={media(a.src)}
+              {...(a.trimStart ? { startFrom: Math.round(a.trimStart * fps) } : {})}
+              volume={edl.fadeOut ? (frame) => a.volume * endFade(edl, a.from + frame / fps) : a.volume}
+            />
           </Sequence>
         ),
       )}
