@@ -27,6 +27,7 @@ import { btnGhost, btnSecondary, focusRing } from "../../_components/ui";
 import { EditorProvider, useEditor, type EditorCtx, type PanelId } from "./context";
 import { Playhead } from "./playhead";
 import { ScenesPanel } from "./ScenesPanel";
+import { TextPanel } from "./TextPanel";
 import { Timeline, useEditorKeys } from "./Timeline";
 import { useTimeline, type SaveState } from "./useTimeline";
 import { useRun, type RunInfo } from "./useRun";
@@ -54,7 +55,7 @@ const RAIL: { id: PanelId; label: string; icon: typeof FilmStrip }[] = [
 ];
 
 /** Panels that later steps fill in register here. */
-const PANELS: Partial<Record<PanelId, React.FC>> = { scenes: ScenesPanel };
+const PANELS: Partial<Record<PanelId, React.FC>> = { scenes: ScenesPanel, text: TextPanel };
 
 /** The timeline editor at /studio/[id] (R4 · E3). */
 export function Editor({ initial, balance: startBalance }: { initial: EditorView & { timeline: NonNullable<EditorView["timeline"]> }; balance: number | null }) {
