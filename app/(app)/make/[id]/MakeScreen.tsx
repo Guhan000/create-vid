@@ -85,6 +85,7 @@ export function MakeScreen({ initial, balance, lab, presetId = null, series = nu
   const [draft, setDraft] = useState<EpisodePlan | null>(initial.plan);
   const [runHint, setRunHint] = useState<string | undefined>(initial.run?.id);
   const [busy, setBusy] = useState<null | "plan" | "save" | "render" | string>(null);
+  const [keepEdits, setKeepEdits] = useState(true);
   const [error, setError] = useState<{ text: string; billing?: boolean } | null>(null);
   const [photoUrls, setPhotoUrls] = useState<Record<string, string>>({});
   const [confirmReplan, setConfirmReplan] = useState(false);
@@ -179,7 +180,9 @@ export function MakeScreen({ initial, balance, lab, presetId = null, series = nu
     setError(null);
     if (!(await save())) return;
     setBusy(remake ?? "render");
-    const r = await renderAction(ep.id, remake ? { remake } : {});
+    // R4 · E-D3: after timeline edits, a render keeps them unless "Start over from the plan" is picked.
+    const edits = view.timelineEdited ? { keepEdits } : {};
+    const r = await renderAction(ep.id, remake ? { remake, ...edits } : edits);
     if (!r.ok) {
       setBusy(null);
       setError({ text: r.error, billing: Boolean(r.needCredits) });
@@ -362,6 +365,19 @@ export function MakeScreen({ initial, balance, lab, presetId = null, series = nu
                   {renderLabel}
                 </button>
                 {renderNote ? <p className="-mt-1 text-[12.5px] leading-snug text-st-text-3">{renderNote}</p> : null}
+                {view.timelineEdited ? (
+                  <fieldset className="flex flex-col gap-1 text-[13px] text-st-text-2">
+                    <legend className="mb-1 text-[12.5px] text-st-text-3">You edited this video&apos;s timeline</legend>
+                    <label className="flex cursor-pointer items-center gap-2">
+                      <input type="radio" name="keep-edits" checked={keepEdits} onChange={() => setKeepEdits(true)} className="accent-[var(--st-gold)]" />
+                      Keep my timeline edits
+                    </label>
+                    <label className="flex cursor-pointer items-center gap-2">
+                      <input type="radio" name="keep-edits" checked={!keepEdits} onChange={() => setKeepEdits(false)} className="accent-[var(--st-gold)]" />
+                      Start over from the plan
+                    </label>
+                  </fieldset>
+                ) : null}
                 {dirty ? (
                   <div className="flex items-center justify-between gap-2 rounded-xl bg-st-hover px-3 py-2">
                     <span className="text-[12.5px] text-st-text-2">Unsaved changes</span>

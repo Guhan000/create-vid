@@ -11,7 +11,7 @@ import { Composition } from "remotion";
 import { MainVideo } from "./MainVideo";
 import { EDL_FPS, STUDIO_COMPOSITION_ID, type EdlAspect } from "../lib/engine/edl-types";
 import { StudioEpisode, type StudioEpisodeProps } from "./studio/StudioEpisode";
-import { fixtureEdl, stillsEdl, templateEdl } from "./studio/fixture";
+import { fixtureEdl, reshapedEdl, stillsEdl, templateEdl } from "./studio/fixture";
 import { TEMPLATE_IDS } from "../lib/engine/templates";
 
 const studioMetadata = ({ props }: { props: StudioEpisodeProps }) => ({
@@ -116,6 +116,20 @@ export const RemotionRoot: React.FC = () => {
         defaultProps={{ edl: stillsEdl("9:16") }}
         calculateMetadata={studioMetadata}
       />
+      {/* Shape change (R4 · E-D11): 9:16 stills made 16:9, cropped to fill or fitted over a blurred copy. */}
+      {(["crop", "blur"] as const).map((fit) => (
+        <Composition
+          key={fit}
+          id={`StudioReshape-16x9-${fit}`}
+          component={StudioEpisode}
+          fps={EDL_FPS}
+          width={1920}
+          height={1080}
+          durationInFrames={30}
+          defaultProps={{ edl: reshapedEdl("16:9", fit) }}
+          calculateMetadata={studioMetadata}
+        />
+      ))}
       <Composition
         id="StudioTemplates-all-16x9"
         component={StudioEpisode}

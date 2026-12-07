@@ -366,5 +366,34 @@ await test("captions turned on for a video made without them: words spread over 
   assert.equal(again.captions.words.length, on.captions.words.length, "a style change with words keeps them");
 });
 
+await test("shape change: crop or fit over a blurred copy, drawn by the composition (E-D11)", () => {
+  // Fit keeps the whole 9:16 picture centered inside 16:9.
+  assert.deepEqual(Ep.fitBox(1920, 1080, "9:16"), { left: 656, top: 0, width: 608, height: 1080 });
+  assert.deepEqual(Ep.fitBox(1080, 1920, "16:9"), { left: 0, top: 656, width: 1080, height: 608 });
+  assert.deepEqual(Ep.fitBox(1080, 1080, "1:1"), { left: 0, top: 0, width: 1080, height: 1080 });
+  const tall = base();
+  assert.equal(Ep.blurFit(tall), false, "no shape change, no blur");
+  const wideCrop = T.setShape(tall, "16:9");
+  assert.equal(Ep.blurFit(wideCrop), false, "crop is the default");
+  assert.equal(T.cropWarning(wideCrop), true, "cropping 9:16 to 16:9 cuts more than a third");
+  const wideBlur = T.setShape(wideCrop, "16:9", "blur");
+  assert.equal(Ep.blurFit(wideBlur), true);
+  assert.equal(T.cropWarning(wideBlur), false);
+  assert.deepEqual([wideBlur.width, wideBlur.height, wideBlur.source.aspect], [1920, 1080, "9:16"]);
+  assert.equal(T.cropWarning(T.setShape(tall, "4:5")), false, "9:16 to 4:5 cuts under a third");
+  assert.ok(Math.abs(T.cropLoss("9:16", "4:5") - 0.297) < 0.001);
+  assert.equal(T.cropWarning(T.setShape(tall, "1:1")), true, "9:16 to square cuts 44%");
+  assert.equal(T.cropWarning(T.setShape(T.setShape(tall, "4:5"), "9:16")), false, "back to its own shape");
+  valid(wideBlur, "after a shape change");
+});
+
+await test("export price on the client matches what the engine holds (E-D10)", async () => {
+  const TJ = await loadScriptModule("lib/engine/timeline-jobs.ts");
+  const Cat = await loadScriptModule("lib/studio/catalog.ts");
+  for (const edl of [base(), T.setEndCard(base(), false), T.splitClip(base(), 3.3)]) {
+    assert.equal(Math.ceil(Cat.OVERHEAD_CREDITS_PER_SECOND * T.mainSeconds(edl)), TJ.exportCredits(edl));
+  }
+});
+
 if (failed) { console.error(`${failed} timeline test(s) failed`); process.exit(1); }
 console.log("timeline tests passed");

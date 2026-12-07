@@ -3,7 +3,7 @@
 // held last frame. With `media`, clips and audio come from the public folder
 // ("static:studio-fixture/…"); without, beats draw placeholder cards.
 import { buildEdl } from "../../lib/engine/edl";
-import type { Edl, EdlAspect, EdlCaptionStyle } from "../../lib/engine/edl-types";
+import { EDL_SIZES, type Edl, type EdlAspect, type EdlCaptionStyle, type EdlFit } from "../../lib/engine/edl-types";
 import type { EpisodePlan, PlanBeat } from "../../lib/engine/plan";
 import { TEMPLATE_IDS, TEMPLATE_SAMPLES, TEMPLATES, type BoldColor, type PlanTemplate, type TemplateId, type TemplateTheme } from "../../lib/engine/templates";
 
@@ -141,4 +141,11 @@ export function stillsEdl(aspect: EdlAspect = "9:16"): Edl {
   const plan: EpisodePlan = { version: 1, title: "Stills", format: "narrated", look: "cinematic", aspect, language: "en", targetSeconds: 20, tier: "good", captionStyle: "none", cast: [], places: [], beats };
   const stills = Object.fromEntries(beats.map((b) => [b.id, { src: sampleStill(false), ...(b.motion === "parallax" ? { layer: sampleStill(true) } : {}) }]));
   return buildEdl(plan, { clips: {}, stills, narration: {}, voices: {}, sfx: {}, dialogue: {} });
+}
+
+/** R4 · E-D11: the 9:16 stills reshaped in the editor, cropped to fill or fitted over a blurred copy. */
+export function reshapedEdl(to: EdlAspect, fit: EdlFit): Edl {
+  const e = stillsEdl("9:16");
+  const [width, height] = EDL_SIZES[to];
+  return { ...e, source: { aspect: "9:16" }, aspect: to, width, height, fit };
 }

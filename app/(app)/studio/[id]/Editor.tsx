@@ -32,6 +32,7 @@ import { CaptionsPanel } from "./CaptionsPanel";
 import { VoicePanel } from "./VoicePanel";
 import { AudioPanel } from "./AudioPanel";
 import { Timeline, useEditorKeys } from "./Timeline";
+import { ExportButton } from "./ExportButton";
 import { useTimeline, type SaveState } from "./useTimeline";
 import { useRun, type RunInfo } from "./useRun";
 import { editorBeatsAction } from "../actions";
@@ -233,6 +234,9 @@ function TopBar() {
         <button type="button" aria-label="Redo" title="Redo (Shift+Ctrl+Z)" disabled={!tl.canRedo} onClick={tl.redo} className={cn(btnGhost, "size-9 px-0")}>
           <ArrowUUpRight size={18} weight="bold" />
         </button>
+        <span className="ml-1">
+          <ExportButton />
+        </span>
       </div>
     </header>
   );

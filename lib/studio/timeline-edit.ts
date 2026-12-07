@@ -764,6 +764,12 @@ export function setShape(input: Edl, aspect: EdlAspect, fit?: EdlFit): Edl {
   return edl;
 }
 
+/** The seconds Export charges for (E-D10): everything but the end card, as a render. */
+export function mainSeconds(edl: Pick<Edl, "cards" | "seconds">): number {
+  const end = edl.cards.find((c) => c.kind === "end");
+  return r3(Math.max(0, edl.seconds - (end?.seconds ?? 0)));
+}
+
 export function cropWarning(edl: Edl): boolean {
   return (edl.fit ?? "crop") === "crop" && cropLoss(edl.source?.aspect ?? edl.aspect, edl.aspect) > 1 / 3;
 }

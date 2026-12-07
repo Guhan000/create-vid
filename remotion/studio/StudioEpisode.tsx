@@ -3,7 +3,7 @@
 // mix (clip sound, narration, converted voices, effects, music that dips
 // under speech). The Classic MainVideo composition is separate and untouched.
 import { AbsoluteFill, Audio, Freeze, interpolate, Loop, OffthreadVideo, Sequence, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
-import type { Edl, EdlClip } from "../../lib/engine/edl-types";
+import { EDL_SIZES, type Edl, type EdlAspect, type EdlClip } from "../../lib/engine/edl-types";
 import { Captions } from "./captions";
 import { BODY_FONT, DISPLAY_FONT } from "./fonts";
 import { Card, Overlay } from "./overlays";
@@ -40,26 +40,54 @@ const Placeholder: React.FC<{ label: string; index: number }> = ({ label, index 
   );
 };
 
-const ClipLayer: React.FC<{ clip: EdlClip; index: number; frames: number; fadeOut: boolean; ends?: Pick<Edl, "fadeOut" | "seconds"> }> = ({ clip, index, frames, fadeOut, ends }) => {
+/**
+ * R4 · E-D11: the box a clip of `sourceAspect` takes inside a frame when it
+ * is fitted whole (the rest shows a blurred copy). Pixels of the frame.
+ */
+export function fitBox(frameW: number, frameH: number, sourceAspect: EdlAspect): { left: number; top: number; width: number; height: number } {
+  const [sw, sh] = EDL_SIZES[sourceAspect];
+  const scale = Math.min(frameW / sw, frameH / sh);
+  const width = Math.round(sw * scale);
+  const height = Math.round(sh * scale);
+  return { left: Math.round((frameW - width) / 2), top: Math.round((frameH - height) / 2), width, height };
+}
+
+/** Whether clips are fitted over a blurred copy: only when asked and the shape changed. */
+export const blurFit = (edl: Pick<Edl, "fit" | "source" | "aspect">) => edl.fit === "blur" && Boolean(edl.source) && edl.source!.aspect !== edl.aspect;
+
+type Frame = { fadeOut?: boolean; seconds: number; fit?: Edl["fit"]; source?: Edl["source"]; aspect: EdlAspect };
+
+const ClipLayer: React.FC<{ clip: EdlClip; index: number; frames: number; fadeOut: boolean; ends?: Frame }> = ({ clip, index, frames, fadeOut, ends }) => {
   const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
+  const { fps, width, height } = useVideoConfig();
   // R4 · E7: the clip's own sound fades with the video's ending.
   const volume = ends?.fadeOut && clip.volume ? (f: number) => clip.volume * endFade(ends, clip.from + f / fps) : clip.volume;
   const fadeIn = clip.transitionIn === "fade" ? interpolate(frame, [0, TRANSITION_FRAMES], [1, 0], { extrapolateRight: "clamp" }) : 0;
   const fadeEnd = fadeOut ? interpolate(frame, [frames - TRANSITION_FRAMES, frames], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) : 0;
   const flash = clip.transitionIn === "flash" ? interpolate(frame, [0, 6], [0.85, 0], { extrapolateRight: "clamp" }) : 0;
+  const picture = (muted: boolean) =>
+    clip.src && clip.kind === "image" ? (
+      <StillLayer src={clip.src} layer={clip.layer} motion={clip.motion ?? "push-in"} frames={frames} media={media} />
+    ) : clip.src && clip.loop && clip.sourceSeconds ? (
+      <Loop durationInFrames={Math.max(1, Math.round(clip.sourceSeconds * fps))}>
+        <OffthreadVideo src={media(clip.src)} volume={muted ? 0 : volume} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+      </Loop>
+    ) : clip.src ? (
+      <OffthreadVideo src={media(clip.src)} startFrom={Math.round(clip.trimStart * fps)} volume={muted ? 0 : volume} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+    ) : (
+      <Placeholder label={clip.label ?? clip.id} index={index} />
+    );
+  // Fit with a blurred background: a blurred, darkened copy fills the frame; the clip sits whole in its own shape.
+  const box = clip.src && ends && blurFit(ends) ? fitBox(width, height, ends.source!.aspect) : null;
   return (
     <AbsoluteFill>
-      {clip.src && clip.kind === "image" ? (
-        <StillLayer src={clip.src} layer={clip.layer} motion={clip.motion ?? "push-in"} frames={frames} media={media} />
-      ) : clip.src && clip.loop && clip.sourceSeconds ? (
-        <Loop durationInFrames={Math.max(1, Math.round(clip.sourceSeconds * fps))}>
-          <OffthreadVideo src={media(clip.src)} volume={volume} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-        </Loop>
-      ) : clip.src ? (
-        <OffthreadVideo src={media(clip.src)} startFrom={Math.round(clip.trimStart * fps)} volume={volume} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+      {box ? (
+        <>
+          <AbsoluteFill style={{ filter: `blur(${Math.round(Math.min(width, height) / 24)}px) brightness(0.55)`, transform: "scale(1.15)" }}>{picture(true)}</AbsoluteFill>
+          <div style={{ position: "absolute", overflow: "hidden", ...box }}>{picture(false)}</div>
+        </>
       ) : (
-        <Placeholder label={clip.label ?? clip.id} index={index} />
+        picture(false)
       )}
       {flash > 0 ? <AbsoluteFill style={{ background: "#fff", opacity: flash }} /> : null}
       {fadeIn + fadeEnd > 0 ? <AbsoluteFill style={{ background: "#000", opacity: Math.max(fadeIn, fadeEnd) }} /> : null}
@@ -116,7 +144,7 @@ export const StudioEpisode: React.FC<StudioEpisodeProps> = ({ edl }) => {
           return (
             <Sequence key={`${clip.id}-hold`} from={f(clip.from) + frames} durationInFrames={Math.max(1, f(clip.hold!))} name={`hold ${clip.id}`}>
               <Freeze frame={frames - 1}>
-                <ClipLayer clip={{ ...clip, volume: 0, transitionIn: "cut" }} index={edl.clips.indexOf(clip)} frames={frames} fadeOut={false} />
+                <ClipLayer clip={{ ...clip, volume: 0, transitionIn: "cut" }} index={edl.clips.indexOf(clip)} frames={frames} fadeOut={false} ends={edl} />
               </Freeze>
             </Sequence>
           );
