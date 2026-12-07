@@ -20,11 +20,13 @@ import {
 import type { EdlAspect } from "@/lib/engine/edl-types";
 import type { EditorView } from "@/lib/studio/editor";
 import { cropWarning, setShape, setTitle } from "@/lib/studio/timeline-edit";
+import { cn } from "@/lib/utils";
 import { OptionMenu } from "../../_components/OptionMenu";
 import { btnGhost, btnSecondary, focusRing } from "../../_components/ui";
 import { EditorProvider, useEditor, type EditorCtx, type PanelId } from "./context";
 import { Playhead } from "./playhead";
 import { ScenesPanel } from "./ScenesPanel";
+import { Timeline, useEditorKeys } from "./Timeline";
 import { useTimeline, type SaveState } from "./useTimeline";
 
 /** The player and the composition's fonts load in the browser only. */
@@ -80,7 +82,7 @@ export function Editor({ initial, balance: startBalance }: { initial: EditorView
           <div role="alert" className="flex items-center gap-3 border-b border-st-line bg-st-danger/10 px-4 py-2 text-[13.5px]">
             <WarningCircle size={18} weight="fill" className="text-st-danger" />
             <span className="flex-1">Changed elsewhere, reload. Edits made here since the last save won&apos;t be kept.</span>
-            <button type="button" onClick={() => void tl.reload()} className={btnSecondary + " h-8"}>
+            <button type="button" onClick={() => void tl.reload()} className={cn(btnSecondary, "h-8")}>
               Reload
             </button>
           </div>
@@ -88,7 +90,7 @@ export function Editor({ initial, balance: startBalance }: { initial: EditorView
           <div role="status" className="flex items-center gap-3 border-b border-st-line px-4 py-2 text-[13.5px] text-st-text-2">
             <WarningCircle size={16} weight="fill" className="text-st-gold" />
             <span className="flex-1">{tl.notice}</span>
-            <button type="button" onClick={() => tl.setNotice(null)} className={btnGhost + " h-7 px-2 text-[12.5px]"}>
+            <button type="button" onClick={() => tl.setNotice(null)} className={cn(btnGhost, "h-7 px-2 text-[12.5px]")}>
               Dismiss
             </button>
           </div>
@@ -118,9 +120,17 @@ export function Editor({ initial, balance: startBalance }: { initial: EditorView
           </aside>
           <PreviewArea />
         </div>
+        <Timeline />
+        <Keys />
       </div>
     </EditorProvider>
   );
+}
+
+/** Keyboard shortcuts, inside the provider. */
+function Keys() {
+  useEditorKeys(true);
+  return null;
 }
 
 function SaveBadge({ state }: { state: SaveState }) {
@@ -150,7 +160,7 @@ function TopBar() {
   };
   return (
     <header className="flex h-14 flex-none items-center gap-2 border-b border-st-line px-3">
-      <Link href={`/make/${view.episode.id}`} aria-label="Back to the video" className={btnGhost + " size-9 px-0"}>
+      <Link href={`/make/${view.episode.id}`} aria-label="Back to the video" className={cn(btnGhost, "size-9 px-0")}>
         <ArrowLeft size={18} weight="bold" />
       </Link>
       <input
@@ -176,10 +186,10 @@ function TopBar() {
       </OptionMenu>
       <div className="ml-auto flex items-center gap-1">
         <SaveBadge state={tl.state} />
-        <button type="button" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!tl.canUndo} onClick={tl.undo} className={btnGhost + " size-9 px-0"}>
+        <button type="button" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!tl.canUndo} onClick={tl.undo} className={cn(btnGhost, "size-9 px-0")}>
           <ArrowUUpLeft size={18} weight="bold" />
         </button>
-        <button type="button" aria-label="Redo" title="Redo (Shift+Ctrl+Z)" disabled={!tl.canRedo} onClick={tl.redo} className={btnGhost + " size-9 px-0"}>
+        <button type="button" aria-label="Redo" title="Redo (Shift+Ctrl+Z)" disabled={!tl.canRedo} onClick={tl.redo} className={cn(btnGhost, "size-9 px-0")}>
           <ArrowUUpRight size={18} weight="bold" />
         </button>
       </div>
