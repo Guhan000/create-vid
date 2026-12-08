@@ -19,6 +19,8 @@ import { SeriesSetupSheet } from "../../series/SeriesSetupSheet";
 
 /** R3: the series this episode is in, and its Schedule link (next free slot and the series' platforms). */
 export type MakeSeries = { id: string; title: string; number: number; scheduleHref: string | null };
+/** R7: the long video a chapter belongs to (its cut). */
+export type MakeChapterOf = { id: string; title: string; number: number };
 
 const TIER = { good: { label: "Good", icon: Lightning }, better: { label: "Better", icon: StarFour }, best: { label: "Best", icon: Crown } } as const;
 const LOOK_LABEL: Record<string, string> = Object.fromEntries(STUDIO_LOOKS.map((l) => [l.id, l.label]));
@@ -80,7 +82,7 @@ function Planning({ input, error, onRetry }: { input: string; error: string | nu
   );
 }
 
-export function MakeScreen({ initial, balance, lab, presetId = null, series = null }: { initial: MakeView; balance: number | null; lab: boolean; /** R2b: the preset this video started from ("Make another"). */ presetId?: string | null; series?: MakeSeries | null }) {
+export function MakeScreen({ initial, balance, lab, presetId = null, series = null, chapterOf = null }: { initial: MakeView; balance: number | null; lab: boolean; /** R2b: the preset this video started from ("Make another"). */ presetId?: string | null; series?: MakeSeries | null; /** R7: a long video's chapter: back to the long video; no Share, Schedule or series of its own. */ chapterOf?: MakeChapterOf | null }) {
   const router = useRouter();
   const [view, setView] = useState(initial);
   const [draft, setDraft] = useState<EpisodePlan | null>(initial.plan);
@@ -256,9 +258,9 @@ export function MakeScreen({ initial, balance, lab, presetId = null, series = nu
 
   return (
     <div className={`${pageWrap} gap-6`}>
-      <Link href={series ? `/series/${series.id}` : "/home"} className={`${btnGhost} -ml-3 h-9 w-fit px-3 text-[13px]`}>
+      <Link href={chapterOf ? `/make/${chapterOf.id}` : series ? `/series/${series.id}` : "/home"} className={`${btnGhost} -ml-3 h-9 w-fit px-3 text-[13px]`}>
         <ArrowLeft size={15} weight="bold" />
-        {series ? `${series.title} · Episode ${series.number}` : "Home"}
+        {chapterOf ? `${chapterOf.title} · Chapter ${chapterOf.number}` : series ? `${series.title} · Episode ${series.number}` : "Home"}
       </Link>
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-8">
@@ -279,22 +281,29 @@ export function MakeScreen({ initial, balance, lab, presetId = null, series = nu
                   <DownloadSimple size={17} weight="bold" />
                   Download
                 </a>
-                <Link href={series?.scheduleHref ?? `/schedule?video=ep:${ep.id}`} className={`${btnSecondary} flex-1`}>
-                  <CalendarPlus size={17} weight="fill" />
-                  Schedule
-                </Link>
+                {chapterOf ? null : (
+                  <Link href={series?.scheduleHref ?? `/schedule?video=ep:${ep.id}`} className={`${btnSecondary} flex-1`}>
+                    <CalendarPlus size={17} weight="fill" />
+                    Schedule
+                  </Link>
+                )}
                 <Link href={`/studio/${ep.id}`} className={`${btnSecondary} flex-1`}>
                   <PencilSimpleLine size={17} weight="fill" />
                   Open in editor
                 </Link>
-                <ShareButton kind="video" id={ep.id} initial={view.share} wrapClassName="flex-1" className="w-full" />
+                {chapterOf ? null : <ShareButton kind="video" id={ep.id} initial={view.share} wrapClassName="flex-1" className="w-full" />}
                 {presetId ? (
                   <Link href={`/presets?preset=${encodeURIComponent(presetId)}`} className={`${btnGhost} flex-1`}>
                     <MagicWand size={17} weight="fill" />
                     Make another
                   </Link>
                 ) : null}
-                {series ? (
+                {chapterOf ? (
+                  <Link href={`/make/${chapterOf.id}`} className={`${btnGhost} flex-1`}>
+                    <FilmSlate size={17} weight="fill" />
+                    Back to the long video
+                  </Link>
+                ) : series ? (
                   <Link href={`/series/${series.id}`} className={`${btnGhost} flex-1`}>
                     <FilmSlate size={17} weight="fill" />
                     Next episode
