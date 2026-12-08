@@ -194,3 +194,43 @@ export async function planChapterAction(chapterId: string): Promise<LongActionRe
     return fail(err, "Couldn't plan that chapter. Try again.");
   }
 }
+
+// ------------------------------------------------------------- Make all (L5)
+/**
+ * Make all (L-D9): checks the Pro lock, the tier, and that the balance
+ * covers the whole estimate, then the engine makes the chapters not made
+ * yet (2 at a time, each with its own holds) and joins them.
+ */
+export async function makeAllAction(cutId: string): Promise<LongActionResult<{ cutId: string; runId: string }>> {
+  const s = await session();
+  if (!s) return { ok: false, error: "Sign in again." };
+  if (!UUID.test(cutId)) return { ok: false, error: "Video not found." };
+  const [{ filmView, makeAllCheck, startFilm }, { engineConfigured }, store, { newRunId }] = await Promise.all([
+    import("@/lib/studio/long"),
+    import("@/lib/studio/engine-client"),
+    import("@/lib/studio/make-store"),
+    import("@/lib/studio/make"),
+  ]);
+  if (!engineConfigured()) return { ok: false, error: "Video making isn't switched on here yet." };
+  try {
+    const g = await gate(s);
+    if (g.blocked) return { ok: false, error: g.blocked };
+    const film = await filmView(s.d1, s.user.id, cutId);
+    if (!film) return { ok: false, error: "Video not found." };
+    const check = makeAllCheck(film, g.account?.balance ?? 0);
+    if (!check.ok) return check;
+    if (!(await store.claimRender(s.d1, s.user.id, cutId))) return { ok: false, error: "This video is already being made." };
+    const runId = newRunId();
+    try {
+      await startFilm(cutId, s.user.id, runId);
+    } catch (err) {
+      const out = await store.latestOutput(s.d1, s.user.id, cutId);
+      await store.settleStuck(s.d1, s.user.id, cutId, out ? "ready" : "planned");
+      return fail(err, "Couldn't start making the video. Try again.");
+    }
+    revalidatePath(`/make/${cutId}`);
+    return { ok: true, cutId, runId };
+  } catch (err) {
+    return fail(err, "Couldn't start making the video. Try again.");
+  }
+}

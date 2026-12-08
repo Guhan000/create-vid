@@ -9,6 +9,7 @@ import type { Edl } from "@/lib/engine/edl-types";
 import { chapterSeconds, cutSeconds, youtubeChapters } from "@/lib/engine/join";
 import { loadTimeline } from "@/lib/engine/timeline-jobs";
 import { engine, engineConfigured } from "./engine-client";
+import { LONG_TIERS } from "./catalog";
 import { CUT_NUMBER } from "./long-kind";
 import { runOf } from "./make";
 import { parseOutline, type Outline } from "@/lib/engine/outline";
@@ -274,4 +275,23 @@ export async function filmView(d1: D1Database, userId: string, cutId: string, me
   const join = cutCredits(chapters.map((c) => c.seconds), parseCutSettings(cut.script).cards);
   const total = chapters.length && chapters.every((c) => c.credits !== null) ? chapters.reduce((a, c) => a + (c.credits ?? 0), 0) + join : null;
   return { cutId: cut.id, projectId: cut.project_id, title: outline?.title || cut.title, status: cut.status, kind, minutes, tier: cut.tier, outline, chapters, cutCredits: join, total };
+}
+
+/**
+ * Make all (L-D9), checked before anything starts: Good or Better, nothing
+ * being made, every chapter planned, and the balance covers every chapter
+ * not made yet plus the join.
+ */
+export function makeAllCheck(film: Pick<FilmView, "tier" | "status" | "chapters" | "total">, balance: number): { ok: true; credits: number } | { ok: false; error: string; needCredits?: number } {
+  if (!(LONG_TIERS as readonly string[]).includes(film.tier)) return { ok: false, error: "Best isn't offered for long videos. Pick Good or Better." };
+  if (film.status === "rendering") return { ok: false, error: "This video is being made. Wait for it to finish." };
+  if (film.chapters.some((c) => c.status === "rendering")) return { ok: false, error: "A chapter is being made. Wait for it to finish." };
+  if (film.total === null) return { ok: false, error: "Plan every chapter first." };
+  if (balance < film.total) return { ok: false, error: `This needs ${film.total.toLocaleString("en-US")} credits; you have ${balance.toLocaleString("en-US")}.`, needCredits: film.total };
+  return { ok: true, credits: film.total };
+}
+
+/** Starts Make all on the engine for a cut that is claimed (status rendering). */
+export async function startFilm(cutId: string, userId: string, runId: string): Promise<void> {
+  await engine.film(cutId, userId, runId);
 }

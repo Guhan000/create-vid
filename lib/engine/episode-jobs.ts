@@ -54,6 +54,10 @@ export type EngineDeps = {
   frameGrab?: (videoKey: string, atSeconds: number) => string;
   /** R3: the planner model for series memory (an episode's summary, the bible update). Null or missing = code, at $0. */
   planner?: LlmClient | null;
+  /** R7 · L5: starts one chapter's own episode run (instance `ep-<chapter>-<run>`). Missing = Make all can't run here. */
+  startChapter?: (episodeId: string, userId: string, runId: string) => Promise<void>;
+  /** R7 · L5: an episode run's Workflow state ("running", "complete", "errored"…), or null when unknown. */
+  runState?: (episodeId: string, runId: string) => Promise<string | null>;
   now?: () => Date;
   /** Sleep inside a step between status checks (tests pass a fake). */
   wait?: (ms: number) => Promise<void>;

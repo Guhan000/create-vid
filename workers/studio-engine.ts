@@ -33,6 +33,7 @@ import { atlasPlanner } from "../lib/llm/atlas";
 import { mediaFrameUrl } from "../lib/engine/chain";
 import { planAndSaveEpisode, PlanRefused } from "../lib/engine/plan-episode";
 import { FilmRefused, writeOutline } from "../lib/engine/film";
+import { runFilm, type FilmInput } from "../lib/engine/film-run";
 import { seriesDraft } from "../lib/engine/series-memory";
 import { PlanError, type EngineTier } from "../lib/engine/plan";
 import { checkScript, rewriteScript } from "../lib/engine/script-check";
@@ -158,13 +159,25 @@ export function engineDeps(env: Env): EngineDeps {
             : (key: string, at: number) => mediaFrameUrl(env.MEDIA_PUBLIC_BASE_URL, key, at),
         }
       : {}),
+    // R7 · L5: Make all starts each chapter as its own episode run and reads how it went.
+    startChapter: async (episodeId: string, userId: string, runId: string) => {
+      try {
+        await env.STUDIO_EPISODE.create({ id: `ep-${episodeId}-${runId}`, params: { episodeId, userId, runId } });
+      } catch (err) {
+        if (!/already exists/i.test(String(err))) throw err;
+      }
+    },
+    runState: async (episodeId: string, runId: string) => {
+      const st = await (await env.STUDIO_EPISODE.get(`ep-${episodeId}-${runId}`)).status();
+      return typeof st.status === "string" ? st.status : null;
+    },
     // No cap set = $0 of live spend allowed (safe default).
     maxUsdPerDay: Number.isFinite(cap) && cap >= 0 ? cap : 0,
   };
 }
 
 /** Every payload the one Workflow takes: an episode render, a character job, an export, and (R7) a cut. */
-type WorkflowInput = EpisodeInput | CharacterJobInput | ExportInput | CutInput;
+type WorkflowInput = EpisodeInput | CharacterJobInput | ExportInput | CutInput | FilmInput;
 
 export class StudioEpisodeWorkflow extends WorkflowEntrypoint<Env, WorkflowInput> {
   async run(event: WorkflowEvent<WorkflowInput>, step: WorkflowStep) {
@@ -178,6 +191,8 @@ export class StudioEpisodeWorkflow extends WorkflowEntrypoint<Env, WorkflowInput
     if ("kind" in payload && payload.kind === "export") return runExport(steps, engineDeps(this.env), payload);
     // R7 · L2: a long video's chapters (or a season's episodes) joined into the cut.
     if ("kind" in payload && payload.kind === "cut") return runCut(steps, engineDeps(this.env), payload);
+    // R7 · L5: Make all: the chapters not made yet, 2 at a time, then the join.
+    if ("kind" in payload && payload.kind === "film") return runFilm(steps, engineDeps(this.env), payload);
     return runEpisode(steps, engineDeps(this.env), payload as EpisodeInput);
   }
 }
@@ -279,6 +294,20 @@ export default {
       const id = `ep-${body.episodeId}-${runId}`;
       try {
         await env.STUDIO_EPISODE.create({ id, params: { kind: "cut", episodeId: body.episodeId, userId: body.userId, runId } });
+      } catch (err) {
+        if (!/already exists/i.test(String(err))) throw err;
+      }
+      return Response.json({ instanceId: id, runId });
+    }
+    if (request.method === "POST" && url.pathname === "/films/start") {
+      const body = (await request.json().catch(() => ({}))) as Partial<FilmInput>;
+      const runId = body.runId ?? `f${crypto.randomUUID().slice(0, 7)}`;
+      if (!body.episodeId || !UUID.test(body.episodeId) || !body.userId || !RUN.test(runId)) {
+        return Response.json({ error: "episodeId (the cut, uuid), userId and an optional runId (a-z0-9-, ≤16) are required" }, { status: 400 });
+      }
+      const id = `ep-${body.episodeId}-${runId}`;
+      try {
+        await env.STUDIO_EPISODE.create({ id, params: { kind: "film", episodeId: body.episodeId, userId: body.userId, runId } });
       } catch (err) {
         if (!/already exists/i.test(String(err))) throw err;
       }

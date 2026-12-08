@@ -129,20 +129,27 @@ try {
     for (const stmt of readFileSync(`db/migrations/${file}`, "utf8").split("--> statement-breakpoint")) if (stmt.trim()) await d1.prepare(stmt).run();
   }
   const run = (sql, ...a) => d1.prepare(sql).bind(...a).run();
+  // Ids show up in video URLs; one with "777" or "4321" in it would read as a leak of the private numbers below.
+  const uuid = () => {
+    for (;;) {
+      const id = crypto.randomUUID();
+      if (!id.includes("777") && !id.includes("4321")) return id;
+    }
+  };
   let n = 0;
   async function newUser() {
-    const id = crypto.randomUUID();
+    const id = uuid();
     await run("insert into user (id, email) values (?, ?)", id, `owner${++n}${EMAIL_DOMAIN}`);
     await run("insert into credit_accounts (user_id, balance) values (?, ?)", id, 4321);
     return id;
   }
   async function project(U, { format = "clip", title = "", styleLock = {} } = {}) {
-    const id = crypto.randomUUID();
+    const id = uuid();
     await run("insert into studio_projects (id, user_id, format, title, style_lock) values (?, ?, ?, ?, ?)", id, U, format, title, JSON.stringify(styleLock));
     return id;
   }
   async function episode(U, P, { number = 1, title = "Night Shift", output = true, input = SECRET, over = {} } = {}) {
-    const id = crypto.randomUUID();
+    const id = uuid();
     const o = { tier: "better", look: "cinematic", aspect: "9:16", caption_style: "word-pop", target_seconds: 30, input_mode: "idea", ...over };
     await run(
       "insert into studio_episodes (id, user_id, project_id, number, title, input, input_mode, target_seconds, tier, look, aspect, caption_style, status, estimate_credits) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ready', 777)",

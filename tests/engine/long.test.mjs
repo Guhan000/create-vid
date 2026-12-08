@@ -39,6 +39,7 @@ const F = await loadScriptModule("lib/engine/film.ts");
 const PE = await loadScriptModule("lib/engine/plan-episode.ts");
 const CT = await loadScriptModule("lib/engine/clip-types.ts");
 const G = await loadScriptModule("lib/llm/gemini.ts");
+const FR = await loadScriptModule("lib/engine/film-run.ts");
 
 const MEDIA = "https://media.example.test";
 const FX = "https://media.example.test/fx";
@@ -587,6 +588,117 @@ try {
     // A saved character keeps its own library pictures.
     const locked = O.lockToChapters({ ...second, cast: [{ ...second.cast[0], refs: undefined, savedId: "s1" }] }, [first]);
     assert.equal(locked.cast[0].refs, undefined);
+  });
+
+  // ------------------------------------------------------------------ L5
+  /** A long video with its outline written and every chapter planned (mock planner, $0). */
+  async function plannedFilm(U, brief = {}) {
+    const cutId = await longVideo(U, brief);
+    await F.writeOutline({ d1, llm: null }, { cutId, userId: U });
+    const { project_id: projectId } = await one("select project_id from studio_episodes where id = ?", cutId);
+    const ids = (await d1.prepare("select id from studio_episodes where project_id = ? and kind = 'chapter' order by number").bind(projectId).all()).results.map((r) => r.id);
+    for (const id of ids) await PE.planAndSaveEpisode({ d1, llm: null, mediaBaseUrl: MEDIA }, { episodeId: id, userId: U });
+    return { cutId, projectId, ids };
+  }
+  /**
+   * Engine deps for Make all: a started chapter runs when the Workflow next
+   * sleeps (like a real one running beside it). `batches` lists the chapters
+   * that ran together; `fail` makes a chapter's run end without its video.
+   */
+  function filmDeps(over = {}, fail = new Set()) {
+    const queue = [];
+    const batches = [];
+    const base = deps(over);
+    const step = {
+      async do(name, fn) { return JSON.parse(JSON.stringify(await fn())); },
+      async sleep(name, s) {
+        clock += s * 1000;
+        const now = queue.splice(0);
+        if (now.length) batches.push(now.map((q) => q.episodeId));
+        for (const q of now) {
+          if (fail.has(q.episodeId)) {
+            await run("update studio_episodes set status = 'failed' where id = ?", q.episodeId);
+            continue;
+          }
+          const out = await E.runEpisode(fakeStep(), base, q);
+          assert.equal(out.status, "ready", out.message);
+        }
+      },
+    };
+    base.startChapter = async (episodeId, userId, runId) => { queue.push({ episodeId, userId, runId }); };
+    return { deps: base, step, batches };
+  }
+
+  await test("L5 Make all (mock): the first chapter alone, then 2 at a time, each with its own holds; then the join", async () => {
+    const U = await newUser(400_000);
+    const { cutId, ids } = await plannedFilm(U, { longMinutes: 5 });
+    assert.equal(ids.length, 5);
+    const film = await L.filmView(d1, U, cutId);
+    assert.ok(film.total > film.cutCredits, "the total covers every chapter and the join");
+    assert.ok(await MS.claimRender(d1, U, cutId));
+    const before = await balance(U);
+    const { deps: fd, step, batches } = filmDeps();
+    const out = await FR.runFilm(step, fd, { kind: "film", episodeId: cutId, userId: U, runId: "f1" });
+    assert.equal(out.status, "ready", out.message);
+    assert.deepEqual(batches, [[ids[0]], [ids[1], ids[2]], [ids[3], ids[4]]]);
+    for (const id of ids) {
+      assert.equal((await one("select status from studio_episodes where id = ?", id)).status, "ready");
+      assert.ok(await one("select 1 as x from renders where id = ? and kind = 'episode'", `${id}:f1:assembly`), "each chapter has its own run and holds");
+    }
+    const cut = await one("select status, target_seconds from studio_episodes where id = ?", cutId);
+    assert.equal(cut.status, "ready");
+    const state = await L.cutState(d1, U, cutId);
+    assert.ok(state.output, "the joined video");
+    assert.ok(state.youtube, "5 chapters: the YouTube list");
+    assert.ok(before - (await balance(U)) > 0);
+    // Make all again with everything made: only the join runs.
+    assert.ok(await MS.claimRender(d1, U, cutId));
+    const again = filmDeps();
+    const out2 = await FR.runFilm(again.step, again.deps, { kind: "film", episodeId: cutId, userId: U, runId: "f2" });
+    assert.equal(out2.status, "ready", out2.message);
+    assert.deepEqual(again.batches, []);
+  });
+
+  await test("L5 Make all: a chapter that fails stops new starts, the others are kept; Make all again makes only what's missing", async () => {
+    const U = await newUser(400_000);
+    const { cutId, ids } = await plannedFilm(U, { longMinutes: 5 });
+    assert.ok(await MS.claimRender(d1, U, cutId));
+    const first = filmDeps({}, new Set([ids[1]]));
+    const out = await FR.runFilm(first.step, first.deps, { kind: "film", episodeId: cutId, userId: U, runId: "f1" });
+    assert.equal(out.status, "failed");
+    assert.match(out.message, /Chapter 2 wasn't made/);
+    assert.deepEqual(first.batches, [[ids[0]], [ids[1], ids[2]]], "chapter 3 was already running and is kept; 4 and 5 never start");
+    const statuses = async () => (await d1.prepare("select status from studio_episodes where id in (?, ?, ?, ?, ?)").bind(...ids).all()).results.length;
+    assert.equal(await statuses(), 5);
+    assert.equal((await one("select status from studio_episodes where id = ?", ids[2])).status, "ready");
+    assert.equal((await one("select status from studio_episodes where id = ?", ids[3])).status, "planned");
+    assert.equal((await one("select status from studio_episodes where id = ?", cutId)).status, "planned", "the cut goes back");
+    // Again: chapters 2, 4 and 5 only (two made, so 2 at a time from the start).
+    await run("update studio_episodes set status = 'planned' where id = ?", ids[1]);
+    assert.ok(await MS.claimRender(d1, U, cutId));
+    const second = filmDeps();
+    const out2 = await FR.runFilm(second.step, second.deps, { kind: "film", episodeId: cutId, userId: U, runId: "f2" });
+    assert.equal(out2.status, "ready", out2.message);
+    assert.deepEqual(second.batches, [[ids[1], ids[3]], [ids[4]]]);
+  });
+
+  await test("L5 Make all: refused before anything starts when a chapter isn't planned; the balance must cover the whole estimate", async () => {
+    const U = await newUser(10);
+    const cutId = await longVideo(U);
+    await F.writeOutline({ d1, llm: null }, { cutId, userId: U });
+    assert.ok(await MS.claimRender(d1, U, cutId));
+    const fd = filmDeps();
+    const out = await FR.runFilm(fd.step, fd.deps, { kind: "film", episodeId: cutId, userId: U, runId: "f1" });
+    assert.deepEqual([out.status, out.message], ["failed", "Plan chapter 1 first."]);
+    assert.equal((await one("select status from studio_episodes where id = ?", cutId)).status, "planned");
+    // The app's check (L-D9).
+    const { ids } = await plannedFilm(U);
+    const film = await L.filmView(d1, U, (await one("select id from studio_episodes where project_id = (select project_id from studio_episodes where id = ?) and kind = 'cut'", ids[0])).id);
+    assert.deepEqual(L.makeAllCheck(film, 10), { ok: false, error: `This needs ${film.total.toLocaleString("en-US")} credits; you have 10.`, needCredits: film.total });
+    assert.deepEqual(L.makeAllCheck(film, film.total), { ok: true, credits: film.total });
+    assert.deepEqual(L.makeAllCheck({ ...film, total: null }, 1e9), { ok: false, error: "Plan every chapter first." });
+    assert.deepEqual(L.makeAllCheck({ ...film, chapters: film.chapters.map((c, i) => (i ? c : { ...c, status: "rendering" })) }, 1e9), { ok: false, error: "A chapter is being made. Wait for it to finish." });
+    assert.deepEqual(L.makeAllCheck({ ...film, tier: "best" }, 1e9), { ok: false, error: "Best isn't offered for long videos. Pick Good or Better." });
   });
 } finally {
   await proxy.dispose();
