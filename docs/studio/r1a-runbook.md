@@ -10,7 +10,7 @@ Do these once, in order. Each step is safe to repeat.
 
 | # | What | Command or place |
 |---|---|---|
-| 1 | Dev D1 migrations (0004 = engine tables, 0005 = saved characters and series, R3) | `npm run studio:db:migrate:dev` |
+| 1 | Dev D1 migrations (0004 = engine tables, 0005 = saved characters and series, R3; 0006 = editor and sharing, R4; 0007 = long videos, R7) | `npm run studio:db:migrate:dev` |
 | 2 | Mock fixtures in R2 (5 small files) | See §1.1 |
 | 3 | Engine secrets | See §1.2 |
 | 4 | App env in `.env.local`, then restart `next dev` | `STUDIO_ENGINE_URL`, `STUDIO_ENGINE_TOKEN`, `STUDIO_LAB_EMAILS` (§1.3) |
@@ -115,6 +115,29 @@ To turn it on, replace the `to-confirm/background-removal` id with the confirmed
 - No new engine settings. Redeploy the engine (§2) so it has the character job, `POST /series/draft` and the `series memory` step. With `PLANNER_MODE` not `live`, the bible, episode summaries and bible updates are written in code ($0).
 - No Remotion change in R3: the "Previously on" card is the existing title template.
 
+### Long videos (R7)
+
+- Migration `0007_r7_long.sql` adds two columns only (`studio_episodes.kind`, `studio_projects.outline`): run `npm run studio:db:migrate:dev` (it applies 0005, 0006 and 0007 if they are missing).
+- **The long render function** (once; it doesn't touch Classic's function or site). Videos over 3 minutes render on a function with a 900 s timeout and a bigger disk:
+  ```
+  npx remotion lambda functions deploy --memory=3008 --disk=10240 --timeout=900 --region=us-east-1
+  npx remotion lambda functions ls --region=us-east-1   # copy the new name (…-disk10240mb-900sec)
+  ```
+- **`REMOTION_LONG_FUNCTION_NAME`**: pass that name on every engine deploy (don't edit the wrangler config):
+  ```
+  WRANGLER_BUILD_PLATFORM=node WRANGLER_BUILD_CONDITIONS=workerd npx wrangler deploy -c wrangler.studio-engine-dev.jsonc \
+    --var PROVIDER_MODE:live --var PLANNER_MODE:live --var ASSEMBLY_MODE:lambda \
+    --var REMOTION_SERVE_URL:<creatvid-studio-dev serve url> --var PROVIDER_MAX_USD_PER_DAY:20 \
+    --var REMOTION_LONG_FUNCTION_NAME:<long function name>
+  ```
+  Without it, a cut over 3 minutes is refused before any credits are held ("Videos over 3 minutes need the long render function…"). Mock assembly doesn't need it.
+- **Studio Remotion site**: R7 changed `remotion/studio/StudioEpisode.tsx` (music crossfades between chapters). Update the Studio site only (§1.4), never `creat-vid`:
+  ```
+  npx remotion lambda sites create remotion/index.tsx --site-name creatvid-studio-dev --region us-east-1
+  ```
+- **Spend cap for a live long test**: a 3-minute story film on Good is about 180 s of clips plus voices and music, more than the default cap allows in a day. Raise it for the test deploy only, for example `--var PROVIDER_MAX_USD_PER_DAY:60`, then deploy again with `20` afterwards. A 3-minute explainer (stills and graphics) and a season cut (assembly only) fit under 20.
+- Long videos need the Pro plan or higher (lab accounts are exempt). Best isn't offered at long lengths.
+
 ## 3. Checks
 
 ### 3.1 Smoke (in your terminal; keys from the shell, never printed)
@@ -158,6 +181,21 @@ node scripts/studio/provider-smoke.mjs --yes --only=atlas,image,tasks   # video 
 | 8 | Turn on "Previously on…", write episode 3 | The video starts with a 3 s "Previously on <series>" card |
 | 9 | After episode 2 is ready | Its summary shows on the Episodes tab; Bible tab version went up, plot so far has "Episode 2: …" |
 | 10 | **Schedule** on a ready episode | Composer opens at the next release slot, in the series' time zone, with its platforms picked (if connected) |
+
+### 3.2c Long videos (R7, mock first)
+
+| # | Do | Expect |
+|---|---|---|
+| 1 | Home · Explainer · Length **3–10 min** · 3 minutes · Good · Generate | The long video page writes an outline: 3 chapters, 45-150 s each, adding up to 3 minutes; each chapter is planned in turn |
+| 2 | Edit a chapter's summary, **Save outline** | Only that chapter is planned again; the others keep their plans |
+| 3 | **Make all** | Price and balance shown first; chapter 1 is made alone, then 2 at a time; then the chapters are joined into one video |
+| 4 | The finished video | One end card; a chapter card at each chapter's start; music crosses between chapters; YouTube chapters list starts at 0:00 |
+| 5 | Open a chapter, change it, **Update video**, then **Back to the long video** | **Put together again** shows its price; it joins the new chapter in, and the old file stays until the new one is ready |
+| 6 | Home · Long film · 3 minutes · Good | Same flow; the cast keeps its look and voice in every chapter |
+| 7 | A series with 2+ ready episodes → **Make the season cut** | One video of the episodes in order, cards say "Episode N"; charged at the assembly rate only |
+| 8 | Share the cut, open the watch link signed out | Plays the whole video; a chapter can't be shared on its own |
+| 9 | Library, Schedule | The cut shows as the project's video; chapters are not listed |
+| 10 | An account below Pro | The 3–10 min length is locked with "Pro plan or higher" |
 
 ### 3.3 The 5 test prompts
 

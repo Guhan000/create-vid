@@ -700,6 +700,38 @@ try {
     assert.deepEqual(L.makeAllCheck({ ...film, chapters: film.chapters.map((c, i) => (i ? c : { ...c, status: "rendering" })) }, 1e9), { ok: false, error: "A chapter is being made. Wait for it to finish." });
     assert.deepEqual(L.makeAllCheck({ ...film, tier: "best" }, 1e9), { ok: false, error: "Best isn't offered for long videos. Pick Good or Better." });
   });
+  // ------------------------------------------------------------------ L7
+  await test("L7 Put together again: a chapter remade after the cut is joined in; the old video stays until the new one is ready", async () => {
+    const U = await newUser(50_000);
+    const { project, ids } = await madeProject(U, "longform", ["chapter", "chapter"]);
+    const cut = await addCut(U, project);
+    await run("update studio_episodes set status = 'rendering' where id = ?", cut);
+    const first = await CUT.runCut(fakeStep(), deps(), { kind: "cut", episodeId: cut, userId: U, runId: "j1" });
+    assert.equal(first.status, "ready", first.message);
+    const firstSeconds = (await edlOf(U, cut)).seconds;
+    // Chapter 2 is edited (a third beat) and is being made again: the cut can't be put together yet.
+    await run(
+      "update studio_episodes set plan = ?, status = 'rendering' where id = ?",
+      JSON.stringify(plan("Part 2", [aiBeat("b1"), aiBeat("b2"), aiBeat("b3")])), ids[1],
+    );
+    const early = await CUT.joinPreview(d1, cut, U);
+    assert.deepEqual([early.ok, early.message], [false, "Chapter 2 isn't made yet."]);
+    assert.equal((await L.cutState(d1, U, cut)).output.runId, "j1", "the old video still plays");
+    // Chapter 2 is made again; Put together again joins the new version.
+    const remade = await E.runEpisode(fakeStep(), deps(), { episodeId: ids[1], userId: U, runId: "r9" });
+    assert.equal(remade.status, "ready", remade.message);
+    const preview = await CUT.joinPreview(d1, cut, U);
+    assert.equal(preview.ok, true, preview.message);
+    assert.ok(preview.edl.seconds > firstSeconds, "the longer chapter is in the join");
+    await run("update studio_episodes set status = 'rendering' where id = ?", cut);
+    const before = await balance(U);
+    const second = await CUT.runCut(fakeStep(), deps(), { kind: "cut", episodeId: cut, userId: U, runId: "j2" });
+    assert.equal(second.status, "ready", second.message);
+    assert.equal(before - (await balance(U)), preview.credits, "one assembly hold, settled");
+    assert.ok((await edlOf(U, cut)).seconds > firstSeconds);
+    assert.equal((await one("select status from renders where id = ?", `${cut}:j1:assembly`)).status, "succeeded", "the old render row is kept");
+    assert.equal((await L.cutState(d1, U, cut)).output.runId, "j2", "the page plays the new video");
+  });
 } finally {
   await proxy.dispose();
 }

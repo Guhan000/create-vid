@@ -1,4 +1,5 @@
-In progress: L7 since 2026-12-08 19:13 UTC
+In progress: L7 (npm run build) since 2026-12-08 19:19 UTC
+
 
 # Studio R7: progress log
 
@@ -15,6 +16,7 @@ Branch: `studio-r7` (from `revamp-v1`). Nothing is merged or deployed by the run
 | L4 | done | a33be36 | Planning a long video. Create box: **3–10 min** (locked below Pro with "Pro plan or higher") opens a minutes pill (3, 5 or 10); at that length Format offers Auto, Explainer, Narrated, Drama and Long film, Model offers Good and Better (Good first), a long explainer starts on Graphics & stock. `checkBrief`: Pro and above on the server (`longOk`), those formats, Best refused, minutes 3/5/10; presets stay short. `rowsForBrief`: a `longform` project (`style_lock.long`, story film on Auto = `visuals: "mixed"`) and its cut (number 0). `lib/engine/outline.ts`: the outline pass (story film or explainer shape, schema in the system message, code outline in mock at $0, a pasted script split in code), chapter counts and lengths (L-D3), the bible from the outline, each chapter's brief, context and rule. `lib/engine/film.ts` + `POST /films/outline`: writes the outline, the chapter rows (kept, planned again or removed after an edit), the bible and the music mood. `planAndSaveEpisode`: a chapter gets the bible, the outline and the chapter before's ending; look, cast and narrator locked to earlier chapters (and their pictures and voices reused when it's made). Clip types: `mixed` (stills and AI video). Make page: a long video shows its outline and plans each chapter in order. Tests in `tests/engine/long.test.mjs` |
 | L5 | done | 5895bd2 | Make all. `lib/engine/film-run.ts` (`runFilm`, Workflow payload `kind: "film"`, `POST /films/start`, instance `ep-<cut>-<run>`): the chapters not made yet, each its own episode run (`ep-<chapter>-<run>`, its own holds), the first alone while none is made, then 2 at a time, D1 read between 60 s sleeps; a chapter that fails stops new starts and the others are kept; then the join (L2). Engine deps `startChapter` and `runState` (the Worker's Workflow binding). App: `makeAllCheck` (Good or Better, nothing being made, every chapter planned, the balance covers every chapter not made plus the join: "This needs N credits; you have M.") and `makeAllAction` (Pro lock, claim, start, put back on failure). Tests in `tests/engine/long.test.mjs` (order and batches, resume after a failure, refusals) |
 | L6 | done | f316b08 | The long video's page (`/make/<cut>` for a `longform` project, `LongScreen.tsx`): kind and minutes, title and logline; one row per chapter (number, title, summary, length, clip-mix chips, credits, status, Open); **Edit outline** (rename the video and chapters, change a summary or a length, add or remove a chapter within 3-8, **Write the outline again**), then the changed chapters are planned again in order; **Make all** with the total and the balance ("Get credits" when short); live progress per chapter, then "Putting it together"; the result through `CutResult` (video, Download, Share, Schedule, YouTube chapters with Copy) and **Put together again**. A chapter's own Make page goes back to its long video and has no Share, Schedule or series buttons of its own |
+| L7 | done | L7HASH | Tests and runbook. New test: Put together again after a chapter is made again (refused while the chapter is being made, the old video plays until the new join is ready, one assembly hold, the page then plays the new video). The plan's other L7 tests were written with their steps (migration, schema and snapshot in `tests/db/schema.test.mjs`; the rest in `tests/engine/long.test.mjs`). `docs/studio/r1a-runbook.md`: migrations 0006 and 0007 in the setup table, **Long videos (R7)** (the long function, `REMOTION_LONG_FUNCTION_NAME` on the engine deploy, the Studio site, the spend cap for a live long test, the Pro lock) and **§3.2c** checks. `npm run build`: BUILDNOTE |
 
 ## Decisions made in the run
 
@@ -49,6 +51,8 @@ Branch: `studio-r7` (from `revamp-v1`). Nothing is merged or deployed by the run
 - **L6 which button shows:** **Make all** while there is no video yet, or a chapter changed since the video was made (that chapter is no longer made). **Put together again** sits with the result once every chapter is made (after editing a chapter's timeline or clips and making it again).
 - **L6 progress:** the chapter rows refresh every 5 s while it is being made ("Making the chapters: N of M made", then "Putting it together"); the page can be left and opened again.
 - **L6 a chapter's own page:** back to the long video; no Share, Schedule or Make it a series there, since the long video is what's shared and scheduled (L1).
+- **L7 `REMOTION_LONG_FUNCTION_NAME`:** passed with `--var` on the engine deploy, like `REMOTION_SERVE_URL`; the wrangler config isn't edited by the run.
+- **L7 the spend cap:** the runbook suggests `PROVIDER_MAX_USD_PER_DAY:60` for one live 3-minute story film on Good, and 20 again afterwards. Explainers and season cuts fit under 20.
 
 ## Things the owner must do
 
@@ -60,3 +64,124 @@ Branch: `studio-r7` (from `revamp-v1`). Nothing is merged or deployed by the run
 
 - A character who first appears in two chapters made at the same time can get two different pictures. The first chapter is made alone first, which covers the main cast.
 - "Make one like this" from a long video opens the Create box at 3–10 min with 3 minutes (the minutes aren't carried).
+
+## Verification checklist (owner)
+
+Everything below is for **dev** only. Nothing here touches `main`, Supabase, Classic's Remotion site (`creat-vid`) or Classic's render function.
+
+### 1. Get the branch
+
+After you merge `studio-r7` into `revamp-v1`:
+
+```bash
+git checkout revamp-v1
+```
+
+```bash
+git pull origin revamp-v1
+```
+
+```bash
+npm install
+```
+
+Optional local checks (all mock, $0):
+
+```bash
+npx tsc --noEmit -p .
+```
+
+```bash
+npm run test:studio-engine
+```
+
+```bash
+npm run test:studio-providers
+```
+
+```bash
+npm run test:studio-db
+```
+
+### 2. Migrations 0005, 0006, 0007 on dev D1
+
+See which are still missing, apply them, then check the two new columns:
+
+```bash
+npx wrangler d1 migrations list creatvid-dev --remote --config wrangler.studio-dev.jsonc
+```
+
+```bash
+npx wrangler d1 migrations apply creatvid-dev --remote --config wrangler.studio-dev.jsonc
+```
+
+```bash
+npx wrangler d1 execute creatvid-dev --remote --config wrangler.studio-dev.jsonc --command "SELECT name FROM pragma_table_info('studio_episodes') WHERE name = 'kind' UNION ALL SELECT name FROM pragma_table_info('studio_projects') WHERE name = 'outline'"
+```
+
+The last one prints `kind` and `outline`. (`npm run studio:db:migrate:dev` is the same `apply` command.)
+
+### 3. The long render function (once)
+
+```bash
+npx remotion lambda functions deploy --memory=3008 --disk=10240 --timeout=900 --region=us-east-1
+```
+
+```bash
+npx remotion lambda functions ls --region=us-east-1
+```
+
+Copy the new function's name (it ends in `-disk10240mb-900sec`). Classic's function and the shared 240 s function are untouched.
+
+### 4. The Studio Remotion site (`creatvid-studio-dev` only)
+
+```bash
+npx remotion lambda sites create remotion/index.tsx --site-name creatvid-studio-dev --region us-east-1
+```
+
+```bash
+npx remotion lambda sites ls --region us-east-1
+```
+
+Never `--site-name creat-vid`, and never `npm run remotion:lambda:deploy-site`.
+
+### 5. Redeploy the engine with `REMOTION_LONG_FUNCTION_NAME`
+
+All mock first (the config's defaults; $0):
+
+```bash
+WRANGLER_BUILD_PLATFORM=node WRANGLER_BUILD_CONDITIONS=workerd npx wrangler deploy -c wrangler.studio-engine-dev.jsonc --var REMOTION_LONG_FUNCTION_NAME:<long function name>
+```
+
+Live, when budget allows (a live long story film needs a higher cap for that day; put it back to 20 afterwards):
+
+```bash
+WRANGLER_BUILD_PLATFORM=node WRANGLER_BUILD_CONDITIONS=workerd npx wrangler deploy -c wrangler.studio-engine-dev.jsonc --var PROVIDER_MODE:live --var PLANNER_MODE:live --var ASSEMBLY_MODE:lambda --var REMOTION_SERVE_URL:<creatvid-studio-dev serve url> --var REMOTION_LONG_FUNCTION_NAME:<long function name> --var PROVIDER_MAX_USD_PER_DAY:60
+```
+
+Restart `next dev` after `npm install` so the app has the new code.
+
+### 6. Mock checks ($0, signed in with a Pro or lab account)
+
+| # | Do | Expect |
+|---|---|---|
+| 1 | Home · Explainer · **3–10 min** · 3 minutes · Good · Generate | `/make/<id>` writes an outline: 3 chapters, 45-150 s each, adding up to 3 minutes; each chapter is planned in turn |
+| 2 | **Edit outline**, change one chapter's summary, **Save outline** | Only that chapter is planned again |
+| 3 | **Make all** | Total and balance shown first; chapter 1 is made alone, then 2 at a time; "Making the chapters: N of M made", then "Putting it together"; one video at the end |
+| 4 | The finished video | YouTube chapters list starts at 0:00 with 3 entries; Copy works; one end card |
+| 5 | Home · Long film · 3 minutes · Good · Generate, then Make all | Same flow; every chapter has the same cast and narrator voice |
+| 6 | Open a chapter, change its timeline, **Update video**, then **Back to the long video**, **Put together again** | The new join replaces the video; the old one plays until then |
+| 7 | A series with 2+ ready episodes → **Make the season cut** | Cards say "Episode N"; price at the assembly rate; one video |
+| 8 | Share the cut, open the link signed out | `/v/<slug>` plays the whole video; a chapter has no Share |
+| 9 | Library and Schedule | The cut shows as the project's video; chapters aren't listed |
+| 10 | A Creator (below Pro) account | 3–10 min is locked with "Pro plan or higher"; the server refuses it too |
+
+### 7. Live checks (when budget allows)
+
+| # | What | Roughly |
+|---|---|---|
+| 1 | A 3-minute explainer on Good (stills, stock and graphics) | Cheap; fits the 20 cap |
+| 2 | A season cut of a finished series | Assembly only (4 credits a second) |
+| 3 | One 3-minute story film on Good | The most expensive; raise the cap for that day (step 5) |
+
+Over 3 minutes the cut renders on the long function; if it is missing, the cut is refused before any credits are held with a message naming `REMOTION_LONG_FUNCTION_NAME`.
