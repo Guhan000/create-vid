@@ -20,6 +20,7 @@ import { durableGate } from "../lib/engine/gate";
 import { runEpisode, type EngineDeps, type EpisodeInput, type StepLike } from "../lib/engine/episode";
 import { runCharacterJob, type CharacterJobInput } from "../lib/engine/character-job";
 import { copyStock, revoiceLines, runExport, type ExportInput, type RevoiceInput, type StockMatch } from "../lib/engine/timeline-jobs";
+import { runCut, type CutInput } from "../lib/engine/cut";
 import { orientationFor } from "../lib/engine/stock";
 import { providerSetup, type ProviderEnv } from "../lib/providers";
 import { r2Copier, r2Saver, type BucketLike } from "../lib/providers/copy";
@@ -43,7 +44,7 @@ type Env = ProviderEnv & {
   MEDIA: R2Bucket;
   PROVIDER_GATE: DurableObjectNamespace;
   /** Episode renders, and saved-character jobs (payload kind "character"), share one Workflow (no config change). */
-  STUDIO_EPISODE: Workflow<EpisodeInput | CharacterJobInput | ExportInput>;
+  STUDIO_EPISODE: Workflow<WorkflowInput>;
   /** Shared secret the app sends as a bearer token. */
   ENGINE_TOKEN?: string;
   /** Public base URL of the MEDIA bucket (the dev app's R2_PUBLIC_BASE_URL). */
@@ -64,6 +65,8 @@ type Env = ProviderEnv & {
   /** The dev Remotion site (remotion lambda sites create … --site-name creatvid-studio-dev). */
   REMOTION_SERVE_URL?: string;
   REMOTION_FRAMES_PER_LAMBDA?: string;
+  /** R7 · L-D15: the second Remotion function (900 s timeout) for videos over 3 minutes. Unset = long renders are refused. */
+  REMOTION_LONG_FUNCTION_NAME?: string;
   /** "live" = search Pexels and Pixabay for stock clips (free; needs a key below); anything else = the fixture clip. */
   STOCK_MODE?: string;
   PEXELS_API_KEY?: string;
@@ -90,7 +93,8 @@ function assembler(env: Env): Assembler {
   const serveUrl = env.REMOTION_SERVE_URL?.trim();
   if (!region || !functionName || !serveUrl) throw new Error("ASSEMBLY_MODE=lambda needs REMOTION_AWS_REGION, REMOTION_FUNCTION_NAME and REMOTION_SERVE_URL.");
   const frames = Number(env.REMOTION_FRAMES_PER_LAMBDA);
-  return lambdaAssembler({ region, functionName, serveUrl, ...(Number.isInteger(frames) && frames > 0 ? { framesPerLambda: frames } : {}) });
+  const longFunctionName = env.REMOTION_LONG_FUNCTION_NAME?.trim();
+  return lambdaAssembler({ region, functionName, serveUrl, ...(Number.isInteger(frames) && frames > 0 ? { framesPerLambda: frames } : {}), ...(longFunctionName ? { longFunctionName } : {}) });
 }
 
 async function voiceList(env: Env, mock: boolean): Promise<VoiceOption[]> {
@@ -158,8 +162,11 @@ export function engineDeps(env: Env): EngineDeps {
   };
 }
 
-export class StudioEpisodeWorkflow extends WorkflowEntrypoint<Env, EpisodeInput | CharacterJobInput | ExportInput> {
-  async run(event: WorkflowEvent<EpisodeInput | CharacterJobInput | ExportInput>, step: WorkflowStep) {
+/** Every payload the one Workflow takes: an episode render, a character job, an export, and (R7) a cut. */
+type WorkflowInput = EpisodeInput | CharacterJobInput | ExportInput | CutInput;
+
+export class StudioEpisodeWorkflow extends WorkflowEntrypoint<Env, WorkflowInput> {
+  async run(event: WorkflowEvent<WorkflowInput>, step: WorkflowStep) {
     const steps: StepLike = {
       do: (name, fn) => step.do(name, STEP_CONFIG, fn as never) as never,
       sleep: (name, seconds) => step.sleep(name, `${Math.max(1, Math.round(seconds))} seconds`),
@@ -168,6 +175,8 @@ export class StudioEpisodeWorkflow extends WorkflowEntrypoint<Env, EpisodeInput 
     if ("kind" in payload && payload.kind === "character") return runCharacterJob(steps, engineDeps(this.env), payload);
     // R4 · E8: Export puts the stored (edited) timeline together; same status endpoint as a render.
     if ("kind" in payload && payload.kind === "export") return runExport(steps, engineDeps(this.env), payload);
+    // R7 · L2: a long video's chapters (or a season's episodes) joined into the cut.
+    if ("kind" in payload && payload.kind === "cut") return runCut(steps, engineDeps(this.env), payload);
     return runEpisode(steps, engineDeps(this.env), payload as EpisodeInput);
   }
 }
@@ -254,6 +263,21 @@ export default {
       const id = `ep-${body.episodeId}-${runId}`;
       try {
         await env.STUDIO_EPISODE.create({ id, params: { kind: "export", episodeId: body.episodeId, userId: body.userId, runId } });
+      } catch (err) {
+        if (!/already exists/i.test(String(err))) throw err;
+      }
+      return Response.json({ instanceId: id, runId });
+    }
+    // ------------------------------------------------------------ R7 long videos
+    if (request.method === "POST" && url.pathname === "/cuts/start") {
+      const body = (await request.json().catch(() => ({}))) as Partial<CutInput>;
+      const runId = body.runId ?? `j${crypto.randomUUID().slice(0, 7)}`;
+      if (!body.episodeId || !UUID.test(body.episodeId) || !body.userId || !RUN.test(runId)) {
+        return Response.json({ error: "episodeId (the cut, uuid), userId and an optional runId (a-z0-9-, ≤16) are required" }, { status: 400 });
+      }
+      const id = `ep-${body.episodeId}-${runId}`;
+      try {
+        await env.STUDIO_EPISODE.create({ id, params: { kind: "cut", episodeId: body.episodeId, userId: body.userId, runId } });
       } catch (err) {
         if (!/already exists/i.test(String(err))) throw err;
       }

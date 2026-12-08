@@ -87,6 +87,9 @@ export type EdlAudio = {
   text?: string;
   duration?: number;
   voiceId?: string;
+  /** R7, music in a joined video: seconds it fades in from its start and out to its end (the 1 s crossfade at each join). */
+  fadeIn?: number;
+  fadeOut?: number;
 };
 
 export type EdlOverlay = {
@@ -143,7 +146,20 @@ export type Edl = {
   speech?: EdlSpeech[];
   /** R4: the end card's text while it is switched off. */
   endText?: string;
+  /** R7: a joined video's chapters, where each starts (its chapter card). The YouTube list is made from these. */
+  chapters?: EdlChapter[];
 };
+
+/** R7: one chapter (or episode) of a joined video: where it starts, "Chapter 2" (or "Episode 2") and its title. */
+export type EdlChapter = { at: number; label: string; title: string };
+
+/** R7: a music track's own fade in and out (1 = full), `t` seconds from the track's start. */
+export function trackFade(a: Pick<EdlAudio, "fadeIn" | "fadeOut" | "seconds">, t: number): number {
+  let v = 1;
+  if (a.fadeIn && a.fadeIn > 0) v = Math.min(v, Math.max(0, t / a.fadeIn));
+  if (a.fadeOut && a.fadeOut > 0 && a.seconds) v = Math.min(v, Math.max(0, (a.seconds - t) / a.fadeOut));
+  return v;
+}
 
 export const EDL_SIZES: Record<EdlAspect, [number, number]> = {
   "9:16": [1080, 1920],

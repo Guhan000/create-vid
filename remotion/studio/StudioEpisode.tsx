@@ -3,7 +3,7 @@
 // mix (clip sound, narration, converted voices, effects, music that dips
 // under speech). The Classic MainVideo composition is separate and untouched.
 import { AbsoluteFill, Audio, Freeze, interpolate, Loop, OffthreadVideo, Sequence, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
-import { EDL_SIZES, type Edl, type EdlAspect, type EdlClip } from "../../lib/engine/edl-types";
+import { EDL_SIZES, trackFade, type Edl, type EdlAspect, type EdlClip } from "../../lib/engine/edl-types";
 import { Captions } from "./captions";
 import { BODY_FONT, DISPLAY_FONT } from "./fonts";
 import { Card, Overlay } from "./overlays";
@@ -168,7 +168,7 @@ export const StudioEpisode: React.FC<StudioEpisodeProps> = ({ edl }) => {
       {edl.audio.map((a) =>
         a.kind === "music" ? (
           <Sequence key={a.id} from={f(a.from)} durationInFrames={Math.max(1, f(a.seconds ?? edl.seconds - a.from))} name="music">
-            <Audio src={media(a.src)} loop={a.loop} volume={(frame) => musicVolume(edl, a.from + frame / fps) * endFade(edl, a.from + frame / fps)} />
+            <Audio src={media(a.src)} loop={a.loop} volume={(frame) => musicVolume(edl, a.from + frame / fps) * endFade(edl, a.from + frame / fps) * trackFade(a, frame / fps)} />
           </Sequence>
         ) : (
           <Sequence key={a.id} from={f(a.from)} {...(a.seconds ? { durationInFrames: Math.max(1, f(a.seconds)) } : {})} name={`${a.kind} ${a.id}`}>

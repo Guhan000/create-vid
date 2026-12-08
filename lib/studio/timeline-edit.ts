@@ -830,8 +830,14 @@ export function edlProblems(edl: Edl): string[] {
   if (new Set(ids).size !== ids.length) problems.push("ids are not unique");
   for (const o of edl.overlays) if (o.from < -0.001 || o.until > edl.seconds + 0.001 || o.until <= o.from) problems.push(`overlay ${o.id} is outside the video`);
   for (const a of edl.audio) if (a.kind !== "music" && (a.from < -0.001 || a.from >= edl.seconds)) problems.push(`audio ${a.id} is outside the video`);
-  const music = edl.audio.filter((a) => a.kind === "music");
-  for (const m of music) if (m.from !== 0 || (finite(m.seconds) && Math.abs(m.seconds - edl.seconds) > 0.002)) problems.push("the music doesn't run to the end");
+  const music = edl.audio.filter((a) => a.kind === "music").sort((x, y) => x.from - y.from);
+  if (music.length === 1) {
+    for (const m of music) if (m.from !== 0 || (finite(m.seconds) && Math.abs(m.seconds - edl.seconds) > 0.002)) problems.push("the music doesn't run to the end");
+  } else if (music.length > 1) {
+    // R7: a joined video has one track per chapter, crossfading at each join; together they stay inside the video.
+    for (const m of music) if (m.from < -0.001 || !finite(m.seconds) || m.seconds <= 0 || m.from + m.seconds > edl.seconds + 0.002) problems.push(`music ${m.id} is outside the video`);
+    for (let i = 2; i < music.length; i++) if (music[i].from < music[i - 2].from + (music[i - 2].seconds ?? 0) - 0.002) problems.push("more than two music tracks play at once");
+  }
   for (let i = 1; i < edl.captions.words.length; i++) if (edl.captions.words[i].start < edl.captions.words[i - 1].start) problems.push("caption words are out of order");
   for (const w of edl.captions.words) if (w.start < -0.001 || w.start >= edl.seconds) problems.push(`caption "${w.text}" is outside the video`);
   const owners = new Set(items.map((i) => i.id));

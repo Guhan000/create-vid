@@ -104,6 +104,8 @@ export const engine = {
     call<{ instanceId: string; runId: string }>("/characters/start", { method: "POST", body: { castId, userId, ...opts } }),
   /** R4 · E8: puts the stored timeline together (assembly credits only). Polled like a render. */
   exportTimeline: (episodeId: string, userId: string, runId: string) => call<{ instanceId: string; runId: string }>("/timeline/export", { method: "POST", body: { episodeId, userId, runId } }),
+  /** R7 · L2: joins a long video's chapters (or a season's episodes) into its cut. Polled like a render. */
+  cut: (cutId: string, userId: string, runId: string) => call<{ instanceId: string; runId: string }>("/cuts/start", { method: "POST", body: { episodeId: cutId, userId, runId } }),
   /** R4 · E-D7: new narration audio for these lines, under its own hold. */
   revoice: (body: { episodeId: string; userId: string; runId: string; voiceId: string; languageCode?: string; lines: { id: string; text: string }[] }) =>
     call<EngineRevoice>("/lines/revoice", { method: "POST", body, timeoutMs: 120_000 }),

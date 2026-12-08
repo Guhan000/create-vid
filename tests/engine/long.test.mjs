@@ -27,6 +27,11 @@ const P = await loadScriptModule("lib/providers/index.ts");
 const M = await loadScriptModule("lib/providers/adapters/mock.ts");
 const EL = await loadScriptModule("lib/audio/elevenlabs.ts");
 const ASM = await loadScriptModule("lib/engine/assemble.ts");
+const J = await loadScriptModule("lib/engine/join.ts");
+const CUT = await loadScriptModule("lib/engine/cut.ts");
+const T = await loadScriptModule("lib/studio/timeline-edit.ts");
+const TJ = await loadScriptModule("lib/engine/timeline-jobs.ts");
+const C = await loadScriptModule("lib/engine/credits.ts");
 
 const MEDIA = "https://media.example.test";
 const FX = "https://media.example.test/fx";
@@ -153,6 +158,153 @@ try {
     const page = await SH.sharedVideo(d1, shared.share.slug);
     assert.equal(page.title, "Harbor Lights");
     assert.match(page.videoUrl, /final-c1\.mp4$/);
+  });
+
+  // ------------------------------------------------------------------ L2
+  const edlOf = async (U, ep) => (await TJ.loadTimeline(d1, ep, U)).edl;
+
+  await test("L2 join: offsets, each chapter's end card dropped, a chapter card at each start, one end card, music crossfades", async () => {
+    const U = await newUser(50_000);
+    const { ids } = await madeProject(U, "longform", ["chapter", "chapter", "chapter"]);
+    const parts = await Promise.all(ids.map(async (id, i) => ({ number: i + 1, title: ["The Harbor", "The Storm", ""][i], edl: await edlOf(U, id), ready: true })));
+    const one = parts[0].edl;
+    assert.ok(one.cards.some((c) => c.kind === "end"), "each chapter was made with its end card");
+    const out = J.joinChapters(parts, { label: "Chapter", title: "Harbor Lights" });
+    assert.equal(out.ok, true, out.message);
+    const edl = out.edl;
+    assert.deepEqual(T.edlProblems(edl), []);
+    const main = (e) => T.mainSeconds(e);
+    const len = main(one);
+    assert.equal(edl.seconds, Math.round((3 * (len + 2) + 2.5) * 1000) / 1000, "three chapters with a 2 s card each, one end card");
+    assert.deepEqual(edl.cards.filter((c) => c.kind === "end").map((c) => [c.text, c.from]), [["Follow for more", Math.round(3 * (len + 2) * 1000) / 1000]]);
+    const titles = edl.cards.filter((c) => c.kind === "title").map((c) => [c.text, c.from, c.seconds]);
+    assert.deepEqual(titles, [["Chapter 1 · The Harbor", 0, 2], ["Chapter 2 · The Storm", len + 2, 2], ["Chapter 3", Math.round(2 * (len + 2) * 1000) / 1000, 2]]);
+    // Chapter 2's clips, words and narration moved by its start (after its card).
+    const at2 = len + 4;
+    const c2 = edl.clips.filter((c) => c.id.startsWith("c2-"));
+    assert.deepEqual(c2.map((c) => c.from), one.clips.map((c) => Math.round((c.from + at2) * 1000) / 1000));
+    const n2 = edl.audio.find((a) => a.id === "c2-b1-narration");
+    assert.equal(n2.from, Math.round((one.audio.find((a) => a.id === "b1-narration").from + at2) * 1000) / 1000);
+    assert.equal(n2.clipId, "c2-b1");
+    const w2 = edl.captions.words.filter((w) => w.clipId?.startsWith("c2-"));
+    assert.equal(w2.length, one.captions.words.length);
+    assert.ok(w2.every((w) => w.line?.startsWith("c2-")));
+    // Music: one track per chapter, 1 s crossfade where two meet, the last one under the end card.
+    const music = edl.audio.filter((a) => a.kind === "music");
+    assert.equal(music.length, 3);
+    assert.deepEqual(music.map((m) => [m.from, m.fadeIn ?? 0, m.fadeOut ?? 0]), [[0, 0, 1], [len + 2 - 0.5, 1, 1], [Math.round((2 * (len + 2) - 0.5) * 1000) / 1000, 1, 0]]);
+    assert.equal(Math.round((music[0].from + music[0].seconds) * 1000) / 1000, len + 2 + 0.5, "the first runs half a second into chapter 2");
+    assert.equal(Math.round((music[2].from + music[2].seconds) * 1000) / 1000, edl.seconds);
+    const E2 = await loadScriptModule("lib/engine/edl-types.ts");
+    assert.equal(E2.trackFade(music[1], 0), 0);
+    assert.equal(E2.trackFade(music[1], 0.5), 0.5);
+    assert.equal(E2.trackFade(music[1], 5), 1);
+    assert.equal(E2.trackFade(music[1], music[1].seconds - 0.25), 0.25);
+    // The chapters list starts at each chapter card.
+    assert.deepEqual(edl.chapters, [{ at: 0, label: "Chapter 1", title: "The Harbor" }, { at: len + 2, label: "Chapter 2", title: "The Storm" }, { at: Math.round(2 * (len + 2) * 1000) / 1000, label: "Chapter 3", title: "" }]);
+    const ids2 = [...edl.clips, ...edl.cards, ...edl.overlays, ...edl.audio].map((x) => x.id);
+    assert.equal(new Set(ids2).size, ids2.length);
+  });
+
+  await test("L2 join: cards off, \"Previously on\" dropped, Wide for YouTube; one chapter's music runs the whole video", async () => {
+    const U = await newUser(50_000);
+    const prevCard = { id: "previously", seconds: 3, source: "template", prompt: "", summary: "Previously on…", template: { id: "title", props: { text: "Last time", kicker: "Previously on Harbor" } }, castIds: [], dialogue: [], overlays: [] };
+    const { ids } = await madeProject(U, "series", ["episode", "episode"], { plan: (i) => (i === 1 ? { beats: [prevCard, aiBeat("b1"), aiBeat("b2")] } : {}) });
+    const e2 = await edlOf(U, ids[1]);
+    assert.ok(e2.cards.some((c) => c.beatId === "previously"), "episode 2 was made with its card");
+    const parts = [{ number: 1, title: "Pilot", edl: await edlOf(U, ids[0]), ready: true }, { number: 2, title: "Return", edl: e2, ready: true }];
+    const out = J.joinChapters(parts, { label: "Episode", title: "Harbor Lights", cards: false, wide: true });
+    assert.equal(out.ok, true, out.message);
+    assert.ok(!out.edl.cards.some((c) => c.beatId === "previously" || c.kind === "title"));
+    assert.equal(out.edl.aspect, "16:9");
+    assert.equal(out.edl.fit, "blur");
+    assert.equal(out.edl.source.aspect, "9:16");
+    assert.deepEqual(out.edl.chapters.map((c) => c.label), ["Episode 1", "Episode 2"]);
+    assert.deepEqual(T.edlProblems(out.edl), []);
+    // Only one chapter with music: that one track runs the whole video, as in any timeline.
+    const noMusic = { ...parts[1].edl, audio: parts[1].edl.audio.filter((a) => a.kind !== "music") };
+    const single = J.joinChapters([parts[0], { ...parts[1], edl: noMusic }], { label: "Episode", title: "X" });
+    const music = single.edl.audio.filter((a) => a.kind === "music");
+    assert.deepEqual(music.map((m) => [m.id, m.from, m.seconds]), [["music", 0, single.edl.seconds]]);
+  });
+
+  await test("L2 join: a chapter with no finished video stops it", async () => {
+    const U = await newUser(50_000);
+    const { ids } = await madeProject(U, "longform", ["chapter"]);
+    const ready = { number: 1, title: "A", edl: await edlOf(U, ids[0]), ready: true };
+    assert.deepEqual(J.joinChapters([ready, { number: 2, title: "B", edl: null, ready: false }, { number: 3, title: "C", edl: ready.edl, ready: false }], { label: "Chapter", title: "X" }), { ok: false, message: "Chapter 2 isn't made yet." });
+    assert.deepEqual(J.joinChapters([ready, { number: 3, title: "C", edl: ready.edl, ready: false }], { label: "Chapter", title: "X" }), { ok: false, message: "Chapter 3 isn't made yet." });
+    assert.equal(J.joinChapters([], { label: "Episode", title: "X" }).ok, false);
+  });
+
+  await test("L2 YouTube chapters: first at 0:00, at least 3, each 10 s or longer; otherwise none", () => {
+    const list = (ats) => ats.map((at, i) => ({ at, label: `Chapter ${i + 1}`, title: i === 1 ? "The Storm" : "" }));
+    assert.equal(J.youtubeChapters({ chapters: list([0, 60, 125]), seconds: 3700 }), "0:00 Chapter 1\n1:00 Chapter 2 · The Storm\n2:05 Chapter 3");
+    assert.equal(J.clock(3725), "1:02:05");
+    assert.equal(J.youtubeChapters({ chapters: list([0, 60]), seconds: 200 }), null, "only 2");
+    assert.equal(J.youtubeChapters({ chapters: list([2, 60, 120]), seconds: 200 }), null, "not at 0:00");
+    assert.equal(J.youtubeChapters({ chapters: list([0, 9, 120]), seconds: 200 }), null, "one under 10 s");
+    assert.equal(J.youtubeChapters({ chapters: list([0, 60, 195]), seconds: 200 }), null, "the last under 10 s");
+    assert.equal(J.youtubeChapters({ seconds: 200 }), null);
+  });
+
+  await test("L2 long renders: over 180 s uses the long function; framesPerLambda grows to keep about 150 Lambdas; refused without it", () => {
+    const cfg = { functionName: "fn-240sec", longFunctionName: "fn-900sec" };
+    assert.deepEqual(ASM.lambdaRoute(cfg, { seconds: 180, fps: 30 }), { functionName: "fn-240sec", framesPerLambda: 240, timeoutInMilliseconds: 120_000, long: false });
+    const ten = ASM.lambdaRoute(cfg, { seconds: 600, fps: 30 });
+    assert.equal(ten.functionName, "fn-900sec");
+    assert.equal(ten.long, true);
+    assert.equal(ten.framesPerLambda, 240, "18,000 frames at 240 each = 75 Lambdas");
+    const thirty = ASM.lambdaRoute(cfg, { seconds: 1800, fps: 30 });
+    assert.equal(thirty.framesPerLambda, 360, "54,000 frames: 360 each keeps it at 150");
+    assert.ok(Math.ceil(54_000 / thirty.framesPerLambda) <= 150);
+    assert.equal(ASM.lambdaRoute({ ...cfg, framesPerLambda: 400 }, { seconds: 60, fps: 30 }).framesPerLambda, 400, "a configured value is the floor");
+    assert.throws(() => ASM.lambdaRoute({ functionName: "fn-240sec" }, { seconds: 181, fps: 30 }), /REMOTION_LONG_FUNCTION_NAME/);
+    const asm = ASM.lambdaAssembler({ region: "us-east-1", functionName: "fn-240sec", serveUrl: "https://x.test" });
+    assert.equal(asm.refuse({ seconds: 120, fps: 30 }), null);
+    assert.match(asm.refuse({ seconds: 300, fps: 30 }), /over 3 minutes.*REMOTION_LONG_FUNCTION_NAME/);
+  });
+
+  await test("L2 cut (mock): joins the chapters, one assembly hold for the cut's seconds, settled; the cut is ready", async () => {
+    const U = await newUser(50_000);
+    const { project } = await madeProject(U, "longform", ["chapter", "chapter"]);
+    const cut = await addCut(U, project);
+    const preview = await CUT.joinPreview(d1, cut, U);
+    assert.equal(preview.ok, true, preview.message);
+    assert.equal(preview.credits, C.assemblyCredits([T.mainSeconds(preview.edl)]));
+    await run("update studio_episodes set status = 'rendering' where id = ?", cut);
+    const before = await balance(U);
+    const out = await CUT.runCut(fakeStep(), deps(), { kind: "cut", episodeId: cut, userId: U, runId: "j1" });
+    assert.equal(out.status, "ready", out.message);
+    assert.equal(before - (await balance(U)), preview.credits);
+    const row = await one("select status, target_seconds from studio_episodes where id = ?", cut);
+    assert.equal(row.status, "ready");
+    assert.equal(row.target_seconds, Math.round(preview.edl.seconds));
+    const stored = await edlOf(U, cut);
+    assert.equal(stored.chapters.length, 2);
+    assert.equal((await one("select status, credits_charged from renders where id = ?", `${cut}:j1:assembly`)).status, "succeeded");
+  });
+
+  await test("L2 cut: a chapter not made stops it before any hold; a long one without the long function is refused before the hold", async () => {
+    const U = await newUser(50_000);
+    const { project } = await madeProject(U, "longform", ["chapter", "chapter", "chapter"], { skip: [3] });
+    const cut = await addCut(U, project);
+    await run("update studio_episodes set status = 'rendering' where id = ?", cut);
+    const before = await balance(U);
+    const out = await CUT.runCut(fakeStep(), deps(), { kind: "cut", episodeId: cut, userId: U, runId: "j1" });
+    assert.deepEqual([out.status, out.message], ["failed", "Chapter 3 isn't made yet."]);
+    assert.equal(await balance(U), before);
+    assert.equal((await one("select status from studio_episodes where id = ?", cut)).status, "planned");
+    // All made, but the engine has no long function and the cut is over 3 minutes.
+    const U2 = await newUser(50_000);
+    const long = await madeProject(U2, "longform", ["chapter"], { plan: () => ({ beats: Array.from({ length: 13 }, (_, i) => aiBeat(`b${i + 1}`, { seconds: 15 })) }) });
+    const cut2 = await addCut(U2, long.project);
+    const lambda = ASM.lambdaAssembler({ region: "us-east-1", functionName: "fn-240sec", serveUrl: "https://x.test" });
+    const before2 = await balance(U2);
+    const refused = await CUT.runCut(fakeStep(), deps({ assembler: { ...ASM.mockAssembler(), refuse: lambda.refuse } }), { kind: "cut", episodeId: cut2, userId: U2, runId: "j1" });
+    assert.equal(refused.status, "failed");
+    assert.match(refused.message, /REMOTION_LONG_FUNCTION_NAME/);
+    assert.equal(await balance(U2), before2, "nothing held");
   });
 } finally {
   await proxy.dispose();

@@ -10,12 +10,15 @@
  */
 import { STUDIO_COMPOSITION_ID, type Edl } from "./edl-types";
 
-export type AssemblyHandle = { kind: "lambda"; renderId: string; bucketName: string } | { kind: "mock"; url: string | null };
+/** `functionName` (R7): the function that renders it (absent on older handles: the shared one). */
+export type AssemblyHandle = { kind: "lambda"; renderId: string; bucketName: string; functionName?: string } | { kind: "mock"; url: string | null };
 
 export type AssemblyProgress = { state: "running"; progress: number } | { state: "done"; url: string } | { state: "failed"; message: string };
 
 export interface Assembler {
   readonly id: "lambda" | "mock";
+  /** R7: why this video can't be rendered here (a long one without the long function), before anything is held. */
+  refuse?(edl: Pick<Edl, "seconds" | "fps">): string | null;
   start(edl: Edl, outName: string): Promise<AssemblyHandle>;
   progress(handle: AssemblyHandle): Promise<AssemblyProgress>;
 }
@@ -33,7 +36,43 @@ export function mockAssembler(): Assembler {
   };
 }
 
-export type LambdaConfig = { region: string; functionName: string; serveUrl: string; framesPerLambda?: number };
+/**
+ * `longFunctionName` (R7 · L-D15): a second function with a 900 s timeout
+ * for anything over 3 minutes (REMOTION_LONG_FUNCTION_NAME). Without it a
+ * long render is refused with a message naming the setting.
+ */
+export type LambdaConfig = { region: string; functionName: string; serveUrl: string; framesPerLambda?: number; longFunctionName?: string };
+
+/** Videos longer than this render on the long function. */
+export const LONG_RENDER_SECONDS = 180;
+/** One render uses at most about this many Lambdas. */
+export const MAX_LAMBDAS = 150;
+
+export class LongRenderUnavailable extends Error {
+  constructor() {
+    super("Videos over 3 minutes need the long render function. Set REMOTION_LONG_FUNCTION_NAME on the engine (docs/studio/r7-plan.md L-D15).");
+    this.name = "LongRenderUnavailable";
+  }
+}
+
+/**
+ * Where and how a video renders (pure): the shared function up to 3
+ * minutes, the long one past that; `framesPerLambda` grows with length so a
+ * render uses at most about 150 Lambdas (never under 240, or the configured value).
+ */
+export function lambdaRoute(config: Pick<LambdaConfig, "functionName" | "longFunctionName" | "framesPerLambda">, edl: Pick<Edl, "seconds" | "fps">): { functionName: string; framesPerLambda: number; timeoutInMilliseconds: number; long: boolean } {
+  const long = edl.seconds > LONG_RENDER_SECONDS;
+  const functionName = long ? config.longFunctionName?.trim() : config.functionName;
+  if (!functionName) throw new LongRenderUnavailable();
+  const frames = Math.ceil(edl.seconds * (edl.fps || 30));
+  return {
+    functionName,
+    framesPerLambda: Math.max(config.framesPerLambda ?? 240, Math.ceil(frames / MAX_LAMBDAS)),
+    // Each chunk's own time limit: the long function may take most of its 900 s.
+    timeoutInMilliseconds: long ? 840_000 : 120_000,
+    long,
+  };
+}
 
 const RATE_LIMIT = /rate exceeded|toomanyrequests|too many requests|concurrency limit|throttl/i;
 
@@ -50,12 +89,21 @@ export function lambdaAssembler(config: LambdaConfig): Assembler {
   const region = config.region as never;
   return {
     id: "lambda",
+    refuse(edl) {
+      try {
+        lambdaRoute(config, edl);
+        return null;
+      } catch (err) {
+        return err instanceof Error ? err.message : String(err);
+      }
+    },
     async start(edl, outName) {
+      const route = lambdaRoute(config, edl);
       const { renderMediaOnLambda } = await client();
       try {
         const out = await renderMediaOnLambda({
           region,
-          functionName: config.functionName,
+          functionName: route.functionName,
           serveUrl: config.serveUrl,
           composition: STUDIO_COMPOSITION_ID,
           inputProps: { edl } as unknown as Record<string, unknown>,
@@ -67,10 +115,10 @@ export function lambdaAssembler(config: LambdaConfig): Assembler {
           privacy: "public",
           downloadBehavior: { type: "download", fileName: outName },
           maxRetries: 3,
-          timeoutInMilliseconds: 120_000,
-          framesPerLambda: config.framesPerLambda ?? 240,
+          timeoutInMilliseconds: route.timeoutInMilliseconds,
+          framesPerLambda: route.framesPerLambda,
         });
-        return { kind: "lambda", renderId: out.renderId, bucketName: out.bucketName };
+        return { kind: "lambda", renderId: out.renderId, bucketName: out.bucketName, functionName: route.functionName };
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
         if (RATE_LIMIT.test(message)) throw new AssemblyBusy(message);
@@ -82,7 +130,7 @@ export function lambdaAssembler(config: LambdaConfig): Assembler {
       const { getRenderProgress } = await client();
       let p: Awaited<ReturnType<typeof getRenderProgress>>;
       try {
-        p = await getRenderProgress({ renderId: handle.renderId, bucketName: handle.bucketName, functionName: config.functionName, region });
+        p = await getRenderProgress({ renderId: handle.renderId, bucketName: handle.bucketName, functionName: handle.functionName ?? config.functionName, region });
       } catch (err) {
         // Throttled progress reads: just look again later.
         if (RATE_LIMIT.test(err instanceof Error ? err.message : String(err))) return { state: "running", progress: 0 };

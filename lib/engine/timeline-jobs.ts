@@ -48,7 +48,7 @@ export async function loadTimeline(d1: D1Database, episodeId: string, userId: st
   }
 }
 
-async function saveEngineTimeline(d1: D1Database, episodeId: string, userId: string, edl: Edl, at: string, edited?: boolean): Promise<void> {
+export async function saveEngineTimeline(d1: D1Database, episodeId: string, userId: string, edl: Edl, at: string, edited?: boolean): Promise<void> {
   await d1
     .prepare(
       `INSERT INTO studio_timeline (id, user_id, episode_id, edl, version, updated_at, edited) VALUES (?, ?, ?, ?, 1, ?, ?)
