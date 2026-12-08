@@ -6,7 +6,7 @@
  */
 import { parseEpisodePlan, STILL_MOTIONS, type EpisodePlan, type StillMotion } from "@/lib/engine/plan";
 import type { StudioAspect, StudioFormat, StudioLength, StudioLook, StudioTier, StudioVisuals } from "./catalog";
-import { lengthSeconds, STUDIO_CAPTIONS, STUDIO_FORMATS, STUDIO_LOOKS, STUDIO_TIERS, STUDIO_VISUALS, tierUnlocked, type StudioCaption } from "./catalog";
+import { lengthSeconds, LONG_MIN_PLAN, planAtLeast, STUDIO_CAPTIONS, STUDIO_FORMATS, STUDIO_LOOKS, STUDIO_TIERS, STUDIO_VISUALS, tierUnlocked, type StudioCaption } from "./catalog";
 import { clipTypeOf, setGraphicFields, switchClipType, type ClipType } from "./clip-edit";
 import { presetById, presetChoices, presetMood, type MusicMood } from "./presets";
 
@@ -80,6 +80,12 @@ export function tierBlocked(tier: string, planId: string | null | undefined, lab
   const t = STUDIO_TIERS.find((x) => x.id === tier);
   if (!t || tierUnlocked(t.id, planId)) return null;
   return `${t.label} (${t.model}) needs the ${t.minPlan ? t.minPlan[0].toUpperCase() + t.minPlan.slice(1) : ""} plan or higher. Pick another model or upgrade.`;
+}
+
+/** R7 · L-D1: long videos need Pro or higher, checked on the server. Lab users may test them on any plan. */
+export function longBlocked(planId: string | null | undefined, labUser = false): string | null {
+  if (labUser || planAtLeast(planId, LONG_MIN_PLAN)) return null;
+  return "Long videos need the Pro plan or higher.";
 }
 
 /** Checks the Create box's choices. Returns a message for the user when something is off. */

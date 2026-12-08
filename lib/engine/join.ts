@@ -17,9 +17,10 @@
 import { END_CARD_SECONDS } from "./edl";
 import type { Edl, EdlAudio, EdlChapter, EdlSpeech, EdlWord } from "./edl-types";
 import { PREVIOUSLY_BEAT } from "./series";
+import { CHAPTER_CARD_SECONDS, cutSeconds } from "../studio/long-kind";
 import { deleteClip, edlProblems, mainTrack, normalizeEdl, setEndCard, setShape } from "../studio/timeline-edit";
 
-export const CHAPTER_CARD_SECONDS = 2;
+export { CHAPTER_CARD_SECONDS, cutSeconds };
 export const CROSSFADE_SECONDS = 1;
 
 export type JoinChapter = {
@@ -61,6 +62,11 @@ function trimmed(input: Edl): { edl: Edl; endText: string | null } {
   const endText = end?.text.trim() || null;
   if (end) edl = setEndCard(edl, false);
   return { edl, endText };
+}
+
+/** A chapter's seconds once joined: without its end card and "Previously on" card (its chapter card not counted). */
+export function chapterSeconds(edl: Edl): number {
+  return trimmed(edl).edl.seconds;
 }
 
 /** Joins the chapters, in the order given. */

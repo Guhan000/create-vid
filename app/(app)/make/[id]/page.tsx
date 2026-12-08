@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { MakeScreen, type MakeSeries } from "./MakeScreen";
 import { scheduleHref } from "@/lib/studio/schedule-link";
 
@@ -20,6 +20,12 @@ export default async function MakePage({ params, searchParams }: { params: Promi
   const user = await requireStudioUser(`/make/${id}`);
   const d1 = await getStudioD1();
   const lab = isLabUser(user.email);
+  // R7: a season cut lives on its series page.
+  const cutOf = await d1
+    .prepare("SELECT e.kind, e.project_id, p.format FROM studio_episodes e JOIN studio_projects p ON p.id = e.project_id AND p.user_id = e.user_id WHERE e.id = ? AND e.user_id = ?")
+    .bind(id, user.id)
+    .first<{ kind: string; project_id: string; format: string }>();
+  if (cutOf?.kind === "cut" && cutOf.format === "series") redirect(`/series/${cutOf.project_id}`);
   const [view, account] = await Promise.all([makeView(d1, user.id, id, { runHint: run, withTotals: lab }), refreshAccount(d1, user.id).catch(() => null)]);
   if (!view) notFound();
   const presetId = await projectPreset(d1, user.id, view.episode.projectId).catch(() => null);

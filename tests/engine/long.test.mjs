@@ -32,6 +32,8 @@ const CUT = await loadScriptModule("lib/engine/cut.ts");
 const T = await loadScriptModule("lib/studio/timeline-edit.ts");
 const TJ = await loadScriptModule("lib/engine/timeline-jobs.ts");
 const C = await loadScriptModule("lib/engine/credits.ts");
+const L = await loadScriptModule("lib/studio/long.ts");
+const MK = await loadScriptModule("lib/studio/make.ts");
 
 const MEDIA = "https://media.example.test";
 const FX = "https://media.example.test/fx";
@@ -305,6 +307,89 @@ try {
     assert.equal(refused.status, "failed");
     assert.match(refused.message, /REMOTION_LONG_FUNCTION_NAME/);
     assert.equal(await balance(U2), before2, "nothing held");
+  });
+
+  // ------------------------------------------------------------------ L3
+  await test("L3 season cut (mock): the sheet lists finished episodes, the cut row is made, joined at the assembly rate, chapters say Episode", async () => {
+    const U = await newUser(50_000);
+    const { project, ids } = await madeProject(U, "series", ["episode", "episode", "episode"], { skip: [3] });
+    const sheet = await L.seasonCutSheet(d1, U, project);
+    assert.equal(sheet.ok, true);
+    assert.deepEqual(sheet.episodes.map((e) => e.id), ids.slice(0, 2), "episode 3 isn't finished");
+    assert.deepEqual(sheet.settings, { cards: true, wide: false, episodes: ids.slice(0, 2) });
+    assert.equal(sheet.maxSeconds, 1800);
+    const refused = await L.prepareSeasonCut(d1, U, project, { episodes: ids, cards: true, wide: false });
+    assert.deepEqual(refused, { ok: false, error: "Only finished episodes of this series can go in the season cut." });
+    const prep = await L.prepareSeasonCut(d1, U, project, { episodes: [ids[1], ids[0]], cards: true, wide: true });
+    assert.equal(prep.ok, true, prep.error);
+    assert.equal(prep.credits, L.cutCredits(sheet.episodes.map((e) => e.seconds), true));
+    const row = await one("select kind, number, status, aspect, script from studio_episodes where id = ?", prep.cutId);
+    assert.deepEqual([row.kind, row.number, row.status, row.aspect], ["cut", 0, "planned", "16:9"]);
+    assert.deepEqual(JSON.parse(row.script).cut, { episodes: [ids[0], ids[1]], cards: true, wide: true }, "episodes in series order");
+    const price = await L.cutPrice(d1, U, prep.cutId);
+    assert.equal(price.credits, prep.credits);
+    assert.ok(await MS.claimRender(d1, U, prep.cutId));
+    const before = await balance(U);
+    const out = await CUT.runCut(fakeStep(), deps(), { kind: "cut", episodeId: prep.cutId, userId: U, runId: "j1" });
+    assert.equal(out.status, "ready", out.message);
+    assert.equal(before - (await balance(U)), prep.credits, "the assembly rate only (L-D16)");
+    const state = await L.cutState(d1, U, prep.cutId);
+    assert.equal(state.status, "ready");
+    assert.ok(state.output.url.endsWith(`final-j1.mp4`));
+    assert.equal(state.youtube, null, "two episodes: YouTube needs 3");
+    const edl = (await TJ.loadTimeline(d1, prep.cutId, U)).edl;
+    assert.equal(edl.aspect, "16:9");
+    assert.deepEqual(edl.cards.filter((c) => c.kind === "title").map((c) => c.text), ["Episode 1 · Part 1", "Episode 2 · Part 2"]);
+    // Library lists the season cut, the series lists its episodes only.
+    assert.ok((await MS.listEpisodes(d1, U)).some((e) => e.id === prep.cutId));
+    assert.deepEqual((await SR.loadSeries(d1, U, project)).episodes.map((e) => e.id), ids);
+  });
+
+  await test("L3 Make it again: new episodes are picked, the cut row is kept and points to the newest video; old file stays", async () => {
+    const U = await newUser(50_000);
+    const { project, ids } = await madeProject(U, "series", ["episode", "episode", "episode"]);
+    const first = await L.prepareSeasonCut(d1, U, project, { episodes: ids.slice(0, 2), cards: false, wide: false });
+    await MS.claimRender(d1, U, first.cutId);
+    await CUT.runCut(fakeStep(), deps(), { kind: "cut", episodeId: first.cutId, userId: U, runId: "j1" });
+    const again = await L.seasonCutSheet(d1, U, project);
+    assert.deepEqual(again.settings.episodes, ids, "making it again starts from every finished episode");
+    assert.equal(again.settings.cards, false, "keeps the last choices");
+    const second = await L.prepareSeasonCut(d1, U, project, { episodes: ids, cards: true, wide: false });
+    assert.equal(second.cutId, first.cutId, "one cut row per series");
+    await MS.claimRender(d1, U, second.cutId);
+    clock += 60_000;
+    const out = await CUT.runCut(fakeStep(), deps(), { kind: "cut", episodeId: second.cutId, userId: U, runId: "j2" });
+    assert.equal(out.status, "ready", out.message);
+    const state = await L.cutState(d1, U, second.cutId);
+    assert.ok(state.output.url.endsWith("final-j2.mp4"), "the newest video");
+    assert.equal((await one("select count(*) as n from renders where episode_id = ? and status = 'succeeded' and kind = 'episode'", second.cutId)).n, 2, "the old one is still on record (its file stays in R2)");
+    assert.match(state.youtube, /^0:00 Episode 1 · Part 1\n0:\d\d Episode 2 · Part 2\n0:\d\d Episode 3 · Part 3$/);
+    assert.equal((await one("select count(*) as n from studio_episodes where project_id = ? and kind = 'cut'", project)).n, 1);
+  });
+
+  await test("L3 limits: up to 30 minutes, not while it is being made, only the user's own series; Pro or higher", async () => {
+    const U = await newUser(50_000);
+    const { project, ids } = await madeProject(U, "series", ["episode"]);
+    const long = await madeProject(U, "series", ["episode"], { make: false });
+    assert.deepEqual(await L.prepareSeasonCut(d1, U, long.project, { episodes: long.ids }), { ok: false, error: "Only finished episodes of this series can go in the season cut." });
+    assert.deepEqual(await L.prepareSeasonCut(d1, U, project, { episodes: [] }), { ok: false, error: "Pick at least one episode." });
+    const other = await newUser();
+    assert.deepEqual(await L.prepareSeasonCut(d1, other, project, { episodes: ids }), { ok: false, error: "Series not found." });
+    const prep = await L.prepareSeasonCut(d1, U, project, { episodes: ids });
+    await MS.claimRender(d1, U, prep.cutId);
+    assert.deepEqual(await L.prepareSeasonCut(d1, U, project, { episodes: ids }), { ok: false, error: "The season cut is being made. Wait for it to finish." });
+    // 30 minutes: an episode stretched past it by its timeline.
+    const tl = await TJ.loadTimeline(d1, ids[0], U);
+    const big = { ...tl.edl, seconds: 1801, cards: tl.edl.cards.filter((c) => c.kind !== "end") };
+    await run("update studio_timeline set edl = ? where episode_id = ?", JSON.stringify(big), ids[0]);
+    await run("update studio_episodes set status = 'planned' where id = ?", prep.cutId);
+    assert.deepEqual(await L.prepareSeasonCut(d1, U, project, { episodes: ids }), { ok: false, error: "A season cut can be up to 30 minutes. Leave an episode out." });
+    // The Pro lock (L-D1), with the lab exemption.
+    assert.equal(MK.longBlocked("creator"), "Long videos need the Pro plan or higher.");
+    assert.equal(MK.longBlocked(null), "Long videos need the Pro plan or higher.");
+    assert.equal(MK.longBlocked("pro"), null);
+    assert.equal(MK.longBlocked("ultra_pro"), null);
+    assert.equal(MK.longBlocked("starter", true), null);
   });
 } finally {
   await proxy.dispose();

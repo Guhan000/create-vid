@@ -11,6 +11,8 @@ import { ShareButton } from "../../_components/Share";
 import { block, btnGhost, btnPrimary, btnSecondary, pageWrap } from "../../_components/ui";
 import { previouslyOnAction, saveBibleAction, saveReleaseAction, writeEpisodeAction } from "../actions";
 import { BibleEditor, clock, field, label, ReleaseEditor } from "../parts";
+import { SeasonCut } from "./SeasonCut";
+import type { CutState } from "@/lib/studio/long";
 
 export type WorkspaceEpisode = SeriesView["episodes"][number] & { videoUrl: string | null; scheduleHref: string | null };
 export type WorkspaceCast = { id: string; name: string; look: string; faceUrl: string | null; voiceName: string | null; sampleUrl: string | null; archived: boolean };
@@ -31,7 +33,18 @@ function Status({ text, tone }: { text: string; tone: "good" | "bad" | null }) {
 }
 
 /** One series (R3 · C5): Episodes (with Write episode N), Bible, Cast and Schedule. */
-export function SeriesWorkspace({ series, cast, upcoming }: { series: Omit<SeriesView, "episodes"> & { episodes: WorkspaceEpisode[] }; cast: WorkspaceCast[]; upcoming: string[] }) {
+export function SeriesWorkspace({
+  series,
+  cast,
+  upcoming,
+  seasonCut,
+}: {
+  series: Omit<SeriesView, "episodes"> & { episodes: WorkspaceEpisode[] };
+  cast: WorkspaceCast[];
+  upcoming: string[];
+  /** R7 · L3: the season cut, if made, and its Schedule link. */
+  seasonCut?: { initial: CutState | null; scheduleHref: string | null };
+}) {
   const router = useRouter();
   const [tab, setTab] = useState<Tab>("episodes");
   const [direction, setDirection] = useState("");
@@ -156,6 +169,14 @@ export function SeriesWorkspace({ series, cast, upcoming }: { series: Omit<Serie
               </li>
             ))}
           </ol>
+
+          <SeasonCut
+            seriesId={series.id}
+            initial={seasonCut?.initial ?? null}
+            readyEpisodes={series.episodes.filter((e) => e.status === "ready" && e.videoUrl).length}
+            aspect={series.aspect}
+            scheduleHref={seasonCut?.scheduleHref ?? null}
+          />
 
           <section className={`${block} flex flex-col gap-3 p-4 sm:p-5`}>
             <h2 className="text-[15px] font-semibold">Write episode {nextNumber}</h2>

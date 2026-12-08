@@ -16,3 +16,13 @@ export const LISTED_KIND_SQL = "kind <> 'chapter'";
 
 /** The cut is always number 0 of its project. */
 export const CUT_NUMBER = 0;
+
+/** R7 · L-D11: a chapter card's length, seconds. */
+export const CHAPTER_CARD_SECONDS = 2;
+
+const r3 = (n: number) => Math.round(n * 1000) / 1000;
+
+/** The seconds a cut bills (everything but the end card, as an export): the chapters plus their cards. Client-safe. */
+export function cutSeconds(chapterLengths: number[], cards = true): number {
+  return r3(chapterLengths.reduce((s, x) => s + x, 0) + (cards ? CHAPTER_CARD_SECONDS * chapterLengths.length : 0));
+}

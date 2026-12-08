@@ -119,6 +119,22 @@ export type StudioTier = (typeof STUDIO_TIERS)[number]["id"];
 /** Plans in upgrade order, used to compare against a tier's `minPlan`. */
 const PLAN_ORDER: BillingPlanId[] = ["starter", "standard", "creator", "pro", "ultra_pro", "ultra_meter_1"];
 
+/** True when `planId` is `min` or a plan above it. */
+export function planAtLeast(planId: string | null | undefined, min: BillingPlanId): boolean {
+  const have = PLAN_ORDER.indexOf(planId as BillingPlanId);
+  return have >= 0 && have >= PLAN_ORDER.indexOf(min);
+}
+
+/** R7 · L-D1: long videos (all three kinds) need this plan or higher. */
+export const LONG_MIN_PLAN: BillingPlanId = "pro";
+/** R7 · L-D2: long explainer and story film lengths, minutes. */
+export const LONG_MINUTES = [3, 5, 10] as const;
+export type LongMinutes = (typeof LONG_MINUTES)[number];
+/** R7 · L-D6: the formats a 3–10 min video can be (Clip, Motion graphics and Episode aren't offered). */
+export const LONG_FORMATS = ["auto", "explainer", "narrated", "drama", "film"] as const;
+/** R7 · L-D4: Best isn't offered for long videos. */
+export const LONG_TIERS = ["good", "better"] as const;
+
 export function tierUnlocked(tier: StudioTier, planId: string | null | undefined): boolean {
   const min = STUDIO_TIERS.find((t) => t.id === tier)?.minPlan ?? null;
   if (!min) return true;
