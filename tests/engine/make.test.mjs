@@ -45,10 +45,11 @@ await test("Create box: checks the input, keeps only the user's own uploads, pic
 });
 
 await test("rows: picker format rides in style_lock; 4:5 sits in a 9:16 project; refs wait on the episode", () => {
-  const { brief } = M.checkBrief(U, { text: "x", format: "drama", aspect: "4:5", length: "long", refs: [`studio/${U}/uploads/a.png`] });
+  // R7: "long" is now a long video (tests/engine/long.test.mjs); the longest short length is checked here.
+  const { brief } = M.checkBrief(U, { text: "x", format: "drama", aspect: "4:5", length: "90", refs: [`studio/${U}/uploads/a.png`] });
   const rows = M.rowsForBrief(brief, { lab: "g1" });
   assert.deepEqual([rows.project.format, rows.project.aspect, rows.project.styleLock], ["clip", "9:16", { format: "drama", look: "auto", lab: "g1" }]);
-  assert.deepEqual([rows.episode.aspect, rows.episode.targetSeconds, rows.episode.script], ["4:5", 180, { refs: [`studio/${U}/uploads/a.png`] }]);
+  assert.deepEqual([rows.episode.aspect, rows.episode.targetSeconds, rows.episode.script], ["4:5", 90, { refs: [`studio/${U}/uploads/a.png`] }]);
   assert.equal(M.rowsForBrief({ ...brief, format: "episode" }).project.format, "series");
 });
 

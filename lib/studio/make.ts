@@ -6,7 +6,7 @@
  */
 import { parseEpisodePlan, STILL_MOTIONS, type EpisodePlan, type StillMotion } from "@/lib/engine/plan";
 import type { StudioAspect, StudioFormat, StudioLength, StudioLook, StudioTier, StudioVisuals } from "./catalog";
-import { lengthSeconds, LONG_MIN_PLAN, planAtLeast, STUDIO_CAPTIONS, STUDIO_FORMATS, STUDIO_LOOKS, STUDIO_TIERS, STUDIO_VISUALS, tierUnlocked, type StudioCaption } from "./catalog";
+import { lengthSeconds, LONG_FORMATS, LONG_MIN_PLAN, LONG_MINUTES, LONG_TIERS, planAtLeast, type LongMinutes, STUDIO_CAPTIONS, STUDIO_FORMATS, STUDIO_LOOKS, STUDIO_TIERS, STUDIO_VISUALS, tierUnlocked, type StudioCaption } from "./catalog";
 import { clipTypeOf, setGraphicFields, switchClipType, type ClipType } from "./clip-edit";
 import { presetById, presetChoices, presetMood, type MusicMood } from "./presets";
 
@@ -33,6 +33,8 @@ export type CreateBrief = {
   presetInputs?: Record<string, string | boolean>;
   /** R3: saved characters from the library (the Cast pill), up to 4. The server checks they are the user's own and ready. */
   castIds?: string[];
+  /** R7: a 3–10 min video's length in minutes (3, 5 or 10); only with length "long". */
+  longMinutes?: LongMinutes;
 };
 
 export const MAX_CAST_PICKS = 4;
@@ -55,6 +57,8 @@ export type CheckBriefOptions = {
   tierOk?: (tier: StudioTier) => boolean;
   /** Presets switched off in studio_presets. */
   hiddenPresets?: ReadonlySet<string>;
+  /** R7 · L-D1: false when the user's plan can't make long videos (below Pro). */
+  longOk?: boolean;
 };
 
 export const MAX_INPUT_CHARS = { idea: 2000, script: 20000 } as const;
@@ -102,8 +106,25 @@ export function checkBrief(userId: string, raw: Partial<CreateBrief>, opts: Chec
   if (!text) return { ok: false, error: mode === "script" ? "Write or paste your script first." : "Describe your video first." };
   if (text.length > MAX_INPUT_CHARS[mode]) return { ok: false, error: `Keep it under ${MAX_INPUT_CHARS[mode].toLocaleString("en-US")} characters.` };
   const refs = (Array.isArray(raw.refs) ? raw.refs : []).map((k) => ownUpload(userId, k)).filter((k): k is string => Boolean(k)).slice(0, 4);
-  return { ok: true, brief: { mode, text, ...settingsFrom(raw), refs, ...cast } };
+  const settings = settingsFrom(raw, raw.length === "long" && raw.tier === undefined ? { tier: "good" } : {});
+  if (settings.length === "long") {
+    const long = checkLong(raw, settings, opts);
+    if (typeof long === "string") return { ok: false, error: long };
+    return { ok: true, brief: { mode, text, ...settings, refs, ...cast, longMinutes: long } };
+  }
+  return { ok: true, brief: { mode, text, ...settings, refs, ...cast } };
 }
+
+/** R7 · L-D1, L-D4, L-D6: a 3–10 min video's rules. Returns its minutes, or a message for the user. */
+function checkLong(raw: Partial<CreateBrief>, settings: ReturnType<typeof settingsFrom>, opts: CheckBriefOptions): LongMinutes | string {
+  if (opts.longOk === false) return "Long videos need the Pro plan or higher.";
+  if (!(LONG_FORMATS as readonly string[]).includes(settings.format)) return "Pick Auto, Explainer, Narrated, Drama or Long film for a 3–10 min video.";
+  if (!(LONG_TIERS as readonly string[]).includes(settings.tier)) return "Best isn't offered for long videos. Pick Good or Better.";
+  return (LONG_MINUTES as readonly number[]).includes(Number(raw.longMinutes)) ? (Number(raw.longMinutes) as LongMinutes) : 3;
+}
+
+/** R7 · L-D6: Explainer makes a long explainer; Auto, Narrated, Drama and Long film make a story film. */
+export const longKind = (format: string): "film" | "explainer" => (format === "explainer" ? "explainer" : "film");
 
 const pick = <T extends string>(list: readonly T[], v: unknown, fallback: T): T => (list.includes(v as T) ? (v as T) : fallback);
 
@@ -152,6 +173,8 @@ function checkPresetBrief(userId: string, raw: Partial<CreateBrief>, opts: Check
   }
   if (!text) text = preset.fallbackText?.(choices) ?? preset.name;
   const settings = settingsFrom(raw, { ...preset.defaults, music: true });
+  // R7: presets make short videos only.
+  if (settings.length === "long") return { ok: false, error: "Presets make videos up to 90 seconds. Pick a shorter length." };
   if (raw.tier === undefined && opts.tierOk && !opts.tierOk(settings.tier)) settings.tier = "better";
   return { ok: true, brief: { mode: "idea", text, ...settings, refs: photo ? [photo] : [], presetId: preset.id, presetInputs: { ...choices, ...(photo ? { photo, consent: true } : {}) } } };
 }
@@ -171,6 +194,7 @@ export function presetBrief(brief: CreateBrief): PresetBrief | null {
  * Projects keep 9:16/16:9/1:1; a 4:5 episode sits in a 9:16 project.
  */
 export function rowsForBrief(brief: CreateBrief, opts: { lab?: string } = {}) {
+  if (brief.length === "long") return longRows(brief, opts);
   const projectFormat = brief.format === "episode" ? "series" : brief.format === "film" ? "film" : "clip";
   const preset = presetBrief(brief);
   return {
@@ -196,6 +220,47 @@ export function rowsForBrief(brief: CreateBrief, opts: { lab?: string } = {}) {
       // The user's images wait here until the plan names the cast (see castPhotos).
       script: { refs: brief.refs },
       targetSeconds: lengthSeconds(brief.length),
+      status: "draft",
+      tier: brief.tier,
+      look: brief.look,
+      captionStyle: brief.captionStyle,
+      aspect: brief.aspect,
+    },
+  };
+}
+
+/**
+ * R7 · L4: a long video's project (format 'longform') and its cut episode
+ * (kind 'cut', number 0, L-D10), which holds the idea or script and the
+ * settings. The outline pass adds the chapters. A story film on Auto
+ * visuals mixes stills and AI video (L-D5).
+ */
+function longRows(brief: CreateBrief, opts: { lab?: string }) {
+  const kind = longKind(brief.format);
+  const minutes = brief.longMinutes ?? 3;
+  const visuals = brief.visuals && brief.visuals !== "auto" ? brief.visuals : kind === "film" ? "mixed" : null;
+  return {
+    project: {
+      format: "longform",
+      aspect: brief.aspect === "4:5" ? "9:16" : brief.aspect,
+      status: "active",
+      styleLock: {
+        format: brief.format,
+        look: brief.look,
+        ...(brief.music === false ? { music: false } : {}),
+        ...(visuals ? { visuals } : {}),
+        long: { kind, minutes },
+        ...(brief.castIds?.length ? { cast: brief.castIds } : {}),
+        ...(opts.lab ? { lab: opts.lab } : {}),
+      },
+    },
+    episode: {
+      number: 0,
+      kind: "cut",
+      inputMode: brief.mode,
+      input: brief.text,
+      script: { refs: brief.refs },
+      targetSeconds: minutes * 60,
       status: "draft",
       tier: brief.tier,
       look: brief.look,

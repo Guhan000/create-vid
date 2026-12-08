@@ -33,6 +33,8 @@ import { chainable, chainedBeat, grabChainFrame } from "./chain";
 import { parseEpisodePlan, PlanError, tierModel, type EpisodePlan } from "./plan";
 import { loadEpisode, setEpisodeStatus } from "./store";
 import { castVoices } from "./voices";
+import { lockToChapters } from "./outline";
+import { chapterPlans } from "./plan-episode";
 import { recordEpisodeMemory } from "./series-memory";
 import { timelineForRun } from "./timeline-jobs";
 
@@ -126,6 +128,8 @@ export async function prepareEpisode(deps: EngineDeps, input: EpisodeInput): Pro
     const ran = await d1.prepare("SELECT 1 AS x FROM renders WHERE id = ? AND user_id = ?").bind(renderIdFor(input, beat.id), input.userId).first();
     if (!ran) keep.add(beat.id);
   }
+  // R7 · L-D8: a chapter reuses the cast pictures and voices another chapter of the same video already made.
+  if (episode.kind === "chapter") parsed = lockToChapters(parsed, await chapterPlans(d1, input.userId, episode.project_id, { except: input.episodeId }));
   const voices = await deps.voices().catch(() => []);
   const { plan, assets } = planAssets(castVoices(parsed, voices), assetCtx(deps, input), undefined, keep);
   const model = tierModel(plan);

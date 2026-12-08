@@ -15,7 +15,8 @@ import { presetById, presetChoices, presetRecipe } from "@/lib/studio/presets";
 import { charactersById, type SavedCharacter } from "@/lib/studio/characters";
 import { speechSeconds } from "./brief";
 import { sampleLine } from "./character-assets";
-import { fallbackSummary, parseBible, seriesContext, withPreviously } from "./series";
+import { fallbackSummary, parseBible, seriesContext, withPreviously, type SeriesBible } from "./series";
+import { chapterContext, chapterRule, lockToChapters, parseOutline } from "./outline";
 
 const ASPECTS = ["9:16", "16:9", "1:1", "4:5", "3:4", "4:3", "21:9"];
 const TIERS = ["good", "better", "best"];
@@ -48,6 +49,9 @@ type EpisodeBrief = {
   project_format: string;
   project_title: string;
   previously_on: number | null;
+  /** R7: episode, chapter or cut, and a long video's outline (studio_projects.outline). */
+  kind: string;
+  outline: string;
 };
 
 /** Up to 4 saved characters per video (R3 · C3). */
@@ -178,7 +182,8 @@ export async function planAndSaveEpisode(
               json_extract(p.style_lock, '$.voice') AS voice,
               json_extract(p.style_lock, '$.cast') AS saved_cast,
               p.format AS project_format, p.title AS project_title,
-              json_extract(p.style_lock, '$.previouslyOn') AS previously_on
+              json_extract(p.style_lock, '$.previouslyOn') AS previously_on,
+              e.kind, p.outline
        FROM studio_episodes e JOIN studio_projects p ON p.id = e.project_id AND p.user_id = e.user_id
        WHERE e.id = ? AND e.user_id = ?`,
     )
@@ -186,6 +191,7 @@ export async function planAndSaveEpisode(
     .first<EpisodeBrief>();
   if (!ep) throw new PlanRefused("Episode not found.", 404);
   if (ep.status === "rendering") throw new PlanRefused("This episode is rendering; plan again when it finishes.", 409);
+  if (ep.kind === "cut") throw new PlanRefused("A long video is planned chapter by chapter from its outline.", 409);
   if (!ep.input.trim()) throw new PlanRefused(ep.input_mode === "script" ? "Write the script first." : "Describe the idea first.", 400);
 
   // A series episode continues the one before it.
@@ -223,6 +229,20 @@ export async function planAndSaveEpisode(
     }
   }
 
+  // R7 · L-D7: a long video's chapter gets the bible, the outline, and the chapter before's summary and ending.
+  let chapter: string | undefined;
+  let earlierChapters: EpisodePlan[] = [];
+  if (ep.kind === "chapter" && ep.project_format === "longform") {
+    const outline = parseOutline(jsonOf(ep.outline));
+    if (outline) {
+      const bible = await loadBible(d1, ep.project_id, input.userId);
+      const before = ep.number > 1 ? { title: "", plan: previousPlan } : null;
+      previous = chapterContext({ outline, number: ep.number, bible, before });
+      chapter = chapterRule(outline.kind, ep.number, outline.chapters.length);
+    }
+    earlierChapters = await chapterPlans(d1, input.userId, ep.project_id, { below: ep.number });
+  }
+
   // A preset's recipe goes to the planner; its music mood and voice win over the planner's picks.
   const preset = presetById(ep.source_preset);
   let choices: Record<string, unknown> = {};
@@ -247,6 +267,7 @@ export async function planAndSaveEpisode(
       captionStyle: ep.caption_style,
       visuals: ep.visuals ?? "auto",
       ...(previous ? { previous } : {}),
+      ...(chapter ? { chapter } : {}),
       ...(preset ? { recipe: presetRecipe(preset, presetChoices(preset, choices)) } : {}),
       ...(ep.music_mood ? { musicMood: ep.music_mood } : {}),
       ...(ep.voice === "none" || ep.voice === "narrator" ? { voice: ep.voice } : {}),
@@ -254,7 +275,9 @@ export async function planAndSaveEpisode(
     },
     deps.llm,
   );
-  result.plan = settleMusic(savedCastRefs(carryCast(result.plan, previousPlan), savedCast), ep.music !== 0);
+  // R7 · L-D8: a chapter keeps the earlier chapters' look (when the user left it on Auto), cast and narrator.
+  const carried = lockToChapters(carryCast(result.plan, previousPlan), earlierChapters, { look: ep.look === "auto" });
+  result.plan = settleMusic(savedCastRefs(carried, savedCast), ep.music !== 0);
   // R3 · C6: "Previously on…" before episode 2+, when the series has it on.
   if (ep.project_format === "series" && ep.number > 1 && ep.previously_on === 1) {
     result.plan = parseEpisodePlan(withPreviously(result.plan, ep.project_title, previousSummary || (previousPlan ? fallbackSummary(previousPlan) : "")));
@@ -272,4 +295,40 @@ export async function planAndSaveEpisode(
   const { brief: _brief, ...rest } = result;
   void _brief;
   return { ...rest, estimateCredits };
+}
+
+const jsonOf = (v: string | null | undefined): unknown => {
+  try {
+    return v ? JSON.parse(v) : null;
+  } catch {
+    return null;
+  }
+};
+
+/** The project's bible (R3), or null. */
+export async function loadBible(d1: D1Database, projectId: string, userId: string): Promise<SeriesBible | null> {
+  const b = await d1
+    .prepare("SELECT characters, world, plot_so_far, open_threads FROM studio_series_bible WHERE project_id = ? AND user_id = ?")
+    .bind(projectId, userId)
+    .first<{ characters: string; world: string; plot_so_far: string; open_threads: string }>();
+  return b ? parseBible({ characters: jsonOf(b.characters), world: jsonOf(b.world), plotSoFar: b.plot_so_far, openThreads: jsonOf(b.open_threads) }) : null;
+}
+
+/** A long video's chapter plans in order (R7): those numbered below `below`, or all but `except`. */
+export async function chapterPlans(d1: D1Database, userId: string, projectId: string, opts: { below?: number; except?: string }): Promise<EpisodePlan[]> {
+  const { results } = await d1
+    .prepare("SELECT id, number, plan FROM studio_episodes WHERE project_id = ? AND user_id = ? AND kind = 'chapter' ORDER BY number")
+    .bind(projectId, userId)
+    .all<{ id: string; number: number; plan: string }>();
+  const plans: EpisodePlan[] = [];
+  for (const r of results) {
+    if ((opts.below !== undefined && r.number >= opts.below) || r.id === opts.except) continue;
+    try {
+      const p = parseEpisodePlan(JSON.parse(r.plan));
+      if (p.beats.length) plans.push(p);
+    } catch {
+      // A chapter not planned yet.
+    }
+  }
+  return plans;
 }

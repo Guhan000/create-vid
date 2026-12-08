@@ -11,6 +11,9 @@ import { loadTimeline } from "@/lib/engine/timeline-jobs";
 import { engine, engineConfigured } from "./engine-client";
 import { CUT_NUMBER } from "./long-kind";
 import { runOf } from "./make";
+import { parseOutline, type Outline } from "@/lib/engine/outline";
+import { parseEpisodePlan, type EpisodePlan } from "@/lib/engine/plan";
+import { loadShots, nextRunCredits } from "./make-store";
 import { r2PublicUrl } from "./media";
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
@@ -179,4 +182,96 @@ export async function cutPrice(d1: D1Database, userId: string, cutId: string): P
   if (missing) return { ok: false, error: `${src.opts.label} ${missing.number} isn't made yet.` };
   const lengths = src.chapters.map((c) => chapterSeconds(c.edl!));
   return { ok: true, credits: cutCredits(lengths, src.opts.cards !== false), seconds: cutSeconds(lengths, src.opts.cards !== false) };
+}
+
+// ------------------------------------------------------------- long video (L4–L6)
+export type ClipMix = { ai_video: number; still: number; stock: number; graphic: number };
+export type FilmChapter = {
+  id: string;
+  number: number;
+  title: string;
+  summary: string;
+  /** Planned seconds (the plan's), else the outline's. */
+  seconds: number;
+  status: string;
+  /** What its clips are made of, once planned (R2a chips). */
+  mix: ClipMix | null;
+  /** Credits its next run holds (0 when it's made), or null until it is planned. */
+  credits: number | null;
+};
+export type FilmView = {
+  cutId: string;
+  projectId: string;
+  title: string;
+  status: string;
+  kind: "film" | "explainer";
+  minutes: number;
+  tier: string;
+  outline: Outline | null;
+  chapters: FilmChapter[];
+  /** The join's price (L-D16), from the chapters' seconds. */
+  cutCredits: number;
+  /** Every chapter not made yet plus the join; null while a chapter isn't planned. */
+  total: number | null;
+};
+
+const mixOf = (plan: EpisodePlan): ClipMix => {
+  const m: ClipMix = { ai_video: 0, still: 0, stock: 0, graphic: 0 };
+  for (const b of plan.beats) m[b.source === "template" ? "graphic" : b.source === "still" ? "still" : b.source === "stock" ? "stock" : "ai_video"] += 1;
+  return m;
+};
+
+/** The long video's page (L6): the outline, each chapter's state and credits, and the total. Null when `cutId` isn't a long video's cut. */
+export async function filmView(d1: D1Database, userId: string, cutId: string, mediaBaseUrl = process.env.R2_PUBLIC_BASE_URL ?? ""): Promise<FilmView | null> {
+  const cut = await d1
+    .prepare(
+      `SELECT e.id, e.project_id, e.title, e.status, e.tier, e.script, p.outline, json_extract(p.style_lock, '$.long') AS long
+       FROM studio_episodes e JOIN studio_projects p ON p.id = e.project_id AND p.user_id = e.user_id
+       WHERE e.id = ? AND e.user_id = ? AND e.kind = 'cut' AND p.format = 'longform'`,
+    )
+    .bind(cutId, userId)
+    .first<{ id: string; project_id: string; title: string; status: string; tier: string; script: string; outline: string; long: string | null }>();
+  if (!cut) return null;
+  let long: { kind?: unknown; minutes?: unknown } = {};
+  try {
+    long = cut.long ? JSON.parse(cut.long) : {};
+  } catch {
+    long = {};
+  }
+  const kind = long.kind === "explainer" ? "explainer" : "film";
+  const minutes = [3, 5, 10].includes(Number(long.minutes)) ? Number(long.minutes) : 3;
+  let outline: Outline | null = null;
+  try {
+    outline = parseOutline(JSON.parse(cut.outline || "{}"), { kind, minutes });
+  } catch {
+    outline = null;
+  }
+  const { results } = await d1
+    .prepare("SELECT id, number, title, status, plan, target_seconds FROM studio_episodes WHERE project_id = ? AND user_id = ? AND kind = 'chapter' ORDER BY number")
+    .bind(cut.project_id, userId)
+    .all<{ id: string; number: number; title: string; status: string; plan: string; target_seconds: number }>();
+  const chapters: FilmChapter[] = [];
+  for (const r of results) {
+    let plan: EpisodePlan | null = null;
+    try {
+      const raw = JSON.parse(r.plan || "{}");
+      plan = raw && Array.isArray(raw.beats) && raw.beats.length ? parseEpisodePlan(raw) : null;
+    } catch {
+      plan = null;
+    }
+    const credits = !plan ? null : r.status === "ready" ? 0 : nextRunCredits(plan, await loadShots(d1, userId, r.id), mediaBaseUrl);
+    chapters.push({
+      id: r.id,
+      number: r.number,
+      title: r.title || outline?.chapters[r.number - 1]?.title || `Chapter ${r.number}`,
+      summary: outline?.chapters[r.number - 1]?.summary ?? "",
+      seconds: plan ? plan.beats.reduce((a, b) => a + b.seconds, 0) : r.target_seconds,
+      status: r.status,
+      mix: plan ? mixOf(plan) : null,
+      credits,
+    });
+  }
+  const join = cutCredits(chapters.map((c) => c.seconds), parseCutSettings(cut.script).cards);
+  const total = chapters.length && chapters.every((c) => c.credits !== null) ? chapters.reduce((a, c) => a + (c.credits ?? 0), 0) + join : null;
+  return { cutId: cut.id, projectId: cut.project_id, title: outline?.title || cut.title, status: cut.status, kind, minutes, tier: cut.tier, outline, chapters, cutCredits: join, total };
 }

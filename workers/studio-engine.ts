@@ -32,6 +32,7 @@ import type { LlmClient } from "../lib/llm/gemini";
 import { atlasPlanner } from "../lib/llm/atlas";
 import { mediaFrameUrl } from "../lib/engine/chain";
 import { planAndSaveEpisode, PlanRefused } from "../lib/engine/plan-episode";
+import { FilmRefused, writeOutline } from "../lib/engine/film";
 import { seriesDraft } from "../lib/engine/series-memory";
 import { PlanError, type EngineTier } from "../lib/engine/plan";
 import { checkScript, rewriteScript } from "../lib/engine/script-check";
@@ -282,6 +283,17 @@ export default {
         if (!/already exists/i.test(String(err))) throw err;
       }
       return Response.json({ instanceId: id, runId });
+    }
+    if (request.method === "POST" && url.pathname === "/films/outline") {
+      const body = (await request.json().catch(() => ({}))) as { episodeId?: string; userId?: string; outline?: unknown };
+      if (!body.episodeId || !UUID.test(body.episodeId) || !body.userId) return Response.json({ error: "episodeId (the cut, uuid) and userId are required" }, { status: 400 });
+      try {
+        const saved = await writeOutline({ d1: env.DB, llm: planner(env) }, { cutId: body.episodeId, userId: body.userId, ...(body.outline !== undefined ? { edited: body.outline } : {}) });
+        return Response.json(saved);
+      } catch (err) {
+        if (err instanceof FilmRefused) return Response.json({ error: err.message }, { status: err.status });
+        throw err;
+      }
     }
     if (request.method === "POST" && url.pathname === "/lines/revoice") {
       const body = (await request.json().catch(() => ({}))) as Partial<RevoiceInput>;

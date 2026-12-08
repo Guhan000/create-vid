@@ -10,20 +10,23 @@
  *   graphics carry narration only.
  * - Stock never shows the cast (it is someone else's footage): a stock
  *   pick with cast in it becomes a still where stills are allowed.
+ * - "mixed" (R7 · L-D5, a long story film on Auto): stills for the calm
+ *   moments, AI video for action and spoken lines.
  */
 import type { StillMotion } from "./plan";
 import type { PlanTemplate } from "./templates";
 
 export type ClipType = "ai_video" | "still" | "stock" | "graphic";
 export const CLIP_TYPES: ClipType[] = ["ai_video", "still", "stock", "graphic"];
-export type Visuals = "auto" | "ai_video" | "stills" | "graphics";
-export const VISUALS: Visuals[] = ["auto", "ai_video", "stills", "graphics"];
+export type Visuals = "auto" | "ai_video" | "stills" | "graphics" | "mixed";
+export const VISUALS: Visuals[] = ["auto", "ai_video", "stills", "graphics", "mixed"];
 
 /** The clip types allowed, the usual one first. */
 export function allowedTypes(format: string, visuals: string = "auto"): ClipType[] {
   if (visuals === "ai_video") return ["ai_video"];
   if (visuals === "stills") return ["still"];
   if (visuals === "graphics") return ["stock", "graphic"];
+  if (visuals === "mixed") return ["still", "ai_video"];
   switch (format) {
     case "drama":
     case "clip":
@@ -75,7 +78,9 @@ export function fallbackGraphic(index: number, words: { title?: string; summary?
 export function clipTypeRules(format: string, visuals: string, catalog: string): string {
   const allowed = allowedTypes(format, visuals);
   const which =
-    visuals !== "auto"
+    visuals === "mixed"
+      ? 'LONG FILM MIX: "still" for calm moments (a place, a look, a quiet beat under narration), "ai_video" for action, movement and anyone speaking a line. Never "stock" or "graphic".'
+      : visuals !== "auto"
       ? `THE USER CHOSE ${visuals === "ai_video" ? "AI VIDEO" : visuals === "stills" ? "ANIMATED STILLS" : "GRAPHICS & STOCK"}: use only ${allowed.map((t) => `"${t}"`).join(" or ")}, except where someone speaks a line on screen.`
       : {
           drama: 'This format is acted drama: every beat is "ai_video".',

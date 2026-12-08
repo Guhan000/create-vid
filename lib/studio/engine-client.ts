@@ -8,6 +8,9 @@
  */
 
 import type { SeriesBible } from "@/lib/engine/series";
+import type { Outline } from "@/lib/engine/outline";
+
+export type EngineOutlineSaved = { outline: Outline; chapters: { id: string; number: number; replan: boolean }[]; costUsd: number; fallback: boolean; warnings: string[] };
 export class EngineUnavailable extends Error {
   constructor(message: string, readonly status = 503) {
     super(message);
@@ -106,6 +109,9 @@ export const engine = {
   exportTimeline: (episodeId: string, userId: string, runId: string) => call<{ instanceId: string; runId: string }>("/timeline/export", { method: "POST", body: { episodeId, userId, runId } }),
   /** R7 · L2: joins a long video's chapters (or a season's episodes) into its cut. Polled like a render. */
   cut: (cutId: string, userId: string, runId: string) => call<{ instanceId: string; runId: string }>("/cuts/start", { method: "POST", body: { episodeId: cutId, userId, runId } }),
+  /** R7 · L4: writes a long video's outline (the planner's, or the user's edit) and its chapters. */
+  outline: (cutId: string, userId: string, outline?: unknown) =>
+    call<EngineOutlineSaved>("/films/outline", { method: "POST", body: { episodeId: cutId, userId, ...(outline !== undefined ? { outline } : {}) }, timeoutMs: 240_000 }),
   /** R4 · E-D7: new narration audio for these lines, under its own hold. */
   revoice: (body: { episodeId: string; userId: string; runId: string; voiceId: string; languageCode?: string; lines: { id: string; text: string }[] }) =>
     call<EngineRevoice>("/lines/revoice", { method: "POST", body, timeoutMs: 120_000 }),

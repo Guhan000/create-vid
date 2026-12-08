@@ -48,7 +48,7 @@ async function limit(kind: "plan" | "script", userId: string): Promise<string | 
 export async function createEpisodeAction(raw: Partial<CreateBrief>): Promise<ActionResult<{ id: string }>> {
   const s = await session();
   if (!s) return { ok: false, error: "Sign in to make a video." };
-  const [{ checkBrief, tierBlocked }, { createEpisode, hiddenPresets }, { engineConfigured }, { refreshAccount }, { isLabUser }] = await Promise.all([
+  const [{ checkBrief, tierBlocked, longBlocked }, { createEpisode, hiddenPresets }, { engineConfigured }, { refreshAccount }, { isLabUser }] = await Promise.all([
     import("@/lib/studio/make"),
     import("@/lib/studio/make-store"),
     import("@/lib/studio/engine-client"),
@@ -62,6 +62,8 @@ export async function createEpisodeAction(raw: Partial<CreateBrief>): Promise<Ac
     // A preset that starts on Best drops to Better below Pro; a tier the user picked is checked as always.
     const checked = checkBrief(s.user.id, raw, {
       tierOk: (tier) => !tierBlocked(tier, account?.plan_id, lab),
+      // R7 · L-D1: long videos are Pro and above, checked here as well as in the Create box.
+      longOk: !longBlocked(account?.plan_id, lab),
       ...(raw.presetId ? { hiddenPresets: await hiddenPresets(s.d1).catch(() => new Set<string>()) } : {}),
     });
     if (!checked.ok) return checked;

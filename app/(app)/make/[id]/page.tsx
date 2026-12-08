@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { MakeScreen, type MakeSeries } from "./MakeScreen";
+import { LongScreen } from "./LongScreen";
 import { scheduleHref } from "@/lib/studio/schedule-link";
 
 export const metadata: Metadata = { title: "Make" };
@@ -26,6 +27,13 @@ export default async function MakePage({ params, searchParams }: { params: Promi
     .bind(id, user.id)
     .first<{ kind: string; project_id: string; format: string }>();
   if (cutOf?.kind === "cut" && cutOf.format === "series") redirect(`/series/${cutOf.project_id}`);
+  // R7 · L6: a long video's page is its outline and chapters.
+  if (cutOf?.kind === "cut" && cutOf.format === "longform") {
+    const { filmView } = await import("@/lib/studio/long");
+    const [film, account] = await Promise.all([filmView(d1, user.id, id), refreshAccount(d1, user.id).catch(() => null)]);
+    if (!film) notFound();
+    return <LongScreen key={id} initial={film} balance={account?.balance ?? null} />;
+  }
   const [view, account] = await Promise.all([makeView(d1, user.id, id, { runHint: run, withTotals: lab }), refreshAccount(d1, user.id).catch(() => null)]);
   if (!view) notFound();
   const presetId = await projectPreset(d1, user.id, view.episode.projectId).catch(() => null);

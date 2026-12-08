@@ -7,7 +7,7 @@
  * fails. Every query is scoped to the signed-in user.
  */
 import { revalidatePath } from "next/cache";
-import type { CutState, SeasonCutInput, SeasonCutSheet } from "@/lib/studio/long";
+import type { CutState, FilmView, SeasonCutInput, SeasonCutSheet } from "@/lib/studio/long";
 
 export type LongActionResult<T = object> = ({ ok: true } & T) | { ok: false; error: string; needCredits?: number };
 
@@ -32,6 +32,25 @@ async function gate(s: NonNullable<Awaited<ReturnType<typeof session>>>) {
   const [{ refreshAccount }, { isLabUser }, { longBlocked }] = await Promise.all([import("@/lib/credits/ledger"), import("@/lib/studio/lab"), import("@/lib/studio/make")]);
   const account = await refreshAccount(s.d1, s.user.id).catch(() => null);
   return { account, blocked: longBlocked(account?.plan_id, isLabUser(s.user.email)) };
+}
+
+/**
+ * Per-user limits on the planner calls (the outline, each chapter). A long
+ * video plans up to 8 chapters in a row, so its limit is looser than a
+ * short video's (6 plans in 10 minutes).
+ */
+async function limit(kind: "outline" | "chapter", userId: string): Promise<string | null> {
+  const { consumeRateLimitBuckets } = await import("@/lib/tools/rate-limit");
+  const caps = kind === "outline" ? { burst: 6, day: 40 } : { burst: 24, day: 200 };
+  try {
+    const r = await consumeRateLimitBuckets([
+      { key: `studio-${kind}:burst:${userId}`, limit: caps.burst, window_seconds: 600 },
+      { key: `studio-${kind}:day:${userId}`, limit: caps.day, window_seconds: 86_400 },
+    ]);
+    return r.allowed ? null : "You've done that a lot in a short time. Try again in a few minutes.";
+  } catch {
+    return "Studio is busy right now. Try again in a minute.";
+  }
 }
 
 /** Claims the cut and starts the join on the engine; puts the cut back when the engine can't start it. */
@@ -108,4 +127,70 @@ export async function cutStateAction(cutId: string, runId?: string): Promise<Lon
   const { cutState } = await import("@/lib/studio/long");
   const cut = await cutState(s.d1, s.user.id, cutId, runId);
   return cut ? { ok: true, cut } : { ok: false, error: "Video not found." };
+}
+
+// ------------------------------------------------------------- long video (L4)
+/** The long video's page: its outline, chapters, credits and total. */
+export async function filmViewAction(cutId: string): Promise<LongActionResult<{ film: FilmView }>> {
+  const s = await session();
+  if (!s) return { ok: false, error: "Sign in again." };
+  if (!UUID.test(cutId)) return { ok: false, error: "Video not found." };
+  const { filmView } = await import("@/lib/studio/long");
+  const film = await filmView(s.d1, s.user.id, cutId);
+  return film ? { ok: true, film } : { ok: false, error: "Video not found." };
+}
+
+/**
+ * The outline pass (L-D7): writes the outline and the chapters. With
+ * `outline` (the user's edit, L6) it is checked and saved; without, the
+ * planner writes it (again).
+ */
+export async function writeOutlineAction(cutId: string, outline?: unknown): Promise<LongActionResult<{ film: FilmView; replan: string[]; warnings: string[] }>> {
+  const s = await session();
+  if (!s) return { ok: false, error: "Sign in again." };
+  if (!UUID.test(cutId)) return { ok: false, error: "Video not found." };
+  const [{ engine, engineConfigured }, { filmView }] = await Promise.all([import("@/lib/studio/engine-client"), import("@/lib/studio/long")]);
+  if (!engineConfigured()) return { ok: false, error: "Video making isn't switched on here yet." };
+  try {
+    const g = await gate(s);
+    if (g.blocked) return { ok: false, error: g.blocked };
+    // An edit costs nothing; only a new outline from the planner counts toward the limit.
+    if (outline === undefined) {
+      const limited = await limit("outline", s.user.id);
+      if (limited) return { ok: false, error: limited };
+    }
+    const saved = await engine.outline(cutId, s.user.id, outline);
+    const film = await filmView(s.d1, s.user.id, cutId);
+    if (!film) return { ok: false, error: "Video not found." };
+    revalidatePath(`/make/${cutId}`);
+    return { ok: true, film, replan: saved.chapters.filter((c) => c.replan).map((c) => c.id), warnings: saved.warnings };
+  } catch (err) {
+    return fail(err, "Couldn't write the outline. Try again.");
+  }
+}
+
+/** Plans one chapter (L4): the page plans them in order, so each one gets the chapter before. */
+export async function planChapterAction(chapterId: string): Promise<LongActionResult> {
+  const s = await session();
+  if (!s) return { ok: false, error: "Sign in again." };
+  if (!UUID.test(chapterId)) return { ok: false, error: "Chapter not found." };
+  const [{ engine }, store, { castPhotos }] = await Promise.all([import("@/lib/studio/engine-client"), import("@/lib/studio/make-store"), import("@/lib/studio/make")]);
+  const ep = await store.loadEpisode(s.d1, s.user.id, chapterId);
+  if (!ep || ep.kind !== "chapter") return { ok: false, error: "Chapter not found." };
+  if (ep.status === "rendering") return { ok: false, error: "This chapter is being made. Plan it again when it's done." };
+  try {
+    const g = await gate(s);
+    if (g.blocked) return { ok: false, error: g.blocked };
+    const limited = await limit("chapter", s.user.id);
+    if (limited) return { ok: false, error: limited };
+    await engine.plan(chapterId, s.user.id);
+    // The Create box images become chapter 1's cast photos; later chapters carry them over.
+    if (ep.refs.length) {
+      const fresh = await store.loadEpisode(s.d1, s.user.id, chapterId);
+      if (fresh?.plan) await store.savePlanOnly(s.d1, s.user.id, chapterId, castPhotos(fresh.plan, ep.refs));
+    }
+    return { ok: true };
+  } catch (err) {
+    return fail(err, "Couldn't plan that chapter. Try again.");
+  }
 }

@@ -52,6 +52,8 @@ export type PlannerSettings = {
   visuals: string;
   /** A previous episode's plan summary, for series. */
   previous?: string;
+  /** R7: a long video's chapter rule (lib/engine/outline.ts chapterRule); `previous` then holds the outline and the chapter before. */
+  chapter?: string;
   /** R2b: a preset's recipe (story shape, hook, ending, graphics). */
   recipe?: string;
   /** R3: characters from the user's library (the Cast pill). */
@@ -227,7 +229,11 @@ export function storySystem(brief: Brief, s: PlannerSettings): string {
     clipTypeRules(s.format, s.visuals, templateCatalogText(s.format)),
     s.recipe ?? "",
     savedCastRule(s.savedCast),
-    s.previous ? `SERIES: this continues an earlier episode; keep its cast, looks, voices, world and tone, and tell a new complete story that picks up where the last one ended. Earlier episode (and the series bible, when there is one): ${s.previous}` : "",
+    s.chapter
+      ? `${s.chapter} The whole video's outline, its bible and the chapter before: ${s.previous ?? ""}`
+      : s.previous
+        ? `SERIES: this continues an earlier episode; keep its cast, looks, voices, world and tone, and tell a new complete story that picks up where the last one ended. Earlier episode (and the series bible, when there is one): ${s.previous}`
+        : "",
   ].filter(Boolean).join("\n\n");
 }
 

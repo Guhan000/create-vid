@@ -68,6 +68,8 @@ export type PlanInput = {
   /** What the clips are made of (R2a · D3): auto, ai_video, stills, graphics. */
   visuals?: string;
   previous?: string;
+  /** R7: a long video's chapter rule; `previous` then holds the outline, the bible and the chapter before. */
+  chapter?: string;
   /** R2b: a preset's recipe for the story and shots passes. */
   recipe?: string;
   /** R2b: a preset's music mood (wins over the planner's). */
@@ -607,6 +609,7 @@ export function plannerSettings(input: PlanInput): PlannerSettings {
     captionStyle: input.captionStyle,
     visuals: input.visuals ?? "auto",
     ...(input.previous ? { previous: input.previous } : {}),
+    ...(input.chapter ? { chapter: input.chapter } : {}),
     ...(input.recipe ? { recipe: input.recipe } : {}),
     ...(input.savedCast?.length ? { savedCast: input.savedCast.map((c) => ({ name: c.name, look: c.look })) } : {}),
   };

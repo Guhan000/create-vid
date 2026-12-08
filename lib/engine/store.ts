@@ -105,11 +105,13 @@ export type EpisodeRow = {
   status: string;
   plan: string;
   aspect: string;
+  /** R7: episode, chapter or cut. */
+  kind: string;
 };
 
 export function loadEpisode(d1: D1Database, episodeId: string, userId: string): Promise<EpisodeRow | null> {
   return d1
-    .prepare("SELECT id, user_id, project_id, status, plan, aspect FROM studio_episodes WHERE id = ? AND user_id = ?")
+    .prepare("SELECT id, user_id, project_id, status, plan, aspect, kind FROM studio_episodes WHERE id = ? AND user_id = ?")
     .bind(episodeId, userId)
     .first<EpisodeRow>();
 }

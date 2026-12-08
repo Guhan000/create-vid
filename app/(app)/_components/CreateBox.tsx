@@ -45,9 +45,14 @@ import {
   STUDIO_LOOKS,
   STUDIO_VISUALS,
   STUDIO_TIERS,
-  estimateCredits,
+  LONG_FORMATS,
+  LONG_MIN_PLAN,
+  LONG_MINUTES,
+  LONG_TIERS,
   OVERHEAD_CREDITS_PER_SECOND,
+  planAtLeast,
   tierUnlocked,
+  type LongMinutes,
   type StudioAspect,
   type StudioCaption,
   type StudioEntry,
@@ -176,6 +181,10 @@ export const CreateBox = forwardRef<
   const [music, setMusic] = useState(seed?.music ?? true);
   const [captions, setCaptions] = useState<StudioCaption>(seed?.captionStyle ?? "auto");
   const [visuals, setVisuals] = useState<StudioVisuals>(seed?.visuals ?? "auto");
+  // R7: a 3–10 min video's minutes (L-D2), Pro and above (L-D1).
+  const [longMinutes, setLongMinutes] = useState<LongMinutes>(3);
+  const longLocked = !planAtLeast(planId, LONG_MIN_PLAN);
+  const long = length === "long";
   const [castIds, setCastIds] = useState<string[]>([]);
   const [refs, setRefs] = useState<Ref[]>([]);
   const [drag, setDrag] = useState(false);
@@ -183,6 +192,21 @@ export const CreateBox = forwardRef<
   const fileRef = useRef<HTMLInputElement>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
   const placeholder = useTypewriter(IDEAS[entry], prompt.length > 0);
+
+  /** R7: at 3–10 min only some formats and Good or Better are offered (L-D4, L-D6); Good is the default there. */
+  function pickLength(v: StudioLength) {
+    setLength(v);
+    if (v !== "long") return;
+    if (!(LONG_FORMATS as readonly string[]).includes(format)) setFormat("auto");
+    setTier("good");
+    if (format === "explainer" && visuals === "auto") setVisuals("graphics");
+  }
+
+  /** R7 · L-D5: a long explainer starts on Graphics & stock. */
+  function pickFormat(f: StudioFormat) {
+    setFormat(f);
+    if (long && f === "explainer" && visuals === "auto") setVisuals("graphics");
+  }
 
   function fill(p: string, f: StudioFormat) {
     setPrompt(p);
@@ -204,10 +228,12 @@ export const CreateBox = forwardRef<
   useEffect(() => {
     if (seeded) return;
     const d = readDefaults();
+    // A saved 3–10 min default only applies on Pro and above; long videos start on Good.
+    const longOk = planAtLeast(planId, LONG_MIN_PLAN);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time sync from localStorage
-    setLength(d.length);
+    setLength(d.length === "long" && !longOk ? "90" : d.length);
     setAspect(d.aspect);
-    setTier(tierUnlocked(d.tier, planId) ? d.tier : "better");
+    setTier(d.length === "long" && longOk ? "good" : tierUnlocked(d.tier, planId) ? d.tier : "better");
   }, [planId, seeded]);
 
   const refsNow = useRef(refs);
@@ -245,7 +271,7 @@ export const CreateBox = forwardRef<
     if (busy || uploading) return;
     setBusy("create");
     setNote(null);
-    const r = await createEpisodeAction({ mode, text: prompt, format, look, length, aspect, tier, music, captionStyle: captions, visuals, refs: refs.flatMap((x) => (x.key ? [x.key] : [])), ...(castIds.length ? { castIds } : {}) });
+    const r = await createEpisodeAction({ mode, text: prompt, format, look, length, aspect, tier, music, captionStyle: captions, visuals, refs: refs.flatMap((x) => (x.key ? [x.key] : [])), ...(castIds.length ? { castIds } : {}), ...(long ? { longMinutes } : {}) });
     if (!r.ok) {
       setBusy(null);
       setNote(r.error);
@@ -254,7 +280,8 @@ export const CreateBox = forwardRef<
     router.push(`/make/${r.id}`);
   }
 
-  const scriptBrief = () => ({ text: prompt, targetSeconds: length === "long" ? 180 : Number(length), format, look, aspect, tier });
+  const seconds = long ? longMinutes * 60 : Number(length);
+  const scriptBrief = () => ({ text: prompt, targetSeconds: seconds, format, look, aspect, tier });
 
   async function runCheck() {
     if (!prompt.trim() || busy) return;
@@ -279,9 +306,8 @@ export const CreateBox = forwardRef<
     setCheck(null);
   }
 
-  const seconds = length === "long" ? 180 : Number(length);
-  const cost = estimateCredits(tier, length) + OVERHEAD_CREDITS_PER_SECOND * seconds;
   const tierInfo = STUDIO_TIERS.find((t) => t.id === tier) ?? STUDIO_TIERS[1];
+  const cost = Math.round(tierInfo.creditsPerSecond * seconds) + OVERHEAD_CREDITS_PER_SECOND * seconds;
   const TierIcon = TIER_ICONS[tier];
   const FormatIcon = FORMAT_ICONS[format];
   const spring = reduce ? { duration: 0 } : { type: "spring" as const, stiffness: 520, damping: 42 };
@@ -366,8 +392,8 @@ export const CreateBox = forwardRef<
             <OptionMenu
               label="Format"
               value={format}
-              onChange={setFormat}
-              options={STUDIO_FORMATS.map((f) => {
+              onChange={pickFormat}
+              options={STUDIO_FORMATS.filter((f) => !long || (LONG_FORMATS as readonly string[]).includes(f.id)).map((f) => {
                 const I = FORMAT_ICONS[f.id];
                 return { ...f, icon: <I size={15} weight="fill" /> };
               })}
@@ -451,7 +477,7 @@ export const CreateBox = forwardRef<
                   value={tier}
                   onChange={setTier}
                   locked={(id) => !tierUnlocked(id, planId)}
-                  options={STUDIO_TIERS.map((t) => {
+                  options={STUDIO_TIERS.filter((t) => !long || (LONG_TIERS as readonly string[]).includes(t.id)).map((t) => {
                     const I = TIER_ICONS[t.id];
                     return { id: t.id, label: `${t.label} · ${t.model}`, hint: t.resolution, icon: <I size={15} weight="fill" /> };
                   })}
@@ -469,12 +495,32 @@ export const CreateBox = forwardRef<
                     <span className="font-mono text-[12.5px]">{aspect}</span>
                   </button>
                 </OptionMenu>
-                <OptionMenu label="Length" value={length} onChange={setLength} options={STUDIO_LENGTHS}>
+                <OptionMenu
+                  label="Length"
+                  value={length}
+                  onChange={pickLength}
+                  locked={(id) => id === "long" && longLocked}
+                  options={STUDIO_LENGTHS.map((l) => (l.id === "long" && longLocked ? { ...l, hint: "Pro plan or higher" } : l))}
+                >
                   <button type="button" className={pillClass}>
                     <Timer size={14} weight="fill" className="text-st-text-2" />
-                    <span className="font-mono text-[12.5px]">{STUDIO_LENGTHS.find((l) => l.id === length)?.label}</span>
+                    <span className="font-mono text-[12.5px]">{long ? `${longMinutes} min` : STUDIO_LENGTHS.find((l) => l.id === length)?.label}</span>
                   </button>
                 </OptionMenu>
+                {long ? (
+                  <OptionMenu
+                    label="Long video"
+                    value={String(longMinutes)}
+                    onChange={(v) => setLongMinutes(Number(v) as LongMinutes)}
+                    options={LONG_MINUTES.map((m) => ({ id: String(m), label: `${m} minutes`, hint: m === 3 ? "3 chapters" : m === 5 ? "5 chapters" : "8 chapters" }))}
+                  >
+                    <button type="button" aria-label={`Long video: ${longMinutes} minutes`} className={pillClass}>
+                      <FilmStrip size={14} weight="fill" className="text-st-gold" />
+                      <span className="font-mono text-[12.5px]">{longMinutes} min</span>
+                      <CaretDown size={11} weight="bold" className="text-st-text-3" />
+                    </button>
+                  </OptionMenu>
+                ) : null}
                 <OptionMenu label="Captions" value={captions} onChange={setCaptions} options={STUDIO_CAPTIONS} stacked>
                   <button type="button" className={`${pillClass} ${captions === "none" ? "text-st-text-3" : ""}`}>
                     <ClosedCaptioning size={14} weight="fill" className={captions === "none" ? "text-st-text-3" : "text-st-text-2"} />

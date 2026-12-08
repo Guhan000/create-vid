@@ -34,6 +34,11 @@ const TJ = await loadScriptModule("lib/engine/timeline-jobs.ts");
 const C = await loadScriptModule("lib/engine/credits.ts");
 const L = await loadScriptModule("lib/studio/long.ts");
 const MK = await loadScriptModule("lib/studio/make.ts");
+const O = await loadScriptModule("lib/engine/outline.ts");
+const F = await loadScriptModule("lib/engine/film.ts");
+const PE = await loadScriptModule("lib/engine/plan-episode.ts");
+const CT = await loadScriptModule("lib/engine/clip-types.ts");
+const G = await loadScriptModule("lib/llm/gemini.ts");
 
 const MEDIA = "https://media.example.test";
 const FX = "https://media.example.test/fx";
@@ -390,6 +395,198 @@ try {
     assert.equal(MK.longBlocked("pro"), null);
     assert.equal(MK.longBlocked("ultra_pro"), null);
     assert.equal(MK.longBlocked("starter", true), null);
+  });
+
+  // ------------------------------------------------------------------ L4
+  await test("L4 outline: chapters and lengths from the length (3 at 3 min, 5 at 5, 8 at 10; 45-150 s each)", () => {
+    assert.deepEqual([3, 5, 10].map(O.chapterCount), [3, 5, 8]);
+    for (const [minutes, n] of [[3, 3], [5, 5], [10, 8]]) {
+      const lengths = O.chapterLengths(minutes * 60, n);
+      assert.equal(lengths.length, n);
+      assert.equal(lengths.reduce((a, b) => a + b, 0), minutes * 60);
+      assert.ok(lengths.every((s) => s >= 45 && s <= 150), String(lengths));
+    }
+    // The model's proportions are kept within the limits.
+    const weighted = O.chapterLengths(300, 5, [200, 10, 60, 60, 60]);
+    assert.equal(weighted.reduce((a, b) => a + b, 0), 300);
+    assert.deepEqual(weighted, [120, 45, 45, 45, 45]);
+    assert.deepEqual(O.chapterLengths(600, 4, [3, 1, 1, 1]), [150, 150, 150, 150], "every chapter at its most");
+    assert.deepEqual(O.chapterLengths(300, 3, [5, 1, 1]), [150, 75, 75]);
+    // Fewer than 3 chapters isn't an outline; more than 8 are cut to 8.
+    const ch = (k) => Array.from({ length: k }, (_, i) => ({ title: `T${i}`, summary: `S${i}`, seconds: 60, places: [], cast: [], ending: "" }));
+    assert.equal(O.parseOutline({ chapters: ch(2) }, { kind: "film", minutes: 3 }), null);
+    const ten = O.parseOutline({ title: "X", chapters: ch(10) }, { kind: "film", minutes: 10 });
+    assert.equal(ten.chapters.length, 8);
+    assert.equal(ten.chapters.reduce((a, c) => a + c.seconds, 0), 600);
+    // The code outline (mock, $0) for both kinds.
+    const film = O.mockOutline({ mode: "idea", text: "A lighthouse keeper finds a message in a bottle, in 4 scenes", kind: "film", minutes: 5, format: "film" });
+    assert.equal(film.chapters.length, 5);
+    assert.equal(film.chapters.at(-1).title, "The Ending");
+    assert.ok(!/4 scenes/.test(film.chapters[0].summary), "directions are not story");
+    const ex = O.mockOutline({ mode: "idea", text: "How tides work", kind: "explainer", minutes: 3, format: "explainer" });
+    assert.deepEqual(ex.chapters.map((c) => c.title), ["The hook", "Idea 1", "Wrapping up"]);
+    // A pasted script is split at scene breaks, in order, word for word.
+    const parts = O.scriptParts("A: one.\n\nB: two.\n\nA: three.\n\nB: four.\n\nA: five.\n\nB: six.", 3);
+    assert.equal(parts.length, 3);
+    assert.equal(parts.join("\n\n"), "A: one.\n\nB: two.\n\nA: three.\n\nB: four.\n\nA: five.\n\nB: six.");
+  });
+
+  await test("L4 outline pass: the model's outline is checked and fitted; a bad reply falls back to the code one; the schema rides in the system message", async () => {
+    const reply = {
+      title: "The Bottle", logline: "A keeper answers a message from the past.", musicMood: "calm cinematic score",
+      world: { setting: "a lighthouse on a cold coast", tone: "wistful" },
+      cast: [{ name: "Ada", look: "60, grey braid, navy wool coat", role: "the keeper" }],
+      chapters: [1, 2, 3].map((i) => ({ title: `Act ${i}`, summary: `Act ${i} happens.`, seconds: 50, places: ["the lighthouse"], cast: ["Ada"], ending: `End of act ${i}.` })),
+    };
+    const llm = G.scriptedLlm({ outline: [reply] });
+    const r = await O.draftOutline({ mode: "idea", text: "A lighthouse keeper finds a message in a bottle", kind: "film", minutes: 3, format: "film" }, llm);
+    assert.equal(r.fallback, false);
+    assert.equal(r.outline.musicMood, "Cinematic");
+    assert.equal(r.outline.chapters.reduce((a, c) => a + c.seconds, 0), 180);
+    assert.match(llm.calls[0].system, /exactly 3 chapters/);
+    assert.match(llm.calls[0].system, /STORY FILM/);
+    assert.deepEqual(llm.calls[0].schema.required, ["title", "logline", "musicMood", "world", "cast", "chapters"]);
+    // The bible comes from the outline.
+    const bible = O.outlineBible(r.outline, "cinematic film still");
+    assert.deepEqual(bible.characters, [{ name: "Ada", look: "60, grey braid, navy wool coat", role: "the keeper" }]);
+    assert.equal(bible.world.setting, "a lighthouse on a cold coast");
+    // Two bad replies: the code outline.
+    const bad = G.scriptedLlm({ outline: ["{}", { chapters: [] }] });
+    const f = await O.draftOutline({ mode: "idea", text: "How tides work", kind: "explainer", minutes: 5, format: "explainer" }, bad);
+    assert.equal(f.fallback, true);
+    assert.equal(f.outline.chapters.length, 5);
+    assert.match(f.warnings[0], /unusable twice/);
+    assert.match(bad.calls[1].user, /too few chapters/);
+  });
+
+  await test("L4 Create box rules: Pro and above, Auto/Explainer/Narrated/Drama/Long film, Good or Better (Good first), 3/5/10 min; presets stay short", () => {
+    const U = crypto.randomUUID();
+    const ok = MK.checkBrief(U, { text: "A heist in Lisbon", length: "long", format: "drama", longMinutes: 10 }, { longOk: true });
+    assert.equal(ok.ok, true);
+    assert.deepEqual([ok.brief.longMinutes, ok.brief.tier], [10, "good"]);
+    assert.equal(MK.checkBrief(U, { text: "x", length: "long", longMinutes: 7 }, { longOk: true }).brief.longMinutes, 3);
+    assert.equal(MK.checkBrief(U, { text: "x", length: "long", tier: "better" }, { longOk: true }).brief.tier, "better");
+    assert.deepEqual(MK.checkBrief(U, { text: "x", length: "long" }, { longOk: false }), { ok: false, error: "Long videos need the Pro plan or higher." });
+    assert.deepEqual(MK.checkBrief(U, { text: "x", length: "long", tier: "best" }, { longOk: true }), { ok: false, error: "Best isn't offered for long videos. Pick Good or Better." });
+    for (const format of ["clip", "motion", "episode"]) assert.equal(MK.checkBrief(U, { text: "x", length: "long", format }, { longOk: true }).ok, false, format);
+    assert.deepEqual(MK.checkBrief(U, { presetId: "glow-up-revenge", length: "long", presetInputs: { text: "my dog" } }, { longOk: true }).ok, false);
+    // Short videos are unchanged: no minutes.
+    assert.equal("longMinutes" in MK.checkBrief(U, { text: "x", length: "90" }).brief, false);
+    // The rows: a longform project and its cut (number 0, the video's length); a story film on Auto mixes stills and AI video.
+    const rows = MK.rowsForBrief(ok.brief);
+    assert.equal(rows.project.format, "longform");
+    assert.deepEqual(rows.project.styleLock, { format: "drama", look: "auto", visuals: "mixed", long: { kind: "film", minutes: 10 } });
+    assert.deepEqual([rows.episode.number, rows.episode.kind, rows.episode.targetSeconds, rows.episode.tier], [0, "cut", 600, "good"]);
+    const ex = MK.rowsForBrief(MK.checkBrief(U, { text: "x", length: "long", format: "explainer", visuals: "graphics", longMinutes: 5 }, { longOk: true }).brief);
+    assert.deepEqual(ex.project.styleLock.long, { kind: "explainer", minutes: 5 });
+    assert.equal(ex.project.styleLock.visuals, "graphics");
+    // L-D5: the long film mix.
+    assert.deepEqual(CT.allowedTypes("film", "mixed"), ["still", "ai_video"]);
+    assert.equal(CT.settleClipType("stock", { format: "film", visuals: "mixed", index: 1, hasDialogue: false, hasCast: false }), "still");
+    assert.equal(CT.settleClipType("still", { format: "film", visuals: "mixed", index: 1, hasDialogue: true, hasCast: true }), "ai_video");
+    assert.match(CT.clipTypeRules("film", "mixed", ""), /LONG FILM MIX/);
+  });
+
+  /** A long video made from the Create box rows, then its outline written (mock). */
+  async function longVideo(U, brief = {}) {
+    const checked = MK.checkBrief(U, { text: "A lighthouse keeper finds a message in a bottle", length: "long", format: "narrated", ...brief }, { longOk: true });
+    assert.equal(checked.ok, true, checked.error);
+    const cutId = await MS.createEpisode(d1, U, checked.brief);
+    return cutId;
+  }
+
+  await test("L4 outline → chapters: rows 1…n with their brief and length, the bible, the cut planned; an edit replans only what changed", async () => {
+    const U = await newUser(0);
+    const cutId = await longVideo(U);
+    const saved = await F.writeOutline({ d1, llm: null }, { cutId, userId: U });
+    assert.equal(saved.fallback, true);
+    const cut = await one("select project_id, status, target_seconds, title from studio_episodes where id = ?", cutId);
+    assert.equal(cut.status, "planned");
+    assert.equal(cut.target_seconds, 180);
+    const chapters = (await d1.prepare("select id, number, kind, status, target_seconds, input, tier, look, caption_style from studio_episodes where project_id = ? and kind = 'chapter' order by number").bind(cut.project_id).all()).results;
+    assert.deepEqual(chapters.map((c) => [c.number, c.status, c.target_seconds]), [[1, "draft", 60], [2, "draft", 60], [3, "draft", 60]]);
+    assert.ok(chapters.every((c) => c.tier === "good" && c.look === "auto" && c.caption_style === "auto"));
+    assert.match(chapters[0].input, /lighthouse keeper/);
+    const project = await one("select outline, title from studio_projects where id = ?", cut.project_id);
+    assert.equal(JSON.parse(project.outline).chapters.length, 3);
+    assert.ok(await one("select 1 as x from studio_series_bible where project_id = ? and user_id = ?", cut.project_id, U), "the bible is written");
+    // Not listed on their own (L1).
+    const listed = (await MS.listEpisodes(d1, U)).map((e) => e.id);
+    assert.deepEqual(listed, [cutId]);
+    // Planning the cut itself is refused; it's planned chapter by chapter.
+    await assert.rejects(PE.planAndSaveEpisode({ d1, llm: null, mediaBaseUrl: MEDIA }, { episodeId: cutId, userId: U }), /chapter by chapter/);
+    for (const c of chapters) await PE.planAndSaveEpisode({ d1, llm: null, mediaBaseUrl: MEDIA }, { episodeId: c.id, userId: U });
+    // An edit: chapter 1 renamed, chapter 2's summary changed. Only chapter 2 is planned again.
+    const o = JSON.parse(project.outline);
+    const edit = { ...o, chapters: [{ ...o.chapters[0], title: "Renamed" }, { ...o.chapters[1], summary: "Ada rows out to the wreck." }, o.chapters[2]] };
+    const again = await F.writeOutline({ d1, llm: null }, { cutId, userId: U, edited: edit });
+    assert.deepEqual(again.chapters.map((c) => c.replan), [false, true, false]);
+    const after = (await d1.prepare("select id, number, status, title, plan from studio_episodes where project_id = ? and kind = 'chapter' order by number").bind(cut.project_id).all()).results;
+    assert.deepEqual(after.map((c) => c.id), chapters.map((c) => c.id), "the same chapter rows");
+    assert.deepEqual(after.map((c) => [c.title, c.status]), [["Renamed", "planned"], [o.chapters[1].title, "draft"], [o.chapters[2].title, "planned"]]);
+    assert.equal(after[1].plan, "{}");
+    // A fourth chapter: lengths are fitted to the video's 3 minutes again (45 s each), so each is planned again.
+    const four = await F.writeOutline({ d1, llm: null }, { cutId, userId: U, edited: { ...o, chapters: [...o.chapters, { ...o.chapters[2], title: "Four", summary: "New four." }] } });
+    assert.deepEqual(four.outline.chapters.map((c) => c.seconds), [45, 45, 45, 45]);
+    assert.equal((await one("select count(*) as n from studio_episodes where project_id = ? and kind = 'chapter'", cut.project_id)).n, 4);
+    // Fewer chapters: the extra ones go.
+    await F.writeOutline({ d1, llm: null }, { cutId, userId: U, edited: { ...o } });
+    assert.equal((await one("select count(*) as n from studio_episodes where project_id = ? and kind = 'chapter'", cut.project_id)).n, 3);
+    await assert.rejects(F.writeOutline({ d1, llm: null }, { cutId, userId: U, edited: { chapters: o.chapters.slice(0, 2) } }), /3 to 8 chapters/);
+    // Not while a chapter is being made.
+    await run("update studio_episodes set status = 'rendering' where project_id = ? and kind = 'chapter' and number = 1", cut.project_id);
+    await assert.rejects(F.writeOutline({ d1, llm: null }, { cutId, userId: U }), /being made/);
+  });
+
+  await test("L4 chapters are planned like series episodes: the bible, the outline, the chapter before's ending; look, cast and narrator locked", async () => {
+    const U = await newUser(0);
+    const cutId = await longVideo(U, { look: "auto" });
+    const outlineReply = {
+      title: "The Bottle", logline: "A keeper answers a message from the past.", musicMood: "Cozy",
+      world: { setting: "a lighthouse on a cold coast", tone: "wistful" },
+      cast: [{ name: "Ada", look: "60, grey braid, navy wool coat", role: "the keeper" }],
+      chapters: [1, 2, 3].map((i) => ({ title: `Act ${i}`, summary: `Act ${i}: Ada and the bottle.`, seconds: 60, places: ["the lighthouse"], cast: ["Ada"], ending: `Ada at the window, act ${i}.` })),
+    };
+    await F.writeOutline({ d1, llm: G.scriptedLlm({ outline: [outlineReply] }) }, { cutId, userId: U });
+    const cut = await one("select project_id from studio_episodes where id = ?", cutId);
+    const lock = JSON.parse((await one("select style_lock from studio_projects where id = ?", cut.project_id)).style_lock);
+    assert.equal(lock.musicMood, "Cozy", "one music mood for every chapter (L-D8)");
+    const ids = (await d1.prepare("select id from studio_episodes where project_id = ? and kind = 'chapter' order by number").bind(cut.project_id).all()).results.map((r) => r.id);
+    // Chapter 1 with the mock planner; chapter 2 with a scripted model, to read what it was told.
+    await PE.planAndSaveEpisode({ d1, llm: null, mediaBaseUrl: MEDIA }, { episodeId: ids[0], userId: U });
+    const first = JSON.parse((await one("select plan from studio_episodes where id = ?", ids[0])).plan);
+    assert.equal(first.musicMood, "Cozy");
+    first.cast = [{ id: "ada", name: "Ada", look: "60, grey braid, navy wool coat", voice: "low warm voice", refs: { headshot: "studio/x/ada-h.png", fullBody: "studio/x/ada-f.png" }, voiceId: "v-ada" }];
+    first.narration = { ...first.narration, voice: "narrator", voiceStyle: "calm older woman", voiceId: "v-narrator" };
+    await run("update studio_episodes set plan = ? where id = ?", JSON.stringify(first), ids[0]);
+    const story = {
+      analysis: { userRules: [], audience: "", coreIdea: "", hook: "", structure: "", payoff: "", risks: "" },
+      title: "Act 2", logline: "Ada rows out.", look: "pastel watercolor", musicMood: "Action",
+      narration: { voice: "narrator", person: "third", pronoun: "she", voiceStyle: "young man", castId: "" },
+      cast: [{ id: "ada", name: "Ada", look: "a different look", voice: "" }], places: [{ id: "sea", look: "grey sea" }],
+      lines: [{ id: "L1", kind: "narration", speaker: "", text: "She rowed out at dawn.", delivery: "" }],
+      beats: [1, 2, 3, 4].map((i) => ({ summary: `Beat ${i}`, seconds: 15, placeId: "sea", castIds: ["ada"], lineIds: i === 1 ? ["L1"] : [], onScreenText: "", clipType: "still" })),
+      endCardText: "",
+    };
+    const llm = G.scriptedLlm({ story: [story], shots: (req) => ({ beats: JSON.parse(/BEAT LENGTHS \(seconds, by index\): (\[[^\]]*\])/.exec(req.user)[1]).map((sec, i) => ({ index: i, shots: [{ seconds: sec, framing: "wide", camera: "static", action: "Ada rows", lineIds: [] }], sound: "", overlays: [], sensitive: false })) }) });
+    await PE.planAndSaveEpisode({ d1, llm, mediaBaseUrl: MEDIA }, { episodeId: ids[1], userId: U });
+    const system = llm.calls[0].system;
+    assert.match(system, /LONG VIDEO: this is chapter 2 of 3 of one story film/);
+    assert.match(system, /60, grey braid, navy wool coat/, "the bible's cast");
+    assert.match(system, /chapterBefore/);
+    assert.match(system, /Act 3: Ada and the bottle/, "the whole outline");
+    assert.ok(!/SERIES:/.test(system));
+    const second = JSON.parse((await one("select plan from studio_episodes where id = ?", ids[1])).plan);
+    assert.equal(second.look, first.look, "the look stays the first chapter's (Auto)");
+    assert.equal(second.musicMood, "Cozy");
+    assert.equal(second.cast[0].look, "60, grey braid, navy wool coat");
+    assert.deepEqual(second.cast[0].refs, first.cast[0].refs, "the cast's pictures carry over");
+    assert.equal(second.narration.voiceId, "v-narrator");
+    assert.equal(second.narration.voiceStyle, "calm older woman");
+    assert.ok(second.beats.every((b) => b.source === "still" || b.source === "ai_video"), "a story film on Auto mixes stills and AI video");
+    // A saved character keeps its own library pictures.
+    const locked = O.lockToChapters({ ...second, cast: [{ ...second.cast[0], refs: undefined, savedId: "s1" }] }, [first]);
+    assert.equal(locked.cast[0].refs, undefined);
   });
 } finally {
   await proxy.dispose();
