@@ -4,6 +4,7 @@
 |---|---|---|---|---|
 | R2a → R2b → R3 | `docs/studio/r2-r3-plan.md` | `studio-r2-r3` | `revamp-v1` | `docs/studio/r2-r3-progress.md` |
 | R4 (editor + watch page) | `docs/studio/r4-plan.md` | `studio-r4` | `studio-r2-r3`, then `git merge --no-edit origin/revamp-v1` (brings in the R4 plan) | `docs/studio/r4-progress.md` |
+| R7 (long videos) | `docs/studio/r7-plan.md` | `studio-r7` | `revamp-v1` | `docs/studio/r7-progress.md` |
 
 Below, "the branch", "the plan" and "the progress log" mean the row of the run you were asked to do.
 
@@ -41,7 +42,7 @@ npm run test:studio-db
 - Never weaken or delete an existing assertion to make a test pass, unless the plan changes that behaviour on purpose; say so in the commit body.
 
 ## 4. Code and design rules
-- Studio code lives in `lib/engine`, `lib/studio`, `lib/providers`, `lib/llm`, `lib/db`, `db/migrations`, `remotion/studio`, `app/(app)`, `workers/studio-engine.ts`, `tests/engine`, `tests/db`, `docs/studio`. R4 also adds the public pages `app/v/` and `app/s/`, and may change `middleware.ts` (or `proxy.ts`) **only** to let `/v/*` and `/s/*` through without sign-in.
+- Studio code lives in `lib/engine`, `lib/studio`, `lib/providers`, `lib/llm`, `lib/db`, `db/migrations`, `remotion/studio`, `app/(app)`, `workers/studio-engine.ts`, `tests/engine`, `tests/db`, `docs/studio`. R7 adds no new top-level folders. R4 also adds the public pages `app/v/` and `app/s/`, and may change `middleware.ts` (or `proxy.ts`) **only** to let `/v/*` and `/s/*` through without sign-in.
 - **Remotion code uses relative imports** (no `@/`).
 - Worker code: no Node-only APIs. Stream media, never buffer whole files.
 - Every schema change = migration SQL + `lib/db/schema/studio.ts` + drizzle snapshot + the code that uses it, in the same commit.
@@ -66,6 +67,8 @@ npm run test:studio-db
 Pick the simplest choice that fits the plan's defaults (§0), write it under **"Decisions made in the run"** in the progress log, and keep going. Stop only if a step can't be done without breaking a rule above. In that case, write why in the progress log, skip that step, and continue with the next one that doesn't depend on it.
 
 ## 6. Progress log
+**Heartbeat (R7 on):** at the start of every step, and again whenever you have worked about 30 minutes without pushing, commit and push one line at the top of the progress log: `In progress: <step> since <UTC time>`. Restarts treat a branch with a push in the last 60 minutes as busy and stop, so this keeps two sessions from building the same step.
+
 Keep the progress log up to date, and commit it with each step:
 - a table of steps: done / skipped, with the commit hash and one line each
 - decisions made in the run
