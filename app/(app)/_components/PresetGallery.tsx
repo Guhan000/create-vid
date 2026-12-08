@@ -11,10 +11,11 @@ import { PresetSheet } from "./PresetSheet";
  * on Home, a grid on /presets. Gets preset ids (the presets themselves hold
  * functions, so they come from the code here, not from the server).
  */
-export function PresetGallery({ ids, credits, planId, layout, openId = null, seed = null }: { ids: string[]; credits: Record<string, number>; planId: string | null; layout: "shelf" | "grid"; openId?: string | null; /** R4 · W3: fills the sheet opened by openId. */ seed?: RemixSeed | null }) {
-  const [open, setOpen] = useState<string | null>(openId && ids.includes(openId) ? openId : null);
-  // The seed fills only the first sheet it opened; a sheet opened later starts fresh.
-  const [seedFor, setSeedFor] = useState<string | null>(seed && open === openId ? openId : null);
+export function PresetGallery({ ids, credits, planId, layout, openId = null, seed = null }: { ids: string[]; credits: Record<string, number>; planId: string | null; layout: "shelf" | "grid"; openId?: string | null; /** "Make one like this" (R4 · W3): opens its preset filled in. */ seed?: RemixSeed | null }) {
+  const seedId = seed?.preset && ids.includes(seed.preset.id) ? seed.preset.id : null;
+  const [open, setOpen] = useState<string | null>(seedId ?? (openId && ids.includes(openId) ? openId : null));
+  // The seed fills the sheet the first time only; closing it forgets the seed.
+  const [seeded, setSeeded] = useState(Boolean(seedId));
   const presets = ids.flatMap((id) => {
     const p = presetById(id);
     return p ? [p] : [];
@@ -29,19 +30,10 @@ export function PresetGallery({ ids, credits, planId, layout, openId = null, see
           </li>
         ))}
       </ul>
-      {current ? (
-        <PresetSheet
-          key={current.id}
-          preset={current}
-          planId={planId}
-          credits={credits[current.id] ?? null}
-          seed={seed && seedFor === current.id ? seed : null}
-          onClose={() => {
+      {current ? <PresetSheet key={current.id} preset={current} planId={planId} credits={credits[current.id] ?? null} seed={seeded && current.id === seedId ? seed : null} onClose={() => {
             setOpen(null);
-            setSeedFor(null);
-          }}
-        />
-      ) : null}
+            setSeeded(false);
+          }} /> : null}
     </>
   );
 }

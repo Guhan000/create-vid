@@ -3,6 +3,8 @@ import { remixRedirect } from "../../_components/remix";
 
 export const dynamic = "force-dynamic";
 
+/** "Make one like this" (R4 · W3): to the Create box on Home, behind sign-up when needed. */
 export async function GET(request: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
-  return remixRedirect(request, (await params).slug);
+  const { slug } = await params;
+  return remixRedirect(request, slug);
 }

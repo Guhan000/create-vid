@@ -11,9 +11,8 @@ import { pageWrap } from "../_components/ui";
 
 export const metadata: Metadata = { title: "Home" };
 
-/** `?from=<slug>` (or the cv_from cookie, after sign-up): "Make one like this" from a shared video (R4 · W3). */
-export default async function HomePage({ searchParams }: { searchParams: Promise<{ from?: string }> }) {
-  const [{ requireStudioUser }, { getStudioD1 }, { userDb }, { r2PublicUrl }, { presetRows }, { visiblePresets }, { presetCreditsFor }, { isLabUser }, { listCharacters }, share, { from }, jar] = await Promise.all([
+export default async function HomePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const [{ requireStudioUser }, { getStudioD1 }, { userDb }, { r2PublicUrl }, { presetRows }, { visiblePresets }, { presetCreditsFor }, { isLabUser }, { listCharacters }, share, { tierUnlocked }] = await Promise.all([
     import("@/lib/auth/session"),
     import("@/lib/db/runtime"),
     import("@/lib/db"),
@@ -24,24 +23,20 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     import("@/lib/studio/lab"),
     import("@/lib/studio/characters"),
     import("@/lib/studio/share"),
-    searchParams,
-    cookies(),
+    import("@/lib/studio/catalog"),
   ]);
-  const remixFrom = share.remixSlug(from) ?? share.remixSlug(jar.get(share.REMIX_COOKIE)?.value);
-  const user = await requireStudioUser(remixFrom ? `/home?from=${remixFrom}` : "/home");
+  const user = await requireStudioUser("/home");
   const d1 = await getStudioD1();
   const db = userDb(d1, user.id);
-  const [account, recent, rows, saved, seed] = await Promise.all([
-    db.credits.account(),
-    db.legacyVideos.latest(6),
-    presetRows(d1).catch(() => []),
-    listCharacters(d1, user.id).catch(() => []),
-    remixFrom ? share.remixSeed(d1, remixFrom).catch(() => null) : null,
-  ]);
+  const [account, recent, rows, saved] = await Promise.all([db.credits.account(), db.legacyVideos.latest(6), presetRows(d1).catch(() => []), listCharacters(d1, user.id).catch(() => [])]);
   // The Cast pill (R3 · C3): saved characters that are ready.
   const characters = saved.filter((c) => c.status === "ready").map((c) => ({ id: c.id, name: c.name, faceUrl: r2PublicUrl(c.headshotKey ?? c.photoKeys[0] ?? null) }));
   const presets = visiblePresets(rows).map((p) => p.id);
   const credits = await presetCreditsFor(presets, account?.planId ?? null, isLabUser(user.email));
+  // "Make one like this" (R4 · W3): ?from=<slug>, or the cookie the remix link set before sign-up.
+  const from = share.remixFrom((await searchParams).from, (await cookies()).get(share.REMIX_COOKIE)?.value);
+  const raw = from ? await share.remixSeed(d1, from).catch(() => null) : null;
+  const seed = raw ? share.seedForUser(raw, { tierOk: (t) => tierUnlocked(t, account?.planId ?? null), presets }) : null;
 
   return (
     <div className={`${pageWrap} gap-16`}>
@@ -50,7 +45,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         <h1 className="st-display text-center text-[34px] sm:text-[46px]">Direct your next story</h1>
       </section>
 
-      <HomeCreate planId={account?.planId ?? null} presets={presets} credits={credits} characters={characters} seed={seed} remix={Boolean(remixFrom)} />
+      <HomeCreate planId={account?.planId ?? null} presets={presets} credits={credits} characters={characters} seed={seed} clearFrom={Boolean(from)} />
 
       {recent.length ? (
         <section aria-labelledby="recent-h" className="flex flex-col gap-4">

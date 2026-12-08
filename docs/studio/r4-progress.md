@@ -18,7 +18,7 @@ Branch: `studio-r4` (from `studio-r2-r3`, then `git merge --no-edit origin/revam
 | E9 | done | 24d2e73 | Phones and windows under 1024 px get the preview, a note that the timeline needs a bigger screen, Captions and Music tabs and a sticky Export (E-D13); a tablet held sideways gets the full editor. Empty and error states: not ready yet (the page), an older timeline (filled in by `normalizeEdl` with the plan when it opens), save conflict (banner with Reload), a run in progress (banner; edits wait for Make again), export failed (message and "Your credits went back"), and an error screen for the route (`error.tsx`). Tests cover every plan item: edits keep the EDL valid, parseEdl refuses foreign media, save with a stale version, export holds and settles, re-voice changes only its line, a remade clip swaps in, shape change crop and fit, migration/schema/snapshot. `npm run build` passes |
 | W1 | done | abd389d | Public pages `/v/<slug>` (a video) and `/s/<slug>` (a series), outside the signed-in app: the video from the media host, the title, Made with CreatVid, Make one like this, and Watch the series when the series is shared too (W-D4). They read through `lib/studio/share.ts`, which finds rows only by slug and `shared = 1` and returns no email, prompt, credits or account fields; unknown, unshared or not-yet-finished slugs 404. Metadata: title, a frame as the link preview (1200 × 630), noindex (W-D2, one switch `WATCH_INDEXABLE`). `middleware.ts` lets only `/v/<slug>`, `/s/<slug>` and their `/remix` links through (`lib/studio/watch-path.ts`). Tests in `tests/engine/share.test.mjs` |
 | W2 | done | 94a7333 | Share controls (`app/(app)/_components/Share.tsx`): a switch, the link with Copy link and Open, and for a video Share my idea (W-D3). They sit in the editor top bar and the Export panel (one state, so both agree), under the finished video on the Make page, on Library video tiles, and on the series page (shares the series page and its finished episodes). `setVideoShare` / `setSeriesShare` in `lib/studio/share.ts`, scoped by user id: only a finished video (or a series with a finished episode) can be shared; the slug is made the first time (random, skipping any slug a video or series uses) and kept when sharing goes off and on. Tests cover all of it |
-| W3 | done | (this commit) | Make one like this: `/v/<slug>/remix` and `/s/<slug>/remix` send a signed-in visitor to `/home?from=<slug>`, and anyone else to sign-up first with that address as where to land (plus a `cv_from` cookie for an hour, in case a sign-in flow drops it). Home fills the Create box with the shared video's format, look, length, shape, tier (Better if the visitor's plan doesn't have it), music, captions and clip type, or opens the preset's sheet with its picks; the idea only when Share my idea is on (W-D3). The cookie and `?from=` are cleared once used. Tests: unshared slugs 404, sharing off hides the page, no private fields, the remix seed and prefill, the redirect, and the middleware paths. `npm run build` passes at the end of the W phase |
+| W3 | done | 5da01da | **Make one like this**: `/v/<slug>/remix` and `/s/<slug>/remix` (route handlers, `app/v/_components/remix.ts`) go to `/home?from=<slug>` and set a one-hour `cv_from` cookie, so a visitor who isn't signed in keeps the slug through sign-up (the sign-in redirect keeps only the path). Home reads `?from=` or the cookie (`remixFrom`), loads `remixSeed` (shared rows only) and fits it to the user (`seedForUser`: a tier their plan doesn't unlock falls back to Better, a preset not on their shelf is dropped). The Create box starts with the video's format, look, length, shape, tier, music, captions and visuals, and the idea only when Share my idea was on; a preset video opens that preset's sheet with its chip picks and settings. A line above says it was filled in; the cookie and `?from=` are cleared once filled. `seedFrom` now keeps only a preset's own chip picks, and a target of 0 s maps to 30 s (it gave 15 s). Tests: unshared slugs 404, sharing off hides the page and the seed, no private fields in page data or seed, the prefill (settings, idea only when shared, series never the idea, preset chips only, locked tier), the remix redirect and cookie, the middleware paths. `npm run build` passes |
 
 ## Decisions made in the run
 
@@ -66,10 +66,14 @@ Branch: `studio-r4` (from `studio-r2-r3`, then `git merge --no-edit origin/revam
 - **W2 the slug stays** when sharing is turned off (W-D1 says off makes the link 404; it does). Turning it back on gives the same link, so links already sent work again. A never-shared video gets no slug.
 - **W2 sharing needs a finished video** (or, for a series, one finished episode): the Share button only shows where a video exists, and the server refuses otherwise with a short reason.
 - **W2 the clip placeholder** in the preview (a clip added in the editor but not made yet) said "Beat 1"; it now says "Clip 1" (plain words rule). It's in `remotion/studio`, so it ships with the Studio Remotion site redeploy already on the owner list.
-- **W3 sign-up first** goes through the existing login popup with `/?redirect=/home?from=<slug>` (the popup already keeps a same-site path with its query). The `cv_from` cookie is a backup only; Home reads `?from=` first.
-- **W3 a series' Make one like this** copies the settings of the series' first episode and makes a new series (format Episode). A series never shares an idea: Share my idea is a per-video choice.
-- **W3 settings count as picked** in a preset's sheet opened from a shared video, so the new video uses the shared video's settings rather than the preset's own defaults. A preset that is hidden now falls back to the Create box with the same settings.
-- **W3 an unshared link** at `/remix` returns a plain 404; if the video is unshared after the visitor signs up, Home says "That video isn't shared anymore, so nothing was copied."
+
+- **W3 the remix cookie** (`cv_from`, one hour, `SameSite=Lax`, not httpOnly so the Create box can clear it) carries only the slug. Home still reads the seed through `remixSeed`, so an unshared or unknown slug fills nothing; it never trusts the cookie for anything else.
+- **W3 the remix route doesn't read the database**: it only checks the slug's shape and redirects. Whether the video is shared is checked on Home, at the moment the Create box is filled.
+- **W3 a preset video** opens the preset's sheet (its chip picks and settings, and the idea in its text field when shared) instead of the plain Create box, because a preset's recipe only applies through the sheet. If the preset isn't on the user's shelf, the plain box gets the settings.
+- **W3 a series link** fills the settings of its first episode as an **Episode**, never with an idea (a series page shows no single idea).
+- **W3 the saved defaults** from Settings (length, shape, tier) don't override a seed; they apply as before on a normal visit to Home.
+- **W3 was not clicked through in a browser**: the signed-in Home needs D1 and a session, which this sandbox doesn't have. The redirect, cookie, seed and prefill logic are covered by tests; the Create box and preset sheet changes only set their starting state.
+- **Two sessions built W3 at the same time.** This session's W3 push was refused because the branch already had a W3 (5da01da, with the checklist). The branch keeps that one: the second copy was merged in, with every conflict resolved to the version already pushed, so the files are unchanged. Tests, type check and lint pass on the result.
 
 ## Owner to do
 
@@ -83,3 +87,67 @@ Branch: `studio-r4` (from `studio-r2-r3`, then `git merge --no-edit origin/revam
 - An uploaded video's own length is the one the browser reads before upload; the route checks it is 60 s or less but can't measure the file itself in the Worker.
 - Waveforms decode the whole audio file in the browser; very long narration files make the first look at the Voice track slow.
 - The video's address on the media host contains the owner's account id (an opaque id, not the email), as every Studio video address does. The watch page shows that address in its player. Re-keying public copies under a neutral path would hide it; it isn't in the plan's private list (email, prompt, credits), so it is left as is.
+
+## Verification checklist (for the owner, one stretch)
+
+Run these on your machine. Nothing here was run by the cloud run except step 1 (tests, type check, build).
+
+**1. Pull, install, test** (`studio-r4` includes everything from `studio-r2-r3`, so this covers R2a to R4)
+```bash
+git fetch origin && git checkout studio-r4 && git pull
+npm install
+npx tsc --noEmit -p .
+npm run test:studio-engine && npm run test:studio-providers && npm run test:studio-db
+npm run build
+```
+
+**2. Apply migrations 0005 (if not done yet) and 0006 to dev D1** (columns and two unique indexes, no table rebuild)
+```bash
+npx wrangler d1 migrations list creatvid-dev --remote --config wrangler.studio-dev.jsonc     # shows 0006_r4_editor_share (and 0005 if not applied) as pending
+npx wrangler d1 migrations apply creatvid-dev --remote --config wrangler.studio-dev.jsonc    # same as: npm run studio:db:migrate:dev
+npx wrangler d1 execute creatvid-dev --remote --config wrangler.studio-dev.jsonc \
+  --command "select name from pragma_table_info('studio_episodes') where name in ('share_slug','shared','share_idea')"   # 3 rows
+npx wrangler d1 execute creatvid-dev --remote --config wrangler.studio-dev.jsonc \
+  --command "select name from pragma_table_info('studio_timeline') where name = 'edited'"   # 1 row
+```
+
+**3. Redeploy the Studio Remotion site** (`creatvid-studio-dev` only, never `creat-vid`, never `npm run remotion:lambda:deploy-site`)
+```bash
+npx remotion lambda sites create remotion/index.tsx --site-name creatvid-studio-dev --region us-east-1
+npx remotion lambda sites ls --region us-east-1      # the Serve URL for REMOTION_SERVE_URL below
+```
+
+**4. Redeploy the engine** (dev engine only; no new settings or bindings)
+```bash
+# mock first (everything $0; stock search returns the fixture clip):
+WRANGLER_BUILD_PLATFORM=node WRANGLER_BUILD_CONDITIONS=workerd npx wrangler deploy -c wrangler.studio-engine-dev.jsonc
+# later, live (runbook §2 has each switch):
+WRANGLER_BUILD_PLATFORM=node WRANGLER_BUILD_CONDITIONS=workerd npx wrangler deploy -c wrangler.studio-engine-dev.jsonc \
+  --var PROVIDER_MODE:live --var PLANNER_MODE:live --var ASSEMBLY_MODE:lambda --var STOCK_MODE:live \
+  --var REMOTION_SERVE_URL:<creatvid-studio-dev serve url> --var PROVIDER_MAX_USD_PER_DAY:20
+```
+
+**5. Look at the new compositions** (no Lambda)
+```bash
+npm run remotion:studio
+```
+Open `StudioReshape-16x9-crop` and `StudioReshape-16x9-blur` (crop and blurred fit after a shape change).
+
+**6. Mock run (free; engine deployed without live vars)**: `npm run dev`, signed in with a Studio account:
+- open a finished video in the editor (**Open in editor** on its Make page, or `/studio`)
+- reorder a clip (drag), trim an edge, split at the playhead (S), add a Graphic with **+**, fix a caption word in Captions
+- undo and redo; open the same video in a second tab, edit both, and see "Changed elsewhere, reload"
+- Voice: edit a narration line, **Re-voice** (the price shows first)
+- change the shape 9:16 → 16:9 and pick **Fit with a blurred background**
+- **Export** (the price first, then progress, then Download and Schedule)
+- turn on **Share**, tick **Share my idea**, copy the link, open `/v/<slug>` in a private window: the video, the title, Made with CreatVid, no name or email; view the page source and check it has `noindex`
+- press **Make one like this** in the private window: sign-up first, then Home with the Create box filled in (settings and the idea), and the line "Filled in from the video you watched"
+- turn Share off and reload `/v/<slug>`: it 404s
+- on a phone (or a window under 1024 px): the editor shows the preview, Captions, Music and Export
+- a series: **Share** on the series page, open `/s/<slug>`; a shared episode shows **Watch the series**
+
+**7. Live, when budget allows** (live engine from step 4)
+- export one edited video
+- re-voice one narration line
+
+**8. Send what's wrong**, with the editor or watch page link, and it gets fixed on this branch.

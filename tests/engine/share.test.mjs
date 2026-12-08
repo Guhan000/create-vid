@@ -20,8 +20,6 @@ async function test(name, fn) {
 
 const SH = await loadScriptModule("lib/studio/share.ts");
 const WP = await loadScriptModule("lib/studio/watch-path.ts");
-const RX = await loadScriptModule("lib/studio/remix.ts");
-const PR = await loadScriptModule("lib/studio/presets.ts");
 
 const SECRET = "A secret idea about a lighthouse keeper";
 const EMAIL_DOMAIN = "@private.example.test";
@@ -47,53 +45,82 @@ await test("the middleware lets the watch paths through and nothing else", () =>
   assert.match(mw, /if \(isWatchPath\(request\.nextUrl\.pathname\)\) return NextResponse\.next/);
 });
 
-await test("remix seed: settings always, the idea only when shared, unknown values fall back", () => {
-  const row = { input_mode: "idea", input: SECRET, share_idea: 0, target_seconds: 58, tier: "best", look: "cinematic", aspect: "16:9", caption_style: "phrase", style_lock: JSON.stringify({ format: "drama", music: false, visuals: "stills" }), format: "clip" };
+await test("remix links: /v and /s go to Home with the slug and a short cookie; a bad slug fills nothing", async () => {
+  const { NextRequest } = await import("next/server.js");
+  const RX = await loadScriptModule("app/v/_components/remix.ts");
+  const res = RX.remixRedirect(new NextRequest("https://app.example.test/v/AbCdEf1234/remix?x=1"), "AbCdEf1234");
+  assert.equal(res.status, 307);
+  assert.equal(res.headers.get("location"), "https://app.example.test/home?from=AbCdEf1234");
+  const cookie = res.headers.get("set-cookie");
+  assert.match(cookie, /^cv_from=AbCdEf1234;/);
+  assert.match(cookie, /Max-Age=3600/);
+  assert.match(cookie, /Path=\//);
+  assert.match(cookie, /SameSite=lax/i);
+  assert.match(cookie, /Secure/);
+  assert.doesNotMatch(cookie, /HttpOnly/i);
+  const bad = RX.remixRedirect(new NextRequest("https://app.example.test/v/x/remix"), "x' OR 1=1");
+  assert.equal(bad.headers.get("location"), "https://app.example.test/home");
+  assert.equal(bad.headers.get("set-cookie"), null);
+  for (const k of ["v", "s"]) {
+    const route = readFileSync(`app/${k}/[slug]/remix/route.ts`, "utf8");
+    assert.match(route, /export async function GET/);
+    assert.match(route, /remixRedirect\(request, slug\)/);
+  }
+  // The pages link to them, and the middleware lets them through without sign-in.
+  assert.match(readFileSync("app/v/[slug]/page.tsx", "utf8"), /href=\{`\/v\/\$\{slug\}\/remix`\}/);
+  assert.match(readFileSync("app/s/[slug]/page.tsx", "utf8"), /href=\{`\/s\/\$\{slug\}\/remix`\}/);
+  assert.equal(WP.isWatchPath("/v/AbCdEf1234/remix"), true);
+  assert.equal(WP.isWatchPath("/home"), false);
+});
+
+await test("remixFrom: ?from= first, then the cookie; anything not a slug is ignored", () => {
+  assert.equal(SH.remixFrom("AbCdEf1234", "Zz00000000"), "AbCdEf1234");
+  assert.equal(SH.remixFrom(undefined, "Zz00000000"), "Zz00000000");
+  assert.equal(SH.remixFrom(["AbCdEf1234", "x"], undefined), "AbCdEf1234");
+  assert.equal(SH.remixFrom("../etc", "nope"), null);
+  assert.equal(SH.remixFrom(undefined, undefined), null);
+  assert.equal(SH.remixHome("AbCdEf1234"), "/home?from=AbCdEf1234");
+  assert.equal(SH.REMIX_COOKIE, WP.REMIX_COOKIE);
+});
+
+await test("seedFrom: settings and preset come over, unknown values fall back, the idea only when shared", () => {
+  const row = { input_mode: "script", input: "  NARRATOR: hello  ", share_idea: 0, target_seconds: 58, tier: "best", look: "anime", aspect: "16:9", caption_style: "phrase", format: "clip", style_lock: JSON.stringify({ format: "drama", music: false, visuals: "stills" }) };
   const seed = SH.seedFrom(row);
-  assert.deepEqual(seed, { format: "drama", look: "cinematic", length: "60", aspect: "16:9", tier: "best", music: false, captionStyle: "phrase", visuals: "stills", preset: null, idea: null });
-  assert.deepEqual(SH.seedFrom({ ...row, share_idea: 1 }).idea, { mode: "idea", text: SECRET });
-  assert.deepEqual(SH.seedFrom({ ...row, share_idea: 1, input_mode: "script" }).idea.mode, "script");
-  // A series seed never carries the idea, and makes a series.
-  const series = SH.seedFrom({ ...row, share_idea: 1 }, { series: true });
-  assert.equal(series.idea, null);
-  assert.equal(series.format, "episode");
-  const odd = SH.seedFrom({ ...row, tier: "ultra", look: "neon", aspect: "2:1", caption_style: "x", style_lock: "not json", target_seconds: 300 });
-  assert.deepEqual([odd.format, odd.tier, odd.look, odd.aspect, odd.captionStyle, odd.visuals, odd.music, odd.length], ["auto", "better", "auto", "9:16", "auto", "auto", true, "long"]);
-  assert.deepEqual([15, 22, 30, 45, 75, 90, 91].map(SH.lengthFor), ["15", "15", "30", "30", "60", "90", "long"]);
-  assert.equal(SH.remixSlug("AbCdEf1234"), "AbCdEf1234");
-  for (const bad of ["", "short", "AbCdEf1234/x", null, 5, "../../home!"]) assert.equal(SH.remixSlug(bad), null);
+  assert.deepEqual(seed, { format: "drama", look: "anime", length: "60", aspect: "16:9", tier: "best", music: false, captionStyle: "phrase", visuals: "stills", preset: null, idea: null });
+  assert.deepEqual(SH.seedFrom({ ...row, share_idea: 1 }).idea, { mode: "script", text: "NARRATOR: hello" });
+  assert.equal(SH.seedFrom({ ...row, share_idea: 1, input: "   " }).idea, null);
+  const junk = SH.seedFrom({ ...row, tier: "ultra", look: "x", aspect: "3:2", caption_style: "y", target_seconds: 400, style_lock: "not json" });
+  assert.deepEqual([junk.tier, junk.look, junk.aspect, junk.captionStyle, junk.length, junk.format, junk.music, junk.visuals], ["better", "auto", "9:16", "auto", "long", "auto", true, "auto"]);
+  assert.equal(SH.seedFrom({ ...row, target_seconds: 14 }).length, "15");
+  assert.equal(SH.seedFrom({ ...row, target_seconds: 0 }).length, "30");
+  // A series episode is remixed as an episode, never with its idea.
+  const ep = SH.seedFrom({ ...row, share_idea: 1, format: "series" }, { series: true });
+  assert.equal(ep.format, "episode");
+  assert.equal(ep.idea, null);
 });
 
-await test("remix prefill: the Create box and a preset's sheet start from the seed; a locked tier drops to Better", () => {
-  const seed = { format: "drama", look: "cinematic", length: "60", aspect: "16:9", tier: "best", music: false, captionStyle: "phrase", visuals: "stills", preset: null, idea: null };
-  assert.deepEqual(RX.boxPrefill(seed, "pro"), { entry: "anything", mode: "idea", prompt: "", format: "drama", look: "cinematic", length: "60", aspect: "16:9", tier: "best", music: false, captions: "phrase", visuals: "stills" });
-  assert.equal(RX.boxPrefill(seed, null).tier, "better");
-  assert.equal(RX.boxPrefill(seed, "starter").tier, "better");
-  assert.deepEqual(RX.boxPrefill({ ...seed, idea: { mode: "script", text: "A script." } }, "pro").prompt, "A script.");
-  assert.equal(RX.boxPrefill({ ...seed, format: "episode" }, null).entry, "series");
-
+await test("seedFrom keeps only a known preset's own chip picks", async () => {
+  const PR = await loadScriptModule("lib/studio/presets.ts");
   const preset = PR.STUDIO_PRESETS.find((p) => p.inputs.some((i) => i.kind === "chips"));
+  assert.ok(preset, "a preset with chips");
   const chip = preset.inputs.find((i) => i.kind === "chips");
-  const other = chip.options.find((o) => o.id !== chip.default).id;
-  const ps = { ...seed, preset: { id: preset.id, choices: { [chip.id]: other } }, idea: { mode: "idea", text: "x".repeat(2000) } };
-  const sheet = RX.sheetPrefill(preset, ps, null);
-  assert.equal(sheet.chips[chip.id], other);
-  assert.equal(sheet.text.length, preset.inputs.find((i) => i.kind === "text").max);
-  assert.deepEqual(sheet.settings, { look: "cinematic", length: "60", aspect: "16:9", tier: "better", captionStyle: "phrase", visuals: "stills", music: false });
-  // A pick the preset no longer has, or no shared idea: the default and an empty box.
-  const plain = RX.sheetPrefill(preset, { ...ps, preset: { id: preset.id, choices: { [chip.id]: "gone" } }, idea: null }, null);
-  assert.equal(plain.chips[chip.id], chip.default);
-  assert.equal(plain.text, "");
+  const pick = chip.options[chip.options.length - 1].id;
+  const row = { input_mode: "idea", input: "x", share_idea: 0, target_seconds: 30, tier: "better", look: "auto", aspect: "9:16", caption_style: "auto", format: "clip", style_lock: JSON.stringify({ preset: { id: preset.id, choices: { [chip.id]: pick, photo: "studio/u1/uploads/face.jpg", consent: "true", bogus: "x" } } }) };
+  const seed = SH.seedFrom(row);
+  assert.equal(seed.preset.id, preset.id);
+  assert.equal(seed.preset.choices[chip.id], pick);
+  for (const k of Object.keys(seed.preset.choices)) assert.ok(preset.inputs.some((i) => i.kind === "chips" && i.id === k), `only chips: ${k}`);
+  assert.ok(!JSON.stringify(seed).includes("face.jpg"));
+  assert.equal(SH.seedFrom({ ...row, style_lock: JSON.stringify({ preset: { id: "no-such-preset", choices: {} } }) }).preset, null);
 });
 
-await test("Make one like this: signed in goes to Home with the slug; signed out signs up first and lands there", () => {
-  assert.equal(RX.remixTarget("AbCdEf1234", true), "/home?from=AbCdEf1234");
-  const out = RX.remixTarget("AbCdEf1234", false);
-  assert.equal(out, "/?redirect=%2Fhome%3Ffrom%3DAbCdEf1234");
-  assert.equal(new URL(out, "https://x.test").searchParams.get("redirect"), "/home?from=AbCdEf1234");
-  const route = readFileSync("app/v/_components/remix.ts", "utf8");
-  assert.match(route, /remixSeed\(await getStudioD1\(\), clean\)\)\) return notFound\(\)/);
-  for (const d of ["v", "s"]) assert.match(readFileSync(`app/${d}/[slug]/remix/route.ts`, "utf8"), /remixRedirect\(request/);
+await test("seedForUser: a locked tier falls back to Better, a preset not on the shelf is dropped", () => {
+  const seed = { format: "auto", look: "anime", length: "30", aspect: "9:16", tier: "best", music: true, captionStyle: "auto", visuals: "auto", preset: { id: "p1", choices: {} }, idea: null };
+  assert.deepEqual(SH.seedForUser(seed, { tierOk: () => true, presets: ["p1"] }), seed);
+  const out = SH.seedForUser(seed, { tierOk: (t) => t !== "best", presets: ["p2"] });
+  assert.equal(out.tier, "better");
+  assert.equal(out.preset, null);
+  assert.equal(out.look, "anime");
 });
 
 try {
@@ -248,32 +275,44 @@ try {
     assert.equal(off.share.slug, on.share.slug);
     assert.equal(await SH.sharedSeries(d1, on.share.slug), null);
   });
-  await test("remix seed from D1: a shared video's settings and preset; the idea only with Share my idea; a series slug seeds from episode one", async () => {
-    const U = await newUser();
-    const P = await project(U, { styleLock: { format: "narrated", look: "anime", preset: { id: "nope", choices: {} } } });
-    const ep = await episode(U, P, { over: { tier: "good", look: "anime", target_seconds: 15 } });
-    await share("studio_episodes", ep, "RemixVid01");
-    const seed = await SH.remixSeed(d1, "RemixVid01");
-    assert.equal(seed.format, "narrated");
-    assert.equal(seed.tier, "good");
-    assert.equal(seed.length, "15");
-    assert.equal(seed.preset, null); // an unknown preset id is dropped
-    assert.equal(seed.idea, null);
-    assert.ok(!JSON.stringify(seed).includes(SECRET));
-    await run("update studio_episodes set share_idea = 1 where id = ?", ep);
-    assert.deepEqual((await SH.remixSeed(d1, "RemixVid01")).idea, { mode: "idea", text: SECRET });
-    await run("update studio_episodes set shared = 0 where id = ?", ep);
-    assert.equal(await SH.remixSeed(d1, "RemixVid01"), null);
 
-    const S = await project(U, { format: "series", styleLock: {} });
-    const s2 = await episode(U, S, { number: 2, over: { look: "noir" } });
-    await episode(U, S, { number: 1, over: { look: "cinematic" } });
-    await run("update studio_episodes set share_idea = 1 where id = ?", s2);
-    await share("studio_projects", S, "RemixSer01");
-    const fromSeries = await SH.remixSeed(d1, "RemixSer01");
-    assert.equal(fromSeries.format, "episode");
-    assert.equal(fromSeries.look, "cinematic");
-    assert.equal(fromSeries.idea, null);
+  await test("remix prefill from the database: shared video, Share my idea, a shared series, and nothing once unshared", async () => {
+    const U = await newUser();
+    const P = await project(U, { styleLock: { format: "narrated", look: "noir" } });
+    const ep = await episode(U, P, { over: { look: "noir", aspect: "1:1", target_seconds: 60, caption_style: "subtitles" } });
+    assert.equal(await SH.remixSeed(d1, "Remix00001"), null);
+    const on = await SH.setVideoShare(d1, U, ep, { shared: true });
+    const seed = await SH.remixSeed(d1, on.share.slug);
+    assert.deepEqual(seed, { format: "narrated", look: "noir", length: "60", aspect: "1:1", tier: "better", music: true, captionStyle: "subtitles", visuals: "auto", preset: null, idea: null });
+    for (const secret of [SECRET, EMAIL_DOMAIN, U, "4321", "777"]) assert.ok(!JSON.stringify(seed).includes(secret), `leaks ${secret}`);
+    await SH.setVideoShare(d1, U, ep, { idea: true });
+    assert.deepEqual((await SH.remixSeed(d1, on.share.slug)).idea, { mode: "idea", text: SECRET });
+    await SH.setVideoShare(d1, U, ep, { shared: false });
+    assert.equal(await SH.remixSeed(d1, on.share.slug), null);
+    // A series: the first episode's settings, as an episode, never the idea (even if an episode shares it).
+    const S = await project(U, { format: "series", title: "Moon Diner", styleLock: { format: "episode", look: "anime" } });
+    const s2 = await episode(U, S, { number: 2, over: { look: "anime", aspect: "16:9" } });
+    const s1 = await episode(U, S, { number: 1, over: { look: "anime", aspect: "4:5" } });
+    await SH.setVideoShare(d1, U, s1, { idea: true });
+    const ss = await SH.setSeriesShare(d1, U, S, true);
+    const sseed = await SH.remixSeed(d1, ss.share.slug);
+    assert.equal(sseed.format, "episode");
+    assert.equal(sseed.aspect, "4:5");
+    assert.equal(sseed.idea, null);
+    await SH.setSeriesShare(d1, U, S, false);
+    assert.equal(await SH.remixSeed(d1, ss.share.slug), null);
+    assert.ok(s2);
+  });
+
+  await test("the watch pages and Home: no private fields reach the page or the Create box", () => {
+    const home = readFileSync("app/(app)/home/page.tsx", "utf8");
+    assert.match(home, /remixFrom\(\(await searchParams\)\.from, \(await cookies\(\)\)\.get\(share\.REMIX_COOKIE\)/);
+    assert.match(home, /seedForUser\(raw, \{ tierOk: \(t\) => tierUnlocked\(t, account\?\.planId \?\? null\), presets \}\)/);
+    for (const f of ["app/v/[slug]/page.tsx", "app/s/[slug]/page.tsx"]) {
+      const page = readFileSync(f, "utf8");
+      assert.match(page, /notFound\(\)/);
+      assert.doesNotMatch(page, /email|credits|user_id|userId|input/);
+    }
   });
 } finally {
   await proxy.dispose();

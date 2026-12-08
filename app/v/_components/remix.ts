@@ -1,23 +1,26 @@
-import { getSessionCookie } from "better-auth/cookies";
 import { NextResponse, type NextRequest } from "next/server";
-import { isStudioAuth } from "@/lib/auth/backend";
-import { remixTarget } from "@/lib/studio/remix";
+import { REMIX_COOKIE, REMIX_COOKIE_MAX_AGE, remixHome, remixSlug } from "@/lib/studio/share";
 
 /**
- * "Make one like this" (R4 · W3): `/v/<slug>/remix` and `/s/<slug>/remix`.
- * A signed-in visitor goes to `/home?from=<slug>`; anyone else signs up
- * first, with that address as where to land. The slug also rides in a
- * short-lived cookie in case a sign-in flow drops the address. Unshared → 404.
+ * "Make one like this" (R4 · W3, W-D3): `/v/<slug>/remix` and `/s/<slug>/remix`
+ * go to the Create box on Home with the slug. The slug also goes in a short
+ * cookie, because a visitor who isn't signed in passes through sign-up first
+ * and the sign-in redirect keeps only the path. Home reads the seed itself
+ * (shared rows only), so a bad or unshared slug just fills nothing.
  */
-export async function remixRedirect(request: NextRequest, slug: string): Promise<Response> {
-  const notFound = () => new NextResponse("Not found", { status: 404, headers: { "x-robots-tag": "noindex" } });
-  if (!isStudioAuth) return notFound();
-  const [{ getStudioD1 }, { remixSeed, remixSlug, REMIX_COOKIE }] = await Promise.all([import("@/lib/db/runtime"), import("@/lib/studio/share")]);
-  const clean = remixSlug(slug);
-  if (!clean || !(await remixSeed(await getStudioD1(), clean))) return notFound();
-  const url = new URL(remixTarget(clean, Boolean(getSessionCookie(request))), request.nextUrl.origin);
-  const res = NextResponse.redirect(url, 303);
-  res.cookies.set(REMIX_COOKIE, clean, { path: "/", maxAge: 3600, sameSite: "lax", secure: url.protocol === "https:" });
-  res.headers.set("x-robots-tag", "noindex");
+export function remixRedirect(request: NextRequest, raw: string): NextResponse {
+  const slug = remixSlug(raw);
+  const url = request.nextUrl.clone();
+  url.search = "";
+  if (!slug) {
+    url.pathname = "/home";
+    return NextResponse.redirect(url);
+  }
+  const [path, query] = remixHome(slug).split("?");
+  url.pathname = path;
+  url.search = `?${query}`;
+  const res = NextResponse.redirect(url);
+  // Not httpOnly: the Create box clears it once it has filled in.
+  res.cookies.set(REMIX_COOKIE, slug, { path: "/", maxAge: REMIX_COOKIE_MAX_AGE, sameSite: "lax", secure: request.nextUrl.protocol === "https:" });
   return res;
 }
