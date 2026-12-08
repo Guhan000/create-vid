@@ -6,6 +6,7 @@ import { parseEpisodePlan, type EpisodePlan } from "@/lib/engine/plan";
 import { pendingCredits } from "@/lib/engine/plan-episode";
 import { userDb } from "@/lib/db";
 import { rowsForBrief, runOf, type CreateBrief, type RenderRow } from "./make";
+import { episodeKind, LISTED_KIND_SQL as LISTED, type EpisodeKind } from "./long-kind";
 
 export type EpisodeRow = {
   id: string;
@@ -22,6 +23,7 @@ export type EpisodeRow = {
   plan: string;
   estimate_credits: number;
   summary: string;
+  kind: string;
   created_at: string;
   updated_at: string;
 };
@@ -43,6 +45,8 @@ export type MakeEpisode = {
   plan: EpisodePlan | null;
   /** R3: what happened in this episode (written after it is ready; series memory). */
   summary: string;
+  /** R7: 'episode', 'chapter' (part of a long video) or 'cut' (the joined video). */
+  kind: EpisodeKind;
   createdAt: string;
   updatedAt: string;
 };
@@ -79,12 +83,13 @@ function toEpisode(r: EpisodeRow): MakeEpisode {
     refs,
     plan,
     summary: r.summary ?? "",
+    kind: episodeKind(r.kind),
     createdAt: r.created_at,
     updatedAt: r.updated_at,
   };
 }
 
-const EPISODE_COLS = "id, project_id, title, status, input_mode, input, script, target_seconds, tier, look, aspect, plan, estimate_credits, summary, created_at, updated_at";
+const EPISODE_COLS = "id, project_id, title, status, input_mode, input, script, target_seconds, tier, look, aspect, plan, estimate_credits, summary, kind, created_at, updated_at";
 
 /** `studio_presets` rows (global, not per user): they only hide or reorder the presets in code (D7). */
 export async function presetRows(d1: D1Database): Promise<{ slug: string; active: number; sort: number }[]> {
@@ -121,9 +126,9 @@ export async function loadEpisode(d1: D1Database, userId: string, id: string): P
   return row ? toEpisode(row) : null;
 }
 
-/** Newest first, for the Library's Studio row and the lab. */
+/** Newest first, for the Library's Studio row and the lab. R7: a long video's chapters are hidden; its cut stands for it. */
 export async function listEpisodes(d1: D1Database, userId: string, limit = 24): Promise<MakeEpisode[]> {
-  const { results } = await d1.prepare(`SELECT ${EPISODE_COLS} FROM studio_episodes WHERE user_id = ? ORDER BY created_at DESC LIMIT ?`).bind(userId, limit).all<EpisodeRow>();
+  const { results } = await d1.prepare(`SELECT ${EPISODE_COLS} FROM studio_episodes WHERE user_id = ? AND ${LISTED} ORDER BY created_at DESC LIMIT ?`).bind(userId, limit).all<EpisodeRow>();
   return results.map(toEpisode);
 }
 
@@ -244,7 +249,7 @@ const FINISHED = `SELECT e.id, e.title, e.aspect, e.created_at, r.r2_key, r.dura
   JOIN renders r ON r.id = (
     SELECT id FROM renders WHERE episode_id = e.id AND user_id = e.user_id AND kind = 'episode' AND status = 'succeeded' AND r2_key IS NOT NULL
     ORDER BY finished_at DESC, id DESC LIMIT 1)
-  WHERE e.user_id = ?`;
+  WHERE e.user_id = ? AND e.${LISTED}`;
 
 /** Episodes with a finished video, newest first (Schedule, Library). */
 export async function finishedEpisodes(d1: D1Database, userId: string, limit = 60): Promise<FinishedEpisode[]> {

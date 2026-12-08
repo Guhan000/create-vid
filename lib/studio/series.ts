@@ -159,10 +159,10 @@ export async function listSeries(d1: D1Database, userId: string): Promise<Series
   const { results } = await d1
     .prepare(
       `SELECT p.id, p.title, p.aspect, p.updated_at,
-              (SELECT COUNT(*) FROM studio_episodes e WHERE e.project_id = p.id AND e.user_id = p.user_id) AS episodes,
-              (SELECT COUNT(*) FROM studio_episodes e WHERE e.project_id = p.id AND e.user_id = p.user_id AND e.status = 'ready') AS ready,
+              (SELECT COUNT(*) FROM studio_episodes e WHERE e.project_id = p.id AND e.user_id = p.user_id AND e.kind = 'episode') AS episodes,
+              (SELECT COUNT(*) FROM studio_episodes e WHERE e.project_id = p.id AND e.user_id = p.user_id AND e.kind = 'episode' AND e.status = 'ready') AS ready,
               (SELECT r.r2_key FROM renders r JOIN studio_episodes e ON e.id = r.episode_id
-                 WHERE e.project_id = p.id AND r.user_id = p.user_id AND r.kind = 'episode' AND r.status = 'succeeded' AND r.r2_key IS NOT NULL
+                 WHERE e.project_id = p.id AND e.kind = 'episode' AND r.user_id = p.user_id AND r.kind = 'episode' AND r.status = 'succeeded' AND r.r2_key IS NOT NULL
                  ORDER BY e.number DESC, r.finished_at DESC LIMIT 1) AS cover
        FROM studio_projects p WHERE p.user_id = ? AND p.format = 'series' AND p.status <> 'archived' ORDER BY p.updated_at DESC`,
     )
@@ -201,7 +201,7 @@ export async function loadSeries(d1: D1Database, userId: string, projectId: stri
         `SELECT e.id, e.number, e.title, e.status, e.summary, e.tier, e.look, e.target_seconds,
                 (SELECT r.r2_key FROM renders r WHERE r.episode_id = e.id AND r.user_id = e.user_id AND r.kind = 'episode' AND r.status = 'succeeded' AND r.r2_key IS NOT NULL ORDER BY r.finished_at DESC LIMIT 1) AS output,
                 (SELECT MIN(s.scheduled_at) FROM scheduled_posts s WHERE s.episode_id = e.id AND s.user_id = e.user_id AND s.status NOT IN ('cancelled', 'failed')) AS scheduled_at
-         FROM studio_episodes e WHERE e.project_id = ? AND e.user_id = ? ORDER BY e.number`,
+         FROM studio_episodes e WHERE e.project_id = ? AND e.user_id = ? AND e.kind = 'episode' ORDER BY e.number`,
       )
       .bind(projectId, userId)
       .all<{ id: string; number: number; title: string; status: string; summary: string; tier: string; look: string; target_seconds: number; output: string | null; scheduled_at: string | null }>(),
@@ -296,7 +296,7 @@ export async function writeEpisode(d1: D1Database, userId: string, projectId: st
   if (text.length > DIRECTION_MAX) return { ok: false, error: `Keep it under ${DIRECTION_MAX.toLocaleString("en-US")} characters.` };
   const last = s.episodes[s.episodes.length - 1];
   if (last && last.status !== "ready") return { ok: false, error: `Finish episode ${last.number} first.` };
-  const first = await d1.prepare("SELECT tier, look, caption_style, aspect, language FROM studio_episodes WHERE project_id = ? AND user_id = ? ORDER BY number LIMIT 1").bind(projectId, userId).first<{ tier: string; look: string; caption_style: string; aspect: string; language: string }>();
+  const first = await d1.prepare("SELECT tier, look, caption_style, aspect, language FROM studio_episodes WHERE project_id = ? AND user_id = ? AND kind = 'episode' ORDER BY number LIMIT 1").bind(projectId, userId).first<{ tier: string; look: string; caption_style: string; aspect: string; language: string }>();
   const number = (last?.number ?? 0) + 1;
   const id = crypto.randomUUID();
   const at = now.toISOString();

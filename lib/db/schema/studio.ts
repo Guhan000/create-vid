@@ -68,6 +68,11 @@ export const studioProjects = sqliteTable(
     /** R4 (0006): the public series page (/s/<share_slug>). */
     shareSlug: text("share_slug"),
     shared: integer("shared", { mode: "boolean" }).notNull().default(false),
+    /**
+     * R7 (0007): a long video's outline (title, logline, chapters with their
+     * summary, length, places, cast and ending). '{}' for every other project.
+     */
+    outline: json<Json>("outline", "{}"),
   },
   (t) => [
     check("studio_projects_format_check", sql`${t.format} in ('clip', 'series', 'film', 'longform')`),
@@ -166,6 +171,13 @@ export const studioEpisodes = sqliteTable(
     shareSlug: text("share_slug"),
     shared: integer("shared", { mode: "boolean" }).notNull().default(false),
     shareIdea: integer("share_idea", { mode: "boolean" }).notNull().default(false),
+    /**
+     * R7 (0007): 'episode' (default), 'chapter' (a part of a long video,
+     * hidden as a video of its own) or 'cut' (number 0: the chapters joined,
+     * shown as the project's video). No CHECK (it would rebuild the table);
+     * lib/studio/long validates.
+     */
+    kind: text("kind").notNull().default("episode"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

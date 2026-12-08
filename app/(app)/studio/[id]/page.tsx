@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { HourglassMedium } from "@phosphor-icons/react/dist/ssr";
 import { EmptyState } from "../../_components/EmptyState";
 import { Editor } from "./Editor";
@@ -18,6 +18,9 @@ export default async function EditorPage({ params }: { params: Promise<{ id: str
   ]);
   const user = await requireStudioUser(`/studio/${id}`);
   const d1 = await getStudioD1();
+  // R7 · L-D14: a long video's cut opens its own page ("Edit a chapter, then Put together again").
+  const kind = await d1.prepare("SELECT kind FROM studio_episodes WHERE id = ? AND user_id = ?").bind(id, user.id).first<{ kind: string }>();
+  if (kind?.kind === "cut") redirect(`/make/${id}`);
   const [view, account] = await Promise.all([editorView(d1, user.id, id), refreshAccount(d1, user.id).catch(() => null)]);
   if (!view) notFound();
   if (!view.timeline) {

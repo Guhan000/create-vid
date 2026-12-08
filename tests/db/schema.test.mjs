@@ -53,7 +53,7 @@ try {
   });
 
   await test("0006: timeline edited flag, share columns (off by default), unique share slugs; old rows untouched", async () => {
-    assert.equal(files.at(-1), "0006_r4_editor_share.sql");
+    assert.ok(files.includes("0006_r4_editor_share.sql"));
     const sql = readFileSync("db/migrations/0006_r4_editor_share.sql", "utf8");
     assert.doesNotMatch(sql, /CREATE TABLE|DROP TABLE|__new_/i, "columns only, no table rebuild");
     const cols = async (t) => (await d1.prepare(`PRAGMA table_info(${t})`).all()).results.map((c) => c.name);
@@ -72,11 +72,26 @@ try {
     await assert.rejects(d1.prepare("update studio_episodes set share_slug = 'abcdefghij' where id = 'e5'").run(), /UNIQUE/);
   });
 
+  await test("0007: episode kind (episode by default) and project outline ('{}'); columns only; old rows untouched", async () => {
+    assert.equal(files.at(-1), "0007_r7_long.sql");
+    const sql = readFileSync("db/migrations/0007_r7_long.sql", "utf8");
+    assert.doesNotMatch(sql, /CREATE TABLE|DROP TABLE|__new_/i, "columns only, no table rebuild");
+    const u = crypto.randomUUID();
+    await d1.prepare("insert into user (id, email) values (?, 'r7@example.test')").bind(u).run();
+    await d1.prepare("insert into studio_projects (id, user_id, format) values ('p7', ?, 'longform')").bind(u).run();
+    await d1.prepare("insert into studio_episodes (id, user_id, project_id, number, target_seconds) values ('e7', ?, 'p7', 1, 60)").bind(u).run();
+    assert.equal((await d1.prepare("select kind from studio_episodes where id = 'e7'").first()).kind, "episode");
+    assert.equal((await d1.prepare("select outline from studio_projects where id = 'p7'").first()).outline, "{}");
+    // The cut is number 0, up to 30 minutes (the seconds check allows 3600).
+    await d1.prepare("insert into studio_episodes (id, user_id, project_id, number, target_seconds, kind) values ('c7', ?, 'p7', 0, 1800, 'cut')").bind(u).run();
+    assert.equal((await d1.prepare("select kind, number from studio_episodes where id = 'c7'").first()).number, 0);
+  });
+
   await test("the latest drizzle snapshot has the same columns as the schema", () => {
     assert.ok(tables.length > 20);
     const journal = JSON.parse(readFileSync("db/migrations/meta/_journal.json", "utf8"));
     const last = journal.entries.at(-1);
-    assert.equal(last.tag, "0006_r4_editor_share");
+    assert.equal(last.tag, "0007_r7_long");
     const snap = JSON.parse(readFileSync(`db/migrations/meta/${String(last.idx).padStart(4, "0")}_snapshot.json`, "utf8"));
     for (const t of tables) assert.deepEqual(Object.keys(snap.tables[t.name]?.columns ?? {}).sort(), t.columns.map((c) => c.name).sort(), `snapshot ${t.name}`);
   });

@@ -91,7 +91,8 @@ export function withStillRemade(plan: EpisodePlan, beatId: string): EpisodePlan 
 
 export async function editorView(d1: D1Database, userId: string, episodeId: string): Promise<EditorView | null> {
   const ep = await loadEpisode(d1, userId, episodeId);
-  if (!ep) return null;
+  // R7 · L-D14: the cut isn't edited in v0; its page says to edit a chapter.
+  if (!ep || ep.kind === "cut") return null;
   const [row, versions, shots, out, share, project] = await Promise.all([
     timelineRow(d1, userId, episodeId),
     shotVersions(d1, userId, episodeId),
@@ -149,7 +150,10 @@ export async function saveTimeline(d1: D1Database, userId: string, episodeId: st
   }
   if (!Number.isInteger(baseVersion) || baseVersion < 1) return { ok: false, conflict: false, error: "The timeline's version is missing." };
   const res = await d1
-    .prepare("UPDATE studio_timeline SET edl = ?, version = version + 1, edited = 1, updated_at = ? WHERE episode_id = ? AND user_id = ? AND version = ?")
+    // R7 · L-D14: a long video's cut isn't edited (its chapters are).
+    .prepare(
+      "UPDATE studio_timeline SET edl = ?, version = version + 1, edited = 1, updated_at = ? WHERE episode_id = ? AND user_id = ? AND version = ? AND NOT EXISTS (SELECT 1 FROM studio_episodes e WHERE e.id = studio_timeline.episode_id AND e.kind = 'cut')",
+    )
     .bind(JSON.stringify(edl), new Date().toISOString(), episodeId, userId, baseVersion)
     .run();
   if (res.meta.changes) return { ok: true, version: baseVersion + 1 };
@@ -184,7 +188,7 @@ export async function editableVideos(d1: D1Database, userId: string, limit = 30)
       `SELECT e.id, e.title, e.aspect, t.updated_at, t.edited, json_extract(t.edl, '$.seconds') AS seconds,
          (SELECT r.r2_key FROM renders r WHERE r.episode_id = e.id AND r.user_id = e.user_id AND r.kind = 'episode' AND r.status = 'succeeded' AND r.r2_key IS NOT NULL ORDER BY r.finished_at DESC LIMIT 1) AS r2_key
        FROM studio_timeline t JOIN studio_episodes e ON e.id = t.episode_id AND e.user_id = t.user_id
-       WHERE t.user_id = ? ORDER BY t.updated_at DESC LIMIT ?`,
+       WHERE t.user_id = ? AND e.kind = 'episode' ORDER BY t.updated_at DESC LIMIT ?`,
     )
     .bind(userId, limit)
     .all<{ id: string; title: string; aspect: string; updated_at: string; edited: number; seconds: number | null; r2_key: string | null }>();

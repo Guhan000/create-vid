@@ -69,7 +69,7 @@ export async function sharedVideo(d1: D1Database, slug: string): Promise<WatchVi
     .prepare(
       `SELECT e.title, e.aspect, (${OUTPUT_SQL}) AS r2_key, p.format, p.title AS series_title, p.shared AS series_shared, p.share_slug AS series_slug
        FROM studio_episodes e JOIN studio_projects p ON p.id = e.project_id AND p.user_id = e.user_id
-       WHERE e.share_slug = ? AND e.shared = 1`,
+       WHERE e.share_slug = ? AND e.shared = 1 AND e.kind <> 'chapter'`,
     )
     .bind(slug)
     .first<{ title: string; aspect: string; r2_key: string | null; format: string; series_title: string; series_shared: number; series_slug: string | null }>();
@@ -88,7 +88,7 @@ export async function sharedSeries(d1: D1Database, slug: string): Promise<WatchS
     .first<{ id: string; user_id: string; title: string; aspect: string }>();
   if (!project) return null;
   const { results } = await d1
-    .prepare(`SELECT e.number, e.title, (${OUTPUT_SQL}) AS r2_key FROM studio_episodes e WHERE e.project_id = ? AND e.user_id = ? ORDER BY e.number`)
+    .prepare(`SELECT e.number, e.title, (${OUTPUT_SQL}) AS r2_key FROM studio_episodes e WHERE e.project_id = ? AND e.user_id = ? AND e.kind = 'episode' ORDER BY e.number`)
     .bind(project.id, project.user_id)
     .all<{ number: number; title: string; r2_key: string | null }>();
   const episodes = results.flatMap((r) => {
@@ -162,12 +162,12 @@ const SEED_COLS = "e.input_mode, e.input, e.share_idea, e.target_seconds, e.tier
 export async function remixSeed(d1: D1Database, slug: string): Promise<RemixSeed | null> {
   if (!SHARE_SLUG.test(slug)) return null;
   const video = await d1
-    .prepare(`SELECT ${SEED_COLS} FROM studio_episodes e JOIN studio_projects p ON p.id = e.project_id AND p.user_id = e.user_id WHERE e.share_slug = ? AND e.shared = 1`)
+    .prepare(`SELECT ${SEED_COLS} FROM studio_episodes e JOIN studio_projects p ON p.id = e.project_id AND p.user_id = e.user_id WHERE e.share_slug = ? AND e.shared = 1 AND e.kind <> 'chapter'`)
     .bind(slug)
     .first<SeedRow>();
   if (video) return seedFrom(video);
   const first = await d1
-    .prepare(`SELECT ${SEED_COLS} FROM studio_projects p JOIN studio_episodes e ON e.project_id = p.id AND e.user_id = p.user_id WHERE p.share_slug = ? AND p.shared = 1 AND p.format = 'series' ORDER BY e.number LIMIT 1`)
+    .prepare(`SELECT ${SEED_COLS} FROM studio_projects p JOIN studio_episodes e ON e.project_id = p.id AND e.user_id = p.user_id WHERE p.share_slug = ? AND p.shared = 1 AND p.format = 'series' AND e.kind = 'episode' ORDER BY e.number LIMIT 1`)
     .bind(slug)
     .first<SeedRow>();
   return first ? seedFrom(first, { series: true }) : null;
@@ -224,10 +224,12 @@ async function freeSlug(d1: D1Database, random?: (n: number) => Uint8Array): Pro
  */
 export async function setVideoShare(d1: D1Database, userId: string, episodeId: string, patch: { shared?: boolean; idea?: boolean }, random?: (n: number) => Uint8Array): Promise<ShareResult> {
   const row = await d1
-    .prepare(`SELECT e.share_slug, e.shared, e.share_idea, (${OUTPUT_SQL}) AS r2_key FROM studio_episodes e WHERE e.id = ? AND e.user_id = ?`)
+    .prepare(`SELECT e.share_slug, e.shared, e.share_idea, e.kind, (${OUTPUT_SQL}) AS r2_key FROM studio_episodes e WHERE e.id = ? AND e.user_id = ?`)
     .bind(episodeId, userId)
-    .first<{ share_slug: string | null; shared: number; share_idea: number; r2_key: string | null }>();
+    .first<{ share_slug: string | null; shared: number; share_idea: number; kind: string; r2_key: string | null }>();
   if (!row) return { ok: false, error: "Video not found." };
+  // R7: a chapter is part of a long video, shared through its cut.
+  if (patch.shared && row.kind === "chapter") return { ok: false, error: "Share the whole video instead of one chapter." };
   if (patch.shared && !row.r2_key) return { ok: false, error: "Finish the video first, then share it." };
   const next = { shared: patch.shared ?? Boolean(row.shared), idea: patch.idea ?? Boolean(row.share_idea) };
   for (let attempt = 0; ; attempt++) {
