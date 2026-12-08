@@ -58,6 +58,8 @@ import {
   type StudioTier,
 } from "@/lib/studio/catalog";
 import { readDefaults } from "@/lib/studio/defaults";
+import { boxPrefill } from "@/lib/studio/remix";
+import type { RemixSeed } from "@/lib/studio/share";
 import type { EngineScriptCheck } from "@/lib/studio/engine-client";
 import { checkScriptAction, createEpisodeAction, rewriteScriptAction } from "../make/actions";
 import { CastMenu, type CastChoice } from "./CastMenu";
@@ -153,27 +155,36 @@ type Ref = { name: string; url: string; key?: string; uploading: boolean };
 
 export const CreateBox = forwardRef<
   CreateBoxHandle,
-  { planId: string | null; /** The Presets chip: show the preset shelf (Home). */ onPresets?: () => void; /** Saved characters for the Cast pill (R3). */ characters?: CastChoice[] }
->(function CreateBox({ planId, onPresets, characters = [] }, ref) {
+  {
+    planId: string | null;
+    /** The Presets chip: show the preset shelf (Home). */ onPresets?: () => void;
+    /** Saved characters for the Cast pill (R3). */ characters?: CastChoice[];
+    /** R4 · W3: "Make one like this" from a shared video (its settings, and its idea if shared). */ seed?: RemixSeed | null;
+    /** R4 · W3: the shared video was unshared before the visitor got here. */ remixGone?: boolean;
+  }
+>(function CreateBox({ planId, onPresets, characters = [], seed = null, remixGone = false }, ref) {
   const reduce = useReducedMotion();
   const router = useRouter();
-  const [entry, setEntry] = useState<StudioEntry>("anything");
-  const [mode, setMode] = useState<"idea" | "script">("idea");
-  const [prompt, setPrompt] = useState("");
+  const [prefill] = useState(() => (seed ? boxPrefill(seed, planId) : null));
+  const [entry, setEntry] = useState<StudioEntry>(prefill?.entry ?? "anything");
+  const [mode, setMode] = useState<"idea" | "script">(prefill?.mode ?? "idea");
+  const [prompt, setPrompt] = useState(prefill?.prompt ?? "");
   const [busy, setBusy] = useState<null | "create" | "check" | "rewrite">(null);
   const [check, setCheck] = useState<EngineScriptCheck | null>(null);
-  const [format, setFormat] = useState<StudioFormat>("auto");
-  const [look, setLook] = useState<StudioLook>("auto");
-  const [length, setLength] = useState<StudioLength>("30");
-  const [aspect, setAspect] = useState<StudioAspect>("9:16");
-  const [tier, setTier] = useState<StudioTier>("better");
-  const [music, setMusic] = useState(true);
-  const [captions, setCaptions] = useState<StudioCaption>("auto");
-  const [visuals, setVisuals] = useState<StudioVisuals>("auto");
+  const [format, setFormat] = useState<StudioFormat>(prefill?.format ?? "auto");
+  const [look, setLook] = useState<StudioLook>(prefill?.look ?? "auto");
+  const [length, setLength] = useState<StudioLength>(prefill?.length ?? "30");
+  const [aspect, setAspect] = useState<StudioAspect>(prefill?.aspect ?? "9:16");
+  const [tier, setTier] = useState<StudioTier>(prefill?.tier ?? "better");
+  const [music, setMusic] = useState(prefill?.music ?? true);
+  const [captions, setCaptions] = useState<StudioCaption>(prefill?.captions ?? "auto");
+  const [visuals, setVisuals] = useState<StudioVisuals>(prefill?.visuals ?? "auto");
   const [castIds, setCastIds] = useState<string[]>([]);
   const [refs, setRefs] = useState<Ref[]>([]);
   const [drag, setDrag] = useState(false);
-  const [note, setNote] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(
+    prefill ? (prefill.prompt ? "Copied from a shared video, with its idea. Change anything you like." : "Settings copied from a shared video. Add your idea.") : remixGone ? "That video isn't shared anymore, so nothing was copied." : null,
+  );
   const fileRef = useRef<HTMLInputElement>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
   const placeholder = useTypewriter(IDEAS[entry], prompt.length > 0);
@@ -192,14 +203,15 @@ export const CreateBox = forwardRef<
     },
   }));
 
-  // Saved defaults from Settings (browser storage), applied once after mount.
+  // Saved defaults from Settings (browser storage), applied once after mount. A shared video's settings win.
   useEffect(() => {
+    if (prefill) return;
     const d = readDefaults();
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time sync from localStorage
     setLength(d.length);
     setAspect(d.aspect);
     setTier(tierUnlocked(d.tier, planId) ? d.tier : "better");
-  }, [planId]);
+  }, [planId, prefill]);
 
   const refsNow = useRef(refs);
   useEffect(() => {

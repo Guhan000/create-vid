@@ -7,6 +7,8 @@ import { CaretDown, Check, CircleNotch, ImageSquare, MagicWand, X } from "@phosp
 import { STUDIO_ASPECTS, STUDIO_CAPTIONS, STUDIO_LENGTHS, STUDIO_LOOKS, STUDIO_TIERS, STUDIO_VISUALS, tierUnlocked, type StudioAspect, type StudioCaption, type StudioLength, type StudioLook, type StudioTier, type StudioVisuals } from "@/lib/studio/catalog";
 import type { CreateBrief } from "@/lib/studio/make";
 import type { StudioPreset } from "@/lib/studio/presets";
+import { sheetPrefill } from "@/lib/studio/remix";
+import type { RemixSeed } from "@/lib/studio/share";
 import { createEpisodeAction } from "../make/actions";
 import { OptionMenu } from "./OptionMenu";
 import { PresetCover } from "./PresetCard";
@@ -36,15 +38,17 @@ function Pill<T extends string>({ label, value, options, onChange, locked }: { l
  * opens the Plan screen (D9). Only settings the user changes are sent; the
  * server fills the rest from the preset.
  */
-export function PresetSheet({ preset, planId, credits, onClose }: { preset: StudioPreset; planId: string | null; credits: number | null; onClose: () => void }) {
+export function PresetSheet({ preset, planId, credits, onClose, seed = null }: { preset: StudioPreset; planId: string | null; credits: number | null; onClose: () => void; /** R4 · W3: "Make one like this" from a shared video of this preset. */ seed?: RemixSeed | null }) {
   const router = useRouter();
   const d = preset.defaults;
-  const [text, setText] = useState("");
-  const [chips, setChips] = useState<Record<string, string>>(() => Object.fromEntries(preset.inputs.flatMap((i) => (i.kind === "chips" ? [[i.id, i.default]] : []))));
+  const [prefill] = useState(() => (seed ? sheetPrefill(preset, seed, planId) : null));
+  const [text, setText] = useState(prefill?.text ?? "");
+  const [chips, setChips] = useState<Record<string, string>>(() => prefill?.chips ?? Object.fromEntries(preset.inputs.flatMap((i) => (i.kind === "chips" ? [[i.id, i.default]] : []))));
   const [photo, setPhoto] = useState<{ url: string; key?: string } | null>(null);
   const [consent, setConsent] = useState(false);
-  const [settings, setSettings] = useState<Settings>({ look: d.look, length: d.length, aspect: d.aspect, tier: tierUnlocked(d.tier, planId) ? d.tier : "better", captionStyle: d.captionStyle, visuals: d.visuals, music: true });
-  const [touched, setTouched] = useState<Partial<Settings>>({});
+  const [settings, setSettings] = useState<Settings>(prefill?.settings ?? { look: d.look, length: d.length, aspect: d.aspect, tier: tierUnlocked(d.tier, planId) ? d.tier : "better", captionStyle: d.captionStyle, visuals: d.visuals, music: true });
+  // The shared video's settings are sent as if picked, so the new video matches it.
+  const [touched, setTouched] = useState<Partial<Settings>>(prefill?.settings ?? {});
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -122,6 +126,12 @@ export function PresetSheet({ preset, planId, credits, onClose }: { preset: Stud
           </div>
 
           <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4">
+            {prefill ? (
+              <p className="flex items-center gap-2 text-[13px] text-st-text-2">
+                <MagicWand size={15} weight="fill" className="flex-none text-st-gold" />
+                {prefill.text ? "Copied from a shared video, with its idea. Change anything you like." : "Settings copied from a shared video. Add your own twist."}
+              </p>
+            ) : null}
             {preset.inputs.map((input) => {
               if (input.kind === "text") {
                 return (

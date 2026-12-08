@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { presetById } from "@/lib/studio/presets";
+import type { RemixSeed } from "@/lib/studio/share";
 import { PresetCard } from "./PresetCard";
 import { PresetSheet } from "./PresetSheet";
 
@@ -10,8 +11,10 @@ import { PresetSheet } from "./PresetSheet";
  * on Home, a grid on /presets. Gets preset ids (the presets themselves hold
  * functions, so they come from the code here, not from the server).
  */
-export function PresetGallery({ ids, credits, planId, layout, openId = null }: { ids: string[]; credits: Record<string, number>; planId: string | null; layout: "shelf" | "grid"; openId?: string | null }) {
+export function PresetGallery({ ids, credits, planId, layout, openId = null, seed = null }: { ids: string[]; credits: Record<string, number>; planId: string | null; layout: "shelf" | "grid"; openId?: string | null; /** R4 · W3: fills the sheet opened by openId. */ seed?: RemixSeed | null }) {
   const [open, setOpen] = useState<string | null>(openId && ids.includes(openId) ? openId : null);
+  // The seed fills only the first sheet it opened; a sheet opened later starts fresh.
+  const [seedFor, setSeedFor] = useState<string | null>(seed && open === openId ? openId : null);
   const presets = ids.flatMap((id) => {
     const p = presetById(id);
     return p ? [p] : [];
@@ -26,7 +29,19 @@ export function PresetGallery({ ids, credits, planId, layout, openId = null }: {
           </li>
         ))}
       </ul>
-      {current ? <PresetSheet key={current.id} preset={current} planId={planId} credits={credits[current.id] ?? null} onClose={() => setOpen(null)} /> : null}
+      {current ? (
+        <PresetSheet
+          key={current.id}
+          preset={current}
+          planId={planId}
+          credits={credits[current.id] ?? null}
+          seed={seed && seedFor === current.id ? seed : null}
+          onClose={() => {
+            setOpen(null);
+            setSeedFor(null);
+          }}
+        />
+      ) : null}
     </>
   );
 }
