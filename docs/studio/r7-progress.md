@@ -1,3 +1,5 @@
+In progress: fixes after the run since 2026-12-09 05:10 UTC
+
 # Studio R7: progress log
 
 Plan: `docs/studio/r7-plan.md` (approved with every default, L-D1–L-D17). Rules: `docs/studio/cloud-run-rules.md`.
