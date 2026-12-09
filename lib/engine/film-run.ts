@@ -7,6 +7,9 @@
  *
  * - The first chapter goes alone while no chapter is made yet, so the cast
  *   pictures and voices exist before the others start; then 2 at a time.
+ *   A chapter that brings in a character no made chapter has yet waits
+ *   while another chapter with that character is being made, so the
+ *   character gets one picture and one voice.
  * - Between rounds the Workflow sleeps and reads D1 again.
  * - A chapter that fails stops new starts; the ones already running finish
  *   and are kept. Make all again makes only what's missing.
@@ -25,20 +28,31 @@ export const FILM_PARALLEL = 2;
 export const FILM_POLL_SECONDS = 60;
 export const FILM_MAX_ROUNDS = 300;
 
-type ChapterRow = { id: string; number: number; status: string; output: number };
+type ChapterRow = { id: string; number: number; status: string; output: number; plan: string };
 type Round = { started: string[]; done: string[]; failed: { number: number; message: string } | null; allReady: boolean };
 
 const OUTPUT = "EXISTS (SELECT 1 FROM renders r WHERE r.episode_id = e.id AND r.user_id = e.user_id AND r.kind = 'episode' AND r.status = 'succeeded' AND r.r2_key IS NOT NULL)";
 
 async function chapters(d1: D1Database, userId: string, projectId: string): Promise<ChapterRow[]> {
   const { results } = await d1
-    .prepare(`SELECT e.id, e.number, e.status, ${OUTPUT} AS output FROM studio_episodes e WHERE e.project_id = ? AND e.user_id = ? AND e.kind = 'chapter' ORDER BY e.number`)
+    .prepare(`SELECT e.id, e.number, e.status, e.plan, ${OUTPUT} AS output FROM studio_episodes e WHERE e.project_id = ? AND e.user_id = ? AND e.kind = 'chapter' ORDER BY e.number`)
     .bind(projectId, userId)
     .all<ChapterRow>();
   return results;
 }
 
 const made = (c: ChapterRow) => c.status === "ready" && Boolean(c.output);
+
+/** The chapter's own characters (not saved ones, which keep their library pictures), by name. */
+export function castNames(planJson: string): string[] {
+  try {
+    const plan = JSON.parse(planJson || "{}") as { cast?: unknown };
+    if (!Array.isArray(plan.cast)) return [];
+    return plan.cast.flatMap((c) => (c && typeof c === "object" && typeof (c as { name?: unknown }).name === "string" && !(c as { savedId?: unknown }).savedId ? [(c as { name: string }).name.trim().toLowerCase()] : [])).filter(Boolean);
+  } catch {
+    return [];
+  }
+}
 
 const failedOutcome = (message: string): ExportOutcome => ({ status: "failed", message, creditsCharged: 0, costUsd: 0, warnings: [], beats: [] });
 
@@ -73,11 +87,17 @@ async function round(deps: EngineDeps, input: FilmInput, projectId: string, star
   if (!failed) {
     const anyMade = rows.some(made);
     const room = (anyMade ? FILM_PARALLEL : 1) - inFlight.length;
+    // Characters a made chapter already has pictures and voices for.
+    const known = new Set(rows.filter(made).flatMap((c) => castNames(c.plan)));
+    const fresh = (c: ChapterRow) => castNames(c.plan).filter((n) => !known.has(n));
+    const busy = new Set(rows.filter((c) => inFlight.includes(c.id) || c.status === "rendering").flatMap(fresh));
     // Chapters not made and not started by this run; one being made elsewhere (its own page) is waited for.
     const next = rows.filter((c) => !made(c) && !started.includes(c.id));
     for (const c of next) {
       if (newStarts.length >= room) break;
       if (c.status === "rendering") continue;
+      // A new character being made by another chapter right now: wait for it.
+      if (fresh(c).some((n) => busy.has(n))) continue;
       const claimed = await deps.d1
         .prepare("UPDATE studio_episodes SET status = 'rendering', updated_at = ? WHERE id = ? AND user_id = ? AND kind = 'chapter' AND status IN ('planned', 'ready', 'failed')")
         .bind(iso(deps), c.id, input.userId)
@@ -87,6 +107,7 @@ async function round(deps: EngineDeps, input: FilmInput, projectId: string, star
         if (!deps.startChapter) throw new Error("Chapters can't be started here.");
         await deps.startChapter(c.id, input.userId, input.runId);
         newStarts.push(c.id);
+        for (const n of fresh(c)) busy.add(n);
       } catch (err) {
         await deps.d1.prepare("UPDATE studio_episodes SET status = ?, updated_at = ? WHERE id = ? AND user_id = ?").bind(c.status, iso(deps), c.id, input.userId).run();
         failed = { number: c.number, message: `Chapter ${c.number} couldn't start (${err instanceof Error ? err.message : String(err)}). Make all again.` };

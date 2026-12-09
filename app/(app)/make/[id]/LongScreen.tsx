@@ -33,7 +33,7 @@ import {
   WarningCircle,
 } from "@phosphor-icons/react";
 import type { Outline } from "@/lib/engine/outline";
-import type { ClipMix, CutState, FilmChapter, FilmView } from "@/lib/studio/long";
+import { cutOutOfDate, type ClipMix, type CutState, type FilmChapter, type FilmView } from "@/lib/studio/long";
 import { filmViewAction, makeAllAction, planChapterAction, putTogetherAction, writeOutlineAction } from "../long-actions";
 import { CutResult, CutWorking, longLength, useCutPoll } from "../../_components/LongParts";
 import { block, btnGhost, btnPrimary, btnSecondary, focusRing } from "../../_components/ui";
@@ -303,8 +303,9 @@ export function LongScreen({ initial, initialCut, aspect, scheduleHref, balance 
   const allMade = film.chapters.length > 0 && madeCount === film.chapters.length;
   const planning = typeof step === "object" && step !== null ? step.chapter : null;
   const failed = !run && cut?.run?.state === "failed" ? (cut.run.message ?? "Making the video stopped. Credits for anything not made went back.") : null;
-  // The cut is out of date when a chapter changed after it was put together.
-  const stale = Boolean(cut?.output && film.chapters.some((c) => c.status !== "ready"));
+  // The video is out of date when a chapter isn't made, or was made again after it was put together.
+  const stale = Boolean(cut?.output && cutOutOfDate(film.chapters, cut.output.finishedAt));
+  const unplanned = film.chapters.some((c) => c.status === "draft");
 
   return (
     <div className="mx-auto flex w-full max-w-[920px] flex-col gap-6 px-4 pb-16 pt-8 sm:px-8 sm:pt-10">
@@ -350,7 +351,11 @@ export function LongScreen({ initial, initialCut, aspect, scheduleHref, balance 
             ) : null}
           </CutResult>
           <p className="text-center text-[12.5px] text-st-text-3">
-            {stale ? "A chapter changed since this video was made. Make all to make it and put the video together again." : "Edit a chapter, then Put together again."}
+            {!stale
+              ? "Edit a chapter, then Put together again."
+              : allMade
+                ? "A chapter was made again since this video was put together. Put together again to use it."
+                : "A chapter changed since this video was made. Make all to make it and put the video together again."}
           </p>
         </section>
       ) : null}
@@ -362,6 +367,15 @@ export function LongScreen({ initial, initialCut, aspect, scheduleHref, balance 
         </div>
       ) : null}
       {failed ? <p className="text-[13.5px] text-st-danger">{failed}</p> : null}
+
+      {!film.outline && !working && error ? (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <button type="button" onClick={() => void writeOutline()} className={btnPrimary}>
+            <Sparkle size={16} weight="fill" />
+            Write the outline
+          </button>
+        </div>
+      ) : null}
 
       {step === "outline" ? (
         <div className={`${block} flex items-center gap-3 p-5 text-[14px] text-st-text-2`}>
@@ -396,7 +410,7 @@ export function LongScreen({ initial, initialCut, aspect, scheduleHref, balance 
         </section>
       ) : null}
 
-      {!editing && !run && film.chapters.length && (!cut?.output || stale) ? (
+      {!editing && !run && film.chapters.length > 0 && (!cut?.output || !allMade) ? (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <button type="button" disabled={working || film.total === null} onClick={() => void makeAll()} className={btnPrimary}>
             {step === "start" ? <CircleNotch size={16} weight="bold" className="animate-spin motion-reduce:animate-none" /> : <FilmStrip size={16} weight="fill" />}
@@ -408,6 +422,11 @@ export function LongScreen({ initial, initialCut, aspect, scheduleHref, balance 
               About {credits(film.total)} credits
               {balance !== null ? <span className="text-st-text-3"> · you have {credits(balance)}</span> : null}
             </span>
+          ) : unplanned && !working ? (
+            <button type="button" onClick={() => void planAll(film)} className={btnSecondary}>
+              <Sparkle size={15} weight="fill" />
+              Plan the chapters
+            </button>
           ) : (
             <span className="text-[13px] text-st-text-3">Every chapter is planned first.</span>
           )}

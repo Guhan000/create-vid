@@ -199,6 +199,8 @@ export type FilmChapter = {
   mix: ClipMix | null;
   /** Credits its next run holds (0 when it's made), or null until it is planned. */
   credits: number | null;
+  /** When its newest video was finished, if it has one (to tell a cut that's out of date). */
+  madeAt: string | null;
 };
 export type FilmView = {
   cutId: string;
@@ -248,9 +250,13 @@ export async function filmView(d1: D1Database, userId: string, cutId: string, me
     outline = null;
   }
   const { results } = await d1
-    .prepare("SELECT id, number, title, status, plan, target_seconds FROM studio_episodes WHERE project_id = ? AND user_id = ? AND kind = 'chapter' ORDER BY number")
+    .prepare(
+      `SELECT e.id, e.number, e.title, e.status, e.plan, e.target_seconds,
+        (SELECT MAX(r.finished_at) FROM renders r WHERE r.episode_id = e.id AND r.user_id = e.user_id AND r.kind = 'episode' AND r.status = 'succeeded' AND r.r2_key IS NOT NULL) AS made_at
+       FROM studio_episodes e WHERE e.project_id = ? AND e.user_id = ? AND e.kind = 'chapter' ORDER BY e.number`,
+    )
     .bind(cut.project_id, userId)
-    .all<{ id: string; number: number; title: string; status: string; plan: string; target_seconds: number }>();
+    .all<{ id: string; number: number; title: string; status: string; plan: string; target_seconds: number; made_at: string | null }>();
   const chapters: FilmChapter[] = [];
   for (const r of results) {
     let plan: EpisodePlan | null = null;
@@ -270,11 +276,20 @@ export async function filmView(d1: D1Database, userId: string, cutId: string, me
       status: r.status,
       mix: plan ? mixOf(plan) : null,
       credits,
+      madeAt: r.made_at,
     });
   }
   const join = cutCredits(chapters.map((c) => c.seconds), parseCutSettings(cut.script).cards);
   const total = chapters.length && chapters.every((c) => c.credits !== null) ? chapters.reduce((a, c) => a + (c.credits ?? 0), 0) + join : null;
   return { cutId: cut.id, projectId: cut.project_id, title: outline?.title || cut.title, status: cut.status, kind, minutes, tier: cut.tier, outline, chapters, cutCredits: join, total };
+}
+
+/**
+ * Whether the long video's video is out of date: a chapter isn't made, or
+ * one was made again after the video was put together.
+ */
+export function cutOutOfDate(chapters: Pick<FilmChapter, "status" | "madeAt">[], cutFinishedAt: string | null): boolean {
+  return chapters.some((c) => c.status !== "ready" || Boolean(cutFinishedAt && c.madeAt && c.madeAt > cutFinishedAt));
 }
 
 /**

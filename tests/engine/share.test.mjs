@@ -314,7 +314,8 @@ try {
   await test("the watch pages and Home: no private fields reach the page or the Create box", () => {
     const home = readFileSync("app/(app)/home/page.tsx", "utf8");
     assert.match(home, /remixFrom\(\(await searchParams\)\.from, \(await cookies\(\)\)\.get\(share\.REMIX_COOKIE\)/);
-    assert.match(home, /seedForUser\(raw, \{ tierOk: \(t\) => tierUnlocked\(t, account\?\.planId \?\? null\), presets \}\)/);
+    // R7: the seed also learns whether 3–10 min is unlocked for this plan.
+    assert.match(home, /seedForUser\(raw, \{ tierOk: \(t\) => tierUnlocked\(t, account\?\.planId \?\? null\), presets, longOk: planAtLeast\(account\?\.planId \?\? null, LONG_MIN_PLAN\) \}\)/);
     for (const f of ["app/v/[slug]/page.tsx", "app/s/[slug]/page.tsx"]) {
       const page = readFileSync(f, "utf8");
       assert.match(page, /notFound\(\)/);

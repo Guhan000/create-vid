@@ -10,8 +10,8 @@
  *
  * The writes (W2) are scoped by user_id like every other Studio write.
  */
-import { lengthSeconds, STUDIO_ASPECTS, STUDIO_CAPTIONS, STUDIO_FORMATS, STUDIO_LENGTHS, STUDIO_LOOKS, STUDIO_TIERS, STUDIO_VISUALS } from "./catalog";
-import type { StudioAspect, StudioCaption, StudioFormat, StudioLength, StudioLook, StudioTier, StudioVisuals } from "./catalog";
+import { lengthSeconds, LONG_FORMATS, LONG_MINUTES, LONG_TIERS, STUDIO_ASPECTS, STUDIO_CAPTIONS, STUDIO_FORMATS, STUDIO_LENGTHS, STUDIO_LOOKS, STUDIO_TIERS, STUDIO_VISUALS } from "./catalog";
+import type { LongMinutes, StudioAspect, StudioCaption, StudioFormat, StudioLength, StudioLook, StudioTier, StudioVisuals } from "./catalog";
 import { frameUrl } from "./frames";
 import { r2PublicUrl } from "./media";
 import { presetById, presetChoices } from "./presets";
@@ -113,6 +113,8 @@ export type RemixSeed = {
   visuals: StudioVisuals;
   preset: { id: string; choices: Record<string, string> } | null;
   idea: { mode: "idea" | "script"; text: string } | null;
+  /** R7: a long video's minutes, only when `length` is the long one. */
+  longMinutes?: LongMinutes;
 };
 
 type SeedRow = { input_mode: string; input: string; share_idea: number; target_seconds: number; tier: string; look: string; aspect: string; caption_style: string; style_lock: string; format: string };
@@ -125,6 +127,14 @@ export function lengthFor(seconds: number): StudioLength {
   if (!Number.isFinite(seconds) || seconds <= 0) return "30";
   if (seconds > lengthSeconds("90")) return "long";
   return short.reduce((best, l) => (Math.abs(Number(l.id) - seconds) < Math.abs(Number(best.id) - seconds) ? l : best), short[0]).id;
+}
+
+/** R7: a long video's minutes, from its style lock, else the nearest of 3, 5 and 10 to its length. */
+function minutesFor(lock: Record<string, unknown>, seconds: number): LongMinutes {
+  const long = lock.long && typeof lock.long === "object" ? (lock.long as { minutes?: unknown }).minutes : undefined;
+  if ((LONG_MINUTES as readonly number[]).includes(Number(long))) return Number(long) as LongMinutes;
+  const m = Number.isFinite(seconds) ? seconds / 60 : 3;
+  return LONG_MINUTES.reduce((best, x) => (Math.abs(x - m) < Math.abs(best - m) ? x : best), LONG_MINUTES[0]);
 }
 
 /** Pure: a stored episode and project → the seed. Unknown values fall back to the Create box defaults. */
@@ -142,34 +152,49 @@ export function seedFrom(row: SeedRow, opts: { series?: boolean } = {}): RemixSe
   const preset = known ? { id: known.id, choices: presetChoices(known, p?.choices && typeof p.choices === "object" ? (p.choices as Record<string, unknown>) : {}) } : null;
   const format = opts.series || row.format === "series" ? "episode" : pick<StudioFormat>(STUDIO_FORMATS, lock.format, "auto");
   const text = row.input.trim();
-  return {
+  const length = lengthFor(row.target_seconds);
+  const tier = pick<StudioTier>(STUDIO_TIERS, row.tier, "better");
+  const seed: RemixSeed = {
     format,
     look: pick<StudioLook>(STUDIO_LOOKS, row.look, "auto"),
-    length: lengthFor(row.target_seconds),
+    length,
     aspect: pick<StudioAspect>(STUDIO_ASPECTS, row.aspect, "9:16"),
-    tier: pick<StudioTier>(STUDIO_TIERS, row.tier, "better"),
+    tier,
     music: lock.music !== false,
     captionStyle: pick<StudioCaption>(STUDIO_CAPTIONS, row.caption_style, "auto"),
     visuals: pick<StudioVisuals>(STUDIO_VISUALS, lock.visuals, "auto"),
     preset,
     idea: row.share_idea && text && !opts.series ? { mode: row.input_mode === "script" ? "script" : "idea", text } : null,
   };
+  if (length !== "long") return seed;
+  // R7: a long video comes over as one the Create box can make: its minutes, a long format, Good or Better, no preset.
+  return {
+    ...seed,
+    format: (LONG_FORMATS as readonly string[]).includes(format) ? format : "auto",
+    tier: (LONG_TIERS as readonly string[]).includes(tier) ? tier : "better",
+    preset: null,
+    longMinutes: minutesFor(lock, row.target_seconds),
+  };
 }
 
 const SEED_COLS = "e.input_mode, e.input, e.share_idea, e.target_seconds, e.tier, e.look, e.aspect, e.caption_style, p.style_lock, p.format";
+const FIRST_EPISODE = (where: string) =>
+  `SELECT ${SEED_COLS} FROM studio_projects p JOIN studio_episodes e ON e.project_id = p.id AND e.user_id = p.user_id WHERE ${where} AND p.format = 'series' AND e.kind = 'episode' ORDER BY e.number LIMIT 1`;
 
 /** The seed for a shared video's slug, or a shared series' slug (its first episode, never the idea). Null when not shared. */
 export async function remixSeed(d1: D1Database, slug: string): Promise<RemixSeed | null> {
   if (!SHARE_SLUG.test(slug)) return null;
   const video = await d1
-    .prepare(`SELECT ${SEED_COLS} FROM studio_episodes e JOIN studio_projects p ON p.id = e.project_id AND p.user_id = e.user_id WHERE e.share_slug = ? AND e.shared = 1 AND e.kind <> 'chapter'`)
+    .prepare(`SELECT ${SEED_COLS}, e.kind, e.project_id FROM studio_episodes e JOIN studio_projects p ON p.id = e.project_id AND p.user_id = e.user_id WHERE e.share_slug = ? AND e.shared = 1 AND e.kind <> 'chapter'`)
     .bind(slug)
-    .first<SeedRow>();
+    .first<SeedRow & { kind: string; project_id: string }>();
+  // R7: a season cut is remixed like its series: an episode, from the first one's settings, never the idea.
+  if (video?.kind === "cut" && video.format === "series") {
+    const first = await d1.prepare(FIRST_EPISODE("p.id = ?")).bind(video.project_id).first<SeedRow>();
+    return first ? seedFrom(first, { series: true }) : null;
+  }
   if (video) return seedFrom(video);
-  const first = await d1
-    .prepare(`SELECT ${SEED_COLS} FROM studio_projects p JOIN studio_episodes e ON e.project_id = p.id AND e.user_id = p.user_id WHERE p.share_slug = ? AND p.shared = 1 AND p.format = 'series' AND e.kind = 'episode' ORDER BY e.number LIMIT 1`)
-    .bind(slug)
-    .first<SeedRow>();
+  const first = await d1.prepare(FIRST_EPISODE("p.share_slug = ? AND p.shared = 1")).bind(slug).first<SeedRow>();
   return first ? seedFrom(first, { series: true }) : null;
 }
 
@@ -192,12 +217,18 @@ export function remixFrom(query: unknown, cookie: unknown): string | null {
  * unlock falls back to Better, and a preset that isn't on their shelf is
  * dropped (its settings still fill the box).
  */
-export function seedForUser(seed: RemixSeed, opts: { tierOk: (t: StudioTier) => boolean; presets: readonly string[] }): RemixSeed {
-  return {
+export function seedForUser(seed: RemixSeed, opts: { tierOk: (t: StudioTier) => boolean; presets: readonly string[]; longOk?: boolean }): RemixSeed {
+  const out: RemixSeed = {
     ...seed,
     tier: opts.tierOk(seed.tier) ? seed.tier : "better",
     preset: seed.preset && opts.presets.includes(seed.preset.id) ? seed.preset : null,
   };
+  // R7: a long video's settings below Pro open at 90 s, like a saved 3–10 min default.
+  if (out.length === "long" && opts.longOk === false) {
+    delete out.longMinutes;
+    return { ...out, length: "90" };
+  }
+  return out;
 }
 
 // ------------------------------------------------------------------ share controls (W2)

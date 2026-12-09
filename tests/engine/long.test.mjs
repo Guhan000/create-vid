@@ -732,6 +732,72 @@ try {
     assert.equal((await one("select status from renders where id = ?", `${cut}:j1:assembly`)).status, "succeeded", "the old render row is kept");
     assert.equal((await L.cutState(d1, U, cut)).output.runId, "j2", "the page plays the new video");
   });
+
+  // ------------------------------------------------------------------ fixes after L7
+  await test("Make one like this: a long video comes over at its minutes (Good or Better, a long format); below Pro it opens at 90 s; a season cut as its series", async () => {
+    const U = await newUser(50_000);
+    const { project } = await madeProject(U, "longform", ["chapter"]);
+    await run("update studio_projects set style_lock = ? where id = ?", JSON.stringify({ format: "film", look: "auto", visuals: "mixed", long: { kind: "film", minutes: 5 } }), project);
+    const cut = await addCut(U, project, 300);
+    await output(U, cut, `studio/${U}/episodes/${cut}/final-r1.mp4`);
+    const shared = await SH.setVideoShare(d1, U, cut, { shared: true });
+    assert.equal(shared.ok, true);
+    const seed = await SH.remixSeed(d1, shared.share.slug);
+    assert.deepEqual([seed.length, seed.longMinutes, seed.format, seed.tier, seed.visuals, seed.preset], ["long", 5, "film", "good", "auto", null]);
+    const pro = SH.seedForUser(seed, { tierOk: () => true, presets: [], longOk: true });
+    assert.deepEqual([pro.length, pro.longMinutes], ["long", 5]);
+    const creator = SH.seedForUser(seed, { tierOk: () => true, presets: [], longOk: false });
+    assert.equal(creator.length, "90");
+    assert.equal("longMinutes" in creator, false);
+    // No minutes stored: the nearest of 3, 5 and 10; a short format or Best isn't carried to a long one.
+    const row = { input_mode: "idea", input: "x", share_idea: 0, target_seconds: 590, tier: "best", look: "auto", aspect: "16:9", caption_style: "auto", format: "longform", style_lock: JSON.stringify({ format: "clip" }) };
+    assert.deepEqual(((s) => [s.length, s.longMinutes, s.format, s.tier])(SH.seedFrom(row)), ["long", 10, "auto", "better"]);
+    assert.equal("longMinutes" in SH.seedFrom({ ...row, target_seconds: 60 }), false);
+    // A season cut is remixed as an episode of its series, from the first episode, never the idea.
+    const U2 = await newUser(50_000);
+    const series = await madeProject(U2, "series", ["episode", "episode"]);
+    const season = await addCut(U2, series.project, 24);
+    await output(U2, season, `studio/${U2}/episodes/${season}/final-s1.mp4`);
+    await run("update studio_episodes set input = 'secret idea', share_idea = 1 where id = ?", season);
+    const sharedSeason = await SH.setVideoShare(d1, U2, season, { shared: true });
+    assert.equal(sharedSeason.ok, true);
+    const fromSeason = await SH.remixSeed(d1, sharedSeason.share.slug);
+    assert.deepEqual([fromSeason.format, fromSeason.length, fromSeason.idea], ["episode", "15", null]);
+  });
+
+  await test("The long video's page: out of date when a chapter isn't made, or was made again after the video was put together", async () => {
+    assert.equal(L.cutOutOfDate([{ status: "ready", madeAt: "2026-12-08T10:00:00.000Z" }], "2026-12-08T11:00:00.000Z"), false);
+    assert.equal(L.cutOutOfDate([{ status: "planned", madeAt: null }], "2026-12-08T11:00:00.000Z"), true);
+    assert.equal(L.cutOutOfDate([{ status: "ready", madeAt: "2026-12-08T12:00:00.000Z" }], "2026-12-08T11:00:00.000Z"), true);
+    // filmView carries each chapter's newest video time.
+    const U = await newUser(400_000);
+    const { cutId, ids } = await plannedFilm(U, { longMinutes: 3 });
+    const before = await L.filmView(d1, U, cutId);
+    assert.deepEqual(before.chapters.map((c) => c.madeAt), [null, null, null]);
+    await output(U, ids[0], `studio/${U}/episodes/${ids[0]}/final-x.mp4`);
+    const after = await L.filmView(d1, U, cutId);
+    assert.equal(after.chapters[0].madeAt, new Date(clock).toISOString());
+    assert.equal(after.chapters[0].status, "ready");
+  });
+
+  await test("Make all: a chapter that brings in a new character waits while another chapter with that character is made", async () => {
+    assert.deepEqual(FR.castNames(JSON.stringify({ cast: [{ name: " Rosa " }, { name: "Ada", savedId: "c1" }, { name: "" }, {}] })), ["rosa"]);
+    assert.deepEqual(FR.castNames("not json"), []);
+    const U = await newUser(400_000);
+    const { cutId, ids } = await plannedFilm(U, { longMinutes: 5 });
+    // Chapters 2 and 3 both bring in Rosa, who isn't in chapter 1.
+    for (const id of [ids[1], ids[2]]) {
+      const p = JSON.parse((await one("select plan from studio_episodes where id = ?", id)).plan);
+      const base = p.cast[0] ?? { id: "c-x", name: "X", look: "A woman in a red coat.", voice: "warm" };
+      p.cast = [...p.cast, { ...base, id: "rosa", name: "Rosa", refs: undefined, voiceId: undefined, voiceSample: undefined }];
+      await run("update studio_episodes set plan = ? where id = ?", JSON.stringify(p), id);
+    }
+    assert.ok(await MS.claimRender(d1, U, cutId));
+    const { deps: fd, step, batches } = filmDeps();
+    const out = await FR.runFilm(step, fd, { kind: "film", episodeId: cutId, userId: U, runId: "f1" });
+    assert.equal(out.status, "ready", out.message);
+    assert.deepEqual(batches, [[ids[0]], [ids[1], ids[3]], [ids[2], ids[4]]]);
+  });
 } finally {
   await proxy.dispose();
 }

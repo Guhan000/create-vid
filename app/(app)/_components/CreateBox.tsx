@@ -182,7 +182,7 @@ export const CreateBox = forwardRef<
   const [captions, setCaptions] = useState<StudioCaption>(seed?.captionStyle ?? "auto");
   const [visuals, setVisuals] = useState<StudioVisuals>(seed?.visuals ?? "auto");
   // R7: a 3–10 min video's minutes (L-D2), Pro and above (L-D1).
-  const [longMinutes, setLongMinutes] = useState<LongMinutes>(3);
+  const [longMinutes, setLongMinutes] = useState<LongMinutes>(seed?.longMinutes ?? 3);
   const longLocked = !planAtLeast(planId, LONG_MIN_PLAN);
   const long = length === "long";
   const [castIds, setCastIds] = useState<string[]>([]);

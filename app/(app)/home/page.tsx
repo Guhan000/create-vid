@@ -12,7 +12,7 @@ import { pageWrap } from "../_components/ui";
 export const metadata: Metadata = { title: "Home" };
 
 export default async function HomePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const [{ requireStudioUser }, { getStudioD1 }, { userDb }, { r2PublicUrl }, { presetRows }, { visiblePresets }, { presetCreditsFor }, { isLabUser }, { listCharacters }, share, { tierUnlocked }] = await Promise.all([
+  const [{ requireStudioUser }, { getStudioD1 }, { userDb }, { r2PublicUrl }, { presetRows }, { visiblePresets }, { presetCreditsFor }, { isLabUser }, { listCharacters }, share, { tierUnlocked, planAtLeast, LONG_MIN_PLAN }] = await Promise.all([
     import("@/lib/auth/session"),
     import("@/lib/db/runtime"),
     import("@/lib/db"),
@@ -36,7 +36,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   // "Make one like this" (R4 · W3): ?from=<slug>, or the cookie the remix link set before sign-up.
   const from = share.remixFrom((await searchParams).from, (await cookies()).get(share.REMIX_COOKIE)?.value);
   const raw = from ? await share.remixSeed(d1, from).catch(() => null) : null;
-  const seed = raw ? share.seedForUser(raw, { tierOk: (t) => tierUnlocked(t, account?.planId ?? null), presets }) : null;
+  const seed = raw ? share.seedForUser(raw, { tierOk: (t) => tierUnlocked(t, account?.planId ?? null), presets, longOk: planAtLeast(account?.planId ?? null, LONG_MIN_PLAN) }) : null;
 
   return (
     <div className={`${pageWrap} gap-16`}>

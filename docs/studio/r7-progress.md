@@ -1,5 +1,3 @@
-In progress: fixes after the run since 2026-12-09 05:10 UTC
-
 # Studio R7: progress log
 
 Plan: `docs/studio/r7-plan.md` (approved with every default, L-D1–L-D17). Rules: `docs/studio/cloud-run-rules.md`.
@@ -59,10 +57,18 @@ Branch: `studio-r7` (from `revamp-v1`). Nothing is merged or deployed by the run
 - Redeploy the **Studio** Remotion site (`creatvid-studio-dev`): the composition now draws the music crossfades.
 - Apply migration `0007_r7_long.sql` to dev D1 (after `0005` and `0006` if they aren't applied yet).
 
+## Fixes after the run
+
+Found in a review after L7 (owner: "continue if any fixes needed"):
+
+- **The long video's page:** a stray "0" showed under the header while a new video had no chapters yet. A chapter made again after the video was put together now marks the video out of date ("Put together again to use it"; `cutOutOfDate`, each chapter's `madeAt`). When writing the outline or planning a chapter failed, there was no way to try again without reloading: **Write the outline** and **Plan the chapters** now show after a failure.
+- **Make one like this from a long video:** it now carries the minutes (from `style_lock.long`, else the nearest of 3, 5 and 10), a long format, Good or Better, and no preset. Below Pro it opens at 90 s, like a saved 3–10 min default. A shared season cut is remixed as an episode of its series (the first episode's settings, never the idea); before, it filled an episode at 3–10 min, which the Create box refuses.
+- **Checks:** tsc, eslint, `test:studio-engine`, `test:studio-providers`, `test:studio-db` and `npm run build` passed after these fixes.
+- **A new character in two chapters at once:** Make all no longer starts a chapter that brings in a character no made chapter has yet while another chapter with that character is being made. It starts the next chapter instead, and the waiting one goes once the character has its picture and voice. Saved characters keep their library pictures and never wait.
+
 ## Known gaps
 
-- A character who first appears in two chapters made at the same time can get two different pictures. The first chapter is made alone first, which covers the main cast.
-- "Make one like this" from a long video opens the Create box at 3–10 min with 3 minutes (the minutes aren't carried).
+- None found beyond the owner checks above.
 
 ## Verification checklist (owner)
 
