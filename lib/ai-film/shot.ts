@@ -21,6 +21,8 @@ import {
 import { runReplicateVideoModel } from "@/lib/replicate/run-video-model";
 import { PRUNA_PRO_FALLBACK_RULES } from "@/lib/replicate/validation-fallback";
 import { storeProClip, type SceneVideoResult } from "@/lib/scene-videos/persist-scene-video";
+import { isVideoModerationRejection, rewriteFlaggedVideoPrompt } from "@/lib/scene-videos/safe-video-prompt";
+import { findWorkflowJob } from "@/lib/video-workflow/jobs";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { VideoGenerationAspectId } from "@/lib/types/database";
 import { getVideoStyleLabel } from "@/lib/video-styles/catalog";
@@ -171,6 +173,43 @@ async function hear(videoUrl: string, language: string): Promise<Pick<Transcript
   }
 }
 
+/** Pro retry without references (older plans): identity comes from the first frame alone. */
+export const AI_FILM_FIRST_FRAME_LOOK = "Keep every character, outfit, object and place exactly as they look in the first frame: same face, body, colors and props.";
+
+/** Model id recorded for a shot shown as its keyframe (no clip could be made). */
+export const AI_FILM_STILL_MODEL_ID = "still" as const;
+
+/** One way to try a shot's clip; a later rung runs only after the content filter blocked the earlier ones. */
+export type AiFilmShotRung = "base" | "safe" | "safe-pro";
+
+/** Ladder for one roll (pure; tested): planned request, neutral rewrite, then Pro without references. */
+export function aiFilmShotRungs(hasReferences: boolean): AiFilmShotRung[] {
+  return hasReferences ? ["base", "safe", "safe-pro"] : ["base", "safe"];
+}
+
+/** Job key for one rung (pure; tested). "base" keeps the original key, so running jobs resume unchanged. */
+export function aiFilmShotJobKey(shotId: string, roll: number, durationSeconds: number, rung: AiFilmShotRung): string {
+  const key = `ai-film:shot-${shotId}:r${roll}:d${durationSeconds}`;
+  return rung === "base" ? key : `${key}:${rung}`;
+}
+
+/** A shot with no clip: the render shows its keyframe for the planned seconds (pure; tested). */
+export function aiFilmStillShotResult(shot: Pick<AiFilmShot, "index" | "durationSeconds">): SceneVideoResult {
+  return {
+    sceneIndex: shot.index,
+    videoUrl: "",
+    objectKey: "",
+    predictionId: "",
+    modelId: AI_FILM_STILL_MODEL_ID,
+    contentType: "video/mp4",
+    durationSeconds: shot.durationSeconds,
+    resolution: "768p",
+    fps: 24,
+    muted: true,
+    still: true,
+  };
+}
+
 /** Generate, store and check one AI Film shot (resumable via job keys). */
 export async function generateAndPersistAiFilmShot(params: {
   userId: string;
@@ -196,29 +235,95 @@ export async function generateAndPersistAiFilmShot(params: {
   const v3 = isQualityV3Plan(plan);
   const referenceIds = settings.references.filter((ref) => shot.refIds.includes(ref.id)).map((ref) => ref.id);
   // v3: Pruna's directed (timed) format for every clip, with the turbo upsampler.
-  const prompt = v3
-    ? buildAiFilmV3ShotPrompt({ shot, plan, settings, styleLabel, referenceIds, speakerName: (speaker) => speakerName(speaker, settings) })
-    : buildAiFilmShotPrompt({ shot, plan, settings, styleLabel, hasReferences: referenceUrls.length > 0 });
+  // `withRefs` false: the same shot for Pro alone (no reference images named).
+  const promptFor = (withRefs: boolean) => v3
+    ? buildAiFilmV3ShotPrompt({ shot, plan, settings, styleLabel, referenceIds: withRefs ? referenceIds : [],
+      speakerName: (speaker) => speakerName(speaker, settings) })
+    : withRefs || !referenceUrls.length
+      ? buildAiFilmShotPrompt({ shot, plan, settings, styleLabel, hasReferences: referenceUrls.length > 0 })
+      // The Pro retry has no reference images: the first frame carries every look.
+      : `${buildAiFilmShotPrompt({ shot, plan, settings, styleLabel, hasReferences: false })} ${AI_FILM_FIRST_FRAME_LOOK}`;
+  const prompt = promptFor(true);
   const promptUpsampler: PromptUpsampler | undefined = v3 ? AI_FILM_V3_UPSAMPLER : aiFilmShotUpsampler(shot, settings);
-  const mode = v3 ? aiFilmV3VideoMode(settings.quality, referenceUrls.length ? "reference" : "pro") : undefined;
+  const modeFor = (model: "pro" | "reference") => v3 ? aiFilmV3VideoMode(settings.quality, model) : undefined;
   const shotId = String(shot.index).padStart(2, "0");
   const resolution = settings.quality === "ultra_high" ? "1080p" as const : "768p" as const;
+  const spokenLines = [...(shot.lines ?? []), ...(shot.dialogue ? [shot.dialogue] : [])].map((line) => line.line.trim()).filter(Boolean);
+  const log = { generationId: params.generationId, shot: shot.index };
+
+  // Neutral rewrites, made once per prompt variant (null: the rewrite failed).
+  const safePrompts = new Map<boolean, string | null>();
+  const safePromptFor = async (withRefs: boolean): Promise<string | null> => {
+    if (!safePrompts.has(withRefs)) {
+      const original = promptFor(withRefs);
+      try {
+        safePrompts.set(withRefs, await rewriteFlaggedVideoPrompt(original, spokenLines.filter((line) => original.includes(line))));
+      } catch (error) {
+        console.warn("AI Film flagged shot prompt could not be rewritten", { ...log, withRefs,
+          message: error instanceof Error ? error.message : String(error) });
+        safePrompts.set(withRefs, null);
+      }
+    }
+    return safePrompts.get(withRefs) ?? null;
+  };
+
+  /**
+   * One clip for one roll, down the content-filter ladder: the planned
+   * request, then a neutral rewrite, then (with references) Pro from the
+   * keyframe alone. Null when the filter blocked every rung.
+   */
+  const runClip = async (roll: number) => {
+    const rungs = aiFilmShotRungs(referenceUrls.length > 0);
+    const job = (rung: AiFilmShotRung) => ({ generationId: params.generationId, jobKey: aiFilmShotJobKey(shotId, roll, shot.durationSeconds, rung) });
+    // A recorded later rung means the earlier ones were already blocked on a
+    // previous run of this step: resume there instead of paying for them again.
+    // A failed lookup only costs a repeat try, so it never fails the shot.
+    let start = 0;
+    for (let i = rungs.length - 1; i > 0 && !start; i--) {
+      if (await findWorkflowJob(job(rungs[i])).catch(() => null)) start = i;
+    }
+    for (const rung of rungs.slice(start)) {
+      const withRefs = rung !== "safe-pro" && referenceUrls.length > 0;
+      let text = prompt;
+      if (rung !== "base") {
+        const safe = await safePromptFor(withRefs);
+        // The same wording would be blocked again; Pro without references may still pass it.
+        if (safe === null && rung === "safe") continue;
+        text = safe ?? promptFor(false);
+      }
+      const mode = modeFor(withRefs ? "reference" : "pro");
+      const request = buildAiFilmShotRequest({
+        prompt: text, keyframeUrl: params.keyframeUrl, referenceUrls: withRefs ? referenceUrls : [], durationSeconds: shot.durationSeconds,
+        aspect: data.aspect, seed: stableSeed(`${params.generationId}:ai-film:${shot.index}:${roll}${rung === "base" ? "" : `:${rung}`}`),
+        // Retries send our own neutral wording as written.
+        promptUpsampler: rung === "base" ? promptUpsampler : "off",
+        ...(mode ? { mode } : {}),
+      });
+      try {
+        const generated = await runReplicateVideoModel({
+          modelId: request.modelId,
+          label: request.modelId === P_VIDEO_2_PRO_REFERENCE_MODEL_ID ? "Pruna P-Video 2 Pro Reference" : "Pruna P-Video 2 Pro",
+          input: request.input,
+          maxWaitMs: 300_000,
+          job: job(rung),
+          resumeReserveMs: TRANSFER_RESERVE_MS,
+          validationFallback: PRUNA_PRO_FALLBACK_RULES,
+        });
+        if (rung !== "base") console.info("AI Film shot made after a content-filter block", { ...log, roll, rung, modelId: request.modelId });
+        return { request, generated };
+      } catch (error) {
+        if (!isVideoModerationRejection(error)) throw error;
+        console.warn("AI Film shot blocked by the provider's content filter", { ...log, roll, rung, modelId: request.modelId,
+          message: error instanceof Error ? error.message.slice(0, 300) : String(error) });
+      }
+    }
+    return null;
+  };
 
   const attempt = async (roll: number) => {
-    const request = buildAiFilmShotRequest({
-      prompt, keyframeUrl: params.keyframeUrl, referenceUrls, durationSeconds: shot.durationSeconds,
-      aspect: data.aspect, seed: stableSeed(`${params.generationId}:ai-film:${shot.index}:${roll}`), promptUpsampler,
-      ...(mode ? { mode } : {}),
-    });
-    const generated = await runReplicateVideoModel({
-      modelId: request.modelId,
-      label: request.modelId === P_VIDEO_2_PRO_REFERENCE_MODEL_ID ? "Pruna P-Video 2 Pro Reference" : "Pruna P-Video 2 Pro",
-      input: request.input,
-      maxWaitMs: 300_000,
-      job: { generationId: params.generationId, jobKey: `ai-film:shot-${shotId}:r${roll}:d${shot.durationSeconds}` },
-      resumeReserveMs: TRANSFER_RESERVE_MS,
-      validationFallback: PRUNA_PRO_FALLBACK_RULES,
-    });
+    const clip = await runClip(roll);
+    if (!clip) return null;
+    const { request, generated } = clip;
     const stored = await storeProClip({
       userId: params.userId, generationId: params.generationId,
       fileStem: `film-shot-${shotId}${roll ? `-r${roll}` : ""}`, jobStem: `film-shot-${shotId}:r${roll}`,
@@ -229,13 +334,20 @@ export async function generateAndPersistAiFilmShot(params: {
     return { request, generated, stored, verdict, heard };
   };
 
-  let chosen = await attempt(0);
+  const first = await attempt(0);
+  if (!first) {
+    // Never lose the whole film to one blocked shot: it shows its keyframe
+    // (the render caps how many shots may do this).
+    console.warn("AI Film shot shown as its keyframe: every clip try was blocked by the content filter", log);
+    return aiFilmStillShotResult(shot);
+  }
+  let chosen = first;
   if (!chosen.verdict.ok) {
     const retry = await attempt(1);
     console.info("AI Film shot re-rolled", {
-      generationId: params.generationId, shot: shot.index, first: chosen.verdict, second: retry.verdict,
+      ...log, first: chosen.verdict, second: retry?.verdict ?? "blocked by the content filter",
     });
-    if (betterAttempt(chosen.verdict, retry.verdict) === 1) chosen = retry;
+    if (retry && betterAttempt(chosen.verdict, retry.verdict) === 1) chosen = retry;
   }
 
   const { request, generated, stored, verdict, heard } = chosen;

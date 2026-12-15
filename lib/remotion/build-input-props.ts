@@ -180,9 +180,25 @@ function aiFilmEndHoldSeconds(input: BuildInputPropsInput): number {
   return input.aiFilm && input.aiFilmNatural && cardText(input.aiFilmText?.endCard) ? AI_FILM_END_CARD_SECONDS : 0;
 }
 
+/**
+ * AI Film scenes that show their keyframe because the clip was blocked
+ * (persisted with no video, an image and `stillSeconds`). Empty elsewhere.
+ */
+export function aiFilmStillSceneIndexes(input: Pick<BuildInputPropsInput, "aiFilm" | "scenes">): Set<number> {
+  if (!input.aiFilm) return new Set();
+  return new Set(input.scenes
+    .filter((scene) => !scene.video?.url && Boolean(scene.image?.url) && isPositiveSeconds(scene.stillSeconds))
+    .map((scene) => scene.index));
+}
+
+function isPositiveSeconds(value: number | undefined | null): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value > 0;
+}
+
 /** Seconds one shot plays in a v3 AI Film: the whole clip Replicate returned (planned seconds when unknown). */
-export function aiFilmFullClipSeconds(scene: Pick<VideoGenerationScene, "video">): number {
+export function aiFilmFullClipSeconds(scene: Pick<VideoGenerationScene, "video" | "stillSeconds">): number {
   const video = scene.video;
+  if (!video && isPositiveSeconds(scene.stillSeconds)) return scene.stillSeconds;
   const source = video?.sourceDurationSeconds;
   if (source && Number.isFinite(source) && source > 0) return source;
   const planned = video?.durationSeconds;
@@ -193,8 +209,9 @@ export function aiFilmFullClipSeconds(scene: Pick<VideoGenerationScene, "video">
 export const AI_FILM_END_CARD_OVERLAY_SECONDS = 2.5;
 
 /** Seconds one shot plays in a natural (quality v2) AI Film. */
-export function aiFilmNaturalSeconds(scene: Pick<VideoGenerationScene, "video">): number {
+export function aiFilmNaturalSeconds(scene: Pick<VideoGenerationScene, "video" | "stillSeconds">): number {
   const video = scene.video;
+  if (!video && isPositiveSeconds(scene.stillSeconds)) return scene.stillSeconds;
   const window = video?.playWindow;
   if (window && Number.isFinite(window.startSec) && Number.isFinite(window.endSec) && window.endSec > window.startSec) {
     return window.endSec - window.startSec;
@@ -309,7 +326,7 @@ function alignScenesToSceneDurations(
     if (fullLengths) return aiFilmFullClipSeconds(scene);
     if (naturalLengths) return aiFilmNaturalSeconds(scene) + (i === sorted.length - 1 ? endHoldSeconds : 0);
     const duration = plannedLengths
-      ? scene.video?.durationSeconds ?? fallbackSegment
+      ? scene.video?.durationSeconds ?? scene.stillSeconds ?? fallbackSegment
       : scene.video?.sourceDurationSeconds ??
         scene.video?.durationSeconds ??
         fallbackSegment;
@@ -441,6 +458,7 @@ function buildV2RenderScenes(args: {
 }): RenderScene[] {
   const { input, aligned, windows, fps, edits } = args;
   const persistedByIndex = new Map(input.scenes.map((scene) => [scene.index, scene]));
+  const stillScenes = aiFilmStillSceneIndexes(input);
   const minPartFrames = Math.round(fps * 0.5);
   // A join with a transition overlaps half of it into the outgoing clip; end
   // that clip early by the same amount so it still plays at 1×.
@@ -543,6 +561,7 @@ function buildV2RenderScenes(args: {
         ? fitNaturalClip(segment.clipSeconds, rendered, fps) : null);
     const edit = edits?.shots[segment.sceneOrdinal];
     const persisted = persistedByIndex.get(segment.scene.index);
+    const still = stillScenes.has(segment.scene.index);
     return {
       ...(edit ? { directedMotion: { ...inferStillMotion(edit.motion),
         focalPoint: persisted?.image?.qualityReview?.focalPoint ?? edit.focalPoint,
@@ -552,7 +571,7 @@ function buildV2RenderScenes(args: {
       ...(fit?.holdFrames ? { videoPlayFrames: fit.playFrames, videoHoldFrames: fit.holdFrames } : {}),
       ...(lead > 0 ? { videoLeadFrames: lead } : {}),
       index: segment.scene.index,
-      sourceType: segment.productCut === "card" ? "image" as const : input.preferSceneVideo ? "video" as const : "image" as const,
+      sourceType: segment.productCut === "card" || still ? "image" as const : input.preferSceneVideo ? "video" as const : "image" as const,
       imageUrl: segment.productCut === "card" ? input.product?.imageUrl ?? "" : segment.scene.imageUrl ?? "",
       videoUrl: segment.videoUrl,
       videoDurationSeconds: segment.clipSeconds,
@@ -572,6 +591,7 @@ function buildV2RenderScenes(args: {
       ...(segment.trimStartSec ? { videoTrimStartFrames: Math.round(segment.trimStartSec * fps) } : {}),
       ...(input.aiFilm && (input.aiFilmNatural || input.aiFilmFullClips)
         ? { audioFadeFrames: Math.max(1, Math.round(AI_FILM_AUDIO_FADE_SECONDS * fps)) } : {}),
+      ...(still ? { stillFallback: true } : {}),
     };
   });
 }
@@ -700,8 +720,10 @@ export function buildMainVideoInputProps(
   const stockSceneIndexes = new Set(input.scenes
     .filter((scene) => STOCK_VIDEO_PROVIDERS.has(scene.video?.provider ?? ""))
     .map((scene) => scene.index));
+  // AI Film: a shot whose clip was blocked plays its keyframe instead.
+  const stillScenes = aiFilmStillSceneIndexes(input);
   const renderableAlignedScenes = aligned.filter((s) =>
-    Boolean(input.preferSceneVideo ? s.videoUrl : s.imageUrl),
+    Boolean(input.preferSceneVideo ? s.videoUrl || (stillScenes.has(s.index) && s.imageUrl) : s.imageUrl),
   );
   // Neighbours may stretch over one missing asset, but a video with no
   // visuals at all would render as black frames under the narration.
@@ -763,7 +785,7 @@ export function buildMainVideoInputProps(
 
   if (input.preferSceneVideo) {
     const missingVideoScenes = aligned
-      .filter((scene) => !scene.videoUrl)
+      .filter((scene) => !scene.videoUrl && !stillScenes.has(scene.index))
       .map((scene) => scene.index);
     if (missingVideoScenes.length > 0) {
       throw new Error(

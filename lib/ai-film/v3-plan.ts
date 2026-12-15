@@ -312,7 +312,12 @@ async function writeStory(input: AiFilmPlanInput, client: ReturnType<typeof crea
       ],
     });
     const content = response.choices[0]?.message.content;
-    if (!content || response.choices[0]?.finish_reason !== "stop") return null;
+    if (!content || response.choices[0]?.finish_reason !== "stop") {
+      console.warn("AI Film v3 story writer gave no complete story; planning from the brief", {
+        finishReason: response.choices[0]?.finish_reason ?? null, completionTokens: response.usage?.completion_tokens ?? null,
+      });
+      return null;
+    }
     return reconcileStory(JSON.parse(content), input);
   } catch (error) {
     console.warn("AI Film v3 story writer unavailable; planning from the brief", { message: error instanceof Error ? error.message : String(error) });
@@ -430,7 +435,12 @@ async function planClips(input: AiFilmPlanInput, story: StoryResult | null, lang
       ],
     });
     const content = response.choices[0]?.message.content;
-    if (!content || response.choices[0]?.finish_reason !== "stop") return null;
+    if (!content || response.choices[0]?.finish_reason !== "stop") {
+      console.warn("AI Film v3 clip planner gave no complete plan; using the story-based plan", {
+        finishReason: response.choices[0]?.finish_reason ?? null, completionTokens: response.usage?.completion_tokens ?? null,
+      });
+      return null;
+    }
     return JSON.parse(content) as unknown;
   } catch (error) {
     console.warn("AI Film v3 clip planner unavailable; using the story-based plan", { message: error instanceof Error ? error.message : String(error) });
