@@ -251,6 +251,12 @@ export type VideoGenerationScene = {
    * window (long scenes, short stock clips, chained gameplay). In play order.
    */
   videoParts?: VideoGenerationSceneVideo[];
+  /**
+   * AI Film: the shot's clip was blocked by the provider's content filter on
+   * every try, so the scene shows its keyframe (no `video`) for this many
+   * seconds. Absent everywhere else.
+   */
+  stillSeconds?: number;
 };
 
 export type TranscriptWordType = "word" | "spacing" | "audio_event";

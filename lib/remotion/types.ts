@@ -63,6 +63,8 @@ export type RenderScene = {
   productShot?: boolean;
   /** UGC product: render the 2.5D product card from `imageUrl` instead of a clip. */
   productCard?: { name: string };
+  /** AI Film: the shot's clip was blocked, so this scene shows its keyframe (no clip, no audio). */
+  stillFallback?: boolean;
 };
 
 export type RenderSceneTransition = {
