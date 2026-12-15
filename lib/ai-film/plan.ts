@@ -166,55 +166,12 @@ function shortTitle(prompt: string): string {
   return (words.length > 60 ? words.slice(0, 60) : words).replace(/[.,;:!?]+$/, "") || "AI Film";
 }
 
-/**
- * The brief as the fallback plan sends it to the image and video models
- * (pure; tested): markdown marks removed, whitespace collapsed, and cut at a
- * sentence (else a word) end, never mid-word, with no trailing punctuation
- * (the shot templates add their own full stop).
- */
-export function fallbackBrief(prompt: string, maxChars = 600): string {
-  const clean = prompt
-    .replace(/^\s{0,3}#{1,6}\s+/gm, "")
-    .replace(/^\s*(?:[-*+•]|\d+[.)])\s+/gm, "")
-    .replace(/\*\*|__|`+/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
-  let cut = clean;
-  if (clean.length > maxChars) {
-    const head = clean.slice(0, maxChars + 1);
-    const sentenceEnd = Math.max(head.lastIndexOf(". "), head.lastIndexOf("! "), head.lastIndexOf("? "));
-    const wordEnd = head.lastIndexOf(" ");
-    cut = sentenceEnd >= maxChars / 2 ? head.slice(0, sentenceEnd + 1)
-      : wordEnd > 0 ? head.slice(0, wordEnd) : clean.slice(0, maxChars);
-  }
-  return cut.replace(/[\s.,;:!?\-–—]+$/, "").trim();
-}
-
-/**
- * Fallback plan: what each shot does in the story arc, so shots that share one
- * brief still differ (an opening, rising beats, a payoff). Gentle wording on
- * purpose: these words reach the video model's safety filter.
- */
-const FALLBACK_MIDDLE_BEATS = [
-  "The action builds toward their goal.",
-  "A new twist changes the moment.",
-  "The characters react with big, clear expressions.",
-  "The action builds to the big moment.",
-] as const;
-
-/** One fallback shot's direction (pure; tested). */
-export function fallbackShotDirection(index: number, count: number): string {
-  if (index === 0) return "Open on the characters in their setting, already in motion.";
-  if (index === count - 1) return "The big moment lands and the characters react: a satisfying ending.";
-  return FALLBACK_MIDDLE_BEATS[(index - 1) % FALLBACK_MIDDLE_BEATS.length];
-}
-
 /** A complete, deterministic plan (used alone or to fill gaps in the model's plan). */
 export function fallbackAiFilmPlan(input: AiFilmPlanInput): AiFilmPlan {
   const durations = evenShotDurations(input.durationSeconds);
   const counts = countPhrases(input.prompt);
   const refs = input.settings.references;
-  const brief = fallbackBrief(input.prompt);
+  const brief = input.prompt.replace(/\s+/g, " ").trim().slice(0, 600);
   const style = input.styleLabel ? ` ${input.styleLabel} style.` : "";
   const shots = durations.map((durationSeconds, i): AiFilmShot => {
     const camera = CAMERA_MOVES[i % CAMERA_MOVES.length];
@@ -225,7 +182,7 @@ export function fallbackAiFilmPlan(input: AiFilmPlanInput): AiFilmPlan {
       durationSeconds,
       refIds: refs.map((ref) => ref.id),
       keyframePrompt: enforceCounts(`${beat} of a short film: ${brief}.${cast}${style}`, counts),
-      motionPrompt: enforceCounts(`${beat}: ${brief}. ${fallbackShotDirection(i, durations.length)} Clear, expressive motion and faces; natural, physical movement.`, counts),
+      motionPrompt: enforceCounts(`${beat}: ${brief}. The action moves the story forward with clear, expressive motion.`, counts),
       camera,
       dialogue: null,
       sound: "Natural sound effects and ambience that match the action. No background music.",
@@ -403,12 +360,7 @@ export function reconcileAiFilmPlan(model: unknown, input: AiFilmPlanInput): AiF
   const dialogueOn = input.settings.sound === "dialogue";
   // v2: shots sized to their lines (natural length; the target is a ceiling).
   const plannedShots = v2 && dialogueOn ? expandLongLines(rawShots, input.settings.language, max) : rawShots;
-  if (v2 ? plannedShots.length < 1 || plannedShots.length > max : rawShots.length < min || rawShots.length > max) {
-    console.warn("AI Film planner returned an unusable shot count; using the default plan", {
-      shots: rawShots.length, plannedShots: plannedShots.length, min, max, durationSeconds: input.durationSeconds,
-    });
-    return fallback;
-  }
+  if (v2 ? plannedShots.length < 1 || plannedShots.length > max : rawShots.length < min || rawShots.length > max) return fallback;
   let durations: number[];
   try {
     durations = v2
@@ -417,11 +369,7 @@ export function reconcileAiFilmPlan(model: unknown, input: AiFilmPlanInput): AiF
         return { proposed: Number(shot.durationSeconds), line: line || null };
       }), input.durationSeconds, input.settings.language)
       : fitShotDurations(rawShots.map((shot) => Number(shot.durationSeconds)), input.durationSeconds);
-  } catch (error) {
-    console.warn("AI Film planner shot lengths could not fit the film; using the default plan", {
-      shots: plannedShots.length, durationSeconds: input.durationSeconds,
-      message: error instanceof Error ? error.message : String(error),
-    });
+  } catch {
     return fallback;
   }
   const refIds = new Set(input.settings.references.map((ref) => ref.id));
@@ -604,15 +552,8 @@ export async function planAiFilm(input: AiFilmPlanInput): Promise<AiFilmPlan> {
         }) },
       ],
     });
-    const choice = response.choices[0];
-    const content = choice?.message.content;
-    if (!content || choice?.finish_reason !== "stop") {
-      console.warn("AI Film planner gave no complete plan; using the default plan", {
-        finishReason: choice?.finish_reason ?? null, refused: Boolean(choice?.message.refusal),
-        completionTokens: response.usage?.completion_tokens ?? null, durationSeconds: input.durationSeconds,
-      });
-      return fallbackAiFilmPlan(input);
-    }
+    const content = response.choices[0]?.message.content;
+    if (!content || response.choices[0]?.finish_reason !== "stop") return fallbackAiFilmPlan(input);
     return reconcileAiFilmPlan(JSON.parse(content), input);
   } catch (error) {
     console.warn("AI Film planner unavailable; using the default plan", {

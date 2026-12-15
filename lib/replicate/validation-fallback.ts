@@ -50,7 +50,7 @@ export const PRUNA_REFERENCE_AUDIO_FALLBACK_RULES: readonly ValidationFallbackRu
 
 /**
  * FLUX 2 Pro/Max: the megapixel string is opt-in, and `safety_tolerance` is
- * only sent by the flagged-image fallback; drop either if the schema rejects it.
+ * always sent (5, most permissive); drop either if the schema rejects it.
  */
 export const FLUX2_FALLBACK_RULES: readonly ValidationFallbackRule[] = [
   { field: "resolution" },

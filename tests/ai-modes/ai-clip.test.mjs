@@ -65,7 +65,7 @@ test("Wan 3, Grok, P-Video 2: start frames, explicit resolution, auto aspect wit
   assert.equal(build_("xai/grok-imagine-video", { startUrl: "https://s" }).aspect_ratio, "auto");
   const pv = build_("prunaai/p-video-2", { startUrl: "https://s", endUrl: "https://e", resolution: "1080p" });
   assert.deepEqual(pv, { prompt: "A cat surfs", duration: 5, resolution: "1080p", image: "https://s", last_frame_image: "https://e",
-    fps: 24, save_audio: true, prompt_upsampling: true, disable_safety_filter: false, seed: 7 });
+    fps: 24, save_audio: true, prompt_upsampling: true, disable_safety_filter: true, seed: 7 });
 });
 
 test("lengths below a model's minimum are generated at the minimum; image rules per model", () => {

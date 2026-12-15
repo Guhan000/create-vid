@@ -21,7 +21,6 @@ import { prepareVisualAnchor } from "@/lib/scene-images/visual-anchor";
 import { reviewScriptBeforeSynthesis, reviewBeforeComplete } from "@/lib/video-quality/gates";
 import { qaPolicy } from "@/lib/video-quality/gate-contract";
 import { userFacingFailureMessage } from "@/lib/video-workflow/user-facing-error";
-import { permanentStepError } from "@/lib/video-workflow/errors";
 import { mergeGenerationProduct, type GenerationProductPatch } from "@/lib/ugc-product/generation";
 import type { GenerationProductReference } from "@/lib/ugc-product/types";
 
@@ -190,39 +189,17 @@ export async function persistMusicResult(
  * into the rendering step. Rebuilds the scene array from script + image
  * results so the write is one UPDATE with no read-modify-write race.
  */
-/**
- * AI Film: most shots a film may show as stills (blocked clips) and still be
- * delivered; more fails it as a content-filter failure (refunded).
- */
-export function maxAiFilmStills(sceneCount: number): number {
-  return Math.max(1, Math.floor(sceneCount / 3));
-}
-
 function scenesFromVisualResults(
   script: VideoScriptPack,
   images: SceneImageResult[],
   videos: SceneVideoResult[] = [],
 ): VideoGenerationScene[] {
   const imageBySceneIndex = new Map(images.map((img) => [img.sceneIndex, img]));
-  // AI Film stills carry no clip: the scene keeps its keyframe and its planned seconds.
-  const stills = new Map(videos.filter((video) => video.still).map((video) => [video.sceneIndex, video.durationSeconds]));
   const videosBySceneIndex = groupSceneVideos(videos);
-  if (stills.size) {
-    const allowed = maxAiFilmStills(script.scenes.length);
-    const unusable = [...stills.keys()].filter((index) => !imageBySceneIndex.get(index)?.imageUrl);
-    if (stills.size > allowed || unusable.length) {
-      throw permanentStepError(
-        `The provider's content filter blocked ${stills.size} of ${script.scenes.length} shots`
-          + `${unusable.length ? ` (${unusable.length} without a keyframe)` : ""}, more than the film can show as stills.`,
-        { provider: "replicate" },
-      );
-    }
-  }
 
   return script.scenes.map((scene) => {
     const image = imageBySceneIndex.get(scene.index);
     const [video, ...parts] = videosBySceneIndex.get(scene.index) ?? [];
-    const stillSeconds = stills.get(scene.index);
     return {
       index: scene.index,
       voiceover: scene.voiceover,
@@ -242,7 +219,6 @@ function scenesFromVisualResults(
         : null,
       video: video ? toSceneVideo(video) : null,
       ...(parts.length ? { videoParts: parts.map(toSceneVideo) } : {}),
-      ...(stillSeconds !== undefined && !video ? { stillSeconds } : {}),
     };
   });
 }
@@ -282,8 +258,6 @@ function toSceneVideo(video: SceneVideoResult): NonNullable<VideoGenerationScene
 function groupSceneVideos(videos: SceneVideoResult[]): Map<number, SceneVideoResult[]> {
   const groups = new Map<number, SceneVideoResult[]>();
   for (const video of videos) {
-    // AI Film stills carry no clip (see scenesFromVisualResults).
-    if (video.still) continue;
     const list = groups.get(video.sceneIndex) ?? [];
     list.push(video);
     groups.set(video.sceneIndex, list);

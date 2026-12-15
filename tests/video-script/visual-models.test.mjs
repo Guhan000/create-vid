@@ -257,10 +257,10 @@ test("continuity excludes v1, avatar and stock workflows", async () => {
   row.generator_family = "faceless"; row.video_type = "stock"; await prepareVisualAnchor("generation");
   assert.equal(requests.length, 0);
 });
-test("P-Video 2 schema includes controlled endings, muted audio and enabled safety", () => {
+test("P-Video 2 schema includes controlled endings, muted audio and safety filter off", () => {
   const input = buildPVideoInput({ ...videoParams, modelId: "prunaai/p-video-2", durationSeconds: 20, lastFrameImageUrl: "https://stored.example/end.webp" });
   assert.equal(input.duration, 20); assert.equal(input.last_frame_image, "https://stored.example/end.webp");
-  assert.equal(input.save_audio, false); assert.equal(input.disable_safety_filter, false);
+  assert.equal(input.save_audio, false); assert.equal(input.disable_safety_filter, true);
   assert.equal(input.fps, 24); assert.equal(input.draft, false);
   assert.throws(() => buildPVideoInput({ ...videoParams, modelId: "prunaai/p-video-2", durationSeconds: 21 }));
 });
@@ -414,7 +414,7 @@ test("v2: a rewrite that is still flagged falls back to FLUX 2 Max (permissive) 
   assert.match(requests[2].url, /flux-2-max/);
   assert.equal(requests[2].input.safety_tolerance, 5, "the fallback uses the most permissive setting");
   assert.equal(requests[2].input.prompt, "A small friendly robot walks down a quiet empty street at dawn");
-  assert.ok(!("safety_tolerance" in requests[0].input) && !("safety_tolerance" in requests[1].input), "first attempts keep the model default");
+  assert.ok(requests[0].input.safety_tolerance === 5 && requests[1].input.safety_tolerance === 5, "every FLUX 2 call is most permissive");
   assert.equal(result.modelId, "black-forest-labs/flux-2-max", "stored model matches the one that ran (cost logging)");
   assert.equal(uploads.length, 1);
 });
@@ -424,6 +424,7 @@ test("v2: Schnell runs only after the permissive Max fallback is also flagged", 
   const result = await generateAndPersistSceneImage({ ...imageParams, pipelineVersion: 2 });
   assert.deepEqual(requests.map((request) => request.url.split("/").at(-2)), ["flux-2-pro", "flux-2-pro", "flux-2-max", "flux-schnell"]);
   assert.ok(!("safety_tolerance" in requests[3].input), "Schnell gets no FLUX 2-only fields");
+  assert.equal(requests[3].input.disable_safety_checker, true, "Schnell runs with its safety checker off");
   assert.equal(result.modelId, "black-forest-labs/flux-schnell");
 });
 test("v2: when every fallback is flagged the provider's verdict is reported, never a loop", async () => {
@@ -436,7 +437,7 @@ test("v2: when every fallback is flagged the provider's verdict is reported, nev
 test("FLUX 2 safety_tolerance is clamped, FLUX 2-only, and dropped if the schema rejects it", async () => {
   assert.equal(buildFluxInput({ modelId: "black-forest-labs/flux-2-max", prompt: "p", aspectRatio: "9:16", outputFormat: "webp", safetyTolerance: 9 }).safety_tolerance, 5);
   assert.ok(!("safety_tolerance" in buildFluxInput({ modelId: "black-forest-labs/flux-schnell", prompt: "p", aspectRatio: "9:16", outputFormat: "webp", safetyTolerance: 5 })));
-  assert.ok(!("safety_tolerance" in buildFluxInput({ modelId: "black-forest-labs/flux-2-pro", prompt: "p", aspectRatio: "9:16", outputFormat: "webp" })));
+  assert.equal(buildFluxInput({ modelId: "black-forest-labs/flux-2-pro", prompt: "p", aspectRatio: "9:16", outputFormat: "webp" }).safety_tolerance, 5, "default is most permissive");
   const { relaxedInputFor422, FLUX2_FALLBACK_RULES } = await loadScriptModule("lib/replicate/validation-fallback.ts");
   const relaxed = relaxedInputFor422(422, '{"detail":"input.safety_tolerance: Must be less than or equal to 4"}', { prompt: "p", safety_tolerance: 5 }, FLUX2_FALLBACK_RULES);
   assert.deepEqual(relaxed, { prompt: "p" });

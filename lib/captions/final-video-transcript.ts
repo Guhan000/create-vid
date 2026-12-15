@@ -68,8 +68,7 @@ export async function transcribeFinalSceneVideos(
   input: MainVideoInputProps,
   languageCode?: string,
 ): Promise<TranscriptionStepResult> {
-  // AI Film: a shot shown as a still (its clip was blocked) has nothing to hear.
-  const scenes = [...input.scenes].filter((scene) => !scene.stillFallback).sort((a, b) => a.startFrame - b.startFrame);
+  const scenes = [...input.scenes].sort((a, b) => a.startFrame - b.startFrame);
   if (!scenes.length || scenes.some((scene) => !scene.videoUrl)) {
     throw new Error("Captioned presenter video is missing a final MP4 clip.");
   }

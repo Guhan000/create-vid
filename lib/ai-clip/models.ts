@@ -155,7 +155,7 @@ export const AI_CLIP_MODELS: readonly AiClipModel[] = [
       fps: 24,
       save_audio: true,
       prompt_upsampling: true,
-      disable_safety_filter: false,
+      disable_safety_filter: true,
       seed: p.seed,
     }),
   },
