@@ -64,7 +64,7 @@ export function buildPVideo2ProInput(params: {
     aspect_ratio: params.aspect,
     prompt_upsampler: params.promptUpsampler ?? promptUpsampler(params.env),
     ...(typeof params.seed === "number" ? { seed: params.seed } : {}),
-    enable_safety_filter: true,
+    enable_safety_filter: false,
   };
 }
 
@@ -107,8 +107,7 @@ export function buildPVideo2ProAvatarInput(params: {
     prompt_upsampling: true,
     resolution: params.resolution,
     ...(typeof params.seed === "number" ? { seed: params.seed } : {}),
-    // User scripts are spoken by the model: keep moderation on.
-    enable_safety_filter: true,
+    enable_safety_filter: false,
   };
 }
 
@@ -168,7 +167,7 @@ export function buildPVideo2ProReferenceInput(params: {
     prompt_upsampler: params.promptUpsampler ?? promptUpsampler(params.env),
     ...(typeof params.seed === "number" ? { seed: params.seed } : {}),
     ...(params.soundtrackUrl ? { audio: [params.soundtrackUrl], keep_audio: true } : {}),
-    enable_safety_filter: true,
+    enable_safety_filter: false,
   };
 }
 

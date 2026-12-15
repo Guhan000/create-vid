@@ -197,7 +197,7 @@ export function aiFilmQualityMetrics(params: {
   generationId: string;
   plan: AiFilmPlan;
   settings: Pick<AiFilmSettings, "voiceStyle" | "language" | "references" | "sound">;
-  scenes: ReadonlyArray<Pick<VideoGenerationScene, "index" | "video" | "stillSeconds">>;
+  scenes: ReadonlyArray<Pick<VideoGenerationScene, "index" | "video">>;
   filmSeconds: number;
   targetSeconds: number;
 }): AiFilmQualityProperties {
@@ -212,8 +212,7 @@ export function aiFilmQualityMetrics(params: {
   for (const scene of [...scenes].sort((a, b) => a.index - b.index)) {
     const video = scene.video;
     const window = video?.playWindow;
-    // A blocked shot shown as a still plays its planned seconds.
-    const planned = video?.durationSeconds ?? scene.stillSeconds ?? 0;
+    const planned = video?.durationSeconds ?? 0;
     const source = video?.sourceDurationSeconds;
     const plays = window && window.endSec > window.startSec
       ? window.endSec - window.startSec

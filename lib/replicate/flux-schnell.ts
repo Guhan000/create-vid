@@ -255,7 +255,7 @@ export function buildFluxInput(params: {
   outputFormat: FluxOutputFormat;
   seed?: number;
   referenceImages?: string[];
-  /** FLUX 2 only: provider safety strictness, 1 (strict) to 5 (permissive); omitted = model default. */
+  /** FLUX 2 only: provider safety strictness, 1 (strict) to 5 (permissive); omitted = 5. */
   safetyTolerance?: number;
   /** FLUX 2 only: per-call output size (e.g. "2 MP"); absent = VIDEO_FLUX2_RESOLUTION or the model default, as before. */
   resolution?: string;
@@ -281,8 +281,9 @@ export function buildFluxInput(params: {
     const resolution = params.resolution?.trim() || (params.env ?? process.env).VIDEO_FLUX2_RESOLUTION?.trim();
     const references = flux2ReferenceParam && params.referenceImages?.length
       ? { [flux2ReferenceParam]: params.referenceImages } : {};
-    const tolerance = typeof params.safetyTolerance === "number" && params.modelId.startsWith("black-forest-labs/flux-2-")
-      ? { safety_tolerance: Math.min(5, Math.max(1, Math.round(params.safetyTolerance))) } : {};
+    // Safety filtering off as far as each model allows: FLUX 2 at its most permissive tolerance.
+    const tolerance = params.modelId.startsWith("black-forest-labs/flux-2-")
+      ? { safety_tolerance: Math.min(5, Math.max(1, Math.round(params.safetyTolerance ?? 5))) } : {};
     return resolution
       ? { ...base, ...references, ...tolerance, resolution, output_quality: 95 }
       : { ...base, ...references, ...tolerance };
@@ -295,6 +296,7 @@ export function buildFluxInput(params: {
     output_quality: 90,
     go_fast: true,
     megapixels: "1",
+    disable_safety_checker: true,
   };
 }
 

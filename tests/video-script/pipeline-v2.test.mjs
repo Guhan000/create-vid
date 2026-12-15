@@ -256,9 +256,9 @@ test("env validation covers the v2 rollout switches", () => {
 test("FLUX 2 resolution is opt-in and never touches schnell", () => {
   const params = { prompt: "x", aspectRatio: "9:16", outputFormat: "webp" };
   assert.deepEqual(buildFluxInput({ ...params, modelId: "black-forest-labs/flux-2-pro", env: {} }),
-    { prompt: "x", aspect_ratio: "9:16", output_format: "webp" });
+    { prompt: "x", aspect_ratio: "9:16", output_format: "webp", safety_tolerance: 5 });
   assert.deepEqual(buildFluxInput({ ...params, modelId: "black-forest-labs/flux-2-max", env: { VIDEO_FLUX2_RESOLUTION: "2 MP" } }),
-    { prompt: "x", aspect_ratio: "9:16", output_format: "webp", resolution: "2 MP", output_quality: 95 });
+    { prompt: "x", aspect_ratio: "9:16", output_format: "webp", safety_tolerance: 5, resolution: "2 MP", output_quality: 95 });
   assert.equal(buildFluxInput({ ...params, modelId: "black-forest-labs/flux-schnell", env: { VIDEO_FLUX2_RESOLUTION: "2 MP" } }).megapixels, "1");
 });
 test("v2 encoding options apply only to v2 renders", async () => {

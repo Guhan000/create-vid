@@ -465,9 +465,8 @@ async function runAiFilmWithInngest(payload: AiFilmWorkflowPayload, step: GetSte
         toNonRetriableImageError)));
     if (i < plan.shots.length - 1) await step.sleep(`pace-ai-film-shot-after-${suffix}`, "12s");
   }
-  // Too many shots shown as stills (blocked clips) fail the film here; never retried.
   const scenes = await step.run("persist-ai-film-scenes-and-mark-rendering", () =>
-    guard(() => persistImagesAndStartRendering(generationId, script, images, videos), (error) => typedStepError(error) ?? null));
+    persistImagesAndStartRendering(generationId, script, images, videos));
 
   // v3: captions in the language the film actually speaks (older plans: the settings' language).
   const captionLocale = aiFilmCaptionLocale(aiFilmPlanLanguage(plan, settings));

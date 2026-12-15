@@ -65,7 +65,7 @@ test("pro reference input: sheet as reference, scene image opens, next image clo
     referenceImageUrls: ["https://e/sheet.png"], durationSeconds: 6.2, aspect: "9:16", seed: 7, env: {} });
   assert.deepEqual(input, { prompt: "p", image: ["https://e/sheet.png"], first_frame_image: "https://e/1.png",
     last_frame_image: "https://e/2.png", duration: 6, resolution: "768p", mode: "cost", aspect_ratio: "9:16",
-    prompt_upsampler: "turbo", seed: 7, enable_safety_filter: true });
+    prompt_upsampler: "turbo", seed: 7, enable_safety_filter: false });
   assert.equal(pruna.referenceImageCount(input), 3);
   const many = pruna.buildPVideo2ProReferenceInput({ prompt: "p", firstFrameUrl: "https://e/1.png", lastFrameUrl: "https://e/2.png",
     referenceImageUrls: Array.from({ length: 12 }, (_, i) => `https://e/r${i}.png`), durationSeconds: 5, aspect: "1:1" });
@@ -81,7 +81,7 @@ test("FLUX 2 references default to input_images (live schema); off sends none", 
   assert.throws(() => buildFluxInput({ ...params, modelId: "black-forest-labs/flux-2-pro", env: { VIDEO_FLUX2_REFERENCE_PARAM: "off" } }), /FLUX 2 Pro or FLUX 2 Max/);
   assert.equal(fluxReferenceParam("black-forest-labs/flux-2-max", {}), "input_images");
   assert.deepEqual(buildFluxInput({ ...params, modelId: "black-forest-labs/flux-2-max", env: { VIDEO_FLUX2_REFERENCE_PARAM: "input_images" } }),
-    { prompt: "x", aspect_ratio: "9:16", output_format: "webp", input_images: ["https://e/s.png"] });
+    { prompt: "x", aspect_ratio: "9:16", output_format: "webp", input_images: ["https://e/s.png"], safety_tolerance: 5 });
   assert.equal(fluxReferenceParam("black-forest-labs/flux-2-pro", { VIDEO_FLUX2_REFERENCE_PARAM: "bad name!" }), null);
   assert.equal(fluxReferenceParam("black-forest-labs/flux-schnell", { VIDEO_FLUX2_REFERENCE_PARAM: "input_images" }), null);
   assert.throws(() => buildFluxInput({ ...params, modelId: "black-forest-labs/flux-schnell" }), /FLUX 2 Pro or FLUX 2 Max/);

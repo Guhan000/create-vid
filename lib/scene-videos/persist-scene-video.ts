@@ -54,12 +54,6 @@ export type SceneVideoResult = {
   referenceImages?: number;
   /** AI Film quality v2: the part of the clip that plays (dialogue shots; lead-in trimmed). */
   playWindow?: import("@/lib/ai-film/natural-timing").AiFilmPlayWindow;
-  /**
-   * AI Film: no clip could be made (the provider's content filter blocked every
-   * try), so the shot shows its keyframe for `durationSeconds`. The URL fields
-   * are empty; persistence stores the scene with no video and `stillSeconds`.
-   */
-  still?: true;
   provider?: "pexels" | "pixabay";
   sourceId?: string;
   sourceUrl?: string;

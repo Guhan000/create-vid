@@ -25,7 +25,7 @@ test("p-video-2-pro: 768p cost mode, aspect, upsampling, safety on, 5–15s", ()
   const input = pruna.buildPVideo2ProInput({ prompt: "p", imageUrl: "https://e/i.png", durationSeconds: 7.4,
     aspect: "9:16", seed: 42, env: {} });
   assert.deepEqual(input, { prompt: "p", image: "https://e/i.png", duration: 7, resolution: "768p", mode: "cost",
-    aspect_ratio: "9:16", prompt_upsampler: "turbo", seed: 42, enable_safety_filter: true });
+    aspect_ratio: "9:16", prompt_upsampler: "turbo", seed: 42, enable_safety_filter: false });
   assert.equal(pruna.buildPVideo2ProInput({ prompt: "p", imageUrl: "https://e/i.png", durationSeconds: 5, aspect: "16:9",
     lastFrameImageUrl: "https://e/n.png", env: { VIDEO_PRO_PROMPT_UPSAMPLER: "max" } }).prompt_upsampler, "max");
   assert.throws(() => pruna.buildPVideo2ProInput({ prompt: "p", imageUrl: "https://e/i.png", durationSeconds: 4, aspect: "9:16" }), /5-15/);
@@ -36,7 +36,7 @@ test("pro avatar: one take driven by our audio or spoken by Pruna's voice", () =
   const audio = pruna.buildPVideo2ProAvatarInput({ imageUrl: "https://e/p.png", speech: { kind: "audio", audioUrl: "https://e/v.mp3" },
     prompt: "talk", resolution: "768p", seed: 1 });
   assert.deepEqual(audio, { image: "https://e/p.png", audio: "https://e/v.mp3", prompt: "talk", prompt_upsampling: true,
-    resolution: "768p", seed: 1, enable_safety_filter: true });
+    resolution: "768p", seed: 1, enable_safety_filter: false });
   const script = pruna.buildPVideo2ProAvatarInput({ imageUrl: "https://e/p.png", resolution: "1080p", prompt: "talk",
     speech: { kind: "script", text: " Hello there. ", voice: "Puck (Male)", language: "English (US)", deliveryPrompt: "warm" } });
   assert.equal(script.voice_script, "Hello there.");

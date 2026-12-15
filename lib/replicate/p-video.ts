@@ -70,7 +70,7 @@ export function buildPVideoInput(params: PVideoRequest): Record<string, unknown>
     duration: Math.round(params.durationSeconds), resolution: params.resolution,
     fps: params.fps ?? 24, draft: params.draft ?? false,
     prompt_upsampling: params.promptUpsampling ?? true,
-    save_audio: params.saveAudio ?? Boolean(params.audioUrl), disable_safety_filter: false,
+    save_audio: params.saveAudio ?? Boolean(params.audioUrl), disable_safety_filter: true,
     ...(typeof params.seed === "number" ? { seed: params.seed } : {}),
   };
 }
