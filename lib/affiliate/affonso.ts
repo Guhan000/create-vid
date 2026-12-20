@@ -16,6 +16,7 @@ import { AFFONSO_PROGRAM_ID } from "./program";
  * Every function here never throws: a failure loses one attribution, never a
  * login or a checkout.
  */
+// need to off affonso
 
 export const AFFONSO_REFERRAL_COOKIE = "affonso_referral";
 /** Dodo checkout metadata key Affonso looks for. */
