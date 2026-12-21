@@ -187,3 +187,20 @@ test("staging secrets: test-mode Dodo only, staging URLs only, files private, va
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// After the cutover (2026-12-21) production is D1: every npm script that deploys a database Worker
+// or the app must deploy the production-d1 setup, or it would quietly put that piece back on Supabase.
+test("npm deploy scripts deploy the D1 production setup", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { scripts } = JSON.parse(readFileSync("package.json", "utf8"));
+  for (const name of ["deploy", "deploy:local", "video-executor:deploy", "social-scheduler:deploy", "credits-scheduler:deploy"]) {
+    assert.match(scripts[name], /--env production-d1\b/, `${name} deploys --env production-d1`);
+  }
+  for (const name of ["deploy", "deploy:local"]) assert.match(scripts[name], /^DB_BACKEND=d1 /, `${name} builds with DB_BACKEND=d1`);
+  assert.doesNotMatch(scripts["video-workflow:deploy"], /--env/, "the workflow Worker has no database and one setup");
+  for (const [name, command] of Object.entries(scripts)) {
+    if (/\b(wrangler|opennextjs-cloudflare)\b.*\bdeploy\b|scripts\/(video-executor|wrangler-safe)\.mjs deploy/.test(command) && !/remotion/.test(command)) {
+      assert.ok(/--env production-d1\b/.test(command) || name === "video-workflow:deploy", `${name} must not deploy the Supabase setup`);
+    }
+  }
+});
