@@ -6,6 +6,7 @@ On 2026-11-15, two customers cancelled right after making 60s AI Films. Both fil
 - **No sound bed:** no music and no room tone.
 - **Visual drift:** props, rooms and wardrobe change every shot.
 - **Weak endings.**
+- **check**
 
 The phases below fix these issues **for AI Film only**.
 
