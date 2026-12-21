@@ -1,5 +1,8 @@
 # Cutover runbook: production from Supabase to Cloudflare D1 + Better Auth (Phases 9–10)
 
+> **Done 2026-12-21.** Production runs on D1. For day-to-day deploys, checks and the 30-day plan, see
+> **`docs/cf-migration/after-cutover.md`**. This page stays as the record, and for Part C/D.
+
 **Before this:** staging passes (`docs/cf-migration/staging-runbook.md`). Steps A3 and A4 (email)
 are the same as staging step 3: skip them if done there.
 
@@ -54,7 +57,7 @@ Cloudflare dashboard (Workers → creatvid → Settings → Build) open.
 | | B9 | Bridge window | `npx wrangler secret put SUPABASE_BRIDGE_UNTIL` → cutover date + 30 days, e.g. `2027-02-20T00:00:00Z` | set |
 | | B10 | Workers onto D1 | `node scripts/video-executor.mjs deploy --env production-d1`, `npx wrangler deploy --config wrangler.social-scheduler.jsonc --env production-d1`, `npx wrangler deploy --config wrangler.credit-scheduler.jsonc --env production-d1` | three deploys OK (the schedulers stay paused: the secret belongs to the Worker) |
 | | B11 | Dashboard build settings | Cloudflare → creatvid → Settings → Build: add build variable `DB_BACKEND` = `d1`; deploy command → `npx opennextjs-cloudflare deploy --env production-d1` | saved |
-| | B12 | App onto D1 (git build) | on `main`: `git commit --allow-empty -m "Switch production to Cloudflare D1" && git push origin main`, then wait for the build in Cloudflare → creatvid → Deployments | build + deploy succeed (a few minutes). Use the git build, not `npm run deploy:local:d1`: a build on your laptop bundles `.env.local`/`.env` into the app as fallback settings (an OpenNext behaviour). Only if the git build is broken: move `.env.local` and `.env` out of the folder, run `npm run deploy:local:d1`, then put them back |
+| | B12 | App onto D1 (git build) | `main` only accepts pull requests: `git checkout -b switch-to-d1 && git commit --allow-empty -m "Switch production to Cloudflare D1" && git push -u origin switch-to-d1`, open and merge that PR, then wait for the build in Cloudflare → creatvid → Deployments | build + deploy succeed (a few minutes). Use the git build, not a build on your laptop: that bundles `.env.local`/`.env` into the app as fallback settings (an OpenNext behaviour). Only if the git build is broken: move `.env.local` and `.env` out of the folder, run `npm run deploy:local` (D1 since the cutover), then put them back |
 | | B13 | Test as yourself | open `https://creatvid.com/?maintenance_bypass=<token>` | see the checks below |
 | | B14 | Open | `npx wrangler secret delete MAINTENANCE_MODE`, then the same with `--config wrangler.social-scheduler.jsonc`, then with `--config wrangler.credit-scheduler.jsonc --env production` | dashboard opens for everyone |
 | T+15 | B15 | Clean up | `rm tmp/cf-migration/cutover-*` (keep `cutover-export.json` somewhere private for 30 days if you want a record) | gone from the repo folder |
@@ -89,14 +92,16 @@ sign up again).
 
 1. Pause: `echo 1 | npx wrangler secret put MAINTENANCE_MODE` (app). Do the same for the two
    schedulers, as in B2 and B4.
-2. Workers back to Supabase:
-   - `npm run video-executor:deploy`
-   - `npm run social-scheduler:deploy`
-   - `npm run credits-scheduler:deploy`
-3. App back: in the dashboard build settings, remove `DB_BACKEND` and
-   restore the deploy command `npx opennextjs-cloudflare deploy`. Then push an empty commit to `main`
-   (as in B12) and wait for the build. Faster, if the git build is slow: `npm run deploy:local`
-   (pinned to Supabase), but move `.env.local` and `.env` out of the folder first, as in B12.
+2. Workers back to Supabase. Since the cutover, the `npm run …:deploy` scripts deploy the **D1**
+   setup, so use these explicit commands (no `--env production-d1`):
+   - `node scripts/video-executor.mjs deploy`
+   - `npx wrangler deploy --config wrangler.social-scheduler.jsonc`
+   - `node scripts/wrangler-safe.mjs deploy --config wrangler.credit-scheduler.jsonc --env production`
+3. App back: in the dashboard build settings, remove `DB_BACKEND` and restore the deploy command
+   `npx opennextjs-cloudflare deploy`. Then trigger a build of `main`. `main` only accepts pull
+   requests, so: `git checkout -b rollback-supabase && git commit --allow-empty -m "Roll back to
+   Supabase" && git push -u origin rollback-supabase`, then open and merge that PR (or use **Retry
+   build** on the latest build in Cloudflare → creatvid → Deployments, if it is there).
 4. Dodo: replay the webhooks received since the switch (the Dodo dashboard lists them by time).
 5. Open: delete `MAINTENANCE_MODE` on the app and both schedulers, as in B14.
 
