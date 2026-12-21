@@ -1,6 +1,5 @@
 // Bundle entry for tests/cf-migration/d1-rest-parity.test.mjs: every lib/db module, the D1 backend,
 // and supabase-js (the client both backends sit behind).
-export * as affiliate from "../../lib/db/affiliate";
 export * as assetReviews from "../../lib/db/asset-reviews";
 export * as billing from "../../lib/db/billing";
 export * as credits from "../../lib/db/credits";

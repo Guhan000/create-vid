@@ -6,9 +6,7 @@ import { isD1Backend } from "@/lib/db/backend";
 import { safeRedirectPath } from "@/lib/auth/safe-redirect";
 import { keepAlive } from "@/lib/analytics/keep-alive";
 import { captureServerEvents } from "@/lib/analytics/server-capture";
-import { AFFONSO_REFERRAL_COOKIE, parseReferralId, recordReferredSignup } from "@/lib/affiliate/affonso";
 import type { EmailOtpType } from "@supabase/supabase-js";
-import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 
 const DEFAULT_REDIRECT = "/dashboard";
@@ -111,18 +109,14 @@ async function finishSignIn(user: AuthUser, profile: AuthProfile, safeNext: stri
   }
 
   if (isNewAccount(user.createdAt)) {
-    const referralId = parseReferralId((await cookies()).get(AFFONSO_REFERRAL_COOKIE)?.value);
     // Analytics only: not awaited and never throws, so login is unaffected.
     keepAlive(captureServerEvents({
       distinctId: user.id,
       events: [{
         event: "user_signed_up",
-        properties: { method: provider ?? "unknown", affiliate_referred: Boolean(referralId) },
-        setPersonProperties: { affiliate_referred: Boolean(referralId) },
+        properties: { method: provider ?? "unknown" },
       }],
     }));
-    // Affiliate attribution: not awaited and never throws, same as above.
-    if (referralId) keepAlive(recordReferredSignup(user, referralId));
   }
 
   return buildRedirect(safeNext);

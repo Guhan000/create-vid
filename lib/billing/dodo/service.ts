@@ -1,7 +1,6 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import * as billingDb from "@/lib/db/billing";
-import { AFFONSO_METADATA_KEY } from "@/lib/affiliate/affonso";
 import type { BillingInterval, BillingPlanId } from "../credits";
 import { trackPaymentSucceeded } from "./analytics";
 import { dodoClient, dodoConfig, dodoProduct, dodoProducts } from "./config";
@@ -13,8 +12,7 @@ import type { UnwrapWebhookEvent } from "dodopayments/resources/webhooks/webhook
 import { customerForUser } from "./customers";
 import { isTopupPayment, processTopupPayment } from "./topups";
 
-/** `affiliateReferral` only adds Affonso's metadata key; credits and validation never read it. */
-export async function createDodoCheckout(user: { id: string; email?: string | null }, planId: BillingPlanId, interval: BillingInterval, retry = false, affiliateReferral: string | null = null): Promise<string> {
+export async function createDodoCheckout(user: { id: string; email?: string | null }, planId: BillingPlanId, interval: BillingInterval, retry = false): Promise<string> {
   const config = dodoConfig(), client = dodoClient(), mapping = dodoProduct(planId, interval);
   validateProduct(await client.products.retrieve(mapping.productId), mapping);
   const customerId = await customerForUser(user);
@@ -40,7 +38,7 @@ export async function createDodoCheckout(user: { id: string; email?: string | nu
       await billingDb.updateCheckoutAttempt(db, { provider: config.provider, userId: user.id, requestId: attempt.request_id },
         { expires_at: new Date(0).toISOString() });
       if (retry) throw new Error("Checkout state changed. Please try again.");
-      return createDodoCheckout(user, planId, interval, true, affiliateReferral);
+      return createDodoCheckout(user, planId, interval, true);
     }
     return safeDodoUrl(attempt.checkout_url);
   }
@@ -54,7 +52,6 @@ export async function createDodoCheckout(user: { id: string; email?: string | nu
       user_id: user.id,
       plan_id: planId,
       billing_interval: interval,
-      ...(affiliateReferral ? { [AFFONSO_METADATA_KEY]: affiliateReferral } : {}),
     },
     return_url: `${config.origin}/dashboard/billing?billing=confirming`,
     cancel_url: `${config.origin}/dashboard/billing?billing=cancelled`,

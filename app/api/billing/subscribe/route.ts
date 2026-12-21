@@ -1,4 +1,3 @@
-import { AFFONSO_REFERRAL_COOKIE, parseReferralId, referralForCheckout } from "@/lib/affiliate/affonso";
 import { getBillingPlan, isPurchasablePlan } from "@/lib/billing/credits";
 import { BillingConfigurationError, dodoConfig } from "@/lib/billing/dodo/config";
 import { createDodoCheckout } from "@/lib/billing/dodo/service";
@@ -25,9 +24,7 @@ export async function POST(request: NextRequest) {
     const plan = getBillingPlan(typeof body.plan === "string" ? body.plan : null);
     const interval = body.interval;
     if (!plan || !isPurchasablePlan(plan.id) || (interval !== "monthly" && interval !== "yearly")) return NextResponse.json({ error: "Choose a valid plan and billing interval." }, { status: 400 });
-    // Affiliate referral for the Dodo metadata; null on any failure, never blocks checkout.
-    const affiliateReferral = await referralForCheckout(user.id, parseReferralId(request.cookies.get(AFFONSO_REFERRAL_COOKIE)?.value));
-    const checkoutUrl = await createDodoCheckout(user, plan.id, interval, false, affiliateReferral);
+    const checkoutUrl = await createDodoCheckout(user, plan.id, interval);
     return NextResponse.json({ url: checkoutUrl }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     if (error instanceof BillingConfigurationError) return NextResponse.json({ error: "Checkout is temporarily unavailable. Please try again after billing setup is complete." }, { status: 503 });
