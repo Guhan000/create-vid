@@ -17,6 +17,7 @@ import { generateFluxImageUrl } from "@/lib/replicate/flux-schnell";
 import { stableSeed } from "@/lib/replicate/pruna-v2";
 import { isImageModerationRejection } from "@/lib/scene-images/safe-prompt";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getOwnedVideoGenerationFields } from "@/lib/db/video-generations";
 import { saveGenerationProduct } from "@/lib/video-generations/persist";
 import { permanentStepError, stepErrorKind } from "@/lib/video-workflow/errors";
 import { analyzeProductPhotos } from "./analysis";
@@ -87,8 +88,7 @@ export function productBrief(product: Pick<GenerationProductReference, "name" | 
 // ---------- I/O ----------
 
 export async function readGenerationProduct(generationId: string, userId: string): Promise<GenerationProductReference> {
-  const { data, error } = await createAdminClient().from("video_generations").select("product_reference")
-    .eq("id", generationId).eq("user_id", userId).single();
+  const { data, error } = await getOwnedVideoGenerationFields(createAdminClient(), generationId, userId, ["product_reference"]);
   if (error || !data) throw new Error(`Could not read the product for ${generationId}: ${error?.message ?? "no row"}`);
   if (!data.product_reference) throw permanentStepError("This video has no product attached.");
   return data.product_reference;

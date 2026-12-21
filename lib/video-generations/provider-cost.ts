@@ -2,6 +2,8 @@ import { captureServerEvents } from "@/lib/analytics/server-capture";
 import { VIDEO_PRICE_PER_SECOND } from "@/lib/billing/provider-prices";
 import { computeProviderCost, type ProviderCostInput, type ProviderCostReport } from "@/lib/billing/provider-costs";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getVideoGenerationFields, updateVideoGeneration } from "@/lib/db/video-generations";
+import { listVideoJobModels } from "@/lib/db/video-jobs";
 import type { VideoGenerationRow } from "@/lib/types/database";
 
 type CostRow = Pick<
@@ -108,7 +110,7 @@ export function providerCostInputFromRow(row: CostRow, jobs: JobRow[]): Provider
  */
 async function productEventProperties(generationId: string): Promise<Record<string, string | number | boolean | null>> {
   try {
-    const { data, error } = await createAdminClient().from("video_generations").select("product_reference").eq("id", generationId).single();
+    const { data, error } = await getVideoGenerationFields(createAdminClient(), generationId, ["product_reference"]);
     const product = error ? null : data?.product_reference;
     if (!product) return {};
     return {
@@ -143,17 +145,14 @@ export async function recordGenerationProviderCost(
   try {
     const supabase = createAdminClient();
     const [{ data: row, error }, { data: jobs, error: jobsError }] = await Promise.all([
-      supabase.from("video_generations")
-        .select("user_id, generator_family, video_type, duration_seconds, credit_cost, scenes, voice_character_count, voice_tts_model, transcript, music_audio_url, music_duration_secs, music_generation, video_duration_secs, pipeline_version")
-        .eq("id", generationId).single(),
-      supabase.from("video_generation_jobs").select("job_key, model_id, provider").eq("generation_id", generationId),
+      getVideoGenerationFields(supabase, generationId, ["user_id", "generator_family", "video_type", "duration_seconds", "credit_cost", "scenes", "voice_character_count", "voice_tts_model", "transcript", "music_audio_url", "music_duration_secs", "music_generation", "video_duration_secs", "pipeline_version"]),
+      listVideoJobModels(supabase, generationId),
     ]);
     if (error || !row) throw new Error(error?.message ?? "generation not found");
     if (jobsError) throw new Error(jobsError.message);
     costRow = row as unknown as CostRow;
     const measured = computeProviderCost(providerCostInputFromRow(costRow, (jobs ?? []) as JobRow[]));
-    const { error: updateError } = await supabase.from("video_generations")
-      .update({ provider_cost_usd: measured.totalUsd }).eq("id", generationId);
+    const { error: updateError } = await updateVideoGeneration(supabase, generationId, { provider_cost_usd: measured.totalUsd });
     if (updateError) throw new Error(updateError.message);
     report = measured;
   } catch (error) {

@@ -1,37 +1,105 @@
 {
-  "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "creatvid",
-  // Wraps the OpenNext Worker (.open-next/worker.js) to serve the PostHog
-  // proxy at /ingest before Next runs.
-  "main": "workers/app.mjs",
-  "compatibility_date": "2026-08-13",
-  "compatibility_flags": ["nodejs_compat"],
-  "limits": {
-    "cpu_ms": 120000
-  },
-  // Smart Placement (perf P1, 2026-11-12): Cloudflare may run a request near
-  // the database (Supabase, Seoul) when that is faster than running it near
-  // the visitor; cached public pages normally stay local. Free; 1% of requests
-  // stay unplaced as a baseline. Check: `cf-placement` response header
-  // (remote-XXX / local-XXX) and the PostHog "Web Vitals & Speed" dashboard.
-  // Roll back: delete this block and redeploy.
-  "placement": {
-    "mode": "smart"
-  },
-  "observability": {
-    "logs": {
-      "enabled": true,
-      "invocation_logs": true
-    }
-  },
-
-  // Deploy version id: part of the edge page-cache key (workers/page-cache.ts).
-  "version_metadata": {
-    "binding": "CF_VERSION_METADATA"
-  },
-
-  "assets": {
-    "directory": ".open-next/assets",
-    "binding": "ASSETS"
-  }
+	"$schema": "./node_modules/wrangler/config-schema.json",
+	"name": "creatvid",
+	// Wraps the OpenNext Worker (.open-next/worker.js) to serve the PostHog
+	// proxy at /ingest before Next runs.
+	"main": "workers/app.mjs",
+	"compatibility_date": "2026-08-13",
+	"compatibility_flags": [
+		"nodejs_compat"
+	],
+	"limits": {
+		"cpu_ms": 120000
+	},
+	// Smart Placement (perf P1, 2026-11-12): Cloudflare may run a request near
+	// the database (Supabase, Seoul) when that is faster than running it near
+	// the visitor; cached public pages normally stay local. Free; 1% of requests
+	// stay unplaced as a baseline. Check: `cf-placement` response header
+	// (remote-XXX / local-XXX) and the PostHog "Web Vitals & Speed" dashboard.
+	// Roll back: delete this block and redeploy.
+	"placement": {
+		"mode": "smart"
+	},
+	"observability": {
+		"logs": {
+			"enabled": true,
+			"invocation_logs": true
+		}
+	},
+	// Deploy version id: part of the edge page-cache key (workers/page-cache.ts).
+	"version_metadata": {
+		"binding": "CF_VERSION_METADATA"
+	},
+	"assets": {
+		"directory": ".open-next/assets",
+		"binding": "ASSETS"
+	},
+	// Cloudflare migration (docs/cf-migration/phase4-5-auth-workers.md): dev only, on the dev D1
+	// `creatvid-db-dev`. The top-level config above stays production on Supabase, with no D1 binding,
+	// until the cutover. Set database_id once the owner has created the database.
+	"env": {
+		"d1-dev": {
+			"name": "creatvid-d1-dev",
+			// Staging only: the app reaches creatvid-video-workflow-d1-dev by its workers.dev URL, the same
+			// zone as itself, which Cloudflare refuses (error 1042) without this flag. Production's app is
+			// on creatvid.com, a different zone, so production needs no change.
+			"compatibility_flags": [
+				"nodejs_compat",
+				"global_fetch_strictly_public"
+			],
+			"version_metadata": {
+				"binding": "CF_VERSION_METADATA"
+			},
+			"vars": {
+				"DB_BACKEND": "d1"
+			},
+			// Sign-in emails (Cloudflare Email Service). Can only send as no-reply@creatvid.com; the domain must
+			// be onboarded to Email Sending first (owner step). Locally it is simulated: the link is printed.
+			"send_email": [
+				{
+					"name": "EMAIL",
+					"allowed_sender_addresses": [
+						"no-reply@creatvid.com"
+					]
+				}
+			],
+			"d1_databases": [
+				{
+					"binding": "DB",
+					"database_name": "creatvid-db-dev",
+					"database_id": "254620ce-a420-4706-b7a8-38dd0a50fe70",
+					"migrations_dir": "db/migrations"
+				}
+			]
+		},
+		// CUTOVER (docs/cf-migration/cutover-runbook.md): production on D1. Same Worker name and settings
+		// as production above, plus the D1 database and DB_BACKEND=d1. Deploy with --env production-d1 to
+		// switch; deploy without it to go back. tests/cf-migration/prod-config.test.mjs keeps it in step
+		// with production.
+		"production-d1": {
+			"name": "creatvid",
+			"version_metadata": {
+				"binding": "CF_VERSION_METADATA"
+			},
+			"vars": {
+				"DB_BACKEND": "d1"
+			},
+			"send_email": [
+				{
+					"name": "EMAIL",
+					"allowed_sender_addresses": [
+						"no-reply@creatvid.com"
+					]
+				}
+			],
+			"d1_databases": [
+				{
+					"binding": "DB",
+					"database_name": "creatvid-db-prod",
+					"database_id": "de022bda-b3d8-490c-a884-e388832f06ad",
+					"migrations_dir": "db/migrations"
+				}
+			]
+		}
+	}
 }

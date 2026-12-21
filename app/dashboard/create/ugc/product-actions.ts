@@ -1,9 +1,9 @@
 "use server";
 
-import { createClient } from "@/lib/supabase/server";
 import { analyzeUploadedProduct, type AnalyzeProductResult } from "@/lib/ugc-product/analyze-upload";
 import { listRecentProductReferences, productReferenceView } from "@/lib/ugc-product/store";
 import type { ProductReferenceView } from "@/lib/ugc-product/types";
+import { getRequestAuth } from "@/lib/auth/session";
 
 /**
  * UGC product photo check, run right after upload and before any charge.
@@ -15,8 +15,7 @@ export async function analyzeProductPhoto(input: {
   angleKeys?: string[];
   name?: string | null;
 }): Promise<AnalyzeProductResult> {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const { user } = await getRequestAuth();
   if (!user) return { ok: false, error: "You must be signed in." };
   try {
     return await analyzeUploadedProduct({
@@ -33,8 +32,7 @@ export async function analyzeProductPhoto(input: {
 
 /** The user's recently used products for the UGC form. */
 export async function listRecentProducts(): Promise<{ ok: true; products: ProductReferenceView[] } | { ok: false; error: string }> {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const { user } = await getRequestAuth();
   if (!user) return { ok: false, error: "You must be signed in." };
   try {
     const rows = await listRecentProductReferences(user.id, 12);

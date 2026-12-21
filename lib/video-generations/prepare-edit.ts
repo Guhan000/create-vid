@@ -1,4 +1,5 @@
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getVideoGenerationFields, updateVideoGenerationIfUnset } from "@/lib/db/video-generations";
 import { buildEditDecisionList, scriptForEdits } from "@/lib/remotion/edit-decisions";
 import type { VideoScriptPack } from "@/lib/video-script/types";
 import { NATURAL_TOLERANCE_SECONDS } from "@/lib/video-workflow/natural-timing";
@@ -7,9 +8,7 @@ import { narratedDuration } from "@/lib/video-generations/duration";
 /** Durable, shared barrier after transcription and before either engine creates assets. */
 export async function prepareGenerationEdit(generationId: string, script: VideoScriptPack): Promise<VideoScriptPack> {
   const db = createAdminClient();
-  const { data, error } = await db.from("video_generations")
-    .select("generator_family, transcript, duration_seconds, edit_decision_list, pipeline_version")
-    .eq("id", generationId).single();
+  const { data, error } = await getVideoGenerationFields(db, generationId, ["generator_family", "transcript", "duration_seconds", "edit_decision_list", "pipeline_version"]);
   if (error || !data) throw new Error("Could not load edit inputs.");
   if (data.generator_family !== "faceless") return script;
   if (data.edit_decision_list) return scriptForEdits(script, data.edit_decision_list);
@@ -30,14 +29,13 @@ export async function prepareGenerationEdit(generationId: string, script: VideoS
     return script;
   }
   const expanded = scriptForEdits(script, edits);
-  const { error: saveError } = await db.from("video_generations").update({
+  const { error: saveError } = await updateVideoGenerationIfUnset(db, generationId, "edit_decision_list", {
     edit_decision_list: edits,
     scenes: expanded.scenes.map((s) => ({ ...s, image: null, video: null })),
-  }).eq("id", generationId).is("edit_decision_list", null);
+  });
   if (saveError) throw new Error("Could not persist edit decisions.");
   // Read the winner of a concurrent claim, never render a different edit from storage.
-  const { data: saved, error: readError } = await db.from("video_generations")
-    .select("edit_decision_list").eq("id", generationId).single();
+  const { data: saved, error: readError } = await getVideoGenerationFields(db, generationId, ["edit_decision_list"]);
   if (readError || !saved?.edit_decision_list) throw new Error("Could not confirm edit decisions.");
   return scriptForEdits(script, saved.edit_decision_list);
 }

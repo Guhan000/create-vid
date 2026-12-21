@@ -1,4 +1,5 @@
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getBillingAccess } from "@/lib/db/billing";
 import { capacityProfileForPlan, type CapacityProfile } from "./capacity";
 
 /**
@@ -9,7 +10,7 @@ import { capacityProfileForPlan, type CapacityProfile } from "./capacity";
  */
 export async function readCapacityProfile(userId: string): Promise<CapacityProfile> {
   try {
-    const { data, error } = await createAdminClient().rpc("get_billing_access", { p_user_id: userId });
+    const { data, error } = await getBillingAccess(createAdminClient(), { p_user_id: userId });
     if (error) throw new Error(error.message);
     const planId = data && typeof data === "object" && !Array.isArray(data)
       ? (data as { planId?: unknown }).planId

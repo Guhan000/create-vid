@@ -31,12 +31,12 @@ import {
   normalizeMusicSettings,
   type MusicSettings,
 } from "@/lib/music/catalog";
-import { createClient } from "@/lib/supabase/server";
 import { markGenerationFailed } from "@/lib/video-generations/persist";
 import { DEFAULT_STOCK_SETTINGS } from "@/lib/stock-video/types";
 import { MAX_VIDEO_PROMPT_LENGTH } from "@/lib/video-script/limits";
 import { avatarPresetFromObjectKey, isAvatarObjectKey } from "@/lib/avatar/presets";
 import { prepareGenerationProduct, type ProductCreateInput, type PreparedProduct } from "@/lib/ugc-product/create";
+import { getRequestAuth } from "@/lib/auth/session";
 
 export type AvatarQualityId = "high" | "ultra_high";
 
@@ -149,10 +149,7 @@ export async function requestAvatarVideoGeneration(input: {
     input.captionSettings ?? DEFAULT_CAPTION_SETTINGS,
   );
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { user } = await getRequestAuth();
   if (!user) {
     return { ok: false, error: "You must be signed in." };
   }

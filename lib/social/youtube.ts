@@ -1,5 +1,6 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { updateSocialAccountReturning } from "@/lib/db/social-accounts";
 import type { SocialAccountRow } from "@/lib/types/database";
 import { decryptSecret, encryptSecret } from "./encryption";
 
@@ -145,16 +146,11 @@ async function refreshYouTubeToken(
     ? new Date(Date.now() + data.expires_in * 1000).toISOString()
     : null;
   const supabase = createAdminClient();
-  const { data: updated, error } = await supabase
-    .from("social_accounts")
-    .update({
-      access_token_encrypted: encryptSecret(data.access_token),
-      expires_at: expiresAt,
-      status: "connected",
-    })
-    .eq("id", account.id)
-    .select("*")
-    .single();
+  const { data: updated, error } = await updateSocialAccountReturning(supabase, account.id, {
+    access_token_encrypted: encryptSecret(data.access_token),
+    expires_at: expiresAt,
+    status: "connected",
+  });
   if (error || !updated) {
     throw new Error(error?.message || "Could not persist refreshed YouTube token.");
   }

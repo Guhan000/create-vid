@@ -11,6 +11,8 @@ import { uploadPublicImage } from "@/lib/r2/upload-public-image";
 import type { VideoGenerationImageQualityId } from "@/lib/types/database";
 import { buildImageStylePrompt, getVideoStyleLabel } from "@/lib/video-styles/catalog";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getOwnedVideoGenerationFields } from "@/lib/db/video-generations";
+import { upsertAssetReview } from "@/lib/db/asset-reviews";
 import { reviewVisualFrames, type VisualReview } from "@/lib/video-quality/visual-review";
 import { findWorkflowJob } from "@/lib/video-workflow/jobs";
 import { isImageModerationRejection, rewriteFlaggedImagePrompt } from "./safe-prompt";
@@ -149,9 +151,7 @@ export async function generateAndPersistSceneImage(params: {
   // Pro/Max) is conditioned on the character sheet. FLUX Schnell (Low) has no
   // reference input, so it keeps its own model and skips the sheet.
   if (!params.imageModelId && params.pipelineVersion === 2 && fluxReferenceParam(modelId)) {
-    const { data, error } = await createAdminClient().from("video_generations")
-      .select("generator_family, video_type, visual_anchor, production_plan, edit_decision_list")
-      .eq("id", params.generationId).eq("user_id", params.userId).single();
+    const { data, error } = await getOwnedVideoGenerationFields(createAdminClient(), params.generationId, params.userId, ["generator_family", "video_type", "visual_anchor", "production_plan", "edit_decision_list"]);
     if (error || !data) throw new Error("Could not load visual continuity anchor.");
     // A story with no recurring subject has no sheet.
     if (data.generator_family === "faceless" && ["moving", "full_ai"].includes(data.video_type ?? "")
@@ -335,10 +335,10 @@ export async function generateAndPersistSceneImage(params: {
   const qualityReview = process.env.VIDEO_VISUAL_QA_ENABLED === "true" && (!params.imageModelId || params.assetRole === "continuity_anchor")
     ? await reviewVisualFrames({ frames: [imageUrl], referenceUrl: references?.[0], brief: prompt }) : undefined;
   if (qualityReview) {
-    const { error } = await createAdminClient().from("video_asset_reviews").upsert({
+    const { error } = await upsertAssetReview(createAdminClient(), {
       generation_id: params.generationId, user_id: params.userId, asset_id: predictionId,
       scene_index: params.sceneIndex, asset_url: imageUrl, review: qualityReview,
-    }, { onConflict: "generation_id,asset_id" });
+    });
     if (error) throw new Error("Could not persist visual quality review.");
     if (qualityReview.status !== "approved") {
       if (qualityAttempt === 0) return generateAndPersistSceneImage(params, 1);

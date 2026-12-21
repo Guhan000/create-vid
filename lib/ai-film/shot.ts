@@ -22,6 +22,7 @@ import { runReplicateVideoModel } from "@/lib/replicate/run-video-model";
 import { PRUNA_PRO_FALLBACK_RULES } from "@/lib/replicate/validation-fallback";
 import { storeProClip, type SceneVideoResult } from "@/lib/scene-videos/persist-scene-video";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getOwnedVideoGenerationFields } from "@/lib/db/video-generations";
 import type { VideoGenerationAspectId } from "@/lib/types/database";
 import { getVideoStyleLabel } from "@/lib/video-styles/catalog";
 import type { AiFilmPlan, AiFilmShot } from "./plan-types";
@@ -178,9 +179,7 @@ export async function generateAndPersistAiFilmShot(params: {
   shotIndex: number;
   keyframeUrl: string;
 }): Promise<SceneVideoResult> {
-  const { data, error } = await createAdminClient().from("video_generations")
-    .select("ai_film_plan, ai_film_settings, video_style, aspect")
-    .eq("id", params.generationId).eq("user_id", params.userId).single();
+  const { data, error } = await getOwnedVideoGenerationFields(createAdminClient(), params.generationId, params.userId, ["ai_film_plan", "ai_film_settings", "video_style", "aspect"]);
   if (error || !data?.ai_film_plan) throw new Error("Could not load the AI Film plan.");
   const plan = data.ai_film_plan;
   const normalized = normalizeAiFilmSettings(data.ai_film_settings);

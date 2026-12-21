@@ -1,14 +1,11 @@
 import { getCreditAccount } from "@/lib/billing/server";
 import { startServerTimer } from "@/lib/perf/server-timing";
-import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
+import { getRequestAuth } from "@/lib/auth/session";
 
 export async function GET(): Promise<NextResponse> {
   const timer = startServerTimer("api/billing/credits");
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await timer.step("auth", () => supabase.auth.getUser());
+  const { supabase, user } = await timer.step("auth", getRequestAuth);
 
   if (!user) {
     return NextResponse.json({ balance: 0 }, { status: 401 });

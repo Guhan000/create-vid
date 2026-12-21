@@ -2,8 +2,8 @@ import { listPickerVoices } from "@/lib/elevenlabs/voice-catalog";
 import { generationNarrationModel, type NarrationFamily } from "@/lib/elevenlabs/model-routing";
 import { isAvailableNarrationLocale } from "@/lib/video-script/locale";
 import { startServerTimer } from "@/lib/perf/server-timing";
-import { createClient } from "@/lib/supabase/server";
 import { NextResponse, type NextRequest } from "next/server";
+import { getRequestAuth } from "@/lib/auth/session";
 
 function readQuery(req: NextRequest, key: string): string | undefined {
   const value = req.nextUrl.searchParams.get(key)?.trim();
@@ -12,10 +12,7 @@ function readQuery(req: NextRequest, key: string): string | undefined {
 
 export async function GET(req: NextRequest): Promise<NextResponse> {
   const timer = startServerTimer("api/faceless/voices");
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await timer.step("auth", () => supabase.auth.getUser());
+  const { user } = await timer.step("auth", getRequestAuth);
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }

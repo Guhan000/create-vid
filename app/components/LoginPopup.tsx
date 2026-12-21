@@ -1,7 +1,7 @@
 "use client";
 
 import { FullLogo } from "./BrandLogo";
-import { loadSupabaseClient, preloadSupabaseClient } from "@/lib/supabase/lazy-client";
+import { preloadAuthClient, sendMagicLink, signInWithGoogle } from "@/lib/auth/browser";
 import { cn } from "@/lib/utils";
 import { X } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -63,7 +63,7 @@ export function LoginPopup({
   useEffect(() => {
     if (!open) return;
     // The auth client loads on demand; start fetching it as the dialog opens.
-    preloadSupabaseClient();
+    preloadAuthClient();
     const onKey = (e: KeyboardEvent): void => {
       if (e.key === "Escape") onClose();
     };
@@ -89,21 +89,16 @@ export function LoginPopup({
     setLoadingGoogle(true);
     setError(null);
     setNotice(null);
-    let supabase: Awaited<ReturnType<typeof loadSupabaseClient>>;
+    let err: string | null;
     try {
-      supabase = await loadSupabaseClient();
+      err = await signInWithGoogle(nextPath);
     } catch {
       setError(LOAD_FAILED_MESSAGE);
       setLoadingGoogle(false);
       return;
     }
-    const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPath)}`;
-    const { error: err } = await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: { redirectTo },
-    });
     if (err) {
-      setError(err.message);
+      setError(err);
       setLoadingGoogle(false);
       return;
     }
@@ -123,24 +118,17 @@ export function LoginPopup({
     setError(null);
     setNotice(null);
 
-    let supabase: Awaited<ReturnType<typeof loadSupabaseClient>>;
+    let err: string | null;
     try {
-      supabase = await loadSupabaseClient();
+      err = await sendMagicLink(email.trim(), nextPath);
     } catch {
       setError(LOAD_FAILED_MESSAGE);
       setSendingEmail(false);
       return;
     }
-    const emailRedirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPath)}`;
-    const { error: err } = await supabase.auth.signInWithOtp({
-      email: email.trim(),
-      options: {
-        emailRedirectTo,
-      },
-    });
 
     if (err) {
-      setError(err.message);
+      setError(err);
       setSendingEmail(false);
       return;
     }

@@ -1,6 +1,7 @@
 import { PageContainer, Section } from "@/app/components/ui/layout/Page";
 import { startServerTimer } from "@/lib/perf/server-timing";
-import { getRequestAuth } from "@/lib/supabase/server";
+import { getRequestAuth } from "@/lib/auth/session";
+import { countUpcomingScheduledPosts } from "@/lib/db/scheduled-posts";
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { HomeComposer } from "./components/home/HomeComposer";
@@ -26,12 +27,7 @@ export default async function DashboardPage(): Promise<React.ReactElement> {
   const [items, scheduled] = await timer.step("data", () => Promise.all([
     listMyVideoHistory(),
     user
-      ? supabase
-          .from("scheduled_posts")
-          .select("id", { count: "exact", head: true })
-          .eq("user_id", user.id)
-          .eq("status", "scheduled")
-          .gte("scheduled_at", new Date().toISOString())
+      ? countUpcomingScheduledPosts(supabase, user.id, new Date().toISOString())
       : Promise.resolve({ count: 0 }),
   ]));
 

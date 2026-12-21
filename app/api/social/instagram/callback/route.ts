@@ -1,8 +1,9 @@
 import { encryptSecret } from "@/lib/social/encryption";
 import { exchangeInstagramCode, fetchInstagramProfile } from "@/lib/social/instagram";
 import { isSocialPlatformEnabled } from "@/lib/social/platforms";
-import { createClient } from "@/lib/supabase/server";
+import * as socialAccountsDb from "@/lib/db/social-accounts";
 import { NextRequest, NextResponse } from "next/server";
+import { getRequestAuth } from "@/lib/auth/session";
 
 function scheduleUrl(path = "/dashboard/schedule-post"): URL {
   const resolvedPath = path.startsWith("?") ? `/dashboard/schedule-post${path}` : path;
@@ -22,8 +23,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     return NextResponse.redirect(scheduleUrl("?connect=failed&reason=invalid_state"));
   }
 
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const { supabase, user } = await getRequestAuth();
   if (!user) return NextResponse.redirect(scheduleUrl("/"));
   if (!isSocialPlatformEnabled("instagram", user.id)) {
     return NextResponse.redirect(scheduleUrl("?connect=disabled"));
@@ -32,13 +32,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   try {
     const token = await exchangeInstagramCode(code);
     const profile = await fetchInstagramProfile(token.access_token);
-    const { data: existing } = await supabase
-      .from("social_accounts")
-      .select("id")
-      .eq("user_id", user.id)
-      .eq("platform", "instagram")
-      .eq("platform_account_id", profile.id)
-      .maybeSingle();
+    const { data: existing } = await socialAccountsDb.findSocialAccountId(supabase, user.id, "instagram", profile.id);
     const payload = {
       user_id: user.id,
       platform: "instagram" as const,
@@ -59,8 +53,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       },
     };
     const result = existing?.id
-      ? await supabase.from("social_accounts").update(payload).eq("id", existing.id)
-      : await supabase.from("social_accounts").insert(payload);
+      ? await socialAccountsDb.updateSocialAccount(supabase, existing.id, payload)
+      : await socialAccountsDb.insertSocialAccount(supabase, payload);
     if (result.error) throw new Error(result.error.message);
 
     const response = NextResponse.redirect(scheduleUrl("?connect=instagram_ok"));

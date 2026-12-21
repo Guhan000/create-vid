@@ -32,5 +32,24 @@
     "traces": {
       "enabled": true
     }
+  },
+  // Cloudflare migration (docs/cf-migration/phase4-5-auth-workers.md): dev only, on the dev D1
+  // `creatvid-db-dev`. The top-level config above stays production on Supabase, with no D1 binding,
+  // until the cutover. Set database_id once the owner has created the database.
+  "env": {
+    "d1-dev": {
+      "name": "creatvid-video-executor-d1-dev",
+      "vars": { "DB_BACKEND": "d1" },
+      "d1_databases": [{ "binding": "DB", "database_name": "creatvid-db-dev", "database_id": "254620ce-a420-4706-b7a8-38dd0a50fe70", "migrations_dir": "db/migrations" }]
+    },
+    // CUTOVER (docs/cf-migration/cutover-runbook.md): production on D1. Same Worker name and settings
+    // as production above, plus the D1 database and DB_BACKEND=d1. Deploy with --env production-d1 to
+    // switch; deploy without it to go back. tests/cf-migration/prod-config.test.mjs keeps it in step
+    // with production.
+    "production-d1": {
+      "name": "creatvid-video-executor",
+      "vars": { "DB_BACKEND": "d1" },
+      "d1_databases": [{ "binding": "DB", "database_name": "creatvid-db-prod", "database_id": "de022bda-b3d8-490c-a884-e388832f06ad", "migrations_dir": "db/migrations" }]
+    }
   }
 }

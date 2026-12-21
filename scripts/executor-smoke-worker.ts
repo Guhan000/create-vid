@@ -8,6 +8,7 @@ import { uploadPublicMp3 } from "../lib/r2/upload-public-mp3";
 import { uploadPublicVideoStream } from "../lib/r2/upload-public-video";
 import { waitForRemotionRender } from "../lib/remotion/render-lambda";
 import { createAdminClient } from "../lib/supabase/admin";
+import { countVideoGenerations } from "../lib/db/video-generations";
 
 /**
  * Local-only runtime check for the video executor bundle. Never deployed.
@@ -123,8 +124,7 @@ async function smoke(): Promise<Row[]> {
   }));
 
   rows.push(await run("Supabase admin select", async () => {
-    const { error, count } = await createAdminClient().from("video_generations")
-      .select("id", { count: "exact", head: true });
+    const { error, count } = await countVideoGenerations(createAdminClient());
     if (error) throw new Error(error.message);
     return `video_generations reachable (${count ?? "?"} rows)`;
   }));

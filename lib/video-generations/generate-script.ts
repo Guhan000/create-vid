@@ -1,4 +1,5 @@
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getVideoGenerationFields, updateVideoGeneration, updateVideoGenerationIfUnset } from "@/lib/db/video-generations";
 import { generateVideoScriptPack } from "@/lib/video-script/generate-script-pack";
 import { scriptRollout, type ScriptRollout } from "@/lib/video-script/rollout";
 import type { ScriptModelObservation } from "@/lib/video-script/telemetry";
@@ -11,18 +12,13 @@ export async function generateVideoScriptForGeneration(
   params: Parameters<typeof generateVideoScriptPack>[0] & { generationId: string },
 ) {
   const db = createAdminClient();
-  const { data, error } = await db
-    .from("video_generations")
-    .select("narration_locale, generator_family, video_type, aspect, script_rollout, pipeline_version, genre, character_format, story_settings")
-    .eq("id", params.generationId)
-    .single();
+  const { data, error } = await getVideoGenerationFields(db, params.generationId, ["narration_locale", "generator_family", "video_type", "aspect", "script_rollout", "pipeline_version", "genre", "character_format", "story_settings"]);
   if (error || !data) throw new Error("Could not load narration settings for this generation.");
   // v2 UGC only: the attached product, read separately so every other video
   // keeps the exact query it had (and works even before the product migration).
   let productReference: import("@/lib/ugc-product/types").GenerationProductReference | null = null;
   if (data.pipeline_version === 2 && data.generator_family === "avatar") {
-    const { data: productRow, error: productError } = await db.from("video_generations")
-      .select("product_reference").eq("id", params.generationId).single();
+    const { data: productRow, error: productError } = await getVideoGenerationFields(db, params.generationId, ["product_reference"]);
     if (productError && productError.code !== "42703") throw new Error("Could not load the product for this generation.");
     productReference = productRow?.product_reference ?? null;
   }
@@ -56,10 +52,9 @@ export async function generateVideoScriptForGeneration(
   if (process.env.VIDEO_SHOT_EDITING_ENABLED === "true") throw permanentStepError("Parity rollout and shot editing are separate stages; disable parity rollout before enabling shot editing.");
   let assignment: ScriptRollout | null = data.script_rollout;
   if (!assignment) {
-    const { error: saveError } = await db.from("video_generations").update({ script_rollout: scriptRollout(params.generationId) })
-      .eq("id", params.generationId).is("script_rollout", null);
+    const { error: saveError } = await updateVideoGenerationIfUnset(db, params.generationId, "script_rollout", { script_rollout: scriptRollout(params.generationId) });
     if (saveError) throw new Error("Could not persist script rollout assignment.");
-    const { data: saved, error: readError } = await db.from("video_generations").select("script_rollout").eq("id", params.generationId).single();
+    const { data: saved, error: readError } = await getVideoGenerationFields(db, params.generationId, ["script_rollout"]);
     if (readError || !saved?.script_rollout) throw new Error("Could not confirm script rollout assignment.");
     assignment = saved.script_rollout;
   }
@@ -71,7 +66,7 @@ export async function generateVideoScriptForGeneration(
       observe: (event) => { primaryObservations.push(event); params.observe?.(event); } });
   } catch (error) {
     assignment.primary = { valid: false, observations: primaryObservations };
-    const { error: saveError } = await db.from("video_generations").update({ script_rollout: assignment }).eq("id", params.generationId);
+    const { error: saveError } = await updateVideoGeneration(db, params.generationId, { script_rollout: assignment });
     if (saveError) throw new Error("Script failed and evaluation persistence was unavailable.");
     throw error;
   }
@@ -86,7 +81,7 @@ export async function generateVideoScriptForGeneration(
       assignment.shadow = { valid: false, observations };
     }
   }
-  const { error: saveError } = await db.from("video_generations").update({ script_rollout: assignment }).eq("id", params.generationId);
+  const { error: saveError } = await updateVideoGeneration(db, params.generationId, { script_rollout: assignment });
   if (saveError) throw new Error("Could not persist script evaluation.");
   return primary;
 }

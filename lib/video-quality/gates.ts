@@ -1,5 +1,7 @@
 import { retriableStepError } from "@/lib/video-workflow/errors";
 import { createAdminClient } from "../supabase/admin";
+import { getVideoGeneration, updateVideoGeneration } from "../db/video-generations";
+import { listAssetReviews, upsertAssetReview } from "../db/asset-reviews";
 import type { VideoGenerationRow } from "../types/database";
 import type { VideoScriptPack } from "../video-script/types";
 import type { MainVideoInputProps } from "../remotion/types";
@@ -48,11 +50,7 @@ async function runGate(
   const policy = qaPolicy(stage);
   if (policy.mode === "off") return; // Preserve legacy behavior, including no extra DB/provider reads.
   const db = createAdminClient();
-  const { data, error } = await db
-    .from("video_generations")
-    .select("*")
-    .eq("id", generationId)
-    .single();
+  const { data, error } = await getVideoGeneration(db, generationId);
   if (error || !data)
     throw new Error("Could not read generation for quality review.");
   const row = data as VideoGenerationRow;
@@ -191,10 +189,7 @@ async function runGate(
       const limit = Number(process.env.VIDEO_QA_MAX_MEDIA_ASSETS ?? 12);
       if (!Number.isInteger(limit) || limit < 1 || limit > 40)
         throw new Error("VIDEO_QA_MAX_MEDIA_ASSETS must be 1..40.");
-      const { data: stored, error: reviewError } = await db
-        .from("video_asset_reviews")
-        .select("*")
-        .eq("generation_id", generationId);
+      const { data: stored, error: reviewError } = await listAssetReviews(db, generationId);
       if (reviewError) throw new Error("Could not read asset review evidence.");
       for (const rendered of props.scenes.slice(0, limit)) {
         const scene = row.scenes?.find((s) => s.index === rendered.index);
@@ -237,19 +232,14 @@ async function runGate(
                 })),
                 inspection,
               };
-              const { error: saveError } = await db
-                .from("video_asset_reviews")
-                .upsert(
-                  {
-                    generation_id: generationId,
-                    user_id: row.user_id,
-                    asset_id: assetId,
-                    scene_index: scene.index,
-                    asset_url: assetUrl,
-                    review: visual,
-                  },
-                  { onConflict: "generation_id,asset_id" },
-                );
+              const { error: saveError } = await upsertAssetReview(db, {
+                generation_id: generationId,
+                user_id: row.user_id,
+                asset_id: assetId,
+                scene_index: scene.index,
+                asset_url: assetUrl,
+                review: visual,
+              });
               if (saveError)
                 throw new Error("Asset review persistence failed.");
             }
@@ -310,10 +300,7 @@ async function runGate(
     ];
   }
   report.status = reportStatus(report.checks);
-  const { error: writeError } = await db
-    .from("video_generations")
-    .update({ [columns[stage]]: report })
-    .eq("id", generationId);
+  const { error: writeError } = await updateVideoGeneration(db, generationId, { [columns[stage]]: report });
   if (writeError)
     throw new Error(
       "Could not persist quality review; refusing to lose audit evidence.",

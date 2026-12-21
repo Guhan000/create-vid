@@ -1,13 +1,10 @@
 import { buildYouTubeAuthUrl } from "@/lib/social/youtube";
-import { createClient } from "@/lib/supabase/server";
 import { randomBytes } from "crypto";
 import { NextResponse } from "next/server";
+import { getRequestAuth } from "@/lib/auth/session";
 
 export async function GET(): Promise<NextResponse> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { user } = await getRequestAuth();
   if (!user) {
     return NextResponse.redirect(new URL("/", process.env.NEXT_PUBLIC_APP_URL));
   }

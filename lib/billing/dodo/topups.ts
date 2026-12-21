@@ -1,6 +1,7 @@
 import "server-only";
 import type { Payment } from "dodopayments/resources/payments";
 import { createAdminClient } from "@/lib/supabase/admin";
+import * as billingDb from "@/lib/db/billing";
 import { TOPUP_MAX_UNITS, TOPUP_UNIT_CENTS, TOPUP_UNIT_CREDITS, type TopupState } from "../topup";
 import { trackTopupSucceeded } from "./analytics";
 import { dodoClient, dodoConfig, dodoTopupProduct, topupProductId } from "./config";
@@ -24,11 +25,11 @@ export function isTopupPayment(payment: Payment): boolean {
 
 /** Opens (or reuses) a hosted Dodo checkout for `quantity` x $50. The database
  * enforces eligibility (active subscription) and the rolling daily cap. */
-export async function createTopupCheckout(user: { id: string; email?: string }, quantity: number, retry = false): Promise<string> {
+export async function createTopupCheckout(user: { id: string; email?: string | null }, quantity: number, retry = false): Promise<string> {
   const config = dodoConfig(), client = dodoClient(), product = dodoTopupProduct(), db = createAdminClient();
   validateTopupProduct(await client.products.retrieve(product.productId), product.productId, product.unitAmount);
   const customerId = await customerForUser(user);
-  const { data: row, error } = await db.rpc("begin_topup_checkout", {
+  const { data: row, error } = await billingDb.beginTopupCheckout(db, {
     p_provider: config.provider, p_user_id: user.id, p_quantity: quantity,
   });
   // P0001 = a raise from begin_topup_checkout; those messages are written for users.
@@ -40,8 +41,7 @@ export async function createTopupCheckout(user: { id: string; email?: string }, 
       throw new TopupCheckoutError("Your top-up payment is being confirmed. Return to billing shortly.");
     }
     if (state.payment_status === "failed" || state.payment_status === "cancelled") {
-      await db.from("billing_topups").update({ status: "closed" })
-        .eq("id", row.id).eq("status", "pending").throwOnError();
+      await billingDb.closePendingTopup(db, row.id);
       if (retry) throw new TopupCheckoutError("Checkout state changed. Please try again.");
       return createTopupCheckout(user, quantity, true);
     }
@@ -61,12 +61,10 @@ export async function createTopupCheckout(user: { id: string; email?: string }, 
     }, { idempotencyKey: `topup:${row.id}` });
     if (!session.checkout_url) throw new Error("Dodo did not return a hosted checkout URL.");
     url = safeDodoUrl(session.checkout_url);
-    await db.from("billing_topups").update({ session_id: session.session_id, checkout_url: url })
-      .eq("id", row.id).throwOnError();
+    await billingDb.updateTopup(db, row.id, { session_id: session.session_id, checkout_url: url });
   } catch (createError) {
     // No session was stored, so nothing can be paid: free its share of the cap.
-    await db.from("billing_topups").update({ status: "closed" })
-      .eq("id", row.id).is("session_id", null).in("status", ["pending", "superseded"]);
+    await billingDb.closeTopupWithoutSession(db, row.id);
     throw createError;
   }
   return url;
@@ -80,18 +78,16 @@ export async function processTopupPayment(payment: Payment): Promise<void> {
   if (!productId) throw new Error("Top-up payment received but the top-up product is not configured; no credits granted.");
   const topupId = payment.metadata?.creatvid_topup_id;
   if (typeof topupId !== "string" || !UUID.test(topupId)) throw new Error("Top-up payment has no checkout reference; no credits granted.");
-  const { data: row, error } = await db.from("billing_topups")
-    .select("id,user_id,provider,quantity,amount_cents").eq("id", topupId).maybeSingle();
+  const { data: row, error } = await billingDb.getTopupForPayment(db, topupId);
   if (error) throw error;
   if (!row || row.provider !== provider) throw new Error("Unknown top-up checkout; no credits granted.");
-  const { data: customer, error: customerError } = await db.from("billing_customers").select("customer_id")
-    .eq("provider", provider).eq("user_id", row.user_id).maybeSingle();
+  const { data: customer, error: customerError } = await billingDb.getBillingCustomerId(db, provider, row.user_id);
   if (customerError) throw customerError;
   if (!customer) throw new Error("Top-up customer mapping is missing; no credits granted.");
   const verified = validateTopupPayment(payment, row, {
     productId, unitAmount: TOPUP_UNIT_CENTS, customerId: customer.customer_id, maxUnits: TOPUP_MAX_UNITS,
   });
-  const { data: result, error: grantError } = await db.rpc("grant_topup_credits", {
+  const { data: result, error: grantError } = await billingDb.grantTopupCredits(db, {
     p_provider: provider, p_payment_id: payment.payment_id, p_topup_id: row.id, p_user_id: row.user_id,
     p_quantity: verified.quantity, p_amount_cents: verified.amountCents,
   });
@@ -105,10 +101,7 @@ export async function processTopupPayment(payment: Payment): Promise<void> {
 export async function reconcileDodoTopups(userId: string): Promise<void> {
   if (!topupProductId()) return;
   const { provider } = dodoConfig(), db = createAdminClient(), client = dodoClient();
-  const { data: rows, error } = await db.from("billing_topups").select("id,session_id,status")
-    .eq("provider", provider).eq("user_id", userId).in("status", ["pending", "superseded"])
-    .not("session_id", "is", null).gte("created_at", new Date(Date.now() - RECONCILE_WINDOW_MS).toISOString())
-    .order("created_at", { ascending: false }).limit(5);
+  const { data: rows, error } = await billingDb.listRecentOpenTopups(db, provider, userId, new Date(Date.now() - RECONCILE_WINDOW_MS).toISOString());
   if (error) throw error;
   for (const row of rows) {
     if (!row.session_id) continue;
@@ -118,15 +111,14 @@ export async function reconcileDodoTopups(userId: string): Promise<void> {
       // A refunded payment is handled by the refund webhook, not granted here.
       if (payment.refund_status !== "full") await processTopupPayment(payment);
     } else if (state.payment_status === "failed" || state.payment_status === "cancelled") {
-      await db.from("billing_topups").update({ status: "closed" })
-        .eq("id", row.id).in("status", ["pending", "superseded"]).throwOnError();
+      await billingDb.closeOpenTopup(db, row.id);
     }
   }
 }
 
 /** Billing page read model: who may buy now and how much of the daily cap is left. */
 export async function getTopupState(userId: string): Promise<TopupState> {
-  const { data, error } = await createAdminClient().rpc("get_topup_state", { p_user_id: userId });
+  const { data, error } = await billingDb.getTopupState(createAdminClient(), { p_user_id: userId });
   if (error) throw new Error("Could not read top-up availability.");
   return data as TopupState;
 }

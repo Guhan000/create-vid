@@ -1,4 +1,5 @@
 import { createAdminClient } from "@/lib/supabase/admin";
+import { consumeToolRateLimits } from "@/lib/db/rate-limits";
 import type { ToolRateLimitBucket, ToolRateLimitResult } from "@/lib/types/database";
 
 // Rate limits for the public free tools that call an LLM (no sign-in, so the
@@ -47,7 +48,7 @@ export async function consumeToolRateLimit(tool: string, ip: string, limits: Too
     { key: `${tool}:day:${visitor}`, limit: limits.daily, window_seconds: DAY },
     { key: `${tool}:global`, limit: limits.globalDaily, window_seconds: DAY },
   ];
-  const { data, error } = await createAdminClient().rpc("consume_tool_rate_limits", { p_buckets: buckets });
+  const { data, error } = await consumeToolRateLimits(createAdminClient(), { p_buckets: buckets });
   if (error || !data) {
     throw new Error(`Rate limiter unavailable: ${error?.message ?? "empty response"}`);
   }

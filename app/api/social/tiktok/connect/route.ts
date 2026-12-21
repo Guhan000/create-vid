@@ -1,12 +1,11 @@
 import { isSocialPlatformEnabled } from "@/lib/social/platforms";
 import { buildTikTokAuthUrl } from "@/lib/social/tiktok";
-import { createClient } from "@/lib/supabase/server";
 import { randomBytes } from "crypto";
 import { NextResponse } from "next/server";
+import { getRequestAuth } from "@/lib/auth/session";
 
 export async function GET(): Promise<NextResponse> {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const { user } = await getRequestAuth();
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
   if (!user) return NextResponse.redirect(new URL("/", appUrl));
   if (!isSocialPlatformEnabled("tiktok", user.id)) {

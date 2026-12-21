@@ -3,9 +3,10 @@ import { uploadPublicImage } from "@/lib/r2/upload-public-image";
 import { checkReferenceImage, REFERENCE_MAX_BYTES } from "@/lib/references/image-check";
 import { buildReferenceKey } from "@/lib/references/keys";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createClient } from "@/lib/supabase/server";
+import { consumeToolRateLimits } from "@/lib/db/rate-limits";
 import { aiModesEnabledFor } from "@/lib/video-workflow/ai-modes";
 import { photoSizeIssues } from "@/lib/ugc-product/photo-rules";
+import { getRequestAuth } from "@/lib/auth/session";
 
 // Image uploads for AI Film references, AI Clip frames/references and UGC
 // product photos (`?purpose=product`). Signed-in users only (middleware returns
@@ -34,7 +35,7 @@ function sameOrigin(request: NextRequest): boolean {
 }
 
 async function consumeUploadLimit(userId: string): Promise<{ allowed: boolean; retryAfter: number }> {
-  const { data, error: rpcError } = await createAdminClient().rpc("consume_tool_rate_limits", {
+  const { data, error: rpcError } = await consumeToolRateLimits(createAdminClient(), {
     p_buckets: [
       { key: `references:burst:${userId}`, limit: BURST.limit, window_seconds: BURST.windowSeconds },
       { key: `references:day:${userId}`, limit: DAILY, window_seconds: 86_400 },
@@ -47,8 +48,7 @@ async function consumeUploadLimit(userId: string): Promise<{ allowed: boolean; r
 export async function POST(request: NextRequest): Promise<NextResponse> {
   if (!sameOrigin(request)) return error("Forbidden", 403);
 
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const { user } = await getRequestAuth();
   if (!user) return error("Sign in to upload images.", 401);
   const productPhoto = request.nextUrl.searchParams.get("purpose") === "product";
   if (!productPhoto && !aiModesEnabledFor(user.id)) return error("Image uploads aren't available on your account yet.", 403);

@@ -6,6 +6,7 @@
  */
 import { normalizeCaptionSettings, type CaptionSettings } from "@/lib/captions/styles";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { findOwnedVideoOfFamily } from "@/lib/db/video-generations";
 import type { VideoGenerationAspectId, VideoGenerationDuration } from "@/lib/types/database";
 import { isNarratedDuration } from "@/lib/video-generations/duration";
 import type { AiFilmReference, AiFilmSettings } from "./settings";
@@ -36,9 +37,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 export async function loadAiFilmPrefill(userId: string, sourceId: string | undefined, as: string | undefined): Promise<AiFilmPrefill | null> {
   if (!sourceId || !UUID.test(sourceId)) return null;
   const mode = as === "retry" ? "retry" : "episode";
-  const { data } = await createAdminClient().from("video_generations")
-    .select("id, status, title, prompt, duration_seconds, aspect, video_style, caption_style_id, caption_settings, ai_film_settings, ai_film_plan")
-    .eq("id", sourceId).eq("user_id", userId).eq("generator_family", "ai_film").maybeSingle();
+  const { data } = await findOwnedVideoOfFamily(createAdminClient(), sourceId, userId, "ai_film", ["id", "status", "title", "prompt", "duration_seconds", "aspect", "video_style", "caption_style_id", "caption_settings", "ai_film_settings", "ai_film_plan"]);
   if (!data) return null;
   if (mode === "episode" && data.status !== "completed") return null;
   const settings = normalizeAiFilmSettings(data.ai_film_settings);

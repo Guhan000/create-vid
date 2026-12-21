@@ -61,5 +61,34 @@
       "binding": "VIDEO_GENERATION_WORKFLOW",
       "class_name": "VideoGenerationWorkflow"
     }
-  ]
+  ],
+  // Cloudflare migration staging (docs/cf-migration/staging-runbook.md): a separate copy of this
+  // Worker for the staging app `creatvid-d1-dev`. Its steps go to the staging executor
+  // `creatvid-video-executor-d1-dev`, which uses the dev D1. Own Worker, workflow and capacity
+  // coordinator names, so it can never pick up production work. No URLs: the binding is used.
+  // Production (above) needs no change at the cutover: this Worker never touches the database.
+  // tests/cf-migration/prod-config.test.mjs keeps it in step with production.
+  "env": {
+    "d1-dev": {
+      "name": "creatvid-video-workflow-d1-dev",
+      "vars": {
+        "VIDEO_CAPACITY_MODE": "on",
+        "VIDEO_CAPACITY_VOICE_UNITS": "10",
+        "VIDEO_CAPACITY_TRANSCRIPTION_SLOTS": "15",
+        "VIDEO_CAPACITY_RENDER_UNITS": "800",
+        "VIDEO_CAPACITY_MEDIA_PER_MINUTE": "300"
+      },
+      "durable_objects": {
+        "bindings": [{ "name": "VIDEO_CAPACITY", "class_name": "VideoCapacityCoordinator" }]
+      },
+      "services": [{ "binding": "VIDEO_EXECUTOR", "service": "creatvid-video-executor-d1-dev" }],
+      "workflows": [
+        {
+          "name": "creatvid-video-generation-workflow-d1-dev",
+          "binding": "VIDEO_GENERATION_WORKFLOW",
+          "class_name": "VideoGenerationWorkflow"
+        }
+      ]
+    }
+  }
 }

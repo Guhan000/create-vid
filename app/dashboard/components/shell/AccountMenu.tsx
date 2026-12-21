@@ -33,10 +33,10 @@ export function AccountMenu({
   const planLabel = isSubscribed ? "Paid plan" : "Free plan";
 
   async function onLogout(): Promise<void> {
-    // Loaded on demand: the Supabase browser client (~200KB) is only needed to sign out,
+    // Loaded on demand: the auth client is only needed to sign out,
     // so it stays out of every dashboard page's first-load JavaScript.
-    const { createClient } = await import("@/lib/supabase/client");
-    await createClient().auth.signOut();
+    const { signOut } = await import("@/lib/auth/browser");
+    await signOut();
     router.push("/");
     router.refresh();
   }
