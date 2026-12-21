@@ -50,6 +50,17 @@ const nextConfig: NextConfig = {
         destination: "/videos",
         permanent: false,
       },
+      // Affiliate program (Affonso) closed 2026-12-21: its pages are gone.
+      {
+        source: "/affiliates",
+        destination: "/",
+        permanent: true,
+      },
+      {
+        source: "/dashboard/affiliate",
+        destination: "/dashboard",
+        permanent: true,
+      },
       {
         source: "/dashboard/create/moving-ai-video",
         destination: "/dashboard/create/faceless",

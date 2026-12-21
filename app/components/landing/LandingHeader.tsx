@@ -16,7 +16,6 @@ const nav = [
   { href: "/compare", label: "Compare" },
   { href: "/#pricing", label: "Pricing" },
   { href: "/#faq", label: "FAQ" },
-  { href: "/affiliates", label: "Affiliates" },
 ] as const;
 
 /** Sections that live under a nav item without sharing its path prefix. */

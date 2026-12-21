@@ -22,7 +22,7 @@ test.after(async () => {
   await d1.dispose();
 });
 
-const MODULES = ["affiliate", "assetReviews", "billing", "credits", "productReferences", "profiles", "rateLimits",
+const MODULES = ["assetReviews", "billing", "credits", "productReferences", "profiles", "rateLimits",
   "scheduledPosts", "socialAccounts", "videoGenerations", "videoJobs"];
 const TABLES = Object.keys(lib.d1.COLUMN_KINDS).sort();
 
@@ -379,21 +379,11 @@ scenario("billing tables: customers, subscriptions, checkouts, plan changes, ter
   await s.run("no reversal", (m, db) => b(m).findPaymentReversal(db, "dodo", "pay_none"));
 });
 
-scenario("profiles, referrals, asset reviews, provider jobs, products, rate limits", async (s) => {
+scenario("profiles, asset reviews, provider jobs, products, rate limits", async (s) => {
   await s.users(A, B);
   await s.seed("video_generations", [{ ...VIDEO, id: FIXED.v1, user_id: A, status: "running" }]);
   await s.run("profile", (m, db) => m.profiles.upsertProfile(db, { id: A, email: "new@example.com", full_name: "Ann", updated_at: s.at() }));
   await s.run("user: profile", (m, db) => m.profiles.upsertProfile(db, { id: A, full_name: "Me" }), { as: A });
-
-  const r = (m) => m.affiliate;
-  await s.run("referral", (m, db) => r(m).insertReferralIfMissing(db, { user_id: A, referral_id: "ref_1", source: "signup" }));
-  await s.run("referral again", (m, db) => r(m).insertReferralIfMissing(db, { user_id: A, referral_id: "ref_2", source: "checkout" }));
-  await s.run("referral bad id", (m, db) => r(m).insertReferralIfMissing(db, { user_id: B, referral_id: "bad id!", source: "signup" }));
-  await s.run("signup state", (m, db) => r(m).getReferralSignupState(db, A));
-  await s.run("signup reported", (m, db) => r(m).markReferralSignupReported(db, A, s.at(-MIN)));
-  await s.run("signup reported again", (m, db) => r(m).markReferralSignupReported(db, A, s.at()));
-  await s.run("referral id", (m, db) => r(m).getReferralId(db, A));
-  await s.run("referral id none", (m, db) => r(m).getReferralId(db, B));
 
   const ar = (m) => m.assetReviews;
   const review = (asset, scene, ok) => ({ generation_id: FIXED.v1, user_id: A, asset_id: asset, scene_index: scene, asset_url: `https://x/${asset}`, review: { version: 1, status: ok ? "approved" : "rejected" } });
