@@ -1,5 +1,6 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { updateSocialAccount } from "@/lib/db/social-accounts";
 import type { SocialAccountRow } from "@/lib/types/database";
 import { decryptSecret, encryptSecret } from "./encryption";
 
@@ -130,18 +131,18 @@ export async function getValidInstagramAccessToken(
     | { access_token?: string; expires_in?: number; error?: { message?: string } }
     | null;
   if (!response.ok || !data?.access_token) {
-    await createAdminClient().from("social_accounts").update({ status: "needs_reauth" }).eq("id", account.id);
+    await updateSocialAccount(createAdminClient(), account.id, { status: "needs_reauth" });
     throw new Error(data?.error?.message || "Instagram account needs reconnecting.");
   }
   const expiresAtIso = data.expires_in
     ? new Date(Date.now() + data.expires_in * 1000).toISOString()
     : null;
-  const { error } = await createAdminClient().from("social_accounts").update({
+  const { error } = await updateSocialAccount(createAdminClient(), account.id, {
     access_token_encrypted: encryptSecret(data.access_token),
     expires_at: expiresAtIso,
     status: "connected",
     last_verified_at: new Date().toISOString(),
-  }).eq("id", account.id);
+  });
   if (error) throw new Error(error.message);
   return data.access_token;
 }

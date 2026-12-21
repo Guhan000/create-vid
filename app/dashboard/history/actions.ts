@@ -4,9 +4,9 @@ import { startServerTimer } from "@/lib/perf/server-timing";
 import { createAiFilmGeneration } from "@/lib/ai-film/create";
 import { createAiClipGeneration } from "@/lib/ai-clip/create";
 import { normalizeAiFilmSettings } from "@/lib/ai-film/settings";
-import { createClient } from "@/lib/supabase/server";
 import { markGenerationFailed } from "@/lib/video-generations/persist";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { deleteOwnedFinishedVideoGeneration, getOwnedVideoGenerationFields, listVideoHistory } from "@/lib/db/video-generations";
 import type {
   VideoGenerationScene,
   VideoGenerationStatus,
@@ -42,6 +42,7 @@ import { normalizeCaptionSettings,
 import { getGameplayClipById } from "@/lib/gameplay/catalog";
 import type { VideoHistoryItem } from "./types";
 import { queueInfoFromRow } from "@/app/dashboard/components/shared/queue-status";
+import { getRequestAuth, getRequestUserId } from "@/lib/auth/session";
 
 /** Fields we need to render the history card. Keep in sync with VideoHistoryItem. */
 const HISTORY_SELECT = [
@@ -82,7 +83,7 @@ const HISTORY_SELECT = [
   "duration_seconds",
   "created_at",
   "completed_at",
-].join(", ");
+] as const;
 
 type HistoryRow = {
   id: string;
@@ -193,24 +194,16 @@ function toGenerationMode(videoType: VideoGenerationVideoTypeId | null): VideoGe
 
 export async function listMyVideoHistory(): Promise<VideoHistoryItem[]> {
   const timer = startServerTimer("history/list");
-  const supabase = await createClient();
   // Runs every few seconds while a video renders, so the session token is
   // verified locally instead of with an Auth server round trip. Row-level
   // security still limits the rows to auth.uid().
-  const userId = await timer.step("auth", () =>
-    supabase.auth.getClaims().then(({ data }) => data?.claims.sub, () => undefined),
-  );
+  const { supabase, userId } = await timer.step("auth", getRequestUserId);
   if (!userId) {
     return [];
   }
   timer.setUser(userId);
 
-  const { data, error } = await timer.step("query", () => supabase
-    .from("video_generations")
-    .select(HISTORY_SELECT)
-    .eq("user_id", userId)
-    .order("created_at", { ascending: false })
-    .limit(60));
+  const { data, error } = await timer.step("query", () => listVideoHistory(supabase, userId, HISTORY_SELECT));
 
   if (error || !data) {
     return [];
@@ -222,20 +215,11 @@ export async function listMyVideoHistory(): Promise<VideoHistoryItem[]> {
 export async function deleteVideoGeneration(
   id: string,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { user } = await getRequestAuth();
   if (!user) {
     return { ok: false, error: "You must be signed in." };
   }
-  const { data: deleted, error } = await createAdminClient()
-    .from("video_generations")
-    .delete()
-    .neq("status", "running")
-    .eq("id", id)
-    .eq("user_id", user.id)
-    .select("id");
+  const { data: deleted, error } = await deleteOwnedFinishedVideoGeneration(createAdminClient(), id, user.id);
   if (error) {
     return { ok: false, error: error.message };
   }
@@ -246,18 +230,12 @@ export async function deleteVideoGeneration(
 export async function retryVideoGeneration(
   id: string,
 ): Promise<{ ok: true; generationId: string } | { ok: false; error: string }> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { supabase, user } = await getRequestAuth();
   if (!user) {
     return { ok: false, error: "You must be signed in." };
   }
 
-  const { data, error } = await supabase
-    .from("video_generations")
-    .select(
-      [
+  const { data, error } = await getOwnedVideoGenerationFields(supabase, id, user.id, [
         "id",
         "user_id",
         "status",
@@ -296,11 +274,7 @@ export async function retryVideoGeneration(
         "stock_settings",
         "character_format",
         "story_settings",
-      ].join(", "),
-    )
-    .eq("id", id)
-    .eq("user_id", user.id)
-    .single();
+      ]);
 
   if (error || !data) {
     return { ok: false, error: "Could not find that generation." };
@@ -355,8 +329,7 @@ export async function retryVideoGeneration(
   // AI Film / AI Clip rows carry their own settings and never take the
   // narrated retry path below (it would rebuild them as a faceless video).
   if (source.generator_family === "ai_film") {
-    const { data: film } = await supabase.from("video_generations")
-      .select("ai_film_settings, caption_style_id, caption_settings, video_style").eq("id", id).eq("user_id", user.id).single();
+    const { data: film } = await getOwnedVideoGenerationFields(supabase, id, user.id, ["ai_film_settings", "caption_style_id", "caption_settings", "video_style"]);
     const settings = normalizeAiFilmSettings(film?.ai_film_settings);
     return createAiFilmGeneration(user.id, {
       prompt: source.prompt,
@@ -374,8 +347,7 @@ export async function retryVideoGeneration(
     });
   }
   if (source.generator_family === "ai_clip") {
-    const { data: clip } = await supabase.from("video_generations")
-      .select("ai_clip_settings").eq("id", id).eq("user_id", user.id).single();
+    const { data: clip } = await getOwnedVideoGenerationFields(supabase, id, user.id, ["ai_clip_settings"]);
     const settings = clip?.ai_clip_settings;
     if (!settings) return { ok: false, error: "This clip is missing its settings. Create it again from its page." };
     return createAiClipGeneration(user.id, {

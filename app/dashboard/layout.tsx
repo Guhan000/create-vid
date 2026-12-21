@@ -2,7 +2,7 @@ import { DashboardShell } from "./components/DashboardShell";
 import { BillingAccessBoundary } from "./components/BillingAccessBoundary";
 import { getCreditAccount, getBillingAccess } from "@/lib/billing/server";
 import { startServerTimer } from "@/lib/perf/server-timing";
-import { getRequestAuth } from "@/lib/supabase/server";
+import { getRequestAuth } from "@/lib/auth/session";
 import { resolvePipelineVersion } from "@/lib/video-workflow/pipeline-version";
 import { aiModesEnabledFor } from "@/lib/video-workflow/ai-modes";
 import type { Metadata } from "next";
@@ -24,11 +24,7 @@ export default async function DashboardLayout({
   timer.setUser(user?.id);
 
   const userEmail = user?.email ?? "-";
-  const metadata = (user?.user_metadata ?? {}) as Record<string, unknown>;
-  const userAvatarUrl =
-    [metadata.avatar_url, metadata.picture].find(
-      (value): value is string => typeof value === "string" && value.trim() !== "",
-    ) ?? null;
+  const userAvatarUrl = user?.avatarUrl ?? null;
   // Independent reads (billing access never reads credit_accounts), so they run together.
   const [account, access] = user
     ? await Promise.all([

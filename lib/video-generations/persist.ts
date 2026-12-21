@@ -10,6 +10,7 @@ import type { BackgroundMusicStepResult } from "@/lib/music/persist-background-m
 import type { SceneImageResult } from "@/lib/scene-images/persist-scene-image";
 import type { SceneVideoResult } from "@/lib/scene-videos/persist-scene-video";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { clearVideoGenerationQueue, getVideoGenerationFields, updateRunningVideoGeneration, updateVideoGeneration } from "@/lib/db/video-generations";
 import type {
   VideoGenerationQueueState,
   VideoGenerationScene,
@@ -63,9 +64,7 @@ export async function persistScriptResult(
 ): Promise<void> {
   await reviewScriptBeforeSynthesis(generationId, script);
   const supabase = createAdminClient();
-  const { error } = await supabase
-    .from("video_generations")
-    .update({
+  const { error } = await updateVideoGeneration(supabase, generationId, {
       title: script.title,
       ...(qaPolicy("script").mode === "off" ? { script_quality_report: null } : {}),
       full_voiceover_script: script.fullVoiceoverScript,
@@ -86,8 +85,7 @@ export async function persistScriptResult(
       ...(script.genre !== undefined ? { resolved_genre: script.genre } : {}),
       ...(script.recurringSubject !== undefined ? { recurring_subject: script.recurringSubject } : {}),
       current_step: nextStep,
-    })
-    .eq("id", generationId);
+    });
   if (error) {
     throw new Error(`Failed to persist script for ${generationId}: ${error.message}`);
   }
@@ -98,9 +96,7 @@ export async function persistVoiceResult(
   voice: VoiceoverStepResult,
 ): Promise<void> {
   const supabase = createAdminClient();
-  const { error } = await supabase
-    .from("video_generations")
-    .update({
+  const { error } = await updateVideoGeneration(supabase, generationId, {
       voice_id: voice.elevenLabsVoiceId,
       pre_render_quality_report: null,
       final_quality_report: null,
@@ -111,8 +107,7 @@ export async function persistVoiceResult(
       voice_audio_object_key: voice.audioObjectKey,
       voice_character_count: voice.characterCount,
       current_step: "transcribing",
-    })
-    .eq("id", generationId);
+    });
   if (error) {
     throw new Error(`Failed to persist voice for ${generationId}: ${error.message}`);
   }
@@ -124,23 +119,18 @@ export async function persistTranscriptResult(
   nextStep: "music" | "imaging" = "imaging",
 ): Promise<void> {
   const supabase = createAdminClient();
-  const { data: generation, error: readError } = await supabase.from("video_generations")
-    .select("scenes, production_plan, duration_seconds, narration_locale, generator_family")
-    .eq("id", generationId).single();
+  const { data: generation, error: readError } = await getVideoGenerationFields(supabase, generationId, ["scenes", "production_plan", "duration_seconds", "narration_locale", "generator_family"]);
   if (readError || !generation) throw new Error(`Failed to load timing inputs for ${generationId}.`);
   const persistedTranscript = transcriptFromStepResult(transcript);
   const timeline = generation.generator_family === "faceless" ? buildAudioTimeline({
     scenes: generation.scenes ?? [], transcript: persistedTranscript,
     plan: generation.production_plan, durationSeconds: narratedDuration(generation.duration_seconds), locale: generation.narration_locale,
   }) : null;
-  const { error } = await supabase
-    .from("video_generations")
-    .update({
+  const { error } = await updateVideoGeneration(supabase, generationId, {
       transcript: persistedTranscript,
       audio_timeline: timeline,
       current_step: nextStep,
-    })
-    .eq("id", generationId);
+    });
   if (error) {
     throw new Error(
       `Failed to persist transcript for ${generationId}: ${error.message}`,
@@ -153,10 +143,7 @@ export async function persistFinalCaptionTranscript(
   generationId: string,
   transcript: TranscriptionStepResult,
 ): Promise<void> {
-  const { error } = await createAdminClient()
-    .from("video_generations")
-    .update({ transcript: transcriptFromStepResult(transcript) })
-    .eq("id", generationId);
+  const { error } = await updateVideoGeneration(createAdminClient(), generationId, { transcript: transcriptFromStepResult(transcript) });
   if (error) throw new Error(`Failed to persist final caption transcript for ${generationId}: ${error.message}`);
 }
 
@@ -165,9 +152,7 @@ export async function persistMusicResult(
   music: BackgroundMusicStepResult | null,
 ): Promise<void> {
   const supabase = createAdminClient();
-  const { error } = await supabase
-    .from("video_generations")
-    .update({
+  const { error } = await updateVideoGeneration(supabase, generationId, {
       music_track_id: music?.trackId ?? null,
       music_audio_url: music?.audioUrl ?? null,
       music_audio_object_key: music?.audioObjectKey ?? null,
@@ -175,8 +160,7 @@ export async function persistMusicResult(
       music_duration_secs: music?.durationSeconds ?? null,
       music_generation: music?.generation ?? null,
       current_step: "imaging",
-    })
-    .eq("id", generationId);
+    });
   if (error) {
     throw new Error(`Failed to persist music for ${generationId}: ${error.message}`);
   }
@@ -274,13 +258,10 @@ export async function persistImagesAndStartVideoing(
   const scenes = scenesFromVisualResults(script, images);
 
   const supabase = createAdminClient();
-  const { error } = await supabase
-    .from("video_generations")
-    .update({
+  const { error } = await updateVideoGeneration(supabase, generationId, {
       scenes,
       current_step: "videoing",
-    })
-    .eq("id", generationId);
+    });
   if (error) {
     throw new Error(
       `Failed to persist images for ${generationId}: ${error.message}`,
@@ -298,14 +279,11 @@ export async function persistImagesAndStartRendering(
   const scenes = scenesFromVisualResults(script, images, videos);
 
   const supabase = createAdminClient();
-  const { error } = await supabase
-    .from("video_generations")
-    .update({
+  const { error } = await updateVideoGeneration(supabase, generationId, {
       scenes,
       full_voiceover_script: script.fullVoiceoverScript,
       current_step: "rendering",
-    })
-    .eq("id", generationId);
+    });
   if (error) {
     throw new Error(
       `Failed to persist scenes for ${generationId}: ${error.message}`,
@@ -333,14 +311,11 @@ export async function persistAvatarVideoAndStartRendering(
   ];
 
   const supabase = createAdminClient();
-  const { error } = await supabase
-    .from("video_generations")
-    .update({
+  const { error } = await updateVideoGeneration(supabase, generationId, {
       scenes,
       full_voiceover_script: script.fullVoiceoverScript,
       current_step: "rendering",
-    })
-    .eq("id", generationId);
+    });
   if (error) {
     throw new Error(
       `Failed to persist avatar scene for ${generationId}: ${error.message}`,
@@ -371,13 +346,10 @@ export async function persistGameplayVideoAndStartRendering(
   ];
 
   const supabase = createAdminClient();
-  const { error } = await supabase
-    .from("video_generations")
-    .update({
+  const { error } = await updateVideoGeneration(supabase, generationId, {
       scenes,
       current_step: "rendering",
-    })
-    .eq("id", generationId);
+    });
   if (error) {
     throw new Error(
       `Failed to persist gameplay scene for ${generationId}: ${error.message}`,
@@ -391,15 +363,12 @@ export async function persistRenderHandle(
   handle: LambdaRenderHandle,
 ): Promise<void> {
   const supabase = createAdminClient();
-  const { error } = await supabase
-    .from("video_generations")
-    .update({
+  const { error } = await updateVideoGeneration(supabase, generationId, {
       lambda_render_id: handle.renderId,
       lambda_bucket_name: handle.bucketName,
       lambda_function_name: handle.functionName,
       lambda_region: handle.region,
-    })
-    .eq("id", generationId);
+    });
   if (error) {
     throw new Error(
       `Failed to persist Lambda render handle for ${generationId}: ${error.message}`,
@@ -414,9 +383,7 @@ export async function persistVideoAndComplete(
 ): Promise<void> {
   await reviewBeforeComplete(generationId, result);
   const supabase = createAdminClient();
-  const { error } = await supabase
-    .from("video_generations")
-    .update({
+  const { error } = await updateVideoGeneration(supabase, generationId, {
       video_url: result.outputUrl,
       ...(qaPolicy("final").mode === "off" ? { final_quality_report: null } : {}),
       audio_mastering: result.mastering ?? null,
@@ -428,8 +395,7 @@ export async function persistVideoAndComplete(
       status: "completed",
       current_step: null,
       completed_at: new Date().toISOString(),
-    })
-    .eq("id", generationId);
+    });
   if (error) {
     throw new Error(
       `Failed to persist final video for ${generationId}: ${error.message}`,
@@ -446,14 +412,11 @@ export async function markGenerationFailed(
   // Creators see a plain-language reason; the raw provider text stays in logs.
   console.error("Video generation failed", { generationId, error: errorMessage.slice(0, 4000) });
   const supabase = createAdminClient();
-  const { error } = await supabase
-    .from("video_generations")
-    .update({
+  const { error } = await updateVideoGeneration(supabase, generationId, {
       status: "failed",
       current_step: null,
       error_message: userFacingFailureMessage(errorMessage).slice(0, 2000),
-    })
-    .eq("id", generationId);
+    });
   if (error) {
     throw new Error(
       `Failed to mark generation ${generationId} as failed: ${error.message}`,
@@ -476,11 +439,7 @@ export async function persistQueueState(
   queuedAt: string,
 ): Promise<void> {
   const supabase = createAdminClient();
-  const { error } = await supabase
-    .from("video_generations")
-    .update({ queue_state: state, queued_at: queuedAt })
-    .eq("id", generationId)
-    .eq("status", "running");
+  const { error } = await updateRunningVideoGeneration(supabase, generationId, { queue_state: state, queued_at: queuedAt });
   if (error) {
     throw new Error(`Failed to persist queue state for ${generationId}: ${error.message}`);
   }
@@ -489,11 +448,7 @@ export async function persistQueueState(
 /** Capacity queue: the generation got its slot (or left the queue); clear the wait. */
 export async function clearQueueState(generationId: string): Promise<void> {
   const supabase = createAdminClient();
-  const { error } = await supabase
-    .from("video_generations")
-    .update({ queue_state: null, queued_at: null })
-    .eq("id", generationId)
-    .not("queued_at", "is", null);
+  const { error } = await clearVideoGenerationQueue(supabase, generationId);
   if (error) {
     throw new Error(`Failed to clear queue state for ${generationId}: ${error.message}`);
   }
@@ -509,18 +464,11 @@ export async function saveGenerationProduct(
   patch: GenerationProductPatch,
 ): Promise<GenerationProductReference> {
   const supabase = createAdminClient();
-  const { data, error } = await supabase
-    .from("video_generations")
-    .select("product_reference")
-    .eq("id", generationId)
-    .single();
+  const { data, error } = await getVideoGenerationFields(supabase, generationId, ["product_reference"]);
   if (error || !data) throw new Error(`Failed to read product state for ${generationId}: ${error?.message ?? "no row"}`);
   if (!data.product_reference) throw new Error(`Generation ${generationId} has no product reference.`);
   const next = mergeGenerationProduct(data.product_reference, patch);
-  const { error: updateError } = await supabase
-    .from("video_generations")
-    .update({ product_reference: next })
-    .eq("id", generationId);
+  const { error: updateError } = await updateVideoGeneration(supabase, generationId, { product_reference: next });
   if (updateError) throw new Error(`Failed to save product state for ${generationId}: ${updateError.message}`);
   return next;
 }

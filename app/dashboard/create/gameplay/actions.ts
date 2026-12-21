@@ -35,10 +35,10 @@ import {
   normalizeMusicSettings,
   type MusicSettings,
 } from "@/lib/music/catalog";
-import { createClient } from "@/lib/supabase/server";
 import { markGenerationFailed } from "@/lib/video-generations/persist";
 import { DEFAULT_STOCK_SETTINGS } from "@/lib/stock-video/types";
 import { MAX_VIDEO_PROMPT_LENGTH } from "@/lib/video-script/limits";
+import { getRequestAuth } from "@/lib/auth/session";
 
 const DURATION_IDS = new Set<DurationSecondsId>(
   DURATION_OPTIONS.map((option) => option.id),
@@ -144,10 +144,7 @@ export async function requestGameplayVideoGeneration(input: {
     input.captionSettings ?? DEFAULT_CAPTION_SETTINGS,
   );
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { user } = await getRequestAuth();
   if (!user) {
     return { ok: false, error: "You must be signed in." };
   }

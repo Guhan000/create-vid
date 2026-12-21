@@ -2,7 +2,7 @@ import { EmptyState } from "@/app/components/ui/EmptyState";
 import { ButtonLink } from "@/app/components/ui/Button";
 import { AiClipForm } from "@/app/dashboard/components/ai-clip/AiClipForm";
 import { loadAiClipPrefill } from "@/lib/ai-clip/prefill";
-import { getRequestAuth } from "@/lib/supabase/server";
+import { getRequestAuth } from "@/lib/auth/session";
 import { aiModesEnabledFor } from "@/lib/video-workflow/ai-modes";
 import { Film } from "lucide-react";
 

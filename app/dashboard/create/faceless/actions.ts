@@ -40,10 +40,10 @@ import {
   type MusicSettings,
 } from "@/lib/music/catalog";
 import { DEFAULT_STOCK_SETTINGS } from "@/lib/stock-video/types";
-import { createClient } from "@/lib/supabase/server";
 import { markGenerationFailed } from "@/lib/video-generations/persist";
 import { MAX_VIDEO_PROMPT_LENGTH } from "@/lib/video-script/limits";
 import { normalizeVideoStyleId } from "@/lib/video-styles/catalog";
+import { getRequestAuth } from "@/lib/auth/session";
 
 const VIDEO_TYPE_IDS = new Set<VideoTypeId>(["moving", "full_ai", "stock"]);
 const DURATION_IDS = new Set<DurationSecondsId>([30, 60, 90]);
@@ -173,10 +173,7 @@ export async function requestFacelessVideoGeneration(input: {
     return { ok: false, error: "Invalid image transform preset." };
   }
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { user } = await getRequestAuth();
   if (!user) {
     return { ok: false, error: "You must be signed in." };
   }

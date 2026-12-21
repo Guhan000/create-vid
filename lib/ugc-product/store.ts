@@ -10,6 +10,7 @@ import { getR2S3Client } from "@/lib/r2/client";
 import { publicObjectUrl } from "@/lib/r2/public-url";
 import { readImageHeader } from "@/lib/references/image-check";
 import { createAdminClient } from "@/lib/supabase/admin";
+import * as productsDb from "@/lib/db/product-references";
 import type { ProductReferenceRow } from "@/lib/types/database";
 import { analysisIssues, hasBlockingIssue, mergeIssues, suggestInteraction } from "./photo-rules";
 import type { ProductAnalysis, ProductInteraction, ProductIssue, ProductReferenceStatus, ProductReferenceView } from "./types";
@@ -41,26 +42,21 @@ export async function readStoredImageSize(objectKey: string): Promise<{ width: n
   return info && info.width > 0 && info.height > 0 ? { width: info.width, height: info.height } : null;
 }
 
-const COLUMNS = "id, user_id, object_key, angle_object_keys, name, interaction, analysis, analysis_model, status, created_at, last_used_at";
-
 export async function findOwnProductByObjectKey(userId: string, objectKey: string): Promise<ProductReferenceRow | null> {
-  const { data, error } = await createAdminClient().from("product_references").select(COLUMNS)
-    .eq("user_id", userId).eq("object_key", objectKey).maybeSingle();
+  const { data, error } = await productsDb.findProductByObjectKey(createAdminClient(), userId, objectKey);
   if (error) throw new Error(`Could not read product: ${error.message}`);
   return (data as ProductReferenceRow | null) ?? null;
 }
 
 export async function getOwnProductReference(userId: string, id: string): Promise<ProductReferenceRow | null> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
-  const { data, error } = await createAdminClient().from("product_references").select(COLUMNS)
-    .eq("user_id", userId).eq("id", id).maybeSingle();
+  const { data, error } = await productsDb.findProduct(createAdminClient(), userId, id);
   if (error) throw new Error(`Could not read product: ${error.message}`);
   return (data as ProductReferenceRow | null) ?? null;
 }
 
 export async function listRecentProductReferences(userId: string, limit = 12): Promise<ProductReferenceRow[]> {
-  const { data, error } = await createAdminClient().from("product_references").select(COLUMNS)
-    .eq("user_id", userId).order("last_used_at", { ascending: false }).limit(Math.min(50, Math.max(1, limit)));
+  const { data, error } = await productsDb.listRecentProducts(createAdminClient(), userId, limit);
   if (error) throw new Error(`Could not list products: ${error.message}`);
   return (data as ProductReferenceRow[] | null) ?? [];
 }
@@ -75,7 +71,7 @@ export async function upsertProductReference(params: {
   analysisModel: string | null;
   status: ProductReferenceStatus;
 }): Promise<ProductReferenceRow> {
-  const { data, error } = await createAdminClient().from("product_references").upsert({
+  const { data, error } = await productsDb.upsertProduct(createAdminClient(), {
     user_id: params.userId,
     object_key: params.objectKey,
     angle_object_keys: params.angleKeys,
@@ -84,15 +80,14 @@ export async function upsertProductReference(params: {
     analysis_model: params.analysisModel,
     status: params.status,
     last_used_at: new Date().toISOString(),
-  }, { onConflict: "user_id,object_key" }).select(COLUMNS).single();
+  });
   if (error || !data) throw new Error(`Could not save product: ${error?.message ?? "no row"}`);
   return data as ProductReferenceRow;
 }
 
 /** Remember the user's pose/name choice and bump it to the top of "recent". */
 export async function touchProductReference(userId: string, id: string, patch: { name?: string | null; interaction?: ProductInteraction | null } = {}): Promise<void> {
-  const { error } = await createAdminClient().from("product_references")
-    .update({ ...patch, last_used_at: new Date().toISOString() }).eq("user_id", userId).eq("id", id);
+  const { error } = await productsDb.updateProduct(createAdminClient(), userId, id, { ...patch, last_used_at: new Date().toISOString() });
   if (error) throw new Error(`Could not update product: ${error.message}`);
 }
 

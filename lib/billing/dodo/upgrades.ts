@@ -2,6 +2,7 @@ import "server-only";
 import type { Payment } from "dodopayments/resources/payments";
 import type { Subscription } from "dodopayments/resources/subscriptions";
 import { createAdminClient } from "@/lib/supabase/admin";
+import * as billingDb from "@/lib/db/billing";
 import { type BillingInterval, type BillingPlanId } from "../credits";
 import { upgradeOffer } from "../upgrade-policy";
 import { dodoClient, dodoConfig, dodoProduct, dodoProducts } from "./config";
@@ -13,16 +14,13 @@ export class UpgradeError extends Error {}
 
 export async function createUpgradeCheckout(userId: string, planId: BillingPlanId, interval: BillingInterval) {
   const { provider } = dodoConfig(), db = createAdminClient(), client = dodoClient();
-  const { data: rows, error } = await db.from("billing_subscriptions").select("subscription_id")
-    .eq("provider", provider).eq("user_id", userId).not("status", "in", "(cancelled,expired,failed)");
+  const { data: rows, error } = await billingDb.listOpenSubscriptionIds(db, provider, userId);
   if (error) throw error;
   if (rows.length !== 1) throw new UpgradeError("Open Manage billing to review your subscription before upgrading.");
   const { subscription } = await retrieveSubscription(rows[0].subscription_id);
   // Resume the existing request before comparing provider tiers: the provider
   // can already show the new tier while its payment webhook is still processing.
-  const { data: pending, error: pendingError } = await db.from("billing_plan_changes").select("*")
-    .eq("provider", provider).eq("subscription_id", subscription.subscription_id).eq("user_id", userId)
-    .eq("status", "pending").maybeSingle();
+  const { data: pending, error: pendingError } = await billingDb.getPendingPlanChangeForSubscription(db, provider, subscription.subscription_id, userId);
   if (pendingError) throw pendingError;
   if (pending) {
     if (pending.to_plan_id !== planId || pending.billing_interval !== interval) {
@@ -33,7 +31,7 @@ export async function createUpgradeCheckout(userId: string, planId: BillingPlanI
       if (payment.status === "succeeded") return `${dodoConfig().origin}/dashboard/billing?billing=confirming&upgrade=${planId}`;
       if (Date.parse(pending.expires_at) <= Date.now()) {
         if (payment.status === "failed" || payment.status === "cancelled") {
-          await db.from("billing_plan_changes").update({ status: "closed" }).eq("id", pending.id).eq("status", "pending").throwOnError();
+          await billingDb.closePendingPlanChange(db, pending.id);
         }
         throw new UpgradeError("This upgrade payment expired. Refresh billing and try again, or review it in Manage billing.");
       }
@@ -54,7 +52,7 @@ export async function createUpgradeCheckout(userId: string, planId: BillingPlanI
     throw new UpgradeError("This subscription needs billing support before it can be upgraded.");
   }
   validateProduct(await client.products.retrieve(mapping.productId), mapping);
-  const { data: request, error: beginError } = await db.rpc("begin_subscription_upgrade", {
+  const { data: request, error: beginError } = await billingDb.beginSubscriptionUpgrade(db, {
     p_provider: provider, p_subscription_id: subscription.subscription_id, p_user_id: userId,
     p_plan_id: planId, p_interval: interval, p_product_id: mapping.productId,
   });
@@ -65,7 +63,7 @@ export async function createUpgradeCheckout(userId: string, planId: BillingPlanI
     if (payment.status === "succeeded") return `${dodoConfig().origin}/dashboard/billing?billing=confirming&upgrade=${planId}`;
     if (Date.parse(request.expires_at) <= Date.now()) {
       if (payment.status === "failed" || payment.status === "cancelled") {
-        await db.from("billing_plan_changes").update({ status: "closed" }).eq("id", request.id).eq("status", "pending").throwOnError();
+        await billingDb.closePendingPlanChange(db, request.id);
       }
       throw new UpgradeError("This upgrade payment expired. Refresh billing and try again, or review it in Manage billing.");
     }
@@ -84,15 +82,14 @@ export async function createUpgradeCheckout(userId: string, planId: BillingPlanI
     // A definitive validation rejection cannot have charged the customer. A timeout
     // stays pending and retries with the SAME idempotency key.
     if (cause && typeof cause === "object" && "status" in cause && [400, 401, 403, 404, 422].includes(Number(cause.status))) {
-      await db.from("billing_plan_changes").update({ status: "closed" }).eq("id", request.id).eq("status", "pending").throwOnError();
+      await billingDb.closePendingPlanChange(db, request.id);
     }
     throw cause;
   }
   if (!change.payment_id || !change.payment_link) throw new Error("Dodo did not return an upgrade payment link. Reconciliation required.");
   const url = safeDodoUrl(change.payment_link);
   const expires = change.expires_on && Date.parse(change.expires_on) < Date.parse(request.expires_at) ? change.expires_on : request.expires_at;
-  await db.from("billing_plan_changes").update({ payment_id: change.payment_id, payment_url: url, expires_at: expires })
-    .eq("id", request.id).throwOnError();
+  await billingDb.updatePlanChange(db, request.id, { payment_id: change.payment_id, payment_url: url, expires_at: expires });
   return url;
 }
 
@@ -100,22 +97,21 @@ export async function applyUpgradePayment(payment: Payment, subscription: Subscr
   const requestId = payment.metadata?.creatvid_upgrade_id;
   if (typeof requestId !== "string") return false;
   const db = createAdminClient(), { provider } = dodoConfig();
-  const { data: request, error } = await db.from("billing_plan_changes").select("*").eq("id", requestId).eq("provider", provider).single();
+  const { data: request, error } = await billingDb.getPlanChange(db, requestId, provider);
   if (error) throw error;
   const mapping = dodoProduct(request.to_plan_id as BillingPlanId, request.billing_interval);
   validateUpgradePayment(payment, subscription, request, mapping, userId);
   if (request.status === "applied") return true;
-  const { data: term, error: termError } = await db.from("billing_paid_terms").select("*").eq("id", request.term_id).single();
+  const { data: term, error: termError } = await billingDb.getPaidTerm(db, request.term_id);
   if (termError) throw termError;
   if (term.revoked_at || Date.parse(term.ends_at) <= Date.now()) throw new Error("Upgrade arrived outside its paid term; reconciliation required.");
-  const { data: reversed, error: reversalError } = await db.from("billing_payment_reversals").select("payment_id")
-    .eq("provider", provider).eq("payment_id", payment.payment_id).maybeSingle();
+  const { data: reversed, error: reversalError } = await billingDb.findPaymentReversal(db, provider, payment.payment_id);
   if (reversalError) throw reversalError;
   if (reversed) throw new Error("Upgrade payment was reversed.");
   // Bind before granting so a simultaneous refund can find its funded term.
-  await db.from("billing_plan_changes").update({ payment_id: payment.payment_id }).eq("id", request.id).throwOnError();
+  await billingDb.updatePlanChange(db, request.id, { payment_id: payment.payment_id });
   // Follow the provider's native cycle. Never PATCH a paid renewal date back.
-  const { error: applyError } = await db.rpc("apply_native_subscription_upgrade", {
+  const { error: applyError } = await billingDb.applyNativeSubscriptionUpgrade(db, {
     p_request_id: request.id, p_payment_id: payment.payment_id, p_amount: payment.total_amount - (payment.tax ?? 0),
     p_starts_at: subscription.previous_billing_date, p_ends_at: subscription.next_billing_date,
   });

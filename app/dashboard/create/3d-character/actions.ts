@@ -30,7 +30,6 @@ import {
   normalizeMusicSettings,
   type MusicSettings,
 } from "@/lib/music/catalog";
-import { createClient } from "@/lib/supabase/server";
 import { markGenerationFailed } from "@/lib/video-generations/persist";
 import { DEFAULT_STOCK_SETTINGS } from "@/lib/stock-video/types";
 import { MAX_VIDEO_PROMPT_LENGTH } from "@/lib/video-script/limits";
@@ -41,6 +40,7 @@ import {
   type CharacterFormat,
   type StorySettings,
 } from "@/lib/character-story/settings";
+import { getRequestAuth } from "@/lib/auth/session";
 
 
 export type TalkingCharacterQualityId = "high" | "ultra_high";
@@ -160,10 +160,7 @@ export async function requestTalkingCharacterVideoGeneration(input: {
     input.captionSettings ?? DEFAULT_CAPTION_SETTINGS,
   );
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { user } = await getRequestAuth();
   if (!user) {
     return { ok: false, error: "You must be signed in." };
   }

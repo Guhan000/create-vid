@@ -8,7 +8,9 @@ import { getValidTikTokAccessToken, queryTikTokCreatorInfo, revokeTikTokConnecti
 import { revokeYouTubeConnection } from "@/lib/social/youtube";
 import { revokeXConnection } from "@/lib/social/x";
 import { startServerTimer } from "@/lib/perf/server-timing";
-import { createClient } from "@/lib/supabase/server";
+import * as scheduleDb from "@/lib/db/scheduled-posts";
+import * as socialAccountsDb from "@/lib/db/social-accounts";
+import * as videosDb from "@/lib/db/video-generations";
 import { canonicalTimeZone } from "@/lib/time/zone";
 import type {
   FacebookTargetSettings, InstagramTargetSettings, Json, ScheduledPostStatus, ScheduledPostTargetStatus,
@@ -17,11 +19,10 @@ import type {
   YouTubePrivacyStatus, YouTubeTargetSettings,
 } from "@/lib/types/database";
 import { revalidatePath } from "next/cache";
+import { getRequestAuth, getRequestDb } from "@/lib/auth/session";
 
 export type { TikTokCreatorInfo } from "@/lib/social/tiktok";
 
-const SCHEDULE_SELECT = "id, video_generation_id, title, description, scheduled_at, timezone, youtube_privacy_status, status, error_message, published_at, created_at";
-const VIDEO_SELECT = "id, title, prompt, video_url, video_duration_secs, aspect, scenes, created_at, completed_at";
 
 type VideoRow = {
   id: string; title: string | null; prompt: string; video_url: string | null;
@@ -94,20 +95,14 @@ function toVideo(row: VideoRow): SchedulableVideo | null {
 
 export async function getSchedulePageData(): Promise<SchedulePageData> {
   const timer = startServerTimer("schedule/data");
-  const supabase = await createClient();
-  const { data: { user } } = await timer.step("auth", () => supabase.auth.getUser());
+  const { supabase, user } = await timer.step("auth", getRequestAuth);
   if (!user) return { accounts: [], availability: socialPlatformAvailability(), videos: [], scheduledPosts: [] };
   timer.setUser(user.id);
   const [accountsResult, videosResult, postsResult, targetsResult] = await timer.step("queries", () => Promise.all([
-    supabase.from("social_accounts").select("id, platform, platform_account_id, display_name, status, scopes, metadata, created_at")
-      .eq("user_id", user.id).order("created_at", { ascending: false }),
-    supabase.from("video_generations").select(VIDEO_SELECT).eq("user_id", user.id).eq("status", "completed")
-      .not("video_url", "is", null).order("completed_at", { ascending: false }).limit(50),
-    supabase.from("scheduled_posts").select(SCHEDULE_SELECT).eq("user_id", user.id)
-      .order("scheduled_at", { ascending: true }).limit(80),
-    supabase.from("scheduled_post_targets")
-      .select("id, scheduled_post_id, platform, social_account_id, status, external_post_id, external_url, error_message, settings, published_at, attempt_count")
-      .eq("user_id", user.id),
+    socialAccountsDb.listSocialAccounts(supabase, user.id),
+    videosDb.listSchedulableVideos(supabase, user.id),
+    scheduleDb.listScheduledPosts(supabase, user.id),
+    scheduleDb.listScheduledTargets(supabase, user.id),
   ]));
   const accounts = (accountsResult.data ?? []).map((account) => {
     const metadata = asRecord(account.metadata);
@@ -137,16 +132,14 @@ export async function getSchedulePageData(): Promise<SchedulePageData> {
 }
 
 async function recomputePost(postId: string): Promise<void> {
-  const supabase = await createClient();
-  await supabase.rpc("recompute_scheduled_post_status", { p_scheduled_post_id: postId });
+  const supabase = await getRequestDb();
+  await scheduleDb.recomputeScheduledPostStatus(supabase, { p_scheduled_post_id: postId });
 }
 
 export async function disconnectSocialAccount(accountId: string, platform: SocialPlatformId): Promise<{ ok: true } | { ok: false; error: string }> {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const { supabase, user } = await getRequestAuth();
   if (!user) return { ok: false, error: "You must be signed in." };
-  const { data, error: lookupError } = await supabase.from("social_accounts").select("*")
-    .eq("id", accountId).eq("user_id", user.id).eq("platform", platform).maybeSingle();
+  const { data, error: lookupError } = await socialAccountsDb.getOwnedSocialAccount(supabase, accountId, user.id, platform);
   if (lookupError) return { ok: false, error: lookupError.message };
   if (!data) return { ok: false, error: "Connected account was not found." };
   try {
@@ -154,9 +147,7 @@ export async function disconnectSocialAccount(accountId: string, platform: Socia
     if (platform === "youtube") await revokeYouTubeConnection(account);
     if (platform === "instagram") await revokeInstagramConnection(account);
     if (platform === "facebook") {
-      const { count, error: countError } = await supabase.from("social_accounts")
-        .select("id", { count: "exact", head: true })
-        .eq("user_id", user.id).eq("platform", "facebook").neq("id", accountId);
+      const { count, error: countError } = await socialAccountsDb.countOtherSocialAccounts(supabase, user.id, "facebook", accountId);
       if (countError) throw new Error(countError.message);
       if ((count ?? 0) === 0) await revokeFacebookConnection(account);
     }
@@ -166,19 +157,13 @@ export async function disconnectSocialAccount(accountId: string, platform: Socia
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : "Could not revoke access." };
   }
-  const { data: affected } = await supabase.from("scheduled_post_targets").select("scheduled_post_id")
-    .eq("social_account_id", accountId).eq("user_id", user.id);
-  const { error: cancelError } = await supabase.from("scheduled_post_targets")
-    .update({ status: "cancelled", error_message: null })
-    .eq("social_account_id", accountId).eq("user_id", user.id)
-    .in("status", ["pending", "queued", "scheduled", "failed"]);
+  const { data: affected } = await scheduleDb.listPostIdsForAccount(supabase, accountId, user.id);
+  const { error: cancelError } = await scheduleDb.cancelTargetsForAccount(supabase, accountId, user.id);
   if (cancelError) return { ok: false, error: cancelError.message };
-  const { error: clearError } = await supabase.from("scheduled_post_targets")
-    .update({ social_account_id: null, external_post_id: null, external_url: null, metadata: {} })
-    .eq("social_account_id", accountId).eq("user_id", user.id);
+  const { error: clearError } = await scheduleDb.detachTargetsFromAccount(supabase, accountId, user.id,
+    { social_account_id: null, external_post_id: null, external_url: null, metadata: {} });
   if (clearError) return { ok: false, error: clearError.message };
-  const { error: deleteError } = await supabase.from("social_accounts").delete()
-    .eq("id", accountId).eq("user_id", user.id).eq("platform", platform);
+  const { error: deleteError } = await socialAccountsDb.deleteOwnedSocialAccount(supabase, accountId, user.id, platform);
   if (deleteError) return { ok: false, error: deleteError.message };
   await Promise.all(Array.from(new Set((affected ?? []).map((row) => row.scheduled_post_id))).map(recomputePost));
   revalidatePath("/dashboard/schedule-post");
@@ -186,12 +171,9 @@ export async function disconnectSocialAccount(accountId: string, platform: Socia
 }
 
 export async function cancelScheduledPost(postId: string): Promise<{ ok: true } | { ok: false; error: string }> {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const { supabase, user } = await getRequestAuth();
   if (!user) return { ok: false, error: "You must be signed in." };
-  const { error } = await supabase.from("scheduled_post_targets").update({ status: "cancelled", error_message: null })
-    .eq("scheduled_post_id", postId).eq("user_id", user.id)
-    .in("status", ["pending", "queued", "scheduled", "failed"]);
+  const { error } = await scheduleDb.cancelTargetsForPost(supabase, postId, user.id);
   if (error) return { ok: false, error: error.message };
   await recomputePost(postId);
   revalidatePath("/dashboard/schedule-post");
@@ -199,12 +181,9 @@ export async function cancelScheduledPost(postId: string): Promise<{ ok: true } 
 }
 
 export async function retryScheduledTarget(targetId: string): Promise<{ ok: true } | { ok: false; error: string }> {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const { supabase, user } = await getRequestAuth();
   if (!user) return { ok: false, error: "You must be signed in." };
-  const { data, error } = await supabase.from("scheduled_post_targets")
-    .update({ status: "pending", error_message: null }).eq("id", targetId).eq("user_id", user.id).eq("status", "failed")
-    .select("scheduled_post_id").maybeSingle();
+  const { data, error } = await scheduleDb.retryFailedTarget(supabase, targetId, user.id);
   if (error || !data) return { ok: false, error: error?.message || "Failed target was not found." };
   await recomputePost(data.scheduled_post_id);
   revalidatePath("/dashboard/schedule-post");
@@ -212,12 +191,10 @@ export async function retryScheduledTarget(targetId: string): Promise<{ ok: true
 }
 
 export async function getTikTokPostingOptions(accountId: string): Promise<{ ok: true; data: TikTokCreatorInfo } | { ok: false; error: string }> {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const { supabase, user } = await getRequestAuth();
   if (!user) return { ok: false, error: "You must be signed in." };
   if (!isSocialPlatformEnabled("tiktok", user.id)) return { ok: false, error: "TikTok scheduling is not enabled for this account." };
-  const { data } = await supabase.from("social_accounts").select("*").eq("id", accountId)
-    .eq("user_id", user.id).eq("platform", "tiktok").eq("status", "connected").maybeSingle();
+  const { data } = await socialAccountsDb.getOwnedConnectedSocialAccount(supabase, accountId, user.id, "tiktok");
   if (!data) return { ok: false, error: "Connect TikTok before scheduling." };
   try {
     const accessToken = await getValidTikTokAccessToken(data as SocialAccountRow);
@@ -256,8 +233,7 @@ function validateTarget(target: ScheduleTargetInput): string | null {
 export async function createScheduledPost(input: {
   videoGenerationId: string; scheduledAt: string; timezone: string; targets: ScheduleTargetInput[];
 }): Promise<{ ok: true; postId: string } | { ok: false; error: string }> {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const { supabase, user } = await getRequestAuth();
   if (!user) return { ok: false, error: "You must be signed in." };
   const scheduledAt = new Date(input.scheduledAt);
   if (Number.isNaN(scheduledAt.getTime())) return { ok: false, error: "Pick a valid publish time." };
@@ -269,8 +245,7 @@ export async function createScheduledPost(input: {
     const validationError = validateTarget(target);
     if (validationError) return { ok: false, error: validationError };
   }
-  const { data: video } = await supabase.from("video_generations").select("id, title, prompt, video_url, video_duration_secs, aspect, status")
-    .eq("id", input.videoGenerationId).eq("user_id", user.id).maybeSingle();
+  const { data: video } = await videosDb.getOwnedVideoForScheduling(supabase, input.videoGenerationId, user.id);
   if (!video || video.status !== "completed" || !video.video_url) return { ok: false, error: "Pick a completed rendered video." };
   if (input.targets.some((target) => target.platform === "facebook")) {
     if (video.aspect !== "9:16") return { ok: false, error: "Facebook Reels require a 9:16 video." };
@@ -280,9 +255,7 @@ export async function createScheduledPost(input: {
   }
   const tiktok = input.targets.find((target) => target.platform === "tiktok");
   if (tiktok?.platform === "tiktok") {
-    const { data: account } = await supabase.from("social_accounts").select("*")
-      .eq("id", tiktok.socialAccountId).eq("user_id", user.id)
-      .eq("platform", "tiktok").eq("status", "connected").maybeSingle();
+    const { data: account } = await socialAccountsDb.getOwnedConnectedSocialAccount(supabase, tiktok.socialAccountId, user.id, "tiktok");
     if (!account) return { ok: false, error: "Connect TikTok before scheduling." };
     try {
       const accessToken = await getValidTikTokAccessToken(account as SocialAccountRow);
@@ -314,7 +287,7 @@ export async function createScheduledPost(input: {
         ? { ...target.settings, madeWithAi: true }
         : target.settings,
   }));
-  const { data: postId, error } = await supabase.rpc("create_scheduled_post_with_targets", {
+  const { data: postId, error } = await scheduleDb.createScheduledPostWithTargets(supabase, {
     p_video_generation_id: input.videoGenerationId, p_title: displayTitle, p_description: description,
     // The UTC instant is the source of truth; the zone is a display label, normalised to a real IANA name.
     p_scheduled_at: scheduledAt.toISOString(), p_timezone: canonicalTimeZone(input.timezone),

@@ -9,6 +9,7 @@ import { uploadPublicVideoStream } from "@/lib/r2/upload-public-video";
 import { stableSeed } from "@/lib/replicate/pruna-v2";
 import { runReplicateVideoModel } from "@/lib/replicate/run-video-model";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getVideoGenerationFieldsForUser, updateRunningVideoGeneration, updateVideoGeneration } from "@/lib/db/video-generations";
 import type { VideoGenerationScene } from "@/lib/types/database";
 import { recordGenerationProviderCost } from "@/lib/video-generations/provider-cost";
 import { StreamingMp4Duration } from "@/lib/video-quality/mp4-duration";
@@ -36,10 +37,8 @@ export type AiClipVideoResult = {
 };
 
 async function loadClip(generationId: string, userId?: string) {
-  let query = createAdminClient().from("video_generations")
-    .select("user_id, prompt, aspect, generator_family, ai_clip_settings").eq("id", generationId);
-  if (userId) query = query.eq("user_id", userId);
-  const { data, error } = await query.single();
+  const { data, error } = await getVideoGenerationFieldsForUser(createAdminClient(), generationId, userId,
+    ["user_id", "prompt", "aspect", "generator_family", "ai_clip_settings"]);
   if (error || !data?.ai_clip_settings || data.generator_family !== "ai_clip") throw new Error("Could not load the AI Clip settings.");
   return { ...data, settings: data.ai_clip_settings };
 }
@@ -59,8 +58,7 @@ export async function generateAndStoreAiClip(params: { userId: string; generatio
     referenceUrls: settings.references.map((ref) => ref.url),
     seed: stableSeed(`${params.generationId}:ai-clip`),
   });
-  await createAdminClient().from("video_generations").update({ current_step: "videoing" })
-    .eq("id", params.generationId).eq("status", "running");
+  await updateRunningVideoGeneration(createAdminClient(), params.generationId, { current_step: "videoing" });
 
   const generated = await runReplicateVideoModel({
     modelId: model.id,
@@ -149,11 +147,11 @@ export async function persistAiClip(params: { generationId: string; clip: AiClip
   const scenes = [aiClipScene(params.clip, row.settings, row.prompt)];
   const db = createAdminClient();
   if (params.clip.needsTrim) {
-    const { error } = await db.from("video_generations").update({ scenes, current_step: "rendering" }).eq("id", params.generationId);
+    const { error } = await updateVideoGeneration(db, params.generationId, { scenes, current_step: "rendering" });
     if (error) throw new Error(`Failed to save the AI Clip for ${params.generationId}: ${error.message}`);
     return scenes;
   }
-  const { error } = await db.from("video_generations").update({
+  const { error } = await updateVideoGeneration(db, params.generationId, {
     scenes,
     video_url: params.clip.videoUrl,
     video_object_key: params.clip.objectKey,
@@ -162,7 +160,7 @@ export async function persistAiClip(params: { generationId: string; clip: AiClip
     status: "completed",
     current_step: null,
     completed_at: new Date().toISOString(),
-  }).eq("id", params.generationId);
+  });
   if (error) throw new Error(`Failed to complete the AI Clip ${params.generationId}: ${error.message}`);
   // Best-effort: never throws, so a telemetry problem can't fail the clip.
   await recordGenerationProviderCost(params.generationId);

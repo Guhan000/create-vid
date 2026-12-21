@@ -1,0 +1,7 @@
+// Test-only config: a LOCAL, in-memory D1 for tests/cf-migration (getPlatformProxy, persist: false).
+// No remote database id, never deployed.
+{
+  "name": "creatvid-d1-test",
+  "compatibility_date": "2026-12-01",
+  "d1_databases": [{ "binding": "DB", "database_name": "creatvid-d1-test", "database_id": "00000000-0000-4000-8000-000000000000" }]
+}

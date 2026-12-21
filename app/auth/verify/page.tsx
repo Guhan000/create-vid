@@ -1,6 +1,6 @@
 "use client";
 
-import { createClient } from "@/lib/supabase/client";
+import { getVerifiedUser, sendMagicLink, signOut } from "@/lib/auth/browser";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -17,20 +17,16 @@ export default function VerifyEmailPage(): React.ReactElement {
   const [cooldown, setCooldown] = useState(0);
 
   useEffect(() => {
-    const supabase = createClient();
     async function load(): Promise<void> {
-      const {
-        data: { user },
-        error: userError,
-      } = await supabase.auth.getUser();
+      const user = await getVerifiedUser().catch(() => null);
 
-      if (userError || !user) {
+      if (!user) {
         router.replace("/");
         return;
       }
 
-      setEmail(user.email ?? null);
-      if (user.email_confirmed_at) {
+      setEmail(user.email);
+      if (user.emailVerified) {
         router.replace(DEFAULT_REDIRECT);
         return;
       }
@@ -53,15 +49,9 @@ export default function VerifyEmailPage(): React.ReactElement {
     setSending(true);
     setMessage(null);
     setError(null);
-    const supabase = createClient();
-    const { error: otpError } = await supabase.auth.signInWithOtp({
-      email,
-      options: {
-        emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(DEFAULT_REDIRECT)}`,
-      },
-    });
+    const otpError = await sendMagicLink(email, DEFAULT_REDIRECT).catch(() => "Couldn't send the link. Please try again.");
     if (otpError) {
-      setError(otpError.message);
+      setError(otpError);
       setSending(false);
       return;
     }
@@ -71,8 +61,7 @@ export default function VerifyEmailPage(): React.ReactElement {
   }
 
   async function handleLogout(): Promise<void> {
-    const supabase = createClient();
-    await supabase.auth.signOut();
+    await signOut();
     router.replace("/");
     router.refresh();
   }

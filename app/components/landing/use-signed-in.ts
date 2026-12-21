@@ -1,6 +1,6 @@
 "use client";
 
-import { hasSupabaseSessionCookie, loadSupabaseClient } from "@/lib/supabase/lazy-client";
+import { getVerifiedUser, hasSessionHint, watchAuth } from "@/lib/auth/browser";
 import { useEffect, useState } from "react";
 
 /**
@@ -22,21 +22,20 @@ export function useSignedIn(): boolean | null {
     const check = async (): Promise<void> => {
       started = true;
       try {
-        const supabase = await loadSupabaseClient();
-        if (!active) return;
         // Sign-in or sign-out in this or another tab updates the header.
-        const {
-          data: { subscription },
-        } = supabase.auth.onAuthStateChange((event, session) => {
-          if (active && event !== "INITIAL_SESSION") setSignedIn(Boolean(session));
+        const stop = await watchAuth((event, user) => {
+          if (active && event !== "initial") setSignedIn(Boolean(user));
         });
-        unsubscribe = () => subscription.unsubscribe();
+        if (!active) {
+          stop();
+          return;
+        }
+        unsubscribe = stop;
 
-        // getUser verifies the session with Supabase (getSession only reads the
-        // cookie), so a revoked session shows "Login", as the server check did.
-        // With no session it returns at once, without a network request.
-        const { data } = await supabase.auth.getUser();
-        if (active) setSignedIn(Boolean(data.user));
+        // Verifies the session with the server (not just the cookie), so a revoked
+        // session shows "Login", as the server check did.
+        const user = await getVerifiedUser();
+        if (active) setSignedIn(Boolean(user));
       } catch {
         // Missing config or network failure: show Login. Its click re-checks.
         if (active) setSignedIn(false);
@@ -47,9 +46,9 @@ export function useSignedIn(): boolean | null {
     // client (~200KB) isn't loaded at all. A sign-in from another tab adds the
     // cookie, so the full check runs when this tab is focused or shown again.
     const onReturn = (): void => {
-      if (!started && document.visibilityState === "visible" && hasSupabaseSessionCookie()) void check();
+      if (!started && document.visibilityState === "visible" && hasSessionHint()) void check();
     };
-    if (hasSupabaseSessionCookie()) {
+    if (hasSessionHint()) {
       void check();
     } else {
       queueMicrotask(() => {

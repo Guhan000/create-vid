@@ -5,15 +5,13 @@ import type { TopupState } from "@/lib/billing/topup";
 import { dodoConfig } from "@/lib/billing/dodo/config";
 import { BillingView } from "./BillingView";
 import { startServerTimer } from "@/lib/perf/server-timing";
-import { createClient } from "@/lib/supabase/server";
+import { getPendingPlanChangeTarget } from "@/lib/db/billing";
 import { getCreditAccount, getBillingAccess } from "@/lib/billing/server";
+import { getRequestAuth } from "@/lib/auth/session";
 
 export default async function BillingPage(): Promise<React.ReactElement> {
   const timer = startServerTimer("dashboard/billing");
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await timer.step("auth", () => supabase.auth.getUser());
+  const { supabase, user } = await timer.step("auth", getRequestAuth);
   timer.setUser(user?.id);
 
   let syncError: string | null = null;
@@ -42,8 +40,7 @@ export default async function BillingPage(): Promise<React.ReactElement> {
   }
   // After reconcile these three reads are independent, so they run together.
   const pendingPlan = async (userId: string): Promise<string | null> => {
-    const { data: pending, error } = await timer.step("pending_plan", () => supabase.from("billing_plan_changes").select("to_plan_id")
-      .eq("user_id", userId).eq("provider", dodoConfig().provider).eq("status", "pending").maybeSingle());
+    const { data: pending, error } = await timer.step("pending_plan", () => getPendingPlanChangeTarget(supabase, dodoConfig().provider, userId));
     if (error) throw error;
     return pending?.to_plan_id ?? null;
   };

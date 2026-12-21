@@ -5,6 +5,7 @@
  */
 import type { AiImageRef } from "@/lib/ai-media/images";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { findOwnedVideoOfFamily } from "@/lib/db/video-generations";
 import type { VideoGenerationAspectId } from "@/lib/types/database";
 import { getAiClipModel } from "./models";
 import type { AiClipModelId, AiClipResolution } from "./settings";
@@ -26,9 +27,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 
 export async function loadAiClipPrefill(userId: string, sourceId: string | undefined, as: string | undefined): Promise<AiClipPrefill | null> {
   if (!sourceId || !UUID.test(sourceId)) return null;
-  const { data } = await createAdminClient().from("video_generations")
-    .select("id, prompt, aspect, ai_clip_settings")
-    .eq("id", sourceId).eq("user_id", userId).eq("generator_family", "ai_clip").maybeSingle();
+  const { data } = await findOwnedVideoOfFamily(createAdminClient(), sourceId, userId, "ai_clip", ["id", "prompt", "aspect", "ai_clip_settings"]);
   const settings = data?.ai_clip_settings;
   if (!data || !settings || !getAiClipModel(settings.modelId)) return null;
   return {

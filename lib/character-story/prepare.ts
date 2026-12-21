@@ -1,4 +1,5 @@
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getVideoGenerationFields, updateVideoGeneration, updateVideoGenerationIfUnset } from "@/lib/db/video-generations";
 import { characterSheetPrompt } from "@/lib/scene-images/visual-anchor";
 import {
   composeStyledImagePrompt,
@@ -27,9 +28,7 @@ export async function prepareStoryPlan(params: {
   script: Pick<VideoScriptPack, "title" | "scenes">;
 }): Promise<PersistedStoryPlan> {
   const db = createAdminClient();
-  const { data, error } = await db.from("video_generations")
-    .select("user_id, story_settings, story_plan, video_style, aspect")
-    .eq("id", params.generationId).single();
+  const { data, error } = await getVideoGenerationFields(db, params.generationId, ["user_id", "story_settings", "story_plan", "video_style", "aspect"]);
   if (error || !data) throw new Error("Could not load the story settings.");
   const settings = normalizeStorySettings(data.story_settings);
   const videoStyle = data.video_style ?? DEFAULT_STORY_VISUAL_STYLE;
@@ -41,12 +40,10 @@ export async function prepareStoryPlan(params: {
       script: params.script, settings, visualStyleLabel: styleLabel, aspect: data.aspect,
     });
     const fresh: PersistedStoryPlan = { version: 1, ...shots, sheets: {} };
-    const { error: writeError } = await db.from("video_generations").update({ story_plan: fresh })
-      .eq("id", params.generationId).is("story_plan", null);
+    const { error: writeError } = await updateVideoGenerationIfUnset(db, params.generationId, "story_plan", { story_plan: fresh });
     if (writeError) throw new Error("Could not save the story plan.");
     // A concurrent retry may have won the write; continue with the stored plan.
-    const { data: stored, error: readError } = await db.from("video_generations").select("story_plan")
-      .eq("id", params.generationId).single();
+    const { data: stored, error: readError } = await getVideoGenerationFields(db, params.generationId, ["story_plan"]);
     if (readError || !stored?.story_plan) throw new Error("Could not confirm the story plan.");
     plan = stored.story_plan;
   }
@@ -73,8 +70,7 @@ export async function prepareStoryPlan(params: {
         modelId: sheet.modelId, contentType: sheet.contentType,
       } },
     };
-    const { error: sheetError } = await db.from("video_generations").update({ story_plan: plan })
-      .eq("id", params.generationId);
+    const { error: sheetError } = await updateVideoGeneration(db, params.generationId, { story_plan: plan });
     if (sheetError) throw new Error("Could not save a character sheet.");
   }
   return plan;

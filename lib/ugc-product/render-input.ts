@@ -5,6 +5,7 @@
  */
 import type { ProductRenderInput } from "@/lib/remotion/product-edit";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getVideoGenerationFields } from "@/lib/db/video-generations";
 import type { VideoGenerationScene } from "@/lib/types/database";
 import type { GenerationProductReference } from "./types";
 
@@ -36,8 +37,7 @@ export async function withProductRender<T extends { productGenerationId?: string
 ): Promise<Omit<T, "productGenerationId"> & { product?: ProductRenderInput }> {
   const { productGenerationId, ...rest } = payload;
   if (!productGenerationId) return rest;
-  const { data, error } = await createAdminClient().from("video_generations").select("product_reference")
-    .eq("id", productGenerationId).single();
+  const { data, error } = await getVideoGenerationFields(createAdminClient(), productGenerationId, ["product_reference"]);
   if (error || !data) throw new Error(`Could not load the product for the render: ${error?.message ?? "no row"}`);
   if (!data.product_reference) return rest;
   const take = payload.scenes[0]?.video;

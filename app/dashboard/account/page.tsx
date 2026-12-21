@@ -3,10 +3,10 @@ import { ButtonLink, buttonClasses } from "@/app/components/ui/Button";
 import { PageContainer, PageHeader } from "@/app/components/ui/layout/Page";
 import { getBillingPlan } from "@/lib/billing/credits";
 import { getCreditAccount } from "@/lib/billing/server";
-import { createClient } from "@/lib/supabase/server";
 import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
 import { PaymentButton } from "../billing/PaymentButton";
+import { getRequestAuth } from "@/lib/auth/session";
 
 export const metadata: Metadata = {
   title: "Settings - CreatVid",
@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 
 const PROVIDER_LABEL: Record<string, string> = { google: "Google", email: "Email and password", github: "GitHub", apple: "Apple" };
 
-function formatMonthYear(iso: string | undefined): string | null {
+function formatMonthYear(iso: string | null | undefined): string | null {
   if (!iso) return null;
   return new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(iso));
 }
@@ -58,18 +58,11 @@ function SettingGroup({ title, children }: { title: string; children: React.Reac
 }
 
 export default async function AccountPage(): Promise<React.ReactElement> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { supabase, user } = await getRequestAuth();
   const account = user ? await getCreditAccount(supabase, user.id) : null;
-  const metadata = (user?.user_metadata ?? {}) as Record<string, unknown>;
-  const avatarUrl =
-    [metadata.avatar_url, metadata.picture].find(
-      (value): value is string => typeof value === "string" && value.trim() !== "",
-    ) ?? null;
-  const provider = typeof user?.app_metadata?.provider === "string" ? user.app_metadata.provider : null;
-  const memberSince = formatMonthYear(user?.created_at);
+  const avatarUrl = user?.avatarUrl ?? null;
+  const provider = user?.provider ?? null;
+  const memberSince = formatMonthYear(user?.createdAt);
   const plan = getBillingPlan(account?.plan_id ?? null);
   const balance = account?.balance ?? 0;
 

@@ -1,6 +1,10 @@
 import { createClient } from "@supabase/supabase-js";
 import type { CreditSchedulerEnv } from "./credit-scheduler-env";
 import type { Database } from "../lib/types/database";
+import { workerServiceDb, type DbWorkerBindings } from "../lib/db/worker";
+import { maintenanceOn, type MaintenanceBindings } from "../lib/maintenance";
+import { refreshDueCreditAccounts } from "../lib/db/credits";
+import { failQueueTimedOutVideoGenerations, failStalledVideoGenerations } from "../lib/db/video-generations";
 import { QUEUE_MAX_WAIT_MINUTES, QUEUE_SWEEP_GRACE_MINUTES, QUEUE_TIMEOUT_MESSAGE } from "../lib/video-workflow/queue";
 
 const BATCH_SIZE = 500;
@@ -64,23 +68,25 @@ export async function sweepQueueTimeouts(
 
 export default {
   async scheduled(controller, env) {
-    if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
-      throw new Error("Credit scheduler Supabase secrets are missing");
+    // Cutover maintenance: no refunds, refills or sweeps while the data is copied.
+    if (maintenanceOn(env.MAINTENANCE_MODE)) {
+      console.log(JSON.stringify({ event: "credit_scheduler_paused_for_maintenance", scheduledTime: controller.scheduledTime }));
+      return;
     }
-    const db = createClient<Database>(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
-      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    // Supabase, or D1 when the Worker's DB_BACKEND var is "d1".
+    const db = workerServiceDb(env, () => {
+      if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
+        throw new Error("Credit scheduler Supabase secrets are missing");
+      }
+      return createClient<Database>(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
+        auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+      });
     });
     // Independent of the credit refresh: a sweep failure must not block it.
     let sweepFailed = false;
     try {
       const sweep = await sweepStalledGenerations(async (cutoffIso, message) => {
-        const { data, error } = await db.from("video_generations")
-          .update({ status: "failed", current_step: null, error_message: message })
-          .eq("status", "running")
-          .is("queued_at", null)
-          .lt("updated_at", cutoffIso)
-          .select("id")
-          .abortSignal(AbortSignal.timeout(10_000));
+        const { data, error } = await failStalledVideoGenerations(db, cutoffIso, message, { signal: AbortSignal.timeout(10_000) });
         if (error) throw new Error("Stalled generation sweep request failed");
         return (data ?? []).map((row) => row.id);
       });
@@ -91,12 +97,7 @@ export default {
     }
     try {
       const sweep = await sweepQueueTimeouts(async (cutoffIso, message) => {
-        const { data, error } = await db.from("video_generations")
-          .update({ status: "failed", current_step: null, error_message: message })
-          .eq("status", "running")
-          .lt("queued_at", cutoffIso)
-          .select("id")
-          .abortSignal(AbortSignal.timeout(10_000));
+        const { data, error } = await failQueueTimedOutVideoGenerations(db, cutoffIso, message, { signal: AbortSignal.timeout(10_000) });
         if (error) throw new Error("Queue timeout sweep request failed");
         return (data ?? []).map((row) => row.id);
       });
@@ -107,8 +108,7 @@ export default {
     }
     try {
       const result = await refreshDueCredits(async limit => {
-        const { data, error } = await db.rpc("refresh_due_credit_accounts", { p_limit: limit })
-          .abortSignal(AbortSignal.timeout(10_000));
+        const { data, error } = await refreshDueCreditAccounts(db, { p_limit: limit }, { signal: AbortSignal.timeout(10_000) });
         if (error) throw new Error("Credit refresh database request failed");
         if (typeof data !== "number") throw new Error("Missing credit refresh count");
         return data;
@@ -124,4 +124,4 @@ export default {
     // Surface a failed sweep in Cloudflare monitoring; the next run retries it.
     if (sweepFailed) throw new Error("Stalled generation sweep failed");
   },
-} satisfies ExportedHandler<CreditSchedulerEnv>;
+} satisfies ExportedHandler<CreditSchedulerEnv & DbWorkerBindings & MaintenanceBindings>;

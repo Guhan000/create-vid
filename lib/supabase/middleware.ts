@@ -3,6 +3,7 @@ import type { CookieOptions } from "@supabase/ssr";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 import type { Database } from "@/lib/types/database";
+import { isD1Backend } from "@/lib/db/backend";
 
 type CookieSet = { name: string; value: string; options: CookieOptions };
 
@@ -62,6 +63,10 @@ function isPublicPath(pathname: string): boolean {
   if (pathname === "/api/inngest" || pathname.startsWith("/api/inngest/")) {
     return true;
   }
+  // Better Auth's sign-in endpoints (DB_BACKEND=d1 only; with Supabase the route doesn't exist).
+  if (isD1Backend() && pathname.startsWith("/api/auth/")) {
+    return true;
+  }
   // Free tools' API routes (rate limited per visitor inside each route).
   if (pathname.startsWith("/api/tools/")) {
     return true;
@@ -76,6 +81,28 @@ function isPublicPath(pathname: string): boolean {
 }
 
 type SessionUser = { provider: unknown; emailVerified: boolean };
+
+/** Supabase: the session from its cookies; undefined when Supabase isn't configured. */
+async function supabaseSessionUser(request: NextRequest, response: NextResponse): Promise<SessionUser | null | undefined> {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !key) {
+    return undefined;
+  }
+  const supabase = createServerClient<Database>(url, key, {
+    cookies: {
+      getAll() {
+        return request.cookies.getAll();
+      },
+      setAll(cookiesToSet: CookieSet[]) {
+        cookiesToSet.forEach(({ name, value, options }: CookieSet) =>
+          response.cookies.set(name, value, options)
+        );
+      },
+    },
+  });
+  return sessionUser(supabase);
+}
 
 /**
  * The signed-in user, for routing only. getClaims verifies the access token
@@ -106,6 +133,41 @@ async function sessionUser(supabase: SupabaseClient<Database>): Promise<SessionU
   }
 }
 
+/**
+ * DB_BACKEND=d1: the Better Auth session. Read from its signed cookie (5 minutes), else from D1.
+ * A refreshed session cookie is passed on to the response, as Supabase's token refresh was.
+ */
+async function betterAuthSessionUser(request: NextRequest, response: NextResponse): Promise<SessionUser | null> {
+  try {
+    const { getAuth } = await import("@/lib/auth/better-auth");
+    const { headers, response: session } = await getAuth().api.getSession({
+      headers: request.headers,
+      returnHeaders: true,
+    });
+    for (const cookie of headers.getSetCookie()) response.headers.append("set-cookie", cookie);
+    if (!session) return null;
+    const user = session.user as { emailVerified?: boolean; signupProvider?: string | null };
+    return { provider: user.signupProvider ?? null, emailVerified: Boolean(user.emailVerified) };
+  } catch {
+    return null;
+  }
+}
+
+async function supabaseBridgeRedirect(request: NextRequest): Promise<URL | null> {
+  try {
+    const { bridgeOpen, shouldTryBridge } = await import("@/lib/auth/supabase-bridge");
+    if (!shouldTryBridge(request.headers.get("cookie"))) return null;
+    const { supabaseBridgeUntil } = await import("@/lib/auth/better-auth");
+    if (!bridgeOpen(supabaseBridgeUntil())) return null;
+    const url = request.nextUrl.clone();
+    url.pathname = "/api/auth/supabase-bridge";
+    url.search = `?next=${encodeURIComponent(request.nextUrl.pathname + request.nextUrl.search)}`;
+    return url;
+  } catch {
+    return null;
+  }
+}
+
 export async function updateSession(request: NextRequest): Promise<NextResponse> {
   const response = NextResponse.next({ request });
   // Public pages never read the session on the server (the header checks it in
@@ -117,29 +179,24 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
     return response;
   }
 
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !key) {
+  const user = isD1Backend()
+    ? await betterAuthSessionUser(request, response)
+    : await supabaseSessionUser(request, response);
+  if (user === undefined) {
     return response;
   }
-  const supabase = createServerClient<Database>(url, key, {
-    cookies: {
-      getAll() {
-        return request.cookies.getAll();
-      },
-      setAll(cookiesToSet: CookieSet[]) {
-        cookiesToSet.forEach(({ name, value, options }: CookieSet) =>
-          response.cookies.set(name, value, options)
-        );
-      },
-    },
-  });
-  const user = await sessionUser(supabase);
 
   const path = request.nextUrl.pathname;
   const isDashboardRoute =
     path === "/dashboard" || path.startsWith("/dashboard/");
   const isVerifyRoute = path === "/auth/verify";
+
+  // Phase 5b: a signed-out page visit that still carries a Supabase session goes through the bridge
+  // once (it signs them in, or drops the old cookies) and comes back to the same page.
+  if (!user && isD1Backend() && isPrivatePagePath(path) && !path.startsWith("/api/")) {
+    const bridgeUrl = await supabaseBridgeRedirect(request);
+    if (bridgeUrl) return NextResponse.redirect(bridgeUrl);
+  }
 
   if (!user) {
     if (isPublicPath(path)) {

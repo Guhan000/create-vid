@@ -1,6 +1,7 @@
 import "server-only";
 import { getBillingPlan, type BillingInterval, type BillingPlanId } from "./credits";
 import { createAdminClient } from "@/lib/supabase/admin";
+import * as billingDb from "@/lib/db/billing";
 
 /** Trusted integration/reconciliation boundary. NOT a server action.
  * Invoke only after verifying the webhook signature, paid invoice status,
@@ -18,7 +19,7 @@ export async function recordVerifiedPaidTerm(input: {
   endsAt: string;
 }): Promise<string | null> {
   if (!getBillingPlan(input.planId)) throw new Error("Unknown billing plan.");
-  const { data, error } = await createAdminClient().rpc("apply_provider_paid_term", {
+  const { data, error } = await billingDb.applyProviderPaidTerm(createAdminClient(), {
     p_user_id: input.userId,
     p_provider: input.provider,
     p_payment_reference: input.paymentReference,
@@ -34,7 +35,7 @@ export async function recordVerifiedPaidTerm(input: {
 /** For verified full refunds/chargebacks. End-of-term cancellation should simply
  * stop renewals; it must not revoke an already-paid annual term. */
 export async function revokeVerifiedPaidTerm(provider: string, paymentReference: string): Promise<void> {
-  const { error } = await createAdminClient().rpc("reverse_provider_payment", {
+  const { error } = await billingDb.reverseProviderPayment(createAdminClient(), {
     p_provider: provider, p_payment_id: paymentReference, p_reason: "Verified payment reversal",
   });
   if (error) throw new Error(`Could not revoke paid term: ${error.message}`);

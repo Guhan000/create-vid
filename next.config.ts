@@ -1,7 +1,22 @@
 import createMDX from "@next/mdx";
+import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
 import type { NextConfig } from "next";
 
+// Database + login backend (docs/cf-migration/plan.md): "supabase" (default) or "d1".
+// A build-time switch: inlined below so the server, middleware and browser always agree.
+const dbBackend = (process.env.DB_BACKEND ?? "").trim().toLowerCase() || "supabase";
+if (dbBackend !== "supabase" && dbBackend !== "d1") {
+  throw new Error(`DB_BACKEND must be "supabase" or "d1", not "${process.env.DB_BACKEND}"`);
+}
+
+// `next dev` with DB_BACKEND=d1: the D1 (and email) bindings of wrangler.jsonc's "d1-dev"
+// environment, through wrangler's local proxy (a local D1 file unless the binding says remote).
+if (dbBackend === "d1" && process.env.NODE_ENV === "development") {
+  void initOpenNextCloudflareForDev({ environment: "d1-dev" });
+}
+
 const nextConfig: NextConfig = {
+  env: { DB_BACKEND: dbBackend },
   // Blog posts are MDX files in content/blog/, imported by app/blog/[slug].
   pageExtensions: ["ts", "tsx", "md", "mdx"],
   // Dev only: payment testing runs `next dev` behind a Cloudflare quick tunnel

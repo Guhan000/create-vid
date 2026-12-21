@@ -58,5 +58,87 @@
     "SOCIAL_MEDIA_PUBLIC_BASE_URL": "https://media.creatvid.com",
     "INSTAGRAM_GRAPH_VERSION": "v24.0",
     "FACEBOOK_GRAPH_VERSION": "v24.0"
+  },
+  // Cloudflare migration (docs/cf-migration/phase4-5-auth-workers.md): dev only, on the dev D1
+  // `creatvid-db-dev`. The top-level config above stays production on Supabase, with no D1 binding,
+  // until the cutover. Set database_id once the owner has created the database.
+  "env": {
+    "d1-dev": {
+      "name": "creatvid-social-scheduler-d1-dev",
+      "secrets": {
+        "required": [
+          "SOCIAL_TOKEN_ENCRYPTION_KEY",
+          "YOUTUBE_CLIENT_ID",
+          "YOUTUBE_CLIENT_SECRET",
+          "TIKTOK_CLIENT_KEY",
+          "TIKTOK_CLIENT_SECRET",
+          "X_CLIENT_ID",
+          "X_CLIENT_SECRET"
+        ]
+      },
+      "queues": {
+        "producers": [{ "binding": "SOCIAL_POST_QUEUE", "queue": "creatvid-social-posts-dev" }],
+        "consumers": [
+          {
+            "queue": "creatvid-social-posts-dev",
+            "max_batch_size": 5,
+            "max_batch_timeout": 30,
+            "max_retries": 3,
+            "retry_delay": 60,
+            "dead_letter_queue": "creatvid-social-posts-dev-dlq"
+          }
+        ]
+      },
+      "r2_buckets": [{ "binding": "SOCIAL_MEDIA_BUCKET", "bucket_name": "creat-vid1" }],
+      "vars": {
+        "DB_BACKEND": "d1",
+        "SOCIAL_SCHEDULER_BATCH_SIZE": "25",
+        "SOCIAL_MEDIA_PUBLIC_BASE_URL": "https://media.creatvid.com",
+        "INSTAGRAM_GRAPH_VERSION": "v24.0",
+        "FACEBOOK_GRAPH_VERSION": "v24.0"
+      },
+      "d1_databases": [{ "binding": "DB", "database_name": "creatvid-db-dev", "database_id": "254620ce-a420-4706-b7a8-38dd0a50fe70", "migrations_dir": "db/migrations" }]
+    },
+    // CUTOVER (docs/cf-migration/cutover-runbook.md): production on D1. Same Worker name and settings
+    // as production above, plus the D1 database and DB_BACKEND=d1. Deploy with --env production-d1 to
+    // switch; deploy without it to go back. tests/cf-migration/prod-config.test.mjs keeps it in step
+    // with production.
+    "production-d1": {
+      "name": "creatvid-social-scheduler",
+      "triggers": { "crons": ["* * * * *"] },
+      "secrets": {
+        "required": [
+          "SOCIAL_TOKEN_ENCRYPTION_KEY",
+          "YOUTUBE_CLIENT_ID",
+          "YOUTUBE_CLIENT_SECRET",
+          "TIKTOK_CLIENT_KEY",
+          "TIKTOK_CLIENT_SECRET",
+          "X_CLIENT_ID",
+          "X_CLIENT_SECRET"
+        ]
+      },
+      "queues": {
+        "producers": [{ "binding": "SOCIAL_POST_QUEUE", "queue": "creatvid-social-posts" }],
+        "consumers": [
+          {
+            "queue": "creatvid-social-posts",
+            "max_batch_size": 5,
+            "max_batch_timeout": 30,
+            "max_retries": 3,
+            "retry_delay": 60,
+            "dead_letter_queue": "creatvid-social-posts-dlq"
+          }
+        ]
+      },
+      "r2_buckets": [{ "binding": "SOCIAL_MEDIA_BUCKET", "bucket_name": "creat-vid1" }],
+      "vars": {
+        "DB_BACKEND": "d1",
+        "SOCIAL_SCHEDULER_BATCH_SIZE": "25",
+        "SOCIAL_MEDIA_PUBLIC_BASE_URL": "https://media.creatvid.com",
+        "INSTAGRAM_GRAPH_VERSION": "v24.0",
+        "FACEBOOK_GRAPH_VERSION": "v24.0"
+      },
+      "d1_databases": [{ "binding": "DB", "database_name": "creatvid-db-prod", "database_id": "de022bda-b3d8-490c-a884-e388832f06ad", "migrations_dir": "db/migrations" }]
+    }
   }
 }

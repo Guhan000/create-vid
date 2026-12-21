@@ -1,6 +1,8 @@
 import "server-only";
 import { BILLING_PLANS, CREDIT_RATE_VERSION, type CreditLine } from "@/lib/billing/credits";
 import { createAdminClient } from "@/lib/supabase/admin";
+import * as billingDb from "@/lib/db/billing";
+import * as creditsDb from "@/lib/db/credits";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { CreditAccountRow, Database, Json, VideoGenerationInsert } from "@/lib/types/database";
 
@@ -17,8 +19,8 @@ export async function getCreditAccount(
   userId: string,
 ): Promise<CreditAccountRow | null> {
   const [refresh, owned] = await Promise.all([
-    createAdminClient().rpc("refresh_credit_account", { p_user_id: userId }),
-    supabase.from("credit_accounts").select("user_id").eq("user_id", userId).maybeSingle(),
+    creditsDb.refreshCreditAccount(createAdminClient(), { p_user_id: userId }),
+    creditsDb.getCreditAccountOwner(supabase, userId),
   ]);
   if (refresh.error) throw new Error(`Could not refresh credits: ${refresh.error.message}`);
   if (owned.error) throw new Error(`Could not read credits: ${owned.error.message}`);
@@ -28,7 +30,7 @@ export async function getCreditAccount(
   if (owned.data?.user_id === userId && refreshed?.user_id === userId) {
     data = refreshed;
   } else {
-    const { data: row, error } = await supabase.from("credit_accounts").select("*").eq("user_id", userId).maybeSingle();
+    const { data: row, error } = await creditsDb.getCreditAccount(supabase, userId);
     if (error) throw new Error(`Could not read credits: ${error.message}`);
     data = row;
   }
@@ -56,7 +58,7 @@ export async function createGenerationWithCredits(params: {
   if (!Number.isSafeInteger(params.amount) || params.amount <= 0) {
     throw new Error("Invalid credit reservation.");
   }
-  const { data, error } = await createAdminClient().rpc("create_generation_with_credits", {
+  const { data, error } = await creditsDb.createGenerationWithCredits(createAdminClient(), {
     p_user_id: params.userId,
     p_generation_id: params.generationId,
     p_amount: params.amount,
@@ -74,7 +76,7 @@ export async function refundGenerationCredits(params: {
   generationId: string;
   reason: string;
 }): Promise<void> {
-  const { error } = await createAdminClient().rpc("refund_generation_credits", {
+  const { error } = await creditsDb.refundGenerationCredits(createAdminClient(), {
     p_user_id: params.userId,
     p_generation_id: params.generationId,
     p_reason: params.reason,
@@ -88,7 +90,7 @@ export function listBillingPlans() {
 
 /** Server-side read model; generation enforces the same rule in its SQL transaction. */
 export async function getBillingAccess(userId: string): Promise<import("./access").BillingAccess> {
-  const { data, error } = await createAdminClient().rpc("get_billing_access", { p_user_id: userId });
+  const { data, error } = await billingDb.getBillingAccess(createAdminClient(), { p_user_id: userId });
   if (error) throw new Error("Could not read subscription access.");
   return data as import("./access").BillingAccess;
 }

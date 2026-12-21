@@ -1,8 +1,8 @@
 "use server";
 
-import { createClient } from "@/lib/supabase/server";
 import { MAX_VIDEO_PROMPT_LENGTH } from "@/lib/video-script/limits";
 import { estimateVideoDuration, type DurationTier } from "@/lib/video-script/estimate-duration";
+import { getRequestAuth } from "@/lib/auth/session";
 
 const WINDOW_MS = 60_000;
 const MAX_ESTIMATES_PER_WINDOW = 20;
@@ -35,8 +35,7 @@ export async function estimateAutoDuration(input: {
   if (prompt.length > MAX_VIDEO_PROMPT_LENGTH) {
     return { ok: false, error: `Keep your prompt under ${MAX_VIDEO_PROMPT_LENGTH} characters.` };
   }
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const { user } = await getRequestAuth();
   if (!user) return { ok: false, error: "You must be signed in." };
   if (!allowEstimate(user.id)) {
     return { ok: false, error: "Too many length checks in a minute. Pick a length or try again shortly." };

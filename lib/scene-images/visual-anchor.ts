@@ -1,4 +1,5 @@
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getVideoGenerationFields, updateOwnedVideoGenerationIfUnset } from "@/lib/db/video-generations";
 import { fluxReferenceParam } from "@/lib/replicate/flux-schnell";
 import { composeStyledImagePrompt, generateAndPersistSceneImage, type SceneImageResult } from "./persist-scene-image";
 import { recurringVisualSubject } from "./continuity";
@@ -22,9 +23,7 @@ export type VisualAnchor = {
  */
 export async function prepareVisualAnchor(generationId: string): Promise<void> {
   const db = createAdminClient();
-  const { data, error } = await db.from("video_generations")
-    .select("user_id, generator_family, video_type, image_quality, scenes, production_plan, visual_anchor, video_style, aspect, pipeline_version, recurring_subject")
-    .eq("id", generationId).single();
+  const { data, error } = await getVideoGenerationFields(db, generationId, ["user_id", "generator_family", "video_type", "image_quality", "scenes", "production_plan", "visual_anchor", "video_style", "aspect", "pipeline_version", "recurring_subject"]);
   if (error || !data) throw new Error("Could not read visual continuity settings.");
   if (data.pipeline_version !== 2) return;
   if (data.generator_family !== "faceless" || !["moving", "full_ai"].includes(data.video_type ?? "")) return;
@@ -74,7 +73,6 @@ async function prepareCharacterSheet(generationId: string, data: AnchorRow): Pro
   });
   const anchor: VisualAnchor = { version: 1, image, visualBible, referenceSubject: subject, reuseAsFirstScene: false,
     reviewStatus: image.qualityReview?.status === "approved" ? "approved" : "pending" };
-  const { error } = await createAdminClient().from("video_generations").update({ visual_anchor: anchor })
-    .eq("id", generationId).eq("user_id", data.user_id).is("visual_anchor", null);
+  const { error } = await updateOwnedVideoGenerationIfUnset(createAdminClient(), generationId, data.user_id, "visual_anchor", { visual_anchor: anchor });
   if (error) throw new Error("Could not persist the visual continuity anchor.");
 }

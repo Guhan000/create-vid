@@ -1,5 +1,8 @@
 import { createClient } from "@/lib/supabase/server";
-import { ensureAuthProfile } from "@/lib/auth/profile";
+import { ensureAuthProfile, profileFromAuthUser, profileFromSupabaseUser, type AuthProfile } from "@/lib/auth/profile";
+import { getRequestAuth } from "@/lib/auth/session";
+import { fromSupabaseUser, type AuthUser } from "@/lib/auth/user";
+import { isD1Backend } from "@/lib/db/backend";
 import { safeRedirectPath } from "@/lib/auth/safe-redirect";
 import { keepAlive } from "@/lib/analytics/keep-alive";
 import { captureServerEvents } from "@/lib/analytics/server-capture";
@@ -27,7 +30,7 @@ function buildRedirect(path: string, error?: string): NextResponse {
 // an email link can arrive minutes after the account is created.
 const NEW_ACCOUNT_WINDOW_MS = 60 * 60 * 1000;
 
-function isNewAccount(createdAt: string | undefined): boolean {
+function isNewAccount(createdAt: string | null): boolean {
   const created = createdAt ? Date.parse(createdAt) : Number.NaN;
   return Number.isFinite(created) && Date.now() - created < NEW_ACCOUNT_WINDOW_MS;
 }
@@ -42,6 +45,16 @@ export async function GET(request: Request): Promise<NextResponse> {
 
   if (errorParam) {
     return buildRedirect("/", errorParam);
+  }
+
+  const safeNext = safeRedirectPath(next, DEFAULT_REDIRECT);
+
+  // Better Auth (DB_BACKEND=d1) has already verified the link or Google sign-in and set the session
+  // before redirecting here; only the after-sign-in steps are left.
+  if (isD1Backend()) {
+    const { user } = await getRequestAuth();
+    if (!user) return buildRedirect("/", "auth_session_missing");
+    return finishSignIn(user, profileFromAuthUser(user), safeNext);
   }
 
   const supabase = await createClient();
@@ -69,7 +82,6 @@ export async function GET(request: Request): Promise<NextResponse> {
     return buildRedirect("/", exchangeError);
   }
 
-  const safeNext = safeRedirectPath(next, DEFAULT_REDIRECT);
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -78,8 +90,13 @@ export async function GET(request: Request): Promise<NextResponse> {
     return buildRedirect("/", "auth_session_missing");
   }
 
+  return finishSignIn(fromSupabaseUser(user), profileFromSupabaseUser(user), safeNext);
+}
+
+/** After a verified sign-in, on either backend: profile, email check, signup events. */
+async function finishSignIn(user: AuthUser, profile: AuthProfile, safeNext: string): Promise<NextResponse> {
   try {
-    await ensureAuthProfile(user);
+    await ensureAuthProfile(profile);
   } catch (error) {
     console.error(
       "Auth profile synchronization failed",
@@ -88,20 +105,19 @@ export async function GET(request: Request): Promise<NextResponse> {
     return buildRedirect("/", "profile_sync_failed");
   }
 
-  const provider = user.app_metadata?.provider;
-  const isVerified = Boolean(user.email_confirmed_at);
-  if (provider === "email" && !isVerified) {
+  const provider = user.provider;
+  if (provider === "email" && !user.emailVerified) {
     return buildRedirect(VERIFY_REDIRECT);
   }
 
-  if (isNewAccount(user.created_at)) {
+  if (isNewAccount(user.createdAt)) {
     const referralId = parseReferralId((await cookies()).get(AFFONSO_REFERRAL_COOKIE)?.value);
     // Analytics only: not awaited and never throws, so login is unaffected.
     keepAlive(captureServerEvents({
       distinctId: user.id,
       events: [{
         event: "user_signed_up",
-        properties: { method: typeof provider === "string" ? provider : "unknown", affiliate_referred: Boolean(referralId) },
+        properties: { method: provider ?? "unknown", affiliate_referred: Boolean(referralId) },
         setPersonProperties: { affiliate_referred: Boolean(referralId) },
       }],
     }));

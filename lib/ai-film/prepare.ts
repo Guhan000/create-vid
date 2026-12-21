@@ -7,6 +7,7 @@
 import { characterSheetPrompt } from "@/lib/scene-images/visual-anchor";
 import { composeStyledImagePrompt, generateAndPersistSceneImage } from "@/lib/scene-images/persist-scene-image";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { findOwnedVideoOfFamily, getVideoGenerationFields, updateVideoGeneration, updateVideoGenerationIfUnset } from "@/lib/db/video-generations";
 import { buildImageStylePrompt, getVideoStyleLabel } from "@/lib/video-styles/catalog";
 import { narratedDuration } from "@/lib/video-generations/duration";
 import { planAiFilm, type AiFilmPreviousEpisode } from "./plan";
@@ -20,9 +21,7 @@ import { normalizeAiFilmSettings } from "./settings";
 
 export async function prepareAiFilmPlan(params: { generationId: string }): Promise<AiFilmPlan> {
   const db = createAdminClient();
-  const { data, error } = await db.from("video_generations")
-    .select("user_id, prompt, duration_seconds, aspect, video_style, generator_family, ai_film_settings, ai_film_plan")
-    .eq("id", params.generationId).single();
+  const { data, error } = await getVideoGenerationFields(db, params.generationId, ["user_id", "prompt", "duration_seconds", "aspect", "video_style", "generator_family", "ai_film_settings", "ai_film_plan"]);
   if (error || !data) throw new Error("Could not load the AI Film settings.");
   if (data.generator_family !== "ai_film") throw new Error("Invalid AI Film generation.");
   const settings = normalizeAiFilmSettings(data.ai_film_settings);
@@ -61,13 +60,10 @@ export async function prepareAiFilmPlan(params: { generationId: string }): Promi
       fresh = { ...fresh, music: aiFilmMusicFor({ mood: fresh.mood, seedKey: params.generationId,
         musicOn: settings.music !== false, voiceStyle: settings.voiceStyle }) };
     }
-    const { error: writeError } = await db.from("video_generations")
-      .update({ ai_film_plan: fresh, title: fresh.title, current_step: "imaging" })
-      .eq("id", params.generationId).is("ai_film_plan", null);
+    const { error: writeError } = await updateVideoGenerationIfUnset(db, params.generationId, "ai_film_plan", { ai_film_plan: fresh, title: fresh.title, current_step: "imaging" });
     if (writeError) throw new Error("Could not save the AI Film plan.");
     // A concurrent retry may have won the write; continue with the stored plan.
-    const { data: stored, error: readError } = await db.from("video_generations")
-      .select("ai_film_plan").eq("id", params.generationId).single();
+    const { data: stored, error: readError } = await getVideoGenerationFields(db, params.generationId, ["ai_film_plan"]);
     if (readError || !stored?.ai_film_plan) throw new Error("Could not confirm the AI Film plan.");
     plan = stored.ai_film_plan;
   }
@@ -97,7 +93,7 @@ export async function prepareAiFilmPlan(params: { generationId: string }): Promi
         sheet: { imageUrl: sheet.imageUrl, objectKey: sheet.objectKey, predictionId: sheet.predictionId,
           modelId: sheet.modelId, contentType: sheet.contentType },
       };
-      const { error: sheetError } = await db.from("video_generations").update({ ai_film_plan: plan }).eq("id", params.generationId);
+      const { error: sheetError } = await updateVideoGeneration(db, params.generationId, { ai_film_plan: plan });
       if (sheetError) throw new Error("Could not save the AI Film subject sheet.");
     } catch (error) {
       console.warn("AI Film subject sheet skipped; keyframes continue without it", {
@@ -147,7 +143,7 @@ export async function prepareAiFilmPlan(params: { generationId: string }): Promi
       });
     }
     plan = { ...plan, anchors };
-    const { error: anchorError } = await db.from("video_generations").update({ ai_film_plan: plan }).eq("id", params.generationId);
+    const { error: anchorError } = await updateVideoGeneration(db, params.generationId, { ai_film_plan: plan });
     if (anchorError) throw new Error("Could not save the AI Film continuity images.");
   }
   return plan;
@@ -163,9 +159,7 @@ type SeriesSource = {
 
 /** The previous episode's cast: voices, look descriptions, sheet and frames. */
 async function loadSeriesCast(db: ReturnType<typeof createAdminClient>, parentId: string, userId: string): Promise<SeriesSource | null> {
-  const { data: parent } = await db.from("video_generations")
-    .select("title, ai_film_plan, prompt, scenes")
-    .eq("id", parentId).eq("user_id", userId).eq("generator_family", "ai_film").maybeSingle();
+  const { data: parent } = await findOwnedVideoOfFamily(db, parentId, userId, "ai_film", ["title", "ai_film_plan", "prompt", "scenes"]);
   if (!parent) return null;
   const parentPlan = parent.ai_film_plan;
   // Shots where someone speaks show the cast clearly (face to camera); then the rest.

@@ -63,11 +63,16 @@ test("server action enforces flags and uses the atomic RPC", async () => {
   const actions = await read("app/dashboard/schedule-post/actions.ts");
   assert.match(actions, /isSocialPlatformEnabled\(target\.platform, user\.id\)/);
   assert.match(actions, /new Set\(input\.targets\.map/);
-  assert.match(actions, /create_scheduled_post_with_targets/);
+  // Queries live in lib/db (docs/cf-migration/plan.md); the action calls them.
+  const scheduleDb = await read("lib/db/scheduled-posts.ts");
+  const socialAccountsDb = await read("lib/db/social-accounts.ts");
+  assert.match(actions, /scheduleDb\.createScheduledPostWithTargets\(/);
+  assert.match(scheduleDb, /rpc\("create_scheduled_post_with_targets", args\)/);
   assert.match(actions, /consentedAt: new Date\(\)\.toISOString\(\)/);
   assert.match(actions, /isAigc: true/);
   assert.match(actions, /revokeFacebookConnection/);
-  assert.match(actions, /count: "exact", head: true/);
+  assert.match(actions, /socialAccountsDb\.countOtherSocialAccounts\(supabase, user\.id, "facebook", accountId\)/);
+  assert.match(socialAccountsDb, /count: "exact", head: true/);
   assert.match(actions, /revokeXConnection/);
   assert.match(actions, /madeWithAi: true/);
   // X stays off for everyone, whatever SOCIAL_X_ENABLED says.
@@ -150,7 +155,8 @@ test("Worker publishes all platforms with durable target state", async () => {
   assert.match(worker, /command", "STATUS"/);
   assert.match(worker, /media_ids: \[mediaId\]/);
   assert.match(worker, /made_with_ai: true/);
-  assert.match(worker, /recompute_scheduled_post_status/);
+  assert.match(worker, /recomputeScheduledPostStatus\(client, \{ p_scheduled_post_id: loaded\.post\.id \}\)/);
+  assert.match(await read("lib/db/scheduled-posts.ts"), /rpc\("recompute_scheduled_post_status", args\)/);
   assert.match(worker, /attempt_count/);
 });
 

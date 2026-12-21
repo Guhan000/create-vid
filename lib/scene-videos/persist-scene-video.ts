@@ -4,6 +4,7 @@ import { uploadPublicVideoStream } from "@/lib/r2/upload-public-video";
 import { buildImageStylePrompt } from "@/lib/video-styles/catalog";
 import { promptQualityEnabled, QUALITY_VIDEO_ENVIRONMENT, QUALITY_VIDEO_MOTION } from "@/lib/video-script/prompt-quality";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getOwnedVideoGenerationFields } from "@/lib/db/video-generations";
 import { StreamingMp4Duration } from "@/lib/video-quality/mp4-duration";
 import { fitEditedClip } from "@/lib/remotion/edit-decisions";
 import { continuesPlannedVisual } from "@/lib/scene-images/continuity";
@@ -157,8 +158,7 @@ export async function generateAndPersistSceneVideo(params: {
   const resolution = useV2 ? (preview ? "720p" : "1080p") : params.resolution;
   let lastFrameImageUrl = params.lastFrameImageUrl;
   if (useV2 && !lastFrameImageUrl && process.env.VIDEO_PVIDEO2_END_FRAME_ENABLED === "true") {
-    const { data, error } = await createAdminClient().from("video_generations").select("scenes, production_plan, edit_decision_list")
-      .eq("id", params.generationId).eq("user_id", params.userId).single();
+    const { data, error } = await getOwnedVideoGenerationFields(createAdminClient(), params.generationId, params.userId, ["scenes", "production_plan", "edit_decision_list"]);
     if (error || !data) throw new Error("Could not read the next scene's ending-frame reference.");
     if (data.edit_decision_list && continuesPlannedVisual(data.production_plan?.shots, params.sceneIndex + 1)) {
       lastFrameImageUrl = data.scenes?.find((scene) => scene.index === params.sceneIndex + 1)?.image?.url;
@@ -436,9 +436,7 @@ export async function loadClipContinuity(params: {
   lastFrameImageUrl?: string | null;
   lastPart: boolean;
 }): Promise<{ anchorUrl: string | null; lastFrameUrl: string | null }> {
-  const { data, error } = await createAdminClient().from("video_generations")
-    .select("visual_anchor, production_plan, edit_decision_list, scenes")
-    .eq("id", params.generationId).eq("user_id", params.userId).single();
+  const { data, error } = await getOwnedVideoGenerationFields(createAdminClient(), params.generationId, params.userId, ["visual_anchor", "production_plan", "edit_decision_list", "scenes"]);
   if (error || !data) throw new Error("Could not read clip continuity.");
   const anchor = data.visual_anchor;
   const shots = data.production_plan?.shots;

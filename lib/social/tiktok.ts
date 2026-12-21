@@ -1,5 +1,6 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { updateSocialAccount } from "@/lib/db/social-accounts";
 import type { SocialAccountRow, TikTokPrivacyLevel } from "@/lib/types/database";
 import { decryptSecret, encryptSecret } from "./encryption";
 
@@ -120,12 +121,12 @@ export async function getValidTikTokAccessToken(account: SocialAccountRow): Prom
       refresh_token: decryptSecret(account.refresh_token_encrypted),
     }));
   } catch (error) {
-    await createAdminClient().from("social_accounts").update({ status: "needs_reauth" }).eq("id", account.id);
+    await updateSocialAccount(createAdminClient(), account.id, { status: "needs_reauth" });
     throw error;
   }
   const previousMetadata = account.metadata && typeof account.metadata === "object"
     && !Array.isArray(account.metadata) ? account.metadata : {};
-  const { error } = await createAdminClient().from("social_accounts").update({
+  const { error } = await updateSocialAccount(createAdminClient(), account.id, {
     access_token_encrypted: encryptSecret(token.access_token),
     refresh_token_encrypted: encryptSecret(token.refresh_token),
     expires_at: new Date(Date.now() + token.expires_in * 1000).toISOString(),
@@ -136,7 +137,7 @@ export async function getValidTikTokAccessToken(account: SocialAccountRow): Prom
       ...previousMetadata,
       refreshExpiresAt: new Date(Date.now() + token.refresh_expires_in * 1000).toISOString(),
     },
-  }).eq("id", account.id);
+  });
   if (error) throw new Error(error.message);
   return token.access_token;
 }

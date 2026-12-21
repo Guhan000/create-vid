@@ -1,8 +1,9 @@
 import { encryptSecret } from "@/lib/social/encryption";
 import { isSocialPlatformEnabled } from "@/lib/social/platforms";
 import { assertXPublishingScopes, exchangeXCode, fetchXProfile, parseXScopes } from "@/lib/social/x";
-import { createClient } from "@/lib/supabase/server";
+import * as socialAccountsDb from "@/lib/db/social-accounts";
 import { NextRequest, NextResponse } from "next/server";
+import { getRequestAuth } from "@/lib/auth/session";
 
 function scheduleUrl(path = "/dashboard/schedule-post"): URL {
   const resolvedPath = path.startsWith("?") ? `/dashboard/schedule-post${path}` : path;
@@ -32,8 +33,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     return clearOAuthCookies(NextResponse.redirect(scheduleUrl("?connect=failed&reason=invalid_state")));
   }
 
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const { supabase, user } = await getRequestAuth();
   if (!user) return clearOAuthCookies(NextResponse.redirect(scheduleUrl("/")));
   if (!isSocialPlatformEnabled("x", user.id)) {
     return clearOAuthCookies(NextResponse.redirect(scheduleUrl("?connect=disabled")));
@@ -44,8 +44,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     const scopes = parseXScopes(token.scope);
     assertXPublishingScopes(scopes);
     const profile = await fetchXProfile(token.access_token);
-    const { data: existing } = await supabase.from("social_accounts").select("id")
-      .eq("user_id", user.id).eq("platform", "x").eq("platform_account_id", profile.id).maybeSingle();
+    const { data: existing } = await socialAccountsDb.findSocialAccountId(supabase, user.id, "x", profile.id);
     const payload = {
       user_id: user.id,
       platform: "x" as const,
@@ -60,8 +59,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       metadata: { username: profile.username, name: profile.name, picture: profile.picture },
     };
     const result = existing?.id
-      ? await supabase.from("social_accounts").update(payload).eq("id", existing.id)
-      : await supabase.from("social_accounts").insert(payload);
+      ? await socialAccountsDb.updateSocialAccount(supabase, existing.id, payload)
+      : await socialAccountsDb.insertSocialAccount(supabase, payload);
     if (result.error) throw new Error(result.error.message);
     return clearOAuthCookies(NextResponse.redirect(scheduleUrl("?connect=x_ok")));
   } catch (error) {

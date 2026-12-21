@@ -3,8 +3,9 @@ import {
   exchangeYouTubeCode,
   fetchGoogleAccountProfile,
 } from "@/lib/social/youtube";
-import { createClient } from "@/lib/supabase/server";
+import * as socialAccountsDb from "@/lib/db/social-accounts";
 import { NextRequest, NextResponse } from "next/server";
+import { getRequestAuth } from "@/lib/auth/session";
 
 function scheduleUrl(path = "/dashboard/schedule-post"): URL {
   return new URL(path, process.env.NEXT_PUBLIC_APP_URL);
@@ -26,10 +27,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     return NextResponse.redirect(scheduleUrl("/dashboard/schedule-post?connect=failed"));
   }
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { supabase, user } = await getRequestAuth();
   if (!user) {
     return NextResponse.redirect(scheduleUrl("/"));
   }
@@ -40,14 +38,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     const expiresAt = token.expires_in
       ? new Date(Date.now() + token.expires_in * 1000).toISOString()
       : null;
-    const existingQuery = supabase
-      .from("social_accounts")
-      .select("id, refresh_token_encrypted")
-      .eq("user_id", user.id)
-      .eq("platform", "youtube");
-    const existing = profile?.id
-      ? await existingQuery.eq("platform_account_id", profile.id).maybeSingle()
-      : await existingQuery.is("platform_account_id", null).maybeSingle();
+    const existing = await socialAccountsDb.findYouTubeAccount(supabase, user.id, profile?.id || null);
     const refreshTokenEncrypted = token.refresh_token
       ? encryptSecret(token.refresh_token)
       : existing.data?.refresh_token_encrypted ?? null;
@@ -70,8 +61,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       },
     };
     const result = existing.data?.id
-      ? await supabase.from("social_accounts").update(payload).eq("id", existing.data.id)
-      : await supabase.from("social_accounts").insert(payload);
+      ? await socialAccountsDb.updateSocialAccount(supabase, existing.data.id, payload)
+      : await socialAccountsDb.insertSocialAccount(supabase, payload);
     if (result.error) {
       throw new Error(result.error.message);
     }

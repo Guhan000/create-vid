@@ -3,7 +3,7 @@ import { ButtonLink } from "@/app/components/ui/Button";
 import { AiFilmForm } from "@/app/dashboard/components/ai-film/AiFilmForm";
 import { loadAiFilmPrefill } from "@/lib/ai-film/prefill";
 import { aiFilmQualityV3Enabled } from "@/lib/ai-film/quality";
-import { getRequestAuth } from "@/lib/supabase/server";
+import { getRequestAuth } from "@/lib/auth/session";
 import { aiModesEnabledFor } from "@/lib/video-workflow/ai-modes";
 import { Clapperboard } from "lucide-react";
 

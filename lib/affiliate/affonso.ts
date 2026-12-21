@@ -1,6 +1,7 @@
 import "server-only";
 
 import { createAdminClient } from "@/lib/supabase/admin";
+import * as affiliateDb from "@/lib/db/affiliate";
 import { AFFONSO_PROGRAM_ID } from "./program";
 
 /**
@@ -42,9 +43,7 @@ function message(error: unknown): string {
 
 /** First touch: inserts only when the user has no attribution yet. True when a row exists afterwards. */
 async function saveAttribution(userId: string, referralId: string, source: "signup" | "checkout"): Promise<boolean> {
-  const { error } = await createAdminClient()
-    .from("referral_attributions")
-    .upsert({ user_id: userId, referral_id: referralId, source }, { onConflict: "user_id", ignoreDuplicates: true });
+  const { error } = await affiliateDb.insertReferralIfMissing(createAdminClient(), { user_id: userId, referral_id: referralId, source });
   if (error) {
     console.error("Affiliate attribution save failed", error.message);
     return false;
@@ -77,14 +76,11 @@ export async function recordReferredSignup(user: { id: string; email?: string | 
   try {
     if (!(await saveAttribution(user.id, referralId, "signup"))) return;
     const db = createAdminClient();
-    const { data, error } = await db.from("referral_attributions")
-      .select("referral_id,signup_reported_at").eq("user_id", user.id).maybeSingle();
+    const { data, error } = await affiliateDb.getReferralSignupState(db, user.id);
     if (error || !data || data.signup_reported_at) return;
     // Report the stored (first-touch) id, which is the one checkout will use.
     if (!(await reportSignup(data.referral_id, user.id, user.email ?? null))) return;
-    await db.from("referral_attributions")
-      .update({ signup_reported_at: new Date().toISOString() })
-      .eq("user_id", user.id).is("signup_reported_at", null);
+    await affiliateDb.markReferralSignupReported(db, user.id, new Date().toISOString());
   } catch (error) {
     console.error("Affiliate signup tracking failed", message(error));
   }
@@ -130,8 +126,7 @@ export async function createEmbedToken(user: { id: string; email: string; name: 
  */
 export async function referralForCheckout(userId: string, cookieReferralId: string | null): Promise<string | null> {
   try {
-    const { data, error } = await createAdminClient().from("referral_attributions")
-      .select("referral_id").eq("user_id", userId).maybeSingle();
+    const { data, error } = await affiliateDb.getReferralId(createAdminClient(), userId);
     if (error) throw new Error(error.message);
     if (data) return data.referral_id;
     if (!cookieReferralId) return null;

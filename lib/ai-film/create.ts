@@ -18,6 +18,7 @@ import { DEFAULT_MUSIC_SETTINGS } from "@/lib/music/catalog";
 import { resolveUserImages } from "@/lib/references/validate";
 import { DEFAULT_STOCK_SETTINGS } from "@/lib/stock-video/types";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { findOwnedCompletedVideoOfFamily } from "@/lib/db/video-generations";
 import type { VideoGenerationAspectId, VideoGenerationDuration } from "@/lib/types/database";
 import { markGenerationFailed } from "@/lib/video-generations/persist";
 import { MAX_VIDEO_PROMPT_LENGTH } from "@/lib/video-script/limits";
@@ -86,9 +87,7 @@ export async function createAiFilmGeneration(userId: string, input: AiFilmReques
   const settings = { ...normalized, references: images.images };
 
   if (settings.seriesFromId) {
-    const { data: parent } = await createAdminClient().from("video_generations")
-      .select("id").eq("id", settings.seriesFromId).eq("user_id", userId)
-      .eq("generator_family", "ai_film").eq("status", "completed").maybeSingle();
+    const { data: parent } = await findOwnedCompletedVideoOfFamily(createAdminClient(), settings.seriesFromId, userId, "ai_film");
     if (!parent) return { ok: false, error: "That film can't be continued. Start a new one instead." };
   }
 
